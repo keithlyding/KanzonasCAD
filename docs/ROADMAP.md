@@ -839,6 +839,14 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
 - A file that can't be written (a PDF open in Adobe, a workbook open in Excel) is always said
   in a message box, never passed over (the owner, 0.26); PDFs are written beside the file and
   put in its place, so an old PDF never passes for the new one.
+- Leftover contacts (the owner, Nov 2026): a contact (or a panel footprint) whose device was
+  erased by hand keeps its tag, and automatic numbering skips that tag (a new device, Renumber
+  sheet, Update numbers, a page renumbered, copies, UDT parts: tags.used_counts), so a new
+  device never takes it and the leftover never links itself to a device it wasn't drawn for
+  (the long battery, 0.30, seed 5252: an overload contact F2502 on the next fuses). A tag
+  typed on a device still links it: that is how one is put back. Decided here: the same for a
+  contact placed with a tag no device has yet, and for terminals of a strip with no Terminal
+  strip symbol (a strip symbol placed later takes the next free tag; typed, it takes them).
 - Revisions: one project revision, each sheet may override it.
 - The library lives outside the program (Documents\KanzonasCAD Library); projects keep their
   own copies of the blocks (and, from part assignment on, parts) they use.
