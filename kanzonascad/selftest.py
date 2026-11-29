@@ -28,6 +28,8 @@ BUDGET = {
     "wire_edit": 0.15,          # one wire added to a 12,030-wire sheet: numbers, dots, crossings,
                                 # near misses (nearmiss.py: only round what the edit changed)
     "near_scan": 1.0,           # near misses on that sheet worked out whole (opened)
+    "wire_groups_dense": 1.5,   # (0.30.1) its first wire-group build, both ways of joining taps:
+                                # 0.6 s here, 1.9 s before (wire by wire, each way afresh)
     # a sheet of notes: 2,000 hatches (and their outlines), 1,000 leaders, 1,000 multi-line
     # notes, 1,000 pictures and 2,000 texts (text drawn as filled outlines took seconds a zoom
     # step here)
@@ -65,10 +67,13 @@ BUDGET = {
     # (0.27: terminal strips) 50 sheets, a strip of 100 terminals each (5,000 terminals, a
     # device wired to each side, 10,000 wires, half the far ends in the field):
     "strips_open": 0.5,         # Terminal strips... opened: every strip listed, the first shown
-    "strips_plan": 1.0,         # the terminal plan of every terminal worked out (its wire
-                                # groups read afresh: 0.3 s here, 0.5 s on the build's Linux
-                                # computer; as "pull", for five times as many wires; the
-                                # owner's choice, Nov 2026)
+    "strips_plan": 1.0,         # the terminal plan of every terminal worked out (0.3 s here,
+                                # 0.5 s on the build's Linux computer, up to 0.30, its wire
+                                # groups read afresh; as "pull", for five times as many wires;
+                                # the owner's choice, Nov 2026)
+    "wire_groups": 0.15,        # (0.30.1) the first wire-group build of its 50 sheets, both
+                                # ways of joining taps (the wire numbers', a terminal's): 0.05 s
+                                # here, 0.17 s before (wire by wire, each way read afresh)
     "strips_apply": 0.5,        # a strip renumbered backwards and written back (OK), one step
     # (0.28: panel wiring) 20 schematic sheets of 50 contactor coils and 50 breakers (2,000
     # devices, 10,000 wires), each device's footprint on one of 4 panel sheets showing their
@@ -474,7 +479,7 @@ def run(log_path):
 
     def wire_editing():
         import time
-        from . import wires, crossings, nearmiss
+        from . import wires, crossings, nearmiss, wirenums
         p = M.Project.new()
         s = p.sheets[0]
         with p.edit("rungs") as ed:
@@ -486,6 +491,14 @@ def run(log_path):
                 ed.add(s, M.Wire([(j + 0.375, -0.5), (j + 0.375, 100.5)]))
         wires.junctions(s)
         crossings.jumps(p, s)
+        # (its wire groups worked out again from nothing, as when the project is opened)
+        kept = (wirenums._sheet_groups(s, True), wirenums._sheet_groups(s))
+        for a in ("_wire_adj", "_wire_adj_split", "_wire_groups", "_wire_groups_split"):
+            setattr(s, a, None)
+        t = time.perf_counter()
+        fresh = (wirenums._sheet_groups(s, True), wirenums._sheet_groups(s))
+        groups = time.perf_counter() - t
+        assert fresh == kept, "the wire groups worked out again differ"
         t = time.perf_counter()
         assert nearmiss.found(s) == []
         scan = time.perf_counter() - t
@@ -506,6 +519,8 @@ def run(log_path):
         assert [round(m[2], 6) for m in got] == [0.005], got
         assert scan < BUDGET["near_scan"], \
             "near misses on a 12,030-wire sheet worked out in %.2f s" % scan
+        assert groups < BUDGET["wire_groups_dense"], \
+            "the wire groups of a 12,030-wire sheet worked out in %.2f s" % groups
         assert each < BUDGET["wire_edit"], \
             "a wire added to a 12,030-wire sheet (numbers, dots, crossings, near misses) " \
             "took %.0f ms" % (each * 1000)
@@ -513,7 +528,8 @@ def run(log_path):
             near * 1000)
         return ("one wire on a 12,030-wire sheet, numbered, dots, crossings and near misses: "
                 "%.0f ms; near misses on the whole sheet %.0f ms, one found after an edit "
-                "%.0f ms" % (each * 1000, scan * 1000, near * 1000))
+                "%.0f ms; its first wire-group build %.0f ms" % (
+                    each * 1000, scan * 1000, near * 1000, groups * 1000))
     log.check("wire editing speed (12,030-wire sheet)", wire_editing)
 
     def manual():
@@ -1163,6 +1179,11 @@ def run(log_path):
                     s._put(d)
                     s._put(M.Wire([pins[side], d.pin_points()[0][1]]))
         from . import wirenums
+        t0 = time.perf_counter()
+        for s in p.sheets:                          # (as a project opened: never built yet)
+            wirenums._sheet_groups(s, True)
+            wirenums._sheet_groups(s)
+        dg = time.perf_counter() - t0
         with p.edit("Wire numbers") as ed:          # (numbered, as a project opened is)
             wirenums.sync(ed, p)
         p.undo_stack.clear()
@@ -1189,9 +1210,10 @@ def run(log_path):
         assert do < BUDGET["strips_open"], "Terminal strips... opened in %.2f s" % do
         assert dp < BUDGET["strips_plan"], "the terminal plan in %.2f s" % dp
         assert da < BUDGET["strips_apply"], "a strip renumbered and written back in %.2f s" % da
-        return ("50 strips of 100 terminals (10,000 wires): Terminal strips... opened %.3f s, "
-                "the terminal plan %.3f s, a strip renumbered and written back %.3f s"
-                % (do, dp, da))
+        assert dg < BUDGET["wire_groups"], "the first wire-group build in %.2f s" % dg
+        return ("50 strips of 100 terminals (10,000 wires): the first wire-group build %.3f s, "
+                "Terminal strips... opened %.3f s, the terminal plan %.3f s, a strip renumbered "
+                "and written back %.3f s" % (dg, do, dp, da))
     log.check("speed budget (terminal strips)", terminal_strips)
 
     def panel_wiring():
