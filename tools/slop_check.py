@@ -21,7 +21,11 @@ Fails on:
   an `or` that falls back to what it is compared with (assertEqual(x, y or x)), or `or` a
   true constant (assertTrue(x or True));
 - commented-out code in the program;
-- a block of 8 or more lines repeated in the program (one function, not two copies).
+- a block of 8 or more lines repeated in the program (one function, not two copies);
+- the battery (tests/battery.py, tests/battery_checks.py) reading what differs from one
+  computer to another: the fonts (QFontMetrics, fontMetrics(), QFontDatabase,
+  render.text_font, render.measure), sys.platform or a new uuid4: a seed would replay
+  differently on the build's computers and a developer's (battery.same_everywhere).
 
 A line may opt out with a comment `slop-ok: <why>` on it (or on its def for a function).
 """
@@ -340,6 +344,28 @@ def repeated_blocks(rep, files, n=8, size=240):
                 last = norm[k][0]
 
 
+# what differs between computers, read by name (an attribute or a name; not in strings)
+MACHINE = {"QFontMetrics", "QFontMetricsF", "QFontDatabase", "fontMetrics", "text_font",
+           "uuid4"}
+
+
+def machine_dependent(rep, files):
+    for p in files:
+        lines = _read(p).splitlines()
+        for n in ast.walk(ast.parse("\n".join(lines))):
+            name = n.attr if isinstance(n, ast.Attribute) else \
+                n.id if isinstance(n, ast.Name) else None
+            what = None
+            if name in MACHINE:
+                what = name
+            elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and (
+                    (n.value.id, n.attr) in (("sys", "platform"), ("render", "measure"))):
+                what = "%s.%s" % (n.value.id, n.attr)
+            if what and not _ok(lines[n.lineno - 1]):
+                rep.add("battery depends on the computer", p, n.lineno,
+                        "%s in: %s" % (what, lines[n.lineno - 1].strip()[:70]))
+
+
 def run():
     pkg = _py(PKG)
     tools = _py(os.path.join(ROOT, "tools"))
@@ -358,6 +384,8 @@ def run():
     empty_tests(rep, tests)
     commented_code(rep, pkg + tools)
     repeated_blocks(rep, pkg)
+    machine_dependent(rep, [os.path.join(ROOT, "tests", "battery.py"),
+                            os.path.join(ROOT, "tests", "battery_checks.py")])
     return rep.found
 
 

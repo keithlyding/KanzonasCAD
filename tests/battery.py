@@ -30,6 +30,9 @@ How much runs (the owner, Nov 2026): every build runs it short (the Linux job: 1
 a release that bumps the middle number (0.16, 0.17...) runs it long (3,000 steps, three seeds)
 before it is published.
 
+A seed gives the same random editing on any computer (same_everywhere); its line in the log
+ends with a digest of the project it made, to compare two runs by.
+
 Writes OUT_FOLDER/battery.log (and the pictures) and exits 1 if anything failed.
 """
 
@@ -106,6 +109,89 @@ def _watch_paints():
         return real_input(self, text)
     CadView.input_text = typed
     CadView._battery_watched = True
+
+
+# ---- one run for a seed, on any computer -----------------------------------------------------
+# A seed is to give the same run on the build's Windows and Linux computers and a developer's
+# (0.30: one replayed differently here and on the Linux build). What changed it: the widths of
+# texts (render.measure reads them from whatever font Qt finds: Liberation Sans on one
+# computer, DejaVu Sans on another, none at all on the Windows test runner, which measures by
+# the model's estimate), the view's size (the window's own text, menus, ribbon and command
+# line, in the computer's font, take a few pixels more or less of it) and the new devices',
+# parts' and UDTs' ids (uuid4). So the run measures texts by the widths of Arial's letters
+# (Liberation Sans's: the font Windows users get; no font file), gives the view one size, and
+# takes its ids from the seed. What users get is unchanged: only the battery's run does this.
+# And it starts from a library, settings and recovery folder of its own, empty, wherever it
+# runs: after other tests in the unit tests, or after another seed, as in a process of its
+# own (a circuit or UDT saved by one run was offered to the next: the same seed, other steps).
+VIEW_SIZE = (994, 532)          # (the view in tests.util.window's 1200 x 800 window, as here)
+# Arial's (and Helvetica's, Liberation Sans's) advance widths, thousandths of its em, " " to "~"
+_ARIAL = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+          556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+          1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+          667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+          333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+          556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584]
+_ARIAL_CAP = 716                # its capital letters' height (a Text's height is theirs)
+
+
+def fixed_measure(text, height):
+    """A text's width (drawing units) as Arial sets it, whatever fonts the computer has
+    (no kerning; a letter past "~" as wide as a digit)."""
+    w = 0
+    for ch in text:
+        k = ord(ch) - 32
+        w += _ARIAL[k] if 0 <= k < len(_ARIAL) else 556
+    return w * height / _ARIAL_CAP
+
+
+class same_everywhere:
+    """For a battery run of one seed: texts measured by fixed_measure, ids from the seed, and
+    an empty library, settings and recovery folder (see above), put back as they were after
+    it. The view's size: fix_view."""
+    FOLDERS = ("KANZONASCAD_LIBRARY", "KANZONASCAD_SETTINGS", "KANZONASCAD_RECOVERY")
+
+    def __init__(self, seed):
+        self.seed = seed
+
+    def __enter__(self):
+        import uuid
+        from unittest import mock
+        from kanzonascad import render
+        ids = random.Random("ids %d" % self.seed)   # (of its own: the steps' numbers stay)
+        self.env = {k: os.environ.get(k) for k in self.FOLDERS}
+        top = tempfile.mkdtemp(prefix="kanzonascad-battery-run-")
+        os.environ["KANZONASCAD_LIBRARY"] = os.path.join(top, "library")
+        os.environ["KANZONASCAD_SETTINGS"] = os.path.join(top, "KanzonasCAD.ini")
+        os.environ["KANZONASCAD_RECOVERY"] = os.path.join(top, "recovery")
+        self.was = M.TEXT_MEASURE
+        M.TEXT_MEASURE = fixed_measure
+        self.patches = [
+            # (a window opened during the run installs render.measure again: this one)
+            mock.patch.object(render, "measure", fixed_measure),
+            mock.patch.object(uuid, "uuid4",
+                              lambda: uuid.UUID(int=ids.getrandbits(128), version=4))]
+        for x in self.patches:
+            x.start()
+        return self
+
+    def __exit__(self, *exc):
+        for x in reversed(self.patches):
+            x.stop()
+        M.TEXT_MEASURE = self.was
+        for k, val in self.env.items():
+            if val is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = val
+        return False
+
+
+def fix_view(v):
+    """The view's size the same on every computer (see above)."""
+    v.setFixedSize(*VIEW_SIZE)
+    APP.processEvents()
+    assert (v.width(), v.height()) == VIEW_SIZE, (v.width(), v.height())
 
 
 class Log:
@@ -237,6 +323,29 @@ def check_groups(sheet):
     (sheet._junctions, sheet._junction_state, sheet._crossings,
      sheet._crossing_state) = saved
     assert kept == fresh, "junction dots or crossings kept up to date differ from a fresh count"
+
+
+RANDOM_ID = re.compile(r"[0-9a-f]{12}(?:[0-9a-f]{20})?")      # (uuid4().hex, or its first 12)
+
+
+def fingerprint(state):
+    """A short digest of a project's state (norm): two runs of a seed that end alike, on any
+    computer, show the same one. Devices', parts' and UDTs' ids are left out (as "#"): they
+    come from the seed (same_everywhere), but which device gets which can follow the order
+    of a set of objects in memory (another order in another run, even in one process)."""
+    import hashlib
+
+    def plain(x):
+        if isinstance(x, dict):
+            items = [("#" if RANDOM_ID.fullmatch(k) else k, plain(v)) for k, v in x.items()]
+            return sorted(items, key=lambda kv: json.dumps(kv, sort_keys=True))
+        if isinstance(x, list):
+            return [plain(v) for v in x]
+        if isinstance(x, str) and RANDOM_ID.fullmatch(x):
+            return "#"
+        return x
+    text = json.dumps(plain(state), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
 def norm(d):
@@ -690,7 +799,13 @@ MAX_K = 100.0
 
 def random_editing(log, out, ops, seed, drawing=None):
     """drawing: a DXF, DWG or project to start from (the owner's own drawings, on their
-    computer: they never go in the repository) instead of an empty project."""
+    computer: they never go in the repository) instead of an empty project. The same seed
+    gives the same run on any computer (same_everywhere)."""
+    with same_everywhere(seed):
+        return _random_editing(log, out, ops, seed, drawing)
+
+
+def _random_editing(log, out, ops, seed, drawing=None):
     rnd = random.Random(seed)
     crnd = random.Random(seed * 7919 + 1)
     BC.CHECKED.clear()           # (the checks' own: the steps stay the same)
@@ -717,6 +832,7 @@ def random_editing(log, out, ops, seed, drawing=None):
                 closer.stop()
         APP.processEvents()
         v = win.view()
+    fix_view(v)
     v.osnap_on = v.snap_on = v.polar_on = v.ortho_on = False
     p = v.project
     s = v.sheet()
@@ -6486,10 +6602,12 @@ def random_editing(log, out, ops, seed, drawing=None):
     again = norm(p.to_dict())
     p.saved_at = len(p.undo_stack)
     stats = "%d steps (%s); %d entities, %d wires, %d symbols at the end; %d save/open " \
-            "round trips; %d undone; kinds seen: %s; checked to the end: %s; sheets %d" % (
+            "round trips; %d undone; kinds seen: %s; checked to the end: %s; sheets %d; " \
+            "the final project %s" % (
                 ops, ", ".join("%s %d" % kv for kv in sorted(counts.items())), len(s.entities),
                 len(s.wires()), len(s.inserts()), roundtrips, n_undo, ", ".join(sorted(kinds)),
-                ", ".join("%s %d" % kv for kv in sorted(BC.CHECKED.items())), len(p.sheets))
+                ", ".join("%s %d" % kv for kv in sorted(BC.CHECKED.items())), len(p.sheets),
+                fingerprint(final))
     win.close()
     if errors:
         raise AssertionError("%d step(s) failed (seed %d):\n%s" % (len(errors), seed,
@@ -7315,7 +7433,8 @@ def main(argv):
     CLOSER = DialogCloser()
     import kanzonascad
     log.say("KanzonasCAD %s battery, Python %s, %s, seed %d" % (
-        kanzonascad.__version__, sys.version.split()[0], sys.platform, seed))
+        kanzonascad.__version__, sys.version.split()[0], sys.platform,  # slop-ok: (logged)
+        seed))
     log.check("random editing", lambda: random_editing(log, out, ops, seed, drawing))
     log.check("every menu command", lambda: every_command(log, out))
     log.check("files", lambda: files(log, out))

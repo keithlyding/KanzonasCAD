@@ -15,6 +15,32 @@ class QuickBatteryTest(unittest.TestCase):
             stats = battery.random_editing(None, tempfile.mkdtemp(), 120, seed)
             self.assertIn("120 steps", stats)
 
+    def test_a_seed_runs_alike_on_any_computer(self):
+        """The same seed, the same run (its steps and the project it ends with), whatever
+        fonts the computer has (texts measured otherwise, the window's own text bigger) and
+        whatever ids it would make (battery.same_everywhere): the build's Windows and Linux
+        computers and a developer's replay one another's seeds."""
+        from unittest import mock
+        from PySide6.QtGui import QFont
+        from kanzonascad import model as M
+        from kanzonascad import render
+        here = battery.random_editing(None, tempfile.mkdtemp(), 60, 24)
+        font = APP.font()
+        big = QFont(font)
+        big.setPointSize(font.pointSize() + 5 if font.pointSize() > 0 else 15)
+        APP.setFont(big)
+
+        def wider(text, height):            # (another computer's font: wider letters)
+            return len(text) * height * 0.9
+        try:
+            with mock.patch.object(render, "measure", wider), \
+                    mock.patch.object(M, "TEXT_MEASURE", wider):
+                there = battery.random_editing(None, tempfile.mkdtemp(), 60, 24)
+        finally:
+            APP.setFont(font)
+        self.assertIn("the final project", here)
+        self.assertEqual(here, there)
+
     def test_every_menu_command(self):
         battery.CLOSER = battery.DialogCloser()
         try:
