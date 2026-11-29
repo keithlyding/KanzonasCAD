@@ -109,7 +109,8 @@ def _unit_key(s, e, devs, strip_tags):
         key = strips.key_of(e, devs)
         if key.startswith(strips.TAG_KEY) and key[len(strips.TAG_KEY):] in strip_tags:
             key = strip_tags[key[len(strips.TAG_KEY):]]
-        tag = ((devs[key][1] if key in devs else e).attrs.get("TAG") or "").strip() or "TB?"
+        tag = ((devs[key][1] if key in devs else e).attrs.get("TAG") or "").strip()
+        tag = tag or pull.no_strip(e)
         if not num:
             return ("one", s.id, e.id), tag
         return ("term", key, num), "%s-%s" % (tag, num)
