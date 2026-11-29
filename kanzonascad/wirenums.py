@@ -304,7 +304,7 @@ def _adjacency(sheet, cur, modes):
     [({wire id: ids it connects with}, {(tap id, tapped id): the tap's end})], the same as
     asking wire by wire, in a third of the time: each wire end's wires looked up once (for
     the wire ending there and for the wires it ends on), the taps worked out once for both
-    modes and both wires of a pair (the first wire-group build of a sheet, 0.30.1: the
+    modes and both wires of a pair (the first wire-group build of a sheet, 0.30.6: the
     terminal plan of 5,000 terminals read the 10,000 wires' groups afresh, 0.3 s)."""
     at = {}                     # wire id -> ({ids touching its first end}, {...its last end})
     on = {}                     # wire id -> [wires with an end on it]

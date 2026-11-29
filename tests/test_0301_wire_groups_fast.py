@@ -1,4 +1,4 @@
-"""The first wire-group build of a sheet (wirenums._adjacency, 0.30.1): every wire's
+"""The first wire-group build of a sheet (wirenums._adjacency, 0.30.6): every wire's
 connections and the taps kept apart, for both ways of joining taps at once, as every pair of
 wires says (by_definition) and as asking wire by wire (_adjacent, edit by edit) gives them;
 and the second way comes with the first, so a terminal's wires after the wire numbers aren't

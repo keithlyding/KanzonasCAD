@@ -28,7 +28,7 @@ BUDGET = {
     "wire_edit": 0.15,          # one wire added to a 12,030-wire sheet: numbers, dots, crossings,
                                 # near misses (nearmiss.py: only round what the edit changed)
     "near_scan": 1.0,           # near misses on that sheet worked out whole (opened)
-    "wire_groups_dense": 1.5,   # (0.30.1) its first wire-group build, both ways of joining taps:
+    "wire_groups_dense": 1.5,   # (0.30.6) its first wire-group build, both ways of joining taps:
                                 # 0.6 s here, 1.9 s before (wire by wire, each way afresh)
     # a sheet of notes: 2,000 hatches (and their outlines), 1,000 leaders, 1,000 multi-line
     # notes, 1,000 pictures and 2,000 texts (text drawn as filled outlines took seconds a zoom
@@ -71,7 +71,7 @@ BUDGET = {
                                 # 0.5 s on the build's Linux computer, up to 0.30, its wire
                                 # groups read afresh; as "pull", for five times as many wires;
                                 # the owner's choice, Nov 2026)
-    "wire_groups": 0.15,        # (0.30.1) the first wire-group build of its 50 sheets, both
+    "wire_groups": 0.15,        # (0.30.6) the first wire-group build of its 50 sheets, both
                                 # ways of joining taps (the wire numbers', a terminal's): 0.05 s
                                 # here, 0.17 s before (wire by wire, each way read afresh)
     "strips_apply": 0.5,        # a strip renumbered backwards and written back (OK), one step
@@ -82,7 +82,7 @@ BUDGET = {
     "wiring_open": 1.0,         # a panel sheet's labels worked out and the sheet drawn
     "wiring_zoom": 2.0,         # ten zoomed repaints of it
     "wiring_edit": 0.5,         # a device retagged on a schematic sheet, the labels following
-    "near_first": 0.1,          # (0.30.1) the first near-miss pass over its 24 sheets (the
+    "near_first": 0.1,          # (0.30.4) the first near-miss pass over its 24 sheets (the
                                 # first edit after opening it: 0.1 s here up to 0.30, 0.25 s
                                 # on the build's Linux computer, most of that retag)
     # (0.23: Trace, Ctrl+E) on 50 sheets of 1,000 lines, 40 coils, 40 contacts and 40 wires:
