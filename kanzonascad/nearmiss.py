@@ -20,7 +20,10 @@ when this finds it:
 
 Worked out per sheet version, and after an edit only round what it changed (entities are
 values: a changed wire or symbol is a new object), through the sheet's spatial index; never
-on a paint or a mouse move."""
+on a paint or a mouse move. The first pass over a sheet works out only the ends and pins whose
+x or y has another close by (_could_miss): the rest can't have a near miss."""
+
+from bisect import bisect_left, bisect_right
 
 from . import geometry as G
 from .model import Insert, Wire
@@ -148,6 +151,46 @@ def _subjects_in(sheet, box):
     return out
 
 
+def _close(values):
+    """The values that have another within NEAR, but more than TOL / 4 away (one coordinate of
+    a near miss's two points always does: _could_miss)."""
+    xs = sorted(values)
+    n, lo, hi = len(xs), TOL / 4, NEAR * 1.001
+    out = set()
+    for k, v in enumerate(xs):
+        i = bisect_right(xs, v + lo, k)
+        if i < n and xs[i] < v + hi:
+            out.add(v)
+            continue
+        i = bisect_left(xs, v - lo, 0, k) - 1
+        if i >= 0 and xs[i] > v - hi:
+            out.add(v)
+    return out
+
+
+def _could_miss(wires, pins):
+    """(xs, ys): a wire end or a pin can only have a near miss when its x is in xs or its y in
+    ys, worked out for a whole sheet at once (the first pass: 38,000 ends and pins on 24 sheets
+    each looked up in the index took 0.1 s, 0.25 s on the build's Linux computer, all in the
+    first edit after a project was opened).
+
+    A near miss is a point p within d (TOL < d < NEAR) of a pin, or of a run of a wire straight
+    across or up and down. Of a pin q (or the end q of a run, the nearest point of it), the
+    larger of |px - qx| and |py - qy| is at least d / 1.42 and at most d. Of a run across
+    (its ends' y within 1e-9) whose nearest point c is between its ends: p - c is square to
+    the run, so either |py - cy| > d / 2, and |py - ay| (a an end of it) is between
+    d / 2 - 1e-9 and d + 1e-9; or |px - cx| > 0.86 d, and then the run is shorter than 1e-9
+    across and up, and |px - ax| is between 0.86 d - 2e-9 and d + 2e-9 (up and down: the
+    same, x for y). So either p's x has, among the x of every wire's corners and every pin,
+    one more than TOL / 4 and less than NEAR away, or its y among their y (_close)."""
+    xs = {p[0] for w in wires for p in w.points}
+    ys = {p[1] for w in wires for p in w.points}
+    for got in pins:
+        xs.update(q[0] for _n, q in got)
+        ys.update(q[1] for _n, q in got)
+    return _close(xs), _close(ys)
+
+
 def _work_out(sheet, key, o, where):
     if key[0] == "end":
         return _end_miss(sheet, o, where)
@@ -188,13 +231,21 @@ def found_keyed(sheet):
     st = getattr(sheet, "_near_state", None)
     if st is None:
         res = {}
-        for e in cur.values():
-            subs = ([(("end", e.id, i), e, i) for i in (0, -1)] if isinstance(e, Wire)
-                    else [(("pin", e.id, n), e, q) for n, q in e.pin_points()])
-            for key, o, where in subs:
-                m = _work_out(sheet, key, o, where)
-                if m is not None:
-                    res[key] = m
+        ws = [e for e in cur.values() if isinstance(e, Wire)]
+        pins = {e.id: e.pin_points() for e in cur.values() if not isinstance(e, Wire)}
+        cx, cy = _could_miss(ws, pins.values())
+        if cx or cy:
+            for e in cur.values():
+                if isinstance(e, Wire):
+                    subs = [(("end", e.id, i), e, i) for i in (0, -1)
+                            if e.points[i][0] in cx or e.points[i][1] in cy]
+                else:
+                    subs = [(("pin", e.id, n), e, q) for n, q in pins[e.id]
+                            if q[0] in cx or q[1] in cy]
+                for key, o, where in subs:
+                    m = _work_out(sheet, key, o, where)
+                    if m is not None:
+                        res[key] = m
     else:
         old, res = st
         stale = [old[i] for i in old if cur.get(i) is not old[i] and _moved(old[i], cur.get(i))]

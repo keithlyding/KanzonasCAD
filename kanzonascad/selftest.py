@@ -77,6 +77,9 @@ BUDGET = {
     "wiring_open": 1.0,         # a panel sheet's labels worked out and the sheet drawn
     "wiring_zoom": 2.0,         # ten zoomed repaints of it
     "wiring_edit": 0.5,         # a device retagged on a schematic sheet, the labels following
+    "near_first": 0.1,          # (0.30.1) the first near-miss pass over its 24 sheets (the
+                                # first edit after opening it: 0.1 s here up to 0.30, 0.25 s
+                                # on the build's Linux computer, most of that retag)
     # (0.23: Trace, Ctrl+E) on 50 sheets of 1,000 lines, 40 coils, 40 contacts and 40 wires:
     "trace_index": 2.0,         # the first list, every sheet indexed (50 sheets)
     "trace_click": 0.005,       # a click (selection change) with the panel open: the lookup
@@ -1278,15 +1281,26 @@ def run(log_path):
         de = time.perf_counter() - t0
         assert "%s → MX:A1" % num in {t.text for t in panelwiring.labels(p, panels[0])}, \
             "the labels didn't follow the device retagged"
+        from . import nearmiss
+        near = nearmiss.in_project(p)       # (worked out round the retag)
+        for s in p.sheets:
+            for k in ("_near", "_near_state", "_near_list"):
+                if hasattr(s, k):
+                    delattr(s, k)
+        t0 = time.perf_counter()
+        assert nearmiss.in_project(p) == near
+        dn = time.perf_counter() - t0
         p.saved_at = len(p.undo_stack)
         w.close_tab(w.tabs.indexOf(d))
         assert dl < BUDGET["wiring_list"], "the wiring list in %.2f s" % dl
         assert do < BUDGET["wiring_open"], "a panel sheet's labels and drawing in %.2f s" % do
         assert dz < BUDGET["wiring_zoom"], "ten zoomed repaints in %.2f s" % dz
         assert de < BUDGET["wiring_edit"], "a device retagged, the labels following: %.2f s" % de
+        assert dn < BUDGET["near_first"], "the first near-miss pass in %.2f s" % dn
         return ("2,000 devices, 10,000 wires: the wiring list %.3f s, a panel sheet of 2,000 "
                 "labels drawn %.3f s, 10 zooms %.3f s, a device retagged and the labels "
-                "following %.3f s" % (dl, do, dz, de))
+                "following %.3f s, the first near-miss pass (24 sheets) %.3f s"
+                % (dl, do, dz, de, dn))
     log.check("speed budget (panel wiring)", panel_wiring)
 
     def trace():
