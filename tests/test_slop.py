@@ -49,6 +49,13 @@ class SlopTest(unittest.TestCase):
         lines = "".join("value_%d = compute_something_long(%d, 'a fairly long argument')\n" % (i, i)
                         for i in range(9))
         self.assertIn("repeated block", self._scan(slop.repeated_blocks, lines + "\n" + lines))
+        self.assertEqual(self._scan(slop.machine_dependent,
+                                    "w = QFontMetricsF(f).horizontalAdvance(t)\n"
+                                    "k = uuid.uuid4().hex\nif sys.platform == 'win32':\n"
+                                    "    w = render.measure(t, 1)\n"
+                                    "patch.object(uuid, 'uuid4', f)\n"
+                                    "say(sys.platform)  # slop-ok: (logged)\n"),
+                         ["battery depends on the computer"] * 4)
 
     def test_always_true_assertions_are_found(self):
         # (the owner, Nov 2026, "Sure" to looking for these: a check written as

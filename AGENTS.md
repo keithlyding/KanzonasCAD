@@ -122,6 +122,13 @@ nothing.
   them without asking the owner; never loosen a check instead.
 - `--drawing YOUR.dwg` starts from your own drawing, on your computer.
 - `BATTERY_DUMP_AT=N` saves the project as it was before step N, to look into a failure.
+- A seed gives the same run on every computer (Windows or Linux, the build's or yours, any
+  fonts, Python, PyMuPDF or not): random editing measures texts by Arial's letter widths
+  (no font), gives the view one size, takes ids from the seed and starts from an empty
+  library and settings (`same_everywhere` in tests/battery.py). Its line in the log ends with
+  "the final project <digest>": the same seed shows the same steps and digest anywhere.
+  Keep the battery off what differs between computers (the slop check finds fonts,
+  `sys.platform` and new uuids in it).
 
 A failure the battery finds becomes a fix and a unit test of its own. When a bug is found that
 the battery missed, add the check that would have caught it. Then confirm the check fails with
