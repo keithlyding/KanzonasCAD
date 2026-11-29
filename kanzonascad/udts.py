@@ -533,23 +533,26 @@ def strip_prefix(project):
 
 
 def strip_tags(project):
-    """[(tag, terminals)] of the project's terminal strips (strips.find; TB? left out)."""
+    """[(tag, terminals)] of the project's terminal strips (strips.find; TB?, X?, left out)."""
     from . import strips
     return [(st.tag, len([r for r in st.rows if r.num or r.places]))
-            for st in strips.find(project, wires=False) if st.tag != "TB?"]
+            for st in strips.find(project, wires=False) if not strips.unassigned(st)]
 
 
 def new_strip_tag(project, sheet):
     """The tag a new strip on sheet takes: the strip prefix, the page and the lowest count no
-    device or strip there has (TB101, X101 on page 1), as a new device's tag is made."""
+    device or strip there has (TB101, X101 on page 1), as a new device's tag is made; "" when
+    the page has no count left in the project's digits (tags.give)."""
     from . import tags
     pre, page = strip_prefix(project), project.sheet_number(sheet)
+    w = tags.digits(project)
     taken = tags.used_counts(project, pre, page)
     for tag, _n in strip_tags(project):
-        got = tags.split(tag.upper(), pre)
+        got = tags.split(tag.upper(), pre, w)
         if got and got[0] == page:
             taken.add(got[1])
-    return tags.make(pre, page, tags.lowest_free(taken))
+    n = tags.lowest_free(taken)
+    return tags.make(pre, page, n, w) if n < 10 ** w else ""
 
 
 def _role_n(role):

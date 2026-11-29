@@ -865,11 +865,12 @@ class UdtTest(unittest.TestCase):
         with self.assertRaises(AssertionError):
             BC.udt_others_alone(self.s, self.p.undo_stack[-1], was, now)
 
-    def test_another_ones_contact_without_its_device_links_to_the_new_one(self):
+    def test_another_ones_contact_without_its_device_keeps_its_tag(self):
         # (the long battery, 0.30, seed 5252: in an IEC project a starter circuit's overload
         # relay F102 erased by hand, its contact kept, tagged F102; another circuit rebuilt
-        # with fuses, which took the next free F102: the contact links itself to them, as a
-        # contact with a tag no device has does; nothing else of the first was touched)
+        # with fuses, which took the next free F102, and the contact linked itself to them.
+        # The owner, Nov 2026: new devices never take a leftover contact's tag. The fuses are
+        # F103; nothing of the first is touched, its contact left as it was)
         self.iec()
         a = self.insert_on(self.udt(DOL), (2.0, 10.0), "")
         ol = [e for e in self.by_role(a).values()
@@ -885,17 +886,14 @@ class UdtTest(unittest.TestCase):
         self.props(b, {"Protection": "Fuses"})
         fuses = [e for e in self.by_role(b).values()
                  if getattr(e, "block", "") == "Fuses 3-pole (IEC)"][0]
-        self.assertEqual(fuses.attrs["TAG"], "F102")
+        self.assertEqual(fuses.attrs["TAG"], "F103")
         now = {i: self.s.entities[i].to_dict() for i in self.s.udts[a]["members"].values()
                if i in self.s.entities}
-        self.assertEqual({i for i in was if was[i] != now.get(i)}, {contact.id})
-        self.assertEqual(now[contact.id]["attrs"]["PARENT"], fuses.attrs["DEV"])
+        self.assertEqual(now, was)
         self.assertEqual(BC.udt_others_alone(self.s, self.p.undo_stack[-1], was, now), 0)
-        # (the battery's check catches a contact taken from a device that was there)
-        coil = [e for e in self.by_role(a).values()
-                if getattr(e, "block", "") == "Contactor coil (IEC)"][0]
-        was[contact.id] = dict(was[contact.id], attrs=dict(was[contact.id]["attrs"],
-                                                           PARENT=coil.attrs["DEV"]))
+        # (the battery's check catches the contact linked to the new fuses, as before the fix)
+        now[contact.id] = dict(now[contact.id], attrs=dict(now[contact.id]["attrs"],
+                                                           PARENT=fuses.attrs["DEV"]))
         with self.assertRaises(AssertionError):
             BC.udt_others_alone(self.s, self.p.undo_stack[-1], was, now)
 

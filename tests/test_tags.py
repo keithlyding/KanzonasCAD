@@ -55,10 +55,138 @@ class TagTest(unittest.TestCase):
         self.assertEqual((got.attrs.get("TAG"), got.attrs.get("PARENT")),
                          ("CR601", a.attrs["DEV"]))
         self.assertEqual(self.place(self.ground, (5, 5)).attrs.get("TAG", ""), "")
-        # deleting CR601 frees 01 for the next one
+        # deleting CR601 and its contact frees 01 for the next one (its contact left: below)
         with self.v.project.edit("del") as ed:
             ed.remove(self.v.sheet(), a.id)
+            ed.remove(self.v.sheet(), got.id)
         self.assertEqual(self.tag_of(self.place(self.coil, (2, 5))), "CR601")
+
+    def leftover(self):
+        """CR601 placed with a contact, then erased by hand: the contact left, tagged CR601,
+        with no device. Returns the contact."""
+        a = self.place(self.coil, (2, 8))
+        self.v.run(C.InsertCmd, self.contact, {})
+        type_in(self.v, "5,8", NEAREST)
+        c = [e for e in self.v.sheet().entities.values() if tags.is_child(e)][-1]
+        self.assertEqual(c.attrs.get("PARENT"), a.attrs["DEV"])
+        with self.v.project.edit("erased by hand") as ed:
+            ed.remove(self.v.sheet(), a.id)
+        return c
+
+    def assert_left_alone(self, c):
+        got = self.v.sheet().entities[c.id]
+        self.assertEqual(got.attrs.get("TAG"), "CR601")
+        self.assertNotIn(got.attrs.get("PARENT"), tags.devices(self.v.project))
+
+    def test_a_new_device_skips_a_leftover_contacts_tag(self):
+        # (the long battery, 0.30, seed 5252: an overload's contact F2502 left without it, the
+        # next fuses given F2502 and the contact linked to them; the owner, Nov 2026: new
+        # devices never take a leftover contact's tag)
+        c = self.leftover()
+        self.assertEqual(self.tag_of(self.place(self.coil, (2, 5))), "CR602")
+        self.assert_left_alone(c)
+
+    def test_typing_a_leftover_contacts_tag_links_it(self):
+        c = self.leftover()
+        b = self.place(self.coil, (2, 5))
+        self.assertEqual(self.tag_of(b), "CR602")
+        with self.v.project.edit("typed") as ed:
+            ed.change(self.v.sheet(), self.v.sheet().entities[b.id].copy(
+                attrs=dict(b.attrs, TAG="CR601", TAG_LOCK="1")))
+        self.assertEqual(self.v.sheet().entities[c.id].attrs.get("PARENT"), b.attrs["DEV"])
+        # and placed with that tag typed
+        with self.v.project.edit("erased again") as ed:
+            ed.remove(self.v.sheet(), b.id)
+        self.assert_left_alone(c)
+        d = self.place(self.coil, (2, 3), {"TAG": "CR601", "TAG_LOCK": "1"})
+        self.assertEqual(self.v.sheet().entities[c.id].attrs.get("PARENT"), d.attrs["DEV"])
+
+    def test_the_batterys_check(self):
+        # (BC.leftovers_not_taken: a device given a leftover's tag, unlocked, as numbering did
+        # before the fix, is caught; typed, locked, it isn't)
+        from tests import battery_checks as BC
+        c = self.leftover()
+        b = self.place(self.coil, (2, 5))
+        p, s = self.v.project, self.v.sheet()
+        self.assertEqual(BC.leftovers_not_taken(p, p.undo_stack[-1]), 0)
+        with p.edit("as numbering did") as ed:
+            ed.change(s, s.entities[b.id].copy(attrs=dict(b.attrs, TAG="CR601")))
+        self.assertEqual(s.entities[c.id].attrs.get("PARENT"), b.attrs["DEV"])
+        with self.assertRaises(AssertionError):
+            BC.leftovers_not_taken(p, p.undo_stack[-1])
+        p.undo()
+        with p.edit("typed") as ed:
+            ed.change(s, s.entities[b.id].copy(attrs=dict(b.attrs, TAG="CR601", TAG_LOCK="1")))
+        self.assertEqual(BC.leftovers_not_taken(p, p.undo_stack[-1]), 1)
+
+    def test_numbering_skips_a_leftover_contacts_tag(self):
+        c = self.leftover()
+        b = self.place(self.coil, (2, 5))
+        # Renumber sheet, Update numbers (only fix), a copy
+        self.win.renumber_sheet()
+        self.assertEqual(self.tag_of(b), "CR602")
+        with self.v.project.edit("untagged") as ed:
+            ed.change(self.v.sheet(), self.v.sheet().entities[b.id].copy(
+                attrs={"DEV": b.attrs["DEV"]}))
+        with self.v.project.edit("fix") as ed:
+            tags.fix_sheet(ed, self.v.project, self.v.sheet())
+        self.assertEqual(self.tag_of(b), "CR602")
+        self.v.set_selection({b.id})
+        self.v.run(C.CopyCmd)
+        type_in(self.v, "0,0", "@2,0", "")
+        self.assertEqual([d.attrs["TAG"] for d in devices(self.v)], ["CR602", "CR603"])
+        self.assert_left_alone(c)
+
+    def test_a_page_renumbered_skips_a_leftover_contacts_tag(self):
+        # CR701 left on page 7 (its contact there); page 6's CR601 becomes CR702 with page 7
+        c = self.leftover()
+        with self.v.project.edit("page 7") as ed:
+            ed.sheet_meta(self.v.sheet(), number="7")
+        self.assertEqual(self.v.sheet().entities[c.id].attrs.get("TAG"), "CR601")
+        p = self.v.project
+        s2 = p.make_sheet("Two")
+        with p.edit("second") as ed:
+            ed.add_sheet(s2, 1)
+            ed.sheet_meta(s2, number="6")
+            ed.change(self.v.sheet(), self.v.sheet().entities[c.id].copy(
+                attrs=dict(c.attrs, TAG="CR701")))
+        self.v.show_sheet(s2.id)
+        b = self.place(self.coil, (2, 5))
+        self.assertEqual(self.tag_of(b), "CR601")
+        with p.edit("page 7") as ed:
+            ed.sheet_meta(s2, number="7")
+            ed.sheet_meta(p.sheets[0], number="8")
+        self.assertEqual(self.tag_of(b), "CR702")
+        got = p.sheets[0].entities[c.id]
+        self.assertEqual(got.attrs.get("TAG"), "CR701")
+        self.assertNotIn(got.attrs.get("PARENT"), tags.devices(p))
+
+    def test_a_linked_contact_still_doesnt_count(self):
+        # (its tag is its device's: CR601 renumbered on its own is CR601 again, not CR602)
+        a = self.place(self.coil, (2, 8))
+        self.v.run(C.InsertCmd, self.contact, {})
+        type_in(self.v, "5,8", NEAREST)
+        self.win.renumber_sheet()
+        self.win.renumber_sheet()
+        self.assertEqual(self.tag_of(a), "CR601")
+        self.assertEqual(tags.used_counts(self.v.project, "CR", "6", skip={a.id},
+                                          on=self.v.sheet()), set())
+
+    def test_a_leftover_footprints_tag_is_skipped(self):
+        p = self.v.project
+        a = self.place(self.coil, (2, 8))
+        fp = self.win.library.get("footprint",
+                                  sorted(self.win.library.blocks("footprint")[0])[0])
+        panel = p.make_sheet("Panel")
+        panel.kind = "panel"
+        with p.edit("footprint") as ed:
+            ed.add_sheet(panel, 1)
+            ed.block(fp)
+            ed.add(panel, M.Insert(fp.name, (3, 3), defn=p.blocks[fp.name],
+                                   attrs=tags.link_footprint({}, a)))
+            ed.remove(self.v.sheet(), a.id)
+        self.assertEqual(tags.used_counts(p, "CR", "6"), {1})
+        self.assertEqual(self.tag_of(self.place(self.coil, (2, 5))), "CR602")
 
     def test_copies_get_their_own_tag_and_id(self):
         a = self.place(self.coil, (2, 8))

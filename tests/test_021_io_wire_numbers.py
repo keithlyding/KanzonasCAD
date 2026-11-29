@@ -176,6 +176,51 @@ class IoWireNumbersTest(unittest.TestCase):
         self.assertEqual(sum(1 for ws in gs.values()
                              if any(w.id in (wa, wb) for _s, w in ws)), 2)
 
+    def jumper(self, mod, a, b, out=1.0):
+        """A wire from the module's pin a out, along and back onto pin b, its id."""
+        pins = dict(mod.pin_points())
+        qa, qb = pins[a], pins[b]
+        with self.p.edit("jumper") as ed:
+            return ed.add(self.s, M.Wire([qa, (qa[0] - out, qa[1]), (qa[0] - out, qb[1]),
+                                          qb])).id
+
+    def test_a_wire_on_two_points_takes_the_address_no_other_has(self):
+        # (a wire on I:7/2 and I:7/3, another, on a second slot 7 module, on I:7/2 alone:
+        # the first is I:7/3, not a second I:7/2, whichever was drawn first)
+        for first in ("jumper", "single"):
+            a = self.place("1734-IB8 module", "8,9", {"SLOT": "7"})
+            b = self.place("1734-IB8 module", "20,9", {"SLOT": "7"})
+            if first == "jumper":
+                wj = self.jumper(a, "2", "3")
+                ws = self.wire_to(b, "2")
+            else:
+                ws = self.wire_to(b, "2")
+                wj = self.jumper(a, "2", "3")
+            self.set_io(True)
+            self.assertEqual((self.num(wj), self.num(ws)), ("I:7/3", "I:7/2"), first)
+            self.assertEqual(dupes.find(self.p)[1], {}, first)
+            # (the single wire erased: the jumper keeps its number, kept as numbers are)
+            with self.p.edit("erase") as ed:
+                ed.remove(self.s, ws)
+            self.assertEqual(self.num(wj), "I:7/3")
+            self.set_io(False)
+            with self.p.edit("clear") as ed:
+                for e in list(self.s.entities):
+                    ed.remove(self.s, e)
+
+    def test_two_wires_each_on_two_points_take_one_each(self):
+        # (the battery, seed 30: two modules both slot 7, one keeping point 1's address as
+        # Import I/O list does; a wire on its Local:9:O.Data.1 and I:7/2, another on the
+        # other's I:7/2 and I:7/3: both took I:7/2, the first of each one's in sorted order)
+        a = self.place("1734-IB8 module", "8,9", {"SLOT": "7", "ADDR1": "Local:9:O.Data.1"})
+        b = self.place("1734-IB8 module", "20,9", {"SLOT": "7"})
+        w1 = self.jumper(a, "1", "2")
+        w2 = self.jumper(b, "2", "3")
+        self.set_io(True)
+        got = (self.num(w1), self.num(w2))
+        self.assertIn(got, [("I:7/2", "I:7/3"), ("Local:9:O.Data.1", "I:7/2")])
+        self.assertEqual(dupes.find(self.p)[1], {})
+
     def test_every_wire_on_a_point_takes_its_address(self):
         # (two wires on one terminal are two groups, a pin joining none: both on IN 6, the
         # second kept a page number, the battery, seed 435)

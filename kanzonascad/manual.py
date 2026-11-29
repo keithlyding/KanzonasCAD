@@ -117,7 +117,8 @@ Ladder: places given by rung; see Ladders), <b>Rung numbers</b> and the <b>Rung 
 new ladders, and the height of new text.</li>
 <li><b>Schematic</b> (also <b>Schematic settings...</b>): the sheet size and zones every sheet
 uses unless it has its own (8 rows, A to H, and 10 columns to start), the device tag height
-(changing it resizes every tag), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
+(changing it resizes every tag), <b>Three-digit tag counts</b> (CR1001 instead of CR101, for
+pages with more than 99 devices of one letter; see Device tags), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
 letters device tags are made of: changing it can ask to retag the unlocked devices, see IEC
 60617 symbols), and the symbol color.</li>
 <li><b>Panel</b> (also <b>Panel settings...</b>): the footprint and dimension colors,
@@ -445,7 +446,8 @@ a timer TR601, the second in the sheet's order becomes K602), in the same single
 changed. <b>No</b> keeps their tags (Renumber sheet gives a sheet's the new letters later).
 <b>Cancel</b> cancels the whole Project properties change. With no such tags it doesn't ask.
 A device or contact with no tag yet shows the project's letter and a question mark: K?, X?,
-Q? in an IEC project (CR?, TB? in a JIC one).</li>
+Q? in an IEC project (CR?, TB? in a JIC one), and so does every report that names it (the
+wire list, the terminal strip list and plan, the device wiring list, the pull list).</li>
 <li><b>Panel footprints</b>: the outline of a real part, at real size, for panel layouts.
 KanzonasCAD comes with generic ones at typical sizes, in the Generic categories: breakers 1, 2
 and 3 pole, fuse holders, a motor protector, a surge protector and a rotary disconnect
@@ -920,7 +922,8 @@ block...</b> to change its drawing, move or add pins (Add pin) and move its tag 
 
 <h2>Device tags</h2>
 <p>Every device you place gets its tag by itself: the symbol's prefix, the page number and a
-two-digit count on that page. On page 6 that's <b>CR601</b>, CR602, <b>M601</b>, PB601...; on
+two-digit count on that page (three digits once the project is switched: more than 99 on a
+page, below). On page 6 that's <b>CR601</b>, CR602, <b>M601</b>, PB601...; on
 page 12, CR1201. The <code>CR?</code> you may have seen before means a device still waiting
 for a number (Renumber sheet gives it one); in an IEC project it shows its letter, <code>K?</code>.
 A contact not yet linked to a device shows the same.</p>
@@ -942,7 +945,26 @@ is kept and still follows its page (Update numbers keeping the numbers keeps it 
 take them.</p>
 <ul>
 <li>A new device takes the <b>lowest free</b> number for its prefix on its page, so deleting
-CR602 frees 02 for the next relay.</li>
+CR602 frees 02 for the next relay, once nothing else holds CR602: a contact (or a panel
+footprint) left behind when its device is erased keeps its tag and holds it, so numbering
+skips it (Contacts and cross-references, below).</li>
+<li><b>More than 99 on a page</b>: two digits end at CR199 on page 1 (CR1100 would read as a tag
+of page 11). When numbering would give a page its 100th device of one letter (a new device,
+Renumber sheet, Update numbers, a page renumbered, copies, a circuit or UDT placed, Import I/O
+list), it asks once for the whole change: <b>Switch the project to three-digit tag
+counts?</b> <b>Yes</b> retags the whole project in one step of its own (Undo takes it back):
+every tag numbering gave keeps its page and count in three digits (CR101 becomes CR1001; on page
+12, CR1201 becomes CR12001), the new devices get theirs (CR1100), and contacts, footprints and
+cross-references follow. A tag typed by hand stays as it is: a locked one, and an unlocked one
+not made as numbering makes them (an imported CR1 or MAIN, or another page's); when it reads as a three-digit tag
+(CR1005 typed on page 10 is page 1's 005 in three digits) its count is skipped, and so is the
+count of a tag a leftover contact holds. <b>No</b>
+leaves the new devices without a tag (CR?) and says why on the command line; it isn't asked
+again while the project is open. <b>Three-digit tag counts</b> in Project properties
+(Schematic) switches the project either way at any time, retagging it the same way; back to two
+digits only while no page has more than 99 of a letter (it says so and stays at three). With
+three digits a page holds 999 of a letter; past that a new device is left CR? and it says
+so.</li>
 <li><b>Copies</b> (Copy, Paste, Mirror keeping the original, Ctrl+drag) get their own tag;
 a device pasted onto another page takes that page's number (CR601 pasted on page 7 becomes
 CR701 when that's free).</li>
@@ -1004,7 +1026,8 @@ device, or <b>L</b> for a list of them, or <b>P</b> to <b>pick it on the drawing
 (the Sheets panel) and click the device (the pick box lights a device as you go over it;
 wires and other objects don't light up, as they can't be picked); you come back and the
 contact is placed, linked to it (Esc stops). A tag no device has yet is kept, and the contact links itself
-to the device that gets that tag. <b>Enter</b> places it on its own, linked to no device
+to the device you give that tag (typed on it: double-click it, or the Properties panel).
+<b>Enter</b> places it on its own, linked to no device
 (its reference shows <b>?</b>; double-click it to link it later), and so does a contact with
 no device in the project to offer. A Starter 3-pole is a device of its own with its own tag
 (M), not a contact of a coil: its auxiliary and overload contacts belong to it.</li>
@@ -1024,7 +1047,12 @@ the drawing, or Tag ticked in the Properties panel) stays shown. Relay
 contacts are never joined this way.</li>
 <li><b>Changing it later</b>: double-click the contact. "Belongs to" lists the project's
 devices; pick one or type a tag. Deleting a coil leaves its contacts unlinked (showing
-<b>?</b>) until a device takes that tag again.</li>
+<b>?</b>), still tagged with its tag, until you type that tag on a device (the coil put back,
+or another one); its panel footprint stays with its tag the same way. New devices never take
+a tag such a contact or footprint holds: a new device, Renumber sheet, Update numbers, a page
+renumbered, copies and the parts of a UDT skip it (CR601's contacts left, the next relay is
+CR602), so a leftover contact never ends up on a device it wasn't drawn for. Erase the
+contacts too, or link them elsewhere (Belongs to), and the tag is free again.</li>
 <li><b>Pin numbers</b>: a contact is numbered as it is placed, the way contactor and relay makers
 mark theirs: the first digit is the contact's number on its device, the second what it is
 (1-2 normally closed, 3-4 normally open, 5-6 a timed NC, 7-8 a timed NO). A device's first NO
@@ -1729,8 +1757,10 @@ point, as the list writes it (Local:3:O.Data.0); otherwise it is made from the m
 slot 2 (a continued piece uses its module's SLOT). A <b>PLC input</b> or <b>PLC output</b>
 point's wire takes the point's <b>address</b> (ADDR). A module with no SLOT and no address
 kept leaves its wires numbered as usual, and a locked number (typed by hand) stays. A wire on
-two points takes the first of their addresses in order. Two separate wires on one address
-(two modules both slot 3) both take it and are marked as duplicates, never joined. Changing
+two points takes the first of their addresses in order that no other wire has: beside a wire
+on I:2/7 alone, a wire on I:2/6 and I:2/7 is I:2/6, and a wire on I:2/7 and I:2/8 is I:2/8.
+Two separate wires with no other address to take (two modules both slot 3, two wires on one
+terminal) both take it and are marked as duplicates, never joined. Changing
 the setting, a SLOT or an address renumbers them with that change; turned off, they take
 page numbers again.</li>
 <li>Wire numbers go into PDF and DXF exports as text.</li>
@@ -1895,7 +1925,7 @@ the field wire lands on one side, the panel wiring on the other.</li>
 <li>The conductors are grouped by the locations they run between (<b>MCP &#8596; JB-1</b>), in
 wire number order. For each location: the terminal it lands on (<b>TB1-12</b>: the strip's tag
 and the terminal's number); where it lands on no terminal there, the devices' pins
-(<b>CR1:A1</b>). A terminal not on a strip yet shows TB?.</li>
+(<b>CR1:A1</b>). A terminal not on a strip yet shows TB? (X? in an IEC project).</li>
 <li>For each run you can type the <b>cable</b> (W101) and its <b>type</b> (12C #14 TC, or loose
 #14 THHN in 1" conduit), and choose how its conductors are marked: <b>Numbered</b> (black,
 with the wire number on them: shown as BLK, #6001) or <b>Color coded</b>. Type any conductor's
