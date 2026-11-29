@@ -6250,9 +6250,12 @@ def random_editing(log, out, ops, seed, drawing=None):
             if dump_at is not None and i == dump_at:
                 # (BATTERY_DUMP_AT=N: the project as it is before step N, to look into a failure)
                 p.save(os.path.join(out, "before-step-%d.kzcad" % i), backups=0)
+            top = p.undo_stack[-1] if p.undo_stack else None
             fn()
             s = v.sheet()
             v.set_selection(set())
+            if p.undo_stack and p.undo_stack[-1] is not top:
+                BC.leftovers_not_taken(p, p.undo_stack[-1])
             check_sheet(s)
             blocks_known(p, s)
             BC.check_index(s, crnd)

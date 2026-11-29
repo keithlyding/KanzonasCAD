@@ -1809,36 +1809,17 @@ def udt_others_alone(sheet, ed, was, now):
     two or more of the symbol's pins on it, is cut between them as any symbol placed on a
     wire cuts it (wires.break_under), its pieces beyond the pins left (the long battery, 0.30,
     seed 5222: one of its wires stretched by hand across the other's place, a fuse put on
-    it); and a contact of it whose device had been erased, kept with its tag, links itself
-    to a device the rebuild put down that took that tag, as the manual says a contact with a
-    tag no device has does (the long battery, 0.30, seed 5252: an overload contact F2502 left
-    without its overload relay; the rebuild of another put down fuses, the next free F2502).
-    Returns how many were cut."""
-    from kanzonascad import tags
+    it). A contact of it whose device had been erased, kept with its tag, is left alone too:
+    the devices the rebuild puts down never take its tag (the long battery, 0.30, seed 5252: an
+    overload contact F2502 left without its overload relay; the rebuild of another put down
+    fuses, given F2502, and the contact linked itself to them). Returns how many were cut."""
     put = [sheet.entities[op[2]] for op in ed.ops
            if op[0] == "ent" and op[1] == sheet.id and op[4] is not None and
            op[4].get("kind") == "insert" and op[2] in sheet.entities]
     gone = {op[2] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and op[4] is None}
-    # (the hidden ids of the devices before the edit: those now, less those of what it put
-    # down or changed, and those of what it erased or changed as they were)
-    devs = set(tags.devices(ed.project))
-    devs -= {(op[4].get("attrs") or {}).get("DEV") for op in ed.ops
-             if op[0] == "ent" and op[4] is not None}
-    devs |= {(op[3].get("attrs") or {}).get("DEV") for op in ed.ops
-             if op[0] == "ent" and op[3] is not None}
     cut = 0
     for i, d in was.items():
         if now.get(i) == d:
-            continue
-        a, b = d.get("attrs") or {}, (now.get(i) or {}).get("attrs") or {}
-        if d.get("kind") == "insert" and tags.is_child(sheet.entities.get(i)) and \
-                a.get("TAG") and a.get("PARENT") not in devs and \
-                dict(now[i], attrs=dict(b, PARENT=a.get("PARENT"))) == d:
-            new = [e for e in put if tags.is_device(e) and e.attrs.get("DEV") == b.get("PARENT")]
-            assert new and new[0].attrs.get("TAG", "").upper() == a["TAG"].upper(), \
-                "another placed UDT's contact %s linked to a device it wasn't tagged for" % i
-            CHECKED["UDT: another's contact without its device links to the new one of its "
-                    "tag"] += 1
             continue
         assert d.get("kind") == "wire" and i not in now and i in gone, \
             "UDT properties changed another placed UDT's %s %s" % (d.get("kind"), i)
@@ -1860,6 +1841,70 @@ def udt_others_alone(sheet, ed, was, now):
                 "another placed UDT's wire %s, cut by a symbol, lost its end %s" % (i, (x, y))
         cut += 1
     return cut
+
+
+def _dev_of(d):
+    return (d.get("attrs") or {}).get("DEV") if d and d.get("kind") == "insert" else None
+
+
+def leftovers_not_taken(project, ed):
+    """After edit ed (the newest): a contact or panel footprint that had no device before it
+    (its device erased by hand, or none yet), kept with its tag, linked itself in it only to
+    a device whose tag was typed (locked) or that already had that tag: numbering (a new
+    device, Renumber sheet, Update numbers, a page renumbered, a copy, a UDT's parts) never
+    gives a device a leftover's tag (the long battery, 0.30, seed 5252: an overload contact
+    F2502, its relay erased, linked to the next fuses, given F2502; the owner, Nov 2026: new
+    devices never take a leftover contact's tag). A drawing imported keeps the tags in its
+    file. Returns how many leftovers were linked again by a typed tag."""
+    from kanzonascad import tags
+    if ed.name.startswith("Import"):
+        return 0
+    moved = []
+    for op in ed.ops:
+        if op[0] != "ent" or not op[3] or not op[4] or op[3].get("kind") != "insert":
+            continue
+        a, b = op[3].get("attrs") or {}, op[4].get("attrs") or {}
+        d = project.blocks.get(op[3].get("block"))
+        if d is None or not (d.kind == "footprint" or (d.kind == "symbol" and
+                                                       d.role == "child")):
+            continue
+        if a.get("TAG") and b.get("PARENT") and b.get("PARENT") != a.get("PARENT"):
+            moved.append((a, b))
+    if not moved:
+        return 0
+    # (the hidden ids of the devices before the edit: those now, less those of what it put
+    # down or changed, and those of what it erased or changed as they were; whole sheets too)
+    now = set(tags.devices(project))
+    before = set(now)
+    by_dev = {}
+    for op in ed.ops:
+        if op[0] == "ent":
+            before.discard(_dev_of(op[4]))
+            if _dev_of(op[4]):
+                by_dev[_dev_of(op[4])] = (op[3], op[4])
+        elif op[0] == "sheet" and op[3]:
+            before -= {_dev_of(x) for x in op[3].get("entities", ())}
+    for op in ed.ops:
+        if op[0] == "ent" and _dev_of(op[3]):
+            before.add(_dev_of(op[3]))
+        elif op[0] == "sheet" and op[2]:
+            before |= {_dev_of(x) for x in op[2].get("entities", ())}
+    before.discard(None)
+    typed = 0
+    for a, b in moved:
+        if a.get("PARENT") in before or b["PARENT"] not in by_dev:
+            continue                    # (moved from a device, or to one not retagged here)
+        old, new = by_dev[b["PARENT"]]
+        na = new.get("attrs") or {}
+        oa = (old or {}).get("attrs") or {}
+        if na.get("TAG_LOCK") == "1" or (old and oa.get("TAG") == na.get("TAG")):
+            typed += 1
+            CHECKED["leftover contacts: one linked again by a tag typed on a device"] += 1
+            continue
+        raise AssertionError("a leftover contact %s (no device) linked itself to a device "
+                             "numbering gave its tag: %r" % (a.get("TAG"), na.get("TAG")))
+    CHECKED["leftover contacts: none linked by numbering"] += 1
+    return typed
 
 
 # ---- contact pin numbers (0.28): worked out here from the attributes, not pinnumbers.py -------
