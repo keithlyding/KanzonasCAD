@@ -3,6 +3,8 @@
 A device is a placed schematic symbol whose role is "device" or "parent" (a coil, a pushbutton,
 a fuse...) and whose symbol has a tag prefix (CR, M, PB...). Its tag is the prefix, the page
 number of its sheet and a two-digit count on that page: CR601, CR602, M601; on page 12, CR1201.
+A project switched to three-digit counts (digits(), past 99 devices of a letter on a page)
+makes them CR6001, CR6002; on page 12, CR12001 (set_digits).
 
 - A device placed without a tag gets the lowest free count for its prefix on its page.
 - A tag typed by hand is locked (attribute TAG_LOCK): numbering never changes it.
@@ -23,6 +25,11 @@ number of its sheet and a two-digit count on that page: CR601, CR602, M601; on p
   is kept as it is and still follows its page (tag_prefix); Renumber sheet and a copy give the
   project's letters, and so does Yes when the standard is changed (retag_letters). A device or
   contact with no tag yet shows the project's letter and "?" (K?: BlockDef.tag_letter).
+- Two digits end at 99: the 100th device of a letter on a page would be CR1100, read back as
+  page 11's count 00, and every one after it too (CR1110 is page 11's tenth). Numbering never
+  gives such a tag: the device is left with none (CR?, give()) and the project is told
+  (Project.tags_full); the program asks to switch the project to three-digit counts (the
+  owner, Nov 2026).
 """
 
 import re
@@ -99,8 +106,9 @@ def tag_prefix(project, e, standard=None):
     standard: as prefix_for's."""
     pre = prefix_for(project, e.defn, standard)
     tag = e.attrs.get("TAG", "")
+    w = digits(project)
     for other in (pre, e.defn.prefix, _letter(e.defn)):
-        if other and split(tag, other) is not None:
+        if other and split(tag, other, w) is not None:
             return other
     return pre
 
@@ -113,7 +121,7 @@ def other_letters(project, e, standard=None):
         return False
     pre = tag_prefix(project, e, standard)
     return pre != prefix_for(project, e.defn, standard) and \
-        split(e.attrs.get("TAG", ""), pre) is not None
+        split(e.attrs.get("TAG", ""), pre, digits(project)) is not None
 
 
 def to_retag(project, standard=None):
@@ -136,16 +144,48 @@ def locked(e):
     return e.attrs.get("TAG_LOCK") == "1"
 
 
-def split(tag, prefix):
-    """(page, count) of a tag made as prefix + page + two digits, else None."""
-    m = re.fullmatch(re.escape(prefix) + r"(\d+?)(\d\d)", tag or "")
+# the project setting: how many digits a tag's count on its page has (2, or 3 once switched)
+DIGITS = "tag_digits"
+
+
+def digits(project):
+    """The digits of a tag's count in project: 2 (CR101), or 3 (CR1001) once it was switched
+    to three-digit counts (set_digits; Project properties, Schematic, Three-digit tag counts)."""
+    return 3 if project is not None and project.settings.get(DIGITS) == 3 else 2
+
+
+def split(tag, prefix, width=2):
+    """(page, count) of a tag made as prefix + page + width digits, else None."""
+    m = re.fullmatch(re.escape(prefix) + r"(\d+?)(\d{%d})" % width, tag or "")
     if not m:
         return None
     return m.group(1), int(m.group(2))
 
 
-def make(prefix, page, count):
-    return "%s%s%02d" % (prefix, page, count)
+def make(prefix, page, count, width=2):
+    return "%s%s%0*d" % (prefix, page, width, count)
+
+
+def give(project, prefix, page, count):
+    """The tag numbering gives a device: prefix, page and count in the project's digits; or ""
+    when the count doesn't fit them (the 100th CR of page 1 with two digits: CR1100 reads as
+    page 11's), the device left with no tag (CR?), never one that reads as another page's, and
+    (prefix, page) kept in project.tags_full, asked about when the edit ends (the owner, Nov
+    2026: switch the project to three-digit counts?)."""
+    w = digits(project)
+    if count < 10 ** w:
+        return make(prefix, page, count, w)
+    project.tags_full.add((prefix, page))
+    return ""
+
+
+def _put_tag(attrs, tag):
+    """attrs with tag as its TAG, or none ("": no tag could be given)."""
+    if tag:
+        attrs["TAG"] = tag
+    else:
+        attrs.pop("TAG", None)
+    return attrs
 
 
 def used_counts(project, prefix, page, skip=(), on=None):
@@ -165,6 +205,7 @@ def used_counts(project, prefix, page, skip=(), on=None):
     None) not to count: ids are a sheet's own, so another sheet's device with the same id
     still counts (the long battery, 0.18, seed 3152: two DS404 after Update numbers)."""
     out = set()
+    w = digits(project)
     devs, held = set(), []
     for s in project.sheets:
         for e in s.inserts():
@@ -176,13 +217,13 @@ def used_counts(project, prefix, page, skip=(), on=None):
                 devs.add(e.attrs["DEV"])
             if e.id in skip and (on is None or s is on):
                 continue
-            got = split(e.attrs.get("TAG", ""), prefix)
+            got = split(e.attrs.get("TAG", ""), prefix, w)
             if got and got[0] == page:
                 out.add(got[1])
     pre = (prefix or "").upper()
     for e in held:
         if e.attrs.get("PARENT") not in devs:
-            got = split(e.attrs["TAG"].strip().upper(), pre)
+            got = split(e.attrs["TAG"].strip().upper(), pre, w)
             if got and got[0] == page:
                 out.add(got[1])
     return out
@@ -213,7 +254,9 @@ def new_attrs(project, sheet, defn, attrs):
     if not out.get("TAG"):
         page = project.sheet_number(sheet)
         pre = prefix_for(project, defn)
-        out["TAG"] = make(pre, page, lowest_free(used_counts(project, pre, page)))
+        tag = give(project, pre, page, lowest_free(used_counts(project, pre, page)))
+        if tag:
+            out["TAG"] = tag
     return out
 
 
@@ -344,11 +387,10 @@ def renumber_sheet(ed, project, sheet):
         n = 0
         for e in group:
             n = lowest_free(taken | set(range(1, n + 1)))
-            tag = make(p, page, n)
             attrs = dict(e.attrs)
             attrs.setdefault("DEV", uuid.uuid4().hex[:12])
-            if attrs.get("TAG") != tag or attrs != e.attrs:
-                attrs["TAG"] = tag
+            _put_tag(attrs, give(project, p, page, n))
+            if attrs != e.attrs:
                 ed.change(sheet, e.copy(attrs=attrs))
                 changed += 1
     return changed
@@ -378,6 +420,7 @@ def fix_sheet(ed, project, sheet, letters=False):
     only the devices whose tags are made of the other standard's letters (other_letters) are
     fixed, given the project's (retag_letters). Returns how many changed."""
     page = project.sheet_number(sheet)
+    w = digits(project)
     changed = 0
     key = order_key(sheet, sheet.number_order)
     # (a tag two devices have is fixed too: the later in order takes a free one; the tags of
@@ -392,10 +435,10 @@ def fix_sheet(ed, project, sheet, letters=False):
             if not other_letters(project, e):
                 continue
             pre = prefix_for(project, e.defn)
-            got = split(e.attrs.get("TAG", ""), tag_prefix(project, e))
+            got = split(e.attrs.get("TAG", ""), tag_prefix(project, e), w)
         else:
             pre = tag_prefix(project, e)
-            got = split(e.attrs.get("TAG", ""), pre)
+            got = split(e.attrs.get("TAG", ""), pre, w)
             if got is not None and got[0] == page and e.attrs.get("TAG") not in seen:
                 seen.add(e.attrs["TAG"])
                 continue
@@ -403,30 +446,129 @@ def fix_sheet(ed, project, sheet, letters=False):
         if got is not None and got[0] == page and not letters:
             taken.add(got[1])                   # (a duplicate: not its own count again)
         n = got[1] if got is not None and got[1] not in taken else lowest_free(taken)
-        attrs = dict(e.attrs, TAG=make(pre, page, n))
+        attrs = _put_tag(dict(e.attrs), give(project, pre, page, n))
         attrs.setdefault("DEV", uuid.uuid4().hex[:12])
-        seen.add(attrs["TAG"])
+        if attrs == e.attrs:
+            continue                    # (still no tag: the page has no count left)
+        seen.add(attrs.get("TAG"))
         ed.change(sheet, e.copy(attrs=attrs))
         changed += 1
+    return changed
+
+
+def _program_tag(project, e, width, page):
+    """(prefix, page, count) of device e's tag when numbering gave it (unlocked, made as the
+    project's tags are: prefix, page, its sheet's, and width digits), (prefix, None, None) when
+    it has no tag yet (none, or only its prefix and ?), else None: a tag typed by hand (or
+    imported, or another page's), kept as it is."""
+    pre = tag_prefix(project, e)
+    tag = (e.attrs.get("TAG") or "").strip()
+    if locked(e):
+        return None
+    if not tag or tag in (pre + "?", (e.defn.tag_letter or "") + "?"):
+        return pre, None, None
+    got = split(tag, pre, width)
+    return (pre,) + got if got is not None and got[0] == page else None
+
+
+def digits_fit(project, width):
+    """[(prefix, page)] whose counts don't fit width digits (a page past 99 of a letter, for
+    two): those set_digits(width) would leave with no tag."""
+    w = digits(project)
+    out = set()
+    for s in project.sheets:
+        for e in s.inserts():
+            if is_device(e):
+                got = _program_tag(project, e, w, project.sheet_number(s))
+                if got is not None and got[2] is not None and got[2] >= 10 ** width:
+                    out.add((got[0], project.sheet_number(s)))
+    return sorted(out)
+
+
+def set_digits(ed, project, width):
+    """Switch the project to tags of width digits (3: CR1001 on page 1, CR10001 on page 10; 2:
+    back to CR101), in edit ed (one step of Undo). Every device whose tag numbering gave
+    (_program_tag: unlocked and made as the project's tags are, of its sheet's page) keeps its
+    page and count in the new digits (CR105 becomes CR1005); one with no tag yet takes the
+    lowest free count of its page, in the sheet's numbering order. A locked tag, and an
+    unlocked one not made as numbering makes them (imported: CR1, MAIN; another page's), is a
+    tag typed by hand: kept as it is, its
+    count skipped when it reads as one in the new digits (CR1005 typed on page 10 holds page
+    1's 005); so does a leftover contact's tag (used_counts). A count that doesn't fit (past 99, back to two) leaves the device with no tag
+    (give). Contacts, footprints and cross-references follow as for any new tag. Returns how
+    many changed."""
+    old = digits(project)
+    if width == old:
+        return 0
+    plan = []                                   # (sheet, device, prefix, page, count or None)
+    held = set()                                # the tags kept as typed, upper case
+    for s in project.sheets:
+        page = project.sheet_number(s)
+        key = order_key(s, s.number_order)
+        devs = sorted((e for e in s.inserts() if is_device(e)),
+                      key=lambda e: key(e.pos, [q for _n, q in e.pin_points()]))
+        for e in devs:
+            got = _program_tag(project, e, old, page)
+            if got is None:
+                if e.attrs.get("TAG"):
+                    held.add(e.attrs["TAG"].strip().upper())
+                continue
+            plan.append((s, e, got[0], page, got[2]))
+    # (a leftover, a contact or footprint whose device is gone, keeps its tag as it is: it
+    # holds whatever count it reads as in the new digits, so no device takes its tag then)
+    alive = set(devices(project))
+    for s in project.sheets:
+        for e in s.inserts():
+            if not is_device(e) and _leftover_kind(e) and e.attrs.get("PARENT") not in alive:
+                held.add(e.attrs["TAG"].strip().upper())
+    taken = {}                                  # (prefix, page) -> counts
+    for tag in held:
+        for (pre, page) in {(p[2], p[3]) for p in plan}:
+            got = split(tag, pre.upper(), width)
+            if got and got[0] == page:
+                taken.setdefault((pre, page), set()).add(got[1])
+    # (read in the old digits above; given in the new ones from here)
+    ed.project_settings({DIGITS: width})
+    later, give_now = [], []
+    for item in plan:
+        s, e, pre, page, n = item
+        mine = taken.setdefault((pre, page), set())
+        if n is not None and n < 10 ** width and n not in mine:
+            mine.add(n)
+            give_now.append((s, e, make(pre, page, n, width)))
+        else:
+            later.append(item)
+    for s, e, pre, page, _n in later:
+        mine = taken[(pre, page)]
+        n = lowest_free(mine)
+        mine.add(n)
+        give_now.append((s, e, give(project, pre, page, n)))
+    changed = 0
+    for s, e, tag in give_now:
+        attrs = _put_tag(dict(e.attrs), tag)
+        attrs.setdefault("DEV", uuid.uuid4().hex[:12])
+        if attrs != e.attrs:
+            ed.change(s, e.copy(attrs=attrs))
+            changed += 1
     return changed
 
 
 def sync_pages(ed, project):
     """Unlocked device tags whose page part isn't their sheet's page number any more (the sheet
     was renumbered or moved) take the right page, keeping their count when it's free."""
+    w = digits(project)
     for s in project.sheets:
         page = project.sheet_number(s)
         for e in list(s.entities.values()):
             if not is_device(e) or locked(e):
                 continue
             pre = tag_prefix(project, e)
-            got = split(e.attrs.get("TAG", ""), pre)
+            got = split(e.attrs.get("TAG", ""), pre, w)
             if got is None or got[0] == page:
                 continue
             taken = used_counts(project, pre, page, skip={e.id}, on=s)
             n = got[1] if got[1] not in taken else lowest_free(taken)
-            attrs = dict(e.attrs, TAG=make(pre, page, n))
-            ed.change(s, e.copy(attrs=attrs))
+            ed.change(s, e.copy(attrs=_put_tag(dict(e.attrs), give(project, pre, page, n))))
 
 
 def retag_copies(project, sheet, ents):
@@ -448,10 +590,10 @@ def retag_copies(project, sheet, ents):
                 # becomes K701; its count kept when free)
                 pre = prefix_for(project, e.defn)
                 taken = used_counts(project, pre, page) | planned.setdefault(pre, set())
-                got = split(attrs.get("TAG", ""), tag_prefix(project, e))
+                got = split(attrs.get("TAG", ""), tag_prefix(project, e), digits(project))
                 n = got[1] if got and got[1] not in taken else lowest_free(taken)
                 planned[pre].add(n)
-                attrs["TAG"] = make(pre, page, n)
+                _put_tag(attrs, give(project, pre, page, n))
             e = e.copy(attrs=attrs)
         elif numbered(e) and any(e.attrs.get(a) for a in NUMBER_ATTRS):
             # a copied terminal takes the next free number on its strip (an outlet, on its

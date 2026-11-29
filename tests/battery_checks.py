@@ -1326,8 +1326,10 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
             "%s placed with an old hidden id" % tag
         if not tags.locked(e):
             # (in the project's letters: an IEC project's 81346 ones)
-            got = tags.split(tag, tags.prefix_for(project, e.defn))
-            assert got and got[0] == page, "%s placed on page %s" % (tag, page)
+            pre = tags.prefix_for(project, e.defn)
+            got = tags.split(tag, pre, tags.digits(project))
+            assert got and got[0] == page or (not tag and page_full(project, pre, page)), \
+                "%s placed on page %s" % (tag, page)
             same = [x for x in devices if x is not e and x.attrs.get("TAG") == tag]
             assert not same, "%s placed twice" % tag
     # (only symbols found alone at their spot: two of one block on one spot can't be told
@@ -1658,7 +1660,7 @@ def udt_standard(project, sheet, gid, lib):
                 e.defn.prefix
             if (e.defn.prefix, e.defn.role) == ("PS", "parent") and iec:
                 pre = "B"
-            assert tags.split(e.attrs.get("TAG", ""), pre), "%s tagged %s in a%s project" % (
+            assert tags.split(e.attrs.get("TAG", ""), pre, tags.digits(project)), "%s tagged %s in a%s project" % (
                 e.block_name, e.attrs.get("TAG"), "n IEC" if iec else " JIC")
     CHECKED["UDT: symbols and letters of the project's standard" +
             (" (IEC)" if iec else "")] += 1
@@ -1842,6 +1844,37 @@ def udt_others_alone(sheet, ed, was, now):
                 "another placed UDT's wire %s, cut by a symbol, lost its end %s" % (i, (x, y))
         cut += 1
     return cut
+
+
+def page_full(project, prefix, page):
+    """Every count of prefix on page is taken in the project's digits (01-99, or 001-999):
+    numbering leaves a new device there with no tag (tags.give)."""
+    from kanzonascad import tags
+    return len(tags.used_counts(project, prefix, page)) >= 10 ** tags.digits(project) - 1
+
+
+def tag_digits_right(project, sheet, only=None):
+    """The tags numbering gave the devices of sheet (those of ids only, when given) are in
+    the project's digits, of its page, none twice, and none of them a tag another page's
+    would be (CR1100 on page 1 with two digits, page 11's count 00: what numbering gave the
+    100th CR before 0.30.x). Worked out from the tags' text here, not from tags.split's
+    width."""
+    from kanzonascad import tags
+    w, page = tags.digits(project), project.sheet_number(sheet)
+    seen = set()
+    for e in sheet.inserts():
+        if not tags.is_device(e) or tags.locked(e) or not e.attrs.get("TAG") or \
+                (only is not None and e.id not in only):
+            continue
+        pre, tag = tags.tag_prefix(project, e), e.attrs["TAG"]
+        if not tag.startswith(pre + page):
+            continue                    # (imported, or a tag of the other standard's)
+        rest = tag[len(pre + page):]
+        assert re.fullmatch(r"\d{%d}" % w, rest), \
+            "%s on page %s: not %d digits after its page" % (tag, page, w)
+        assert tag not in seen, "%s twice on page %s" % (tag, page)
+        seen.add(tag)
+    CHECKED["tag digits: the tags in the project's digits, of their page"] += 1
 
 
 def _dev_of(d):
