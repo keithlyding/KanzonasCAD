@@ -1728,7 +1728,8 @@ def random_editing(log, out, ops, seed, drawing=None):
             # (a pick may click another device overlapping it: it belongs to the one clicked)
             parent = tags.devices(p).get(box.attrs.get("PARENT"))
             assert parent is not None, "the box belongs to no device"
-            assert box.tag() == parent[1].attrs.get("TAG"), "the box shows %s, not %s" % (
+            # (a device with no tag, left CR? on a page with no count left: the box shows none)
+            assert box.tag() == parent[1].attrs.get("TAG", ""), "the box shows %s, not %s" % (
                 box.tag(), parent[1].attrs.get("TAG"))
             assert xrefs.live(p, parent[0]), "the device lists nothing"
             BC.CHECKED["dashed box belongs to a device"] += 1
