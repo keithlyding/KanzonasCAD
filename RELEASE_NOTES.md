@@ -6,6 +6,19 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.30.5
+
+**New**
+- More than 99 devices of one letter on a page: when the 100th would be numbered, KanzonasCAD
+  asks whether to switch the project to three-digit tag counts (CR1001, CR1002 on page 1). Yes
+  retags every numbered device in one step of Undo; No leaves the new devices without a tag
+  (CR?). Project properties, Schematic, Three-digit tag counts switches it later.
+
+**Fixed**
+- The 100th device of a letter on a page no longer gets a tag that reads as another page's
+  (CR1100 on page 1 read as page 11), and the devices after it are no longer all given the
+  same tag.
+
 ## 0.30.4
 
 **Fixed**

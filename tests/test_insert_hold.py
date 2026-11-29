@@ -15,6 +15,10 @@ from kanzonascad import model as M
 class InsertHoldTest(unittest.TestCase):
     def setUp(self):
         self.win, self.v = window()
+        # (every symbol placed four times on one sheet passes 99 of a letter: the question
+        # whether to switch to three-digit tag counts, answered No here, where only the pins
+        # are looked at; unanswered it waited for ever, 0.30.5)
+        self.win.ask_three_digits = lambda _project, _full: False
         self.v.osnap_on = self.v.snap_on = self.v.ortho_on = self.v.polar_on = False
         self.lib = self.win.library
 
