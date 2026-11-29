@@ -1738,8 +1738,10 @@ point, as the list writes it (Local:3:O.Data.0); otherwise it is made from the m
 slot 2 (a continued piece uses its module's SLOT). A <b>PLC input</b> or <b>PLC output</b>
 point's wire takes the point's <b>address</b> (ADDR). A module with no SLOT and no address
 kept leaves its wires numbered as usual, and a locked number (typed by hand) stays. A wire on
-two points takes the first of their addresses in order. Two separate wires on one address
-(two modules both slot 3) both take it and are marked as duplicates, never joined. Changing
+two points takes the first of their addresses in order that no other wire has: beside a wire
+on I:2/7 alone, a wire on I:2/6 and I:2/7 is I:2/6, and a wire on I:2/7 and I:2/8 is I:2/8.
+Two separate wires with no other address to take (two modules both slot 3, two wires on one
+terminal) both take it and are marked as duplicates, never joined. Changing
 the setting, a SLOT or an address renumbers them with that change; turned off, they take
 page numbers again.</li>
 <li>Wire numbers go into PDF and DXF exports as text.</li>

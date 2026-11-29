@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.30.3
+
+**Fixed**
+- With Number wires on PLC I/O points by their address on, a wire on two PLC points could take
+  the same address as another wire even though its other address was free. It now takes an
+  address no other wire has. Two wires share one only when there is no other, such as two
+  modules in one slot, and they are marked as duplicates.
+
 ## 0.30.2
 
 **Fixed**
