@@ -94,7 +94,7 @@ def terminal_rows(project):
                 key=lambda t: (t[1][0], -t[1][1]))]
             left = names[0] if names else None
             right = names[-1] if len(names) > 1 else None
-            tag = (ins.attrs.get("TAG", "") or "").strip() or "TB?"
+            tag = (ins.attrs.get("TAG", "") or "").strip() or pull.no_strip(ins)
             term = (ins.attrs.get("TERM", "") or "").strip() or "?"
             out.append([tag, term, ", ".join(at.get(left, [])) if left else "",
                         ", ".join(at.get(right, [])) if right else "",

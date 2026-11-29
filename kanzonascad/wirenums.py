@@ -655,6 +655,27 @@ def _assemble_all(project):
 
 
 # ---- numbering -------------------------------------------------------------------------------
+def io_numbers(io, fixed, info):
+    """{group: its number} of the groups on PLC points (io: {group: [addresses]}), those with
+    a locked number (fixed) left out: an address of its points, as a number typed would be.
+    A group on one point takes its address. A group on two or more takes the first, in
+    sorted order, that no other group has taken (its number from before when that is one of
+    them), the groups with fewer points choosing first: a wire on I:7/2 and I:7/3 beside
+    one on I:7/2 alone is I:7/3, not a second I:7/2 (the battery, seed 30: two such wires
+    both took I:7/2). Two groups with no other choice (two modules both slot 3, two wires
+    on one terminal) both take it and dupes.py flags them: never joined."""
+    used = set(fixed.values())
+    out = {}
+    for g in sorted((g for g in io if g not in fixed),
+                    key=lambda g: (len(io[g]), info[g][0])):
+        addrs = sorted(io[g])
+        free = [a for a in addrs if a not in used]
+        had = [n for n in info[g][2] if n in free]
+        out[g] = had[0] if had else free[0] if free else addrs[0]
+        used.add(out[g])
+    return out
+
+
 def link_to(sheet, src):
     """A destination arrow's link to the source arrow it was paired with: "sheet id:id"."""
     return "%s:%s" % (sheet.id, src.id)
@@ -801,12 +822,9 @@ def sync(ed, project, renumber=None):
     outputs = tap_outputs(dist, tapped, info)
     want = dict(fixed)
     if by_io_address(project):
-        # (a group on a PLC point: its address, as a number typed would be; on two points,
-        # the first address in sorted order. Two groups on one address both take it and
-        # dupes.py flags them: never joined)
-        for g, addrs in io.items():
+        want.update(io_numbers(io, fixed, info))
+        for g in io:
             if g not in fixed:
-                want[g] = sorted(addrs)[0]
                 outputs.pop(g, None)
     # groups keep a number of theirs when it's right (of their page, not taken earlier)
     todo = []

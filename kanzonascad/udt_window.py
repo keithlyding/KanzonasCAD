@@ -216,7 +216,7 @@ class UdtBrowser(QDialog):
             have.add(last.upper())
         if self.sheet is not None:
             new = U.new_strip_tag(p, self.sheet)
-            if new.upper() not in have:
+            if new and new.upper() not in have:
                 self.strip.addItem("New strip %s" % new, new)
         i = self.strip.findData(last)
         self.strip.setCurrentIndex(max(0, i))

@@ -1168,6 +1168,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         return d.view if d else None
 
     def add_document(self, project):
+        project.on_tags_full = self.tags_full
         d = Document(project)
         v = d.view
         v.set_dark(self.acts["black"].isChecked())
@@ -4285,6 +4286,65 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             self._say("Sheet %s: numbered along the wires, but no source is picked (Numbering "
                       "source, Schematic tab): numbered across, then down" % ", ".join(
                           str(self.view().project.sheet_number(s)) for s in bad))
+
+    def tags_full(self, project, full):
+        """Numbering couldn't give tags in the edit just ended: full, {(prefix, page)} whose
+        counts are all taken in the project's digits (tags.give: the devices left CR?). With
+        two digits, asks once whether to switch the project to three (ask_three_digits; Yes
+        retags it in one step of its own: tags.set_digits); else, or No (not asked again
+        while the project is open), says why on the command line."""
+        from . import tags
+        # (the window it happened in, when this one shows the project in another window of
+        # its family, or was closed since it set on_tags_full)
+        here = [w for w, o in self.documents() if o.project is project]
+        active = QApplication.activeWindow()
+        win = active if active in [w for w in here] else \
+            (self if self in here else (here[0] if here else self))
+        if win is not self:
+            return win.tags_full(project, full)
+        where = self._full_pages(full)
+        if tags.digits(project) == 2 and not getattr(project, "three_digits_declined", False):
+            if self.ask_three_digits(project, full):
+                with project.edit("Three-digit tag counts") as ed:
+                    n = tags.set_digits(ed, project, 3)
+                self._say("Three-digit tag counts: %d device tag(s) retagged (CR101 is CR1001)"
+                          % n)
+                self._update_ui()
+                return
+            project.three_digits_declined = True
+        w = tags.digits(project)
+        self._say("No tag left for %s: every %d-digit count is taken there, so the new "
+                  "device(s) have none (shown with ?). %s" % (
+                      where, w, "Project properties, Schematic, Three-digit tag counts "
+                      "switches the project to CR1001, CR1002..." if w == 2 else
+                      "Move some devices to another page."), 15000)
+
+    @staticmethod
+    def _full_pages(full):
+        """"page 1 (CR, M), page 3 (PB)" of {(prefix, page)}."""
+        pages = {}
+        for pre, page in full:
+            pages.setdefault(page, []).append(pre)
+        return ", ".join("page %s (%s)" % (pg, ", ".join(sorted(pres)))
+                         for pg, pres in sorted(pages.items(),
+                                                key=lambda kv: (len(kv[0]), kv[0])))
+
+    def ask_three_digits(self, project, full):
+        """Asks whether to switch the project to three-digit tag counts: True for Yes."""
+        pre, page = sorted(full)[0]
+        r = QMessageBox.question(
+            self, "Device tags",
+            "No two-digit tag is left for %s: %s%s01 to %s%s99 are taken, and %s%s100 would "
+            "read as a tag of page %s1.\n\nSwitch the project to three-digit tag counts? Every "
+            "device tag numbering gave takes three digits, its page and count kept (%s%s01 "
+            "becomes %s%s001; on page 12, CR1201 becomes CR12001), and the new devices get "
+            "theirs. Locked tags stay as typed; contacts, footprints and cross-references "
+            "follow. One Undo step takes it back.\n\nNo: the new devices are left without a "
+            "tag (%s?). Project properties, Schematic, Three-digit tag counts switches the "
+            "project later." % (self._full_pages(full), pre, page, pre, page, pre, page, page,
+                                pre, page, pre, page, pre),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        return r == QMessageBox.Yes
 
     def update_numbers(self):
         """Update numbers and cross-references: device tags, wire numbers and cross-references,
