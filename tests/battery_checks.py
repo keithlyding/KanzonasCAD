@@ -26,6 +26,7 @@ import collections
 import math
 import os
 import random
+import re
 
 from kanzonascad import model as M
 from kanzonascad import geometry as G
@@ -1809,36 +1810,17 @@ def udt_others_alone(sheet, ed, was, now):
     two or more of the symbol's pins on it, is cut between them as any symbol placed on a
     wire cuts it (wires.break_under), its pieces beyond the pins left (the long battery, 0.30,
     seed 5222: one of its wires stretched by hand across the other's place, a fuse put on
-    it); and a contact of it whose device had been erased, kept with its tag, links itself
-    to a device the rebuild put down that took that tag, as the manual says a contact with a
-    tag no device has does (the long battery, 0.30, seed 5252: an overload contact F2502 left
-    without its overload relay; the rebuild of another put down fuses, the next free F2502).
-    Returns how many were cut."""
-    from kanzonascad import tags
+    it). A contact of it whose device had been erased, kept with its tag, is left alone too:
+    the devices the rebuild puts down never take its tag (the long battery, 0.30, seed 5252: an
+    overload contact F2502 left without its overload relay; the rebuild of another put down
+    fuses, given F2502, and the contact linked itself to them). Returns how many were cut."""
     put = [sheet.entities[op[2]] for op in ed.ops
            if op[0] == "ent" and op[1] == sheet.id and op[4] is not None and
            op[4].get("kind") == "insert" and op[2] in sheet.entities]
     gone = {op[2] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and op[4] is None}
-    # (the hidden ids of the devices before the edit: those now, less those of what it put
-    # down or changed, and those of what it erased or changed as they were)
-    devs = set(tags.devices(ed.project))
-    devs -= {(op[4].get("attrs") or {}).get("DEV") for op in ed.ops
-             if op[0] == "ent" and op[4] is not None}
-    devs |= {(op[3].get("attrs") or {}).get("DEV") for op in ed.ops
-             if op[0] == "ent" and op[3] is not None}
     cut = 0
     for i, d in was.items():
         if now.get(i) == d:
-            continue
-        a, b = d.get("attrs") or {}, (now.get(i) or {}).get("attrs") or {}
-        if d.get("kind") == "insert" and tags.is_child(sheet.entities.get(i)) and \
-                a.get("TAG") and a.get("PARENT") not in devs and \
-                dict(now[i], attrs=dict(b, PARENT=a.get("PARENT"))) == d:
-            new = [e for e in put if tags.is_device(e) and e.attrs.get("DEV") == b.get("PARENT")]
-            assert new and new[0].attrs.get("TAG", "").upper() == a["TAG"].upper(), \
-                "another placed UDT's contact %s linked to a device it wasn't tagged for" % i
-            CHECKED["UDT: another's contact without its device links to the new one of its "
-                    "tag"] += 1
             continue
         assert d.get("kind") == "wire" and i not in now and i in gone, \
             "UDT properties changed another placed UDT's %s %s" % (d.get("kind"), i)
@@ -1860,6 +1842,70 @@ def udt_others_alone(sheet, ed, was, now):
                 "another placed UDT's wire %s, cut by a symbol, lost its end %s" % (i, (x, y))
         cut += 1
     return cut
+
+
+def _dev_of(d):
+    return (d.get("attrs") or {}).get("DEV") if d and d.get("kind") == "insert" else None
+
+
+def leftovers_not_taken(project, ed):
+    """After edit ed (the newest): a contact or panel footprint that had no device before it
+    (its device erased by hand, or none yet), kept with its tag, linked itself in it only to
+    a device whose tag was typed (locked) or that already had that tag: numbering (a new
+    device, Renumber sheet, Update numbers, a page renumbered, a copy, a UDT's parts) never
+    gives a device a leftover's tag (the long battery, 0.30, seed 5252: an overload contact
+    F2502, its relay erased, linked to the next fuses, given F2502; the owner, Nov 2026: new
+    devices never take a leftover contact's tag). A drawing imported keeps the tags in its
+    file. Returns how many leftovers were linked again by a typed tag."""
+    from kanzonascad import tags
+    if ed.name.startswith("Import"):
+        return 0
+    moved = []
+    for op in ed.ops:
+        if op[0] != "ent" or not op[3] or not op[4] or op[3].get("kind") != "insert":
+            continue
+        a, b = op[3].get("attrs") or {}, op[4].get("attrs") or {}
+        d = project.blocks.get(op[3].get("block"))
+        if d is None or not (d.kind == "footprint" or (d.kind == "symbol" and
+                                                       d.role == "child")):
+            continue
+        if a.get("TAG") and b.get("PARENT") and b.get("PARENT") != a.get("PARENT"):
+            moved.append((a, b))
+    if not moved:
+        return 0
+    # (the hidden ids of the devices before the edit: those now, less those of what it put
+    # down or changed, and those of what it erased or changed as they were; whole sheets too)
+    now = set(tags.devices(project))
+    before = set(now)
+    by_dev = {}
+    for op in ed.ops:
+        if op[0] == "ent":
+            before.discard(_dev_of(op[4]))
+            if _dev_of(op[4]):
+                by_dev[_dev_of(op[4])] = (op[3], op[4])
+        elif op[0] == "sheet" and op[3]:
+            before -= {_dev_of(x) for x in op[3].get("entities", ())}
+    for op in ed.ops:
+        if op[0] == "ent" and _dev_of(op[3]):
+            before.add(_dev_of(op[3]))
+        elif op[0] == "sheet" and op[2]:
+            before |= {_dev_of(x) for x in op[2].get("entities", ())}
+    before.discard(None)
+    typed = 0
+    for a, b in moved:
+        if a.get("PARENT") in before or b["PARENT"] not in by_dev:
+            continue                    # (moved from a device, or to one not retagged here)
+        old, new = by_dev[b["PARENT"]]
+        na = new.get("attrs") or {}
+        oa = (old or {}).get("attrs") or {}
+        if na.get("TAG_LOCK") == "1" or (old and oa.get("TAG") == na.get("TAG")):
+            typed += 1
+            CHECKED["leftover contacts: one linked again by a tag typed on a device"] += 1
+            continue
+        raise AssertionError("a leftover contact %s (no device) linked itself to a device "
+                             "numbering gave its tag: %r" % (a.get("TAG"), na.get("TAG")))
+    CHECKED["leftover contacts: none linked by numbering"] += 1
+    return typed
 
 
 # ---- contact pin numbers (0.28): worked out here from the attributes, not pinnumbers.py -------
@@ -1964,6 +2010,47 @@ def _wire_group(wires, start):
     return out
 
 
+def _no_strip(project, e):
+    """What a terminal or strip e with no tag yet is called, from the project's standard and
+    the letters table (not the block's tag_letter): its prefix and "?" (TB?), the prefix's
+    IEC 81346-2 letter in a project of IEC 60617 symbols (X?); TB? with no prefix."""
+    from kanzonascad import tags
+    pre = e.defn.prefix if e.defn is not None else ""
+    if not pre:
+        return "TB?"
+    if project.settings.get("symbol_standard", "jic") == "iec":
+        pre = tags.IEC_LETTERS.get(pre, pre)
+    return pre + "?"
+
+
+def placeholders_follow(project):
+    """(0.30.1) A terminal on no strip yet is called by the project's letter in every report:
+    in a project of IEC 60617 symbols the wiring list, the pull list, the terminal list, the
+    terminal plan and the device wiring list never say TB? (X?), and in a JIC one never X?
+    (unless a terminal of a block of the user's own is called that)."""
+    from kanzonascad import panelwiring, pull, reports, strips
+    loose = [(s, e) for s in project.sheets for e in s.inserts()
+             if _has_term(e) and not (e.attrs.get("TAG") or "").strip()]
+    if not loose:
+        return
+    want = {_no_strip(project, e) for _s, e in loose}
+    bad = ({"TB?", "X?"} - want)
+    tables = {"wiring list": reports.wire_rows(project),
+              "terminal list": reports.terminal_rows(project),
+              "pull list": pull.table(project)[1],
+              "terminal plan": strips.plan_rows(project),
+              "device wiring list": panelwiring.rows(project)}
+    for name, rows in tables.items():
+        for row in rows:
+            for cell in row:
+                if not isinstance(cell, str):
+                    continue
+                for b in bad:
+                    assert not re.search(r"(^|[^A-Za-z0-9])%s" % re.escape(b), cell), \
+                        "the %s says %s (want %s): %r" % (name, b, sorted(want), row)
+    CHECKED["placeholders follow the standard"] += 1
+
+
 def strips_right(project):
     """(0.27) The terminal strips as the terminals on the drawing say, worked out here from
     every terminal and wire (not strips.py's nets or wirenums' groups): every terminal is in
@@ -2009,7 +2096,8 @@ def strips_right(project):
                 e.id, s.id, seen[(s.id, e.id)])
             st, r = by_place[(s.id, e.id)]
             par = devs.get(e.attrs.get("PARENT") or "")
-            want = ((par if par is not None else e).attrs.get("TAG") or "").strip() or "TB?"
+            want = ((par if par is not None else e).attrs.get("TAG") or "").strip() or \
+                _no_strip(project, par if par is not None else e)
             assert st.tag == want, "terminal %s on strip %s, not %s" % (e.id, st.tag, want)
             assert r.num == (e.attrs.get("TERM") or "").strip(), (r.num, e.attrs.get("TERM"))
             pins = dict(e.pin_points())
@@ -2159,7 +2247,7 @@ def panel_wiring_right(project):
                 if strip.startswith("tag:") and strip[4:] in strip_tags:
                     strip = strip_tags[strip[4:]]
                 stag = ((devs[strip][1] if strip in devs else e).attrs.get("TAG") or
-                        "").strip() or "TB?"
+                        "").strip() or _no_strip(project, devs[strip][1] if strip in devs else e)
                 key, name = (("term", strip, num), "%s-%s" % (stag, num)) if num else (
                     ("one", s.id, e.id), stag)
                 main = True
