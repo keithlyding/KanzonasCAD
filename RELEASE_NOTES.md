@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.30.6
+
+**Fixed**
+- Opening a big project and working out its wire numbers, terminal plan, pull list and reports
+  is faster: the wires' connections are worked out about three times as fast the first time.
+
 ## 0.30.5
 
 **New**
