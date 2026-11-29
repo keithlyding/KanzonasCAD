@@ -445,7 +445,8 @@ a timer TR601, the second in the sheet's order becomes K602), in the same single
 changed. <b>No</b> keeps their tags (Renumber sheet gives a sheet's the new letters later).
 <b>Cancel</b> cancels the whole Project properties change. With no such tags it doesn't ask.
 A device or contact with no tag yet shows the project's letter and a question mark: K?, X?,
-Q? in an IEC project (CR?, TB? in a JIC one).</li>
+Q? in an IEC project (CR?, TB? in a JIC one), and so does every report that names it (the
+wire list, the terminal strip list and plan, the device wiring list, the pull list).</li>
 <li><b>Panel footprints</b>: the outline of a real part, at real size, for panel layouts.
 KanzonasCAD comes with generic ones at typical sizes, in the Generic categories: breakers 1, 2
 and 3 pole, fuse holders, a motor protector, a surge protector and a rotary disconnect
@@ -942,7 +943,9 @@ is kept and still follows its page (Update numbers keeping the numbers keeps it 
 take them.</p>
 <ul>
 <li>A new device takes the <b>lowest free</b> number for its prefix on its page, so deleting
-CR602 frees 02 for the next relay.</li>
+CR602 frees 02 for the next relay, once nothing else holds CR602: a contact (or a panel
+footprint) left behind when its device is erased keeps its tag and holds it, so numbering
+skips it (Contacts and cross-references, below).</li>
 <li><b>Copies</b> (Copy, Paste, Mirror keeping the original, Ctrl+drag) get their own tag;
 a device pasted onto another page takes that page's number (CR601 pasted on page 7 becomes
 CR701 when that's free).</li>
@@ -1004,7 +1007,8 @@ device, or <b>L</b> for a list of them, or <b>P</b> to <b>pick it on the drawing
 (the Sheets panel) and click the device (the pick box lights a device as you go over it;
 wires and other objects don't light up, as they can't be picked); you come back and the
 contact is placed, linked to it (Esc stops). A tag no device has yet is kept, and the contact links itself
-to the device that gets that tag. <b>Enter</b> places it on its own, linked to no device
+to the device you give that tag (typed on it: double-click it, or the Properties panel).
+<b>Enter</b> places it on its own, linked to no device
 (its reference shows <b>?</b>; double-click it to link it later), and so does a contact with
 no device in the project to offer. A Starter 3-pole is a device of its own with its own tag
 (M), not a contact of a coil: its auxiliary and overload contacts belong to it.</li>
@@ -1024,7 +1028,12 @@ the drawing, or Tag ticked in the Properties panel) stays shown. Relay
 contacts are never joined this way.</li>
 <li><b>Changing it later</b>: double-click the contact. "Belongs to" lists the project's
 devices; pick one or type a tag. Deleting a coil leaves its contacts unlinked (showing
-<b>?</b>) until a device takes that tag again.</li>
+<b>?</b>), still tagged with its tag, until you type that tag on a device (the coil put back,
+or another one); its panel footprint stays with its tag the same way. New devices never take
+a tag such a contact or footprint holds: a new device, Renumber sheet, Update numbers, a page
+renumbered, copies and the parts of a UDT skip it (CR601's contacts left, the next relay is
+CR602), so a leftover contact never ends up on a device it wasn't drawn for. Erase the
+contacts too, or link them elsewhere (Belongs to), and the tag is free again.</li>
 <li><b>Pin numbers</b>: a contact is numbered as it is placed, the way contactor and relay makers
 mark theirs: the first digit is the contact's number on its device, the second what it is
 (1-2 normally closed, 3-4 normally open, 5-6 a timed NC, 7-8 a timed NO). A device's first NO
@@ -1897,7 +1906,7 @@ the field wire lands on one side, the panel wiring on the other.</li>
 <li>The conductors are grouped by the locations they run between (<b>MCP &#8596; JB-1</b>), in
 wire number order. For each location: the terminal it lands on (<b>TB1-12</b>: the strip's tag
 and the terminal's number); where it lands on no terminal there, the devices' pins
-(<b>CR1:A1</b>). A terminal not on a strip yet shows TB?.</li>
+(<b>CR1:A1</b>). A terminal not on a strip yet shows TB? (X? in an IEC project).</li>
 <li>For each run you can type the <b>cable</b> (W101) and its <b>type</b> (12C #14 TC, or loose
 #14 THHN in 1" conduit), and choose how its conductors are marked: <b>Numbered</b> (black,
 with the wire number on them: shown as BLK, #6001) or <b>Color coded</b>. Type any conductor's

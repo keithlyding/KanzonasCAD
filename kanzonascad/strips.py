@@ -113,6 +113,11 @@ class Strip:
         self.jumpers = []
 
 
+def unassigned(strip):
+    """Is strip the terminals on no strip yet (TB?, X? in an IEC project: pull.no_strip)?"""
+    return strip.tag.endswith("?")
+
+
 def layout(project, strip):
     """What the settings keep of a strip: {"order", "spares", "jumpers"} (each may be left
     out); a strip that has since got a strip device still finds what was kept by its tag."""
@@ -301,9 +306,10 @@ def context(project):
 
 
 def find(project, wires=True):
-    """[Strip] of the project, by tag (TB? last: terminals on no strip yet), each with its
-    terminals in order; wires: each terminal's sides worked out too (the Terminal strips
-    window lists the strips without, and works out a strip's when it shows it: sides)."""
+    """[Strip] of the project, by tag (TB?, X? in an IEC project, last: terminals on no strip
+    yet), each with its terminals in order; wires: each terminal's sides worked out too (the
+    Terminal strips window lists the strips without, and works out a strip's when it shows
+    it: sides)."""
     found = {}
     devs = tags.devices(project)
     for s in project.sheets:
@@ -314,7 +320,7 @@ def find(project, wires=True):
                 tag = tag.strip()
                 st = found.get(key)
                 if st is None:
-                    st = found[key] = (Strip(key, tag or "TB?"), {}, [])
+                    st = found[key] = (Strip(key, tag or pull.no_strip(e)), {}, [])
                 num = (e.attrs.get("TERM") or "").strip()
                 if num:
                     st[1].setdefault(num, []).append((s, e))
@@ -323,7 +329,8 @@ def find(project, wires=True):
             elif is_strip_device(e) and e.attrs.get("DEV"):
                 key = e.attrs["DEV"]
                 if key not in found:
-                    found[key] = (Strip(key, (e.attrs.get("TAG") or "").strip() or "TB?"),
+                    found[key] = (Strip(key, (e.attrs.get("TAG") or "").strip()
+                                                  or pull.no_strip(e)),
                                   {}, [])
     ctx = context(project) if wires else None
     out = []
@@ -356,7 +363,7 @@ def find(project, wires=True):
             if ctx is not None:
                 sides(ctx, st, r)
         out.append(st)
-    out.sort(key=lambda st: (st.tag == "TB?", natural(st.tag.upper()), st.key))
+    out.sort(key=lambda st: (unassigned(st), natural(st.tag.upper()), st.key))
     return out
 
 

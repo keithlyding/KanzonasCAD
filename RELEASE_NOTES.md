@@ -6,6 +6,21 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.30.2
+
+**Fixed**
+- In a project of IEC 60617 symbols, a terminal not on a strip yet now shows as X? in the wire
+  list, pull list, terminal strip list, terminal plan and device wiring list, and in their report
+  sheets, Excel and PDF files, as it does on the drawing. They said TB? before.
+
+## 0.30.1
+
+**Fixed**
+- A contact left behind when you erase its device (a relay coil, an overload relay) keeps its
+  tag, and new devices no longer take that tag. Before, the next new device of that letter got
+  it, and the contact moved onto that device (an overload contact could end up on fuses). To
+  put the contact back on a device, type its tag on that device.
+
 ## 0.30
 
 **New**
