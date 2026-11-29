@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.30.4
+
+**Fixed**
+- The first edit after opening a big project no longer pauses while near misses are checked on
+  every sheet.
+
 ## 0.30.3
 
 **Fixed**
