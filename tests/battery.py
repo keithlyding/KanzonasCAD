@@ -4752,6 +4752,36 @@ def random_editing(log, out, ops, seed, drawing=None):
                                 got[g] = None if a is None else cur | ({a} if a else set())
         return {g: (a, any(w.num_lock for _s, w in gs[g])) for g, a in got.items()}, gs
 
+    def io_apart():
+        """(0.30.1) Wires on PLC points share an address only when they have no other to
+        take: of the groups numbered by one address, all but the first to take it have every
+        address of theirs held by other groups (a wire on I:7/2 and I:7/3 beside one on I:7/2
+        alone is I:7/3; the battery, seed 30: two wires, each on I:7/2 and another free
+        point, both took I:7/2). Worked out from io_wanted(), not wirenums' reading."""
+        if not wirenums.enabled(p) or not wirenums.by_io_address(p):
+            return
+        want, gs = io_wanted()
+        holders = {}
+        for g, ws in gs.items():
+            for n in {w.num for _s, w in ws if w.num}:
+                holders.setdefault(n, set()).add(g)
+        free, seen = {}, False
+        for g, (addrs, locked) in want.items():
+            if addrs is None or locked or not addrs:
+                continue
+            seen = True
+            nums = {w.num for _s, w in gs[g]}
+            n = next(iter(nums)) if len(nums) == 1 else None
+            if n not in addrs or len(holders[n]) < 2:
+                continue
+            free.setdefault(n, []).append(any(not holders.get(a, set()) - {g} for a in addrs))
+        for n, got in free.items():
+            assert sum(got) <= 1, "wires on PLC points numbered %s %d times, %d of them " \
+                "with an address of their own free" % (n, len(holders[n]), sum(got))
+            BC.CHECKED["wires on one PLC address: none had another free"] += 1
+        if seen:
+            BC.CHECKED["wires on PLC points apart where they can be"] += 1
+
     def off_typed_number(g, n, gs):
         """Is n, group g's number, a tap's number off a wire with a number typed by hand,
         worked out from the drawing: a wire of another group touching an end of one of g's
@@ -4822,7 +4852,7 @@ def random_editing(log, out, ops, seed, drawing=None):
                     continue
                 nums = {w.num for _s, w in gs[g]}
                 if on:
-                    assert nums == {sorted(addrs)[0]}, \
+                    assert len(nums) == 1 and nums <= addrs, \
                         "a wire on PLC point %s is numbered %s" % (sorted(addrs), nums)
                     BC.CHECKED["wire on a PLC point numbered by its address"] += 1
                 else:
@@ -4832,6 +4862,8 @@ def random_editing(log, out, ops, seed, drawing=None):
                         "with I/O numbering off, a wire on PLC point %s is %s" % (
                             sorted(addrs), nums)
                     BC.CHECKED["wire on a PLC point numbered again when turned off"] += 1
+            if on:
+                io_apart()
         if rnd.random() < 0.5:
             # (left on for the steps after: everything else works with it too)
             with p.edit("Schematic settings") as ed:
@@ -6268,6 +6300,7 @@ def random_editing(log, out, ops, seed, drawing=None):
                 BC.strips_right(p)
                 BC.panel_wiring_right(p)
                 BC.contact_numbers_apart(p)
+                io_apart()
             if i % 50 == 49:
                 v.repaint()
                 APP.processEvents()
