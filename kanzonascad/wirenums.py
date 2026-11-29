@@ -193,12 +193,13 @@ def _straight(u, v):
     return u[0] * v[0] + u[1] * v[1] < -0.999
 
 
-def tap_at(sheet, a, p, b):
+def tap_at(sheet, a, p, b, runs_at=None):
     """a's end p, on wire b: is a tapped off b there? On b's middle, yes. On one of b's
     bends, unless a carries straight on from b's piece there (b then is the one turning off:
     both one run). End to end, a is a tap when two other ends there make a straight run
     through p and b is one of them (a bus ending at a drop and going on: the owner's
-    drawing, 0.18.3, M207's L1)."""
+    drawing, 0.18.3, M207's L1). runs_at: a dict keeping the runs through each point found,
+    for many questions about one sheet as it is (_meet)."""
     la, _ = _legs(a, p)
     lb, how = _legs(b, p)
     if how == "end" and a.pin_tap and not b.pin_tap:
@@ -212,14 +213,18 @@ def tap_at(sheet, a, p, b):
         return False
     if how == "corner":
         return not any(_straight(la[0], u) for u in lb)
-    ends = []
-    for o in _touching(sheet, p):
-        if o.kind == "wire" and (_same_pt(p, o.points[0]) or _same_pt(p, o.points[-1])):
-            got, _ = _legs(o, p)
-            if got:
-                ends.append((o.id, got[0]))
-    runs = [(x, y) for i, (x, u) in enumerate(ends) for y, v in ends[i + 1:]
-            if _straight(u, v)]
+    runs = None if runs_at is None else runs_at.get((p[0], p[1]))
+    if runs is None:
+        ends = []
+        for o in _touching(sheet, p):
+            if o.kind == "wire" and (_same_pt(p, o.points[0]) or _same_pt(p, o.points[-1])):
+                got, _ = _legs(o, p)
+                if got:
+                    ends.append((o.id, got[0]))
+        runs = [(x, y) for i, (x, u) in enumerate(ends) for y, v in ends[i + 1:]
+                if _straight(u, v)]
+        if runs_at is not None:
+            runs_at[(p[0], p[1])] = runs
     if len(runs) != 1:
         return False
     return a.id not in runs[0] and b.id in runs[0]
@@ -230,11 +235,7 @@ def _adjacent(sheet, w, split_taps=False, tapped_out=None):
     on w (its middle or end). split_taps: a wire tapped off another (tap_at) is not joined to
     it (numbered apart: tap_numbers "suffix" or "own") unless it keeps that wire's number
     (same_num). tapped_out: a dict given {(tap id, tapped id): the tap's end there} of the
-    taps kept apart, w's own and those off w."""
-    def apart(a, p, b):
-        # (a's end p tapped off b, a with a number of its own: not one group for numbering,
-        # the owner, 0.17.2)
-        return (a.own_num or (split_taps and not a.same_num)) and tap_at(sheet, a, p, b)
+    taps kept apart, w's own and those off w. (A whole sheet's at once: _adjacency.)"""
     near = {}
     for p in (w.points[0], w.points[-1]):
         for o in _touching(sheet, p):
@@ -252,18 +253,108 @@ def _adjacent(sheet, w, split_taps=False, tapped_out=None):
         pts = [p for p in (w.points[0], w.points[-1]) if o.touches(p, TOL)]
         pts += [q for q in (o.points[0], o.points[-1]) if w.touches(q, TOL) and
                 not any(_same_pt(q, r) for r in pts)]
-        for p in pts:
-            tw = (_same_pt(p, w.points[0]) or _same_pt(p, w.points[-1])) and apart(w, p, o)
-            to = (_same_pt(p, o.points[0]) or _same_pt(p, o.points[-1])) and apart(o, p, w)
+        (joined, taps_apart), = _meet(sheet, w, o, pts, (split_taps,), ({}, {}))
+        if tapped_out is not None:
+            for k, q in taps_apart:
+                _note_tap(tapped_out, k, q)
+        if joined:
+            out.add(o.id)
+    return out
+
+
+def _meet(sheet, w, o, pts, modes, memo):
+    """Wires w and o meeting at pts: for each mode (split_taps, as _adjacent's), (whether they
+    are joined, [((tap id, tapped id), the tap's end)] of the taps kept apart there). memo:
+    ({(wire id, x, y, wire id): tap_at's answer}, tap_at's runs_at), what other calls on the
+    sheet as it is already worked out."""
+    tapped, runs_at = memo
+
+    def tap(a, p, b):
+        k = (a.id, p[0], p[1], b.id)
+        got = tapped.get(k)
+        if got is None:
+            got = tapped[k] = bool(tap_at(sheet, a, p, b, runs_at))
+        return got
+    w_end = [_same_pt(p, w.points[0]) or _same_pt(p, w.points[-1]) for p in pts]
+    o_end = [_same_pt(p, o.points[0]) or _same_pt(p, o.points[-1]) for p in pts]
+    res = []
+    for split in modes:
+        # (a's end p tapped off b, a with a number of its own: not one group for numbering,
+        # the owner, 0.17.2)
+        w_apart = w.own_num or (split and not w.same_num)
+        o_apart = o.own_num or (split and not o.same_num)
+        joined, notes = False, []
+        for p, we, oe in zip(pts, w_end, o_end):
+            tw = we and w_apart and tap(w, p, o)
+            to = oe and o_apart and tap(o, p, w)
             # (kept at the tap's own end, not the point as the other wire has it: the two
             # can differ by a hair, and which is seen first depends on the order, seed 44)
-            if tw and tapped_out is not None:
-                _note_tap(tapped_out, (w.id, o.id), _own_end(w, p))
-            if to and tapped_out is not None:
-                _note_tap(tapped_out, (o.id, w.id), _own_end(o, p))
+            if tw:
+                notes.append(((w.id, o.id), _own_end(w, p)))
+            if to:
+                notes.append(((o.id, w.id), _own_end(o, p)))
             if not tw and not to:
-                out.add(o.id)
-    return out
+                joined = True
+        res.append((joined, notes))
+    return res
+
+
+def _adjacency(sheet, cur, modes):
+    """_adjacent of every wire of a sheet (cur: {id: wire}), for each mode (split_taps):
+    [({wire id: ids it connects with}, {(tap id, tapped id): the tap's end})], the same as
+    asking wire by wire, in a third of the time: each wire end's wires looked up once (for
+    the wire ending there and for the wires it ends on), the taps worked out once for both
+    modes and both wires of a pair (the first wire-group build of a sheet, 0.30.6: the
+    terminal plan of 5,000 terminals read the 10,000 wires' groups afresh, 0.3 s)."""
+    at = {}                     # wire id -> ({ids touching its first end}, {...its last end})
+    on = {}                     # wire id -> [wires with an end on it]
+    lookup, ents = sheet.index.query_point, sheet.entities      # (as _touching, by id)
+    for i, w in cur.items():
+        sets = []
+        for p in (w.points[0], w.points[-1]):
+            got = set()
+            x, y = p[0], p[1]
+            for j in lookup(p, TOL):
+                o = cur.get(j)
+                if o is None or j == i or o is not ents.get(j):
+                    continue
+                b = o.bbox()            # (most wires in the cells looked in are farther)
+                if b[0] - TOL <= x <= b[2] + TOL and b[1] - TOL <= y <= b[3] + TOL and \
+                        o.touches(p, TOL):
+                    got.add(j)
+                    on.setdefault(j, []).append(w)
+            sets.append(got)
+        at[i] = sets
+    memo = ({}, {})
+    res = [({}, {}) for _m in modes]
+    for i, w in cur.items():
+        mine = at[i]
+        if not mine[0] and not mine[1] and i not in on:
+            for adj, _pairs in res:     # (on its own: from a pin to a pin, most often)
+                adj[i] = set()
+            continue
+        ends = (w.points[0], w.points[-1])
+        near = {}
+        for k in (0, 1):
+            for j in mine[k]:
+                near[j] = cur[j]
+        for o in on.get(i, ()):
+            near.setdefault(o.id, o)
+        outs = [set() for _m in modes]
+        for j, o in near.items():
+            pts = [p for k, p in enumerate(ends) if j in mine[k]]
+            theirs = at[j]
+            pts += [q for k, q in enumerate((o.points[0], o.points[-1])) if i in theirs[k] and
+                    not any(_same_pt(q, r) for r in pts)]
+            for (joined, notes), out, (_adj, pairs) in zip(
+                    _meet(sheet, w, o, pts, modes, memo), outs, res):
+                for key, q in notes:
+                    _note_tap(pairs, key, q)
+                if joined:
+                    out.add(j)
+        for out, (adj, _pairs) in zip(outs, res):
+            adj[i] = out
+    return res
 
 
 def _own_end(w, p):
@@ -323,8 +414,15 @@ def _sheet_groups(sheet, split_taps=False):
     cur = {w.id: w for w in sheet.wires()}
     st = getattr(sheet, "_wire_adj" + sfx, None)
     if st is None:
-        pairs = {}
-        adj = {i: _adjacent(sheet, w, split_taps, pairs) for i, w in cur.items()}
+        # (the other way of joining taps worked out with it, when it hasn't been yet: the
+        # wire numbers ask for one, a terminal's or a pull list's wires the other, and most of
+        # the work is the same; brought up to date edit by edit as this one is)
+        other = "" if split_taps else "_split"
+        both = getattr(sheet, "_wire_adj" + other, None) is None
+        got = _adjacency(sheet, cur, (split_taps, not split_taps) if both else (split_taps,))
+        adj, pairs = got[0]
+        if both:
+            setattr(sheet, "_wire_adj" + other, (cur,) + got[1])
     else:
         old, adj, pairs = st
         # (a wire whose points are the same, its number changed say, connects the same)
