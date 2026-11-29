@@ -849,6 +849,14 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
   three-digit count holds it. No isn't asked again while the project is open; back to two
   digits only while every count fits. Not done: wire numbers have the same limit at the 1000th
   wire on a page (11000 on page 1 reads as page 11's, 11001 is page 11's first).
+- Leftover contacts (the owner, Nov 2026): a contact (or a panel footprint) whose device was
+  erased by hand keeps its tag, and automatic numbering skips that tag (a new device, Renumber
+  sheet, Update numbers, a page renumbered, copies, UDT parts: tags.used_counts), so a new
+  device never takes it and the leftover never links itself to a device it wasn't drawn for
+  (the long battery, 0.30, seed 5252: an overload contact F2502 on the next fuses). A tag
+  typed on a device still links it: that is how one is put back. Decided here: the same for a
+  contact placed with a tag no device has yet, and for terminals of a strip with no Terminal
+  strip symbol (a strip symbol placed later takes the next free tag; typed, it takes them).
 - Revisions: one project revision, each sheet may override it.
 - The library lives outside the program (Documents\KanzonasCAD Library); projects keep their
   own copies of the blocks (and, from part assignment on, parts) they use.

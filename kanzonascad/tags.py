@@ -190,23 +190,50 @@ def _put_tag(attrs, tag):
 
 def used_counts(project, prefix, page, skip=(), on=None):
     """Counts already taken for prefix on page, over the whole project (a tag typed by hand on
-    another sheet still takes its number). Only devices count: a contact's tag is its device's,
-    and so is a footprint's (counted, a drive's footprint and its power section on another
-    sheet, still tagged VFD201, made Renumber sheet skip 201: VFD204 one time, back to VFD201
-    the next once they had followed; the owner, Nov 2026, "I never know what they're going to
-    do"). skip: ids of devices on sheet on (or on every sheet when on is None) not to count:
-    ids are a sheet's own, so another sheet's device with the same id still counts (the long
-    battery, 0.18, seed 3152: two DS404 after Update numbers)."""
+    another sheet still takes its number), by devices and by leftovers: contacts (and
+    terminals) with a tag and no device, theirs erased by hand or none yet, and footprints
+    whose device was erased (_leftover_kind). So automatic numbering (a new device, Renumber
+    sheet, Update numbers, a page renumbered, copies, UDT parts) never gives a device a
+    leftover's tag, which would link the leftover to it (sync_children; the long battery,
+    0.30, seed 5252: an overload contact F2502, its relay erased, taken by the next fuses; the
+    owner, Nov 2026: new devices never take them). A tag typed on a device (locked) still
+    links them: that is how one is put back on a device. A contact or footprint linked to a
+    device doesn't count: its tag is its device's (counted, a drive's footprint and its power
+    section on another sheet, still tagged VFD201, made Renumber sheet skip 201: VFD204 one
+    time, back to VFD201 the next once they had followed; the owner, Nov 2026, "I never know
+    what they're going to do"). skip: ids of devices on sheet on (or on every sheet when on is
+    None) not to count: ids are a sheet's own, so another sheet's device with the same id
+    still counts (the long battery, 0.18, seed 3152: two DS404 after Update numbers)."""
     out = set()
     w = digits(project)
+    devs, held = set(), []
     for s in project.sheets:
         for e in s.inserts():
-            if (e.id in skip and (on is None or s is on)) or not is_device(e):
+            if not is_device(e):
+                if _leftover_kind(e):
+                    held.append(e)
+                continue
+            if e.attrs.get("DEV"):
+                devs.add(e.attrs["DEV"])
+            if e.id in skip and (on is None or s is on):
                 continue
             got = split(e.attrs.get("TAG", ""), prefix, w)
             if got and got[0] == page:
                 out.add(got[1])
+    pre = (prefix or "").upper()
+    for e in held:
+        if e.attrs.get("PARENT") not in devs:
+            got = split(e.attrs["TAG"].strip().upper(), pre, w)
+            if got and got[0] == page:
+                out.add(got[1])
     return out
+
+
+def _leftover_kind(e):
+    """A contact (or terminal) with a tag, or a footprint with a tag placed as some device's:
+    one that links itself to a device of its tag when it has none (sync_children)."""
+    return bool(e.attrs.get("TAG")) and (is_child(e) or (is_footprint(e) and
+                                                          bool(e.attrs.get("PARENT"))))
 
 
 def lowest_free(taken):
@@ -467,7 +494,7 @@ def set_digits(ed, project, width):
     unlocked one not made as numbering makes them (imported: CR1, MAIN; another page's), is a
     tag typed by hand: kept as it is, its
     count skipped when it reads as one in the new digits (CR1005 typed on page 10 holds page
-    1's 005). A count that doesn't fit (past 99, back to two) leaves the device with no tag
+    1's 005); so does a leftover contact's tag (used_counts). A count that doesn't fit (past 99, back to two) leaves the device with no tag
     (give). Contacts, footprints and cross-references follow as for any new tag. Returns how
     many changed."""
     old = digits(project)
@@ -487,6 +514,13 @@ def set_digits(ed, project, width):
                     held.add(e.attrs["TAG"].strip().upper())
                 continue
             plan.append((s, e, got[0], page, got[2]))
+    # (a leftover, a contact or footprint whose device is gone, keeps its tag as it is: it
+    # holds whatever count it reads as in the new digits, so no device takes its tag then)
+    alive = set(devices(project))
+    for s in project.sheets:
+        for e in s.inserts():
+            if not is_device(e) and _leftover_kind(e) and e.attrs.get("PARENT") not in alive:
+                held.add(e.attrs["TAG"].strip().upper())
     taken = {}                                  # (prefix, page) -> counts
     for tag in held:
         for (pre, page) in {(p[2], p[3]) for p in plan}:
@@ -574,8 +608,9 @@ def retag_copies(project, sheet, ents):
 # A contact (a symbol whose role is "child": a relay contact, an overload contact...) belongs
 # to a parent device (a coil, a pushbutton operator...) through the parent's hidden id: its
 # attribute PARENT holds the parent's DEV. It shows the parent's tag (kept in its TAG, which
-# follows the parent: sync_children). A contact with a tag but no parent yet links itself to
-# the device that takes that tag later.
+# follows the parent: sync_children). A contact with a tag but no parent yet (its device erased,
+# or none yet) links itself to a device given that tag later, typed on it: automatic numbering
+# skips the tags such leftovers hold (used_counts).
 
 def is_child(e):
     d = getattr(e, "defn", None)

@@ -35,14 +35,23 @@ def location_of(sheet, ins):
     return (ins.attrs.get("LOC", "") or "").strip() or sheet.location
 
 
+def no_strip(ins):
+    """What a terminal (or a strip) with no tag yet is shown as: its block's letter and "?",
+    as the drawing shows it (Insert.tag_text): TB?, X? in a project of IEC 60617 symbols
+    (BlockDef.tag_letter)."""
+    d = ins.defn
+    return ((d.tag_letter or d.prefix) if d is not None and d.prefix else "TB") + "?"
+
+
 def landing_name(ins, pin):
     """A wire's landing: a terminal by its strip and number (TB1-12, TB1 when it has no number
-    yet); anything else by its tag and pin (CR1:A1, a contact by its own number, CR1:13; the
+    yet; TB?-12, X?-12 in an IEC project, on no strip yet: no_strip); anything else by its tag and pin (CR1:A1, a contact by its own number, CR1:13; the
     block's name when it has no tag)."""
     tag = (ins.attrs.get("TAG", "") or "").strip()
     if is_terminal(ins):
         term = (ins.attrs.get("TERM", "") or "").strip()
-        return "%s-%s" % (tag or "TB?", term) if term else (tag or "TB?")
+        tag = tag or no_strip(ins)
+        return "%s-%s" % (tag, term) if term else tag
     return "%s:%s" % (tag or ins.block_name, ins.pin_number(pin))
 
 

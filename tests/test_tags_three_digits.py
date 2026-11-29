@@ -268,5 +268,34 @@ class ThreeDigitsTest(unittest.TestCase):
         self.assertEqual(Counter(self.all_tags()).most_common(1)[0][1], 1)
 
 
+    def test_leftover_contacts_with_three_digits(self):
+        # (0.30.1's rule, numbering skips a tag a leftover contact holds, in three digits too;
+        # and switching keeps a leftover's tag, its count held in the new digits)
+        first = self.fill(3)
+        no = self.win.library.get("symbol", "Contact NO")
+        with self.p.edit("contacts") as ed:
+            k = M.ensure_block(ed, self.p, no)
+            c2 = ed.add(self.s, M.Insert(k.name, (16.0, 2.0), defn=k,
+                                         attrs={"TAG": "CR102", "PARENT": first[1].attrs["DEV"]}))
+            # (a leftover of page 10's CR1005, which reads as page 1's 005 in three digits)
+            ed.add(self.s, M.Insert(k.name, (16.0, 3.0), defn=k,
+                                    attrs={"TAG": "CR1005", "PARENT": "gone"}))
+        with self.p.edit("erased") as ed:
+            ed.remove(self.s, first[1].id)
+        self.props(True)
+        self.assertEqual([self.tag(first[0]), self.tag(first[2])], ["CR1001", "CR1003"])
+        self.assertEqual(self.s.entities[c2.id].attrs["TAG"], "CR102")      # (kept)
+        self.assertEqual(tags.used_counts(self.p, "CR", "1"), {1, 3, 5})
+        e = self.place()
+        self.assertEqual(self.tag(e), "CR1002")
+        # a leftover made in three digits holds its count
+        with self.p.edit("erased") as ed:
+            ed.remove(self.s, e.id)
+        with self.p.edit("contact") as ed:
+            ed.add(self.s, M.Insert(k.name, (16.0, 4.0), defn=k,
+                                    attrs={"TAG": "CR1004", "PARENT": "gone2"}))
+        self.assertEqual(self.tag(self.place((14.0, 8.0))), "CR1002")
+        self.assertEqual(self.tag(self.place((14.0, 7.0))), "CR1006")
+
 if __name__ == "__main__":
     unittest.main()
