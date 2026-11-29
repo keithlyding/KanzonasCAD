@@ -59,6 +59,9 @@ DEFAULT_SETTINGS = {
     # the symbols Insert symbol offers: "jic" (JIC/NFPA, US) or "iec" (IEC 60617): a project's
     # own (Project properties, Schematic; 0.29); every project from before is JIC
     "symbol_standard": "jic",
+    # the digits of a device tag's count on its page: 2 (CR101), or 3 (CR1001) once switched
+    # (past 99 devices of a letter on a page; tags.set_digits)
+    "tag_digits": 2,
     "fp_label_height": 0.08,    # what footprints show on them, paper inches (0.1 before 0.18.1)
     "fp_label_color": "",       # their color ("": the footprint's; the owner, 0.18.7: a
                                 # footprint on layer 0 is white, "I want the tagname to be
@@ -4093,6 +4096,12 @@ class Project:
         self.undo_stack = []
         self.redo_stack = []
         self.saved_at = 0           # len(undo_stack) when last saved (or -1: never matches)
+        # (prefix, page) numbering couldn't give a tag in the edit going on (its count past the
+        # project's digits: tags.give); when the edit ends, on_tags_full(project, them) is
+        # called (the window asks whether to switch to three-digit counts), when it is set
+        self.tags_full = set()
+        self.on_tags_full = None
+        self._edits_open = 0
         self.listeners = []         # called with no arguments after each change
         self.revision = 0           # counts the changes (edits, undo, redo): the views keep a
                                     # picture of the drawing until it moves on
@@ -4480,9 +4489,26 @@ class _EditContext:
         self.ed = Edit(project, name)
 
     def __enter__(self):
+        self.ed.project._edits_open += 1
         return self.ed
 
     def __exit__(self, exc_type, exc, tb):
+        p = self.ed.project
+        p._edits_open -= 1
+        try:
+            out = self._end(exc_type)
+        except BaseException:
+            if not p._edits_open:
+                p.tags_full = set()             # (the failed step's devices are gone)
+            raise
+        if not p._edits_open and p.tags_full:
+            full, p.tags_full = p.tags_full, set()
+            # (said once the outermost edit has ended, for every device of it at once)
+            if exc_type is None and p.on_tags_full is not None:
+                p.on_tags_full(p, full)
+        return out
+
+    def _end(self, exc_type):
         if exc_type is not None:
             # put back what this failed step had already changed
             self.ed.project._apply(self.ed.ops, undo=True)

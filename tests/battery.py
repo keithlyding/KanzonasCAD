@@ -695,6 +695,19 @@ def random_editing(log, out, ops, seed, drawing=None):
     crnd = random.Random(seed * 7919 + 1)
     BC.CHECKED.clear()           # (the checks' own: the steps stay the same)
     win, v = window()
+    # (0.30.x: numbering past 99 devices of a letter on a page asks whether to switch the
+    # project to three-digit tag counts; answered at random, with numbers of its own so the
+    # steps stay as they were, and its outcome checked in op_tag_digits and as it comes)
+    asked_digits = []
+    drnd = random.Random(seed * 31 + 7)
+
+    def ask_digits(_win, _project, full):
+        yes = drnd.random() < 0.5
+        asked_digits.append((sorted(full), yes))
+        return yes
+    # (on the class: every window the battery opens on the project asks this way)
+    type(win).ask_three_digits = ask_digits
+    digit_sheets = set()                # (the sheets op_tag_digits made)
     if drawing:
         closer = DialogCloser() if CLOSER is None else None
         try:
@@ -1292,8 +1305,10 @@ def random_editing(log, out, ops, seed, drawing=None):
                 want = tags_mod.IEC_ROLE_LETTERS.get((d.prefix, d.role)) or \
                     tags_mod.IEC_LETTERS.get(d.prefix, d.prefix)
             tag = new[0].attrs.get("TAG", "")
-            assert tags_mod.split(tag, want) is not None, "%s placed tagged %s, not %s..." % (
-                name, tag, want)
+            # (none when its page has no count left: page_full)
+            assert tags_mod.split(tag, want, tags_mod.digits(p)) is not None or (
+                not tag and BC.page_full(p, want, p.sheet_number(s))), \
+                "%s placed tagged %s, not %s..." % (name, tag, want)
             BC.CHECKED["a new device tagged with the project's letters"] += 1
         if linked is not None and len(new) == 1:
             got = new[0].attrs.get("PARENT", "")
@@ -2585,7 +2600,10 @@ def random_editing(log, out, ops, seed, drawing=None):
                     if tags_mod.is_device(e) and not tags_mod.locked(e):
                         # (a tag of the other standard's letters is kept: its own)
                         got = tags_mod.split(e.attrs.get("TAG", ""),
-                                             tags_mod.tag_prefix(p, e))
+                                             tags_mod.tag_prefix(p, e), tags_mod.digits(p))
+                        if not e.attrs.get("TAG") and \
+                                BC.page_full(p, tags_mod.tag_prefix(p, e), page):
+                            continue            # (no count left there: left with no tag)
                         assert got is not None and got[0] == page, \
                             "%s on sheet %s after Update numbers" % (e.attrs.get("TAG"), page)
                         k = e.attrs["TAG"]
@@ -2613,16 +2631,19 @@ def random_editing(log, out, ops, seed, drawing=None):
                                     tags_mod.tag_prefix(p, e) != prefix or \
                                     (sx is sh and not tags_mod.locked(e)):
                                 continue
-                            got = tags_mod.split(e.attrs.get("TAG", ""), prefix)
+                            got = tags_mod.split(e.attrs.get("TAG", ""), prefix,
+                                                 tags_mod.digits(p))
                             if got and got[0] == page:
                                 held.add(got[1])
                     group = [e for e in mine if tags_mod.prefix_for(p, e.defn) == prefix]
-                    want, n = [], 0
-                    while len(want) < len(group):
+                    # (as many as the project's digits hold: the rest left with no tag)
+                    want, n, top = [], 0, 10 ** tags_mod.digits(p)
+                    while len(want) < len(group) and n + 1 < top:
                         n += 1
                         if n not in held:
                             want.append(n)
-                    got = sorted(tags_mod.split(e.attrs["TAG"], prefix)[1] for e in group)
+                    got = sorted(tags_mod.split(e.attrs["TAG"], prefix, tags_mod.digits(p))[1]
+                                 for e in group if e.attrs.get("TAG"))
                     assert got == want, "renumbered %s on sheet %s: %s, not %s" % (
                         prefix, page, got, want)
             BC.CHECKED["renumbered: the lowest free numbers"] += 1
@@ -2791,7 +2812,8 @@ def random_editing(log, out, ops, seed, drawing=None):
             return                      # (a pick there took another symbol: not checked)
         with p.edit("Renumber sheet") as ed:
             tags_mod.renumber_sheet(ed, p, s)
-        got = [tags_mod.split(s.entities[e.id].attrs.get("TAG", ""), "CB") for e in cbs]
+        got = [tags_mod.split(s.entities[e.id].attrs.get("TAG", ""), "CB", tags_mod.digits(p))
+               for e in cbs]
         if all(g is not None for g in got) and all(not tags_mod.locked(s.entities[e.id])
                                                    for e in cbs):
             counts = [g[1] for g in got]
@@ -5428,6 +5450,102 @@ def random_editing(log, out, ops, seed, drawing=None):
                                                                           ("", 1 / 48)])
             win._set_scale(name, val)
 
+    def op_tag_digits():
+        # (0.30.x, the owner: past 99 devices of a letter on a page the project is asked to
+        # switch to three-digit counts) a new sheet with 99 pilot lights, then the 100th placed
+        # as a person does: asked once; Yes retags the project (pages and counts kept, locked
+        # tags as typed, one Undo step), No leaves it LT? with no tag read as another page's.
+        # In a project already switched, Project properties sets two digits again when every
+        # count fits (else says so and keeps three)
+        nonlocal s
+        from unittest import mock
+        from kanzonascad import dialogs
+        if tags_mod.digits(p) == 3:
+            over = tags_mod.digits_fit(p, 2)
+            warned = []
+
+            def exec_(dlg):
+                from PySide6.QtWidgets import QCheckBox
+                dlg.findChild(QCheckBox, "tag_digits").setChecked(False)
+                return QDialog.Accepted
+            with mock.patch.object(dialogs.QDialog, "exec", exec_), \
+                    mock.patch.object(QMessageBox, "warning",
+                                      side_effect=lambda *a: warned.append(a)):
+                win.project_properties(1)
+            if over:
+                assert warned and tags_mod.digits(p) == 3, "back to two digits past 99"
+                BC.CHECKED["tag digits: kept at three past 99"] += 1
+            else:
+                assert not warned and tags_mod.digits(p) == 2, "not back to two digits"
+                for sh in p.sheets:
+                    if sh.id in digit_sheets:
+                        BC.tag_digits_right(p, sh)
+                BC.CHECKED["tag digits: back to two"] += 1
+            return
+        if len(p.sheets) < 8:
+            win.add_sheet()
+            s = v.sheet()
+            digit_sheets.add(s.id)
+        elif s is p.title_block or s.kind == "panel":
+            return
+        page = p.sheet_number(s)
+        light = lib.get("symbol", "Pilot light")
+        pre = tags_mod.prefix_for(p, light)
+        with p.edit("99 pilot lights") as ed:
+            d = M.ensure_block(ed, p, light)
+            name = d.name
+            for i in range(99 - len(tags_mod.used_counts(p, pre, page))):
+                ed.add(s, M.Insert(d.name, (1.0 + (i % 11) * 1.2, 1.0 + (i // 11) * 0.9),
+                                   defn=d, attrs=tags_mod.new_attrs(p, s, d, {})))
+        mine = {e.id for e in s.inserts() if e.block == name}
+        before = {(sh.id, e.id): (e.attrs.get("TAG"), tags_mod.locked(e),
+                                  tags_mod.split(e.attrs.get("TAG", ""),
+                                                 tags_mod.tag_prefix(p, e)))
+                  for sh in p.sheets for e in sh.inserts() if tags_mod.is_device(e)}
+        n_asked, steps = len(asked_digits), len(p.undo_stack)
+        # (No said before in this project: not asked again, said)
+        declined = getattr(p, "three_digits_declined", False)
+        v.run(C.InsertCmd, light, {})
+        v.input_text(fmt((14.5, 10.0)))
+        finish()
+        new = [e for e in s.inserts() if (s.id, e.id) not in before and tags_mod.is_device(e)]
+        mine |= {e.id for e in new}
+        assert len(new) == 1 and len(asked_digits) == n_asked + (0 if declined else 1), \
+            "the 100th %s: asked %d times" % (pre, len(asked_digits) - n_asked)
+        BC.CHECKED["tag digits: the 100th asks once" if not declined else
+                   "tag digits: No said before, not asked again"] += 1
+        if not declined and asked_digits[-1][1]:
+            assert tags_mod.digits(p) == 3 and len(p.undo_stack) == steps + 2, \
+                "Yes didn't switch to three digits in a step of its own"
+            got = tags_mod.split(s.entities[new[0].id].attrs.get("TAG", ""), pre, 3)
+            assert got is not None and got[0] == page and got[1] >= 100, \
+                s.entities[new[0].id].attrs
+            for (sid, eid), (tag, lock, got) in before.items():
+                e = p.sheet_by_id(sid).entities[eid]
+                here = p.sheet_number(p.sheet_by_id(sid))
+                if lock or (tag and not tag.endswith("?") and (got is None or got[0] != here)):
+                    assert e.attrs.get("TAG") == tag, "a typed tag %s changed" % tag
+                elif got is not None:
+                    now = tags_mod.split(e.attrs.get("TAG", ""), tags_mod.tag_prefix(p, e), 3)
+                    assert now is not None and now[0] == got[0], \
+                        "%s became %s" % (tag, e.attrs.get("TAG"))
+            BC.tag_digits_right(p, s, mine)
+            p.undo()
+            assert tags_mod.digits(p) == 2 and s.entities[new[0].id].attrs.get("TAG") is None, \
+                "Undo didn't take the switch back"
+            p.redo()
+            BC.CHECKED["tag digits: Yes switched, one Undo step"] += 1
+        else:
+            assert tags_mod.digits(p) == 2 and "TAG" not in new[0].attrs, new[0].attrs
+            assert "No tag left for page %s" % page in win.cmdline.history.toPlainText()
+            BC.tag_digits_right(p, s, mine)
+            BC.CHECKED["tag digits: No left it without a tag"] += 1
+        # (the lights taken away, the 100th too: the sheet as light as the others, and the
+        # project can go back to two digits)
+        with p.edit("lights away") as ed:
+            for eid in mine:
+                ed.remove(s, eid)
+
     def op_new_sheet():
         if len(p.sheets) >= 6:
             return
@@ -6194,7 +6312,9 @@ def random_editing(log, out, ops, seed, drawing=None):
                 sh = p.sheet_by_id(k[0])
                 e = sh.entities[k[1]]
                 pre = tags_mod.prefix_for(p, e.defn)
-                assert got[1] is False and tags_mod.split(got[0], pre) is not None, \
+                assert got[1] is False and (
+                    tags_mod.split(got[0] or "", pre, tags_mod.digits(p)) is not None or
+                    (not got[0] and BC.page_full(p, pre, p.sheet_number(sh)))), \
                     "%s not retagged with %s: %r" % (tag, pre, got)
             else:
                 assert got == (tag, lock), "the symbol standard changed %r to %r" % (tag, got)
@@ -6237,7 +6357,7 @@ def random_editing(log, out, ops, seed, drawing=None):
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_join, 3), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
-             (op_udt, 4), (op_udt_copy, 2)]
+             (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1)]
     fns = [f for f, w in table for _i in range(w)]
     roundtrips = 0
     path = os.path.join(out, "random.kzcad")

@@ -1663,6 +1663,9 @@ def run(log_path):
         own: (project, sheet, the coil's block, the contact's)."""
         coil, no = w.library.get("symbol", "Relay coil"), w.library.get("symbol", "Contact NO")
         p = M.Project.new()
+        # (more than 99 relays on its page: three-digit tag counts, as Yes to the question
+        # makes them, so placing 100 more numbers them without asking)
+        p.settings["tag_digits"] = 3
         s = p.sheets[0]
         p.blocks[coil.name], p.blocks[no.name] = coil, no
         for i in range(700):

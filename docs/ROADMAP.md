@@ -839,6 +839,16 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
 - A file that can't be written (a PDF open in Adobe, a workbook open in Excel) is always said
   in a message box, never passed over (the owner, 0.26); PDFs are written beside the file and
   put in its place, so an old PDF never passes for the new one.
+- Tags past 99 devices of a letter on a page (the owner, Nov 2026): two digits stay the
+  rule (CR101); numbering that would give a page its 100th (CR1100 read as page 11's 00)
+  leaves the device CR? and asks once per change whether to switch the project to three-digit
+  counts (CR1001, page 10 CR10001): a project setting (tag_digits; Project properties,
+  Schematic, Three-digit tag counts), one Undo step, every tag numbering gave keeping its page
+  and count (tags.set_digits). Decided here: "a tag typed by hand", kept, is a locked one or an
+  unlocked one not made as numbering makes them (imported CR1, MAIN); one that reads as a
+  three-digit count holds it. No isn't asked again while the project is open; back to two
+  digits only while every count fits. Not done: wire numbers have the same limit at the 1000th
+  wire on a page (11000 on page 1 reads as page 11's, 11001 is page 11's first).
 - Revisions: one project revision, each sheet may override it.
 - The library lives outside the program (Documents\KanzonasCAD Library); projects keep their
   own copies of the blocks (and, from part assignment on, parts) they use.

@@ -117,7 +117,8 @@ Ladder: places given by rung; see Ladders), <b>Rung numbers</b> and the <b>Rung 
 new ladders, and the height of new text.</li>
 <li><b>Schematic</b> (also <b>Schematic settings...</b>): the sheet size and zones every sheet
 uses unless it has its own (8 rows, A to H, and 10 columns to start), the device tag height
-(changing it resizes every tag), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
+(changing it resizes every tag), <b>Three-digit tag counts</b> (CR1001 instead of CR101, for
+pages with more than 99 devices of one letter; see Device tags), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
 letters device tags are made of: changing it can ask to retag the unlocked devices, see IEC
 60617 symbols), and the symbol color.</li>
 <li><b>Panel</b> (also <b>Panel settings...</b>): the footprint and dimension colors,
@@ -920,7 +921,8 @@ block...</b> to change its drawing, move or add pins (Add pin) and move its tag 
 
 <h2>Device tags</h2>
 <p>Every device you place gets its tag by itself: the symbol's prefix, the page number and a
-two-digit count on that page. On page 6 that's <b>CR601</b>, CR602, <b>M601</b>, PB601...; on
+two-digit count on that page (three digits once the project is switched: more than 99 on a
+page, below). On page 6 that's <b>CR601</b>, CR602, <b>M601</b>, PB601...; on
 page 12, CR1201. The <code>CR?</code> you may have seen before means a device still waiting
 for a number (Renumber sheet gives it one); in an IEC project it shows its letter, <code>K?</code>.
 A contact not yet linked to a device shows the same.</p>
@@ -943,6 +945,22 @@ take them.</p>
 <ul>
 <li>A new device takes the <b>lowest free</b> number for its prefix on its page, so deleting
 CR602 frees 02 for the next relay.</li>
+<li><b>More than 99 on a page</b>: two digits end at CR199 on page 1 (CR1100 would read as a tag
+of page 11). When numbering would give a page its 100th device of one letter (a new device,
+Renumber sheet, Update numbers, a page renumbered, copies, a circuit or UDT placed, Import I/O
+list), it asks once for the whole change: <b>Switch the project to three-digit tag
+counts?</b> <b>Yes</b> retags the whole project in one step of its own (Undo takes it back):
+every tag numbering gave keeps its page and count in three digits (CR101 becomes CR1001; on page
+12, CR1201 becomes CR12001), the new devices get theirs (CR1100), and contacts, footprints and
+cross-references follow. A tag typed by hand stays as it is: a locked one, and an unlocked one
+not made as numbering makes them (an imported CR1 or MAIN, or another page's); when it reads as a three-digit tag
+(CR1005 typed on page 10 is page 1's 005 in three digits) its count is skipped. <b>No</b>
+leaves the new devices without a tag (CR?) and says why on the command line; it isn't asked
+again while the project is open. <b>Three-digit tag counts</b> in Project properties
+(Schematic) switches the project either way at any time, retagging it the same way; back to two
+digits only while no page has more than 99 of a letter (it says so and stays at three). With
+three digits a page holds 999 of a letter; past that a new device is left CR? and it says
+so.</li>
 <li><b>Copies</b> (Copy, Paste, Mirror keeping the original, Ctrl+drag) get their own tag;
 a device pasted onto another page takes that page's number (CR601 pasted on page 7 becomes
 CR701 when that's free).</li>

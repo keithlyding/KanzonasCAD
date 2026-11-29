@@ -389,12 +389,13 @@ def ask_retag(parent, project, standard):
     devices with the <new> letters?" when some unlocked devices have tags made of the other
     standard's letters. True: retag them (tags.retag_letters); False: keep them (or there are
     none: not asked); None: Cancel, the whole change cancelled."""
-    from .tags import make, prefix_for, split, tag_prefix, to_retag
+    from .tags import digits, make, prefix_for, split, tag_prefix, to_retag
     found = to_retag(project, standard)
     if not found:
         return False
     e = found[0][1]
-    got = split(e.attrs.get("TAG", ""), tag_prefix(project, e, standard))
+    w = digits(project)
+    got = split(e.attrs.get("TAG", ""), tag_prefix(project, e, standard), w)
     r = QMessageBox.question(
         parent, "Project properties",
         "Retag the unlocked devices with the %s letters?\n\n%d %s of the other letters (%s "
@@ -404,7 +405,7 @@ def ask_retag(parent, project, standard):
         "nothing is changed." % (
             RETAG_LETTERS.get(standard, standard), len(found),
             "device has a tag" if len(found) == 1 else "devices have tags", e.attrs["TAG"],
-            make(prefix_for(project, e.defn, standard), got[0], got[1])),
+            make(prefix_for(project, e.defn, standard), got[0], got[1], w)),
         QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel, QMessageBox.Yes)
     if r == QMessageBox.Yes:
         return True
@@ -526,6 +527,15 @@ def project_properties(parent, project, tab=0):
     tag_h.setSuffix(" in")
     tag_h.setValue(float(st["tag_height"]))
     form.addRow("Device tag height", tag_h)
+    # (the owner, Nov 2026: past 99 devices of a letter on a page, asked to switch; here too)
+    digits3 = QCheckBox("Three-digit tag counts (CR1001, CR1002 on page 1)")
+    digits3.setObjectName("tag_digits")
+    digits3.setChecked(st.get("tag_digits") == 3)
+    digits3.setToolTip("Device tags count on their page with three digits instead of two, "
+                       "for pages with more than 99 devices of one letter: CR1001 on page 1, "
+                       "CR12001 on page 12. Changing it retags every device numbering gave, "
+                       "its page and count kept; locked tags stay as typed.")
+    form.addRow("", digits3)
     # (the owner, 0.22.1: "also put in IEC symbols"; a project's own, JIC to start)
     from .symbols_iec import STANDARDS, standard_of
     std = QComboBox()
@@ -894,6 +904,18 @@ def project_properties(parent, project, tab=0):
     settings["show_border"] = show_border.isChecked()
     settings["show_title_block"] = show_tb.isChecked()
     settings["tag_height"] = tag_h.value()
+    settings["tag_digits"] = 3 if digits3.isChecked() else 2
+    if settings["tag_digits"] == 2 and st.get("tag_digits") == 3:
+        from .tags import digits_fit
+        over = digits_fit(project, 2)
+        if over:
+            QMessageBox.warning(
+                parent, "Project properties",
+                "The tags stay at three digits: %s %s more than 99 devices of a letter, "
+                "which two digits can't number." % (
+                    ", ".join("page %s (%s)" % (pg, pre) for pre, pg in over[:6]),
+                    "has" if len(over) == 1 else "have"))
+            settings["tag_digits"] = 3
     settings["symbol_standard"] = std.currentData()
     settings["wire_numbers"] = wire_nums.isChecked()
     settings["wire_numbers_io"] = wire_io.isChecked()
@@ -976,6 +998,10 @@ def project_properties(parent, project, tab=0):
             for e in new:
                 ed.add(tb, e)
             settings["tb_kept"] = kept
+        if settings["tag_digits"] != st.get("tag_digits"):
+            # (every device numbering gave retagged in the new digits, in this step)
+            from .tags import set_digits
+            set_digits(ed, project, settings["tag_digits"])
         if settings != st:
             ed.project_settings(settings)
         if retag:
