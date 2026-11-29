@@ -533,10 +533,10 @@ def strip_prefix(project):
 
 
 def strip_tags(project):
-    """[(tag, terminals)] of the project's terminal strips (strips.find; TB? left out)."""
+    """[(tag, terminals)] of the project's terminal strips (strips.find; TB?, X?, left out)."""
     from . import strips
     return [(st.tag, len([r for r in st.rows if r.num or r.places]))
-            for st in strips.find(project, wires=False) if st.tag != "TB?"]
+            for st in strips.find(project, wires=False) if not strips.unassigned(st)]
 
 
 def new_strip_tag(project, sheet):

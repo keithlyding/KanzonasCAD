@@ -445,7 +445,8 @@ a timer TR601, the second in the sheet's order becomes K602), in the same single
 changed. <b>No</b> keeps their tags (Renumber sheet gives a sheet's the new letters later).
 <b>Cancel</b> cancels the whole Project properties change. With no such tags it doesn't ask.
 A device or contact with no tag yet shows the project's letter and a question mark: K?, X?,
-Q? in an IEC project (CR?, TB? in a JIC one).</li>
+Q? in an IEC project (CR?, TB? in a JIC one), and so does every report that names it (the
+wire list, the terminal strip list and plan, the device wiring list, the pull list).</li>
 <li><b>Panel footprints</b>: the outline of a real part, at real size, for panel layouts.
 KanzonasCAD comes with generic ones at typical sizes, in the Generic categories: breakers 1, 2
 and 3 pole, fuse holders, a motor protector, a surge protector and a rotary disconnect
@@ -1903,7 +1904,7 @@ the field wire lands on one side, the panel wiring on the other.</li>
 <li>The conductors are grouped by the locations they run between (<b>MCP &#8596; JB-1</b>), in
 wire number order. For each location: the terminal it lands on (<b>TB1-12</b>: the strip's tag
 and the terminal's number); where it lands on no terminal there, the devices' pins
-(<b>CR1:A1</b>). A terminal not on a strip yet shows TB?.</li>
+(<b>CR1:A1</b>). A terminal not on a strip yet shows TB? (X? in an IEC project).</li>
 <li>For each run you can type the <b>cable</b> (W101) and its <b>type</b> (12C #14 TC, or loose
 #14 THHN in 1" conduit), and choose how its conductors are marked: <b>Numbered</b> (black,
 with the wire number on them: shown as BLK, #6001) or <b>Color coded</b>. Type any conductor's

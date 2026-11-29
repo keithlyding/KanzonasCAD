@@ -26,6 +26,7 @@ import collections
 import math
 import os
 import random
+import re
 
 from kanzonascad import model as M
 from kanzonascad import geometry as G
@@ -2009,6 +2010,47 @@ def _wire_group(wires, start):
     return out
 
 
+def _no_strip(project, e):
+    """What a terminal or strip e with no tag yet is called, from the project's standard and
+    the letters table (not the block's tag_letter): its prefix and "?" (TB?), the prefix's
+    IEC 81346-2 letter in a project of IEC 60617 symbols (X?); TB? with no prefix."""
+    from kanzonascad import tags
+    pre = e.defn.prefix if e.defn is not None else ""
+    if not pre:
+        return "TB?"
+    if project.settings.get("symbol_standard", "jic") == "iec":
+        pre = tags.IEC_LETTERS.get(pre, pre)
+    return pre + "?"
+
+
+def placeholders_follow(project):
+    """(0.30.1) A terminal on no strip yet is called by the project's letter in every report:
+    in a project of IEC 60617 symbols the wiring list, the pull list, the terminal list, the
+    terminal plan and the device wiring list never say TB? (X?), and in a JIC one never X?
+    (unless a terminal of a block of the user's own is called that)."""
+    from kanzonascad import panelwiring, pull, reports, strips
+    loose = [(s, e) for s in project.sheets for e in s.inserts()
+             if _has_term(e) and not (e.attrs.get("TAG") or "").strip()]
+    if not loose:
+        return
+    want = {_no_strip(project, e) for _s, e in loose}
+    bad = ({"TB?", "X?"} - want)
+    tables = {"wiring list": reports.wire_rows(project),
+              "terminal list": reports.terminal_rows(project),
+              "pull list": pull.table(project)[1],
+              "terminal plan": strips.plan_rows(project),
+              "device wiring list": panelwiring.rows(project)}
+    for name, rows in tables.items():
+        for row in rows:
+            for cell in row:
+                if not isinstance(cell, str):
+                    continue
+                for b in bad:
+                    assert not re.search(r"(^|[^A-Za-z0-9])%s" % re.escape(b), cell), \
+                        "the %s says %s (want %s): %r" % (name, b, sorted(want), row)
+    CHECKED["placeholders follow the standard"] += 1
+
+
 def strips_right(project):
     """(0.27) The terminal strips as the terminals on the drawing say, worked out here from
     every terminal and wire (not strips.py's nets or wirenums' groups): every terminal is in
@@ -2054,7 +2096,8 @@ def strips_right(project):
                 e.id, s.id, seen[(s.id, e.id)])
             st, r = by_place[(s.id, e.id)]
             par = devs.get(e.attrs.get("PARENT") or "")
-            want = ((par if par is not None else e).attrs.get("TAG") or "").strip() or "TB?"
+            want = ((par if par is not None else e).attrs.get("TAG") or "").strip() or \
+                _no_strip(project, par if par is not None else e)
             assert st.tag == want, "terminal %s on strip %s, not %s" % (e.id, st.tag, want)
             assert r.num == (e.attrs.get("TERM") or "").strip(), (r.num, e.attrs.get("TERM"))
             pins = dict(e.pin_points())
@@ -2204,7 +2247,7 @@ def panel_wiring_right(project):
                 if strip.startswith("tag:") and strip[4:] in strip_tags:
                     strip = strip_tags[strip[4:]]
                 stag = ((devs[strip][1] if strip in devs else e).attrs.get("TAG") or
-                        "").strip() or "TB?"
+                        "").strip() or _no_strip(project, devs[strip][1] if strip in devs else e)
                 key, name = (("term", strip, num), "%s-%s" % (stag, num)) if num else (
                     ("one", s.id, e.id), stag)
                 main = True

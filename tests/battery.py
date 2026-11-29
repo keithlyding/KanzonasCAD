@@ -6270,6 +6270,7 @@ def random_editing(log, out, ops, seed, drawing=None):
                 BC.twins_apart(p)
                 BC.strips_right(p)
                 BC.panel_wiring_right(p)
+                BC.placeholders_follow(p)
                 BC.contact_numbers_apart(p)
             if i % 50 == 49:
                 v.repaint()
