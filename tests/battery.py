@@ -2607,6 +2607,22 @@ def random_editing(log, out, ops, seed, drawing=None):
                 # of the prefix)
                 for prefix in {tags_mod.prefix_for(p, e.defn) for e in mine}:
                     held = set()
+                    # (and a count held by a leftover: a contact or terminal with a tag and no
+                    # device, or a footprint whose device is gone; numbering skips those, 0.30.1,
+                    # the battery, seed 533)
+                    devs = {e.attrs.get("DEV") for sx in p.sheets for e in sx.inserts()
+                            if tags_mod.is_device(e) and e.attrs.get("DEV")}
+                    for sx in p.sheets:
+                        for e in sx.inserts():
+                            if tags_mod.is_device(e) or not e.attrs.get("TAG"):
+                                continue
+                            if tags_mod.is_child(e) or (tags_mod.is_footprint(e) and
+                                                        e.attrs.get("PARENT")):
+                                if e.attrs.get("PARENT") not in devs:
+                                    got = tags_mod.split(e.attrs["TAG"].strip().upper(),
+                                                         prefix.upper())
+                                    if got and got[0] == page:
+                                        held.add(got[1])
                     for sx in p.sheets:
                         for e in sx.entities.values():
                             if not tags_mod.is_device(e) or \
