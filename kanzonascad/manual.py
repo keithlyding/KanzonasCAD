@@ -90,7 +90,9 @@ with everything on it, titled with the next number no sheet has ("Motors" become
 then "Motors-3"; "480 Distribution - 1" becomes "480 Distribution - 2"), on a page of its own (the next free number when the
 original's was typed). Its devices get tags of its page (CR201 becomes CR301), its wires new
 numbers, and its off-sheet connectors and arrows no name (so it isn't joined to the original's
-wires: name them for the copy). One step, so Undo takes it back.</li>
+wires): a source arrow then takes its new wire's number, the others show ? until you name
+them. What was typed (a locked tag or wire number) is left blank for you to type, as any copy
+does (see Device tags). One step, so Undo takes it back.</li>
 <li><b>Delete sheet</b> removes the sheet shown (Undo brings it back).</li>
 <li><b>Move sheet up</b> and <b>Move sheet down</b> change the order (and so the automatic
 page numbers).</li>
@@ -965,9 +967,16 @@ again while the project is open. <b>Three-digit tag counts</b> in Project proper
 digits only while no page has more than 99 of a letter (it says so and stays at three). With
 three digits a page holds 999 of a letter; past that a new device is left CR? and it says
 so.</li>
-<li><b>Copies</b> (Copy, Paste, Mirror keeping the original, Ctrl+drag) get their own tag;
-a device pasted onto another page takes that page's number (CR601 pasted on page 7 becomes
-CR701 when that's free).</li>
+<li><b>Copies</b> (Copy, Paste, Mirror keeping the original, Ctrl+drag, Array, Duplicate
+sheet) get their own tag; a device pasted onto another page takes that page's number (CR601
+pasted on page 7 becomes CR701 when that's free). A tag you typed (locked) isn't copied: the
+copy is left without one, shown CR?, still locked, for you to type (numbering leaves it so),
+so a copy never repeats a typed tag. The same goes for a wire number you typed: the copy's
+wire has none (no label) until you type one, and numbering doesn't fill it; a wire drawn on to
+it is part of that blank wire too. A copied source arrow takes its new wire's number; a copied
+destination arrow or off-sheet connector has no name (it shows ?) and isn't joined to the
+original's. Saved circuits keep what was typed in them (a power rail's L1), as part of the
+circuit.</li>
 <li>When a sheet's <b>page number changes</b> (typed in Sheet properties, or by moving sheets
 around), its tags follow: CR601 becomes CR701.</li>
 <li><b>Typing a tag yourself</b> (double-click the device) locks it: automatic numbering never
@@ -1658,9 +1667,12 @@ isn't marked as a duplicate. A wire with no open end
 that aren't joined have, anywhere in the project, gets a <b>red frame</b> round it on the
 drawing, on every sheet it is on, until you fix it (on the screen only: it doesn't print). When
 one appears (a tag typed, something pasted, a number locked), the command line says which and
-on what sheets. Not duplicates: a contact or footprint showing its device's tag, wires joined
-by off-sheet connectors or source and destination arrows (one wire), and a number kept with
-"No: just the same number".</li>
+on what sheets. Two source arrows of one name on two wires are a duplicate too ("two sources
+named 9003": a wire has one source and its destinations), marked red at each. Not
+duplicates: a contact or footprint showing its device's tag, wires joined by off-sheet
+connectors or one source and its destination arrows (one wire, on any sheets; a source beside
+a destination of its name carries the wire on), a number kept with "No: just the same number",
+and the blanks a copy leaves for you to type.</li>
 <li><b>Near misses are marked too.</b> A wire end or a symbol's pin that almost touches a wire,
 a wire end or another symbol's pin without being joined to it (nearer than 0.01", drawing
 units, but not on it) gets a red frame round the spot, on every sheet, until you fix it (on
@@ -1705,7 +1717,16 @@ running up and down it reads up, in line with the wire (as that wire's number re
 it is level. A source arrow placed on the end of a numbered wire is named by the wire's number (2046):
 nothing to type (unless another source arrow has that name: then it asks). It keeps following
 it: when the wire is renumbered (a number typed, Renumber sheet, Update numbers), the source
-arrow takes the new number and its destination arrows follow their source. A wire carried on by
+arrow takes the new number and its destination arrows follow their source. A source arrow
+never numbers its wire by an old name: it always takes its own wire's number, unless that
+number was typed through it (below). A wire has one source: a second source arrow of the same
+name on another wire (a rung copied before 0.30.8, which kept its arrow's name) isn't joined
+to the first; numbering gives its wire a number of its own and the arrow takes it, as
+Renumber sheet, Update numbers or any edit on the project does for a project saved so. Two
+sources of one name that each wire's typed number holds are marked as a duplicate ("two
+sources named 9003"). A destination arrow and its wire always show their source's number, on
+every sheet the wire reaches; a number typed on a destination's wire numbers the whole wire,
+its source included. A wire carried on by
 arrows is numbered where its source is (page 6: 6012), whatever sheets its destinations are
 on. A number locked on a destination's wire before an arrow joined it to the source (typed
 there earlier) doesn't take the source's wire over: the source keeps a number of its own page and
@@ -1714,7 +1735,7 @@ wire. So a name typed for a source arrow on a numbered wire (its attributes wind
 the Properties panel) renumbers the wire, as that number typed on the wire does: the wire takes
 it, locked, its destination arrows and their wires follow, and a number another wire already
 has asks whether it is a cross-reference, as there (cancelled, the name stays as it was); one
-step, with the rest of the window's answer, that Undo takes back. A name the arrows of another wire already go by (6010A, for a wire numbered 6010a or 6010A) would join the two wires: typed for a source arrow it is refused, with a message, and nothing changes, unless you answer Source or Destination to the cross-reference question. A name another pair already goes by is left alone, so two pairs never join. A destination arrow
+step, with the rest of the window's answer, that Undo takes back. A name the arrows of another wire already go by (6010A, for a wire numbered 6010a or 6010A) would join the two wires: typed for a source arrow it is refused, with a message, and nothing changes, unless you answer Source or Destination to the cross-reference question. When the arrows of that name are on a third wire, not the one with that number, it is refused even then (taking it would join that wire too): rename those arrows, or type another name. A name another pair already goes by is left alone, so two pairs never join. A destination arrow
 offers the name of a source still waiting for it (or <b>List...</b> on the command line picks the one it continues from a list of them, wire number and place, waiting ones first; <b>Pick on drawing</b> lets you go to its sheet and click it, and comes back; a destination paired either way is <b>linked</b> to that source arrow: it shows that one whatever the order of the others, and follows it when its wire is renumbered, until that source arrow is deleted. Double-click a destination arrow to change it: <b>Comes from</b> lists every source arrow, or <b>Automatic</b> pairs it by order; a name typed for a linked destination, with Comes from left as it was, or its Tag in the Properties panel, pairs it by that name instead, no longer linked); placed, its wire takes the source's number
 and its layer (480V BRN, with its color and gauge). Each arrow shows only its other half's
 place: a destination its source, a source its destination. A wire carried on over several
@@ -2480,7 +2501,9 @@ at exactly the coordinates they were copied from, as AutoCAD's Paste to Original
 copy from sheet 1, show sheet 2, Ctrl+V, Enter, and they land in the same spot. Works between projects,
 and after KanzonasCAD is closed and started again. Their layers come with them: a layer the
 project you paste into doesn't have is added as it was (its color, line type, wire size and
-color); a layer it already has keeps its own.</li>
+color); a layer it already has keeps its own. As with every copy, tags and wire numbers you
+typed are left blank in what you paste, for you to type, and arrows aren't joined to the
+originals (Device tags, Copies).</li>
 <li><b>Delete</b> erases the selection.</li>
 </ul>
 

@@ -191,6 +191,20 @@ class StripTest(unittest.TestCase):
         self.assertEqual(lay.jumper_names(), {0: "J1", 1: "J1"})
         self.assertEqual(lay.jumpers(), [[lay.rows[0]["num"], lay.rows[1]["num"]]])
 
+    def test_terminals_with_no_number_moved_among_themselves_change_nothing(self):
+        # (the long battery, 0.31, seed 5495, step 56: four TB? terminals, one moved down:
+        # the window said changed, OK made no step to undo, and "Terminal strips changed"
+        # was said. Their order isn't kept (the drawing orders them): nothing changed)
+        self.three()
+        lay = strips.Layout(self.only())
+        for r in lay.rows:
+            r["num"] = r["orig"] = None             # (terminals not numbered yet)
+        lay.start = lay.state()
+        lay.move([0], 1)
+        self.assertFalse(lay.changed())
+        lay.add_spare()                             # (a spare is kept: a change)
+        self.assertTrue(lay.changed())
+
     def test_reorder_renumber_spare_jumper_in_one_step(self):
         got = self.three()
         before = self.p.to_dict()

@@ -563,7 +563,7 @@ def _summary(sheet, how=None, taps_mode="same"):
             if w.num_lock and g[3] is None:
                 g[3] = w.num
     local = {r: (g[0], g[1], sorted(g[2], key=_count), g[3]) for r, g in local.items()}
-    links, dists, named = [], [], []
+    links, dists, named, unnamed = [], [], [], []
     pdbs = []                   # (power distribution blocks: [(DEV or PARENT, outlet, {pole: root})])
     ios = []                    # (PLC points: [(root, kind, point, attrs, PARENT)]; point None: its ADDR)
     mods = []                   # (PLC modules: [(DEV, attrs)], for their continued pieces)
@@ -589,6 +589,9 @@ def _summary(sheet, how=None, taps_mode="same"):
             if name:
                 links += [(name, r) for r in at.values()]
                 named.append((name, ins.id, d.name, tuple(at.values())))
+            elif d.name == ARROWS[0] and at:
+                # (a source arrow with no name on a wire: named by its wire's number, sync)
+                unnamed.append((ins.id, tuple(at.values())))
         elif d.wiring == "distribution" and d.pins and d.pins[0]["name"] in at:
             dists.append((at[d.pins[0]["name"]],
                           [at[p["name"]] for p in d.pins[1:] if p["name"] in at]))
@@ -608,7 +611,7 @@ def _summary(sheet, how=None, taps_mode="same"):
             if k is None:
                 k = known[q] = key(q)
             tapl.append((roots[b], roots[a], k))
-    out = (local, links, dists, tapl, named, pdbs, ios, mods)
+    out = (local, links, dists, tapl, named, pdbs, ios, mods, unnamed)
     sheet._num_summary = (sig, out)
     return out
 
@@ -662,27 +665,68 @@ def _assemble_all(project):
     named = {}
     src_at = []
     sums = []
+    unnamed = []
     plc_points, modules = [], {}
     mode = tap_mode(project)
+    every = []
     for i, s in enumerate(project.sheets):
-        local, links, dists, tapl, ins_named, pdbs, ios, mods = _summary(
+        local, _links, dists, tapl, ins_named, pdbs, ios, mods, nameless = _summary(
             s, wire_order(project, s), mode)
+        unnamed += [(s, iid, (s.id, rs[0])) for iid, rs in nameless]
         sums.append((i, s, local, dists, tapl, pdbs))
         plc_points += [(s, r, kind, n, attrs, parent) for r, kind, n, attrs, parent in ios]
         for dev, attrs in mods:
             modules.setdefault(dev, attrs)
-        for name, r in links:
+        every += [(i, s, local, t) for t in ins_named]
+    # (a wire has one source arrow: a second source of a name on a wire of its own is one
+    # whose name went stale, a copy's of 0.30.7 and before, the owner's photo, 0.30.8: it
+    # doesn't join its wire to the first's, and is named by its own wire's number as one
+    # with no name, _name_unnamed; the one that keeps the name is the one on a wire whose
+    # number was typed as it, else the first in numbering order)
+    sources = {}
+    # (a source on a wire that a destination of its name is on too carries the wire on to
+    # the next sheet, a chain: not a second source)
+    chain = {(name, (s.id, r)) for i, s, local, (name, iid, block, rs) in every
+             if block == ARROWS[1] for r in rs}
+    for i, s, local, (name, iid, block, rs) in every:
+        if block == ARROWS[0] and rs and (name, (s.id, rs[0])) not in chain:
+            r = rs[0]
+            typed = r in local and (local[r][3] or "").strip().upper() == name
+            sources.setdefault(name, []).append(
+                ((not typed, i, local[r][0] if r in local else ()), (s.id, r), s, iid))
+    stale = {}
+    for name, got in sources.items():
+        if len({n for _k, n, _s, _i in got}) < 2:
+            continue
+        got.sort(key=lambda t: t[0])
+        keep = got[0][1]
+        for _k, node, sh, iid in got[1:]:
+            if node != keep:
+                stale[(sh.id, iid)] = (sh, node, keep)
+    for i, s, local, (name, iid, block, rs) in every:
+        if (s.id, iid) in stale:
+            continue
+        for r in rs:
             names.setdefault(name, []).append((s.id, r))
-        for name, iid, block, rs in ins_named:
-            named.setdefault(name, []).append((s, iid, block, bool(rs)))
-            if block == ARROWS[0]:
-                for r in rs:
-                    if r in local:
-                        src_at.append(((s.id, r), (i, local[r][0]), s))
     for nodes in names.values():
         for n in nodes[1:]:
             u.join(nodes[0], n)
     find = (lambda n: u.find(n) if n in u.up else n)
+    for key, (sh, node, keep) in list(stale.items()):
+        if find(node) == find(keep):
+            # (its wire one with the first's all the same, through other arrows: one wire,
+            # its name not stale)
+            del stale[key]
+        else:
+            unnamed.append((sh, key[1], node))
+    for i, s, local, (name, iid, block, rs) in every:
+        if (s.id, iid) in stale:
+            continue
+        named.setdefault(name, []).append((s, iid, block, bool(rs)))
+        if block == ARROWS[0]:
+            for r in rs:
+                if r in local:
+                    src_at.append(((s.id, r), (i, local[r][0]), s))
     gs, info = {}, {}
     locks = {}                                  # group -> [(sheet, its locked number)]
     for i, s, local, _d, _t, _p in sums:
@@ -749,7 +793,8 @@ def _assemble_all(project):
         g = find((s.id, r))
         if a and g in info and a not in io.get(g, ()):
             io.setdefault(g, []).append(a)
-    return gs, info, dist, tapped, conns, io
+    unnamed = [(s, iid, find(node)) for s, iid, node in unnamed]
+    return gs, info, dist, tapped, conns, io, unnamed
 
 
 # ---- numbering -------------------------------------------------------------------------------
@@ -861,10 +906,12 @@ def name_refused(ed, project, sheet, iid, typed):
     return "numbering names it %s" % now
 
 
-def name_taken_text(project, sheet, arrow, num):
+def name_taken_text(project, sheet, arrow, num, crossref=False):
     """Why the source arrow on sheet can't be named num with its wire numbered num: connectors
     of that name (in any case) on another wire, which the name would join to it (a wire number
-    6010a, its arrows named 6010A: the long battery, 0.30, seed 5243)."""
+    6010a, its arrows named 6010A: the long battery, 0.30, seed 5243). crossref: it was asked
+    as a cross-reference, answered Source or Destination, and those connectors are on a third
+    wire, not the one numbered num (the long battery, 0.31, seed 5482)."""
     key = (num or "").strip().upper()
     mine = linked_pair(project, sheet, arrow)
     there = [(s, c) for s, c in connectors(project).get(key, ())
@@ -874,6 +921,10 @@ def name_taken_text(project, sheet, arrow, num):
         s, c = there[0]
         where = " (at %s)" % (project.zone_text(s, c.pos[0], c.pos[1]) or
                                "sheet %s" % project.sheet_number(s))
+    if crossref:
+        return ("%s is also the name of connectors on another wire%s, not the one numbered %s: "
+                "the source arrow can't take it without joining that wire too. Rename those "
+                "connectors, or type another name." % (key, where, key))
     return ("%s is the name of connectors on another wire%s: the source arrow can't take it "
             "without joining the two wires. Answer Source or Destination when asked to make "
             "it a cross-reference, or type another name." % (key, where))
@@ -901,7 +952,7 @@ def sync(ed, project, renumber=None):
     follow_links(ed, project)
     if not enabled(project):
         return
-    gs, info, dist, tapped, conns, io = _assemble_all(project)
+    gs, info, dist, tapped, conns, io, unnamed = _assemble_all(project)
     again = [] if renumber is None else [renumber] if not isinstance(renumber, (list, tuple,
                                                                                set)) \
         else list(renumber)
@@ -918,12 +969,18 @@ def sync(ed, project, renumber=None):
             if got:
                 taken.setdefault(got[0], set()).add(got[1])
     outputs = tap_outputs(dist, tapped, info)
+    # groups left blank for the user to type (a copy of a wire whose number was typed: locked
+    # with no number, the owner, 0.30.8, "Blank, type them"): no number, whatever numbering
+    # would give them; "" in want
+    blank = {g for g, nodes in gs.items() if g not in fixed and any(
+        w.num_lock and not w.num for _s, ws in nodes for w in ws)}
     want = dict(fixed)
     if by_io_address(project):
         want.update(io_numbers(io, fixed, info))
         for g in io:
             if g not in fixed:
                 outputs.pop(g, None)
+    want.update({g: "" for g in blank})
     # groups keep a number of theirs when it's right (of their page, not taken earlier)
     todo = []
     for g in order:
@@ -970,11 +1027,16 @@ def sync(ed, project, renumber=None):
     for _ in range(len(outputs) + 1):
         changed = False
         for o, how in outputs.items():
-            if o in fixed:
+            if o in fixed or o in blank:
                 continue
             src = how[0]
             base = want.get(src)
-            if base:
+            if base == "":
+                # (a tap or an outlet of a blank wire: none either, till it is typed)
+                if want.get(o) != "":
+                    want[o] = ""
+                    changed = True
+            elif base:
                 if len(how) == 3:               # (a tap: -1, a or -a...; off a tap the other)
                     v = base + tap_suffix(style(o), how[1], depth(o))
                 else:
@@ -988,6 +1050,12 @@ def sync(ed, project, renumber=None):
         num = want.get(g)
         if num is None:
             continue
+        if num == "":
+            for s, ws in nodes:
+                for w in ws:
+                    if w.num:
+                        ed.change(s, w.copy(num=None, num_lock=False))
+            continue
         nums = info[g][2]
         if len(nums) == 1 and nums[0] == num and all(
                 w.num == num for _s, ws in nodes for w in ws):
@@ -996,7 +1064,8 @@ def sync(ed, project, renumber=None):
             for w in ws:
                 if w.num != num:
                     ed.change(s, w.copy(num=num, num_lock=w.num_lock and g in fixed))
-    _follow_numbers(ed, conns, want)
+    used = _follow_numbers(ed, conns, want)
+    _name_unnamed(ed, used, unnamed, want)
     follow_links(ed, project)
 
 
@@ -1007,13 +1076,14 @@ def _follow_numbers(ed, conns, want):
     another pair has the name already, or two pairs would take it, on wires of their own (two
     pairs on one wire take it together, the battery, 0.18.7, seed 2804)."""
     moves = {}
+    used = set(conns)
     for name, (g, ends) in conns.items():
         num = (want.get(g) or "").strip().upper() if g is not None else ""
         # (a source arrow on a wire of its own: one on nothing has no number to follow)
         if num and num != name and any(b == ARROWS[0] and on for _s, _i, b, on in ends):
             moves[name] = num
     if not moves:
-        return
+        return used
     claimed = {}
     for name, num in moves.items():
         claimed.setdefault(num, set()).add(conns[name][0])
@@ -1022,10 +1092,35 @@ def _follow_numbers(ed, conns, want):
         if len(claimed[num]) > 1 or (num in conns and num not in moves and
                                      conns[num][0] != g):
             continue
+        used.discard(name)
+        used.add(num)
         for s, iid, _b, _on in conns[name][1]:
             ins = s.entities.get(iid)
             if ins is not None:
                 ed.change(s, ins.copy(attrs=dict(ins.attrs, TAG=num)))
+    return used
+
+
+def _name_unnamed(ed, used, unnamed, want):
+    """A source arrow with no name on a numbered wire takes its wire's number (a copy's,
+    whose name was cleared, tags.retag_copies: the owner, 0.30.8, "The source arrow, when not
+    locked, needs to take on the wire number of what it's attached to"), and so does a second
+    source of a name on a wire of its own (_assemble_all: its name stale). Not a name another
+    pair has (that would join the two wires), nor one two of them would take on wires of
+    their own; one on a blank wire stays without (shown "?"). used: the names the pairs go by
+    now (_follow_numbers)."""
+    claimed = {}
+    for s, iid, g in unnamed:
+        num = (want.get(g) or "").strip().upper()
+        if num and num not in used:
+            claimed.setdefault(num, set()).add(g)
+    for s, iid, g in unnamed:
+        num = (want.get(g) or "").strip().upper()
+        if not num or num in used or len(claimed.get(num, ())) > 1:
+            continue
+        ins = s.entities.get(iid)
+        if ins is not None and (ins.attrs.get("TAG") or "").strip().upper() != num:
+            ed.change(s, ins.copy(attrs=dict(ins.attrs, TAG=num)))
 
 
 def tap_outputs(dist, tapped, info):

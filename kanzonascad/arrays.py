@@ -47,7 +47,7 @@ def place(e, off, center=None):
 
 def _shape(e):
     """What says where and how an object is, not what it is called: its stored form without
-    its id and, for a symbol, its tag and links (a copy has a tag of its own) and which of them
+    its id, for a wire its number, and, for a symbol, its tag and links (a copy has a tag of its own) and which of them
     are hidden (a contact block on a pushbutton's dashed line hides its tag, its copies off the
     line show theirs: they were taken for copies that had left the array, and Edit array left
     them where they were; the battery, 0.22.4, seed 469)."""
@@ -56,6 +56,10 @@ def _shape(e):
     if isinstance(e, M.Insert):
         d.pop("attrs", None)
         d.pop("hidden", None)
+    elif isinstance(e, M.Wire):
+        # (nor a wire's number: a copy has its own, or none to type, 0.30.8)
+        d.pop("num", None)
+        d.pop("num_lock", None)
     return d
 
 
@@ -138,6 +142,9 @@ def edit(ed, project, sheet, aid, vals):
                 old = sheet.entities[j]
                 if isinstance(old, M.Insert):
                     c = c.copy(attrs=dict(old.attrs))
+                elif isinstance(old, M.Wire):
+                    # (moved, a copy keeps its own number, or its blank: never the source's)
+                    c = c.copy(num=old.num, num_lock=old.num_lock)
                 if not _same(c, old):
                     ed.change(sheet, c)
                     moved += 1

@@ -1350,11 +1350,13 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             return
         dup_tags, dup_nums = dupes.find(d.project)
         over = dupes.over_outlets(d.project)
+        srcs = dupes.sources(d.project)
         near = nearmiss.in_project(d.project)
 
         def spot(s, m):
             return ("near", s.id, round(m[0][0], 4), round(m[0][1], 4))
         now = {("tag", t) for t in dup_tags} | {("num", n) for n in dup_nums} | {
+            ("src", n) for n in srcs} | {
             ("over", t, tuple(sorted(e.attrs["OUTLET"] for _s, e in g[1])))
             for t, g in over.items()} | {
             spot(s, m) for s, got in near.items() for m in got}
@@ -1370,7 +1372,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                   {n: g for n, g in dup_nums.items() if ("num", n) in new},
                                   {t: g for t, g in over.items() if t in newer},
                                   {s: [m for m in got if spot(s, m) in new]
-                                   for s, got in near.items()})
+                                   for s, got in near.items()},
+                                  {n: g for n, g in srcs.items() if ("src", n) in new})
             self._say(text + " (marked red on the drawing)", 10000)
 
     def _tab_changed(self, _i):
@@ -3023,14 +3026,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         for e in src:
             c = e.copy()
             c.id = None
-            if isinstance(c, M.Wire):
-                c = c.copy(num=None, num_lock=False)
-                c.id = None
-            elif isinstance(c, M.Insert) and c.defn is not None and c.defn.wiring == "link":
-                attrs = dict(c.attrs)
-                attrs.pop("TAG", None)
-                attrs.pop("FROM", None)          # (nor the source a destination was linked to)
-                c = c.copy(attrs=attrs)
+            if isinstance(c, M.Wire) and not c.num_lock:
+                # (numbered as the copy's own; a typed number, an arrow's or a connector's
+                # name and a typed tag are left blank to type: tags.retag_copies, 0.30.8)
+                c = c.copy(num=None)
                 c.id = None
             ents.append(c)
         from . import udts
@@ -4476,7 +4475,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             return False
         go_same, said = False, ""
         if num and num != (cur.num or ""):
-            go = self._cross_reference(v, cur, num, lock, before)
+            try:
+                go = self._cross_reference(v, cur, num, lock, before, arrow)
+            except wirenums.NameRefused as ex:
+                QMessageBox.information(self, "Source arrow", str(ex))
+                return False
             go_same = go == "lock"
             if not go or go == "done":
                 return bool(go)
@@ -4550,14 +4553,18 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                       name="Attributes" if before else "Wire number",
                                       arrow=ins if num else None)
 
-    def _cross_reference(self, v, cur, num, lock, before=()):
+    def _cross_reference(self, v, cur, num, lock, before=(), arrow=None):
         """A number typed that another wire already has: asked whether this is a cross-
         reference (the owner, 0.17.5: "it should ask me if it's a cross reference and whether
         it's a source or destination"). Source or destination: off-sheet connectors of a new
         name on the open ends of both, and the number on the one wire they make, in one step;
         True to go on as typed (no other wire has it), "lock" to go on with it locked ("just
         the same number": only a locked number stays beside another wire's); "done" when it is
-        done here (with before, apply_wire_number's, in its step), False when cancelled."""
+        done here (with before, apply_wire_number's, in its step), False when cancelled.
+        arrow: the source arrow whose name typed this is; when it can't take num once the
+        wires are joined (connectors of that name on a third wire: wirenums._follow_numbers
+        leaves it alone), the step is undone and NameRefused raised (the long battery, 0.31,
+        seed 5482: the wire renumbered, its arrows left with their old name)."""
         from . import wirenums
         project, sheet = v.project, v.sheet()
         others = wirenums.others_numbered(project, sheet, cur, num)
@@ -4598,6 +4605,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                     # typed stays only locked; the long battery, 0.18, seed 3152)
                     wirenums.set_number(ed, project, sheet, sheet.entities[cur.id], num, True)
                     lock = True
+            if arrow is not None and wirenums.name_refused(ed, project, sheet, arrow.id, num):
+                raise wirenums.NameRefused(wirenums.name_taken_text(project, sheet, arrow, num,
+                                                                    crossref=True))
         self._say("Wire %s%s: connectors %s here and at %s (Undo takes them back)"
                   % (num, " (locked: numbering would change it)" if lock else "", name, where))
         return "done"

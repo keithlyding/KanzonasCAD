@@ -8,7 +8,8 @@ moved so that its base point is (0, 0), with its own copies of the blocks they u
 layers they are on. Placed, it is one undoable step that:
 
 - gives every device a new tag of the sheet's page (CR601 saved, CR701 on page 7, never a tag
-  already taken: tags.retag_copies) and a new hidden id; a tag typed and locked is kept;
+  already taken: tags.retag_copies) and a new hidden id; a tag typed and locked is kept (a
+  part of the circuit's design; a plain copy leaves it blank to type, 0.30.8);
 - links each contact (and footprint, dashed box) whose device is in the circuit to the new
   copy of that device (by its hidden id, or by its tag when it had only that), so its
   cross-references work at once; one whose device was left out is placed unlinked, its tag
@@ -212,7 +213,8 @@ def place(ed, project, sheet, circuit, at, angle=0.0, scale=1.0):
             objs[i] = e.copy(attrs=attrs)
     old_tag = [e.attrs.get("TAG", "").strip().upper() if tags.is_device(e) else ""
                for e in objs]
-    made = tags.retag_copies(project, sheet, objs)
+    # (its connectors named anew above; what was typed in it kept: a part of its design)
+    made = tags.retag_copies(project, sheet, objs, links=False, keep_typed=True)
     new_dev, by_tag = {}, {}
     for old, tag, e in zip(old_dev, old_tag, made):
         if old:
