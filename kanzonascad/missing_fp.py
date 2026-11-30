@@ -14,7 +14,8 @@ or a parent, a coil or an operator, with a tag prefix). Left out:
   sheet naming a location, the locations can't tell a panel from the field, and only FIELD
   does;
 - devices ticked "No footprint needed" (their attribute NO_FP, the attributes window or the
-  Properties panel).
+  Properties panel), or placed from a symbol ticked so in the library (Block properties: its
+  BlockDef.no_fp; a motor, a local disconnect) and not unticked on their own (NO_FP "0").
 
 Which have one: a footprint on a panel sheet linked to the device (its PARENT is the device's
 hidden id, as a footprint placed for a device is: tags.link_footprint), or a footprint there not
@@ -26,23 +27,34 @@ blocks, kept with the project until then, never on a paint or a mouse move."""
 from . import tags
 from .pull import location_of
 
-FLAG = "NO_FP"                  # a device's attribute: "1", no footprint needed
+FLAG = "NO_FP"                  # a device's attribute: "1", no footprint needed; "0", needed
+                                # though its symbol says not (BlockDef.no_fp)
 SETTING = "fp_missing_marks"    # the project's: the orange marks on the drawing (on to start)
 HEAD = ["Tag", "Description", "Block", "Sheet", "Where", "Location"]
 
 
+def block_says(e):
+    """Whether a placed object's symbol is ticked "No footprint needed" (Block properties)."""
+    d = getattr(e, "defn", None)
+    return d is not None and d.kind == "symbol" and d.no_fp
+
+
 def not_needed(e):
-    """Whether a device is ticked "No footprint needed"."""
-    return e.attrs.get(FLAG) == "1"
+    """Whether a device is ticked "No footprint needed": on its own (NO_FP "1"), else as its
+    symbol says unless unticked on its own (NO_FP "0")."""
+    v = e.attrs.get(FLAG)
+    if v in ("1", "0"):
+        return v == "1"
+    return block_says(e)
 
 
-def with_flag(attrs, on):
-    """attrs with "No footprint needed" ticked (on) or not."""
+def with_flag(attrs, on, default=False):
+    """attrs with "No footprint needed" ticked (on) or not, on a device whose symbol says
+    default: as its symbol says, nothing of its own."""
     out = dict(attrs or {})
-    if on:
-        out[FLAG] = "1"
-    else:
-        out.pop(FLAG, None)
+    out.pop(FLAG, None)
+    if bool(on) != bool(default):
+        out[FLAG] = "1" if on else "0"
     return out
 
 
@@ -72,7 +84,8 @@ def counts(e, sheet, panel_locs):
 
 def _signature(project):
     return (tuple((s.id, s.net_version, s.kind, s.location) for s in project.sheets),
-            tuple((n, d.kind, d.role, d.prefix, d.wiring) for n, d in project.blocks.items()))
+            tuple((n, d.kind, d.role, d.prefix, d.wiring, d.no_fp)
+                  for n, d in project.blocks.items()))
 
 
 class Result:

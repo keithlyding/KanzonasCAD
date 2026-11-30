@@ -349,7 +349,9 @@ def block_fields(win, project, sheet, ents):
 
     def nofp_put(ed, s, cur, value):
         apply_changes(ed, win.attribute_changes(project, s, cur,
-                                                missing_fp.with_flag(cur.attrs, value), {}))
+                                                missing_fp.with_flag(
+                                                    cur.attrs, value,
+                                                    missing_fp.block_says(cur)), {}))
     out.append(Field("nofp", "No footprint needed", "check", dev_get(missing_fp.not_needed),
                      nofp_put, tip="Not listed or marked as a device without a footprint "
                                    "(one that goes on no panel)"))

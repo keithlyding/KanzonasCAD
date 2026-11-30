@@ -4212,6 +4212,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # given a device's tag (linked) or another (unlinked) in the panel, a footprint
         # placed for a device; then the devices listed, counted and marked are those worked
         # out from the rules (battery_checks.missing_footprints)
+        from unittest import mock
         from PySide6.QtWidgets import QCheckBox, QComboBox, QLineEdit
         from kanzonascad import dialogs, library_panel
         from kanzonascad import tags
@@ -4219,7 +4220,42 @@ def _random_editing(log, out, ops, seed, drawing=None):
         devs = [e for e in s.inserts() if tags.is_device(e)]
         fps_here = [e for e in s.inserts() if tags.is_footprint(e)]
 
-        if r < 0.25:
+        def no_fp_of(e):
+            # (ticked on it, else as its symbol says unless unticked on it: 0.31.1)
+            return e.attrs.get("NO_FP", "1" if e.defn.no_fp else "") == "1"
+        name = M.library_block_name(devs[0].block, "symbol") if devs else None
+        if r < 0.08 and devs and lib.get("symbol", name) is not None:
+            # (0.31.1) the symbol ticked No footprint needed in the library (Block properties,
+            # the drawing's copies updated): its devices without a choice of their own follow
+            on = not p.blocks[devs[0].block].no_fp
+            own = {e.id: e.attrs.get("NO_FP") for sh in p.sheets for e in sh.inserts()
+                   if e.block == devs[0].block}
+            real = library_panel.QDialog.exec
+
+            def answer(dlg):
+                dlg.findChild(QCheckBox, "block_no_footprint").setChecked(on)
+                return QDialog.Accepted
+            library_panel.QDialog.exec = answer
+            try:
+                with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+                    new = win.block_properties("symbol", name)
+            finally:
+                library_panel.QDialog.exec = real
+            if new is None:
+                return
+            assert new.no_fp == on and lib.get("symbol", name).no_fp == on, \
+                "Block properties: No footprint needed not kept"
+            for sh in p.sheets:
+                for e in sh.inserts():
+                    if e.id in own:
+                        assert e.attrs.get("NO_FP") == own[e.id], "a device's own No " \
+                            "footprint needed changed with its symbol's"
+                        if own[e.id] is None:
+                            assert no_fp_of(e) == on, \
+                                "a device not following its symbol's No footprint needed"
+                            BC.CHECKED["devices following their symbol's No footprint " \
+                                       "needed"] += 1
+        elif r < 0.25:
             kind = rnd.choice(["panel", "schematic", s.kind])
             loc = rnd.choice(["", "MCP", "JB-1", "FIELD", s.location])
             real = dialogs.QDialog.exec
@@ -4249,7 +4285,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 win.edit_attributes(d)
             finally:
                 library_panel.QDialog.exec = real
-            assert (s.entities[d.id].attrs.get("NO_FP") == "1") == on, "No footprint needed"
+            assert no_fp_of(s.entities[d.id]) == on, "No footprint needed"
         elif r < 0.65 and devs:
             pick = rnd.sample(devs, min(len(devs), rnd.randint(1, 3)))
             props_fill([e.id for e in pick])
@@ -4258,7 +4294,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 on = props_widget("nofp").checkState() == Qt.PartiallyChecked or \
                     rnd.random() < 0.5
                 props_set("nofp", on)
-                assert all((s.entities[e.id].attrs.get("NO_FP") == "1") == on for e in pick), \
+                assert all(no_fp_of(s.entities[e.id]) == on for e in pick), \
                     "No footprint needed set %r in the Properties panel: %r" % (on, [
                         s.entities[e.id].attrs.get("NO_FP") for e in pick])
             else:

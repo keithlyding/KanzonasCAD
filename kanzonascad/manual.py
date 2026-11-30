@@ -1283,7 +1283,16 @@ and, once a panel sheet names its location (Sheet properties: MCP...), any locat
 sheet has (JB-1 with no JB-1 panel sheet). With no panel sheet naming a location, only FIELD
 tells.</li>
 <li><b>No footprint needed</b> (a device's attributes window, or the Properties panel) leaves
-out one device you know goes on no panel.</li>
+out one device you know goes on no panel. A symbol can say it for all its devices: in the
+Library, its <b>Block properties...</b> has <b>No footprint needed (its devices start out
+ticked)</b>. Every device placed from it then starts out ticked, and devices already placed
+follow once the drawing takes the change (Yes when Block properties offers to update the
+drawing, or <b>Update blocks from library</b>). Untick it on one device to have that device
+need a footprint after all: that device keeps its own choice whatever its symbol says
+later; ticking it again puts it back with its symbol. The built-in motors (Motor, Motor
+3-phase) and the local disconnect (Local disconnect 3-pole, in the field at the motor) ship
+ticked; the plain disconnects don't, since a main or a starter's disconnect is in the
+panel.</li>
 <li><b>Has a footprint</b>: a footprint on a <b>panel sheet</b> (Sheet properties: Type Panel)
 that was placed for the device (it asks which device it is, see Which device a footprint is),
 or one placed for none that carries the device's tag.</li>

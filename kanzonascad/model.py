@@ -2288,7 +2288,7 @@ class BlockDef:
                  category="", description="", role="device", contact="", prefix="",
                  builtin=False, wiring="", attr_texts=(), manufacturer="", family="",
                  series="", catalog="", rail_pos=None, own_colors=False, show_pins=False,
-                 phases="", label_sizes=None, label_rot=None, label_as_set=()):
+                 phases="", label_sizes=None, label_rot=None, label_as_set=(), no_fp=False):
         self.name = str(name)
         self.kind = kind if kind in BLOCK_KINDS else "symbol"
         self.entities = list(entities)
@@ -2360,6 +2360,10 @@ class BlockDef:
         self.label_rot = clean_label_rot(label_rot)
         # those drawn exactly at that angle, upside down included (Keep readable unticked)
         self.label_as_set = frozenset(label_size_key(k) for k in (label_as_set or ()))
+        # a symbol whose devices need no footprint (Block properties, No footprint needed: the
+        # owner, 0.31.1; a motor, a local disconnect): each copy is ticked unless unticked on
+        # its own (its attribute NO_FP "0"; missing_fp.not_needed)
+        self.no_fp = bool(no_fp)
         # what a copy of it with no tag yet shows before its "?": "" its prefix (CR?), or the
         # letter its project's tags are made of (K? in a project of IEC 60617 symbols). Not
         # kept in the file: set by the project it is in (Project.sync_tag_letters)
@@ -2384,7 +2388,8 @@ class BlockDef:
                     {"phases": self.phases} if self.phases else {}) | (
                     {"label_sizes": dict(self.label_sizes)} if self.label_sizes else {}) | (
                     {"label_rot": dict(self.label_rot)} if self.label_rot else {}) | (
-                    {"label_as_set": sorted(self.label_as_set)} if self.label_as_set else {})
+                    {"label_as_set": sorted(self.label_as_set)} if self.label_as_set else {}) | (
+                    {"no_fp": True} if self.no_fp else {})
 
     @classmethod
     def from_dict(cls, d, builtin=False):
@@ -2397,7 +2402,7 @@ class BlockDef:
                    d.get("series", ""), d.get("catalog", ""), d.get("rail_pos"),
                    d.get("own_colors", False), d.get("show_pins", False),
                    d.get("phases", ""), d.get("label_sizes"), d.get("label_rot"),
-                   d.get("label_as_set", ()))
+                   d.get("label_as_set", ()), d.get("no_fp", False))
 
     @property
     def shown_name(self):

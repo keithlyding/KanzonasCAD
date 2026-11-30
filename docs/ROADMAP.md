@@ -379,6 +379,16 @@ nobody understands).
     block again. Keep readable goes with the angle used (the copy's for its own, the block's
     for the block's); changing it on a copy that follows the block makes that line the copy's
     own at the block's angle. No speed line: one dict lookup per label line.
+  - **No footprint needed on a symbol** (the owner): Block properties' tick box, kept with the
+    block (BlockDef.no_fp). Decided here: a default the devices read, not a flag copied onto
+    each at placing (every way a device is placed, pasted or made by a UDT gets it, with
+    nothing written on them): a device without its own choice follows its symbol, ticked
+    "1" or unticked "0" on its own (NO_FP) it keeps that; ticked again as its symbol says,
+    its own is dropped. Devices placed before follow once the project's copy of the block
+    changes (Yes to Block properties' update, or Update blocks from library), as any other
+    change of a block. Shipped ticked: Motor, Motor 3-phase (JIC and IEC), and a new Local
+    disconnect 3-pole (JIC; Local disconnector 3-pole, IEC) for the disconnect at the motor;
+    the plain disconnects stay unticked (a main's or a UDT's disconnect is in the panel).
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).

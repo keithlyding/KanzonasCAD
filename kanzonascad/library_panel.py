@@ -602,9 +602,16 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     phases.setCurrentIndex(max(phases.findData(defn.phases if defn is not None else ""), 0))
     phases.setToolTip("For the Library's phase filter: automatic takes a symbol with pins "
                       "L1-L3 or T1-T3 (or 3-pole / 3-phase in its name) as three-phase")
+    # (the owner, 0.31.1: a motor's or a local disconnect's devices go on no panel)
+    no_fp = QCheckBox("No footprint needed (its devices start out ticked)")
+    no_fp.setObjectName("block_no_footprint")
+    no_fp.setChecked(defn.no_fp if defn is not None else False)
+    no_fp.setToolTip("Every device placed from it is left out of Devices without a footprint, "
+                     "as if ticked No footprint needed (a motor, a local disconnect: devices "
+                     "in the field); a device can be unticked on its own")
     sym_rows = [("Part in cross-references", role), ("Contact", contact),
                 ("Tag prefix", prefix), ("Wire numbers through it", wiring),
-                (pin_label, pins), ("", show_pins), ("Phases", phases)]
+                (pin_label, pins), ("", show_pins), ("Phases", phases), ("", no_fp)]
     for label, w in sym_rows:
         form.addRow(label, w)
     sym_note = _hint("Part in cross-references, Contact, Tag prefix, Wire numbers and Pin names "
@@ -686,7 +693,7 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
            "role": role.currentData(), "contact": contact.currentData(),
            "prefix": prefix.text().strip().upper(), "wiring": wiring.currentData(),
            "pin_names": pin_list(), "show_pins": show_pins.isChecked(),
-           "phases": phases.currentData()}
+           "phases": phases.currentData(), "no_fp": no_fp.isChecked()}
     out.update({k: _text_of(box).strip() for k, box in makers.items()})
     if defn is None:
         out["replace"] = replace.isChecked()
@@ -803,6 +810,7 @@ def block_with_details(defn, details):
             d[k] = details.get(k, d.get(k, ""))
         d["show_pins"] = bool(details.get("show_pins", d.get("show_pins", False)))
         d["phases"] = details.get("phases", d.get("phases", ""))
+        d["no_fp"] = bool(details.get("no_fp", d.get("no_fp", False)))
         for k in ("label_sizes", "label_rot", "label_as_set"):
             d.pop(k, None)                  # (a footprint's)
         if d.get("tag_pos") is None and defn.kind != "symbol" and defn.entities:
@@ -811,6 +819,7 @@ def block_with_details(defn, details):
             x0, x1 = min(b[0] for b in boxes), max(b[2] for b in boxes)
             d["tag_pos"] = [(x0 + x1) / 2, max(b[3] for b in boxes) + 0.1]
     else:
+        d.pop("no_fp", None)                # (a symbol's)
         if "label_sizes" in details:
             d["label_sizes"] = dict(details["label_sizes"])
         if "label_rot" in details:
@@ -1214,5 +1223,5 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
     else:
         out.pop("TAG_LOCK", None)
     if nofp is not None:
-        out = missing_fp.with_flag(out, nofp.isChecked())
+        out = missing_fp.with_flag(out, nofp.isChecked(), missing_fp.block_says(ins))
     return out

@@ -3169,7 +3169,8 @@ class MakeBlockCmd(Command):
                           catalog=d.get("catalog", ""),
                           show_pins=bool(d.get("show_pins", False)),
                           own_colors=any(c.color is not None for c in ents),
-                          phases=d.get("phases", ""))
+                          phases=d.get("phases", ""),
+                          no_fp=d["kind"] == "symbol" and bool(d.get("no_fp", False)))
         if d["kind"] == "symbol":
             if tag_pt is not None:
                 defn.tag_pos = (tag_pt[0] - bx, tag_pt[1] - by)

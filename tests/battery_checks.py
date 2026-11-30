@@ -1210,7 +1210,8 @@ def missing_footprints(project):
                 continue
             if d.role not in ("device", "parent") or not d.prefix or d.wiring == "link":
                 continue
-            if e.attrs.get("NO_FP") == "1":
+            # (ticked on it, else as its symbol says unless unticked on it: 0.31.1)
+            if e.attrs.get("NO_FP", "1" if d.no_fp else "") == "1":
                 continue
             loc = ((e.attrs.get("LOC") or "").strip() or s.location or "").strip().upper()
             if loc.startswith("FIELD") or (loc and named and loc not in named):
