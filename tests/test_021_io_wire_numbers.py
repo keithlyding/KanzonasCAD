@@ -49,6 +49,10 @@ class IoWireNumbersTest(unittest.TestCase):
     def num(self, wid, sheet=None):
         return (sheet or self.s).entities[wid].num
 
+    def split(self, num):
+        """A page number's (page, count, suffix), in the project's digits."""
+        return wirenums.split(num, wirenums.digits(self.p))
+
     def set_io(self, on):
         with self.p.edit("settings") as ed:
             ed.project_settings({"wire_numbers_io": on})
@@ -57,7 +61,7 @@ class IoWireNumbersTest(unittest.TestCase):
         self.assertFalse(wirenums.by_io_address(self.p))
         mod = self.place("1734-OB8E module", "8,9", {"SLOT": "3"})
         w = self.wire_to(mod, "0")
-        self.assertIsNotNone(wirenums.split(self.num(w)), self.num(w))
+        self.assertIsNotNone(self.split(self.num(w)), self.num(w))
 
     def test_output_and_input_points_take_their_address(self):
         out = self.place("1734-OB8E module", "8,9", {"SLOT": "3"})
@@ -86,7 +90,7 @@ class IoWireNumbersTest(unittest.TestCase):
         # turned off: page numbers again
         self.set_io(False)
         for w in (w0, w7):
-            self.assertIsNotNone(wirenums.split(self.num(w)), self.num(w))
+            self.assertIsNotNone(self.split(self.num(w)), self.num(w))
         self.p.undo()
         self.assertEqual((self.num(w0), self.num(w7)), ("O:5/0", "I:2/7"))
         while self.p.undo_stack and self.p.settings.get("wire_numbers_io"):
@@ -101,7 +105,7 @@ class IoWireNumbersTest(unittest.TestCase):
         self.set_io(True)
         self.assertEqual(self.num(wo), "O:3/1")
         for w in (wc, wv):
-            self.assertIsNotNone(wirenums.split(self.num(w)), self.num(w))
+            self.assertIsNotNone(self.split(self.num(w)), self.num(w))
 
     def test_rtn_terminal_keeps_a_normal_number(self):
         mod = self.place("PLC analog input module, 4 channels IN/RTN", "8,9", {"SLOT": "6"})
@@ -109,13 +113,13 @@ class IoWireNumbersTest(unittest.TestCase):
         rtn = self.wire_to(mod, "3")        # (RTN-1)
         self.set_io(True)
         self.assertEqual(self.num(win), "I:6/1")
-        self.assertIsNotNone(wirenums.split(self.num(rtn)), self.num(rtn))
+        self.assertIsNotNone(self.split(self.num(rtn)), self.num(rtn))
 
     def test_no_slot_no_address_numbers_as_ever(self):
         mod = self.place("1734-OB8E module", "8,9", {})
         w = self.wire_to(mod, "0")
         self.set_io(True)
-        self.assertIsNotNone(wirenums.split(self.num(w)), self.num(w))
+        self.assertIsNotNone(self.split(self.num(w)), self.num(w))
 
     def test_a_locked_number_stays(self):
         mod = self.place("1734-OB8E module", "8,9", {"SLOT": "3"})

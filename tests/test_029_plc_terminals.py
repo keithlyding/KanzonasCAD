@@ -238,7 +238,7 @@ class InAProjectTest(unittest.TestCase):
         self.assertEqual({k: n for k, n in got.items() if k != "iq 9"},
                          {"iq 11": "I:4/8", "iq 10": "I:4/9", "iq 1": "I:4/0",
                           "of8 3": "O:7/0", "of8 2": "O:7/4", "ib 0": "I:2/0"})
-        self.assertIsNotNone(wirenums.split(got["iq 9"]), got)     # (a page number)
+        self.assertIsNotNone(wirenums.split(got["iq 9"], wirenums.digits(self.p)), got)     # (a page number)
 
     def test_wiring_list_names_the_screw(self):
         strip_d = self.lib.get("symbol", "Terminal strip")

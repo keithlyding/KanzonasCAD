@@ -1,5 +1,11 @@
-"""Wire numbers (no Qt): the page number and three digits, 6001, one per connected group of
-wires.
+"""Wire numbers (no Qt): the page number and a count on that page, one per connected group of
+wires. The count has the project's digits (digits(), the setting "wire_digits"): two in a new
+project (601, 602 on page 6), three (6001) or four (60001) once switched (set_digits; the owner,
+Nov 30 2026: "Start at 2, ask for 3, then 4"). A project saved before 0.31 has no such setting
+and keeps three digits (Project.from_dict). Numbering never gives a count that doesn't fit
+(the 100th on a page with two digits would be 6100, read as page 61's): the group is left
+unnumbered and its page kept in Project.wires_full, which the window asks about when the edit
+ends (switch the project to the next digits?).
 
 - A group is every wire joined end to end or end to middle (a T). A symbol's pins don't join
   wires: the number changes through a device or a terminal.
@@ -14,7 +20,8 @@ wires.
   number stays; when a group splits, the part later in order takes a new one. A number whose
   page isn't its group's page any more (the sheet was renumbered) follows, like device tags.
 - A number typed by hand is locked (Wire.num_lock): numbering leaves it alone.
-- Renumber sheet numbers the sheet's unlocked groups again, 001, 002... in order.
+- Renumber sheet numbers the sheet's unlocked groups again, 01, 02... (001... with three
+  digits) in order.
 
 The number shows above the group's longest straight piece on each sheet it's on (labels()).
 Project setting "wire_numbers" (on to start) turns all of it off.
@@ -37,7 +44,19 @@ from . import tags
 from .model import Text
 
 TOL = 1e-6
-_NUM = re.compile(r"(\d+?)(\d{3})([A-Z]*)")
+_NUM = {w: re.compile(r"(\d+?)(\d{%d})([A-Z]*)" % w) for w in (2, 3, 4)}
+
+# the project setting: the digits of a wire number's count on its page (2, 3 or 4)
+DIGITS = "wire_digits"
+WIDTHS = (2, 3, 4)
+
+
+def digits(project):
+    """The digits of a wire number's count in project: 2 (601 on page 6), 3 (6001) or 4
+    (60001). A project without the setting (from before 0.31) has three: Project.from_dict
+    sets it; anything else read is taken as three too."""
+    w = project.settings.get(DIGITS, 3) if project is not None else 3
+    return w if w in WIDTHS else 3
 
 
 def enabled(project):
@@ -101,14 +120,15 @@ def io_address(kind, n, attrs, module=None):
 
 
 @lru_cache(maxsize=65536)
-def split(num):
-    """(page, count, suffix) of a wire number, or None."""
-    m = _NUM.fullmatch(num or "")
+def split(num, width):
+    """(page, count, suffix) of a wire number made as numbering makes them with width digits
+    (the project's: digits()), or None."""
+    m = _NUM[width].fullmatch(num or "")
     return (m.group(1), int(m.group(2)), m.group(3)) if m else None
 
 
-def make(page, count, suffix=""):
-    return "%s%03d%s" % (page, count, suffix)
+def make(page, count, suffix, width):
+    return "%s%0*d%s" % (page, width, count, suffix)
 
 
 def letters(i):
@@ -523,7 +543,7 @@ def wire_order(project, sheet):
     return "across"
 
 
-def _summary(sheet, how=None, taps_mode="same"):
+def _summary(sheet, how, taps_mode, width):
     """What numbering needs to know of one sheet, kept until the sheet changes: its local
     groups {root: (sort key, [wires], [numbers], locked number or None)}, its off-sheet
     connectors' groups [(name, root)], its distribution blocks [(input root, [output
@@ -531,7 +551,7 @@ def _summary(sheet, how=None, taps_mode="same"):
     "suffix": numbered from the wire they tap)."""
     how = how or sheet.number_order
     sig = (sheet.version, how, sheet.size, sheet.cols, sheet.rows,
-           sheet.col_start, sheet.row_start, sheet.number_from, taps_mode)
+           sheet.col_start, sheet.row_start, sheet.number_from, taps_mode, width)
     got = getattr(sheet, "_num_summary", None)
     if got is not None and got[0] == sig:
         return got[1]
@@ -562,7 +582,8 @@ def _summary(sheet, how=None, taps_mode="same"):
             g[2].add(w.num)
             if w.num_lock and g[3] is None:
                 g[3] = w.num
-    local = {r: (g[0], g[1], sorted(g[2], key=_count), g[3]) for r, g in local.items()}
+    count = (lambda n: _count(n, width))
+    local = {r: (g[0], g[1], sorted(g[2], key=count), g[3]) for r, g in local.items()}
     links, dists, named, unnamed = [], [], [], []
     pdbs = []                   # (power distribution blocks: [(DEV or PARENT, outlet, {pole: root})])
     ios = []                    # (PLC points: [(root, kind, point, attrs, PARENT)]; point None: its ADDR)
@@ -637,8 +658,8 @@ def _plc_summary(sheet, ins, roots, ios, mods):
                             ins.attrs.get("PARENT", "") if d.role == "child" else ""))
 
 
-def _count(num):
-    got = split(num)
+def _count(num, width):
+    got = split(num, width)
     return got[1] if got else 0
 
 
@@ -668,10 +689,12 @@ def _assemble_all(project):
     unnamed = []
     plc_points, modules = [], {}
     mode = tap_mode(project)
+    width = digits(project)
+    count = (lambda n: _count(n, width))
     every = []
     for i, s in enumerate(project.sheets):
         local, _links, dists, tapl, ins_named, pdbs, ios, mods, nameless = _summary(
-            s, wire_order(project, s), mode)
+            s, wire_order(project, s), mode, width)
         unnamed += [(s, iid, (s.id, rs[0])) for iid, rs in nameless]
         sums.append((i, s, local, dists, tapl, pdbs))
         plc_points += [(s, r, kind, n, attrs, parent) for r, kind, n, attrs, parent in ios]
@@ -742,7 +765,7 @@ def _assemble_all(project):
             else:
                 if order < cur[0]:
                     cur[0], cur[1] = order, s
-                cur[2] = sorted(set(cur[2]) | set(nums), key=_count)
+                cur[2] = sorted(set(cur[2]) | set(nums), key=count)
                 cur[3] = cur[3] or locked
     # a wire carried on by arrows is numbered where its source arrow is, whatever sheet its
     # destinations are on: the destinations follow the source (the owner, 0.18.6: "Only
@@ -959,7 +982,10 @@ def linked_pair(project, sheet, arrow):
 def sync(ed, project, renumber=None):
     """Give every group its number (see the module's notes); renumber: a sheet (or several:
     Update numbers and cross-references, 0.18) whose
-    unlocked groups are numbered again from 001."""
+    unlocked groups are numbered again from 01 (001 with three digits). A group with no count
+    left on its page in the project's digits is left unnumbered, and its page kept in
+    project.wires_full when that is news (the group was numbered, or the edit drew or changed
+    one of its wires): the window asks about it when the edit ends."""
     follow_links(ed, project)
     if not enabled(project):
         return
@@ -976,6 +1002,8 @@ def sync(ed, project, renumber=None):
 def _sync_pass(ed, project, renumber):
     """One pass of sync: True when, at its end, destinations took their linked source's new
     name (follow_links), which changes which wires are one: a pass is needed again."""
+    width = digits(project)
+    top = 10 ** width
     gs, info, dist, tapped, conns, io, unnamed = _assemble_all(project)
     again = [] if renumber is None else [renumber] if not isinstance(renumber, (list, tuple,
                                                                                set)) \
@@ -989,7 +1017,7 @@ def _sync_pass(ed, project, renumber):
         locked = info[g][3]
         if locked:
             fixed[g] = locked
-            got = split(locked)
+            got = split(locked, width)
             if got:
                 taken.setdefault(got[0], set()).add(got[1])
     outputs = tap_outputs(dist, tapped, info)
@@ -1014,7 +1042,7 @@ def _sync_pass(ed, project, renumber):
         mine = taken.setdefault(pg, set())
         have = [] if info[g][1] in again else info[g][2]
         for n in have:
-            got = split(n)
+            got = split(n, width)
             if got and got[0] == pg and not got[2] and got[1] not in mine:
                 want[g] = n
                 mine.add(got[1])
@@ -1022,15 +1050,24 @@ def _sync_pass(ed, project, renumber):
         else:
             todo.append(g)
     nxt = {}
+    full = []                                   # (groups no count is left for: none)
     for g in todo:                              # (in order: the lowest free numbers)
         pg = page[g]
         used = taken.setdefault(pg, set())
         n = nxt.get(pg, 1)
         while n in used:
             n += 1
-        used.add(n)
         nxt[pg] = n + 1
-        want[g] = make(pg, n)
+        if n >= top:
+            # (the 100th of a page with two digits would be 6100, page 61's count 00: never
+            # given; left unnumbered, its page asked about: the owner, Nov 30 2026)
+            want[g] = ""
+            full.append(g)
+            continue
+        used.add(n)
+        want[g] = make(pg, n, "", width)
+    if full:
+        _note_full(ed, project, gs, page, full)
     # distribution outputs: the input's number with a letter (chains follow, in order)
     def depth(o):
         # (1 for a tap off a wire, 2 for a tap off that tap...: a distribution outlet starts again)
@@ -1056,7 +1093,8 @@ def _sync_pass(ed, project, renumber):
             src = how[0]
             base = want.get(src)
             if base == "":
-                # (a tap or an outlet of a blank wire: none either, till it is typed)
+                # (a tap or an outlet of a blank wire, or of one left unnumbered with no count
+                # left on its page: none either, till it is typed or a count frees up)
                 if want.get(o) != "":
                     want[o] = ""
                     changed = True
@@ -1075,6 +1113,8 @@ def _sync_pass(ed, project, renumber):
         if num is None:
             continue
         if num == "":
+            # (blank: a group left for the user to type, or one with no count left on its
+            # page; its numbers cleared, unlocked)
             for s, ws in nodes:
                 for w in ws:
                     if w.num:
@@ -1091,6 +1131,92 @@ def _sync_pass(ed, project, renumber):
     used = _follow_numbers(ed, conns, want)
     _name_unnamed(ed, used, unnamed, want)
     return follow_links(ed, project) > 0
+
+
+def _note_full(ed, project, gs, page, full):
+    """The pages of the groups in full (no count left for them) kept in project.wires_full,
+    when that is news: the group had a number (taken away now), or edit ed drew or changed one
+    of its wires. A group left unnumbered before, which the edit didn't touch, says nothing
+    again (every edit numbers the whole project)."""
+    touched = None
+    for g in full:
+        pg = page[g]
+        if pg in project.wires_full:
+            continue
+        nodes = gs[g]
+        if any(w.num for _s, ws in nodes for w in ws):
+            project.wires_full.add(pg)
+            continue
+        if touched is None:
+            touched = {(op[1], op[2]) for op in ed.ops if op[0] == "ent"}
+            touched |= {("sheet", op[3].get("id")) for op in ed.ops
+                        if op[0] == "sheet" and op[3]}      # (a sheet added: all of it)
+        if any((s.id, w.id) in touched or ("sheet", s.id) in touched
+               for s, ws in nodes for w in ws):
+            project.wires_full.add(pg)
+
+
+def over(project, width):
+    """[pages] (in the project's order) whose groups numbering numbers by page don't fit
+    width digits: more of them, with the counts locked numbers hold there, than width digits
+    count (99 for two). Project properties refuses to go down to width while there are some
+    (the owner, Nov 30 2026). A group left blank for the user to type (locked with no number,
+    sync's blank) takes no count."""
+    gs, info, dist, tapped, _conns, io, _unnamed = _assemble_all(project)
+    outputs = tap_outputs(dist, tapped, info)
+    ios = set(io) if by_io_address(project) else set()
+    need, held = {}, {}
+    for g in info:
+        locked = info[g][3]
+        if locked:
+            got = split(locked, width)
+            if got:
+                held.setdefault(got[0], set()).add(got[1])
+        elif any(w.num_lock and not w.num for _s, ws in gs[g] for w in ws):
+            continue
+        elif g not in outputs and g not in ios:
+            pg = project.sheet_number(info[g][1])
+            need[pg] = need.get(pg, 0) + 1
+    pages = [project.sheet_number(s) for s in project.sheets]
+    return [pg for pg in pages if need.get(pg, 0) + len(held.get(pg, set()) - {0}) >=
+            10 ** width]
+
+
+def set_digits(ed, project, width):
+    """Switch the project's wire numbers to counts of width digits (2, 3 or 4), in edit ed (one
+    step of Undo): every number numbering gave (unlocked, its page's, the page and a count in
+    the old digits) keeps its page and count in the new ones (601 becomes 6001; 6001 becomes
+    60001). Taps and distribution outlets follow the number they come from (601-1 becomes
+    6001-1). A locked number (typed) stays as it is, and holds the count it reads as in the
+    new digits: a group whose count it is takes the lowest free one. A count that doesn't fit
+    (going down) is numbered again (sync, at the edit's end). Returns how many wires
+    changed."""
+    old = digits(project)
+    if width == old or width not in WIDTHS:
+        return 0
+    gs, info, _dist, _tapped, _conns, _io, _unnamed = _assemble_all(project)
+    plan = []
+    for g, nodes in gs.items():
+        if info[g][3]:
+            continue                            # (a number typed: as it is)
+        pg = project.sheet_number(info[g][1])
+        nums = {w.num for _s, ws in nodes for w in ws if w.num}
+        if len(nums) != 1:
+            continue                            # (none, or two to choose from: numbering's)
+        num = nums.pop()
+        got = split(num, old)
+        if got is None or got[0] != pg or got[2]:
+            continue                            # (a tap's, an outlet's, an address...)
+        plan.append((nodes, make(pg, got[1], "", width) if got[1] < 10 ** width else None))
+    ed.project_settings({DIGITS: width})
+    n = 0
+    for nodes, num in plan:
+        for s, ws in nodes:
+            for w in ws:
+                if w.num != num and not w.num_lock:
+                    ed.change(s, w.copy(num=num))
+                    n += 1
+    return n
 
 
 def _follow_numbers(ed, conns, want):

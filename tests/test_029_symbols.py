@@ -140,7 +140,8 @@ class StandardInWindowTest(unittest.TestCase):
         self.assertEqual(k.attrs["PARENT"], coil.attrs["DEV"])
         nums = {w.num for w in v.sheet().wires()}
         self.assertEqual(len(nums), 3)                  # (cut at both symbols' pins)
-        self.assertTrue(all(wirenums.split(n) for n in nums), nums)
+        w = wirenums.digits(v.project)
+        self.assertTrue(all(wirenums.split(n, w) for n in nums), nums)
 
 
 class AllenBradleyTest(unittest.TestCase):

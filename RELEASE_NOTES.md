@@ -6,6 +6,33 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31
+
+**New**
+- New projects number wires with the page number and two digits: 601, 602 on page 6. When a
+  page would get its 100th wire number, KanzonasCAD asks whether to switch the project to
+  three-digit wire numbers (6001); at the 1,000th, to four (60001). Yes renumbers every
+  numbered wire in one step of Undo, keeping its page and count; locked numbers stay as typed.
+  No leaves the new wires without a number. Project properties, Schematic, Wire number digits
+  changes it later.
+- Projects saved with earlier versions keep their three-digit wire numbers (6001); nothing in
+  them changes.
+- Device tags: with three-digit counts, the 1,000th device of a letter on a page asks whether
+  to switch to four (CR10001). Project properties, Schematic, Tag count digits sets 2, 3 or 4.
+
+**Fixed**
+- The 1,000th wire on a page no longer gets a number that reads as another page's (11000 on
+  page 1 read as page 11).
+- A source arrow given another wire's number, answered Source or Destination, no longer
+  renumbers its wire while keeping its old name when arrows of that name are on a third wire:
+  it is refused, with a message, and nothing changes.
+- Terminal strips: moving terminals that have no number yet among themselves no longer says
+  the strips changed when nothing did.
+- The Insert object snap now finds a block's insertion point when it lies away from the
+  block's drawing and pins.
+- A junction dot could stay behind after one of two wire ends a hair apart was taken away
+  (Clean up wires, Erase); it now goes, as it does when the sheet is opened.
+
 ## 0.30.9
 
 0.30.8 was not released; its changes are in this version.

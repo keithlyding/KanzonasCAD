@@ -103,7 +103,7 @@ class PdbTest(unittest.TestCase):
         wire = next(w for w in s2.wires() if w.touches(src.pin_points()[0][1]))
         base = self.num_at(self.s, dict(self.s.entities[pdb.id].pin_points())["L1"])
         self.assertEqual(wire.num, base + "A")
-        self.assertEqual(wirenums.split(base)[0], "1")
+        self.assertEqual(wirenums.split(base, wirenums.digits(self.p))[0], "1")
         self.assertIsNone(BC.own_wire_number_wrong(self.p, s2, wire, wirenums.split))
         # (another number there, or a wire of its own on page 2 with page 1's, still fails)
         self.assertIsNotNone(BC.own_wire_number_wrong(
@@ -130,7 +130,7 @@ class PdbTest(unittest.TestCase):
         on = [w for w in self.s.wires() if w.touches(q)]
         self.assertEqual(sorted(w.num == base + "A" for w in on), [False, True])
         other = next(w for w in on if w.num != base + "A")
-        self.assertEqual(wirenums.split(other.num)[0], "1")
+        self.assertEqual(wirenums.split(other.num, wirenums.digits(self.p))[0], "1")
         self.assertIsNone(BC.own_wire_number_wrong(self.p, self.s, other, wirenums.split))
         # (still wrong: a number of another page, or the letter on neither wire)
         self.assertIsNotNone(BC.own_wire_number_wrong(

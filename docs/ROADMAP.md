@@ -612,7 +612,8 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
 2. **Wire numbers and off-sheet connectors** (0.6):
    - Source/destination arrows for a wire continuing on another sheet, linked in pairs, each
      showing the other's location (`7-A2`); the wire keeps its start sheet's number.
-   - Wire numbers: page number + 3 digits (`6001`); one number per connected group of
+   - Wire numbers: page number + 3 digits (`6001`; 2 digits, `601`, in new projects since
+     0.31, 3 or 4 when asked: Standing decisions); one number per connected group of
      wires, changing only through a device or terminal; after a distribution block the
      branches get A-Z suffixes (`6001A`...`AA`); a wire continuing to another sheet keeps the
      number of the sheet it starts on; sequence across-then-down or down-then-across per
@@ -873,8 +874,25 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
   and count (tags.set_digits). Decided here: "a tag typed by hand", kept, is a locked one or an
   unlocked one not made as numbering makes them (imported CR1, MAIN); one that reads as a
   three-digit count holds it. No isn't asked again while the project is open; back to two
-  digits only while every count fits. Not done: wire numbers have the same limit at the 1000th
-  wire on a page (11000 on page 1 reads as page 11's, 11001 is page 11's first).
+  digits only while every count fits. Past 999 with three digits it asks the same for four
+  (CR10001; the owner, Nov 30 2026, "1000 wires or components"); Project properties' Tag count
+  digits is 2, 3 or 4.
+- Wire numbers past 99 and 999 on a page (the owner, Nov 30 2026: "If any Page has more than
+  100 wires, it needs to prompt to ask for triple digits. If it has more than 1000 more, it
+  needs to ask for quadruple digits"; chosen: "Start at 2, ask for 3, then 4"): a new project
+  numbers wires with a two-digit count (601 on page 6); numbering that would give a page its
+  100th (6100, page 61's) leaves the wire unnumbered and asks once per change whether to
+  switch to three digits (6001), and at the 1,000th to four (60001): a project setting
+  (wire_digits; Project properties, Schematic, Wire number digits 2/3/4), one Undo step, every
+  number numbering gave keeping its page and count, taps and outlets following
+  (wirenums.set_digits); locked numbers stay, their counts skipped. No isn't asked again while
+  the project is open. Decided here: a project saved before 0.31 (no wire_digits saved) opens
+  with three, so nothing in it changes; a template is a project, so an old template keeps three
+  too and a new one keeps what it was saved with; fewer digits are refused while a page has
+  more groups numbered by page (not taps, outlets, PLC addresses or locked numbers, plus the
+  counts locked numbers hold there) than they count; the question is asked only when the
+  change is news (a group drawn or changed in the edit, or one losing its number), not on
+  every edit while a page stays full.
 - Leftover contacts (the owner, Nov 2026): a contact (or a panel footprint) whose device was
   erased by hand keeps its tag, and automatic numbering skips that tag (a new device, Renumber
   sheet, Update numbers, a page renumbered, copies, UDT parts: tags.used_counts), so a new

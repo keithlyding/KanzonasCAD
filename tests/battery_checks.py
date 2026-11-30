@@ -915,8 +915,14 @@ def arrows_follow(project):
                 names.setdefault(name, []).append(e)
                 on.setdefault(name, set()).update(group.get((s.id, w.id)) for w in ws)
             if e.block == wirenums.ARROWS[0]:
-                nums = {w.num.upper() for w in ws if w.num}
-                if len(nums) == 1 and name:
+                # (a wire with no number at its pin counts as one of another number: an arrow
+                # on the point where a tap kept apart meets its wire (tap numbers "own") sits
+                # on two wires, and it goes by one of them, the first at its pin, as with two
+                # numbered ones; the long battery, 0.31, seed 5551, step 2341: page 44 out of
+                # two-digit counts, the arrow kept its name on the wire left without a number
+                # while the tap took a count Update numbers freed, 4487)
+                nums = {(w.num or "").upper() for w in ws}
+                if len(nums) == 1 and name and "" not in nums:
                     srcs.append((name, nums.pop(), group.get((s.id, ws[0].id))))
     wanted = {}
     for name, num, g in srcs:
@@ -1141,8 +1147,8 @@ def own_wire_number_wrong(project, sheet, wire, split, page=None):
     phase number with the outlet's letter, wherever the block is (the manual: an outlet "on any
     sheet"; outlet 4 of page 25's PDB2501 on page 9 is 25005D: the long battery, 0.27, seed
     5022). Worked out from the drawing: the outlet's OUTLET, the wire on its block's L pin.
-    split: wirenums.split. page: the page its number must start with (the sheet's own to
-    start)."""
+    split: wirenums.split (read in the project's digits). page: the page its number must
+    start with (the sheet's own to start)."""
     num = wire.num
     for e in sheet.inserts():
         d = e.defn
@@ -1180,7 +1186,8 @@ def own_wire_number_wrong(project, sheet, wire, split, page=None):
         # as a wire of its own, below)
         CHECKED["a source's wire beside an outlet's wire on its terminal: its own number"] += 1
         break
-    got = split(num)
+    from kanzonascad import wirenums
+    got = split(num, wirenums.digits(project))
     if got is None or got[0] != (page or project.sheet_number(sheet)):
         return "a source arrow's wire on page %s took %s from a destination's page" % (
             project.sheet_number(sheet), num)
@@ -1317,8 +1324,12 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
                                  _placed_at(d["pos"], at, angle, scale))))
     assert len(new) == len(want), "circuit of %d symbols placed %d" % (len(want), len(new))
     for _d, k in want:
-        assert k in found, "a symbol of the circuit isn't where it goes: %s (new: %s)" % (
-            k, sorted(found))
+        # (within a millionth of an inch: rounded to six places, one worked out a hair under
+        # .5 millionths and one exactly on it rounded apart, 108.874999 and 108.875; the long
+        # battery, 0.31, seed 5489, step 843)
+        assert any(n == k[0] and abs(x - k[1]) <= 1.5e-6 and abs(y - k[2]) <= 1.5e-6
+                   for n, x, y in found), \
+            "a symbol of the circuit isn't where it goes: %s (new: %s)" % (k, sorted(found))
     page = project.sheet_number(sheet)
     devices = [e for s in project.sheets for e in s.inserts() if tags.is_device(e)]
     for e in new:
@@ -1338,7 +1349,8 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
     # (only symbols found alone at their spot: two of one block on one spot can't be told
     # apart)
     def one(k):
-        got = found.get(k, [])
+        got = [e for (n, x, y), es in found.items() if n == k[0] and abs(x - k[1]) <= 1.5e-6
+               and abs(y - k[2]) <= 1.5e-6 for e in es]
         return got[0] if len(got) == 1 else None
     devs = {}
     tag_of = {}
@@ -1524,20 +1536,41 @@ def udt_motor_circuit(project, sheet, udt, inst, motor_block="Motor 3-phase"):
         return
     ov = inst["overrides"]
     role_of = {i: r for r, i in inst["members"].items()}
+
+    def amps(text):
+        try:
+            return float(text)
+        except ValueError:
+            return None
+
+    def rated(e, r, attr, want, name):
+        # (a rating typed over on the drawing since it was worked out (its attributes window,
+        # the Properties panel) is an override, taken up as one at the next rebuild, and a
+        # copy keeps it (the manual): what was worked out for it must still be the table's,
+        # the drawing showing what was typed; the battery, 0.31.1, seed 563: a motor's FLA
+        # typed blank by op_ratings, then the placed UDT copied)
+        same = (lambda x: amps(x) == want) if attr == "FLA" else (lambda x: x == want)
+        wrote = inst.get("written", {}).get(r, {})
+        if attr in wrote and e.attrs.get(attr, "") != wrote[attr]:
+            assert same(wrote[attr]), "%s worked out as %r, the table gives %r" % (
+                attr, wrote[attr], want)
+            CHECKED["UDT: a rating typed over on the drawing kept, the table's worked out"] += 1
+            return
+        assert same(e.attrs.get(attr, "")), (e.attrs, want)
+        CHECKED[name] += 1
+
     for e in sheet.inserts():
         r = role_of.get(e.id)
         if r is None or ov.get(r):
             continue
         if _jic_name(e.block_name) == motor_block:
-            assert float(e.attrs.get("FLA", "nan")) == flc, (e.attrs, flc)
-            CHECKED["UDT: motor FLA from the NEC table"] += 1
+            rated(e, r, "FLA", flc, "UDT: motor FLA from the NEC table")
         elif _jic_name(e.block_name) == "Fuses 3-pole":
             pct = [x["percent"] for x in inst["ratings"] if x["role"] == r and
                    x["attr"] == "RATING"]
             if pct:
-                want = "%dA" % next_fuse(flc * pct[0] / 100.0)
-                assert e.attrs.get("RATING") == want, (e.attrs.get("RATING"), want)
-                CHECKED["UDT: fuses at the next standard size"] += 1
+                rated(e, r, "RATING", "%dA" % next_fuse(flc * pct[0] / 100.0),
+                      "UDT: fuses at the next standard size")
 
 
 
@@ -1676,10 +1709,14 @@ def udt_standard(project, sheet, gid, lib):
 def udt_snapshot(project, sheet, gid):
     """What a copy of a placed UDT is checked against: the placed UDT, its UDT, its devices'
     tags and hidden ids, its terminals' numbers, and every group id (its wires' numbers are
-    taken after: a sheet's wires are numbered again in their order as it changes)."""
+    taken after: a sheet's wires are numbered again in their order as it changes), and its
+    members' ratings as the drawing shows them."""
     from kanzonascad import udts as U
     on = U.members(sheet, gid)
+    rated = {(r["role"], r["attr"]) for r in sheet.udts[gid]["ratings"]}
     return {"inst": sheet.udts[gid], "type": sheet.udt_types[sheet.udts[gid]["type"]],
+            "ratings": {(r, a): on[r].attrs.get(a, "") for r, a in rated
+                        if isinstance(on.get(r), M.Insert)},
             "gids": {g for s in project.sheets for g in s.udts},
             "roles": set(on), "ids": {e.id for e in on.values()},
             "tags": {e.attrs.get("TAG") for e in on.values() if isinstance(e, M.Insert) and
@@ -1752,10 +1789,18 @@ def udt_copied(project, sheet, was, to, gid, intact=False):
     numbers; its contacts linked to its own devices."""
     from kanzonascad import udts as U
     a, b = was["inst"], to.udts[gid]
-    for k in ("udt", "type", "choices", "values", "ratings", "overrides"):
+    for k in ("udt", "type", "choices", "values", "ratings", "overrides", "written"):
         assert b.get(k) == a.get(k), "a copied UDT's %s: %r, not %r" % (k, b.get(k), a.get(k))
     assert to.udt_types[b["type"]] == was["type"], "a copied UDT's UDT changed"
     on = U.members(to, gid)
+    # (its ratings as the drawing shows them, those typed over on it too: the manual's "the
+    # same ... ratings (those overridden too)"; a copy's typed values blanked would leave
+    # udt_motor_circuit taking them for typed over)
+    for (r, at), v in sorted(was["ratings"].items()):
+        if isinstance(on.get(r), M.Insert):
+            assert on[r].attrs.get(at, "") == v, "a copied UDT's %s %s: %r, not %r" % (
+                U.tag_of(on[r]), at, on[r].attrs.get(at, ""), v)
+            CHECKED["UDT copied: its ratings as the drawing showed them"] += 1
     udt = U.Udt.from_dict(was["type"])
     # (the members it had on the sheet: one erased by hand since it was placed isn't copied)
     left = was["roles"] - set(on)
@@ -1828,8 +1873,29 @@ def udt_others_alone(sheet, ed, was, now):
            op[4].get("kind") == "insert" and op[2] in sheet.entities]
     gone = {op[2] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and op[4] is None}
     cut = 0
+    # (the roots of the tap numbers this edit put down or took away: a tap's ending is its
+    # place among the taps off its wire, -a, -b, -c in numbering order, so another UDT's tap
+    # off the same wire can move up or down one; the long battery, 0.31, seed 5501, step
+    # 1443: 2530-c became 2530-b when the rebuild took a tap off 2530 away)
+    tap_end = re.compile(r"(?:-\d+|-?[a-z]+)[a-z0-9]*$")
+    roots = set()
+    for op in ed.ops:
+        if op[0] == "ent" and op[1] == sheet.id:
+            for x in (op[3], op[4]):
+                if x and x.get("kind") == "wire" and x.get("num") and \
+                        tap_end.search(x["num"]) and (op[3] is None or op[4] is None or
+                                                      op[3].get("num") != op[4].get("num")):
+                    roots.add(tap_end.sub("", x["num"]))
     for i, d in was.items():
         if now.get(i) == d:
+            continue
+        if d.get("kind") == "wire" and now.get(i) is not None and \
+                {k: x for k, x in d.items() if k != "num"} == \
+                {k: x for k, x in now[i].items() if k != "num"} and \
+                d.get("num") and now[i].get("num") and \
+                tap_end.search(d["num"]) and tap_end.search(now[i]["num"]) and \
+                tap_end.sub("", d["num"]) == tap_end.sub("", now[i]["num"]) in roots:
+            CHECKED["UDT: another's tap renumbered among the taps off its wire"] += 1
             continue
         assert d.get("kind") == "wire" and i not in now and i in gone, \
             "UDT properties changed another placed UDT's %s %s" % (d.get("kind"), i)
@@ -1882,6 +1948,84 @@ def tag_digits_right(project, sheet, only=None):
         assert tag not in seen, "%s twice on page %s" % (tag, page)
         seen.add(tag)
     CHECKED["tag digits: the tags in the project's digits, of their page"] += 1
+
+
+def wire_page_full(project, page):
+    """(0.31) Every count of page is taken in the project's wire digits (01-99, 001-999...),
+    read from the wires' numbers here: numbering leaves a new wire there unnumbered (No said
+    to more digits)."""
+    from kanzonascad import wirenums
+    w = wirenums.digits(project)
+    got = set()
+    for sh in project.sheets:
+        for x in sh.wires():
+            n = x.num or ""
+            if n.startswith(page) and len(n) == len(page) + w and n[len(page):].isdigit():
+                got.add(int(n[len(page):]))
+    return len(got - {0}) >= 10 ** w - 1
+
+
+def wire_digits_right(project):
+    """(0.31) The wire numbers numbering gave (unlocked, the page and a count: digits only;
+    not a tap's, an outlet's or a PLC address; a tap off a tap in tap style "a" ends in digits
+    with nothing between, 14042a off 14042 and 140421 off that one's tap... worked out from the
+    drawing: _digit_tap) are the page of one of their group's sheets
+    and exactly the project's wire digits after it (601 with two, 6001 with three, 60001 with
+    four; never 6100, page 61's, on page 6), none twice. Worked out from the numbers' text and
+    the sheets' pages here, not from wirenums.split's width. Returns how many it looked at."""
+    from kanzonascad import wirenums
+    if not wirenums.enabled(project):
+        return 0
+    w = wirenums.digits(project)
+    same = set(project.settings.get("same_numbers") or ())
+    gs, _dist = wirenums.groups(project)
+    seen, n = {}, 0
+    for k, members in gs.items():
+        if any(x.num_lock for _s, x in members):
+            continue
+        nums = {x.num for _s, x in members if x.num}
+        if len(nums) != 1:
+            continue
+        num = nums.pop()
+        if not num.isdigit() or num in same:
+            continue
+        pages = {project.sheet_number(sh) for sh, _x in members}
+        if not any(num.startswith(pg) and len(num) == len(pg) + w for pg in pages) and \
+                _digit_tap(members, num):
+            CHECKED["wire digits: a tap's number of digits only, off the wire it taps"] += 1
+            continue
+        assert any(num.startswith(pg) and len(num) == len(pg) + w and
+                   int(num[len(pg):]) >= 1 for pg in pages), \
+            "wire number %s on page(s) %s: not the page and %d digits" % (
+                num, ", ".join(sorted(pages)), w)
+        assert num not in seen, "wire number %s on two groups" % num
+        seen[num] = k
+        n += 1
+    if n:
+        CHECKED["wire digits: numbers in the project's digits, of their page, none twice"] += 1
+    return n
+
+
+def _digit_tap(members, num):
+    """Is num, the number of the group of members ([(sheet, wire)]), a tap's: the number m of
+    a wire of another group that one of its wires taps (an end on it), or that taps it, with
+    num m and digits after (tap style "a" a tap off a tap: 14042 tapped is 14042a... and a tap
+    off a locked wire's tap chain 140421, the long battery, 0.31, seed 5462)? From the
+    drawing: the wires touching their ends, not wirenums' own reading."""
+    mine = {(sh.id, x.id) for sh, x in members}
+    tol = 1e-6
+    for sh, a in members:
+        x0, y0, x1, y1 = a.bbox()
+        for b in sh.query((x0 - tol, y0 - tol, x1 + tol, y1 + tol)):
+            if getattr(b, "kind", "") != "wire" or (sh.id, b.id) in mine or not b.num:
+                continue
+            m = b.num
+            if not (num.startswith(m) and len(num) > len(m) and num[len(m):].isdigit()):
+                continue
+            if any(b.touches(q, tol) for q in (a.points[0], a.points[-1])) or \
+                    any(a.touches(q, tol) for q in (b.points[0], b.points[-1])):
+                return True
+    return False
 
 
 def _dev_of(d):

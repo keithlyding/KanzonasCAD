@@ -22,6 +22,8 @@ class CircuitsTest(unittest.TestCase):
         self.win, self.v = window()
         self.v.osnap_on = self.v.snap_on = self.v.polar_on = self.v.ortho_on = False
         self.p, self.s = self.v.project, self.v.sheet()
+        # (written for three-digit wire numbers, 1001: as a project from before 0.31 keeps)
+        self.p.settings["wire_digits"] = 3
         self.lib = self.win.library = Library(tempfile.mkdtemp())
 
     def tearDown(self):
