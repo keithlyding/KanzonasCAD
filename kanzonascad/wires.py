@@ -129,6 +129,21 @@ def _key(p):
     return (round(p[0], 6), round(p[1], 6))
 
 
+def _dot_by_key(sheet, k):
+    """Is there a dot at key k as junctions() works it out on a whole sheet: a wire end whose
+    key is k with a dot at that end (_dot_at at the end itself, not at the rounded key: an end
+    a hair from a rounding boundary, 1686.1122905 against 1686.1122905030002, has another key
+    than its neighbor's, and the rounded point can still find a junction within TOL that the
+    ends themselves no longer make; the long battery, 0.31, seed 5502, step 2802: a dot left
+    after Clean up wires took one of the two wires there away)."""
+    for o in _near(sheet, k, 2 * TOL):
+        if isinstance(o, Wire):
+            for q in (o.points[0], o.points[-1]):
+                if _key(q) == k and _dot_at(sheet, q):
+                    return True
+    return False
+
+
 def junctions(sheet):
     """Points where wires join and a dot belongs (see _dot_at), kept per sheet version. After
     an edit only the points near what it changed are looked at again (entities are values:
@@ -171,7 +186,7 @@ def junctions(sheet):
             else:
                 look.update(_key(q) for _n, q in e.pin_points())
         for k in look:
-            if _dot_at(sheet, k):
+            if _dot_by_key(sheet, k):
                 dots.add(k)
             else:
                 dots.discard(k)

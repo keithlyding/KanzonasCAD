@@ -1827,8 +1827,29 @@ def udt_others_alone(sheet, ed, was, now):
            op[4].get("kind") == "insert" and op[2] in sheet.entities]
     gone = {op[2] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and op[4] is None}
     cut = 0
+    # (the roots of the tap numbers this edit put down or took away: a tap's ending is its
+    # place among the taps off its wire, -a, -b, -c in numbering order, so another UDT's tap
+    # off the same wire can move up or down one; the long battery, 0.31, seed 5501, step
+    # 1443: 2530-c became 2530-b when the rebuild took a tap off 2530 away)
+    tap_end = re.compile(r"(?:-\d+|-?[a-z]+)[a-z0-9]*$")
+    roots = set()
+    for op in ed.ops:
+        if op[0] == "ent" and op[1] == sheet.id:
+            for x in (op[3], op[4]):
+                if x and x.get("kind") == "wire" and x.get("num") and \
+                        tap_end.search(x["num"]) and (op[3] is None or op[4] is None or
+                                                      op[3].get("num") != op[4].get("num")):
+                    roots.add(tap_end.sub("", x["num"]))
     for i, d in was.items():
         if now.get(i) == d:
+            continue
+        if d.get("kind") == "wire" and now.get(i) is not None and \
+                {k: x for k, x in d.items() if k != "num"} == \
+                {k: x for k, x in now[i].items() if k != "num"} and \
+                d.get("num") and now[i].get("num") and \
+                tap_end.search(d["num"]) and tap_end.search(now[i]["num"]) and \
+                tap_end.sub("", d["num"]) == tap_end.sub("", now[i]["num"]) in roots:
+            CHECKED["UDT: another's tap renumbered among the taps off its wire"] += 1
             continue
         assert d.get("kind") == "wire" and i not in now and i in gone, \
             "UDT properties changed another placed UDT's %s %s" % (d.get("kind"), i)

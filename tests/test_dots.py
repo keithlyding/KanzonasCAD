@@ -99,3 +99,27 @@ class DeleteDotTest(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DotsByTheirEndsTest(unittest.TestCase):
+    """Dots kept edit by edit are the ones worked out on the whole sheet, for wire ends a hair
+    apart on either side of a rounding boundary (keys to six places: 1686.1122905030002 is
+    ...112291, 1686.1122905 is ...11229): the long battery, 0.31, seed 5502, step 2802, a dot
+    left after Clean up wires took one of the two taps away."""
+
+    def test_a_tap_taken_away_takes_its_dot(self):
+        p = M.Project.new()
+        s = p.sheets[0]
+        a, b = 1686.1122905030002, 1686.1122905
+        self.assertNotEqual(wires._key((a, 0.0)), wires._key((b, 0.0)))
+        with p.edit("wires") as ed:
+            ed.add(s, M.Wire([(a - 2.0, 587.75), (a + 2.0, 587.75)]))       # (a run)
+            up = ed.add(s, M.Wire([(a, 587.75), (a, 590.0)]))               # (two taps)
+            ed.add(s, M.Wire([(b, 587.75), (b - 1.0, 585.0)]))
+        self.assertEqual(len(wires.junctions(s)), 2)
+        with p.edit("one tap away") as ed:
+            ed.remove(s, up.id)
+        kept = list(wires.junctions(s))
+        s._junctions = s._junction_state = None
+        self.assertEqual(kept, wires.junctions(s))
+        self.assertEqual(kept, [wires._key((b, 587.75))])

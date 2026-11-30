@@ -30,6 +30,8 @@ build fails without them.
   the strips changed when nothing did.
 - The Insert object snap now finds a block's insertion point when it lies away from the
   block's drawing and pins.
+- A junction dot could stay behind after one of two wire ends a hair apart was taken away
+  (Clean up wires, Erase); it now goes, as it does when the sheet is opened.
 
 ## 0.30.7
 

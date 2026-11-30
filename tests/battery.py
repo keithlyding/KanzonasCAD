@@ -4147,6 +4147,22 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 len(p.undo_stack) == n, "Properties: %r refused, but something changed" % value
             BC.CHECKED["properties: a source arrow's name with others, refused, said"] += 1
             return
+        if key == "TAG" and said.startswith("Tag: numbering names it "):
+            # (a name for an arrow that numbering would put back is refused and the step
+            # undone, with the reason: never put back silently. A destination arrow given
+            # another source's name, its wire also carried on by an arrow of its own name:
+            # the two names on one wire, the source arrows follow its number and so would
+            # this one; the long battery, 0.31, seed 5512, step 1515. The name it says is the
+            # number of the wire at one of the arrows picked, and nothing changed)
+            back = said[len("Tag: numbering names it "):].strip()
+            assert all(s.entities[e.id].to_dict() == before[e.id] for e in pick) and \
+                len(p.undo_stack) == n, "Properties: %r refused, but something changed" % value
+            assert any(isinstance(e, M.Insert) and e.block in wirenums.ARROWS and
+                       (wirenums.number_at(s, e) or "").upper() == back.upper()
+                       for e in pick), "Properties: %r refused as %r, no arrow's wire" % (
+                           value, back)
+            BC.CHECKED["properties: an arrow's name numbering puts back, refused, said"] += 1
+            return
         now = [s.entities.get(e.id) for e in pick]
         for old, e in zip(pick, now):
             assert e is not None, "setting %s took an object away" % key
@@ -5737,9 +5753,22 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if not declined and asked_digits[-1][1]:
             assert tags_mod.digits(p) == 3 and len(p.undo_stack) == steps + 2, \
                 "Yes didn't switch to three digits in a step of its own"
-            got = tags_mod.split(s.entities[new[0].id].attrs.get("TAG", ""), pre, 3)
-            assert got is not None and got[0] == page and got[1] >= 100, \
-                s.entities[new[0].id].attrs
+            # (the new device takes the lowest count of its page free in three digits, worked
+            # out from every other tag on the project: past the 99, or one a tag typed in two
+            # digits held and no longer does, P301 locked reads as no count in three; the
+            # long battery, 0.31, seed 5513, step 732: P3001)
+            mine_tag = s.entities[new[0].id].attrs.get("TAG", "")
+            got = tags_mod.split(mine_tag, pre, 3)
+            taken = set()
+            for sh in p.sheets:
+                for x in sh.inserts():
+                    c = tags_mod.split(x.attrs.get("TAG", ""), pre, 3)
+                    if x.id != new[0].id or sh is not s:
+                        if c and c[0] == page:
+                            taken.add(c[1])
+            assert got is not None and got[0] == page and got[1] not in taken and \
+                all(c in taken for c in range(1, got[1])), \
+                "the 100th is %s, not the lowest free count of page %s" % (mine_tag, page)
             for (sid, eid), (tag, lock, got) in before.items():
                 e = p.sheet_by_id(sid).entities[eid]
                 here = p.sheet_number(p.sheet_by_id(sid))
@@ -5833,12 +5862,36 @@ def _random_editing(log, out, ops, seed, drawing=None):
             mine = set(s.entities)
             # (a wire joined to a locked one carries the locked number: its group's, typed;
             # the long battery, seed 5472, step 2047: 1149 on an unlocked piece)
-            locked_group = {(sh.id, x.id) for members in wirenums.groups(p)[0].values()
-                            if any(y.num_lock for _sh, y in members) for sh, x in members}
-            before = {(sh.id, x.id): (x.num, x.num_lock or (sh.id, x.id) in locked_group)
+            # A lock holds only on the group's home page when a source arrow carries it on:
+            # the first sheet in order with a source arrow on it; one locked on a destination's
+            # page is numbered as the source's (the owner, 0.19.11; the long battery, 0.31,
+            # seed 5512, step 1071: 6035 locked on page 13, its source on page 6, became 60035)
+            order = {sh.id: k for k, sh in enumerate(p.sheets)}
+
+            at_source = set()           # ((sheet id, wire id) of wires on a source arrow)
+            for sh in p.sheets:
+                for c in sh.inserts():
+                    if c.block == wirenums.ARROWS[0]:
+                        for _n, q in c.pin_points():
+                            at_source |= {(sh.id, x.id) for x in sh.query_point(q, 1e-6)
+                                          if isinstance(x, M.Wire) and x.touches(q, 1e-6)}
+
+            def holding(members):
+                srcs = [sh for sh, x in members if (sh.id, x.id) in at_source]
+                home = min(srcs, key=lambda sh: order[sh.id]) if srcs else None
+                return {(sh.id, y.id) for sh, y in members
+                        if y.num_lock and (home is None or sh is home)}
+            locked_group, held_lock = set(), set()
+            for members in wirenums.groups(p)[0].values():
+                hold = holding(members)
+                held_lock |= hold
+                if hold:
+                    locked_group |= {(sh.id, x.id) for sh, x in members}
+            before = {(sh.id, x.id): (x.num, (sh.id, x.id) in locked_group)
                       for sh in p.sheets for x in sh.wires()}
             locked_counts = {wirenums.split(x.num, w + 1)[:2] for sh in p.sheets
-                             for x in sh.wires() if x.num_lock and wirenums.split(x.num, w + 1)}
+                             for x in sh.wires() if (sh.id, x.id) in held_lock and
+                             wirenums.split(x.num, w + 1)}
             n_asked, steps = len(asked_wires), len(p.undo_stack)
             declined = w + 1 in getattr(p, "wire_digits_declined", set())
             v.run(C.WireCmd)
