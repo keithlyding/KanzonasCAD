@@ -1679,8 +1679,8 @@ def run(log_path):
         files, full = (L.flushes[k] - before[k] for k in ("files", "full"))
         # (where the time went: on the Windows build 200 files flushed to disk one after the
         # other once took 12 s, their steps all short)
-        parts = "reading %.2f s, listing %.2f s, writing %.2f s" % (
-            t_read - t0, t_list - t_read, t0 + dt - t_list)
+        parts = "reading %.2f s, listing %.2f s, writing %.2f s; %d files, %d full flushes" % (
+            t_read - t0, t_list - t_read, t0 + dt - t_list, files, full)
         dlg.deleteLater()
         assert done and len(imp.imported) == 200, (done, len(imp.imported), imp.failed)
         got = Library(lib.folder).get("symbol", "HCR117")
@@ -1698,9 +1698,9 @@ def run(log_path):
         assert step < BUDGET["block_folder_step"], \
             "a step of %.3f s (reading %.3f, listing %.3f, writing %.3f)" % (
                 step, read_step, listed, put_step)
-        return ("200 block files read, listed and put in the library %.2f s (%s, %d full "
-                "flushes to disk); longest step %.3f s (reading %.3f, listing %.3f, writing "
-                "%.3f)" % (dt, parts, full, step, read_step, listed, put_step))
+        return ("200 block files read, listed and put in the library %.2f s (%s to disk); "
+                "longest step %.3f s (reading %.3f, listing %.3f, writing %.3f)" % (
+                    dt, parts, step, read_step, listed, put_step))
     log.check("speed budget (import blocks)", block_folder)
 
     def device_sheet(w):

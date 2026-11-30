@@ -3213,7 +3213,8 @@ PAIR_LIST, PAIR_PICK = "*LIST", "*PICK"     # (an arrow's pairing buttons: no na
 class SaveCircuitCmd(Command):
     """Save circuit: the selected objects (symbols, wires, text, a ladder...) kept in the
     library as a circuit to place again whole (Insert circuit...): its base point (Enter: the
-    lower left corner of what is selected), then its name and category (circuits.py)."""
+    lower left corner of what is selected, on the grid of its pins: circuits.corner), then its
+    name and category (circuits.py)."""
     name, title = "SAVECIRCUIT", "Save circuit"
     selects = True
     repeatable = False
@@ -3229,10 +3230,9 @@ class SaveCircuitCmd(Command):
     def enter(self):
         if self.selecting():
             return Command.enter(self)
-        bb = None
-        for e in self.ents:
-            bb = G.bbox_union(bb, e.bbox())
-        self.point((bb[0], bb[1]))
+        from .circuits import corner
+        # (on the grid of 1/8" on paper)
+        self.point(corner(self.ents, self.ctx.sheet().k() / 8.0))
 
     def point(self, p):
         self.base = p

@@ -6,6 +6,32 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.30.9
+
+0.30.8 was not released; its changes are in this version.
+
+**New**
+- Copies leave what you typed blank for you to type again: a locked device tag (it shows CR?),
+  a locked wire number, and the names of arrows and off-sheet connectors. A copied source
+  arrow takes its new wire's number. Automatic tags and wire numbers still get the next free
+  one.
+
+**Fixed**
+- Destination arrows now always carry their source's wire number, also when the source is
+  renamed away from another source of the same name. A number typed on a wire before a
+  destination arrow joined it to its source no longer takes over the source's number, on the
+  source's own page too (it already gave way on other pages).
+- Save circuit: a circuit saved with Enter as its base point is placed with its pins on the
+  grid, so wires drawn to them join.
+- A rung copied with its source arrow no longer takes the original wire's number. A source
+  arrow always takes its own wire's number, and its destinations follow it. Renumber sheet or
+  Update numbers puts right projects already saved that way.
+- Two source arrows with the same name on different wires are now marked as duplicates ("two
+  sources named 9003").
+- A source arrow name already used by arrows on another wire is refused, whichever answer you
+  give. Moving terminals with no number among themselves in Terminal strips no longer counts
+  as a change.
+
 ## 0.30.8
 
 **New**

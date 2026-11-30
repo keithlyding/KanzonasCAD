@@ -734,7 +734,7 @@ def _assemble_all(project):
             g = find((s.id, r))
             gs.setdefault(g, []).append((s, ws))
             if locked:
-                locks.setdefault(g, []).append((s, locked))
+                locks.setdefault(g, []).append((s, (s.id, r), locked))
             order = (i, k)
             cur = info.get(g)
             if cur is None:
@@ -751,15 +751,23 @@ def _assemble_all(project):
     for node, order, s in src_at:
         g = find(node)
         if g in info and (g not in home or order < home[g][0]):
-            home[g] = (order, s)
-    for g, (order, s) in home.items():
+            home[g] = (order, s, node)
+    # (the wires destination arrows are on)
+    dst_at = {(s.id, r) for _i, s, _l, (_n, _d, block, rs) in every if block == ARROWS[1]
+              for r in rs}
+    for g, (order, s, node) in home.items():
         info[g][0], info[g][1] = order, s
         # (and only a number locked on the source's page holds it: one locked on a
         # destination's wire, before the arrows joined them, doesn't take the source's wire
         # over; the source gets a number of its own page and its destinations follow, the
         # owner, 0.19.11: "it defaulted to a page 11, which it should never do. It is the
-        # source, so it should have defaulted to another number for page 2")
-        info[g][3] = next((n for ls, n in locks.get(g, ()) if ls is s), None)
+        # source, so it should have defaulted to another number for page 2"; the source's own
+        # wire's first, and never one on a destination's wire on the source's page either,
+        # whichever numbering met first, 0.30.9: "Destination arrows and wire numbers need to
+        # always get their numbers from their sources")
+        here = [(at, n) for ls, at, n in locks.get(g, ()) if ls is s and
+                (at == node or at not in dst_at)]
+        info[g][3] = next((n for at, n in here if at == node), here[0][1] if here else None)
     dist, tapped = [], []
     feeds, outlets = {}, {}
     for i, s, _local, dists, tapl, pdbs in sums:
@@ -845,7 +853,8 @@ def linked_source(project, dest):
 
 def follow_links(ed, project):
     """Destination arrows linked to a source arrow take its name (the wire's number), whatever
-    it becomes: a renumbered wire keeps its linked destinations."""
+    it becomes: a renumbered wire keeps its linked destinations. How many it renamed."""
+    moved = 0
     for s in project.sheets:
         for d in list(s.inserts()):
             if d.block != ARROWS[1] or not d.attrs.get("FROM"):
@@ -856,6 +865,8 @@ def follow_links(ed, project):
             name = (got[1].attrs.get("TAG") or "").strip().upper()
             if name and name != (d.attrs.get("TAG") or "").strip().upper():
                 ed.change(s, d.copy(attrs=dict(d.attrs, TAG=name)))
+                moved += 1
+    return moved
 
 
 def unlink_renamed(project, ins, attrs):
@@ -952,6 +963,19 @@ def sync(ed, project, renumber=None):
     follow_links(ed, project)
     if not enabled(project):
         return
+    # (a source whose name went stale, named by its wire's number at the end of a pass, takes
+    # the destinations linked to it along, follow_links: they leave the wire of the source
+    # whose name they had, so the wires are grouped and numbered again; the long battery,
+    # 0.30.8, seed 202611304: two sources typed alike, the linked one renumbered, its
+    # destinations' wires kept the other's number)
+    for _ in range(3):
+        if not _sync_pass(ed, project, renumber):
+            break
+
+
+def _sync_pass(ed, project, renumber):
+    """One pass of sync: True when, at its end, destinations took their linked source's new
+    name (follow_links), which changes which wires are one: a pass is needed again."""
     gs, info, dist, tapped, conns, io, unnamed = _assemble_all(project)
     again = [] if renumber is None else [renumber] if not isinstance(renumber, (list, tuple,
                                                                                set)) \
@@ -1066,7 +1090,7 @@ def sync(ed, project, renumber=None):
                     ed.change(s, w.copy(num=num, num_lock=w.num_lock and g in fixed))
     used = _follow_numbers(ed, conns, want)
     _name_unnamed(ed, used, unnamed, want)
-    follow_links(ed, project)
+    return follow_links(ed, project) > 0
 
 
 def _follow_numbers(ed, conns, want):
