@@ -840,6 +840,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
     # (on the class: every window the battery opens on the project asks this way)
     type(win).ask_tag_digits = ask_digits
     type(win).ask_wire_digits = ask_wire_digits
+
+    def asked_mark():
+        return (len(asked_wires), len(asked_digits))
+
+    def yes_since(mark):
+        """How many Yes to more digits (wire numbers or tags) since mark (asked_mark()): each
+        a step of Undo of its own after the edit that asked (0.31; the long battery, seed
+        5482: a UDT placed, a field set in Properties)."""
+        return sum(1 for a in asked_wires[mark[0]:] if a[2]) + \
+            sum(1 for a in asked_digits[mark[1]:] if a[1])
     digit_sheets = set()                # (the sheets op_tag_digits made)
     wire_sheets = set()                 # (and op_wire_digits)
     if drawing:
@@ -4078,6 +4088,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             want = value
         before = {e.id: e.to_dict() for e in pick}
         n = len(p.undo_stack)
+        mark = asked_mark()
         # (a name typed for a source arrow on a numbered wire numbers the wire, as typed on
         # the wire: the owner, Nov 27 2026, "Renumber the wire"; with several selected it is
         # refused, said; a destination arrow linked by hand takes it, no longer linked: never
@@ -4125,8 +4136,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             got = [sh.entities[i].attrs.get("TAG") for sh, i in dests if i in sh.entities]
             assert all(t == value for t in got), \
                 "Properties: source arrow named %r; its destinations show %r" % (value, got)
-            assert len(p.undo_stack) == n + 1, "Properties: a source arrow's name took %d " \
-                "steps" % (len(p.undo_stack) - n)
+            assert len(p.undo_stack) == n + 1 + yes_since(mark), \
+                "Properties: a source arrow's name took %d steps" % (len(p.undo_stack) - n)
             BC.CHECKED["properties: a source arrow's name numbered its wire%s" % (
                 " (asked: %s)" % how if asked else "")] += 1
         elif several:
@@ -4161,8 +4172,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.CHECKED["properties: a %s renamed" % (
                     "linked destination arrow" if e.attrs.get("FROM") else e.block.lower())] += 1
         if any(s.entities[e.id].to_dict() != before[e.id] for e in pick):
-            assert len(p.undo_stack) == n + 1, "Properties: %s took %d steps" % (
-                key, len(p.undo_stack) - n)
+            # (and one more for each Yes to more digits it asked: their own steps)
+            assert len(p.undo_stack) == n + 1 + yes_since(mark), \
+                "Properties: %s took %d steps" % (key, len(p.undo_stack) - n)
             after = {e.id: s.entities[e.id].to_dict() for e in pick}
             if len(p.undo_stack) == n + 1:
                 p.undo()
@@ -5302,6 +5314,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                    if rnd.random() < 0.7}
         before = set(sh.udts)
         n_undo = len(p.undo_stack)
+        asked = asked_mark()
         # (its terminals' strip, as the owner picks it in Insert UDT: none yet, one of the
         # project's, or a new one; 0.30, Nov 27 2026)
         strip = None
@@ -5323,7 +5336,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         v.input_text(fmt(at))
         assert v.cmd is None, "Insert UDT still running after its point"
         new = set(sh.udts) - before
-        assert len(new) == 1 and len(p.undo_stack) == n_undo + 1, (new, n_undo)
+        # (and a step of its own for each Yes to more digits it asked: its wires past 99 on a
+        # page, 0.31; the long battery, seed 5482, step 239: Three-digit wire numbers)
+        yes = yes_since(asked)
+        assert len(new) == 1 and len(p.undo_stack) == n_undo + 1 + yes, (new, n_undo)
+        if yes:
+            BC.CHECKED["UDT placed: Yes to more digits a step of its own"] += 1
         gid = new.pop()
         inst = sh.udts[gid]
         assert (inst["angle"], inst["scale"]) == ((90.0 * turns) % 360.0, scale), inst
@@ -5460,12 +5478,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
         win.ask_udt_properties = lambda *a: answer
         win.confirm_udt_changes = lambda title, intro, plans, *a, **kw: (plans, {})
         n_undo = len(p.undo_stack)
+        mark = asked_mark()
         try:
             win.udt_properties()
         finally:
             win.__dict__.pop("ask_udt_properties", None)
             win.__dict__.pop("confirm_udt_changes", None)
-        assert len(p.undo_stack) <= n_undo + 1, "UDT properties took more than one step"
+        # (a Yes to more digits it asked is a step of its own after it, 0.31: the checks
+        # below that read its one step are then left out)
+        assert len(p.undo_stack) <= n_undo + 1 + yes_since(mark), \
+            "UDT properties took more than one step"
         inst = sh.udts.get(gid)
         if inst is None:
             return
@@ -6292,6 +6314,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
         extra = 0
         for r in rows:
             fam = {r[0]} | {t.strip() for t in r[1].split(",") if t.strip()}
+            # (a tap on a PLC point of the same address as the wire it taps, both numbered by
+            # it, O:1/7 tapped by O:1/7: a terminal and a jumper of its own, which the set of
+            # numbers can't tell; only by a real PLC address: the long battery, 0.31, seed
+            # 5494, step 174)
+            twins = sum(1 for t in r[1].split(",") if t.strip() == r[0])
+            if twins and r[0] in addrs:
+                extra += twins
+                BC.CHECKED["terminal count: a tap of the same PLC address"] += 1
             mine = [f for f in want_fams if f & fam]
             named = set().union(*mine) if mine else set()
             other = fam - named

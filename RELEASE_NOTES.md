@@ -23,6 +23,11 @@ build fails without them.
 **Fixed**
 - The 1,000th wire on a page no longer gets a number that reads as another page's (11000 on
   page 1 read as page 11).
+- A source arrow given another wire's number, answered Source or Destination, no longer
+  renumbers its wire while keeping its old name when arrows of that name are on a third wire:
+  it is refused, with a message, and nothing changes.
+- Terminal strips: moving terminals that have no number yet among themselves no longer says
+  the strips changed when nothing did.
 
 ## 0.30.7
 

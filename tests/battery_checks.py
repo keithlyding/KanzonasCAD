@@ -1315,8 +1315,12 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
                                  _placed_at(d["pos"], at, angle, scale))))
     assert len(new) == len(want), "circuit of %d symbols placed %d" % (len(want), len(new))
     for _d, k in want:
-        assert k in found, "a symbol of the circuit isn't where it goes: %s (new: %s)" % (
-            k, sorted(found))
+        # (within a millionth of an inch: rounded to six places, one worked out a hair under
+        # .5 millionths and one exactly on it rounded apart, 108.874999 and 108.875; the long
+        # battery, 0.31, seed 5489, step 843)
+        assert any(n == k[0] and abs(x - k[1]) <= 1.5e-6 and abs(y - k[2]) <= 1.5e-6
+                   for n, x, y in found), \
+            "a symbol of the circuit isn't where it goes: %s (new: %s)" % (k, sorted(found))
     page = project.sheet_number(sheet)
     devices = [e for s in project.sheets for e in s.inserts() if tags.is_device(e)]
     for e in new:
@@ -1336,7 +1340,8 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
     # (only symbols found alone at their spot: two of one block on one spot can't be told
     # apart)
     def one(k):
-        got = found.get(k, [])
+        got = [e for (n, x, y), es in found.items() if n == k[0] and abs(x - k[1]) <= 1.5e-6
+               and abs(y - k[2]) <= 1.5e-6 for e in es]
         return got[0] if len(got) == 1 else None
     devs = {}
     tag_of = {}
