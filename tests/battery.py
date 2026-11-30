@@ -6404,6 +6404,100 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         PIECES, cols, color, e.color)
                 BC.CHECKED["a block piece's own color on its copies"] += 1
 
+    RAILFP = "Battery rail point"
+    lib.save_block(M.BlockDef(RAILFP, "footprint",
+                              [M.Polyline([(0, 0), (1, 0), (1, 2), (0, 2)], True)],
+                              pins=[{"name": "1", "pos": (0.5, 2.0)},
+                                    {"name": "2", "pos": (0.5, 0.0)}]))
+
+    def op_fp_rail_point():
+        # (0.31.1) a footprint's DIN rail point changed in Edit block (its DIN RAIL text moved,
+        # or erased) and saved; with its copies updated, "N copies of ... sit on a DIN rail.
+        # Keep them on it?" is asked when the rail point moved and copies sit on a rail on any
+        # sheet, answered at random: after Yes every copy that was on a rail has its new rail
+        # point where its old one was (on the rail still), after No none moved; copies off a
+        # rail never move; the update and the moves are one step
+        from unittest import mock
+        from kanzonascad import railsnap as RS
+        if rnd.random() < 0.5 or not BE.copies(p, RAILFP):
+            # a rail, and a copy turned any of four ways put on it (typed: exactly)
+            o = clear_of_drawing(s.k())
+            if o is None:
+                return
+            v.run(C.RailCmd)
+            type_in(v, fmt(o))
+            if v.cmd is not None:
+                v.input_text(fmt((o[0] + 3.0, o[1])))
+            finish()
+            before = set(s.entities)
+            v.run(C.InsertCmd, lib.get("footprint", RAILFP), {})
+            for _i in range(rnd.randint(0, 3)):
+                if v.cmd is not None:
+                    v.input_text("R")
+            if v.cmd is not None:
+                v.input_text(fmt((o[0] + 1.5, o[1] + 4.0)))
+            finish()
+            new = [e for i, e in s.entities.items() if i not in before and RS.is_footprint(e)]
+            if len(new) == 1:
+                v.set_selection({new[0].id})
+                v.run(C.MoveCmd)
+                if v.cmd is not None:
+                    v.input_text(fmt(RS.rail_point(new[0])))
+                if v.cmd is not None:
+                    v.input_text(fmt((o[0] + 1.5, o[1])))
+                finish()
+        was = [(sh, e.id, RS.rail_point(e), RS.on_rail(sh, e), e.pos)
+               for sh, e in BE.copies(p, RAILFP) if e.defn is not None]
+        if not was:
+            return
+        old_rp = p.blocks[RAILFP].rail_point()
+        d = win.edit_block("footprint", RAILFP)
+        if d is None:
+            return
+        bs = d.view.sheet()
+        mark = next(e for e in bs.entities.values() if e.layer == BE.LAYER_RAIL)
+        how = rnd.choice(["move", "move", "erase", "keep"])
+        with d.project.edit("rail point") as ed:
+            if how == "move":
+                ed.change(bs, mark.moved(rnd.choice([-0.25, 0.0, 0.5]),
+                                         rnd.choice([-0.5, 0.25, 0.75])))
+            elif how == "erase":
+                ed.remove(bs, mark.id)
+        update = QMessageBox.Yes if rnd.random() < 0.8 else QMessageBox.No
+        keep = rnd.choice([QMessageBox.Yes, QMessageBox.No])
+        asked = []
+
+        def answer(_parent, _title, text, *a, **k):
+            asked.append(text)
+            return keep if "on a DIN rail. Keep" in text else update
+        steps = len(p.undo_stack)
+        with mock.patch.object(QMessageBox, "question", side_effect=answer):
+            assert win.save_block(), "Save block failed"
+        new_rp = p.blocks[RAILFP].rail_point()
+        moved_rp = update == QMessageBox.Yes and G.dist(old_rp, new_rp) > 1e-9
+        on = [t for t in was if t[3]]
+        rail_q = [q for q in asked if "on a DIN rail. Keep" in q]
+        assert bool(rail_q) == bool(moved_rp and on), \
+            "the DIN rail question %s (rail point %r to %r, %d of %d copies on a rail)" % (
+                "asked" if rail_q else "not asked", old_rp, new_rp, len(on), len(was))
+        if rail_q:
+            assert rail_q[0].startswith("%d cop" % len(on)), rail_q[0]
+        assert len(p.undo_stack) == steps + (update == QMessageBox.Yes), "not one step"
+        for sh, eid, rp, on_rail, pos in was:
+            e = sh.entities.get(eid)
+            if e is None:
+                continue
+            if rail_q and keep == QMessageBox.Yes and on_rail:
+                got = RS.rail_point(e)
+                assert G.dist(got, rp) <= 1e-6 * max(1.0, abs(rp[0]), abs(rp[1])), \
+                    "a copy kept on its rail: its rail point %r, was %r" % (got, rp)
+                assert RS.on_rail(sh, e), "a copy kept on its rail is off it"
+                BC.CHECKED["a footprint's new rail point: Yes kept its copies on the rail"] += 1
+            else:
+                assert e.pos == pos, "a copy of %s moved (on a rail: %s, answers %r)" % (
+                    RAILFP, on_rail, asked)
+                BC.CHECKED["a footprint's new rail point: the other copies stay"] += 1
+
     def op_lock_file():
         # (0.25) the battery's project saved and held open for editing by this copy, as Open
         # holds it; opened in a second copy (a window of its own, someone on another
@@ -6673,7 +6767,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
              (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2),
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
-             (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1),
+             (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_join, 3), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),

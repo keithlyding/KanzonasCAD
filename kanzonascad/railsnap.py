@@ -26,6 +26,24 @@ def _across(rail, q):
     return vx * ux + vy * uy, vx * nx + vy * ny
 
 
+def _sits_on(rail, q, tol):
+    """Whether a rail point q sits on a rail: across its centerline no farther than its edges,
+    along it between its ends (give or take tol)."""
+    s, t = _across(rail, q)
+    return abs(t) <= rail.width / 2 and -tol <= s <= rail.length() + tol
+
+
+def on_rail(sheet, ins):
+    """Whether a placed footprint's rail point sits on a DIN rail of its sheet (as a
+    neighbor on a rail counts for butting against it)."""
+    if not is_footprint(ins):
+        return False
+    q = rail_point(ins)
+    eps = 1e-6
+    return any(isinstance(e, M.Rail) and _sits_on(e, q, eps)
+               for e in sheet.query((q[0] - eps, q[1] - eps, q[0] + eps, q[1] + eps)))
+
+
 def span(ins, rail, dx=0.0, dy=0.0):
     """(from, to) along the rail that a footprint's drawing covers."""
     bb = ins.defn.extents()
@@ -72,8 +90,7 @@ def magnet(sheet, moving, dx, dy, tol, copy=False):
     for g in sheet.query((x0 - tol, y0 - tol, x1 + tol, y1 + tol)):
         if g.id in stay or not is_footprint(g):
             continue
-        s, t2 = _across(rail, rail_point(g))
-        if abs(t2) > rail.width / 2 or s < -tol or s > rail.length() + tol:
+        if not _sits_on(rail, rail_point(g), tol):
             continue                    # (not on this rail)
         b0, b1 = span(g, rail)
         for k in (b1 - a0, b0 - a1):

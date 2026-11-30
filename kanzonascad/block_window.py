@@ -424,8 +424,10 @@ class BlockEditing:
 
     # ---- the copies in a project -------------------------------------------------------------
     def _offer_update(self, doc, defn, old_name, pin_map):
-        """Ask whether the project's copies of the block take the new one (Yes first): one
-        undoable step. Returns how many were updated."""
+        """Ask whether the project's copies of the block take the new one (Yes first); then,
+        when a footprint's rail point moved and copies sit on a DIN rail, whether they stay on
+        it (moved so the new rail point lands where the old one was). One undoable step.
+        Returns how many were updated."""
         if doc is None or is_block_doc(doc) or not self._is_open(doc):
             return 0
         # (the project's block of that kind: "name (footprint)" beside a symbol named so, and
@@ -447,10 +449,24 @@ class BlockEditing:
             self._say("%s in %s keep%s the old drawing (other projects keep theirs too)"
                       % (what[0].upper() + what[1:], doc.name(), "" if n > 1 else "s"))
             return 0
+        # (its rail point moved: copies on a DIN rail would end up off it; the owner, 0.31.1)
+        on_rail = BE.rail_copies(doc.project, old_name, defn)
+        if on_rail:
+            k = len(on_rail)
+            r = QMessageBox.question(
+                self, "Update blocks", "%s of %s sit%s on a DIN rail. Keep %s?" % (
+                    "%d copies" % k if k > 1 else "1 copy", shown, "" if k > 1 else "s",
+                    "them on it" if k > 1 else "it on the rail"),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+            if r != QMessageBox.Yes:
+                on_rail = []
         with doc.project.edit("Update %s" % defn.name) as ed:
-            count, stranded = BE.update_copies(ed, doc.project, defn, old_name, pin_map)
+            count, stranded = BE.update_copies(ed, doc.project, defn, old_name, pin_map,
+                                               keep_on_rail=on_rail)
         msg = "Updated %d cop%s of %s in %s" % (count, "ies" if count != 1 else "y",
                                                  defn.shown_name, doc.name())
+        if on_rail:
+            msg += "; %d moved to stay on their DIN rail" % len(on_rail)
         if stranded:
             msg += "; %d wire(s) stay where they were: their pin is gone" % stranded
         self._say(msg)

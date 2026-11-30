@@ -691,7 +691,11 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
      - Footprints onto rail (owner, Nov 2026; 0.12.6): placed, moved, copied or dragged, a
        footprint locks onto a rail's centerline by its rail point and slides along; near a
        neighbor on the rail it butts against it. Each footprint block may set its rail point
-       (the middle of its clip) in Edit block; else the middle of its drawing.
+       (the middle of its clip) in Edit block; else the middle of its drawing. Saving a
+       changed rail point (owner's choice, 30 Nov 2026) asks "N copies of ... sit on a DIN
+       rail. Keep them on it?" after Yes to updating the copies: Yes moves each copy on a rail
+       (any sheet) so its new rail point lands where its old one was, in the same step; No
+       leaves them. Update blocks from library doesn't ask (it moves nothing).
 6. **Part assignment** (wanted: the owner, Nov 2026): projects keep their own copies of the parts they use (as they do of
    blocks), so a part leaving the library never breaks a drawing.
    - Symbol, footprint and part stay three separate things; the symbol never knows the brand.

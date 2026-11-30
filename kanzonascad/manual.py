@@ -858,7 +858,8 @@ across the part where the rail's centerline runs) is the middle of the part's ra
 it to where the rail's center crosses the part (its height on the part is what counts on a
 rail across; snap to the clip's drawing if it has one) and the part sits right on the rail
 when placed; left where it opened, it stays the middle of the drawing (also when the drawing
-changes); erased, it goes back to that. The blue <b>LABEL</b> text on layer BLOCK TAG is
+changes); erased, it goes back to that. Saving a changed rail point offers to keep the
+copies already on a DIN rail on it (below). The blue <b>LABEL</b> text on layer BLOCK TAG is
 where its <b>Footprint label</b> goes, the same way: left where it opened, the middle of the
 drawing; moved, that spot. <b>Save block</b>
 (Library menu, the ribbon's Block tab, or Save, Ctrl+S, in that tab) puts it back in your library: the
@@ -883,7 +884,14 @@ they take the new drawing, a renamed block's copies take its new name, and their
 descriptions, manufacturers and catalog numbers stay. Wires stay on the pins (matched by
 name; two pins of one name in their order) and stretch to where the pins moved; a wire on a pin that is gone stays where it was,
 and the command line says how many. No keeps the old drawing. Other projects keep their own
-copies of the block as they were.</p>
+copies of the block as they were. When a footprint's DIN rail point changed (its DIN RAIL text
+moved or erased, or the drawing whose middle it was changed) and copies of it sit on a DIN
+rail, it then asks <b>N copies of ... sit on a DIN rail. Keep them on it?</b> (on every sheet
+of the project). Yes moves each of them so its new rail point lands where its old one was,
+turned, flipped and sized as that copy is, in the same step as the update (one Undo takes back
+both); their labels go with them and wires on their pins follow as on a Move. No leaves them
+where they are, off the rail's centerline. Copies not on a rail are never moved. A block
+edited from the Library with no drawing open has no copies to update or move.</p>
 <p><b>Update blocks from library...</b> (Library menu) does the same for every block in the
 project in the drawing tab that the library has differently: one of yours changed since it
 was placed, or a JIC symbol a newer KanzonasCAD draws differently. It lists them and asks
@@ -2390,7 +2398,8 @@ a duct's or rail's edge, an end), the part goes exactly where you snapped, held 
 you picked it up by, and isn't pulled onto the rail. Moving a rail together with what is on it moves them all as they are. A
 footprint's DIN rail point is the middle of its drawing unless its block says otherwise:
 parts whose clip isn't halfway up (many breakers, contactors, power supplies) get theirs in
-<b>Edit block...</b> (see <b>Changing a library block</b>). The rail's own snaps still work
+<b>Edit block...</b> (see <b>Changing a library block</b>); changing it there offers to
+move the copies already on a rail so they stay on it. The rail's own snaps still work
 for anything else: a mounting slot's center (Center, for an end stop or a screw), the middle
 of a long edge (Midpoint), its centerline (Nearest, Perpendicular), and Align objects.</li>
 <li><b>Bill of materials...</b> (Sheets menu, Output tab: Reports) lists every part the project
