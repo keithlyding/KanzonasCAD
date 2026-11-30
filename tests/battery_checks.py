@@ -2540,3 +2540,123 @@ def panel_wiring_right(project):
             sorted(map(str, (have_l - want_l).elements()))[:3])
         if want_l:
             CHECKED["terminal wire labels as the wires and pins say"] += 1
+
+
+COPY_STEPS = ("Copy", "Paste", "Array", "Mirror", "Edit array", "Duplicate sheet")
+
+
+def copies_blank(project, ed):
+    """(0.30.8, the owner: copies "need to either be blank or ask what they should be", then
+    "Blank, type them") After a step that copies (Copy, Ctrl+drag, Paste, Array, Mirror, Edit
+    array, Duplicate sheet), worked out from what it added: a device copied with a locked tag
+    has none; a wire with a locked number has it only when joined to a wire that isn't new
+    with that number typed (pasted onto the original itself), else none; a destination
+    arrow or an off-sheet connector added has no name and no source it was linked to; a source
+    arrow either none or its own wire's number, never the name of another source on a wire of
+    its own. So no copy duplicates a typed tag, wire number or arrow name."""
+    if ed.name not in COPY_STEPS:
+        return
+    from kanzonascad import tags, wirenums
+    from kanzonascad.wires import TOL
+    added = {}
+    for op in ed.ops:
+        if op[0] == "ent" and op[3] is None and op[4] is not None:
+            added.setdefault(op[1], set()).add(op[2])
+    for sid, ids in added.items():
+        s = project.sheet_by_id(sid)
+        if s is None:
+            continue
+        roots = None
+        for i in ids:
+            e = s.entities.get(i)
+            if e is None:
+                continue
+            if isinstance(e, M.Insert) and tags.is_device(e) and e.attrs.get("TAG_LOCK") == "1":
+                assert not (e.attrs.get("TAG") or "").strip(), \
+                    "a copy of a device with a typed tag took %r" % e.attrs.get("TAG")
+                CHECKED["a copy of a typed tag left blank"] += 1
+            elif isinstance(e, M.Wire) and e.num_lock and wirenums.enabled(project):
+                if e.num:
+                    if roots is None:
+                        roots = wirenums._sheet_groups(s)
+                    held = {w.num for w in s.wires() if w.id not in ids and w.num_lock and
+                            roots.get(w.id) == roots.get(e.id)}
+                    assert e.num in held, "a copied wire took the typed number %s" % e.num
+                else:
+                    CHECKED["a copy of a typed wire number left blank"] += 1
+            elif isinstance(e, M.Insert) and e.defn is not None and e.defn.wiring == "link":
+                name = (e.attrs.get("TAG") or "").strip().upper()
+                assert not e.attrs.get("FROM"), "a copied destination kept its link"
+                if e.block != wirenums.ARROWS[0]:
+                    assert not name, "a copied %s kept the name %s" % (e.block_name, name)
+                    CHECKED["a copied arrow or connector left without a name"] += 1
+                elif name:
+                    nums = {w.num.strip().upper() for _n, q in e.pin_points()
+                            for w in s.query_point(q, TOL)
+                            if isinstance(w, M.Wire) and w.num and w.touches(q, TOL)}
+                    assert name in nums, "a copied source arrow named %s, its wire %s" % (
+                        name, sorted(nums))
+                    CHECKED["a copied source arrow follows its own wire"] += 1
+
+
+def arrows_follow_sources(project):
+    """(0.30.8, the owner: "Destination arrows and wire numbers need to always get their
+    numbers from their sources"; a source "when not locked ... needs to take on the wire number
+    of what it's attached to") Worked out from each arrow and the wire at its pin: every
+    destination linked to a source (FROM) has its name; every destination of a name that one
+    source has carries that source's wire's number on its own wire; no two sources of one name
+    on wires of their own unless dupes flags them (a chain's source beside its destination
+    carries the wire on)."""
+    from kanzonascad import dupes, wirenums
+    from kanzonascad.wires import TOL
+    if not wirenums.enabled(project):
+        return
+
+    def wire_at(s, e):
+        for _n, q in e.pin_points():
+            for w in s.query_point(q, TOL):
+                if isinstance(w, M.Wire) and w.touches(q, TOL):
+                    return w
+        return None
+    srcs, dsts = {}, []
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.block not in wirenums.ARROWS:
+                continue
+            name = (e.attrs.get("TAG") or "").strip().upper()
+            if e.block == wirenums.ARROWS[0]:
+                if name:
+                    srcs.setdefault(name, []).append((s, e, wire_at(s, e)))
+            else:
+                dsts.append((s, e, name, wire_at(s, e)))
+    chain = {(name, s.id, w.id) for s, _e, name, w in dsts if w is not None and name}
+    flagged = dupes.sources(project)
+    firsts = {}
+    for name, got in srcs.items():
+        own = [(s, e, w) for s, e, w in got if w is not None]
+        roots = {}
+        heads = []
+        for s, e, w in own:
+            r = roots.setdefault(s.id, wirenums._sheet_groups(s))
+            mates = {x.id for x in s.wires() if r.get(x.id) == r.get(w.id)}
+            if any((name, s.id, m) in chain for m in mates):
+                continue
+            heads.append((s, e, w, (s.id, r.get(w.id))))
+        if len({h[3] for h in heads}) > 1:
+            assert name in flagged, "two sources named %s, not flagged" % name
+            CHECKED["two sources of one name flagged"] += 1
+        elif heads:
+            firsts[name] = heads[0]
+    for s, d, name, w in dsts:
+        if d.attrs.get("FROM"):
+            got = wirenums.linked_source(project, d)
+            if got is not None:
+                want = (got[1].attrs.get("TAG") or "").strip().upper()
+                assert name == want, "a linked destination named %s, its source %s" % (
+                    name, want)
+                CHECKED["a linked destination shows its source's name"] += 1
+        head = firsts.get(name)
+        if head is not None and w is not None and head[2].num:
+            assert w.num == head[2].num, "destination %s's wire numbered %s, its source's %s" % (
+                name, w.num, head[2].num)
+            CHECKED["a destination's wire carries its source's number"] += 1

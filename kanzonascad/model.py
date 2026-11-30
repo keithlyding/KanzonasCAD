@@ -437,6 +437,12 @@ class Polyline(Entity):
 TAP_STYLES = ("-1", "a", "-a")
 
 
+def wire_rank(w):
+    """How strongly a wire's number holds when two wires become one (Join, cleanup): a typed
+    number, then a blank to type (locked with no number), then numbering's."""
+    return 2 if w.num_lock and w.num else 1 if w.num_lock else 0
+
+
 @_register
 class Wire(Polyline):
     """A wire: a polyline on layer WIRES whose ends attach to symbol pins, wire ends or other
@@ -452,9 +458,11 @@ class Wire(Polyline):
         kw.setdefault("layer", "WIRES")
         super().__init__(points, False, **kw)
         # its wire number (every wire of a connected group has the same: wirenums.py) and
-        # whether it was typed (locked: numbering leaves it alone)
+        # whether it was typed (locked: numbering leaves it alone); locked with no number:
+        # blank, the user's to type (a copy of a wire whose number was typed, tags.retag_copies:
+        # the owner, 0.30.8, "Blank, type them"), numbering leaves its group without one
         self.num = str(num) if num else None
-        self.num_lock = bool(num_lock) and bool(num)
+        self.num_lock = bool(num_lock)
         # a wire tapped off another (its end on the other's middle) with a number of its own:
         # not one group with it for numbering (the owner, 0.17.2: "when I tap off a wire, I
         # can either change the wire number or leave as is")
@@ -484,8 +492,8 @@ class Wire(Polyline):
         d = super()._data()
         if self.num:
             d["num"] = self.num
-            if self.num_lock:
-                d["num_lock"] = True
+        if self.num_lock:
+            d["num_lock"] = True             # (with no number: blank, to type)
         if self.own_num:
             d["own_num"] = True
         if self.same_num:

@@ -9,6 +9,10 @@ message on the command line when one appears, over the whole project).
   unless it was kept on purpose ("No: just the same number" when typing it: the project's
   "same_numbers" setting).
 
+- Two source arrows of one name on two wires (sources): a wire has one source and many
+  destinations (the owner's photo, 0.30.8: a rung copied with its source arrow, the copy's
+  wire numbered as the original's, no warning).
+
 - A power distribution block with more outlets drawn than it has (its OUTLETS, as on its part:
   "1:18" or 18 per phase): the outlets past that number (the owner's count warning).
 
@@ -26,7 +30,8 @@ from . import wirenums
 
 NEAR_MARK = 0.03            # paper inches: half the frame round a near miss (and its margin)
 
-_cache = {"sig": None, "got": None, "over_sig": None, "over": None}
+_cache = {"sig": None, "got": None, "over_sig": None, "over": None, "src_sig": None,
+          "src": None}
 
 
 def outlets_allowed(value):
@@ -100,11 +105,52 @@ def find(project):
     return dup_tags, dup_nums
 
 
+def sources(project):
+    """{name: [(sheet, source arrow)]}: source arrows of one name on wires of their own (the
+    owner's photo, 0.30.8: a wire has one source and many destinations, so two sources named
+    9003 on two wires are always a duplicate; one source and its destinations, on any sheets,
+    are one wire, and so is a chain: a source beside a destination of its name carries the
+    wire on). A stale name of an unlocked arrow is put right by numbering
+    (wirenums._name_unnamed); what is left is a name typed twice."""
+    sig = tuple((s.id, s.version) for s in project.sheets)
+    if _cache["src_sig"] == sig:
+        return _cache["src"]
+    from .wires import TOL
+    by_name, chain = {}, set()
+    for s in project.sheets:
+        roots = None
+        for e in s.inserts():
+            if e.block not in wirenums.ARROWS:
+                continue
+            name = (e.attrs.get("TAG") or "").strip().upper()
+            if not name:
+                continue
+            if roots is None:
+                roots = wirenums._sheet_groups(s)
+            on = {roots.get(w.id) for _n, q in e.pin_points() for w in s.query_point(q, TOL)
+                  if getattr(w, "kind", "") == "wire" and w.touches(q, TOL)}
+            on.discard(None)
+            if not on:
+                continue
+            node = (s.id, min(on))
+            if e.block == wirenums.ARROWS[1]:
+                chain.add((name, node))     # (a source beside it carries the wire on)
+            else:
+                by_name.setdefault(name, {}).setdefault(node, (s, e))
+    got = {}
+    for n, g in by_name.items():
+        firsts = [v for node, v in g.items() if (n, node) not in chain]
+        if len(firsts) > 1:
+            got[n] = firsts
+    _cache["src_sig"], _cache["src"] = sig, got
+    return got
+
+
 def _inches(d):
     return ("%.4f" % d).rstrip("0").rstrip(".") + '"'
 
 
-def describe(project, dup_tags, dup_nums, over=None, near=None):
+def describe(project, dup_tags, dup_nums, over=None, near=None, srcs=None):
     """A line for the command line naming them: "Duplicate tag CR201 (sheets 2, 5); duplicate
     wire number 2004 (sheet 2)"; near: {sheet: [(point, what, how far, what does)]}
     (nearmiss.found)."""
@@ -115,6 +161,8 @@ def describe(project, dup_tags, dup_nums, over=None, near=None):
            for t, got in sorted(dup_tags.items())]
     out += ["duplicate wire number %s (%s)" % (n, where(s for g in gs for s, _w in g))
             for n, gs in sorted(dup_nums.items())]
+    out += ["two sources named %s (%s)" % (n, where(s for s, _e in got))
+            for n, got in sorted((srcs or {}).items())]
     out += ["%s has %d outlet(s) a phase, but outlet %s is drawn (%s)"
             % (t, n, ", ".join(sorted({e.attrs["OUTLET"] for _s, e in past}, key=int)),
                where(s for s, _e in past))
@@ -143,6 +191,11 @@ def marks(project, sheet):
         for t in wirenums.labels(project, sheet):
             if t.text in dup_nums:
                 out.append(t.bbox())
+    for got in sources(project).values():
+        for s, e in got:
+            if s is sheet:
+                t = e.tag_text()
+                out.append(t.bbox() if t is not None else e.bbox())
     for _n, past in over_outlets(project).values():
         for s, e in past:
             if s is sheet:

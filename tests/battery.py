@@ -2666,6 +2666,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
         a, b = rnd.sample(ws, 2)
         if wirenums.group_of(p, s, a)[0] == wirenums.group_of(p, s, b)[0]:
             return
+        # (a wire has one source, 0.30.8: one a destination arrow already feeds from another
+        # source isn't given a second; its new source would be a second source of that wire's
+        # name, numbered as its own wire instead)
+        fed = {(sh.id, w.id) for sh, w in wirenums.group_of(p, s, b)[1]}
+        if any(e.block == wirenums.ARROWS[1] and any(
+                (sh.id, w.id) in fed for _n, q in e.pin_points()
+                for w in sh.query_point(q, W.TOL) if isinstance(w, M.Wire))
+               for sh in p.sheets for e in sh.inserts()):
+            return
         qa, qb = rnd.choice(opens(a)), rnd.choice(opens(b))
         num = a.num
         before = {e.id for e in s.inserts()}
@@ -4616,6 +4625,36 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert a == old, "Assign part changed a device of another symbol"
         assert p.settings["parts"][part.id]["catalog"] == part.catalog
         BC.CHECKED["part assigned to the devices of its symbol"] += 1
+
+    def op_arrow_copy():
+        # (0.30.8) a source arrow with its wire copied, as the owner copied a rung (Copy, two
+        # points), or its wire renumbered at the source (a number typed, or given back to
+        # numbering); BC.copies_blank and BC.arrows_follow_sources check what must follow,
+        # worked out from the arrows and wires
+        from kanzonascad.wires import TOL
+        from kanzonascad import wirenums
+        srcs = [e for e in s.inserts() if e.block == wirenums.ARROWS[0] and
+                not v.layer_locked(e.layer)]
+        if not srcs:
+            return
+        a = rnd.choice(srcs)
+        ws = [w for _n, q in a.pin_points() for w in s.query_point(q, TOL)
+              if isinstance(w, M.Wire) and w.touches(q, TOL) and not v.layer_locked(w.layer)]
+        if not ws:
+            return
+        if rnd.random() < 0.4 and wirenums.enabled(p):
+            num = rnd.choice(["", "%d" % rnd.randint(9000, 9050)])
+            with p.edit("Wire number") as ed:
+                wirenums.set_number(ed, p, s, s.entities[ws[0].id], num)
+            BC.CHECKED["a source's wire renumbered"] += 1
+            return
+        v.set_selection({a.id, ws[0].id})
+        v.run(C.CopyCmd)
+        k = s.k()
+        q = pt()
+        type_in(v, fmt(a.pos), fmt((q[0], q[1] + rnd.choice([-1, 1]) * 0.5 * k)))
+        finish()
+        BC.CHECKED["a source arrow copied with its wire"] += 1
 
     def op_strips():
         # (0.27) terminal strips as a user makes and edits them: a Terminal strip and terminals
@@ -6785,7 +6824,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_join, 3), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
-             (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1)]
+             (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
+             (op_arrow_copy, 2)]
     fns = [f for f, w in table for _i in range(w)]
     roundtrips = 0
     path = os.path.join(out, "random.kzcad")
@@ -6804,6 +6844,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             v.set_selection(set())
             if p.undo_stack and p.undo_stack[-1] is not top:
                 BC.leftovers_not_taken(p, p.undo_stack[-1])
+                BC.copies_blank(p, p.undo_stack[-1])
+            BC.arrows_follow_sources(p)
             check_sheet(s)
             blocks_known(p, s)
             BC.check_index(s, crnd)
