@@ -391,9 +391,11 @@ nobody understands).
     the plain disconnects stay unticked (a main's or a UDT's disconnect is in the panel).
   - **Arrow name clash message** says what works: Source or Destination only when the
     connectors of that name are on the wire numbered so; with them on a third wire, or no
-    wire numbered so, another name or those connectors renamed first. Found while doing it,
-    not fixed: answered Source there, the wire takes the number but the source arrow keeps its
-    old name (the cross-reference path doesn't run name_refused).
+    wire numbered so, another name or those connectors renamed first. Found while doing it
+    and fixed: answered Source or Destination with them on a third wire, the wire took the
+    number and its source arrow kept its old name (the cross-reference path didn't run
+    name_refused). Now refused with the message, nothing changed, as 0.31's long-battery
+    sweep (seed 5482) decided for the same case on its branch.
   - **A strip's tag once over a group of its terminals** ("I'd like the group of four to only
     be labeled once on the footprint"; asked, "Tag once, numbers each"): stripgroups.py.
     Decided here: a group is two or more terminal footprints of one strip on one sheet,

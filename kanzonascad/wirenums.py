@@ -861,7 +861,7 @@ def name_refused(ed, project, sheet, iid, typed):
     return "numbering names it %s" % now
 
 
-def name_taken_text(project, sheet, arrow, num, wire=None):
+def name_taken_text(project, sheet, arrow, num, wire=None, crossref=False):
     """Why the source arrow on sheet can't be named num with its wire numbered num: connectors
     of that name (in any case) on another wire, which the name would join to it (a wire number
     6010a, its arrows named 6010A: the long battery, 0.30, seed 5243). What it advises is what
@@ -869,7 +869,9 @@ def name_taken_text(project, sheet, arrow, num, wire=None):
     cross-reference question was asked and answered "just the same number") and the
     connectors are on them, Source or Destination joins the two; connectors on a wire of
     another number (a third wire), or no wire numbered num (nothing was asked): another name,
-    or those connectors renamed first."""
+    or those connectors renamed first. crossref: asked as a cross-reference and answered Source
+    or Destination, with those connectors on a third wire (refused then too: taking the name
+    would join that wire as well)."""
     key = (num or "").strip().upper()
     mine = linked_pair(project, sheet, arrow)
     there = [(s, c) for s, c in connectors(project).get(key, ())
@@ -879,6 +881,12 @@ def name_taken_text(project, sheet, arrow, num, wire=None):
         s, c = there[0]
         where = " (at %s)" % (project.zone_text(s, c.pos[0], c.pos[1]) or
                                "sheet %s" % project.sheet_number(s))
+    third = ("%s is also the name of connectors on another wire%s, not the one numbered %s: "
+             "the source arrow can't take it without joining that wire too, whichever answer "
+             "is given. Type another name, or rename or erase those connectors first."
+             % (key, where, key))
+    if crossref:
+        return third
     others = others_numbered(project, sheet, wire, num) if wire is not None else []
     ends = {(s.id, _end_key(q)) for _k, ws in others for s, w in ws
             for q in (w.points[0], w.points[-1])}
@@ -890,9 +898,7 @@ def name_taken_text(project, sheet, arrow, num, wire=None):
         return head + (". Type it again and answer Source or Destination to make it a "
                        "cross-reference, or type another name.")
     if others:
-        return head + (", whichever answer is given (they are on a wire numbered otherwise "
-                       "than %s). Type another name, or rename or erase those connectors "
-                       "first." % num)
+        return third
     return head + ". Type another name, or rename or erase those connectors first."
 
 

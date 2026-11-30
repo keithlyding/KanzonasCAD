@@ -4478,7 +4478,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             return False
         go_same, said = False, ""
         if num and num != (cur.num or ""):
-            go = self._cross_reference(v, cur, num, lock, before)
+            try:
+                go = self._cross_reference(v, cur, num, lock, before, arrow)
+            except wirenums.NameRefused as ex:
+                QMessageBox.information(self, "Source arrow", str(ex))
+                return False
             go_same = go == "lock"
             if not go or go == "done":
                 return bool(go)
@@ -4552,14 +4556,18 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                       name="Attributes" if before else "Wire number",
                                       arrow=ins if num else None)
 
-    def _cross_reference(self, v, cur, num, lock, before=()):
+    def _cross_reference(self, v, cur, num, lock, before=(), arrow=None):
         """A number typed that another wire already has: asked whether this is a cross-
         reference (the owner, 0.17.5: "it should ask me if it's a cross reference and whether
         it's a source or destination"). Source or destination: off-sheet connectors of a new
         name on the open ends of both, and the number on the one wire they make, in one step;
         True to go on as typed (no other wire has it), "lock" to go on with it locked ("just
         the same number": only a locked number stays beside another wire's); "done" when it is
-        done here (with before, apply_wire_number's, in its step), False when cancelled."""
+        done here (with before, apply_wire_number's, in its step), False when cancelled.
+        arrow: the source arrow whose name typed this is; when it can't take num once the
+        wires are joined (connectors of that name on a third wire: numbering leaves its name
+        alone), the step is undone and NameRefused raised, as the message advises (0.31.1:
+        the wire was renumbered, its arrows left with their old name)."""
         from . import wirenums
         project, sheet = v.project, v.sheet()
         others = wirenums.others_numbered(project, sheet, cur, num)
@@ -4600,6 +4608,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                     # typed stays only locked; the long battery, 0.18, seed 3152)
                     wirenums.set_number(ed, project, sheet, sheet.entities[cur.id], num, True)
                     lock = True
+            if arrow is not None and wirenums.name_refused(ed, project, sheet, arrow.id, num):
+                raise wirenums.NameRefused(wirenums.name_taken_text(project, sheet, arrow, num,
+                                                                    crossref=True))
         self._say("Wire %s%s: connectors %s here and at %s (Undo takes them back)"
                   % (num, " (locked: numbering would change it)" if lock else "", name, where))
         return "done"

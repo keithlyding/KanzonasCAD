@@ -234,6 +234,7 @@ class ArrowNameTypedTest(unittest.TestCase):
                                 "connectors first."])
 
     def test_clash_text_connectors_on_a_third_wire(self):
+        from PySide6.QtWidgets import QMessageBox
         # (another wire numbered X1077, the connectors named X1077 on a third, numbered x1077:
         # "just the same number" refused, and neither Source nor Destination would name the
         # arrow X1077 without joining that third wire)
@@ -243,13 +244,32 @@ class ArrowNameTypedTest(unittest.TestCase):
             wirenums.set_number(ed, self.p, self.s1, self.s1.entities[a.id], "X1077", True)
         src, dst, n, asked, told = self.typed_beside_other_connectors("x1077", "X1077", "same")
         self.assertEqual(asked, ["X1077"])
-        self.assertEqual(told, ["X1077 is the name of connectors on another wire (at 1-H4): "
-                                "the source arrow can't take it without joining the two "
-                                "wires, whichever answer is given (they are on a wire "
-                                "numbered otherwise than X1077). Type another name, or rename "
-                                "or erase those connectors first."])
+        third = ("X1077 is also the name of connectors on another wire (at 1-H4), not the one "
+                 "numbered X1077: the source arrow can't take it without joining that wire "
+                 "too, whichever answer is given. Type another name, or rename or erase those "
+                 "connectors first.")
+        self.assertEqual(told, [third])
         self.assertEqual(self.s1.entities[src.id].to_dict(), src.to_dict())
         self.assertEqual(len(self.p.undo_stack), n)
+        # answered Source or Destination: refused too, as the message says, nothing changed
+        # (up to 0.31.1 the wires were joined and the wire renumbered X1077, its source arrow
+        # left with its old name)
+        for how in ("source", "destination"):
+            asked, told = [], []
+            self.win.ask_cross_reference = lambda num, where: asked.append(num) or how
+            real = QMessageBox.information
+            QMessageBox.information = staticmethod(lambda *a, **k: told.append(a[2]))
+            try:
+                self.panel_tag(self.s1, src, "X1077")
+            finally:
+                QMessageBox.information = real
+                self.win.__dict__.pop("ask_cross_reference", None)
+            self.assertEqual((asked, told), (["X1077"], [third]), how)
+            self.assertEqual(self.s1.entities[src.id].to_dict(), src.to_dict())
+            self.assertEqual(self.s2.entities[dst.id].to_dict(), dst.to_dict())
+            self.assertEqual(self.num(), src.attrs["TAG"])
+            self.assertEqual(self.s1.entities[a.id].num, "X1077")
+            self.assertEqual(len(self.p.undo_stack), n)
 
     def test_panel_source_given_other_connectors_name_as_a_cross_reference(self):
         # (answered Source: the two wires joined by a pair of connectors, the name taken)
