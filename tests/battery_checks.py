@@ -915,8 +915,14 @@ def arrows_follow(project):
                 names.setdefault(name, []).append(e)
                 on.setdefault(name, set()).update(group.get((s.id, w.id)) for w in ws)
             if e.block == wirenums.ARROWS[0]:
-                nums = {w.num.upper() for w in ws if w.num}
-                if len(nums) == 1 and name:
+                # (a wire with no number at its pin counts as one of another number: an arrow
+                # on the point where a tap kept apart meets its wire (tap numbers "own") sits
+                # on two wires, and it goes by one of them, the first at its pin, as with two
+                # numbered ones; the long battery, 0.31, seed 5551, step 2341: page 44 out of
+                # two-digit counts, the arrow kept its name on the wire left without a number
+                # while the tap took a count Update numbers freed, 4487)
+                nums = {(w.num or "").upper() for w in ws}
+                if len(nums) == 1 and name and "" not in nums:
                     srcs.append((name, nums.pop(), group.get((s.id, ws[0].id))))
     wanted = {}
     for name, num, g in srcs:

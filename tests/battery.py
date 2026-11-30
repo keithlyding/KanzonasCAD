@@ -1428,7 +1428,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if c is not None and c.pending is not None and c.cands and not c.footprint_of and \
                 c.link_name is None:
             dev = c.cands[0][1]
-            if rnd.random() < 0.5:
+            # (a device left blank by a copy of a typed tag, 0.30.8, has no tag to type: Enter)
+            if dev.attrs.get("TAG") and rnd.random() < 0.5:
                 v.input_text(dev.attrs["TAG"])
                 linked = tags_mod.find_tag(p, dev.attrs["TAG"])[1].attrs["DEV"]
             else:
