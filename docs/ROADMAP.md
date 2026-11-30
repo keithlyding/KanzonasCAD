@@ -389,6 +389,11 @@ nobody understands).
     change of a block. Shipped ticked: Motor, Motor 3-phase (JIC and IEC), and a new Local
     disconnect 3-pole (JIC; Local disconnector 3-pole, IEC) for the disconnect at the motor;
     the plain disconnects stay unticked (a main's or a UDT's disconnect is in the panel).
+  - **Arrow name clash message** says what works: Source or Destination only when the
+    connectors of that name are on the wire numbered so; with them on a third wire, or no
+    wire numbered so, another name or those connectors renamed first. Found while doing it,
+    not fixed: answered Source there, the wire takes the number but the source arrow keeps its
+    old name (the cross-reference path doesn't run name_refused).
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).
