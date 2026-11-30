@@ -1037,7 +1037,14 @@ for tags and 001, 002... for wires, in each sheet's order; locked ones stay) or 
 numbers</b> (only what has no number gets one, and a number that isn't of its sheet's page is
 fixed, its count kept when free). And where: <b>This sheet</b>, <b>The whole project</b>, or
 <b>These sheets</b> (tick them in the list). One step: Undo takes it all back. Frozen sheets
-keep their cross-references.</li>
+keep their cross-references. With Device tags ticked, when any terminal or terminal block
+footprint in the project is tagged like <b>TB901-1</b> with no Terminal number (typed so before
+0.31.1, which made each a strip of its own), it asks once whether to read them as strip TB901,
+terminal 1: <b>Yes</b> gives each its strip's tag and its Terminal number (linked to the
+Terminal strip TB901 when there is one; footprints then link to the schematic terminals of the
+same strip and number), in the same Undo step; one whose number is on its strip already for
+another terminal (another footprint, for a footprint) is left as it is, and the command line
+names it. <b>No</b> leaves them all. Renumber sheet doesn't ask.</li>
 <li><b>Lock numbers...</b> (Schematic tab: Numbering, Sheets menu) locks wire numbers and/or
 device tags as they are, so numbering, Renumber sheet and Update numbers leave them alone:
 <b>The selected objects</b> (select the wires and devices first), <b>This sheet</b>, <b>The
@@ -1580,7 +1587,25 @@ takes a tag, TB601). Placing a terminal asks which strip, as a contact asks for 
 shows the strip's tag and numbers itself on the strip: 1, 2, 3... (the lowest free number;
 a copy takes the next one). Double-click a terminal to type its number instead. The strip
 lists where its terminals are. <b>Terminal strips...</b> puts a strip's terminals in order,
-renumbers them and adds spares and jumpers (Terminal strips, below).</li>
+renumbers them and adds spares and jumpers (Terminal strips, below). <b>A terminal at a
+tee</b> (a wire running on with a drop off it, as a 24 VDC distribution rail): click the
+terminal on the tee, or near it (within the terminal's length), and it goes with pin 1
+exactly on the tee and turns itself along the drop, so the rail runs on whole through pin 1
+and the drop is cut to leave from pin 2, with its own wire number; the preview shows it so.
+Held by pin 2 (B), pin 2 goes on the tee; held by its middle (B again), pin 1. Where three
+or more wires end there, or four meet with a dot (a +), it points along the one nearest the
+cursor. A wire only passing over the point, or crossing another with no dot, is no junction:
+it goes in line as dropped. Typed R, F or V before you click places it as you turned it,
+where you click (to put it in line in the rail at a tee). Only Insert does this: a terminal
+moved, copied or pasted onto a tee keeps its angle.
+<b>Typing a terminal's strip and number as its Tag</b>, <b>TB901-1</b> (in its attributes
+window, the Properties panel or when Insert asks which strip), makes it terminal 1 of strip
+TB901: its Tag TB901 and its Terminal number 1, linked to the Terminal strip TB901 when
+there is one. The same goes for a terminal block's footprint (TB901-24). Only when what
+follows the last dash is a number, and no device is tagged with the whole of it; anything
+else stays the tag as typed. Terminals tagged so before 0.31.1: <b>Update numbers and
+cross-references...</b> offers to convert them all (below); double-click one and OK converts
+that one.</li>
 <li><b>PLC input</b> and <b>PLC output</b> points belong to a <b>PLC I/O card</b> the same
 way, and list under it; double-click a point to type its <b>address</b> (I:0/3, %I0.3...),
 shown under it.</li>
@@ -1942,6 +1967,32 @@ supplies, the PLC and the others have none yet. A terminal's footprint is a
 Terminal block footprint for that terminal: when you place one, type the terminal as
 <b>TB1-4</b> when asked which device it is (its strip's tag, a dash and its number), or
 double-click it and type its <b>Terminal number</b> (it then shows TB1-4).</p>
+<p><b>Number terminal footprints</b> (TERMNUM, NTF; Panel tab: Terminals; Sheets menu) numbers a
+strip's terminal block footprints in one go, in order along their DIN rail: select the
+footprints (a window across the rail; anything else selected is left alone), then the
+command. They must be one strip's: each tagged TB901, say, or linked to the Terminal strip
+TB901; with no tag on any, it asks for the strip's tag. Some numbered already: it asks
+<b>Renumber</b> them in the new order, or <b>Skip</b> them, their numbers kept (Enter: Skip).
+Then the first number: Enter for the lowest no other footprint of the strip has, or type one.
+They are numbered left to right on a rail that runs across, top to bottom on one that runs
+up and down (whichever end the rail was drawn from, however each footprint is turned: by
+where it clips onto the rail), the top rail first when there are several, and footprints on
+no rail after them by position (left to right, or top to bottom when they spread taller
+than wide). A number another footprint of the strip has is passed over, so no two have one
+number. Each becomes that terminal of the strip, TB901-1, TB901-2..., as if typed when placed:
+linked to the strip's Terminal strip symbol when there is one, and to the schematic terminal
+of its number when that is drawn (its wires then label it: Terminal wire labels). One Undo
+step. The command line says how many were numbered, how many a schematic terminal stands
+behind and which numbers have none yet (place those terminals on the schematic and they link
+by their number), and any two footprints on top of each other (numbered one after the
+other: erase one).</p>
+<p><b>A terminal footprint without pins:</b> when a footprint whose block has no pins becomes a
+strip's terminal (its Terminal number typed, placed as TB1-4, or Number terminal footprints),
+the command line says so once per block (not for every footprint, until you restart): its
+terminal wire labels and its Device wiring list Footprint column can't show where the wires
+land. To fix it, select one of them, <b>Edit block...</b>, <b>Add pin</b> at each screw named
+<b>1</b> and <b>2</b> (the schematic Terminal's pins: 1 on the left, 2 on the right as drawn),
+and <b>Save block</b> (Yes to update its copies).</p>
 <p><b>A strip's tag once over its terminals:</b> terminals of one strip placed side by side in a
 row (butted, or with an end plate between; turned alike, their middles on one line) show the
 strip's tag once, centered over the row just past its top edge, and each terminal only its

@@ -822,6 +822,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
         return yes
     # (on the class: every window the battery opens on the project asks this way)
     type(win).ask_three_digits = ask_digits
+    # (0.31.1: Update numbers asks whether to read terminals tagged TB901-1 as strip and
+    # number; answered at random, its own numbers, checked in op_update_numbers)
+    asked_dashed = []
+    arnd = random.Random(seed * 37 + 11)
+
+    def ask_dashed(_win, found):
+        yes = arnd.random() < 0.6
+        asked_dashed.append(yes)
+        return yes
+    type(win).ask_convert_dashed = ask_dashed
     digit_sheets = set()                # (the sheets op_tag_digits made)
     if drawing:
         closer = DialogCloser() if CLOSER is None else None
@@ -1411,9 +1421,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
         if held is not None and len(new) == 1:
             got = dict(new[0].pin_points())[held]
-            assert got == at, "%s held by pin %s: the pin went to %s, not %s" % (
-                name, held, got, at)
-            BC.CHECKED["insert by its pin"] += 1
+            if got != at and strips_mod.is_terminal(new[0]) and BC.terminal_on_junction(
+                    s, new[0], at):
+                BC.CHECKED["terminal near a tee: a pin put on it"] += 1
+            else:
+                assert got == at, "%s held by pin %s: the pin went to %s, not %s" % (
+                    name, held, got, at)
+                BC.CHECKED["insert by its pin"] += 1
         if len(new) == 1 and tags_mod.is_device(new[0]) and not tags_mod.locked(new[0]):
             # (0.29: tagged with the project's prefix: an IEC project's 81346-2 letter, K for
             # a relay, Q for a contactor, X for a terminal strip; worked out from the table)
@@ -2695,6 +2709,83 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     e.block, [(t.text, t.bbox()) for t in mine], eb, ws[0].points)
         BC.CHECKED["source and destination arrows"] += 1
 
+    def plant_dashed():
+        # (an old project's: terminals and terminal footprints tagged TB901-1, typed so before
+        # 0.31.1, unlinked and with no number; some numbers already on their strips) ->
+        # [(sheet id, id, strip tag, number, kind, numbers of that strip and kind before)]
+        from kanzonascad import panelwiring
+        pool = [(sh, e) for sh in p.sheets for e in sh.inserts()
+                if strips_mod.is_terminal(e) or (e.defn is not None and
+                                                 panelwiring.terminal_block(e.defn))]
+        if not pool:
+            return []
+        picked = rnd.sample(pool, min(len(pool), rnd.randint(1, 4)))
+        with p.edit("an old project's dashed tags") as ed:
+            for sh, e in picked:
+                attrs = {k: x for k, x in e.attrs.items() if k not in ("PARENT", "TERM")}
+                attrs["TAG"] = "TB%d-%d" % (rnd.choice([907, 908]), rnd.randint(1, 4))
+                ed.change(sh, e.copy(attrs=attrs))
+        out = []
+        for sh, e in picked:
+            now = sh.entities.get(e.id)
+            if now is None or (now.attrs.get("TERM") or "").strip():
+                continue
+            head, _d, num = now.attrs["TAG"].rpartition("-")
+            out.append((sh.id, e.id, head, num, now.defn.kind))
+        return out
+
+    def dashed_right(planted, yes):
+        # worked out from the drawing: No, each as it was; Yes, each its strip's terminal of
+        # that number, unless that number was on its strip already for another terminal of
+        # its kind (a schematic one; for a footprint, another footprint, the first of two
+        # planted alike) and it is left as it was
+        from kanzonascad import panelwiring
+        mine = {(sid, eid) for sid, eid, *_r in planted}
+
+        def held(head, kind):
+            out = set()
+            for sh in p.sheets:
+                for e in sh.inserts():
+                    if (sh.id, e.id) in mine or e.defn is None or e.defn.kind != kind:
+                        continue
+                    if kind == "symbol" and not strips_mod.is_terminal(e):
+                        continue
+                    # (a strip's footprints are those on panel sheets, as numbering counts them)
+                    if kind == "footprint" and (sh.kind != "panel" or
+                                                not panelwiring.terminal_block(e.defn)):
+                        continue
+                    num = (e.attrs.get("TERM") or "").strip()
+                    par = e.attrs.get("PARENT")
+                    dev = tags_mod.devices(p).get(par) if par else None
+                    tag = (dev[1] if dev is not None and strips_mod.is_strip_device(dev[1])
+                           else e).attrs.get("TAG", "").strip().upper()
+                    if num and tag == head:
+                        out.add(num)
+            return out
+        given = {}
+        for sid, eid, head, num, kind in planted:
+            sh = p.sheet_by_id(sid)
+            e = sh.entities.get(eid) if sh is not None else None
+            if e is None:
+                continue
+            tag, term = e.attrs.get("TAG", ""), (e.attrs.get("TERM") or "").strip()
+            if not yes:
+                assert tag == "%s-%s" % (head, num) and not term, \
+                    "answered No, %s-%s became %s / %s" % (head, num, tag, term)
+                continue
+            before = held(head, kind) | (given.get((head, kind), set()) if kind == "footprint"
+                                         else set())
+            if num in before:
+                assert tag == "%s-%s" % (head, num) and not term, \
+                    "%s-%s converted, though %s was on its strip" % (head, num, num)
+                BC.CHECKED["TB901-1 tags: a number on its strip left as it was"] += 1
+            else:
+                assert tag.upper() == head and term == num, \
+                    "%s-%s read as %s / %s" % (head, num, tag, term)
+                given.setdefault((head, kind), set()).add(num)
+        BC.CHECKED["TB901-1 tags read as strip and number (Yes)" if yes else
+                   "TB901-1 tags left (No)"] += 1
+
     def op_update_numbers():
         # (0.18) Update numbers and cross-references, as the window answers: tags, wires,
         # cross-references, renumbered or kept, on this sheet or every sheet, one step; then
@@ -2702,13 +2793,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
         o = {"tags": rnd.random() < 0.8, "wires": rnd.random() < 0.8,
              "xrefs": rnd.random() < 0.8, "renumber": rnd.random() < 0.5,
              "sheets": [s] if rnd.random() < 0.5 else list(p.sheets)}
+        planted = plant_dashed() if rnd.random() < 0.3 else []
         win.ask_update_numbers = lambda project, sheet: o
         n0 = len(p.undo_stack)
+        asked = len(asked_dashed)
         try:
             win.update_numbers()
         finally:
             win.__dict__.pop("ask_update_numbers", None)
         assert len(p.undo_stack) - n0 <= 1, "Update numbers took more than one step"
+        if planted and o["tags"]:
+            assert len(asked_dashed) == asked + 1, "terminals tagged TB901-1: not asked"
+            dashed_right(planted, asked_dashed[-1])
         if o["tags"]:
             seen = {}
             for sh in o["sheets"]:
@@ -6755,6 +6851,207 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert norm(p.to_dict()) == done, "Redo didn't give the symbol standard's change back"
         BC.CHECKED["the symbol standard: one Undo restored everything"] += 1
 
+    def op_terminal_tee():
+        # (0.31.1, the owner's 24 VDC distribution) a strip's Terminal clicked through Insert
+        # onto a tee (a run with a drop off it: the run one wire or two ending there) or a +
+        # of four wire ends, held by pin 1, pin 2 (B) or its middle (B, B: pin 1 then goes on
+        # the junction): it turns itself along a branch, that pin on the junction. Worked out from the wires' ways out of the junction before
+        # and after, not from the code: every way but one still leaves the junction, the
+        # other pin is a terminal's length along the missing way, and a wire leaves it that
+        # way; at a tee that way is the drop's, never the run's
+        a = clear_of_drawing(s.k())
+        if a is None:
+            return
+        L = 1.0 * s.k()
+        u = rnd.choice([(1.0, 0.0), (0.0, 1.0)])
+        d = rnd.choice([(-u[1], u[0]), (u[1], -u[0])])
+        shape = rnd.choice(["through", "ends", "plus"])
+
+        def at(v_, t):
+            return (a[0] + v_[0] * t, a[1] + v_[1] * t)
+        with p.edit("tee to land on") as ed:
+            if shape == "through":
+                ed.add(s, M.Wire([at(u, -L), at(u, L)]))
+            else:
+                ed.add(s, M.Wire([at(u, -L), a]))
+                ed.add(s, M.Wire([a, at(u, L)]))
+            ed.add(s, M.Wire([a, at(d, L)]))
+            if shape == "plus":
+                ed.add(s, M.Wire([a, at(d, -L)]))
+
+        def ways(q):
+            out = set()
+            for w in s.wires():
+                if w.touches(q, wires.TOL):
+                    out |= wires._ways_out(w, q)
+            return out
+        before_ways = ways(a)
+        before = set(s.entities)
+        v.run(C.InsertCmd, lib.get("symbol", "Terminal"), {"TAG": "TB" + str(rnd.randint(1, 9))})
+        for _b in range(rnd.choice([0, 0, 1, 2])):
+            v.input_text("B")           # (held by pin 2, or by its middle: pin 1 on the tee)
+        held = v.cmd.holds[v.cmd.hold][0] or "1"
+        v.input_text(fmt(a))
+        finish()
+        new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        assert len(new) == 1, "the terminal wasn't placed at the tee"
+        pins = dict(new[0].pin_points())
+        assert G.dist(pins[held], a) <= 1e-9, "the terminal's pin %s isn't on the tee" % held
+        o = pins["2" if held == "1" else "1"]
+        n = G.dist(a, o)
+        dd = (round((o[0] - a[0]) / n, 6), round((o[1] - a[1]) / n, 6))
+        assert dd in before_ways, "the terminal at a %s points %s, along no wire (%s)" % (
+            shape, dd, sorted(before_ways))
+        if shape != "plus":
+            assert dd == (round(d[0], 6), round(d[1], 6)), \
+                "the terminal at a tee points %s, not along the drop %s" % (dd, d)
+        assert ways(a) == before_ways - {dd}, \
+            "at a %s the run through the held pin isn't whole: %s, was %s" % (
+                shape, sorted(ways(a)), sorted(before_ways))
+        assert dd in ways(o) and any(G.dist(w.points[0], o) <= 1e-9 or
+                                     G.dist(w.points[-1], o) <= 1e-9 for w in s.wires()), \
+            "the branch doesn't leave from the terminal's other pin"
+        BC.CHECKED["terminal at a %s turned along its branch" % (
+            "+" if shape == "plus" else "tee")] += 1
+
+    def op_number_footprints():
+        # (0.31.1) Number terminal footprints as a user does it: a DIN rail drawn (across or
+        # up and down, from either end), terminal block footprints placed on it through
+        # Insert at spots in any order (turned or not, answered None when asked which
+        # terminal), selected, then the command: the strip's tag typed (a strip of the
+        # drawing's or a new one), Renumber or Skip when some are numbered, the first number
+        # typed or Enter. Worked out here, not from fpnumber: the numbers go up along the rail
+        # (left to right, top to bottom), from the lowest no other footprint of the strip has
+        # (or the one typed), passing over those; each linked to the strip's symbol when there
+        # is one, and to the schematic terminal of its number when there is one; one Undo step
+        from kanzonascad import panelwiring, strips
+        if s is p.title_block or s.kind != "panel":
+            return
+        names = [n for n in lib.blocks("footprint")[0]
+                 if panelwiring.terminal_block(lib.get("footprint", n))]
+        o = clear_of_drawing(s.k())
+        if not names or o is None:
+            return
+        across = rnd.random() < 0.6
+        length = 6.0
+        ends = [o, (o[0] + length, o[1])] if across else [o, (o[0], o[1] - length)]
+        if rnd.random() < 0.5:
+            ends.reverse()
+        v.run(C.RailCmd)
+        v.input_text(fmt(ends[0]))
+        v.input_text(fmt(ends[1]))
+        finish()
+        defn = lib.get("footprint", rnd.choice(names))
+        k = rnd.randint(2, 6)
+        spots = rnd.sample(range(1, 11), k)             # (0.5" apart along the rail)
+        turns = rnd.randint(0, 3)
+        made = []
+        for j in spots:
+            q = (o[0] + j * 0.5, o[1]) if across else (o[0], o[1] - j * 0.5)
+            off = M.Insert(defn.name, (0.0, 0.0), 90.0 * turns, 1.0, False, {},
+                           defn).to_world(defn.rail_point())
+            before = set(s.entities)
+            v.run(C.InsertCmd, defn, {})
+            for _t in range(turns):
+                v.input_text("R")
+            v.input_text(fmt((q[0] - off[0], q[1] - off[1])))
+            if v.cmd is not None and v.cmd.pending is not None:
+                v.input_text("N")
+            finish()
+            made += [e for i, e in s.entities.items() if i not in before and
+                     panelwiring.terminal_block(e.defn)]
+        if len(made) != k:
+            return
+        # (some numbered already, by the strip's terminal number typed in Properties)
+        tbs = [e for sh in p.sheets for e in sh.inserts() if strips.is_strip_device(e)
+               and e.attrs.get("TAG")]
+        tag = rnd.choice(tbs).attrs["TAG"].strip().upper() if tbs and rnd.random() < 0.6 \
+            else "TB%d" % rnd.randint(901, 905)
+        with p.edit("some numbered") as ed:
+            for e in made:
+                if rnd.random() < 0.25:
+                    ed.change(s, s.entities[e.id].copy(attrs=dict(
+                        s.entities[e.id].attrs, TAG=tag, TERM=str(rnd.randint(1, 30)))))
+        made = [s.entities[e.id] for e in made]
+        dev = next((e for e in tbs if e.attrs["TAG"].strip().upper() == tag), None)
+        dev_id = dev.attrs.get("DEV") if dev is not None else None
+        ids = {e.id for e in made}
+
+        def of_strip(e):
+            par = (e.attrs.get("PARENT") or "").strip()
+            if par:
+                return par == dev_id
+            return (e.attrs.get("TAG") or "").strip().upper() == tag
+        renumber = rnd.random() < 0.5
+        todo = [e for e in made if renumber or not e.attrs.get("TERM")]
+        keep = {e.id for e in todo}
+        others = {(e.attrs.get("TERM") or "").strip() for sh in p.sheets if sh.kind == "panel"
+                  for e in sh.inserts() if e.id not in keep and panelwiring.terminal_block(
+                      e.defn) and (e.attrs.get("TERM") or "").strip() and of_strip(e)}
+        typed = rnd.choice([None, None, rnd.randint(1, 20)])
+        first = typed
+        if first is None:
+            first = 1
+            while str(first) in others:
+                first += 1
+        mine_numbered = any(e.attrs.get("TERM") for e in made)
+        tagged = any((e.attrs.get("TAG") or "").strip() for e in made)
+        before_doc = norm(p.to_dict())
+        n_undo = len(p.undo_stack)
+        v.set_selection(ids)
+        v.run(C.NumberFootprintsCmd)
+        if not tagged:
+            v.input_text(tag)
+        if mine_numbered:
+            v.input_text("R" if renumber else "S")
+        if v.cmd is not None:
+            v.input_text(str(typed) if typed is not None else "")
+        assert v.cmd is None, "Number terminal footprints still asking"
+        if not todo:
+            assert norm(p.to_dict()) == before_doc, "nothing to number, yet something changed"
+            return
+        # (along the rail: rightward or downward, by each one's rail point)
+        axis = (lambda q: q[0]) if across else (lambda q: -q[1])
+        order = sorted(todo, key=lambda e: axis(e.to_world(e.defn.rail_point())))
+        want, n = [], first
+        for _e in order:
+            while str(n) in others:
+                n += 1
+            want.append(str(n))
+            n += 1
+        got = [s.entities[e.id].attrs.get("TERM") for e in order]
+        assert got == want, "footprints numbered %s along the rail, not %s (others %s)" % (
+            got, want, sorted(others))
+        sch = set()
+        for sh in p.sheets:
+            for e in sh.inserts():
+                if strips.is_terminal(e) and (e.attrs.get("TERM") or "").strip():
+                    par = (e.attrs.get("PARENT") or "").strip()
+                    if (dev_id and par == dev_id) or (
+                            not par and (e.attrs.get("TAG") or "").strip().upper() == tag):
+                        sch.add(e.attrs["TERM"].strip())
+        w = panelwiring.wiring(p)
+        for e in order:
+            now = s.entities[e.id]
+            if dev_id:
+                assert now.attrs.get("PARENT") == dev_id, "a numbered footprint not linked " \
+                    "to its strip %s" % tag
+            else:
+                assert now.attrs.get("TAG", "").upper() == tag and not now.attrs.get("PARENT")
+            u = w.fp_unit.get((s.id, e.id))
+            has = u is not None and any(strips.is_terminal(x) for _sh, x in u.symbols)
+            assert has == (now.attrs["TERM"] in sch), \
+                "%s-%s linked to a schematic terminal: %s, drawn: %s" % (
+                    tag, now.attrs["TERM"], has, now.attrs["TERM"] in sch)
+        BC.CHECKED["terminal footprints numbered along the rail"] += 1
+        assert len(p.undo_stack) == n_undo + 1, "Number terminal footprints: not one step"
+        after = norm(p.to_dict())
+        p.undo()
+        assert norm(p.to_dict()) == before_doc, "Undo didn't take the numbering back whole"
+        p.redo()
+        assert norm(p.to_dict()) == after, "Redo didn't put the numbering back"
+        BC.CHECKED["terminal footprints numbered: one Undo step"] += 1
+
     table = [(op_wire, 18), (op_bus, 3), (op_symbol, 14), (op_line, 4), (op_text, 3),
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
@@ -6771,7 +7068,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_join, 3), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
-             (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_strip_group, 2)]
+             (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_strip_group, 2),
+             (op_terminal_tee, 2), (op_number_footprints, 2)]
     fns = [f for f, w in table for _i in range(w)]
     roundtrips = 0
     path = os.path.join(out, "random.kzcad")

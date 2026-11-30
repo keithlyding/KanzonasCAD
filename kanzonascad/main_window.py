@@ -511,6 +511,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         self._cmd_act("scoot", "Sc&oot", C.ScootCmd, "Scoot")
         self._cmd_act("align_dev", "&Align devices", C.AlignDevicesCmd, "Align")
         self._cmd_act("align_obj", "Align ob&jects", C.AlignObjectsCmd, "Align")
+        self._cmd_act("term_fp_num", "Number terminal &footprints", C.NumberFootprintsCmd,
+                      "Number footprints")
         self._cmd_act("distribute", "Dis&tribute objects", C.DistributeCmd, "Distribute")
         self._cmd_act("trim_wire", "Trim w&ire", C.TrimWireCmd, "Trim wire")
         self._cmd_act("wire_label", "Wire number &label", C.WireLabelCmd, "Wire label")
@@ -880,7 +882,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                   "sheet_ccw",
                   None, "renumber", "update_numbers", "lock_numbers", "num_source",
                   "trace", "xref_update", "xref_freeze", "xref_auto", None, "bom", "cables", "wire_list", "terminal_list", "terminal_strips",
-                  "terminal_plan", "terminal_count", "wiring_list", "terminal_labels", "materials",
+                  "term_fp_num", "terminal_plan", "terminal_count", "wiring_list", "terminal_labels", "materials",
                   "missing_fp", "report_sheet", "report_update", "io_list", None,
                   "sheet_props",
                   "project_props", "schematic_settings", "panel_settings", "edit_tb",
@@ -1019,7 +1021,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             ("Real size", "small", [a["scale"], a["sheet_scale"]]),
             ("Arrange", "large", [a["align_obj"], a["distribute"]]),
             # (Terminal strips: on the Panel tab, as AutoCAD Electrical's terminal strip editor)
-            ("Terminals", "large", [a["terminal_strips"], a["terminal_labels"]]),
+            ("Terminals", "large", [a["terminal_strips"], a["term_fp_num"],
+                                    a["terminal_labels"]]),
             ("Reports", "large", [a["materials"], a["missing_fp"], a["wiring_list"]]),
             ("Parts", "small", [a["new_part"], a["assign_part"], a["save_as_part"]]),
             ("Layers", "small", [self.panel_layer_box, self.panel_layer_states, a["layers"],
@@ -4042,6 +4045,21 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             with v.project.edit("Attributes") as ed:
                 for sh, e in changes:
                     ed.change(sh, e)
+            self.say_pinless_terminal(ins, attrs)
+
+    def say_pinless_terminal(self, ins, attrs):
+        """A footprint just made a strip's terminal (its Terminal number typed) whose block
+        has no pins: why its wires can't be shown and how to fix it, on the command line,
+        once per block this session (0.31.1). A Tag typed as TB1-4 types the number too."""
+        from .strips import typed_terminal
+        num = (typed_terminal(self.view().project, ins, attrs).get("TERM") or "").strip()
+        if not num or num == (ins.attrs.get("TERM") or "").strip() or ins.defn is None or \
+                ins.defn.kind != "footprint":
+            return
+        from .panelwiring import pinless_note
+        note = pinless_note([ins.defn])
+        if note:
+            self._say(note, 15000)
 
     def attribute_changes(self, project, sheet, ins, attrs, shown, others=()):
         """[(sheet, changed copy)]: what a placed block's attributes window answers change
@@ -4060,6 +4078,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             attrs = {k: x for k, x in attrs.items() if k != "TAGLINK"}    # (hidden by hand)
         from .wirenums import unlink_renamed
         attrs = unlink_renamed(project, ins, attrs)     # (a destination arrow's name typed)
+        from .strips import typed_terminal
+        attrs = typed_terminal(project, ins, attrs)     # (TB901-1 typed: strip TB901, 1)
         if ins.defn is not None and ins.defn.kind == "footprint" and \
                 attrs.get("TAG", "") != ins.attrs.get("TAG", ""):
             # a footprint's tag typed: the device with that tag is the one it is now (none
@@ -4358,11 +4378,20 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         got = self.ask_update_numbers(v.project, v.sheet())
         if not got or not got["sheets"] or not (got["tags"] or got["wires"] or got["xrefs"]):
             return
-        from . import tags, wirenums, xrefs
+        from . import fpnumber, tags, wirenums, xrefs
         p = v.project
         sheets = [s for s in got["sheets"] if s is not p.title_block]
         done = []
+        # (terminals and footprints tagged TB901-1, typed so before 0.31.1: read as strip and
+        # number if the answer is Yes, the whole project's, in this same step)
+        dashed = fpnumber.dashed(p) if got["tags"] else []
+        convert = bool(dashed) and self.ask_convert_dashed(dashed)
+        clashes, conv = [], []
         with p.edit("Update numbers and cross-references") as ed:
+            if convert:
+                conv, clashes = fpnumber.convert_dashed(ed, p, dashed)
+                done.append("%d terminal(s) and footprint(s) read as strip and number" %
+                            len(conv))
             if got["tags"]:
                 n = sum((tags.renumber_sheet if got["renumber"] else tags.fix_sheet)(ed, p, s)
                         for s in sheets)
@@ -4382,7 +4411,32 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             msg += "; frozen, cross-references kept: sheet(s) %s" % ", ".join(
                 str(p.sheet_number(s)) for s in frozen)
         self.cmdline.add_history(msg)
+        if clashes:
+            self._say("Left as tagged, that number on the strip already: %s" % "; ".join(
+                "%s-%s (sheet %s)" % (head, num, p.sheet_number(s))
+                for s, _e, head, num in clashes), 15000)
+        from .panelwiring import pinless_note
+        note = pinless_note([e.defn for e in conv if e.defn.kind == "footprint"])
+        if note:
+            self._say(note, 15000)          # (a pinless terminal footprint: said once)
         self._update_ui()
+
+    def ask_convert_dashed(self, found):
+        """Asks whether to read the terminals and footprints tagged like TB901-1 as strip
+        TB901, terminal 1 (Update numbers): True for Yes (a test replaces it)."""
+        _s, _e, head, num = found[0]
+        r = QMessageBox.question(
+            self, "Update numbers",
+            "%d of the project's terminals and terminal footprints %s tagged like %s-%s (a "
+            "strip's tag and a terminal number in the tag), so each is a strip of its own.\n\n"
+            "Read them as strip %s, terminal %s? Each then takes its strip's tag and its "
+            "Terminal number, and footprints link to the schematic terminals of the same strip "
+            "and number. A number already on its strip for another terminal is left as it is "
+            "(said on the command line). One Undo step with the update.\n\nNo: they stay as "
+            "they are." % (len(found), "is" if len(found) == 1 else "are", head, num, head,
+                           num),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        return r == QMessageBox.Yes
 
     def lock_numbers(self):
         """Lock numbers...: lock (or unlock) wire numbers and/or device tags as they are, on

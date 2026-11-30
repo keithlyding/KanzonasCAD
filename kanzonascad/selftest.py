@@ -89,6 +89,7 @@ BUDGET = {
     "groups_move_one": 0.3,     # one terminal moved out of its row, the groups following
     "groups_move_all": 2.0,     # all 2,000 moved in one step
     "groups_undo": 1.0,         # that undone
+    "fp_number": 1.0,           # 1,000 terminal footprints numbered along 20 DIN rails
     "near_first": 0.1,          # (0.30.4) the first near-miss pass over its 24 sheets (the
                                 # first edit after opening it: 0.1 s here up to 0.30, 0.25 s
                                 # on the build's Linux computer, most of that retag)
@@ -1293,6 +1294,54 @@ def run(log_path):
         return ("2,000 terminals in 50 groups: placed %.3f s, drawn %.3f s, one moved out of "
                 "its row %.3f s, all moved %.3f s, undone %.3f s" % (dp, dd, d1, da, du))
     log.check("speed budget (terminal strip groups)", strip_groups)
+
+    def number_footprints():
+        # (0.31.1) Number terminal footprints on 1,000 footprints of one strip, 50 on each of
+        # 20 DIN rails (every other rail drawn from its right end), half of them with a
+        # schematic terminal of their number to link to: selected, the command, Enter
+        from . import commands as C
+        from . import fpnumber
+        w = state["win"]
+        lib = w.library
+        tb = lib.get("footprint", "Terminal block 2.5 mm2 (#12 AWG)")
+        term = lib.get("symbol", "Terminal")
+        p = M.Project.new()
+        sch = p.sheets[0]
+        p.blocks[tb.name] = tb
+        p.blocks[term.name] = term
+        ps = p.make_sheet("Panel", "panel")
+        ps.scale = 0.25
+        p.sheets.append(ps)
+        for i in range(500):
+            sch._put(M.Insert(term.name, (1.0 + (i % 25) * 0.5, 1.0 + (i // 25) * 0.4),
+                             defn=term, attrs={"TAG": "TB1", "TERM": str(2 * i + 1)}))
+        for r in range(20):
+            y = 4.0 + r * 3.0
+            a, b = (2.0, y), (40.0, y)
+            ps._put(M.Rail(b, a, "TS35x7.5", 35 * M.MM_IN) if r % 2 else
+                    M.Rail(a, b, "TS35x7.5", 35 * M.MM_IN))
+            for i in range(50):
+                ps._put(M.Insert(tb.name, (39.0 - i * 0.7, y), defn=tb, attrs={"TAG": "TB1"}))
+        d = w.add_document(p)
+        v = d.view
+        v.show_sheet(ps.id)
+        v.set_selection({e.id for e in ps.inserts()})
+        t0 = time.perf_counter()
+        v.run(C.NumberFootprintsCmd)
+        v.input_text("")
+        dn = time.perf_counter() - t0
+        assert v.cmd is None, "Number terminal footprints still asking"
+        first = [e for e in ps.inserts() if e.attrs.get("TERM") == "1"]
+        assert len(first) == 1 and abs(first[0].pos[0] - 4.7) < 1e-6 and \
+            abs(first[0].pos[1] - 61.0) < 1e-6, "TB1-1 isn't the leftmost on the top rail"
+        nums = sorted(int(e.attrs["TERM"]) for e in ps.inserts())
+        assert nums == list(range(1, 1001)), "1,000 footprints not numbered 1 to 1,000"
+        assert fpnumber.schematic_numbers(p, "TB1") == {str(2 * i + 1) for i in range(500)}
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        assert dn < BUDGET["fp_number"], "1,000 terminal footprints numbered in %.2f s" % dn
+        return "1,000 terminal footprints on 20 rails numbered %.3f s" % dn
+    log.check("speed budget (numbering terminal footprints)", number_footprints)
 
     def panel_wiring():
         from . import panelwiring, wirenums

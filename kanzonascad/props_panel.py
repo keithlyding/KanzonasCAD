@@ -189,6 +189,8 @@ def _attr_put(win, project, k):
             raise ValueError("a source arrow's name is its wire's number: select it alone to "
                              "renumber the wire")
         apply_changes(ed, win.attribute_changes(project, s, cur, attrs, shown))
+        if k in ("TERM", "TAG"):
+            win.say_pinless_terminal(cur, attrs)    # (a pinless terminal footprint: said)
         if k == "TAG" and cur.defn is not None and cur.defn.wiring == "link" and \
                 value.upper() != (cur.attrs.get("TAG") or "").strip().upper():
             # (a name numbering would put back: refused, the step undone, with the reason;

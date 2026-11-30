@@ -2549,3 +2549,28 @@ def strip_groups_right(project):
         for k, n in marked.items():
             assert 1 <= heads[k] <= n // 2, "%d group(s) shown for %d terminals of %s" % (
                 heads[k], n, k[0])
+
+
+def terminal_on_junction(sheet, t, at):
+    """Whether a strip's terminal placed for the point at sits with a pin on a run (two or
+    more wire ways through it) no farther from at than the terminal is long, its other pin
+    where a wire ends (the branch): where Insert puts one picked near a tee (0.31.1). Worked
+    out from the wires, not InsertCmd's code."""
+    from kanzonascad import geometry as G
+    from kanzonascad import wires
+    pins = [q for _n, q in t.pin_points()]
+    reach = G.dist(pins[0], pins[1])
+    for i, q in enumerate(pins):
+        if G.dist(q, at) > reach + 1e-9:
+            continue
+        ways = set()
+        for w in sheet.wires():
+            if w.touches(q, wires.TOL):
+                ways |= wires._ways_out(w, q)
+        o = pins[1 - i]
+        # (the run goes on through this pin, two ways or more; the branch, cut, ends at the
+        # other pin)
+        if len(ways) >= 2 and any(G.dist(w.points[0], o) <= wires.TOL or
+                                  G.dist(w.points[-1], o) <= wires.TOL for w in sheet.wires()):
+            return True
+    return False

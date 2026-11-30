@@ -430,6 +430,55 @@ nobody understands).
     D 1 TD+, 2 RD+, 3 TD-, 4 RD- (a device's port; Murrelektronik's M12-to-RJ45 cable takes
     1, 2, 3, 4 to RJ45 1, 3, 2, 6) and PROFINET's 1 YE, 2 WH, 3 OG, 4 BU, other cordsets
     possibly otherwise. Not done: an A-coded 4-pin, M8, other codings (B, X, power codings).
+  - **Terminals at a tee, footprints numbered along the rail** (the owner's 24 VDC
+    distribution, a rail with drops, TB901/TB902; his three choices, Nov 30 2026):
+    - *Auto-turn at a tee* (InsertCmd._tee_fit). Decided here: a strip's terminal is a
+      2-pin symbol with a TERM attribute (the JIC and IEC Terminal, or a block of your own so
+      made); picked on or within its own length (1/16") of a point where wires leave three
+      or more ways with at least one wire end there (a tee; a + of ends, as a dot marks it;
+      two wires only crossing are no junction), it goes with a pin exactly on that junction
+      (the pin it is held by; held by its middle, pin 1: the owner centered his on the tees
+      of page 9 and they cut nothing) and points along the branch: the way out with no way straight
+      across from it (the drop), or at a + the way nearest the cursor (a typed point: nearest
+      the way it points now). A branch shorter than the terminal is left alone. Typed R, F or
+      V before the click places it as turned (the override: in line in the rail at a tee).
+      Only Insert: Move, Copy and Paste keep a terminal's angle. The preview shows it; the
+      command line says it was turned.
+    - *Number terminal footprints* (TERMNUM, NTF; Panel tab, Terminals; Sheets menu;
+      fpnumber.py). Decided here: one strip per run (two tags selected: refused, said); its
+      tag asked when none has one; numbered already: Renumber or Skip asked, Enter Skip (no
+      work lost); the first number: Enter the lowest no other footprint of the strip has, or
+      typed; numbers another footprint of the strip has passed over (never two alike). Order:
+      along each rail by the rail point (rightward on a rail more across than up and down,
+      downward otherwise, whichever end it was drawn from); rails in reading order of their
+      first end (top to bottom, then left to right); footprints on no rail after, left to
+      right if they spread wider than tall, else top to bottom. Linking as typing TB1-4 at
+      Insert does (the strip symbol's id and tag when there is one, else the tag alone);
+      footprints on top of each other said (the owner's page 1 has two such pairs in TB901).
+      Speed: "speed budget (numbering terminal footprints)", 1,000 on 20 rails < 1 s.
+    - *A pinless terminal footprint said* (panelwiring.pinless_note): when one becomes a
+      strip's terminal (Terminal number typed in its attributes window or the Properties
+      panel, placed as TB1-4, or numbered), once per block per session (kept in memory, not
+      the project), naming the block and the fix (Edit block..., Add pin 1 and 2, Save block).
+    - *A strip's tag and number typed as a terminal's Tag* (D, the owner typed TB901-1 as
+      each terminal's tag on page 9 and TB901-24 as footprints' and got a strip per
+      terminal): in the attributes window, the Properties panel and Insert's "which strip /
+      which terminal" prompt, a Tag typed as TB901-1 on a terminal (a symbol with TERM) or a
+      terminal block footprint is strip TB901, terminal 1 (linked to the Terminal strip TB901
+      when there is one); only when the part after the last dash is digits and no device has
+      the whole tag; also one tagged so before, when its attributes are applied again
+      (OK in its window: decided here, so the owner's page 9 converts by double-click). A number already on the strip is
+      taken as the Terminal number field takes it (the same number drawn twice is one
+      terminal: strips.py; nothing refused).
+    - *Update numbers converts them* (the owner: "YES, Update numbers should offer to
+      convert"): with Device tags ticked, terminals and terminal block footprints tagged
+      TB901-1 with no TERM, in the whole project whatever sheets are picked (decided here:
+      they are mis-typed tags, not numbering), asked once (Yes to start); Yes converts them
+      in the update's own Undo step, a number already on its strip for another terminal of
+      the same kind (schematic, or footprint on a panel sheet; of two footprints tagged
+      alike, the second) left as it is and named on the command line; No leaves them.
+      Renumber sheet doesn't ask (decided here: one click, no window; it doesn't share Update
+      numbers' path). fpnumber.dashed / convert_dashed.
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).
