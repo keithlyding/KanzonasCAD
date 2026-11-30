@@ -1136,7 +1136,8 @@ def over(project, width):
     """[pages] (in the project's order) whose groups numbering numbers by page don't fit
     width digits: more of them, with the counts locked numbers hold there, than width digits
     count (99 for two). Project properties refuses to go down to width while there are some
-    (the owner, Nov 30 2026)."""
+    (the owner, Nov 30 2026). A group left blank for the user to type (locked with no number,
+    sync's blank) takes no count."""
     gs, info, dist, tapped, _conns, io, _unnamed = _assemble_all(project)
     outputs = tap_outputs(dist, tapped, info)
     ios = set(io) if by_io_address(project) else set()
@@ -1147,6 +1148,8 @@ def over(project, width):
             got = split(locked, width)
             if got:
                 held.setdefault(got[0], set()).add(got[1])
+        elif any(w.num_lock and not w.num for _s, ws in gs[g] for w in ws):
+            continue
         elif g not in outputs and g not in ios:
             pg = project.sheet_number(info[g][1])
             need[pg] = need.get(pg, 0) + 1

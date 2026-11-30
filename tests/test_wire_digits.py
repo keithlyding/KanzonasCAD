@@ -255,5 +255,29 @@ class WireDigitsTest(unittest.TestCase):
         self.assertEqual(sorted(self.num(i) for i in ids)[0], "1001")
 
 
+class BlankWiresTest(unittest.TestCase):
+    def test_a_blank_wire_takes_no_count(self):
+        """A wire left blank for the user to type (a copy of a typed number, 0.30.8: locked
+        with no number) gets no count from numbering, so it doesn't stop Project properties
+        going down to fewer digits: 99 numbered wires and a blank one fit two."""
+        p = M.Project.new()
+        p.settings["wire_digits"] = 3
+        s = p.sheets[0]
+        with p.edit("wires") as ed:
+            ids = [ed.add(s, M.Wire([(0.5 + (i % 40) * 0.3, 0.5 + (i // 40) * 0.2),
+                                     (0.7 + (i % 40) * 0.3, 0.5 + (i // 40) * 0.2)])).id
+                   for i in range(99)]
+            blank = ed.add(s, M.Wire([(1.0, 9.0), (3.0, 9.0)])).id
+        with p.edit("blank") as ed:
+            ed.change(s, s.entities[blank].copy(num=None, num_lock=True))
+        self.assertEqual((s.entities[blank].num, s.entities[blank].num_lock), (None, True))
+        self.assertEqual(WN.over(p, 2), [])
+        with p.edit("two digits") as ed:
+            WN.set_digits(ed, p, 2)
+        self.assertEqual(sorted(s.entities[i].num for i in ids),
+                         ["1%02d" % n for n in range(1, 100)])
+        self.assertEqual((s.entities[blank].num, s.entities[blank].num_lock), (None, True))
+
+
 if __name__ == "__main__":
     unittest.main()
