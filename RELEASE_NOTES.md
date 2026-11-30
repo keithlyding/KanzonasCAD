@@ -6,6 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.30.7
+
+**Fixed**
+- Import blocks from folder: putting many blocks in the library is quicker on a busy Windows
+  disk, and the window keeps answering while the writing starts. A crash in the middle, or
+  Cancel, still never leaves a half-written block file.
+
 ## 0.30.6
 
 **Fixed**
