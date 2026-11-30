@@ -137,16 +137,18 @@ def _stretch_clear(sheet, settings, old, new, i, p, met):
     rest of the wire that doesn't (the long battery, 0.30.8, seed 202611303: a disconnect
     moved down and across left its wires jogged through the pins of the fuses and contactor
     below it, wiring three circuits into one). The ways tried, to the wire's next corner, the
-    one after or the one after that (or its far end), the rest of it kept: square ones (the
-    one-corner ways, the jogs either way, and a run beside either end, a little way out, to
-    come in from the side or go round); then a straight piece; then, with wire_around on, the
-    ways round
-    the symbols, as Wire draws them. Taken: the one that joins nothing new, then lies along no
-    other wire, then the first of those three kinds (square, else a short straight piece plain
-    to see, before a way round that can run far: the first wire of a bus would take it and
-    leave the others none but over it), then crosses no symbol, then the shortest with the
-    fewest corners. When every way joins something it stays new, as before (a move isn't
-    refused: the symbol goes where it was put)."""
+    one after or the one after that (or its far end), the rest of it kept, in this order (the
+    owner, Nov 2026: schematics stay square; a long way round is easier to see and put right
+    than a slant): square ones (the one-corner ways, the jogs either way, and a run beside
+    either end, a little way out, to come in from the side or go round); the ways round the
+    symbols, as Wire draws them with wire_around on (here whatever that setting: a wire
+    through a pin is never wanted), kept the project's wire_clear from them, then a grid step
+    farther each time (wires of a bus moved together each find a way round of their own, side
+    by side, not over the first one's); then a straight slanted piece. Taken: the one that
+    joins nothing new, then lies along no other wire, then is square, then crosses no symbol,
+    then the first of those kinds, then the shortest with the fewest corners. When every way
+    joins something it stays new, as before (a move isn't refused: the symbol goes where it
+    was put)."""
     from .model import _unfolded
     if len(new.points) < 2 or not (_met(sheet, new.points, new.id) - met):
         return new
@@ -159,31 +161,29 @@ def _stretch_clear(sheet, settings, old, new, i, p, met):
         clear = float(settings.get("wire_clear", CLEAR))
     except (TypeError, ValueError):
         clear = CLEAR
-    ways = []
-    for j in range(1, min(len(pts), 4)):
-        a, rest = pts[j], pts[j + 1:]
-        ys = [p[1], a[1], (p[1] + a[1]) / 2] + [y + s * d for y in (a[1], p[1]) for d in out
-                                                for s in (1, -1)]
-        xs = [p[0], a[0], (p[0] + a[0]) / 2] + [x + s * d for x in (a[0], p[0]) for d in out
-                                                for s in (1, -1)]
-        ways += [(0, [(p[0], y), (a[0], y), a], rest) for y in ys] + \
-            [(0, [(x, p[1]), (x, a[1]), a], rest) for x in xs] + [(1, [a], rest)]
-        if settings.get("wire_around", True):
-            for h in (True, False):
-                ways.append((2, route_around(sheet, p, a, route(p, a, h),
-                                             clear if clear > 0 else CLEAR), rest))
-    cands = {}
-    for kind, piece, rest in ways:
-        path = _unfolded([p] + list(piece) + list(rest))
-        if len(path) < 2:
-            continue
-        if i != 0:
-            path.reverse()
-        key = tuple(tuple(q) for q in path)
-        if key not in cands:
-            cost = sum(G.dist(u, v) for u, v in zip(path, path[1:])) + \
-                BEND * k * (len(path) - 2)
-            cands[key] = (kind, cost, path)
+    clear = clear if clear > 0 else CLEAR
+    anchors = [(pts[j], pts[j + 1:]) for j in range(1, min(len(pts), 4))]
+
+    def square():
+        for a, rest in anchors:
+            ys = [p[1], a[1], (p[1] + a[1]) / 2] + [y + s * d for y in (a[1], p[1])
+                                                    for d in out for s in (1, -1)]
+            xs = [p[0], a[0], (p[0] + a[0]) / 2] + [x + s * d for x in (a[0], p[0])
+                                                    for d in out for s in (1, -1)]
+            for y in ys:
+                yield [(p[0], y), (a[0], y), a], rest
+            for x in xs:
+                yield [(x, p[1]), (x, a[1]), a], rest
+
+    def around():
+        for n in range(4):
+            for a, rest in anchors:
+                for h in (True, False):
+                    yield route_around(sheet, p, a, route(p, a, h), clear + n * 0.125), rest
+
+    def slanted():
+        for a, rest in anchors:
+            yield [a], rest
 
     def score(w, kind, cost):
         q = w.points
@@ -192,15 +192,36 @@ def _stretch_clear(sheet, settings, old, new, i, p, met):
         inside = any(G.segment_hits_rect(u, v, (bb[0] + TOL, bb[1] + TOL, bb[2] - TOL,
                                                 bb[3] - TOL))
                      for u, v in zip(q, q[1:]) for _e, bb in boxes)
-        return (len(_met(sheet, q, w.id) - met), _overlaps(sheet, q, w.id), kind, inside, cost)
+        slant = any(abs(u[0] - v[0]) > TOL and abs(u[1] - v[1]) > TOL
+                    for u, v in zip(q, q[1:]))
+        return (len(_met(sheet, q, w.id) - met), _overlaps(sheet, q, w.id), slant, inside,
+                kind, cost)
+    seen = set()
     best, got = None, new
-    # (the cheapest first: the first of its kind that is clear all round ends the search)
-    for kind, cost, path in sorted(cands.values(), key=lambda c: (c[0], c[1])):
-        cand = old.copy(points=path)
-        sc = score(cand, kind, cost)
-        if best is None or sc < best:
-            best, got = sc, cand
-        if sc[:2] == (0, 0) and not sc[3]:
+    # (kind by kind, so a way round is only looked for when no simple square way is clear;
+    # within a kind the cheapest first: the first clear all round ends the search)
+    for kind, ways in enumerate((square, around, slanted)):
+        cands = []
+        for piece, rest in ways():
+            path = _unfolded([p] + list(piece) + list(rest))
+            if len(path) < 2:
+                continue
+            if i != 0:
+                path.reverse()
+            key = tuple(tuple(q) for q in path)
+            if key in seen:
+                continue
+            seen.add(key)
+            cands.append((sum(G.dist(u, v) for u, v in zip(path, path[1:])) +
+                          BEND * k * (len(path) - 2), path))
+        for cost, path in sorted(cands, key=lambda c: c[0]):
+            cand = old.copy(points=path)
+            sc = score(cand, kind, cost)
+            if best is None or sc < best:
+                best, got = sc, cand
+            if sc[:4] == (0, 0, False, False):
+                break
+        if best is not None and best[:4] == (0, 0, False, False):
             break
     if best is None or best[0] > 0:
         return new

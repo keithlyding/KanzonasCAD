@@ -3,7 +3,8 @@ through another symbol's pin on the way: that would wire it to the pin (the long
 0.30.8, seed 202611303: a disconnect moved down and across left its three wires jogged
 through the pins of the fuses and contactor below it, three circuits made one, and a bus
 landed on the contactor later lost its wire as drawn twice). The usual stretch is kept when
-it runs clear; else another square way, else a straight piece, else round the symbols."""
+it runs clear; else another square way, else round the symbols, else a straight piece (the
+owner, Nov 2026: schematics stay square)."""
 import unittest
 
 from tests.util import APP, window
@@ -64,6 +65,35 @@ class StretchClearOfPinsTest(unittest.TestCase):
         self.v.input_text("@%r,%r" % d)
         self.assertIsNone(self.v.cmd)
 
+    def square_apart(self):
+        """Every wire square (no slanted piece), and none lying along another."""
+        from kanzonascad import wires as W
+        for wid in self.ws:
+            w = self.s.entities[wid]
+            self.assertTrue(all(abs(a[0] - b[0]) < 1e-9 or abs(a[1] - b[1]) < 1e-9
+                                for a, b in zip(w.points, w.points[1:])), w.points)
+            self.assertEqual(W._overlaps(self.s, w.points, wid), 0, w.points)
+
+    def only_way_is_round(self):
+        # (straight down past the fuses and contactor: the middle pole has no square way in
+        # from beside it (its neighbors' pins either side): it goes round the symbols, square;
+        # the outer two come in from their sides)
+        self.move([self.ds.id], (0.0, -3.0))
+        self.square_apart()
+        return self.through(), self.s.entities[self.ws[1]].points
+
+    def test_only_way_is_round(self):
+        through, mid = self.only_way_is_round()
+        self.assertEqual(through, [])
+        self.assertGreaterEqual(len(mid), 5, mid)                  # (round: four corners)
+
+    def test_only_way_is_round_wire_around_off(self):
+        # (whatever the wire-around setting: a wire through a pin is never wanted)
+        self.p.settings["wire_around"] = False
+        through, mid = self.only_way_is_round()
+        self.assertEqual(through, [])
+        self.assertGreaterEqual(len(mid), 5, mid)
+
     def test_moved_down_and_across_runs_clear(self):
         groups = len(set(wirenums._sheet_groups(self.s).values()))
         self.move([self.ds.id], (-3.0, -3.0))
@@ -76,6 +106,7 @@ class StretchClearOfPinsTest(unittest.TestCase):
             self.assertEqual({tuple(w.points[0]), tuple(w.points[-1])},
                              {tuple(ds["T%d" % i]), tuple(fu["L%d" % i])})
         self.assertEqual(len(set(wirenums._sheet_groups(self.s).values())), groups)
+        self.square_apart()
         # (and one step: undone, all as it was)
         self.p.undo()
         self.assertEqual(self.through(), [])
