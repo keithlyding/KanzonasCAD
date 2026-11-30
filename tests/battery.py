@@ -3766,8 +3766,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             turns = {k: (rnd.choice([0.0, 90.0, 90.0, 180.0, 270.0, 45.0]), rnd.random() < 0.7)
                      for k in rnd.sample(keys, rnd.randint(1, len(keys)))}
             # (the copies of its block, each line's angle on its own before)
-            mates = {e.id: dict(e.attr_rot) for sh in p.sheets for e in sh.inserts()
-                     if e.block == f.block}
+            mates = {(sh.id, e.id): dict(e.attr_rot) for sh in p.sheets
+                     for e in sh.inserts() if e.block == f.block}
 
             def answer(dlg):
                 for k, x in want.items():
@@ -3804,10 +3804,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.CHECKED["footprint label angles in its block"] += 1
             for sh in p.sheets:
                 for e in sh.inserts():
-                    if e.id not in mates:
+                    if (sh.id, e.id) not in mates:
                         continue
-                    assert e.attr_rot == mates[e.id], "Block properties changed a copy's own " \
-                        "angles: %r, was %r" % (e.attr_rot, mates[e.id])
+                    assert e.attr_rot == mates[(sh.id, e.id)], "Block properties changed a " \
+                        "copy's own angles: %r, was %r" % (e.attr_rot, mates[(sh.id, e.id)])
                     for k, (a, keep) in turns.items():
                         if "@" + k in e.attr_rot:
                             BC.CHECKED["a copy's own label angle kept over its block's"] += 1
@@ -4228,8 +4228,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # (0.31.1) the symbol ticked No footprint needed in the library (Block properties,
             # the drawing's copies updated): its devices without a choice of their own follow
             on = not p.blocks[devs[0].block].no_fp
-            own = {e.id: e.attrs.get("NO_FP") for sh in p.sheets for e in sh.inserts()
-                   if e.block == devs[0].block}
+            # (by sheet and id: a sheet copied keeps its objects' ids)
+            own = {(sh.id, e.id): e.attrs.get("NO_FP") for sh in p.sheets
+                   for e in sh.inserts() if e.block == devs[0].block}
             real = library_panel.QDialog.exec
 
             def answer(dlg):
@@ -4245,14 +4246,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 return
             assert new.no_fp == on and lib.get("symbol", name).no_fp == on, \
                 "Block properties: No footprint needed not kept"
+            # (the drawing offered the update is the one Block properties works for: another
+            # window's, its own copies stay as they were)
+            doc = win._drawing_doc()
+            here = doc is not None and doc.project is p
+            if not here:
+                on = not on
+                BC.CHECKED["No footprint needed in the library, another drawing updated"] += 1
             for sh in p.sheets:
                 for e in sh.inserts():
-                    if e.id in own:
-                        assert e.attrs.get("NO_FP") == own[e.id], "a device's own No " \
-                            "footprint needed changed with its symbol's"
-                        if own[e.id] is None:
+                    if (sh.id, e.id) in own:
+                        assert e.attrs.get("NO_FP") == own[(sh.id, e.id)], "a device's own " \
+                            "No footprint needed changed with its symbol's"
+                        if own[(sh.id, e.id)] is None:
                             assert no_fp_of(e) == on, \
-                                "a device not following its symbol's No footprint needed"
+                                "%s (%s) not following its symbol's No footprint needed " \
+                                "%r: its block's %r, the project's %r" % (
+                                    e.attrs.get("TAG"), e.block, on, e.defn.no_fp,
+                                    p.blocks[e.block].no_fp)
                             BC.CHECKED["devices following their symbol's No footprint " \
                                        "needed"] += 1
         elif r < 0.25:
