@@ -1530,20 +1530,41 @@ def udt_motor_circuit(project, sheet, udt, inst, motor_block="Motor 3-phase"):
         return
     ov = inst["overrides"]
     role_of = {i: r for r, i in inst["members"].items()}
+
+    def amps(text):
+        try:
+            return float(text)
+        except ValueError:
+            return None
+
+    def rated(e, r, attr, want, name):
+        # (a rating typed over on the drawing since it was worked out (its attributes window,
+        # the Properties panel) is an override, taken up as one at the next rebuild, and a
+        # copy keeps it (the manual): what was worked out for it must still be the table's,
+        # the drawing showing what was typed; the battery, 0.31.1, seed 563: a motor's FLA
+        # typed blank by op_ratings, then the placed UDT copied)
+        same = (lambda x: amps(x) == want) if attr == "FLA" else (lambda x: x == want)
+        wrote = inst.get("written", {}).get(r, {})
+        if attr in wrote and e.attrs.get(attr, "") != wrote[attr]:
+            assert same(wrote[attr]), "%s worked out as %r, the table gives %r" % (
+                attr, wrote[attr], want)
+            CHECKED["UDT: a rating typed over on the drawing kept, the table's worked out"] += 1
+            return
+        assert same(e.attrs.get(attr, "")), (e.attrs, want)
+        CHECKED[name] += 1
+
     for e in sheet.inserts():
         r = role_of.get(e.id)
         if r is None or ov.get(r):
             continue
         if _jic_name(e.block_name) == motor_block:
-            assert float(e.attrs.get("FLA", "nan")) == flc, (e.attrs, flc)
-            CHECKED["UDT: motor FLA from the NEC table"] += 1
+            rated(e, r, "FLA", flc, "UDT: motor FLA from the NEC table")
         elif _jic_name(e.block_name) == "Fuses 3-pole":
             pct = [x["percent"] for x in inst["ratings"] if x["role"] == r and
                    x["attr"] == "RATING"]
             if pct:
-                want = "%dA" % next_fuse(flc * pct[0] / 100.0)
-                assert e.attrs.get("RATING") == want, (e.attrs.get("RATING"), want)
-                CHECKED["UDT: fuses at the next standard size"] += 1
+                rated(e, r, "RATING", "%dA" % next_fuse(flc * pct[0] / 100.0),
+                      "UDT: fuses at the next standard size")
 
 
 
@@ -1682,10 +1703,14 @@ def udt_standard(project, sheet, gid, lib):
 def udt_snapshot(project, sheet, gid):
     """What a copy of a placed UDT is checked against: the placed UDT, its UDT, its devices'
     tags and hidden ids, its terminals' numbers, and every group id (its wires' numbers are
-    taken after: a sheet's wires are numbered again in their order as it changes)."""
+    taken after: a sheet's wires are numbered again in their order as it changes), and its
+    members' ratings as the drawing shows them."""
     from kanzonascad import udts as U
     on = U.members(sheet, gid)
+    rated = {(r["role"], r["attr"]) for r in sheet.udts[gid]["ratings"]}
     return {"inst": sheet.udts[gid], "type": sheet.udt_types[sheet.udts[gid]["type"]],
+            "ratings": {(r, a): on[r].attrs.get(a, "") for r, a in rated
+                        if isinstance(on.get(r), M.Insert)},
             "gids": {g for s in project.sheets for g in s.udts},
             "roles": set(on), "ids": {e.id for e in on.values()},
             "tags": {e.attrs.get("TAG") for e in on.values() if isinstance(e, M.Insert) and
@@ -1758,10 +1783,18 @@ def udt_copied(project, sheet, was, to, gid, intact=False):
     numbers; its contacts linked to its own devices."""
     from kanzonascad import udts as U
     a, b = was["inst"], to.udts[gid]
-    for k in ("udt", "type", "choices", "values", "ratings", "overrides"):
+    for k in ("udt", "type", "choices", "values", "ratings", "overrides", "written"):
         assert b.get(k) == a.get(k), "a copied UDT's %s: %r, not %r" % (k, b.get(k), a.get(k))
     assert to.udt_types[b["type"]] == was["type"], "a copied UDT's UDT changed"
     on = U.members(to, gid)
+    # (its ratings as the drawing shows them, those typed over on it too: the manual's "the
+    # same ... ratings (those overridden too)"; a copy's typed values blanked would leave
+    # udt_motor_circuit taking them for typed over)
+    for (r, at), v in sorted(was["ratings"].items()):
+        if isinstance(on.get(r), M.Insert):
+            assert on[r].attrs.get(at, "") == v, "a copied UDT's %s %s: %r, not %r" % (
+                U.tag_of(on[r]), at, on[r].attrs.get(at, ""), v)
+            CHECKED["UDT copied: its ratings as the drawing showed them"] += 1
     udt = U.Udt.from_dict(was["type"])
     # (the members it had on the sheet: one erased by hand since it was placed isn't copied)
     left = was["roles"] - set(on)
