@@ -1932,7 +1932,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                        for c, d in sides), "a dash off its outline"
         assert e.text == text
         if dev is not None:
-            assert e.tag() == dev.attrs.get("TAG"), "the polygon shows %r, not %r" % (
+            # (a device with no tag, a copy of a typed one left CR?, 0.30.8: none shown)
+            assert e.tag() == (dev.attrs.get("TAG") or ""), "the polygon shows %r, not %r" % (
                 e.tag(), dev.attrs.get("TAG"))
             BC.CHECKED["dashed polygon belongs to a device"] += 1
         BC.CHECKED["dashed polygon"] += 1
@@ -3709,11 +3710,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
             f = new[0]
             dev = tags.devices(p).get(f.attrs["PARENT"])
             assert dev is not None, "a footprint linked to no device"
-            assert f.attrs.get("TAG") == dev[1].attrs.get("TAG"), "a footprint's tag isn't its device's"
-            same = [e for sh in p.sheets for e in sh.inserts() if tags.is_footprint(e)
-                    and e.attrs.get("TAG", "").upper() == f.attrs["TAG"].upper()]
-            assert len(same) == 1, "two footprints tagged %s" % f.attrs["TAG"]
-            BC.CHECKED["footprint takes a device"] += 1
+            # (a device with no tag, a copy of a typed one left CR?, 0.30.8: its footprint
+            # shows none, TAG "" where the device has no TAG, and two such footprints aren't
+            # two of one tag; the long battery, 0.31, seed 5533)
+            assert (f.attrs.get("TAG") or "") == (dev[1].attrs.get("TAG") or ""), \
+                "a footprint's tag isn't its device's"
+            tag = (f.attrs.get("TAG") or "").upper()
+            if tag:
+                same = [e for sh in p.sheets for e in sh.inserts() if tags.is_footprint(e)
+                        and (e.attrs.get("TAG") or "").upper() == tag]
+                assert len(same) == 1, "two footprints tagged %s" % tag
+                BC.CHECKED["footprint takes a device"] += 1
+            else:
+                BC.CHECKED["footprint takes a device with no tag yet"] += 1
 
     def op_fp_labels():
         # (0.18.1) a footprint's label as the Footprint label menu and grips change it: a line
@@ -5427,11 +5436,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         v.set_selection(ids)
         if how == "copy":
-            bb = None
-            for i in ids:
-                bb = G.bbox_union(bb, sh.entities[i].bbox())
+            # (from a point of it a person snaps to, a symbol's insertion point, not the corner
+            # of its extents: that corner, off the grid by its texts, put the copy off the
+            # grid, and a run of its wire dragged across the sheet later passed 0.006" from an
+            # unrelated terminal's pin, the long battery, 0.31, seed 5532, step 698)
+            base = min((sh.entities[i].pos for i in ids
+                        if isinstance(sh.entities[i], M.Insert)), default=None)
+            if base is None:
+                bb = None
+                for i in ids:
+                    bb = G.bbox_union(bb, sh.entities[i].bbox())
+                base = (bb[0], bb[1])
             v.run(C.CopyCmd)
-            type_in(v, fmt((bb[0], bb[1])), fmt(o))
+            type_in(v, fmt(base), fmt(o))
             finish()
         else:
             if not win.copy_clip():
@@ -6793,7 +6810,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 for e in sh.inserts():
                     if tags_mod.is_child(e) and e.attrs.get("PARENT") in index:
                         par = index[e.attrs["PARENT"]][1]
-                        assert e.attrs.get("TAG") == par.attrs.get("TAG"), \
+                        # (no tag either way: TAG "" on a contact of a device with no TAG)
+                        assert (e.attrs.get("TAG") or "") == (par.attrs.get("TAG") or ""), \
                             "contact %s of %s" % (e.attrs.get("TAG"), par.attrs.get("TAG"))
             BC.CHECKED["the symbol standard: Yes retagged the unlocked devices"] += 1
         elif retag:
