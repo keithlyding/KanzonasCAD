@@ -1672,8 +1672,11 @@ def run(log_path):
         listed = dlg.fill_step
         imp = dlg.importer()
         t_list = time.perf_counter()
+        from . import library as L
+        before = dict(L.flushes)
         done, put_step = IB.put_in(w, imp)
         dt = time.perf_counter() - t0
+        files, full = (L.flushes[k] - before[k] for k in ("files", "full"))
         # (where the time went: on the Windows build 200 files flushed to disk one after the
         # other once took 12 s, their steps all short)
         parts = "reading %.2f s, listing %.2f s, writing %.2f s" % (
@@ -1683,15 +1686,21 @@ def run(log_path):
         got = Library(lib.folder).get("symbol", "HCR117")
         assert [(q["name"], q["pos"]) for q in got.pins] == [("A1", (-0.5, 0.0)),
                                                              ("A2", (0.5, 0.0))], got.pins
+        # (on Windows the disk is asked to empty its cache once a batch, not once a file:
+        # library._flush_no_sync; if that stops working each file is flushed in full again,
+        # 12 s for these on the Windows build's busy disk)
+        assert sys.platform != "win32" or full < files, \
+            "%d full flushes to disk for %d block files: _flush_no_sync isn't working" % (
+                full, files)
         step = max(read_step, put_step, listed)
         assert dt < BUDGET["block_folder"], "200 block files imported in %.2f s (%s)" % (
             dt, parts)
         assert step < BUDGET["block_folder_step"], \
             "a step of %.3f s (reading %.3f, listing %.3f, writing %.3f)" % (
                 step, read_step, listed, put_step)
-        return ("200 block files read, listed and put in the library %.2f s (%s); longest "
-                "step %.3f s (reading %.3f, listing %.3f, writing %.3f)" % (
-                    dt, parts, step, read_step, listed, put_step))
+        return ("200 block files read, listed and put in the library %.2f s (%s, %d full "
+                "flushes to disk); longest step %.3f s (reading %.3f, listing %.3f, writing "
+                "%.3f)" % (dt, parts, full, step, read_step, listed, put_step))
     log.check("speed budget (import blocks)", block_folder)
 
     def device_sheet(w):

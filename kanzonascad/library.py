@@ -21,6 +21,7 @@ id) takes their place.
 import json
 import os
 import re
+import sys
 import uuid
 
 from .model import BlockDef
@@ -598,3 +599,167 @@ def _write_text(path, text):
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
+
+
+# ---- many files written safely at once (Import blocks) ------------------------------------
+flushes = {"files": 0, "full": 0, "no_sync": 0}     # (counted by write_texts: the self-test)
+
+
+def write_texts(items, pool=None):
+    """Files written safely, many at once: [(path, text or bytes)], no path twice. Each as
+    _write_text writes one (to a file beside it, flushed to disk, then renamed over it), so
+    a crash leaves every file whole, the old one or the new one, never half written or
+    empty; but in steps over them all: all written, then all flushed, then all renamed, the
+    files of each step at once on pool's threads (one after the other without one). Returns,
+    in order, (what the file held before or None, None) or (None, its OSError).
+
+    Why in steps: a disk flushed once a file (0.27.1) took 12 s for 200 files on the Windows
+    build's busy disk, written 8 at once as one after the other: each flush there asks the
+    disk to empty its own cache, behind everything the computer wrote before, one at a time.
+    On Windows (NTFS) each file is now flushed without that (_flush_no_sync) and the disk
+    asked once a batch, before any file takes its name; elsewhere each file is flushed
+    (fsync) and its folder once a batch, after the renames (Windows has no folder flush, nor
+    needs one: NTFS writes its renames in order, after the data flushed before them)."""
+    n = len(items)
+    old, files, err, renamed = [None] * n, [None] * n, {}, set()
+    tmp = [path + ".tmp" for path, _text in items]
+    synced_alone, no_sync = [], []      # (files flushed in full on their own; without)
+
+    def stage(i):
+        path, text = items[i]
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                old[i] = f.read()
+        files[i] = _write_beside(path, text)
+
+    def flush(i):
+        if _flush_no_sync(files[i]):
+            no_sync.append(i)
+        else:
+            os.fsync(files[i].fileno())
+            synced_alone.append(i)
+
+    def close(i):
+        files[i].close()
+
+    def rename(i):
+        os.replace(tmp[i], items[i][0])
+        renamed.add(i)
+
+    def ok():
+        return [i for i in range(n) if i not in err]
+    try:
+        err.update(_each(pool, stage, range(n)))
+        err.update(_each(pool, flush, ok()))
+        # (the disk asked once, for each folder's disk, to empty its cache: every file
+        # flushed without that above is on the disk itself before any takes its name)
+        waiting, flushed = {}, set(no_sync)
+        for i in ok():
+            if i in flushed:
+                waiting.setdefault(os.path.dirname(os.path.abspath(tmp[i])), []).append(i)
+        for group in waiting.values():
+            try:
+                os.fsync(files[group[-1]].fileno())
+            except OSError as ex:
+                err.update((i, ex) for i in group)
+        err.update(_each(pool, close, ok()))
+        err.update(_each(pool, rename, ok()))
+        if renamed and sys.platform != "win32":
+            _flush_folders({os.path.dirname(os.path.abspath(items[i][0])) for i in renamed})
+        flushes["files"] += len(renamed)
+        flushes["full"] += len(synced_alone) + len(waiting)
+        flushes["no_sync"] += len(no_sync)
+    finally:
+        for i in range(n):
+            if files[i] is not None and not files[i].closed:
+                files[i].close()
+            if i not in renamed and files[i] is not None:
+                try:
+                    os.remove(tmp[i])
+                except OSError:     # (left behind it is never read: not a block file's name)
+                    pass
+    return [(None, err[i]) if i in err else (old[i], None) for i in range(n)]
+
+
+def _write_beside(path, text):
+    """path's new text (str or bytes) written to the file beside it (path + ".tmp"), not yet
+    flushed to disk: that file, open."""
+    if isinstance(text, bytes):
+        f = open(path + ".tmp", "wb")
+    else:
+        f = open(path + ".tmp", "w", encoding="utf-8")
+    try:
+        f.write(text)
+        f.flush()
+    except BaseException:       # (closed, then raised again)
+        f.close()
+        raise
+    return f
+
+
+def _each(pool, fn, todo):
+    """fn(i) for each i of todo, on pool's threads at once (one after the other with no
+    pool): {i: its OSError} of those that failed; any other error is raised once all are
+    done."""
+    failed = {}
+    if pool is None:
+        for i in todo:
+            try:
+                fn(i)
+            except OSError as ex:
+                failed[i] = ex
+        return failed
+    other = None
+    for i, fut in [(i, pool.submit(fn, i)) for i in todo]:
+        ex = fut.exception()
+        if isinstance(ex, OSError):
+            failed[i] = ex
+        elif ex is not None and other is None:
+            other = ex
+    if other is not None:
+        raise other
+    return failed
+
+
+_NT_FLUSH = []          # [NtFlushBuffersFileEx, or None where there is none], looked up once
+FLUSH_FLAGS_NO_SYNC = 0x2
+
+
+def _flush_no_sync(f):
+    """Windows: the file's data and its own records written out from the computer's memory
+    to the disk, without asking the disk to empty its own cache (NtFlushBuffersFileEx,
+    FLUSH_FLAGS_NO_SYNC, Windows 8 on: "commit both the data and metadata changes ... will
+    NOT send a SYNC to the storage device"); a full flush (os.fsync) of a file on that disk
+    afterwards makes it durable with it. True when done; False where it can't be (not
+    Windows; a file system other than NTFS, a FAT or exFAT USB stick): then the file is to be
+    flushed in full on its own."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    import msvcrt
+    if not _NT_FLUSH:
+        fn = getattr(ctypes.WinDLL("ntdll"), "NtFlushBuffersFileEx", None)
+        if fn is not None:
+            fn.restype = ctypes.c_long
+            fn.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong,
+                           ctypes.c_void_p]
+        _NT_FLUSH.append(fn)
+    fn = _NT_FLUSH[0]
+    if fn is None:
+        return False
+    status_block = (ctypes.c_void_p * 2)()      # (IO_STATUS_BLOCK: its status, information)
+    return fn(msvcrt.get_osfhandle(f.fileno()), FLUSH_FLAGS_NO_SYNC, None, 0,
+              status_block) == 0
+
+
+def _flush_folders(folders):
+    """The renames in these folders made durable (not Windows: a folder can't be opened
+    there), one flush a folder."""
+    for d in folders:
+        fd = os.open(d, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        except OSError:     # (a file system that can't flush a folder: its files are whole)
+            pass
+        finally:
+            os.close(fd)

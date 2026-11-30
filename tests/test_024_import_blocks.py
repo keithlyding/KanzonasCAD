@@ -463,13 +463,13 @@ class WindowTest(unittest.TestCase):
         dlg.folder = self.folder
         dlg.set_rows(rows)
         imp = dlg.importer()
-        real = L._write_text
+        real = L._write_beside
         turns = []
         real_turn = IB.Progress.turn
 
         def slow(path, text):
             time.sleep(0.3)
-            real(path, text)
+            return real(path, text)
 
         def turn(prog):
             turns.append(1)
@@ -481,11 +481,11 @@ class WindowTest(unittest.TestCase):
         # event loop: let it run before the wait is timed, as test_023_trace does)
         APP.processEvents()
         try:
-            L._write_text = slow
+            L._write_beside = slow
             IB.Progress.turn = turn
             done, longest = IB.put_in(self.win, imp)
         finally:
-            L._write_text = real
+            L._write_beside = real
             IB.Progress.turn = real_turn
         dlg.deleteLater()
         self.assertTrue(done)
@@ -505,7 +505,7 @@ class WindowTest(unittest.TestCase):
             coil_dxf(os.path.join(folder, "HCR%03d.dxf" % i))
         rows, _step = IB.scan(self.win, BI.drawing_files(folder))
         imp = BI.Importer(self.lib, rows)
-        real = L._write_text
+        real = L._write_beside
         lock = threading.Lock()
         at_once = {"now": 0, "most": 0}
 
@@ -516,15 +516,15 @@ class WindowTest(unittest.TestCase):
             time.sleep(0.05)
             with lock:
                 at_once["now"] -= 1
-            real(path, text)
+            return real(path, text)
         APP.processEvents()
         try:
-            L._write_text = slow
+            L._write_beside = slow
             t0 = time.perf_counter()
             done, longest = IB.put_in(self.win, imp)
             dt = time.perf_counter() - t0
         finally:
-            L._write_text = real
+            L._write_beside = real
         self.assertTrue(done)
         self.assertEqual([n for _r, n in imp.imported], ["HCR%03d" % i for i in range(40)])
         own, bad = Library(self.lib.folder)._own_blocks("symbol")
@@ -543,28 +543,153 @@ class WindowTest(unittest.TestCase):
         for r in (a, b):
             r.choice = "replace"
         before = snapshot(self.lib.folder)
-        real = L._write_text
-        writing = []
+        real, real_replace = L._write_beside, os.replace
+        writing = []                # (files being written: from their text on to the rename)
 
         def slow(path, text):
             writing.append(path)
             clash = len(set(writing)) != len(writing)
             time.sleep(0.05)
-            real(path, text)
-            writing.remove(path)
+            f = real(path, text)
             if clash:
+                f.close()
                 raise OSError("two writes of %s at once" % path)
+            return f
+
+        def replace(src, dst):
+            real_replace(src, dst)
+            if dst in writing:
+                writing.remove(dst)
         try:
-            L._write_text = slow
+            L._write_beside = slow
+            os.replace = replace
             imp = BI.Importer(self.lib, [a, b], "Twice")
             done, _longest = IB.put_in(self.win, imp)
         finally:
-            L._write_text = real
+            L._write_beside = real
+            os.replace = real_replace
         self.assertTrue(done)
         self.assertEqual((imp.failed, [n for _r, n in imp.imported]), ([], ["HCR1", "HCR1"]))
         got = Library(self.lib.folder).get("symbol", "HCR1")
         self.assertEqual((got.category, got.extents()[2]), ("Twice", 3))
         imp.rollback()
+        self.assertEqual(snapshot(self.lib.folder), before)
+
+    def test_threads_slow_to_start_dont_hold_up_the_window(self):
+        # (0.30.6's Windows build: a step of 0.19 s between two turns of the event loop while
+        # 40 blocks were written, the first step: the one that started the 8 writers, each
+        # start waiting until its thread ran, the computer busy. Here each thread is slow to
+        # run, 0.03 s, as on a busy computer, and each flush to disk takes 0.05 s, so all
+        # the writers are needed: the event loop doesn't wait for them)
+        import threading
+        folder = tempfile.mkdtemp()
+        for i in range(40):
+            coil_dxf(os.path.join(folder, "HCR%03d.dxf" % i))
+        real, real_fsync = threading.Thread._bootstrap, os.fsync
+
+        def late(thread):
+            time.sleep(0.03)
+            real(thread)
+
+        def fsync(fd):
+            time.sleep(0.05)
+            real_fsync(fd)
+        APP.processEvents()
+        try:
+            threading.Thread._bootstrap = late
+            os.fsync = fsync
+            rows, read_step = IB.scan(self.win, BI.drawing_files(folder))
+            imp = BI.Importer(self.lib, rows)
+            done, longest = IB.put_in(self.win, imp)
+        finally:
+            threading.Thread._bootstrap = real
+            os.fsync = real_fsync
+        self.assertTrue(done)
+        self.assertEqual(len(imp.imported), 40)
+        self.assertLess(read_step, 0.1)
+        self.assertLess(longest, 0.1)
+
+    def flush_watch(self, no_sync):
+        """The disk as Windows' NTFS flushes it, slow to empty its cache: os.fsync takes 0.05
+        s, one at a time, and makes durable the file it flushes and every file flushed
+        without it (library._flush_no_sync, as Windows' FLUSH_FLAGS_NO_SYNC; with no_sync
+        False, it is refused, as on a FAT USB stick). A context manager giving the files
+        renamed into place before they were durable, and the number of full flushes."""
+        import contextlib
+        import threading
+        from kanzonascad import library as L
+        lock = threading.Lock()
+        names, flushed, durable = {}, set(), set()
+        got = {"early": [], "full": 0}
+        real_beside, real_fsync, real_replace = L._write_beside, os.fsync, os.replace
+
+        def beside(path, text):
+            f = real_beside(path, text)
+            names[f.fileno()] = f.name
+            return f
+
+        def flush_no_sync(f):
+            if no_sync:
+                flushed.add(f.name)
+            return no_sync
+
+        def fsync(fd):
+            with lock:
+                time.sleep(0.05)
+                real_fsync(fd)
+                got["full"] += 1
+                durable.update(flushed)
+                if fd in names:
+                    durable.add(names[fd])
+
+        def replace(src, dst):
+            if src.endswith(".tmp") and src not in durable:
+                got["early"].append(os.path.basename(dst))
+            real_replace(src, dst)
+
+        @contextlib.contextmanager
+        def watch():
+            try:
+                L._write_beside, os.fsync, os.replace = beside, fsync, replace
+                with unittest.mock.patch.object(L, "_flush_no_sync", flush_no_sync,
+                                                create=True):
+                    yield got
+            finally:
+                L._write_beside, os.fsync, os.replace = real_beside, real_fsync, real_replace
+        return watch()
+
+    def test_a_disk_slow_to_empty_its_cache(self):
+        # (0.30.6's Windows build: 200 block files written in 12.06 s, 0.1 s usually: each
+        # file's flush waited for the disk to empty its cache, one flush at a time, so 8
+        # written at once took as long as one after the other. Now the disk is asked once a
+        # batch, and no file takes its name before it is on the disk)
+        folder = tempfile.mkdtemp()
+        for i in range(40):
+            coil_dxf(os.path.join(folder, "HCR%03d.dxf" % i))
+        rows, _step = IB.scan(self.win, BI.drawing_files(folder))
+        APP.processEvents()
+        with self.flush_watch(True) as got:
+            t0 = time.perf_counter()
+            done, longest = IB.put_in(self.win, BI.Importer(self.lib, rows))
+            dt = time.perf_counter() - t0
+        self.assertTrue(done)
+        self.assertEqual(got["early"], [])
+        self.assertLess(dt, 1.0, "40 files, %d full flushes: %.2f s" % (got["full"], dt))
+        self.assertLess(longest, 0.1)
+        own, bad = Library(self.lib.folder)._own_blocks("symbol")
+        self.assertEqual((len(own), bad), (41, []))
+        # (where a file can't be flushed without the cache emptied: each flushed in full
+        # before it takes its name; and Cancel's rollback, too)
+        for r in rows:
+            r.choice = "replace"
+        before = snapshot(self.lib.folder)
+        imp = BI.Importer(self.lib, rows, "Again")
+        with self.flush_watch(False) as got:
+            done, _longest = IB.put_in(self.win, imp)
+            self.assertTrue(done)
+            imp.rollback()
+        self.assertEqual(got["early"], [])
+        self.assertGreaterEqual(got["full"], 40)
         self.assertEqual(snapshot(self.lib.folder), before)
 
     def slow_disk(self):
