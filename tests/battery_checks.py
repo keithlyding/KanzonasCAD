@@ -1895,7 +1895,9 @@ def wire_page_full(project, page):
 
 def wire_digits_right(project):
     """(0.31) The wire numbers numbering gave (unlocked, the page and a count: digits only;
-    not a tap's, an outlet's or a PLC address) are the page of one of their group's sheets
+    not a tap's, an outlet's or a PLC address; a tap off a tap in tap style "a" ends in digits
+    with nothing between, 14042a off 14042 and 140421 off that one's tap... worked out from the
+    drawing: _digit_tap) are the page of one of their group's sheets
     and exactly the project's wire digits after it (601 with two, 6001 with three, 60001 with
     four; never 6100, page 61's, on page 6), none twice. Worked out from the numbers' text and
     the sheets' pages here, not from wirenums.split's width. Returns how many it looked at."""
@@ -1916,6 +1918,10 @@ def wire_digits_right(project):
         if not num.isdigit() or num in same:
             continue
         pages = {project.sheet_number(sh) for sh, _x in members}
+        if not any(num.startswith(pg) and len(num) == len(pg) + w for pg in pages) and \
+                _digit_tap(members, num):
+            CHECKED["wire digits: a tap's number of digits only, off the wire it taps"] += 1
+            continue
         assert any(num.startswith(pg) and len(num) == len(pg) + w and
                    int(num[len(pg):]) >= 1 for pg in pages), \
             "wire number %s on page(s) %s: not the page and %d digits" % (
@@ -1926,6 +1932,28 @@ def wire_digits_right(project):
     if n:
         CHECKED["wire digits: numbers in the project's digits, of their page, none twice"] += 1
     return n
+
+
+def _digit_tap(members, num):
+    """Is num, the number of the group of members ([(sheet, wire)]), a tap's: the number m of
+    a wire of another group that one of its wires taps (an end on it), or that taps it, with
+    num m and digits after (tap style "a" a tap off a tap: 14042 tapped is 14042a... and a tap
+    off a locked wire's tap chain 140421, the long battery, 0.31, seed 5462)? From the
+    drawing: the wires touching their ends, not wirenums' own reading."""
+    mine = {(sh.id, x.id) for sh, x in members}
+    tol = 1e-6
+    for sh, a in members:
+        x0, y0, x1, y1 = a.bbox()
+        for b in sh.query((x0 - tol, y0 - tol, x1 + tol, y1 + tol)):
+            if getattr(b, "kind", "") != "wire" or (sh.id, b.id) in mine or not b.num:
+                continue
+            m = b.num
+            if not (num.startswith(m) and len(num) > len(m) and num[len(m):].isdigit()):
+                continue
+            if any(b.touches(q, tol) for q in (a.points[0], a.points[-1])) or \
+                    any(a.touches(q, tol) for q in (b.points[0], b.points[-1])):
+                return True
+    return False
 
 
 def _dev_of(d):
