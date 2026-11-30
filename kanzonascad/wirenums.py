@@ -861,10 +861,12 @@ def name_refused(ed, project, sheet, iid, typed):
     return "numbering names it %s" % now
 
 
-def name_taken_text(project, sheet, arrow, num):
+def name_taken_text(project, sheet, arrow, num, crossref=False):
     """Why the source arrow on sheet can't be named num with its wire numbered num: connectors
     of that name (in any case) on another wire, which the name would join to it (a wire number
-    6010a, its arrows named 6010A: the long battery, 0.30, seed 5243)."""
+    6010a, its arrows named 6010A: the long battery, 0.30, seed 5243). crossref: it was asked
+    as a cross-reference, answered Source or Destination, and those connectors are on a third
+    wire, not the one numbered num (the long battery, 0.31, seed 5482)."""
     key = (num or "").strip().upper()
     mine = linked_pair(project, sheet, arrow)
     there = [(s, c) for s, c in connectors(project).get(key, ())
@@ -874,6 +876,10 @@ def name_taken_text(project, sheet, arrow, num):
         s, c = there[0]
         where = " (at %s)" % (project.zone_text(s, c.pos[0], c.pos[1]) or
                                "sheet %s" % project.sheet_number(s))
+    if crossref:
+        return ("%s is also the name of connectors on another wire%s, not the one numbered %s: "
+                "the source arrow can't take it without joining that wire too. Rename those "
+                "connectors, or type another name." % (key, where, key))
     return ("%s is the name of connectors on another wire%s: the source arrow can't take it "
             "without joining the two wires. Answer Source or Destination when asked to make "
             "it a cross-reference, or type another name." % (key, where))
