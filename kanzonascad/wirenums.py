@@ -861,10 +861,15 @@ def name_refused(ed, project, sheet, iid, typed):
     return "numbering names it %s" % now
 
 
-def name_taken_text(project, sheet, arrow, num):
+def name_taken_text(project, sheet, arrow, num, wire=None):
     """Why the source arrow on sheet can't be named num with its wire numbered num: connectors
     of that name (in any case) on another wire, which the name would join to it (a wire number
-    6010a, its arrows named 6010A: the long battery, 0.30, seed 5243)."""
+    6010a, its arrows named 6010A: the long battery, 0.30, seed 5243). What it advises is what
+    works (the owner, 0.31.1): with wire (the arrow's), when other wires are numbered num (the
+    cross-reference question was asked and answered "just the same number") and the
+    connectors are on them, Source or Destination joins the two; connectors on a wire of
+    another number (a third wire), or no wire numbered num (nothing was asked): another name,
+    or those connectors renamed first."""
     key = (num or "").strip().upper()
     mine = linked_pair(project, sheet, arrow)
     there = [(s, c) for s, c in connectors(project).get(key, ())
@@ -874,9 +879,26 @@ def name_taken_text(project, sheet, arrow, num):
         s, c = there[0]
         where = " (at %s)" % (project.zone_text(s, c.pos[0], c.pos[1]) or
                                "sheet %s" % project.sheet_number(s))
-    return ("%s is the name of connectors on another wire%s: the source arrow can't take it "
-            "without joining the two wires. Answer Source or Destination when asked to make "
-            "it a cross-reference, or type another name." % (key, where))
+    others = others_numbered(project, sheet, wire, num) if wire is not None else []
+    ends = {(s.id, _end_key(q)) for _k, ws in others for s, w in ws
+            for q in (w.points[0], w.points[-1])}
+    on_numbered = bool(there) and all(
+        any((s.id, _end_key(q)) in ends for _n, q in c.pin_points()) for s, c in there)
+    head = ("%s is the name of connectors on another wire%s: the source arrow can't take it "
+            "without joining the two wires" % (key, where))
+    if others and on_numbered:
+        return head + (". Type it again and answer Source or Destination to make it a "
+                       "cross-reference, or type another name.")
+    if others:
+        return head + (", whichever answer is given (they are on a wire numbered otherwise "
+                       "than %s). Type another name, or rename or erase those connectors "
+                       "first." % num)
+    return head + ". Type another name, or rename or erase those connectors first."
+
+
+def _end_key(q):
+    """A point as a key that a wire's end and a pin on it share (rounded past drawing slop)."""
+    return (round(q[0], 6), round(q[1], 6))
 
 
 def linked_pair(project, sheet, arrow):

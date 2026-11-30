@@ -211,6 +211,46 @@ class ArrowNameTypedTest(unittest.TestCase):
         self.assertEqual(self.s2.entities[dst.id].to_dict(), dst.to_dict())
         self.assertEqual(len(self.p.undo_stack), n)
 
+    def test_panel_source_clash_text_says_what_works(self):
+        # (the owner, 0.31.1: the message said to answer Source or Destination where that
+        # wouldn't help; now what it advises is what works, in each case)
+        # the connectors on the wire numbered so (asked, "just the same number"): Source or
+        # Destination makes it a cross-reference
+        _s, _d, _n, asked, told = self.typed_beside_other_connectors("X1077", "X1077", "same")
+        self.assertEqual(asked, ["X1077"])
+        self.assertEqual(told, ["X1077 is the name of connectors on another wire (at 1-H4): "
+                                "the source arrow can't take it without joining the two "
+                                "wires. Type it again and answer Source or Destination to "
+                                "make it a cross-reference, or type another name."])
+
+    def test_clash_text_nothing_asked(self):
+        # (no wire numbered so, the connectors' wire numbered x1077: nothing was asked, so
+        # no answer to give)
+        _s, _d, _n, asked, told = self.typed_beside_other_connectors("x1077", "X1077", None)
+        self.assertEqual(asked, [])
+        self.assertEqual(told, ["X1077 is the name of connectors on another wire (at 1-H4): "
+                                "the source arrow can't take it without joining the two "
+                                "wires. Type another name, or rename or erase those "
+                                "connectors first."])
+
+    def test_clash_text_connectors_on_a_third_wire(self):
+        # (another wire numbered X1077, the connectors named X1077 on a third, numbered x1077:
+        # "just the same number" refused, and neither Source nor Destination would name the
+        # arrow X1077 without joining that third wire)
+        with self.p.edit("w") as ed:
+            a = ed.add(self.s1, M.Wire([(2.0, 7.0), (6.0, 7.0)]))
+        with self.p.edit("n") as ed:
+            wirenums.set_number(ed, self.p, self.s1, self.s1.entities[a.id], "X1077", True)
+        src, dst, n, asked, told = self.typed_beside_other_connectors("x1077", "X1077", "same")
+        self.assertEqual(asked, ["X1077"])
+        self.assertEqual(told, ["X1077 is the name of connectors on another wire (at 1-H4): "
+                                "the source arrow can't take it without joining the two "
+                                "wires, whichever answer is given (they are on a wire "
+                                "numbered otherwise than X1077). Type another name, or rename "
+                                "or erase those connectors first."])
+        self.assertEqual(self.s1.entities[src.id].to_dict(), src.to_dict())
+        self.assertEqual(len(self.p.undo_stack), n)
+
     def test_panel_source_given_other_connectors_name_as_a_cross_reference(self):
         # (answered Source: the two wires joined by a pair of connectors, the name taken)
         _src, _dst, n, asked, told = self.typed_beside_other_connectors("X1077", "X1077",

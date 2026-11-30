@@ -4533,7 +4533,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             if arrow is not None and wirenums.name_refused(ed, v.project, v.sheet(), arrow.id,
                                                           num):
                 raise wirenums.NameRefused(wirenums.name_taken_text(v.project, v.sheet(),
-                                                                    arrow, num))
+                                                                    arrow, num, cur))
 
     def arrow_renumbers(self, v, ins, typed, before=()):
         """A name typed for a source arrow on a numbered wire (its attributes window, or Tag in
