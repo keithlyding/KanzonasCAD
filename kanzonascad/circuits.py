@@ -118,6 +118,29 @@ def make(project, ents, base, name, category="", description=""):
     return Circuit(name, category, description, out, list(blocks.values()), layers)
 
 
+def corner(ents, step):
+    """Save circuit's base point when none is clicked (Enter): the lower left corner of ents,
+    moved down and to the left onto the grid (step apart) their pins and wire ends are on, so
+    a circuit placed by a point of the grid puts its pins on the grid as they were (the long
+    battery, 0.30.8, seed 202611302: an outlet's tag put the corner 0.0053" off its pins, the
+    placed pins as far off the grid, and a wire drawn on the grid later passed 0.005" from
+    one). The corner itself when they have none."""
+    bb, pts = None, []
+    for e in ents:
+        bb = G.bbox_union(bb, e.bbox())
+        if isinstance(e, M.Insert):
+            pts += [q for _n, q in e.pin_points()]
+        elif isinstance(e, M.Wire):
+            pts += [e.points[0], e.points[-1]]
+    if not pts:
+        return (bb[0], bb[1])
+    out = []
+    for i in (0, 1):
+        c = min(q[i] for q in pts)
+        out.append(c - math.ceil((c - bb[i]) / step - 1e-9) * step)
+    return tuple(out)
+
+
 def transformed(e, at, angle=0.0, scale=1.0):
     """An object of a circuit (around (0, 0)) scaled, turned by angle and moved to at."""
     c = e

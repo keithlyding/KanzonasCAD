@@ -1351,7 +1351,11 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
     for d, k in want:
         if d.get("attrs", {}).get("DEV"):
             devs[d["attrs"]["DEV"]] = k
-            tag_of.setdefault(d["attrs"].get("TAG", "").strip().upper(), k)
+            # (by a tag it has: a contact with none isn't its, nor of a device with none, a
+            # copy of one whose tag was typed, 0.30.8; circuits._relinked, the long battery,
+            # seed 202611301, step 2127)
+            if d["attrs"].get("TAG", "").strip():
+                tag_of.setdefault(d["attrs"]["TAG"].strip().upper(), k)
     for d, k in want:
         e = one(k)
         if e is None or tags.is_device(e) or not (tags.is_child(e) or tags.is_footprint(e)):

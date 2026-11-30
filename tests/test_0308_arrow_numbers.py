@@ -271,6 +271,39 @@ class TypedCopiesBlankTest(Base):
         self.assertTrue(cb.attrs.get("TAG") and cb.attrs["TAG"] != "CB903")
         self.assertNotEqual(cb.attrs.get("TAG_LOCK"), "1")
 
+    def test_the_battery_check_a_typed_wire_cut_by_a_copy_is_no_copy(self):
+        # (the long battery, 0.30.8, seed 202611302, step 1272: a copied symbol landed on a
+        # wire whose number was typed and cut it, wires.break_under; its pieces, new objects
+        # of the step, are the original's wire and keep its number: BC.copies_blank took them
+        # for copies. A copied wire that keeps a typed number is still caught.)
+        from tests import battery_checks as BC
+        self.lock_all()
+        pins = [q for _n, q in self.now(self.cb).pin_points()]
+        lo, hi = min(pins), max(pins)
+        ux, uy = (hi[0] - lo[0]) / abs(hi[0] - lo[0] + hi[1] - lo[1]), \
+            (hi[1] - lo[1]) / abs(hi[0] - lo[0] + hi[1] - lo[1])
+        with self.p.edit("w") as ed:
+            # (along the line of its pins, an inch past each, 3" below)
+            w2 = ed.add(self.s, M.Wire([(lo[0] - ux, lo[1] - 3.0 - uy),
+                                        (hi[0] + ux, hi[1] - 3.0 + uy)]))
+        with self.p.edit("n") as ed:
+            wirenums.set_number(ed, self.p, self.s, self.s.entities[w2.id], "9050")
+        before = set(self.s.entities)
+        self.v.set_selection({self.cb.id})
+        self.v.run(C.CopyCmd)
+        type_in(self.v, "0,0", "0,-3")
+        while self.v.cmd is not None:
+            self.v.cmd.enter()
+        self.assertNotIn(w2.id, self.s.entities)
+        pieces = [e for i, e in self.s.entities.items() if i not in before and
+                  isinstance(e, M.Wire)]
+        self.assertEqual([(e.num, e.num_lock) for e in pieces], [("9050", True)] * 2)
+        BC.copies_blank(self.p, self.p.undo_stack[-1])
+        with self.p.edit("Copy") as ed:
+            ed.add(self.s, M.Wire([(20.0, 1.0), (21.0, 1.0)], num="9003", num_lock=True))
+        with self.assertRaises(AssertionError):
+            BC.copies_blank(self.p, self.p.undo_stack[-1])
+
     def test_retag_copies(self):
         self.lock_all()
         made = tags.retag_copies(self.p, self.s, [self.now(self.cb).copy(),
@@ -360,6 +393,61 @@ class DestinationsFollowTest(unittest.TestCase):
         self.assertEqual(self.s3.entities[d4.id].attrs["TAG"], num)
         self.assertEqual((self.s3.entities[w4.id].num, self.s3.entities[w4.id].num_lock),
                          (num, False))
+
+    def test_linked_destinations_follow_their_source_away_from_a_second_one(self):
+        # (the long battery, 0.30.8, seed 202611304: two sources typed alike, each on a wire
+        # of its own; the one its destinations are linked to renumbered: it takes its wire's
+        # new number, and so do its destinations and their wires, not the other source's)
+        for s, d in ((self.s2, self.d2), (self.s3, self.d3)):
+            with self.p.edit("link") as ed:
+                ed.change(s, s.entities[d.id].copy(attrs=dict(
+                    s.entities[d.id].attrs, FROM="%d:%d" % (self.s1.id, self.src.id))))
+        first = self.all_follow()
+        src = self.s1.entities[self.src.id]
+        with self.p.edit("w") as ed:
+            w = ed.add(self.s1, M.Wire([(2.0, 8.0), (6.0, 8.0)]))
+            ed.change(self.s1, self.s1.entities[self.w1.id].copy(num_lock=True))
+        with self.p.edit("n") as ed:
+            wirenums.set_number(ed, self.p, self.s1, self.s1.entities[w.id], first)
+        with self.p.edit("a") as ed:
+            ed.add(self.s1, M.Insert(src.block, (6.0, 8.0), defn=src.defn,
+                                     attrs={"TAG": first}))
+        self.assertEqual(self.all_follow(), first)
+        with self.p.edit("n") as ed:
+            wirenums.set_number(ed, self.p, self.s1, self.s1.entities[self.w1.id], "5000")
+        self.assertEqual(self.all_follow(), "5000")
+        self.assertEqual(self.s1.entities[w.id].num, first)
+
+    def test_a_typed_number_on_a_destinations_wire_on_the_sources_sheet_gives_way(self):
+        # (as on another sheet: the source's wire's number holds, though numbering meets the
+        # destination's wire first, drawn first; 7777 took the source's wire over)
+        s = self.s1
+        with self.p.edit("w") as ed:
+            for e in (self.src, self.d2, self.d3):
+                sh = next(x for x in self.p.sheets if e.id in x.entities and
+                          x.entities[e.id].block == e.block)
+                ed.remove(sh, e.id)
+            for x in list(s.wires()):
+                ed.remove(s, x.id)
+        for typed in ("", "1050"):
+            with self.p.edit("w") as ed:
+                wd = ed.add(s, M.Wire([(2.0, 1.0), (6.0, 1.0)]))
+                ws = ed.add(s, M.Wire([(2.0, 5.0), (6.0, 5.0)]))
+            with self.p.edit("n") as ed:
+                wirenums.set_number(ed, self.p, s, s.entities[wd.id], "7777")
+            if typed:
+                with self.p.edit("n") as ed:
+                    wirenums.set_number(ed, self.p, s, s.entities[ws.id], typed)
+            src = self.place(s, SRC, (6.0, 5.0))
+            num = s.entities[ws.id].num
+            self.assertNotEqual(num, "7777")
+            d = self.place(s, DST, (2.0, 1.0), num)
+            for e in (src, d):
+                self.assertEqual(s.entities[e.id].attrs["TAG"], num, typed)
+            self.assertEqual((s.entities[ws.id].num, s.entities[wd.id].num), (num, num), typed)
+            with self.p.edit("w") as ed:
+                for e in (src, d, wd, ws):
+                    ed.remove(s, e.id)
 
 
 if __name__ == "__main__":

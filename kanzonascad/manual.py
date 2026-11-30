@@ -539,8 +539,9 @@ circuit builder does:</p>
 <li>Select it (symbols, wires, text, lines, a ladder: anything on the sheet), then <b>Save
 circuit...</b> (Library menu; also on the menu of the Schematic tab's Insert symbol button;
 typed SAVECIRCUIT or CIRCSAVE). Click its base point, the point it is placed by (Enter: the
-lower left corner of what is selected), and give it a name, a category (Motor control,
-Lighting...) and a description. It is a file of its own in the library's <b>circuits</b>
+lower left corner of what is selected, moved onto the 1/8" grid its pins and wire ends are on,
+so that placed by a grid point its pins land on the grid too), and give it a name, a
+category (Motor control, Lighting...) and a description. It is a file of its own in the library's <b>circuits</b>
 folder, in the first library or, with Save new blocks and parts to the second library ticked,
 the second, with its own copies of the blocks it uses and its layers; a circuit of that name
 already there is replaced once you say so.</li>
