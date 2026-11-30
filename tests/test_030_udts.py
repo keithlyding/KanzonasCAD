@@ -809,6 +809,33 @@ class UdtTest(unittest.TestCase):
                  "Motor 3-phase"][0]
         self.assertEqual(motor.attrs["FLA"], "7.6")
 
+    def test_rating_typed_blank_on_the_drawing_then_copied(self):
+        # (the battery, 0.31.1, seed 563: a motor's FLA typed blank in its attributes window,
+        # then the placed UDT copied; the copy keeps the blank, as the manual says, and UDT
+        # properties on the copy keeps it, an override now; the battery's check took the blank
+        # for a wrong FLA)
+        gid = self.place(self.udt(DOL), (2.0, 10.0), values={"HP": "10", "VOLTS": "460"})
+        role = [r for r, e in self.by_role(gid).items() if getattr(e, "block", "") ==
+                "Motor 3-phase"][0]
+        motor = self.by_role(gid)[role]
+        self.assertEqual(motor.attrs["FLA"], "14")
+        with self.p.edit("typed") as ed:
+            ed.change(self.s, motor.copy(attrs=dict(motor.attrs, FLA="")))
+        was = BC.udt_snapshot(self.p, self.s, gid)
+        new = self.copy_cmd(gid)
+        BC.udt_copied(self.p, self.s, was, self.s, new, True)
+        self.assertEqual(self.by_role(new)[role].attrs["FLA"], "")
+        inst = self.s.udts[new]
+        BC.udt_motor_circuit(self.p, self.s, U.type_of(self.s, inst), inst)
+        self.props(new)
+        self.assertEqual(self.by_role(new)[role].attrs["FLA"], "")
+        self.assertEqual(self.s.udts[new]["overrides"][role], {"FLA": ""})
+        # (what was worked out for it is still checked against the table)
+        inst = self.s.udts[gid]
+        inst["written"][role]["FLA"] = "15"
+        with self.assertRaises(AssertionError):
+            BC.udt_motor_circuit(self.p, self.s, U.type_of(self.s, inst), inst)
+
     # ---- the owner's rule: ratings per placed UDT, all of them only when asked ---------------
     def test_values_change_only_this_one_unless_applied_to_all(self):
         a = self.place(self.udt(DOL), (2.0, 10.0), values={"HP": "10"})
