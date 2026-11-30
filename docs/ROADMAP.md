@@ -409,20 +409,27 @@ nobody understands).
     tests, print, PDF and DXF need nothing more. A project setting (Panel settings), on for new
     projects, off for those of before (opened as drawn). Speed: "speed budget (terminal strip
     groups)", 2,000 terminals placed, drawn, one moved out, all moved, undone.
-  - **M12 connector 5-pin, A-coded** (the owner, Nov 30 2026: a schematic symbol and face-view
-    footprints, male and female, linked; first asked as 4-pin, then 5-pin, as the owner's own
-    drawing): connectors.py. Decided here: one symbol (M12 connector 5-pin, JIC/Wiring, offered
-    in both standards as the drive terminals are; pins 1-5 a column 1/4" apart, wires on the
-    left), tag prefix X (the owner tags them X01; IEC 81346-2's class too), a footprint a
-    gender (M12 5-pin male / female, Generic/Connectors) and a generic part a gender (no maker
-    or catalog number) tying the symbol to it. Faces viewed from the mating side, key up: male
-    1 upper right, 2 upper left, 3 lower left, 4 lower right (counterclockwise), female the
-    mirror image (clockwise, the owner's drawing), 5 in the middle, as Phoenix Contact 1422985,
-    binder 763 and Murrelektronik 7000-12041 data sheets draw them (IEC 61076-2-101 itself
-    not read). Contacts on a 5 mm circle, nut 14.8 mm; the carrier (9 mm) and key width drawn
-    by eye. Colors in the description: 1 BN, 2 WH, 3 BU, 4 BK, 5 GY (IEC 60947-5-2; Amphenol
-    LTW's cordsets), with a note that some 5-wire cordsets (Phoenix, Murrelektronik) have
-    GN/YE on 5. Not done: a 4-pin (the owner: 5-pin), M8, other codings (B, D, X...).
+  - **M12 connectors, A-coded 5-pin and D-coded 4-pin** (the owner, Nov 30 2026: a schematic
+    symbol and face-view footprints, male and female, linked; first asked as an A-coded 4-pin,
+    then 5-pin, as the owner's own drawing; then a D-coded 4-pin for Ethernet): connectors.py.
+    Decided here: a symbol a coding (M12 connector 5-pin A-coded, M12 connector 4-pin D-coded;
+    JIC/Wiring, offered in both standards as the drive terminals are; contacts a column 1/4"
+    apart, wires on the left; the D-coded one shows each contact's signal), tag prefix X (the
+    owner tags them X01; IEC 81346-2's class too), a footprint a coding and gender (M12
+    A-coded 5-pin male / female, M12 D-coded 4-pin male / female; Generic/Connectors) and a
+    generic part each (no maker or catalog number) tying the symbol to it; the coding in every
+    name. Faces viewed from the mating side, key up, both codings: male 1 upper right, 2 upper
+    left, 3 lower left, 4 lower right (counterclockwise), female the mirror image (clockwise,
+    the owner's drawing); A-coded 5 in the middle, a round notch between 1 and 2; D-coded no
+    middle contact, a wide key between 1 and 2 and a small one 106.5 degrees round, between 2
+    and 3. Sources: Phoenix Contact 1422985, binder 763 and 876, Murrelektronik 7000-12041,
+    7000-44511 and 7000-44851, Conec 43-03920 data sheets (IEC 61076-2-101 itself not read).
+    Contacts on a 5 mm circle; nuts 14.8 mm (A) and 15.5 mm (D); the carrier (9 mm) and the
+    keys' sizes drawn by eye. In the descriptions: A 1 BN, 2 WH, 3 BU, 4 BK, 5 GY (IEC
+    60947-5-2; Amphenol LTW's cordsets), noting GN/YE on 5 on some (Phoenix, Murrelektronik);
+    D 1 TD+, 2 RD+, 3 TD-, 4 RD- (a device's port; Murrelektronik's M12-to-RJ45 cable takes
+    1, 2, 3, 4 to RJ45 1, 3, 2, 6) and PROFINET's 1 YE, 2 WH, 3 OG, 4 BU, other cordsets
+    possibly otherwise. Not done: an A-coded 4-pin, M8, other codings (B, X, power codings).
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).

@@ -860,8 +860,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             "Circuit breaker 3-pole (IEC)", "Motor protection circuit breaker 3-pole",
             "Overload relay, electronic 3-pole", "Selector switch 3-position",
             "Selector switch 3-position contact, closed right", "1769-IF4 module",
-            # (0.31.1: the M12 connector, its footprints among the built-in ones below)
-            "M12 connector 5-pin"]
+            # (0.31.1: the M12 connectors, their footprints among the built-in ones below)
+            "M12 connector 5-pin A-coded", "M12 connector 4-pin D-coded"]
     syms = [n for n in syms if lib.get("symbol", n) is not None]
     start = norm(p.to_dict())
     counts = {}
@@ -7097,17 +7097,20 @@ def mixed_project(win):
         strips.apply(ed, p, [lay])
     assert p.settings["strips"][tb.key] == {"order": ["1", "3", "2", "4"], "spares": ["4"],
                                             "jumpers": [["1", "3"]]}, p.settings["strips"]
-    # (0.31.1) an M12 connector, a wire on its pin 1; its female footprint placed for it below
-    v.run(C.InsertCmd, lib.get("symbol", "M12 connector 5-pin"), {"TAG": "X1"})
-    type_in(v, "36,8")
-    while v.cmd is not None:
-        v.cmd.enter()
-    xm = [e for e in p.sheets[0].inserts() if e.block == "M12 connector 5-pin"][0]
-    q1 = dict(xm.pin_points())["1"]
-    v.run(C.WireCmd)
-    type_in(v, "%g,%g" % q1, "%g,%g" % (q1[0] - 1, q1[1]))
-    if v.cmd is not None:
-        v.cmd.enter()
+    # (0.31.1) M12 connectors, a wire on each one's pin 1; footprints placed for them below
+    m12 = {}
+    for name, tag, at in (("M12 connector 5-pin A-coded", "X1", "36,8"),
+                          ("M12 connector 4-pin D-coded", "X2", "38,8")):
+        v.run(C.InsertCmd, lib.get("symbol", name), {"TAG": tag})
+        type_in(v, at)
+        while v.cmd is not None:
+            v.cmd.enter()
+        m12[tag] = [e for e in p.sheets[0].inserts() if e.block == name][0]
+        q1 = dict(m12[tag].pin_points())["1"]
+        v.run(C.WireCmd)
+        type_in(v, "%g,%g" % q1, "%g,%g" % (q1[0] - 1, q1[1]))
+        if v.cmd is not None:
+            v.cmd.enter()
     # (0.28) panel wiring: the breaker's footprint (with terminal positions) and a terminal
     # block for TB1-1 placed through Insert on the panel sheet, its Terminal wire labels on
     from kanzonascad import panelwiring
@@ -7115,7 +7118,8 @@ def mixed_project(win):
     v.show_sheet(panel.id)
     for name, at, who in (("Breaker 3-pole (DIN)", "12,20", "CB1"),
                           ("Terminal block 2.5 mm2 (#12 AWG)", "16,20", "TB1-1"),
-                          ("M12 5-pin female", "20,20", "X1")):
+                          ("M12 A-coded 5-pin female", "20,20", "X1"),
+                          ("M12 D-coded 4-pin male", "22,20", "X2")):
         v.run(C.InsertCmd, lib.get("footprint", name), {})
         type_in(v, at)
         if v.cmd is not None and v.cmd.pending is not None:
@@ -7124,8 +7128,10 @@ def mixed_project(win):
             v.cmd.enter()
     tf = [e for e in panel.inserts() if e.attrs.get("TERM") == "1"]
     assert len(tf) == 1 and tf[0].label_value("tag") == "TB1-1", [e.attrs for e in tf]
-    xf = [e for e in panel.inserts() if e.block == "M12 5-pin female"]
-    assert len(xf) == 1 and xf[0].attrs.get("PARENT") == xm.attrs["DEV"], [e.attrs for e in xf]
+    for name, tag in (("M12 A-coded 5-pin female", "X1"), ("M12 D-coded 4-pin male", "X2")):
+        xf = [e for e in panel.inserts() if e.block == name]
+        assert len(xf) == 1 and xf[0].attrs.get("PARENT") == m12[tag].attrs["DEV"], [
+            e.attrs for e in xf]
     win._update_ui()
     win.acts["terminal_labels"].trigger()
     assert panel.terminal_labels
