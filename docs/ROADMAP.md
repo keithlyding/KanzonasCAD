@@ -368,6 +368,17 @@ nobody understands).
   - Not done: labels that move out of each other's way where terminals are closer than the
     text, a drawn point-to-point diagram (the owner's no), footprints placed for every
     terminal of a strip at once.
+- 0.31.1 (owner, Nov 30 2026):
+  - **Footprint label angles in the block** ("like a breaker. Breakers are mounted close to
+    each other, so I want all of them to be vertical"): Block properties, Label lines, an
+    Angle and Keep readable per line beside its size, kept with the block (BlockDef.label_rot,
+    label_as_set). Decided here: the angle is turned from the footprint's own direction, as a
+    copy's own Angle is (attr_rot "@KEY"), so a breaker placed at 90 keeps its tag along the
+    part; 0 is "automatic" (read across, or upward on a part turned sideways, as before). A
+    copy with a line turned on its own keeps it; typing the block's angle there follows the
+    block again. Keep readable goes with the angle used (the copy's for its own, the block's
+    for the block's); changing it on a copy that follows the block makes that line the copy's
+    own at the block's angle. No speed line: one dict lookup per label line.
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).

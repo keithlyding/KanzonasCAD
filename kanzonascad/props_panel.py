@@ -427,10 +427,8 @@ def footprint_lines(win, project, sheet, ents):
                                                     {"label_sizes": sizes}))
 
         def readable_put(ed, s, cur, value, key=key):
-            as_set = set(cur.label_as_set)
-            (as_set.discard if value else as_set.add)(key)
             apply_changes(ed, win.attribute_changes(project, s, cur, dict(cur.attrs),
-                                                    {"label_as_set": frozenset(as_set)}))
+                                                    {"label_readable": {key: bool(value)}}))
         blocks = {e.defn.label_sizes.get(key) for e in ents}
         if len(blocks) == 1 and next(iter(blocks)):
             blank = "%g block" % next(iter(blocks))
@@ -451,7 +449,7 @@ def footprint_lines(win, project, sheet, ents):
                   decimals=2, suffix=" deg", row=title,
                   tip="The angle it is drawn at; once turned, it turns with the footprint"),
             Field("label_readable_" + key, title, "check",
-                  lambda e, key=key: key not in e.label_as_set, readable_put, row=title,
+                  lambda e, key=key: e.label_readable(key), readable_put, row=title,
                   tip="Keep readable. Ticked: turned upside down or to read from the left, drawn facing "
                       "you (180 as 0, 270 as 90); unticked: exactly at its angle"),
         ]

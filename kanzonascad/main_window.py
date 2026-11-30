@@ -4046,7 +4046,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
     def attribute_changes(self, project, sheet, ins, attrs, shown, others=()):
         """[(sheet, changed copy)]: what a placed block's attributes window answers change
         (attrs, its new attributes; shown, what attributes_dialog puts in it: hidden, angles,
-        a footprint's label, label sizes, line angles, Keep readable, its device's ratings),
+        a footprint's label, label sizes, line angles, Keep readable ({key: ticked}), its
+        device's ratings),
         nothing when nothing changes. The Properties panel's edits go through it too, so the
         two always change the same things the same way."""
         from . import tags
@@ -4074,8 +4075,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             new = new.with_attr_angle(n, ang)
         for n, ang in shown.get("label_angles", {}).items():
             new = new.with_attr_angle(n, ang)       # (a footprint's label line, "@KEY")
-        if "label_as_set" in shown:
-            new = new.copy(label_as_set=sorted(shown["label_as_set"]))
+        for k, keep in shown.get("label_readable", {}).items():
+            if keep != new.label_readable(k):
+                new = new.with_label_readable(k, keep)
         more = []
         if "label_sizes" in shown:
             new = new.copy(label_sizes=shown["label_sizes"])

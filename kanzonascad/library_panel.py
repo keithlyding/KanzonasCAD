@@ -614,8 +614,8 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     # footprint rating font sizes ... in the footprint block itself")
     sizes = None
     if defn is not None:
-        sizes = label_sizes_table(defn.label_sizes)
-        form.addRow("Label text sizes", sizes)
+        sizes = label_sizes_table(defn.label_sizes, defn.label_rot, defn.label_as_set)
+        form.addRow("Label lines", sizes)
     form.addRow(sym_note)
     if defn is None:
         form.addRow("", replace)
@@ -692,6 +692,7 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
         out["replace"] = replace.isChecked()
     if sizes is not None:
         out["label_sizes"] = table_label_sizes(sizes)
+        out["label_rot"], out["label_as_set"] = table_label_turns(sizes)
     return out
 
 
@@ -718,13 +719,16 @@ def _size_box(name, value, blank):
     return b
 
 
-def label_sizes_table(sizes):
-    """Block properties' Label text sizes: a line for each label line a footprint can show,
-    with its size (paper inches; blank: the project's Footprint label height)."""
-    keys = label_size_lines(sizes)
-    t = QTableWidget(len(keys), 2)
+def label_sizes_table(sizes, rot=None, as_set=()):
+    """Block properties' Label lines: a line for each label line a footprint can show, with
+    its size (paper inches; blank: the project's Footprint label height), its angle (degrees
+    from the footprint's own direction; blank: read across, or upward on a part turned
+    sideways) and Keep readable."""
+    rot = rot or {}
+    keys = label_size_lines(list(sizes) + list(rot) + list(as_set))
+    t = QTableWidget(len(keys), 4)
     t.setObjectName("label_sizes")
-    t.setHorizontalHeaderLabels(["Label line", "Text size"])
+    t.setHorizontalHeaderLabels(["Label line", "Text size", "Angle", "Keep readable"])
     t.verticalHeader().hide()
     t.setEditTriggers(QAbstractItemView.NoEditTriggers)
     t.setSelectionMode(QAbstractItemView.NoSelection)
@@ -734,20 +738,37 @@ def label_sizes_table(sizes):
         t.setItem(r, 0, it)
         t.setCellWidget(r, 1, _size_box("label_size_" + k, sizes.get(k),
                                         "the project's"))
+        a = QDoubleSpinBox()
+        a.setObjectName("label_angle_" + k)
+        a.setRange(0.0, 359.99)
+        a.setDecimals(2)
+        a.setWrapping(True)
+        a.setSingleStep(90.0)
+        a.setSuffix(" deg")
+        a.setSpecialValueText("automatic")
+        a.setValue(rot.get(k, 0.0))
+        t.setCellWidget(r, 2, a)
+        c = QCheckBox()
+        c.setObjectName("label_readable_" + k)
+        c.setChecked(k not in as_set)
+        t.setCellWidget(r, 3, c)
     t.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-    t.horizontalHeader().setSectionResizeMode(1, QHeaderView.Fixed)
-    t.setColumnWidth(1, t.cellWidget(0, 1).sizeHint().width() + 40)
+    for c in (1, 2, 3):
+        t.horizontalHeader().setSectionResizeMode(c, QHeaderView.ResizeToContents)
     # (four lines shown, the rest scrolled to: the window fits a small screen)
     t.setFixedHeight(t.horizontalHeader().sizeHint().height() + 2 * t.frameWidth() +
                      min(len(keys), 4) * t.verticalHeader().defaultSectionSize())
-    t.setToolTip("The size of each line of this footprint's label on paper. Blank: the "
-                 "project's Footprint label height (Panel settings). A copy can have its own "
-                 "(its attributes window).")
+    t.setToolTip("Each line of this footprint's label. Text size: on paper; blank, the "
+                 "project's Footprint label height (Panel settings). Angle: turned from the "
+                 "footprint's own direction, so a copy turned 90 degrees keeps its lines as "
+                 "they are on the part; automatic, read across (or upward on a part turned "
+                 "sideways). Keep readable: a line that would read upside down or from the "
+                 "left is drawn facing you. A copy can have its own (its attributes window).")
     return t
 
 
 def table_label_sizes(t):
-    """{key: paper inches} from a Label text sizes table (the lines left blank: none)."""
+    """{key: paper inches} from a Label lines table (the lines left blank: none)."""
     out = {}
     for r in range(t.rowCount()):
         k = t.item(r, 0).data(Qt.UserRole)
@@ -755,6 +776,19 @@ def table_label_sizes(t):
         if v > 0:
             out[k] = v
     return out
+
+
+def table_label_turns(t):
+    """({key: degrees}, [keys not kept readable]) from a Label lines table: the lines' angles
+    (automatic: none) and those with Keep readable unticked."""
+    rot, as_set = {}, []
+    for r in range(t.rowCount()):
+        k = t.item(r, 0).data(Qt.UserRole)
+        if t.cellWidget(r, 2).value() > 0:
+            rot[k] = t.cellWidget(r, 2).value()
+        if not t.cellWidget(r, 3).isChecked():
+            as_set.append(k)
+    return rot, as_set
 
 
 def block_with_details(defn, details):
@@ -769,14 +803,19 @@ def block_with_details(defn, details):
             d[k] = details.get(k, d.get(k, ""))
         d["show_pins"] = bool(details.get("show_pins", d.get("show_pins", False)))
         d["phases"] = details.get("phases", d.get("phases", ""))
-        d.pop("label_sizes", None)          # (a footprint's)
+        for k in ("label_sizes", "label_rot", "label_as_set"):
+            d.pop(k, None)                  # (a footprint's)
         if d.get("tag_pos") is None and defn.kind != "symbol" and defn.entities:
             # (a footprint becoming a symbol: its tag above its drawing, as Make block puts it)
             boxes = [e.bbox() for e in defn.entities]
             x0, x1 = min(b[0] for b in boxes), max(b[2] for b in boxes)
             d["tag_pos"] = [(x0 + x1) / 2, max(b[3] for b in boxes) + 0.1]
-    elif "label_sizes" in details:
-        d["label_sizes"] = dict(details["label_sizes"])
+    else:
+        if "label_sizes" in details:
+            d["label_sizes"] = dict(details["label_sizes"])
+        if "label_rot" in details:
+            d["label_rot"] = dict(details["label_rot"])
+            d["label_as_set"] = list(details.get("label_as_set", ()))
     pin_map = {}
     names = details.get("pin_names") or []
     if d["kind"] == "symbol" and len(names) == len(defn.pins):
@@ -1036,7 +1075,7 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
                 blank = "the project's"
             sb = _size_box("label_size_" + key, ins.label_sizes.get(key), blank)
             sb.setToolTip("This line's text size on paper on this copy; blank: its block's "
-                          "(Block properties, Label text sizes), else Panel settings' "
+                          "(Block properties, Label lines), else Panel settings' "
                           "Footprint label height")
             bl.addWidget(sb, i + 1, 1)
             size_boxes[key] = sb
@@ -1057,7 +1096,7 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
             line_angles[key] = a
             r = QCheckBox("Keep readable")
             r.setObjectName("label_readable_" + key)
-            r.setChecked(key not in ins.label_as_set)
+            r.setChecked(ins.label_readable(key))
             r.setToolTip("Ticked: a line turned upside down or to read from the left is drawn "
                          "facing you (180 as 0, 270 as 90), on the same spot. Unticked: "
                          "exactly at its angle")
@@ -1127,8 +1166,7 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
         shown["label_angles"] = {
             "@" + k: a.value() for k, a in line_angles.items()
             if abs(a.value() - round(ins.attr_angle("@" + k), 2) % 360.0) > 1e-9}
-        shown["label_as_set"] = frozenset(k for k in ins.label_as_set if k not in readable) | \
-            frozenset(k for k, r in readable.items() if not r.isChecked())
+        shown["label_readable"] = {k: r.isChecked() for k, r in readable.items()}
         if device is not None:
             # (the ratings typed here are the device's: edit_attributes puts them there)
             shown["device"] = {k: out.get(k, "") for k in tags.LINKED_ATTRS if k in edits}

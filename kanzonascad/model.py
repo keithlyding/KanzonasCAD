@@ -2288,7 +2288,7 @@ class BlockDef:
                  category="", description="", role="device", contact="", prefix="",
                  builtin=False, wiring="", attr_texts=(), manufacturer="", family="",
                  series="", catalog="", rail_pos=None, own_colors=False, show_pins=False,
-                 phases="", label_sizes=None):
+                 phases="", label_sizes=None, label_rot=None, label_as_set=()):
         self.name = str(name)
         self.kind = kind if kind in BLOCK_KINDS else "symbol"
         self.entities = list(entities)
@@ -2351,6 +2351,15 @@ class BlockDef:
         # key, as label_size_key makes it: paper inches}; a line not listed takes the
         # project's Footprint label height
         self.label_sizes = clean_label_sizes(label_sizes)
+        # its label lines' angles (Block properties, Label lines: the owner, 0.31.1, "like a
+        # breaker. Breakers are mounted close to each other, so I want all of them to be
+        # vertical"): {key (label_size_key): degrees turned from the footprint's own
+        # direction, as a copy's attr_rot "@KEY"}, so a copy turned 90 degrees keeps its lines
+        # as they were on the part; a copy turned on its own keeps its own. A line not listed
+        # (or at 0) is read across, or upward on a part turned sideways (_label_auto_angle)
+        self.label_rot = clean_label_rot(label_rot)
+        # those drawn exactly at that angle, upside down included (Keep readable unticked)
+        self.label_as_set = frozenset(label_size_key(k) for k in (label_as_set or ()))
         # what a copy of it with no tag yet shows before its "?": "" its prefix (CR?), or the
         # letter its project's tags are made of (K? in a project of IEC 60617 symbols). Not
         # kept in the file: set by the project it is in (Project.sync_tag_letters)
@@ -2373,7 +2382,9 @@ class BlockDef:
                     {"own_colors": True} if self.own_colors else {}) | (
                     {"show_pins": True} if self.show_pins else {}) | (
                     {"phases": self.phases} if self.phases else {}) | (
-                    {"label_sizes": dict(self.label_sizes)} if self.label_sizes else {})
+                    {"label_sizes": dict(self.label_sizes)} if self.label_sizes else {}) | (
+                    {"label_rot": dict(self.label_rot)} if self.label_rot else {}) | (
+                    {"label_as_set": sorted(self.label_as_set)} if self.label_as_set else {})
 
     @classmethod
     def from_dict(cls, d, builtin=False):
@@ -2385,7 +2396,8 @@ class BlockDef:
                    d.get("attr_texts", ()), d.get("manufacturer", ""), d.get("family", ""),
                    d.get("series", ""), d.get("catalog", ""), d.get("rail_pos"),
                    d.get("own_colors", False), d.get("show_pins", False),
-                   d.get("phases", ""), d.get("label_sizes"))
+                   d.get("phases", ""), d.get("label_sizes"), d.get("label_rot"),
+                   d.get("label_as_set", ()))
 
     @property
     def shown_name(self):
@@ -2618,6 +2630,19 @@ def clean_label_sizes(sizes):
         except (TypeError, ValueError):
             continue
         if v > 0 and math.isfinite(v):
+            out[label_size_key(k)] = v
+    return out
+
+
+def clean_label_rot(rot):
+    """{key: degrees} as kept: keys upper case, angles 0 to 360, none at 0 (0: not turned)."""
+    out = {}
+    for k, v in (rot or {}).items():
+        try:
+            v = float(v) % 360.0
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(v) and 1e-9 < v < 360.0 - 1e-9:
             out[label_size_key(k)] = v
     return out
 
@@ -2859,9 +2884,20 @@ class Insert(Entity):
         return Text(self.to_world(spot), text, h, 0.0, align, valign)
 
     def _turned(self, name):
-        """The angle on the drawing of an attribute turned on this copy (attr_rot)."""
-        r = self.attr_rot[name]
+        """The angle on the drawing of an attribute turned on this copy (attr_rot), or of a
+        footprint's label line ("@KEY") turned in its block (BlockDef.label_rot)."""
+        r = self.attr_rot.get(name)
+        if r is None:
+            r = self._block_rot(name)
         return (self.angle + (-r if self.mirror else r)) % 360.0
+
+    def _block_rot(self, name):
+        """A footprint's label line's ("@KEY") angle in its block (Block properties), None:
+        not turned there."""
+        d = self.defn
+        if d is None or d.kind != "footprint" or not name.startswith("@") or not d.label_rot:
+            return None
+        return d.label_rot.get(name[1:])
 
     def attr_spots(self):
         """[(attribute name, its text's world point, world angle, its spot)]: each attribute of
@@ -2911,10 +2947,10 @@ class Insert(Entity):
         """The angle on the drawing an attribute's text is drawn at (the attributes window's
         Angle; an attribute not shown: where it would be). A footprint's label line ("@KEY"):
         the angle set, before Keep readable turns it to face the reader (label_angle)."""
-        if name in self.attr_rot:
+        if name in self.attr_rot or self._block_rot(name) is not None:
             return self._turned(name)
         if name.startswith("@") and self.defn is not None and self.defn.kind == "footprint":
-            return self._label_auto_angle()         # (a label line not turned on its own)
+            return self._label_auto_angle()         # (a label line not turned at all)
         if name == "TAG":
             t = self.tag_text()
             return t.angle if t is not None else 0.0
@@ -2927,7 +2963,8 @@ class Insert(Entity):
 
     def with_attr_angle(self, name, angle):
         """A copy with that attribute's text drawn at angle (degrees on the drawing); from then
-        on it turns with the block. Its block's own angle: back to as the block draws it."""
+        on it turns with the block. Its block's own angle: back to as the block draws it (a
+        footprint's label line: following its block's angle again, Block properties)."""
         rot = dict(self.attr_rot)
         rot.pop(name, None)
         plain = self.copy(attr_rot=rot).attr_angle(name)
@@ -3042,18 +3079,43 @@ class Insert(Entity):
 
     def label_angle(self, key):
         """The angle a footprint's label line is drawn at: turned on this copy (attr_rot
-        "@KEY", the attributes window's Angle: it turns with the footprint afterward), else as
-        the footprint is turned (_label_auto_angle); kept readable (from the bottom or the
+        "@KEY", the attributes window's Angle: it turns with the footprint afterward), else
+        turned in its block (BlockDef.label_rot: from the footprint's own direction, as a
+        copy's), else as the footprint is turned (_label_auto_angle); kept readable (from the bottom or the
         right: 180 drawn as 0, 270 as 90, about its own middle) unless Keep readable is
-        unticked for it (label_as_set). (Up to 0.24 a line's Angle wasn't kept: the owner,
+        unticked for it (label_readable). (Up to 0.24 a line's Angle wasn't kept: the owner,
         0.24.1, "I also reoriented the label 90 degrees and it reverted back".)"""
         name = "@" + label_size_key(key)
-        if name not in self.attr_rot:
+        if name not in self.attr_rot and self._block_rot(name) is None:
             return self._label_auto_angle()
         ang = self._turned(name)
-        if label_size_key(key) not in self.label_as_set and 90.0 + 1e-9 < ang <= 270.0 + 1e-9:
+        if self.label_readable(key) and 90.0 + 1e-9 < ang <= 270.0 + 1e-9:
             ang = (ang - 180.0) % 360.0
         return ang
+
+    def label_readable(self, key):
+        """Whether a footprint's label line is kept readable (Keep readable): as this copy
+        says when the line is turned on it, as its block says when it takes its block's angle
+        (Block properties), else as this copy says (a line not turned reads across anyway)."""
+        k = label_size_key(key)
+        if "@" + k not in self.attr_rot and self._block_rot("@" + k) is not None:
+            return k not in self.defn.label_as_set
+        return k not in self.label_as_set
+
+    def with_label_readable(self, key, readable):
+        """A copy with a label line's Keep readable as given. A line taking its block's angle
+        and set otherwise than its block's: turned on this copy at that angle, so it is this
+        copy's own from then on (its block's later angle no longer moves it)."""
+        k = label_size_key(key)
+        e = self
+        if bool(readable) != self.label_readable(k) and "@" + k not in self.attr_rot and \
+                self._block_rot("@" + k) is not None:
+            rot = dict(self.attr_rot)
+            rot["@" + k] = self._block_rot("@" + k)
+            e = self.copy(attr_rot=rot)
+        as_set = set(e.label_as_set)
+        (as_set.discard if readable else as_set.add)(k)
+        return e.copy(label_as_set=sorted(as_set)) if as_set != e.label_as_set else e
 
     def label_size(self, key):
         """A label line's text size in paper inches as set (this copy's, else its block's),

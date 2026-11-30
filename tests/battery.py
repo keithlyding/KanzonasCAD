@@ -3711,6 +3711,33 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         k, f.attrs.get(k), got[1].attrs.get(k))
             BC.CHECKED["linked footprint ratings"] += 1
 
+    def fp_line_readable(e, kk):
+        """Whether a footprint's label line is kept readable, from what is stored: the copy's
+        Keep readable for a line turned on it, its block's for one taking its block's angle."""
+        if "@" + kk not in e.attr_rot and e.defn.label_rot.get(kk):
+            return kk not in e.defn.label_as_set
+        return kk not in e.label_as_set
+
+    def fp_label_angles_check(g):
+        """Each label line drawn at the angle worked out here from what is stored: turned on
+        the copy, else in its block (both from the footprint's own direction, flipped with
+        it), else read across or upward as the footprint is turned; kept readable (90 < a <=
+        270 drawn 180 less) unless unticked."""
+        for k, t in g.label_texts():
+            kk = M.label_size_key(k)
+            r = g.attr_rot.get("@" + kk)
+            if r is None:
+                r = g.defn.label_rot.get(kk)
+            if r is None:
+                a = 90.0 if 45.0 <= g.angle % 180.0 < 135.0 else 0.0
+            else:
+                a = (g.angle + (-r if g.mirror else r)) % 360.0
+                if fp_line_readable(g, kk) and 90.0 + 1e-9 < a <= 270.0 + 1e-9:
+                    a -= 180.0
+            assert abs((t.angle - a + 180.0) % 360.0 - 180.0) < 1e-6, \
+                "label line %s drawn at %r, not %r" % (k, t.angle, a)
+            BC.CHECKED["footprint label line height and angle"] += 1
+
     def op_fp_label_sizes():
         # (0.24.1) a footprint's label lines' text sizes and turns, as a user sets them: sizes
         # in its block (Block properties, Label text sizes: saved to the library and the
@@ -3719,6 +3746,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # Each line's height and angle are worked out here from what was stored: the copy's
         # size, else the block's, else the project's (tag_h); a line turned on its own at its
         # angle with the footprint, kept readable (90 < a <= 270 drawn 180 less) unless unticked
+        # (0.31.1) and its block's angles and Keep readable (Block properties, Label lines):
+        # taken by every copy with no angle of its own, a copy's own turn kept
         from unittest import mock
         from PySide6.QtWidgets import QDoubleSpinBox, QCheckBox
         from kanzonascad import library_panel
@@ -3734,12 +3763,22 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 f.block, "footprint")) is not None:
             want = {k: rnd.choice([0.0, 0.05, 0.1, 0.15, 0.2]) for k in rnd.sample(
                 keys, rnd.randint(1, len(keys)))}
+            turns = {k: (rnd.choice([0.0, 90.0, 90.0, 180.0, 270.0, 45.0]), rnd.random() < 0.7)
+                     for k in rnd.sample(keys, rnd.randint(1, len(keys)))}
+            # (the copies of its block, each line's angle on its own before)
+            mates = {e.id: dict(e.attr_rot) for sh in p.sheets for e in sh.inserts()
+                     if e.block == f.block}
 
             def answer(dlg):
                 for k, x in want.items():
                     b = dlg.findChild(QDoubleSpinBox, "label_size_" + k)
                     assert b is not None and b.isEnabled(), "Block properties: no size for " + k
                     b.setValue(x)
+                for k, (a, keep) in turns.items():
+                    b = dlg.findChild(QDoubleSpinBox, "label_angle_" + k)
+                    assert b is not None and b.isEnabled(), "Block properties: no angle for " + k
+                    b.setValue(a)
+                    dlg.findChild(QCheckBox, "label_readable_" + k).setChecked(keep)
                 return QDialog.Accepted
             library_panel.QDialog.exec = answer
             try:
@@ -3755,6 +3794,26 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert got.get(k) == (x or None), "Block properties: %s's size %r, typed %r" % (
                     k, got.get(k), x)
             BC.CHECKED["footprint label sizes in its block"] += 1
+            blk = p.blocks[f.block]
+            for k, (a, keep) in turns.items():
+                assert blk.label_rot.get(k, 0.0) == a, "Block properties: %s's angle %r, " \
+                    "typed %r" % (k, blk.label_rot.get(k), a)
+                assert (k in blk.label_as_set) == (not keep), "Block properties: %s's Keep " \
+                    "readable not kept" % k
+            if turns:
+                BC.CHECKED["footprint label angles in its block"] += 1
+            for sh in p.sheets:
+                for e in sh.inserts():
+                    if e.id not in mates:
+                        continue
+                    assert e.attr_rot == mates[e.id], "Block properties changed a copy's own " \
+                        "angles: %r, was %r" % (e.attr_rot, mates[e.id])
+                    for k, (a, keep) in turns.items():
+                        if "@" + k in e.attr_rot:
+                            BC.CHECKED["a copy's own label angle kept over its block's"] += 1
+                        elif a and e.label_value(k.lower() if k.lower() in M.LABELS else k):
+                            BC.CHECKED["copies taking their block's label angle"] += 1
+                    fp_label_angles_check(e)
         else:
             f = s.entities[f.id]
             others = [e for e in fs if e.id != f.id][:rnd.randint(0, 2)]
@@ -3787,7 +3846,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     want.pop(k, None)
             assert g.label_sizes == want, "a copy's sizes %r, typed %r over %r" % (
                 g.label_sizes, sizes, had)
-            assert (turn in g.label_as_set) == (not keep), "Keep readable not kept"
+            assert fp_line_readable(g, turn) == keep, "Keep readable not kept"
             for o in others:
                 ow = dict(before[o.id])
                 for k in set(had) | set(want):
@@ -3810,16 +3869,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             size = g.label_sizes.get(kk) or blk.get(kk)
             h = size * g.label_k if size else (g.tag_h or 0.125)
             assert abs(t.height - h) < 1e-9, "label line %s %r tall, not %r" % (k, t.height, h)
-            r = g.attr_rot.get("@" + kk)
-            if r is None:
-                a = 90.0 if 45.0 <= g.angle % 180.0 < 135.0 else 0.0
-            else:
-                a = (g.angle + (-r if g.mirror else r)) % 360.0
-                if kk not in g.label_as_set and 90.0 + 1e-9 < a <= 270.0 + 1e-9:
-                    a -= 180.0
-            assert abs((t.angle - a + 180.0) % 360.0 - 180.0) < 1e-6, \
-                "label line %s drawn at %r, not %r" % (k, t.angle, a)
-            BC.CHECKED["footprint label line height and angle"] += 1
+        fp_label_angles_check(g)
         shown = [(k, t.text, t.pos, t.height, t.angle) for k, t in g.label_texts()]
         # (saved and opened, the same; undone and redone, the same)
         q = M.Project.from_dict(json.loads(json.dumps(p.to_dict())))
@@ -3903,7 +3953,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if key.startswith("label_angle_"):
             return round(e.attr_angle("@" + key[12:]), 2) % 360.0
         if key.startswith("label_readable_"):
-            return key[15:] not in e.label_as_set
+            return fp_line_readable(e, key[15:])
         if key.startswith("label_"):
             return key[6:] in M.label_keys(e.label)
         if key == "gauge":
@@ -4168,6 +4218,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         r = rnd.random()
         devs = [e for e in s.inserts() if tags.is_device(e)]
         fps_here = [e for e in s.inserts() if tags.is_footprint(e)]
+
         if r < 0.25:
             kind = rnd.choice(["panel", "schematic", s.kind])
             loc = rnd.choice(["", "MCP", "JB-1", "FIELD", s.location])
@@ -6827,19 +6878,24 @@ def mixed_project(win):
                                   units="1/16"))
         ed.sheet_meta(panel, show_title_block=False)
     # (0.24.1) a footprint whose label lines have sizes of their own, in its block and on the
-    # copy, one turned and drawn as set (Keep readable off), on the 1:4 panel sheet
+    # copy, one turned and drawn as set (Keep readable off), on the 1:4 panel sheet; (0.31.1)
+    # its block turning the tag 90 degrees and HP to 180 as set, the copy turned 90
     fpn = sorted(n for n, d in lib.blocks("footprint")[0].items() if d.builtin)[0]
     fpd = M.BlockDef.from_dict(dict(lib.get("footprint", fpn).to_dict(),
-                                    label_sizes={"TAG": 0.12}))
+                                    label_sizes={"TAG": 0.12}, label_rot={"TAG": 90.0,
+                                                                          "HP": 180.0},
+                                    label_as_set=["HP"]))
     with p.edit("a footprint with sized label lines") as ed:
         ed.block(fpd)
         fpi = ed.add(panel, M.Insert(fpn, (20, 20), defn=p.blocks[fpn],
                                      attrs={"TAG": "M9", "CAT": "100-C09", "HP": "5"},
                                      tag_h=0.08 * panel.k(), label="tag,cat,HP",
                                      label_sizes={"HP": 0.2}, label_as_set=["CAT"],
-                                     attr_rot={"@CAT": 180.0}))
+                                     attr_rot={"@CAT": 180.0}, angle=90.0))
     assert {k: t.height for k, t in fpi.label_texts()} == {
         "tag": 0.12 * panel.k(), "cat": 0.08 * panel.k(), "HP": 0.2 * panel.k()}
+    assert {k: t.angle for k, t in fpi.label_texts()} == {"tag": 0.0, "cat": 270.0,
+                                                          "HP": 270.0}
     with p.edit("a wire showing its color") as ed:
         w0 = next(iter(p.sheets[0].wires()), None)
         if w0 is not None:

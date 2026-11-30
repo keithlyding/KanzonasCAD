@@ -2276,7 +2276,7 @@ labels were the tag height). An empty tag or description shows "?"; an empty rat
 line. It prints and goes into PDF and DXF exports. Changing the tag, part number or
 description (double-click the footprint) changes the label.
 <b>A size for each line:</b> a footprint block can give each of its label lines a text size
-of its own (Block properties..., <b>Label text sizes</b>: a size beside Tag, Part number, each
+of its own (Block properties..., <b>Label lines</b>: a size beside Tag, Part number, each
 rating and the rest, in inches on paper; blank takes the project's Footprint label height),
 and a placed copy can have its own over its block's: double-click it, and in <b>Shown on
 it</b> set a line's <b>Text size</b> (blank: the block's, its size shown greyed, else the
@@ -2296,7 +2296,19 @@ then turns with the footprint (Rotate). A line is kept readable: turned to 180 i
 0, and 270 at 90, on the same spot, so it reads from the bottom or the right, as the
 footprint's own lines do. Untick its <b>Keep readable</b> to draw it exactly at its angle,
 upside down included. (Up to 0.24 a line's Angle wasn't kept: it went back to how the
-footprint was turned.)</li>
+footprint was turned.)
+<b>Turning a line in its block:</b> Block properties..., <b>Label lines</b>, also gives each
+line an <b>Angle</b> and <b>Keep readable</b> for every copy of the block, as for breakers
+mounted side by side that should all read upward: set Tag's Angle to 90. The angle is turned
+from the footprint's own direction, as a copy's line is: a breaker placed at 0 reads upward,
+one placed turned 90 reads across, still along the part. <b>automatic</b> (0) reads across, or
+upward on a part turned sideways. Every copy without an angle of its own takes it, copies
+placed before included (after <b>Update blocks from library</b>, or Yes when Block properties
+offers to update the drawing). A copy whose line was turned on its own keeps its own angle;
+typing the block's angle in its Angle, it follows its block again. Changing a copy's Keep
+readable for a line that takes its block's angle makes that line the copy's own, at the
+block's angle. Undo takes each change back, and DXF exports and printing draw the lines as
+shown.</li>
 <li><b>Which device a footprint is</b>: placing a footprint (Insert footprint, or a part's
 footprint) asks which schematic device it is, as a contact asks which coil: <b>Enter</b> takes
 the one offered (the next device with no footprint yet, in page order; one with the
