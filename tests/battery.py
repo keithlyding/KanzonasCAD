@@ -6599,6 +6599,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if p.undo_stack and p.undo_stack[-1] is not top:
                 BC.leftovers_not_taken(p, p.undo_stack[-1])
                 BC.copies_blank(p, p.undo_stack[-1])
+                BC.stretched_clear_of_pins(p, p.undo_stack[-1])
             BC.arrows_follow_sources(p)
             check_sheet(s)
             blocks_known(p, s)

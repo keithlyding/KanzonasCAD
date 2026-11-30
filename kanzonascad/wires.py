@@ -46,7 +46,11 @@ def follow_pins(ed):
                 for i in (0, -1):
                     if _same(cur.points[i], old):
                         moves.setdefault((sheet.id, e.id), (sheet, {}))[1].setdefault(i, new)
-    for (_sid, eid), (sheet, ends) in moves.items():
+    # (the ends that follow too: one still where the pin was isn't met on the way)
+    following = {}
+    for (sid, eid), (_sheet, ends) in moves.items():
+        following.setdefault(sid, set()).update(("end", eid, i) for i in ends)
+    for (sid, eid), (sheet, ends) in moves.items():
         cur = sheet.entities.get(eid)
         if cur is None:
             continue
@@ -56,14 +60,151 @@ def follow_pins(ed):
             if abs(d0[0] - d1[0]) <= TOL and abs(d0[1] - d1[1]) <= TOL:
                 ed.change(sheet, cur.moved(d0[0], d0[1]))
                 continue
-        for i, q in ends.items():
-            if len(cur.points) < 2:
-                break
-            cur = cur.end_moved(i, q)
+        cur = stretch_ends(sheet, ed.project.settings, cur, ends, following[sid])
         if len(cur.points) < 2:
             ed.remove(sheet, eid)               # (both ends on one point: no wire left)
         else:
             ed.change(sheet, cur)
+
+
+def _met(sheet, pts, wid, inner=True):
+    """What a path for wire wid meets: {("pin", symbol id, pin name)} for the symbol pins on
+    it, {("end", wire id, 0 or -1)} for the other wires' ends on it; inner: anywhere but its
+    own two ends (where it is meant to join)."""
+    ends = (pts[0], pts[-1]) if inner else ()
+    out = set()
+    for a, b in zip(pts, pts[1:]):
+        for e in sheet.query((min(a[0], b[0]) - TOL, min(a[1], b[1]) - TOL,
+                              max(a[0], b[0]) + TOL, max(a[1], b[1]) + TOL)):
+            if isinstance(e, Insert):
+                got = [(("pin", e.id, n), q) for n, q in e.pin_points()]
+            elif isinstance(e, Wire) and e.id != wid:
+                got = [(("end", e.id, i), e.points[i]) for i in (0, -1)]
+            else:
+                continue
+            for key, q in got:
+                if key not in out and not any(_same(q, x) for x in ends) and \
+                        G.dist_to_segment(q, a, b) <= TOL:
+                    out.add(key)
+    return out
+
+
+def _overlaps(sheet, pts, wid):
+    """How many runs of other wires lie along the path's own (drawn over one another, two
+    wires look like one)."""
+    n = 0
+    for a, b in zip(pts, pts[1:]):
+        L = G.dist(a, b)
+        if L <= TOL:
+            continue
+        ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+        for o in sheet.query((min(a[0], b[0]) - TOL, min(a[1], b[1]) - TOL,
+                              max(a[0], b[0]) + TOL, max(a[1], b[1]) + TOL)):
+            if not isinstance(o, Wire) or o.id == wid:
+                continue
+            for c, d in zip(o.points, o.points[1:]):
+                if G.dist_to_segment(c, a, b) > TOL and \
+                        G.dist_to_segment(d, a, b) > TOL and \
+                        G.dist_to_segment(a, c, d) > TOL:
+                    continue
+                # (along the same line: c and d both on it, and the two runs sharing a length)
+                if abs((c[0] - a[0]) * uy - (c[1] - a[1]) * ux) > TOL or \
+                        abs((d[0] - a[0]) * uy - (d[1] - a[1]) * ux) > TOL:
+                    continue
+                t0, t1 = sorted(((c[0] - a[0]) * ux + (c[1] - a[1]) * uy,
+                                 (d[0] - a[0]) * ux + (d[1] - a[1]) * uy))
+                if min(t1, L) - max(t0, 0.0) > TOL:
+                    n += 1
+    return n
+
+
+def stretch_ends(sheet, settings, w, ends, skip=()):
+    """Wire w with its ends moved (ends: {0 or -1: point}) as end_moved moves them, kept square,
+    each kept from running through a symbol's pin or another wire's end w wasn't already on
+    (_stretch_clear). settings: the project's (wire_around, wire_clear); skip: the other wires'
+    ends moving in the same step, as _met names them ("end", wire id, 0 or -1)."""
+    met = _met(sheet, w.points, w.id, inner=False) | set(skip)  # (joined to already)
+    for i, q in ends.items():
+        if len(w.points) < 2:
+            break
+        w = _stretch_clear(sheet, settings, w, w.end_moved(i, q), i, q, met)
+    return w
+
+
+def _stretch_clear(sheet, settings, old, new, i, p, met):
+    """new (old with end i stretched to p, end_moved's way), or, when that runs through a
+    symbol's pin or another wire's end it wasn't on (met: what old met), a way from p to the
+    rest of the wire that doesn't (the long battery, 0.30.8, seed 202611303: a disconnect
+    moved down and across left its wires jogged through the pins of the fuses and contactor
+    below it, wiring three circuits into one). The ways tried, to the wire's next corner, the
+    one after or the one after that (or its far end), the rest of it kept: square ones (the
+    one-corner ways, the jogs either way, and a run beside either end, a little way out, to
+    come in from the side or go round); then a straight piece; then, with wire_around on, the
+    ways round
+    the symbols, as Wire draws them. Taken: the one that joins nothing new, then lies along no
+    other wire, then the first of those three kinds (square, else a short straight piece plain
+    to see, before a way round that can run far: the first wire of a bus would take it and
+    leave the others none but over it), then crosses no symbol, then the shortest with the
+    fewest corners. When every way joins something it stays new, as before (a move isn't
+    refused: the symbol goes where it was put)."""
+    from .model import _unfolded
+    if len(new.points) < 2 or not (_met(sheet, new.points, new.id) - met):
+        return new
+    pts = [tuple(q) for q in old.points]
+    if i != 0:
+        pts.reverse()
+    k = sheet.k()
+    out = sorted({round(d, 9) for d in (0.25, 0.5, 1.0, 0.25 * k, 0.5 * k, k)})
+    try:
+        clear = float(settings.get("wire_clear", CLEAR))
+    except (TypeError, ValueError):
+        clear = CLEAR
+    ways = []
+    for j in range(1, min(len(pts), 4)):
+        a, rest = pts[j], pts[j + 1:]
+        ys = [p[1], a[1], (p[1] + a[1]) / 2] + [y + s * d for y in (a[1], p[1]) for d in out
+                                                for s in (1, -1)]
+        xs = [p[0], a[0], (p[0] + a[0]) / 2] + [x + s * d for x in (a[0], p[0]) for d in out
+                                                for s in (1, -1)]
+        ways += [(0, [(p[0], y), (a[0], y), a], rest) for y in ys] + \
+            [(0, [(x, p[1]), (x, a[1]), a], rest) for x in xs] + [(1, [a], rest)]
+        if settings.get("wire_around", True):
+            for h in (True, False):
+                ways.append((2, route_around(sheet, p, a, route(p, a, h),
+                                             clear if clear > 0 else CLEAR), rest))
+    cands = {}
+    for kind, piece, rest in ways:
+        path = _unfolded([p] + list(piece) + list(rest))
+        if len(path) < 2:
+            continue
+        if i != 0:
+            path.reverse()
+        key = tuple(tuple(q) for q in path)
+        if key not in cands:
+            cost = sum(G.dist(u, v) for u, v in zip(path, path[1:])) + \
+                BEND * k * (len(path) - 2)
+            cands[key] = (kind, cost, path)
+
+    def score(w, kind, cost):
+        q = w.points
+        x0, y0, x1, y1 = w.bbox()
+        boxes = _boxes(sheet, (x0 - TOL, y0 - TOL, x1 + TOL, y1 + TOL), k)
+        inside = any(G.segment_hits_rect(u, v, (bb[0] + TOL, bb[1] + TOL, bb[2] - TOL,
+                                                bb[3] - TOL))
+                     for u, v in zip(q, q[1:]) for _e, bb in boxes)
+        return (len(_met(sheet, q, w.id) - met), _overlaps(sheet, q, w.id), kind, inside, cost)
+    best, got = None, new
+    # (the cheapest first: the first of its kind that is clear all round ends the search)
+    for kind, cost, path in sorted(cands.values(), key=lambda c: (c[0], c[1])):
+        cand = old.copy(points=path)
+        sc = score(cand, kind, cost)
+        if best is None or sc < best:
+            best, got = sc, cand
+        if sc[:2] == (0, 0) and not sc[3]:
+            break
+    if best is None or best[0] > 0:
+        return new
+    return got
 
 
 def pins_on(sheet, p, tol=TOL):
