@@ -43,6 +43,9 @@ CLIP_MIME = "application/x-kanzonascad-entities"
 CLIP_TEXT = "KanzonasCAD objects:"      # the same data as plain text (see hand_over_clipboard)
 MAX_RECENT = 10
 AUTOSAVE_MINUTES = 5
+# (the digits of a tag's or wire number's count, in the questions and messages about them)
+DIGIT_WORDS = {2: "Two-digit", 3: "Three-digit", 4: "Four-digit"}
+NUMBER_WORDS = {2: "two", 3: "three", 4: "four"}
 
 
 def hand_over_clipboard():
@@ -1169,6 +1172,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
 
     def add_document(self, project):
         project.on_tags_full = self.tags_full
+        project.on_wires_full = self.wires_full
         d = Document(project)
         v = d.view
         v.set_dark(self.acts["black"].isChecked())
@@ -4287,36 +4291,43 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                       "source, Schematic tab): numbered across, then down" % ", ".join(
                           str(self.view().project.sheet_number(s)) for s in bad))
 
+    def _window_of(self, project):
+        """The window a numbering question about project is asked in: the active one when it
+        shows the project, else this one, else the first that does (this one shows it in
+        another window of its family, or was closed since it set on_tags_full)."""
+        here = [w for w, o in self.documents() if o.project is project]
+        active = QApplication.activeWindow()
+        return active if active in here else (self if self in here else
+                                              (here[0] if here else self))
+
     def tags_full(self, project, full):
         """Numbering couldn't give tags in the edit just ended: full, {(prefix, page)} whose
         counts are all taken in the project's digits (tags.give: the devices left CR?). With
-        two digits, asks once whether to switch the project to three (ask_three_digits; Yes
-        retags it in one step of its own: tags.set_digits); else, or No (not asked again
-        while the project is open), says why on the command line."""
+        two digits (three), asks once whether to switch the project to three (four)
+        (ask_tag_digits; Yes retags it in one step of its own: tags.set_digits); else, or No
+        (not asked again while the project is open), says why on the command line."""
         from . import tags
-        # (the window it happened in, when this one shows the project in another window of
-        # its family, or was closed since it set on_tags_full)
-        here = [w for w, o in self.documents() if o.project is project]
-        active = QApplication.activeWindow()
-        win = active if active in [w for w in here] else \
-            (self if self in here else (here[0] if here else self))
+        win = self._window_of(project)
         if win is not self:
             return win.tags_full(project, full)
         where = self._full_pages(full)
-        if tags.digits(project) == 2 and not getattr(project, "three_digits_declined", False):
-            if self.ask_three_digits(project, full):
-                with project.edit("Three-digit tag counts") as ed:
-                    n = tags.set_digits(ed, project, 3)
-                self._say("Three-digit tag counts: %d device tag(s) retagged (CR101 is CR1001)"
-                          % n)
+        w = tags.digits(project)
+        declined = getattr(project, "tag_digits_declined", set())
+        if w < 4 and w + 1 not in declined:
+            if self.ask_tag_digits(project, full, w + 1):
+                with project.edit("%s tag counts" % DIGIT_WORDS[w + 1]) as ed:
+                    n = tags.set_digits(ed, project, w + 1)
+                self._say("%s tag counts: %d device tag(s) retagged (%s is %s)" % (
+                    DIGIT_WORDS[w + 1], n, tags.make("CR", "1", 1, w),
+                    tags.make("CR", "1", 1, w + 1)))
                 self._update_ui()
                 return
-            project.three_digits_declined = True
-        w = tags.digits(project)
-        self._say("No tag left for %s: every %d-digit count is taken there, so the new "
+            project.tag_digits_declined = declined | {w + 1}
+        self._say("No tag left for %s: every %d-digit count is taken, so the new "
                   "device(s) have none (shown with ?). %s" % (
-                      where, w, "Project properties, Schematic, Three-digit tag counts "
-                      "switches the project to CR1001, CR1002..." if w == 2 else
+                      where, w, "Project properties, Schematic, Tag count digits switches the "
+                      "project to %s, %s..." % (tags.make("CR", "1", 1, w + 1),
+                                                tags.make("CR", "1", 2, w + 1)) if w < 4 else
                       "Move some devices to another page."), 15000)
 
     @staticmethod
@@ -4329,20 +4340,79 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                          for pg, pres in sorted(pages.items(),
                                                 key=lambda kv: (len(kv[0]), kv[0])))
 
-    def ask_three_digits(self, project, full):
-        """Asks whether to switch the project to three-digit tag counts: True for Yes."""
+    def ask_tag_digits(self, project, full, width):
+        """Asks whether to switch the project to tag counts of width digits (3 or 4): True for
+        Yes."""
+        from . import tags
         pre, page = sorted(full)[0]
+        old = width - 1
+        mk = (lambda n, w: tags.make(pre, page, n, w))
         r = QMessageBox.question(
             self, "Device tags",
-            "No two-digit tag is left for %s: %s%s01 to %s%s99 are taken, and %s%s100 would "
-            "read as a tag of page %s1.\n\nSwitch the project to three-digit tag counts? Every "
-            "device tag numbering gave takes three digits, its page and count kept (%s%s01 "
-            "becomes %s%s001; on page 12, CR1201 becomes CR12001), and the new devices get "
-            "theirs. Locked tags stay as typed; contacts, footprints and cross-references "
-            "follow. One Undo step takes it back.\n\nNo: the new devices are left without a "
-            "tag (%s?). Project properties, Schematic, Three-digit tag counts switches the "
-            "project later." % (self._full_pages(full), pre, page, pre, page, pre, page, page,
-                                pre, page, pre, page, pre),
+            "No %s tag is left for %s: %s to %s are taken, and %s would read as a tag of page "
+            "%s1.\n\nSwitch the project to %s tag counts? Every device tag numbering gave "
+            "takes %s digits, its page and count kept (%s becomes %s; on page 12, %s becomes "
+            "%s), and the new devices get theirs. Locked tags stay as typed; contacts, "
+            "footprints and cross-references follow. One Undo step takes it back.\n\nNo: "
+            "the new devices are left without a tag (%s?). Project properties, Schematic, "
+            "Tag count digits switches the project later." % (
+                DIGIT_WORDS[old].lower(), self._full_pages(full), mk(1, old),
+                mk(10 ** old - 1, old), mk(10 ** old, old), page, DIGIT_WORDS[width].lower(),
+                NUMBER_WORDS[width], mk(1, old), mk(1, width), tags.make("CR", "12", 1, old),
+                tags.make("CR", "12", 1, width), pre),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        return r == QMessageBox.Yes
+
+    def wires_full(self, project, pages):
+        """Numbering couldn't give wire numbers in the edit just ended: pages, those with every
+        count taken in the project's wire digits (wirenums.sync: the groups left unnumbered).
+        With two digits (three), asks once whether to switch the project to three (four)
+        (ask_wire_digits; Yes renumbers it in one step of its own: wirenums.set_digits); else,
+        or No (not asked again while the project is open), says why on the command line."""
+        from . import wirenums
+        win = self._window_of(project)
+        if win is not self:
+            return win.wires_full(project, pages)
+        where = ", ".join("page %s" % pg for pg in sorted(pages, key=lambda t: (len(t), t)))
+        w = wirenums.digits(project)
+        declined = getattr(project, "wire_digits_declined", set())
+        if w < 4 and w + 1 not in declined:
+            if self.ask_wire_digits(project, pages, w + 1):
+                with project.edit("%s wire numbers" % DIGIT_WORDS[w + 1]) as ed:
+                    n = wirenums.set_digits(ed, project, w + 1)
+                self._say("%s wire numbers: %d wire(s) renumbered (%s is %s)" % (
+                    DIGIT_WORDS[w + 1], n, wirenums.make("6", 1, "", w),
+                    wirenums.make("6", 1, "", w + 1)))
+                self._update_ui()
+                return
+            project.wire_digits_declined = declined | {w + 1}
+        self._say("No wire number left for %s: every %d-digit count is taken, so the new "
+                  "wire(s) have none. %s" % (
+                      where, w, "Project properties, Schematic, Wire number digits switches "
+                      "the project to %s, %s..." % (wirenums.make("6", 1, "", w + 1),
+                                                    wirenums.make("6", 2, "", w + 1))
+                      if w < 4 else "Move some wires to another page."), 15000)
+
+    def ask_wire_digits(self, project, pages, width):
+        """Asks whether to switch the project to wire number counts of width digits (3 or 4):
+        True for Yes."""
+        from . import wirenums
+        page = sorted(pages, key=lambda t: (len(t), t))[0]
+        old = width - 1
+        mk = (lambda n, w, pg=page: wirenums.make(pg, n, "", w))
+        r = QMessageBox.question(
+            self, "Wire numbers",
+            "No %s wire number is left for %s: %s to %s are taken, and %s would read as a "
+            "number of page %s1.\n\nSwitch the project to %s wire numbers? Every wire "
+            "number numbering gave takes %s digits, its page and count kept (%s becomes %s; "
+            "on page 12, %s becomes %s), taps and distribution outlets with it, and the new "
+            "wires get theirs. Locked numbers stay as typed. One Undo step takes it back."
+            "\n\nNo: the new wires are left without a number. Project properties, "
+            "Schematic, Wire number digits switches the project later." % (
+                DIGIT_WORDS[old].lower(), ", ".join("page %s" % pg for pg in sorted(
+                    pages, key=lambda t: (len(t), t))), mk(1, old), mk(10 ** old - 1, old),
+                mk(10 ** old, old), page, DIGIT_WORDS[width].lower(), NUMBER_WORDS[width],
+                mk(1, old), mk(1, width), mk(1, old, "12"), mk(1, width, "12")),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
         return r == QMessageBox.Yes
 

@@ -1138,8 +1138,8 @@ def own_wire_number_wrong(project, sheet, wire, split, page=None):
     phase number with the outlet's letter, wherever the block is (the manual: an outlet "on any
     sheet"; outlet 4 of page 25's PDB2501 on page 9 is 25005D: the long battery, 0.27, seed
     5022). Worked out from the drawing: the outlet's OUTLET, the wire on its block's L pin.
-    split: wirenums.split. page: the page its number must start with (the sheet's own to
-    start)."""
+    split: wirenums.split (read in the project's digits). page: the page its number must
+    start with (the sheet's own to start)."""
     num = wire.num
     for e in sheet.inserts():
         d = e.defn
@@ -1177,7 +1177,8 @@ def own_wire_number_wrong(project, sheet, wire, split, page=None):
         # as a wire of its own, below)
         CHECKED["a source's wire beside an outlet's wire on its terminal: its own number"] += 1
         break
-    got = split(num)
+    from kanzonascad import wirenums
+    got = split(num, wirenums.digits(project))
     if got is None or got[0] != (page or project.sheet_number(sheet)):
         return "a source arrow's wire on page %s took %s from a destination's page" % (
             project.sheet_number(sheet), num)
@@ -1875,6 +1876,56 @@ def tag_digits_right(project, sheet, only=None):
         assert tag not in seen, "%s twice on page %s" % (tag, page)
         seen.add(tag)
     CHECKED["tag digits: the tags in the project's digits, of their page"] += 1
+
+
+def wire_page_full(project, page):
+    """(0.31) Every count of page is taken in the project's wire digits (01-99, 001-999...),
+    read from the wires' numbers here: numbering leaves a new wire there unnumbered (No said
+    to more digits)."""
+    from kanzonascad import wirenums
+    w = wirenums.digits(project)
+    got = set()
+    for sh in project.sheets:
+        for x in sh.wires():
+            n = x.num or ""
+            if n.startswith(page) and len(n) == len(page) + w and n[len(page):].isdigit():
+                got.add(int(n[len(page):]))
+    return len(got - {0}) >= 10 ** w - 1
+
+
+def wire_digits_right(project):
+    """(0.31) The wire numbers numbering gave (unlocked, the page and a count: digits only;
+    not a tap's, an outlet's or a PLC address) are the page of one of their group's sheets
+    and exactly the project's wire digits after it (601 with two, 6001 with three, 60001 with
+    four; never 6100, page 61's, on page 6), none twice. Worked out from the numbers' text and
+    the sheets' pages here, not from wirenums.split's width. Returns how many it looked at."""
+    from kanzonascad import wirenums
+    if not wirenums.enabled(project):
+        return 0
+    w = wirenums.digits(project)
+    same = set(project.settings.get("same_numbers") or ())
+    gs, _dist = wirenums.groups(project)
+    seen, n = {}, 0
+    for k, members in gs.items():
+        if any(x.num_lock for _s, x in members):
+            continue
+        nums = {x.num for _s, x in members if x.num}
+        if len(nums) != 1:
+            continue
+        num = nums.pop()
+        if not num.isdigit() or num in same:
+            continue
+        pages = {project.sheet_number(sh) for sh, _x in members}
+        assert any(num.startswith(pg) and len(num) == len(pg) + w and
+                   int(num[len(pg):]) >= 1 for pg in pages), \
+            "wire number %s on page(s) %s: not the page and %d digits" % (
+                num, ", ".join(sorted(pages)), w)
+        assert num not in seen, "wire number %s on two groups" % num
+        seen[num] = k
+        n += 1
+    if n:
+        CHECKED["wire digits: numbers in the project's digits, of their page, none twice"] += 1
+    return n
 
 
 def _dev_of(d):

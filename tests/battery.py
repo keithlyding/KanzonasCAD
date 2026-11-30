@@ -801,8 +801,16 @@ def random_editing(log, out, ops, seed, drawing=None):
     """drawing: a DXF, DWG or project to start from (the owner's own drawings, on their
     computer: they never go in the repository) instead of an empty project. The same seed
     gives the same run on any computer (same_everywhere)."""
-    with same_everywhere(seed):
-        return _random_editing(log, out, ops, seed, drawing)
+    from kanzonascad.main_window import MainWindow
+    # (the questions it answers at random are put on the window's class: put back after, so
+    # tests run after it in the same process ask as the program does)
+    asks = {k: MainWindow.__dict__[k] for k in ("ask_tag_digits", "ask_wire_digits")}
+    try:
+        with same_everywhere(seed):
+            return _random_editing(log, out, ops, seed, drawing)
+    finally:
+        for k, f in asks.items():
+            setattr(MainWindow, k, f)
 
 
 def _random_editing(log, out, ops, seed, drawing=None):
@@ -816,13 +824,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
     asked_digits = []
     drnd = random.Random(seed * 31 + 7)
 
-    def ask_digits(_win, _project, full):
+    def ask_digits(_win, _project, full, _width):
         yes = drnd.random() < 0.5
         asked_digits.append((sorted(full), yes))
         return yes
+    # (0.31: and past 99 (999) wires on a page whether to switch to three (four) digit wire
+    # numbers; answered at random with numbers of its own too, checked in op_wire_digits)
+    asked_wires = []
+    wrnd = random.Random(seed * 37 + 11)
+
+    def ask_wire_digits(_win, _project, pages, width):
+        yes = wrnd.random() < 0.5
+        asked_wires.append((sorted(pages), width, yes))
+        return yes
     # (on the class: every window the battery opens on the project asks this way)
-    type(win).ask_three_digits = ask_digits
+    type(win).ask_tag_digits = ask_digits
+    type(win).ask_wire_digits = ask_wire_digits
     digit_sheets = set()                # (the sheets op_tag_digits made)
+    wire_sheets = set()                 # (and op_wire_digits)
     if drawing:
         closer = DialogCloser() if CLOSER is None else None
         try:
@@ -3293,7 +3312,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         o = clear_of_drawing(k)
         if o is None:
             return
-        foreign = "%s%03d" % (p.sheet_number(s), rnd.randint(700, 899))
+        # (a count not numbering's next: 700-899, 70-89 with two digits)
+        wd = WN.digits(p)
+        foreign = WN.make(p.sheet_number(s), rnd.randint(700, 899) // (10 if wd == 2 else 1),
+                          "", wd)
         with p.edit("a wire numbered by hand") as ed:
             ed.add(s, M.Wire([o, (o[0] + 3.0 * k, o[1])], num=foreign, num_lock=True))
         win.pick_connector = lambda cands: next(
@@ -3318,7 +3340,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # 1006-1, 1006-1a, 1006a..., and that wire may be carried from another page by arrows,
         # page 1's 1001 tapped on page 2 is 1001-1 there: the long battery's seed 4793)
         base = TAP_END.sub("", now[0].num)
-        got = WN.split(base)
+        got = WN.split(base, WN.digits(p))
         if got is None and WN.by_io_address(p):
             return                          # (numbered by a PLC point's address, O:3/0)
         if base == now[0].num:
@@ -5011,9 +5033,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         "a wire on PLC point %s is numbered %s" % (sorted(addrs), nums)
                     BC.CHECKED["wire on a PLC point numbered by its address"] += 1
                 else:
+                    # (or none, on a page with every count taken: No said to more
+                    # digits, 0.31)
+                    full = any(BC.wire_page_full(p, p.sheet_number(sh)) for sh, _w in gs[g])
                     assert not nums & addrs and all(
-                        n and (wirenums.split(TAP_END.sub("", n)) or
-                               off_typed_number(g, n, gs)) for n in nums), \
+                        (n and (wirenums.split(TAP_END.sub("", n), wirenums.digits(p)) or
+                                off_typed_number(g, n, gs))) or (n is None and full)
+                        for n in nums), \
                         "with I/O numbering off, a wire on PLC point %s is %s" % (
                             sorted(addrs), nums)
                     BC.CHECKED["wire on a PLC point numbered again when turned off"] += 1
@@ -5630,8 +5656,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             warned = []
 
             def exec_(dlg):
-                from PySide6.QtWidgets import QCheckBox
-                dlg.findChild(QCheckBox, "tag_digits").setChecked(False)
+                from PySide6.QtWidgets import QComboBox
+                box = dlg.findChild(QComboBox, "tag_digits")
+                box.setCurrentIndex(box.findData(2))
                 return QDialog.Accepted
             with mock.patch.object(dialogs.QDialog, "exec", exec_), \
                     mock.patch.object(QMessageBox, "warning",
@@ -5669,7 +5696,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                   for sh in p.sheets for e in sh.inserts() if tags_mod.is_device(e)}
         n_asked, steps = len(asked_digits), len(p.undo_stack)
         # (No said before in this project: not asked again, said)
-        declined = getattr(p, "three_digits_declined", False)
+        declined = 3 in getattr(p, "tag_digits_declined", set())
         v.run(C.InsertCmd, light, {})
         v.input_text(fmt((14.5, 10.0)))
         finish()
@@ -5710,6 +5737,133 @@ def _random_editing(log, out, ops, seed, drawing=None):
         with p.edit("lights away") as ed:
             for eid in mine:
                 ed.remove(s, eid)
+
+    def op_wire_digits():
+        # (0.31, the owner, Nov 30 2026: "Start at 2, ask for 3, then 4") a new sheet with every
+        # count of the project's wire digits but one taken (99 wires, or 999), then one more
+        # drawn as a person does: asked once whether to switch to the next digits; Yes gives
+        # every number numbering gave the new digits, its page and count kept (locked numbers
+        # as typed, one Undo step), No leaves the new wire unnumbered, never 6100 (page 61's).
+        # Or Project properties sets fewer digits: refused while a page needs more
+        nonlocal s
+        from unittest import mock
+        from PySide6.QtWidgets import QComboBox
+        from kanzonascad import dialogs
+        w = wirenums.digits(p)
+        if not wirenums.enabled(p):
+            return
+        if w == 4 or (w == 3 and rnd.random() < 0.5):
+            over = wirenums.over(p, w - 1)
+            warned = []
+
+            def exec_(dlg):
+                box = dlg.findChild(QComboBox, "wire_digits")
+                box.setCurrentIndex(box.findData(w - 1))
+                return QDialog.Accepted
+            with mock.patch.object(dialogs.QDialog, "exec", exec_), \
+                    mock.patch.object(QMessageBox, "warning",
+                                      side_effect=lambda *a: warned.append(a)):
+                win.project_properties(1)
+            if over:
+                assert warned and wirenums.digits(p) == w, "fewer wire digits past their count"
+                BC.CHECKED["wire digits: kept past what fewer count"] += 1
+            else:
+                assert not warned and wirenums.digits(p) == w - 1, "not down to %d" % (w - 1)
+                BC.wire_digits_right(p)
+                BC.CHECKED["wire digits: down to fewer"] += 1
+            return
+        # (a sheet this step made before, if it is still there with no wires on it; else a
+        # new one, three at most)
+        back = s.id
+        again = [sh for sh in p.sheets if sh.id in wire_sheets and not sh.wires() and
+                 sh.kind != "panel"]
+        if again:
+            v.show_sheet(again[0].id)
+        elif len(wire_sheets) < 3:
+            win.add_sheet()
+            wire_sheets.add(v.sheet().id)
+        else:
+            return
+        s = v.sheet()
+        mine = set()
+        try:
+            page = p.sheet_number(s)
+            if any(p.sheet_number(sh) == page for sh in p.sheets if sh is not s):
+                return                      # (a page number two sheets have: theirs shared)
+            top = 10 ** w
+            held = set()
+            for sh in p.sheets:
+                for x in sh.wires():
+                    got = wirenums.split(x.num or "", w)
+                    if got and got[0] == page and not got[2]:
+                        held.add(got[1])
+            k = s.k()
+            with p.edit("full page of wires") as ed:
+                for i in range(top - 1 - len(held - {0})):
+                    x0, y0 = (0.5 + (i % 30) * 0.3) * k, (0.5 + (i // 30) * 0.2) * k
+                    ed.add(s, M.Wire([(x0, y0), (x0 + 0.2 * k, y0)]))
+            mine = set(s.entities)
+            before = {(sh.id, x.id): (x.num, x.num_lock) for sh in p.sheets for x in sh.wires()}
+            locked_counts = {wirenums.split(x.num, w + 1)[:2] for sh in p.sheets
+                             for x in sh.wires() if x.num_lock and wirenums.split(x.num, w + 1)}
+            n_asked, steps = len(asked_wires), len(p.undo_stack)
+            declined = w + 1 in getattr(p, "wire_digits_declined", set())
+            v.run(C.WireCmd)
+            v.input_text(fmt((10.0 * k, 9.0 * k)))
+            if v.cmd is not None:
+                v.input_text(fmt((11.0 * k, 9.0 * k)))
+            finish()
+            new = [x for x in s.wires() if x.id not in mine]
+            if len(new) != 1:
+                return                      # (drawn onto something: not a wire of its own)
+            mine.add(new[0].id)
+            assert len(asked_wires) == n_asked + (0 if declined else 1), \
+                "the %dth wire on page %s: asked %d times" % (top, page, len(asked_wires) - n_asked)
+            BC.CHECKED["wire digits: the next past the digits asks once" if not declined else
+                       "wire digits: No said before, not asked again"] += 1
+            if not declined and asked_wires[-1][2]:
+                assert wirenums.digits(p) == w + 1 and len(p.undo_stack) == steps + 2, \
+                    "Yes didn't switch to %d digits in a step of its own" % (w + 1)
+                got = wirenums.split(s.entities[new[0].id].num or "", w + 1)
+                assert got is not None and got[0] == page and got[1] >= top - 1, \
+                    s.entities[new[0].id].num
+                for (sid, wid), (num, lock) in before.items():
+                    sh = p.sheet_by_id(sid)
+                    x = sh.entities.get(wid)
+                    if x is None:
+                        continue
+                    if lock:
+                        assert x.num == num, "a typed number %s changed to %s" % (num, x.num)
+                        continue
+                    old = wirenums.split(num or "", w)
+                    if old is None or old[2] or old[0] != p.sheet_number(sh) or \
+                            old[:2] in locked_counts:
+                        continue            # (a tap's, an outlet's, carried, or its count held)
+                    assert wirenums.split(x.num or "", w + 1) is not None and \
+                        wirenums.split(x.num, w + 1)[:2] == old[:2], "%s became %s" % (num, x.num)
+                BC.wire_digits_right(p)
+                p.undo()
+                assert wirenums.digits(p) == w and s.entities[new[0].id].num is None, \
+                    "Undo didn't take the switch back"
+                p.redo()
+                BC.CHECKED["wire digits: Yes switched, one Undo step"] += 1
+            else:
+                assert wirenums.digits(p) == w and s.entities[new[0].id].num is None, \
+                    s.entities[new[0].id].num
+                assert "No wire number left for page %s" % page in \
+                    win.cmdline.history.toPlainText()
+                BC.wire_digits_right(p)
+                BC.CHECKED["wire digits: No left it unnumbered"] += 1
+        finally:
+            # (the wires taken away: the sheet as light as the others, the project can go
+            # back to fewer digits, and the other steps go on drawing where they were)
+            if mine:
+                with p.edit("wires away") as ed:
+                    for eid in mine:
+                        if eid in s.entities and s.entities[eid].kind == "wire":
+                            ed.remove(s, eid)
+            if p.sheet_by_id(back) is not None:
+                v.show_sheet(back)
 
     def op_new_sheet():
         if len(p.sheets) >= 6:
@@ -6522,7 +6676,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_join, 3), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
-             (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1)]
+             (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1)]
     fns = [f for f, w in table for _i in range(w)]
     roundtrips = 0
     path = os.path.join(out, "random.kzcad")
@@ -6557,6 +6711,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.panel_wiring_right(p)
                 BC.placeholders_follow(p)
                 BC.contact_numbers_apart(p)
+                BC.wire_digits_right(p)
                 io_apart()
             if i % 50 == 49:
                 v.repaint()

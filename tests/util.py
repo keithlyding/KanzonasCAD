@@ -3,13 +3,32 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
 
 
+def _no_answer(ask):
+    """MainWindow's question whether to switch the tag or wire digits (past 99 or 999 on a
+    page), failing at once when nobody can answer it: a real modal question waits for ever
+    in a test (0.30.5). A test answering it patches QMessageBox.question (or the method)."""
+    real_question = QMessageBox.__dict__["question"]
+
+    def guarded(self, project, full, width):
+        if QMessageBox.__dict__["question"] is real_question:
+            raise AssertionError("%s asked about %s with nobody to answer: set the project's "
+                                 "digits, or answer it" % (ask.__name__, sorted(full)))
+        return ask(self, project, full, width)
+    guarded.__name__ = ask.__name__
+    return guarded
+
+
 def window():
     from kanzonascad.main_window import MainWindow
+    if not getattr(MainWindow, "_asks_guarded", False):
+        MainWindow._asks_guarded = True
+        MainWindow.ask_tag_digits = _no_answer(MainWindow.ask_tag_digits)
+        MainWindow.ask_wire_digits = _no_answer(MainWindow.ask_wire_digits)
     w = MainWindow()
     w.resize(1200, 800)
     d = w.new_project()

@@ -4,7 +4,7 @@ A device is a placed schematic symbol whose role is "device" or "parent" (a coil
 a fuse...) and whose symbol has a tag prefix (CR, M, PB...). Its tag is the prefix, the page
 number of its sheet and a two-digit count on that page: CR601, CR602, M601; on page 12, CR1201.
 A project switched to three-digit counts (digits(), past 99 devices of a letter on a page)
-makes them CR6001, CR6002; on page 12, CR12001 (set_digits).
+makes them CR6001, CR6002; on page 12, CR12001; to four (past 999), CR60001 (set_digits).
 
 - A device placed without a tag gets the lowest free count for its prefix on its page.
 - A tag typed by hand is locked (attribute TAG_LOCK): numbering never changes it.
@@ -29,7 +29,8 @@ makes them CR6001, CR6002; on page 12, CR12001 (set_digits).
   page 11's count 00, and every one after it too (CR1110 is page 11's tenth). Numbering never
   gives such a tag: the device is left with none (CR?, give()) and the project is told
   (Project.tags_full); the program asks to switch the project to three-digit counts (the
-  owner, Nov 2026).
+  owner, Nov 2026), and past 999 with three to four-digit counts (the owner, Nov 30 2026:
+  "If it has more than 1000 more, it needs to ask for quadruple digits").
 """
 
 import re
@@ -144,14 +145,17 @@ def locked(e):
     return e.attrs.get("TAG_LOCK") == "1"
 
 
-# the project setting: how many digits a tag's count on its page has (2, or 3 once switched)
+# the project setting: how many digits a tag's count on its page has (2, or 3 or 4 once
+# switched)
 DIGITS = "tag_digits"
+WIDTHS = (2, 3, 4)
 
 
 def digits(project):
-    """The digits of a tag's count in project: 2 (CR101), or 3 (CR1001) once it was switched
-    to three-digit counts (set_digits; Project properties, Schematic, Three-digit tag counts)."""
-    return 3 if project is not None and project.settings.get(DIGITS) == 3 else 2
+    """The digits of a tag's count in project: 2 (CR101), 3 (CR1001) or 4 (CR10001) once it
+    was switched (set_digits; Project properties, Schematic, Tag count digits)."""
+    w = project.settings.get(DIGITS) if project is not None else 2
+    return w if w in WIDTHS else 2
 
 
 def split(tag, prefix, width=2):
@@ -486,8 +490,8 @@ def digits_fit(project, width):
 
 
 def set_digits(ed, project, width):
-    """Switch the project to tags of width digits (3: CR1001 on page 1, CR10001 on page 10; 2:
-    back to CR101), in edit ed (one step of Undo). Every device whose tag numbering gave
+    """Switch the project to tags of width digits (3: CR1001 on page 1, CR10001 on page 10; 4:
+    CR10001 on page 1; 2: back to CR101), in edit ed (one step of Undo). Every device whose tag numbering gave
     (_program_tag: unlocked and made as the project's tags are, of its sheet's page) keeps its
     page and count in the new digits (CR105 becomes CR1005); one with no tag yet takes the
     lowest free count of its page, in the sheet's numbering order. A locked tag, and an

@@ -94,7 +94,8 @@ class NumberAlongWiresTest(unittest.TestCase):
         for row, x, i in self.cbs:
             e = s.entities[i]
             q = dict(e.pin_points())
-            nums = [wirenums.split(w.num)[1] for w in s.wires()
+            nums = [wirenums.split(w.num, wirenums.digits(self.p))[1]
+                    for w in s.wires()
                     for n in ("T1", "T2", "T3") if w.touches(q[n])
                     and w.num]
             counts[(row, x)] = (min(nums), max(nums))
@@ -108,7 +109,8 @@ class NumberAlongWiresTest(unittest.TestCase):
         out = {}
         for row, x, i in self.cbs:
             q = dict(s.entities[i].pin_points())
-            out[(row, x)] = min(wirenums.split(w.num)[1] for w in s.wires()
+            out[(row, x)] = min(wirenums.split(w.num, wirenums.digits(self.p))[1]
+                                for w in s.wires()
                                 for n in ("T1", "T2", "T3") if w.touches(q[n]) and w.num)
         return out
 
