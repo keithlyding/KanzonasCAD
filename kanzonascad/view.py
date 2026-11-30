@@ -609,20 +609,29 @@ class CadView(QWidget):
         self._frame_snap = (key, ents, index)
         return ents, index
 
-    def _arc_centers(self, rect):
-        """The sheet's arcs whose center is in rect but outside their own box (fewer than a
-        half circle), found by their center: cells of an inch, kept until the sheet
+    def _outside_snaps(self, rect):
+        """[(kind, point, entity)] of the snap points in rect that lie outside their own
+        entity's box, which the sheet's index finds entities by: an arc's center (fewer than a
+        half circle) and a block's insertion point off its drawing and pins (a block drawn
+        away from its base point: the battery, 0.31, seed 549, step 285, no insert snap on
+        a symbol's base point). Found by the point: cells of an inch, kept until the sheet
         changes."""
         s = self.sheet()
-        got = getattr(self, "_arc_cells", None)
+        got = getattr(self, "_outside_cells", None)
         if got is None or got[0] != (s.id, s.version):
             cells = {}
             for e in s.entities.values():
                 if isinstance(e, M.Arc):
-                    b, c = e.bbox(), e.center
-                    if not (b[0] <= c[0] <= b[2] and b[1] <= c[1] <= b[3]):
-                        cells.setdefault((math.floor(c[0]), math.floor(c[1])), []).append(e)
-            got = self._arc_cells = ((s.id, s.version), cells)
+                    kind, c = "center", e.center
+                elif isinstance(e, M.Insert):
+                    kind, c = "insert", e.pos
+                else:
+                    continue
+                b = e.bbox()
+                if not (b[0] <= c[0] <= b[2] and b[1] <= c[1] <= b[3]):
+                    cells.setdefault((math.floor(c[0]), math.floor(c[1])), []).append(
+                        (kind, c, e))
+            got = self._outside_cells = ((s.id, s.version), cells)
         cells = got[1]
         if not cells:
             return []
@@ -630,9 +639,9 @@ class CadView(QWidget):
         out = []
         for i in range(math.floor(x0), math.floor(x1) + 1):
             for j in range(math.floor(y0), math.floor(y1) + 1):
-                for e in cells.get((i, j), ()):
-                    if x0 <= e.center[0] <= x1 and y0 <= e.center[1] <= y1:
-                        out.append(e)
+                for kind, c, e in cells.get((i, j), ()):
+                    if x0 <= c[0] <= x1 and y0 <= c[1] <= y1:
+                        out.append((kind, c, e))
         return out
 
     def snap_query(self, rect):
@@ -669,12 +678,12 @@ class CadView(QWidget):
                     for kind, q in w.snap_points():
                         if kind in modes:
                             offer(kind, q, inner=1)
-        if "center" in modes:
-            # (arcs on the sheet whose center is outside their box: the index finds them by
-            # their box only)
-            for e in self._arc_centers(rect):
-                if self.layer_visible(e.layer):
-                    offer("center", e.center)
+        if "center" in modes or "insert" in modes:
+            # (arcs on the sheet whose center, and blocks whose insertion point, is outside
+            # their box: the index finds them by their box only)
+            for kind, c, e in self._outside_snaps(rect):
+                if kind in modes and self.layer_visible(e.layer):
+                    offer(kind, c)
         # what lies under the aperture, piece by piece: a block (a footprint made from a
         # maker's drawing: thousands of lines) gives only its own lines that come near, not all
         # of them (every piece of every block nearby against every other, on every mouse move,

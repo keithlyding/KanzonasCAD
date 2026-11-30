@@ -28,6 +28,8 @@ build fails without them.
   it is refused, with a message, and nothing changes.
 - Terminal strips: moving terminals that have no number yet among themselves no longer says
   the strips changed when nothing did.
+- The Insert object snap now finds a block's insertion point when it lies away from the
+  block's drawing and pins.
 
 ## 0.30.7
 

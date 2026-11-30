@@ -1,7 +1,10 @@
 """Center snaps on an arc whose center is outside the arc's own box (less than half a circle:
 a breaker's arc), zoomed in so the aperture doesn't reach the arc (the sweep, 0.18.2, seed 907:
 "no center snap" 0.01" from a breaker's arc center). Snaps looked only at what the aperture's
-box touched, by each piece's box."""
+box touched, by each piece's box.
+
+The same for a block's insertion point away from its drawing and pins (the battery, 0.31, seed
+549, step 285: "no insert snap" 0.12" from a symbol's base point)."""
 import unittest
 
 from tests.util import APP, window
@@ -44,6 +47,21 @@ class ArcCenterSnapTest(unittest.TestCase):
         self.assertIsNotNone(got)
         self.assertEqual(got[0], "center")
         self.assertLess(abs(got[1][0] - c[0]) + abs(got[1][1] - c[1]), 1e-9)
+
+    def test_an_insertion_point_off_its_blocks_drawing(self):
+        d = M.BlockDef("Drawn away", "symbol", [M.Line((2.0, 2.0), (3.0, 2.0))], pins=[])
+        with self.p.edit("block") as ed:
+            ed.block(d)
+            e = ed.add(self.s, M.Insert(d.name, (5.0, 5.0), defn=d))
+        b = e.bbox()
+        self.assertFalse(b[0] <= 5.0 <= b[2])               # (its base point off its box)
+        self.v.scale = 400.0
+        self.assertEqual(self.v.object_snap((5.01, 5.0), {"insert"}), ("insert", (5.0, 5.0)))
+        # (and gone with it)
+        with self.p.edit("moved") as ed:
+            ed.change(self.s, self.s.entities[e.id].moved(1.0, 0.0))
+        self.assertIsNone(self.v.object_snap((5.01, 5.0), {"insert"}))
+        self.assertEqual(self.v.object_snap((6.01, 5.0), {"insert"}), ("insert", (6.0, 5.0)))
 
 
 if __name__ == "__main__":
