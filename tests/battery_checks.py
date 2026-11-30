@@ -858,14 +858,17 @@ def second_window(win, w2, project, listeners_before):
 # ---- footprints and their devices --------------------------------------------------------------
 def footprints_follow(project):
     """Every footprint linked to a device shows that device's tag as it is now (renumbered,
-    its sheet moved, undone...)."""
+    its sheet moved, undone...). A device with no tag (TAG left out: a copy of a typed tag,
+    0.30.8, or CR? when a page is full) shows none on its footprint, kept as TAG "" there
+    (tags.link_attrs): no tag either way, as the other checks read it (the long battery, 0.31,
+    seeds 5531 and 5533: a footprint linked to a device left CR?)."""
     from kanzonascad import tags
     index = tags.devices(project)
     for s in project.sheets:
         for e in s.inserts():
             if tags.is_footprint(e) and e.attrs.get("PARENT") in index:
                 dev = index[e.attrs["PARENT"]][1]
-                assert e.attrs.get("TAG") == dev.attrs.get("TAG"), \
+                assert (e.attrs.get("TAG") or "") == (dev.attrs.get("TAG") or ""), \
                     "footprint shows %s, its device is %s" % (e.attrs.get("TAG"),
                                                               dev.attrs.get("TAG"))
                 CHECKED["footprint follows its device"] += 1
@@ -1342,7 +1345,11 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
     for d, k in want:
         if d.get("attrs", {}).get("DEV"):
             devs[d["attrs"]["DEV"]] = k
-            tag_of.setdefault(d["attrs"].get("TAG", "").strip().upper(), k)
+            # (by a tag it has: a contact with none isn't its, nor of a device with none, a
+            # copy of one whose tag was typed, 0.30.8; circuits._relinked, the long battery,
+            # seed 202611301, step 2127)
+            if d["attrs"].get("TAG", "").strip():
+                tag_of.setdefault(d["attrs"]["TAG"].strip().upper(), k)
     for d, k in want:
         e = one(k)
         if e is None or tags.is_device(e) or not (tags.is_child(e) or tags.is_footprint(e)):
@@ -2454,9 +2461,27 @@ def copies_blank(project, ed):
     from kanzonascad import tags, wirenums
     from kanzonascad.wires import TOL
     added = {}
+    # (wires with a typed number the step took away: a copy put on one cuts it at the copy's
+    # pins, and its pieces left outside the copy, new wires, keep the number typed for it; the
+    # long battery, 0.31, seed 5532, step 722: a disconnector copied half a pitch over onto
+    # its original's wires)
+    cut = {}
     for op in ed.ops:
         if op[0] == "ent" and op[3] is None and op[4] is not None:
             added.setdefault(op[1], set()).add(op[2])
+        elif op[0] == "ent" and op[4] is None and op[3] is not None and \
+                op[3].get("kind") == "wire" and op[3].get("num_lock") and op[3].get("num"):
+            cut.setdefault(op[1], []).append(op[3])
+
+    def cut_from(sid, e):
+        """The typed number of the wire the step took away that wire e is a piece of, or
+        None."""
+        for d in cut.get(sid, ()):
+            pts = [tuple(q) for q in d["points"]]
+            if all(any(G.dist_to_segment(q, a, b) <= TOL for a, b in zip(pts, pts[1:]))
+                   for q in e.points):
+                return d["num"]
+        return None
     for sid, ids in added.items():
         s = project.sheet_by_id(sid)
         if s is None:
@@ -2476,6 +2501,18 @@ def copies_blank(project, ed):
                         roots = wirenums._sheet_groups(s)
                     held = {w.num for w in s.wires() if w.id not in ids and w.num_lock and
                             roots.get(w.id) == roots.get(e.id)}
+                    if e.num not in held and cut_from(sid, e) is not None:
+                        # (a piece: its group's number is one typed for a wire cut into it,
+                        # this one's or, joined by the copy's pin to a piece of another, that
+                        # one's, the long battery, 0.31, seed 5531, step 1803)
+                        typed = {cut_from(sid, w) for w in s.wires() if w.id in ids and
+                                 roots.get(w.id) == roots.get(e.id)}
+                        assert e.num in typed, \
+                            "a piece of a cut wire took the typed number %s, not one of %s" % (
+                                e.num, sorted(n for n in typed if n))
+                        CHECKED["a piece of a wire with a typed number, cut by a copy, keeps "
+                                "it"] += 1
+                        continue
                     assert e.num in held, "a copied wire took the typed number %s" % e.num
                 else:
                     CHECKED["a copy of a typed wire number left blank"] += 1

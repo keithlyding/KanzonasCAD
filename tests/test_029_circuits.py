@@ -86,6 +86,35 @@ class CircuitsTest(unittest.TestCase):
         with open(path, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["format"], CI.FORMAT)
 
+    def test_its_lower_left_corner_on_the_grid_of_its_pins(self):
+        # (the long battery, 0.30.8, seed 202611302: Enter's corner was its box's, put off the
+        # grid by a tag or text; placed by a point of the grid, every pin landed as far off it,
+        # and a wire drawn on the grid then passed 0.005" from one, not joined)
+        for k in (1.0, 4.0):
+            with self.p.edit("scale") as ed:
+                ed.sheet_meta(self.s, scale=1.0 / k)
+            ids = self.rung(y=5.0 * k)
+            with self.p.edit("note") as ed:
+                ids.add(ed.add(self.s, M.Text((0.6127 * k, 4.2461 * k), "NOTE", 0.1 * k)).id)
+            ents = [self.s.entities[i] for i in ids]
+            bb = None
+            for e in ents:
+                bb = CI.G.bbox_union(bb, e.bbox())
+            c = self.save(ids, name="Rung %g" % k)
+            x0, y0, _x1, _y1 = c.extents()
+            self.assertTrue(0.0 <= x0 < k / 8.0 and 0.0 <= y0 < k / 8.0, (x0, y0))
+            before = set(self.s.entities)
+            self.insert(c, (20.0 * k, 2.0 * k), "S", "1.5")
+            pins = [q for i, e in self.s.entities.items() if i not in before and
+                    isinstance(e, M.Insert) for _n, q in e.pin_points()]
+            self.assertTrue(pins)
+            for q in pins:
+                for v in q:
+                    self.assertAlmostEqual(v / (k / 64.0), round(v / (k / 64.0)), 6, (k, q))
+            with self.p.edit("clear") as ed:
+                for i in list(self.s.entities):
+                    ed.remove(self.s, i)
+
     def test_placed_retagged_relinked_renumbered_one_step(self):
         ids = self.rung(locked="L1")
         c = self.save(ids, base=(1.0, 5.0))
