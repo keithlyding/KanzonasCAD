@@ -383,6 +383,13 @@ fuse, breaker, disconnect, overload heater and contact, pilot light, motor, sole
 transformer, terminal strip and terminal, ground, distribution block, off-sheet connector;
 three-phase: 3-pole breaker, disconnect and fuses, fused disconnect, contactor power contacts,
 overload heaters, starter, motor, drive control terminals, variable frequency drive; power supply; PLC I/O card with input and output points).
+Since 0.31.1 also an <b>M12 connector 5-pin</b> (JIC/Wiring; offered in JIC and IEC projects
+alike): an A-coded M12 connector (IEC 61076-2-101), contacts 1 to 5 in a column 1/4 inch
+apart with the wires landing on the left, tagged <b>X</b> (X101: X is also IEC 81346-2's
+letter for connectors). Its description gives the sensor cable colors of IEC 60947-5-2: 1
+brown (BN), 2 white (WH), 3 blue (BU), 4 black (BK), 5 gray (GY); some 5-wire cordsets have
+green-yellow on 5, so check the cordset's data sheet. It needs a footprint, as any device:
+<b>M12 5-pin male</b> or <b>M12 5-pin female</b> (Panel footprints, below).
 Since 0.29 also: a <b>Motor protection circuit breaker 3-pole</b> (a manual motor starter
 such as Allen-Bradley's 140M: breaker poles and their thermal trip, L1-L3 in, T1-T3 out 1 inch
 away, its auxiliary contacts belonging to it), an <b>Overload relay, electronic 3-pole</b> (the
@@ -456,7 +463,16 @@ relay and a timer relay (Control); 24 VDC power supplies of 2.5, 5 and 10 A; ter
 (2.5, 4 and 10 mm2, ground and fuse terminals), an end plate and an end stop (Terminals); a PLC
 processor and an I/O module (PLC); control transformers of 100, 250 and 500 VA (Transformers,
 for the back panel); 22 mm pushbuttons, pilot lights and selector switches and a 40 mm
-emergency stop (Door devices). DIN-rail devices are 18 mm a pole and about 90 mm tall; each one's
+emergency stop (Door devices); an M12 5-pin A-coded connector, male and female (Connectors,
+0.31.1: <b>M12 5-pin male</b>, <b>M12 5-pin female</b>), each a face view drawn to scale as
+seen from the mating side with the coding key up: the 14.8 mm coupling nut, the M12 thread,
+the contact carrier with its notch on top, the contacts on a 5 mm circle, numbered. The male's
+pins run 1 upper right, 2 upper left, 3 lower left, 4 lower right (counterclockwise); the
+female's sockets, its mirror image, 1 upper left, 2 upper right, 3 lower right, 4 lower left
+(clockwise); 5 in the middle of both, the key between 1 and 2, as Phoenix Contact's, binder's
+and Murrelektronik's drawings show them. Seen from the back (the wiring side) a face turns
+the other way: the male from the back reads as the female's face. The tag goes under it.
+DIN-rail devices are 18 mm a pole and about 90 mm tall; each one's
 description gives its size. They are typical, not any maker's: for a part you buy, draw its
 own from its maker's drawing (Make block), or Edit block one of these and save it under your
 own name. In the Allen-Bradley categories (0.29): PowerFlex 525 drives by frame, A to E, at
@@ -477,9 +493,12 @@ and 24V DC coils), 800F-X10 and 800F-X01 contact blocks, 1492-J3, J4 and JG3 ter
 with the 1492-EBJ3 end barrier and 1492-EAJ35 end anchor, 1606-XLP power supplies (30, 50,
 100 W), PowerFlex 525 drives (480V, 0.5 to 15 HP), the PLC modules above, the 1756-L83E and
 1769-L33ER controllers, the 1756-PA72 power supply, 1756 chassis and the 1734-AENT adapter.
-Each part's notes say what to check in Rockwell's selection guide before ordering (coil
+Each Allen-Bradley part's notes say what to check in Rockwell's selection guide before ordering (coil
 voltage, current range); where no footprint of its own is built in, it uses the generic one
-nearest its size. Assign part... offers them for the devices of their symbols. A built-in part
+nearest its size. Also two generic parts (0.31.1), with no maker or catalog number: <b>M12 5-pin A-coded connector,
+male (pins)</b> and <b>female (sockets)</b>, each the M12 connector 5-pin symbol with the
+footprint of its gender (<b>Assign part...</b> on a placed connector says which it is).
+Assign part... offers them for the devices of their symbols. A built-in part
 can't be deleted; changed (double-click it), your copy takes its place.</li>
 <li><b>A symbol and a footprint with the same name</b> (a starter's schematic symbol and its
 panel footprint, both "Starter") stay apart in a project: placed from the Library, made with
@@ -1900,7 +1919,8 @@ n's common is both <b>n1</b> and <b>n3</b>, its NC screw <b>n2</b> and its NO sc
 (pole 1: 11/13, 12, 14; pole 2: 21/23, 22, 24...), so a relay's NO contact 13-14 lands on pole
 1's common and NO screws and its NC 21-22 on pole 2's common and NC screws; the timer relay's 2
 poles are numbered for timed contacts (n5/n7 the common, n6 NC, n8 NO: 15/17, 16, 18 and 25/27,
-26, 28). The power supplies, the PLC and the others have none yet. A terminal's footprint is a
+26, 28); the M12 connectors (each contact a pin, 1 to 5, where it is on the face). The power
+supplies, the PLC and the others have none yet. A terminal's footprint is a
 Terminal block footprint for that terminal: when you place one, type the terminal as
 <b>TB1-4</b> when asked which device it is (its strip's tag, a dash and its number), or
 double-click it and type its <b>Terminal number</b> (it then shows TB1-4).</p>

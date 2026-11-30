@@ -409,6 +409,20 @@ nobody understands).
     tests, print, PDF and DXF need nothing more. A project setting (Panel settings), on for new
     projects, off for those of before (opened as drawn). Speed: "speed budget (terminal strip
     groups)", 2,000 terminals placed, drawn, one moved out, all moved, undone.
+  - **M12 connector 5-pin, A-coded** (the owner, Nov 30 2026: a schematic symbol and face-view
+    footprints, male and female, linked; first asked as 4-pin, then 5-pin, as the owner's own
+    drawing): connectors.py. Decided here: one symbol (M12 connector 5-pin, JIC/Wiring, offered
+    in both standards as the drive terminals are; pins 1-5 a column 1/4" apart, wires on the
+    left), tag prefix X (the owner tags them X01; IEC 81346-2's class too), a footprint a
+    gender (M12 5-pin male / female, Generic/Connectors) and a generic part a gender (no maker
+    or catalog number) tying the symbol to it. Faces viewed from the mating side, key up: male
+    1 upper right, 2 upper left, 3 lower left, 4 lower right (counterclockwise), female the
+    mirror image (clockwise, the owner's drawing), 5 in the middle, as Phoenix Contact 1422985,
+    binder 763 and Murrelektronik 7000-12041 data sheets draw them (IEC 61076-2-101 itself
+    not read). Contacts on a 5 mm circle, nut 14.8 mm; the carrier (9 mm) and key width drawn
+    by eye. Colors in the description: 1 BN, 2 WH, 3 BU, 4 BK, 5 GY (IEC 60947-5-2; Amphenol
+    LTW's cordsets), with a note that some 5-wire cordsets (Phoenix, Murrelektronik) have
+    GN/YE on 5. Not done: a 4-pin (the owner: 5-pin), M8, other codings (B, D, X...).
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).

@@ -13,8 +13,9 @@ A part ties a manufacturer's part number to its schematic symbol and its panel f
 placing the part's symbol fills in its manufacturer, catalog number and description.
 
 The program's own JIC/NFPA symbols (symbols_jic.py), IEC 60617 symbols (symbols_iec.py),
-generic footprints (footprints_generic.py) and Allen-Bradley parts and footprints
-(allen_bradley.py) are listed too, read-only; a block or part of yours with the same name (or
+generic footprints (footprints_generic.py), Allen-Bradley parts and footprints
+(allen_bradley.py) and the M12 connector's symbol, footprints and parts (connectors.py) are
+listed too, read-only; a block or part of yours with the same name (or
 id) takes their place.
 """
 
@@ -72,7 +73,10 @@ class Part:
 
     def label(self):
         bits = [b for b in (self.manufacturer, self.catalog) if b]
-        out = " ".join(bits) or "(no part number)"
+        out = " ".join(bits)
+        if not out and self.description:
+            return self.description     # (a generic part, no maker: the M12 connector's)
+        out = out or "(no part number)"
         if self.description:
             out += " - " + self.description
         return out
@@ -139,18 +143,21 @@ class Library:
             from .symbols_iec import iec_symbols
             from .footprints_generic import builtin_footprints
             from .allen_bradley import ab_footprints, ab_symbols
+            from . import connectors
             self._builtins = {
                 "symbol": {b.name: b for b in builtin_symbols() + ab_symbols() +
-                           iec_symbols()},
-                "footprint": {b.name: b for b in builtin_footprints() + ab_footprints()}}
+                           iec_symbols() + connectors.symbols()},
+                "footprint": {b.name: b for b in builtin_footprints() + ab_footprints() +
+                              connectors.footprints()}}
         return self._builtins.get(kind, {})
 
     def builtin_parts(self):
-        """The program's own parts (Allen-Bradley catalog numbers: allen_bradley.py), read
-        only: {id: Part}."""
+        """The program's own parts (Allen-Bradley catalog numbers: allen_bradley.py; the M12
+        connector's genders: connectors.py), read only: {id: Part}."""
         if getattr(self, "_builtin_parts", None) is None:
             from .allen_bradley import ab_parts
-            self._builtin_parts = {p.id: p for p in ab_parts()}
+            from . import connectors
+            self._builtin_parts = {p.id: p for p in ab_parts() + connectors.parts()}
         return self._builtin_parts
 
     def blocks(self, kind):

@@ -149,7 +149,8 @@ class AllenBradleyTest(unittest.TestCase):
 
     def test_parts_link_blocks_that_exist(self):
         syms, fps = self.lib.builtins("symbol"), self.lib.builtins("footprint")
-        parts = [p for p in self.lib.parts() if p.builtin]
+        # (the Allen-Bradley ones; the M12 connector's generic parts: test_0311_m12)
+        parts = [p for p in self.lib.parts() if p.builtin and p.id.startswith("ab-")]
         self.assertGreaterEqual(len(parts), 50)
         cats = {p.catalog for p in parts}
         for c in ("100-C09D10", "140M-C2E-C10", "700-HA32Z24", "800F-X10", "1492-J3",
