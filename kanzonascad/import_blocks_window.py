@@ -24,6 +24,7 @@ CHOICE_LABELS = (("skip", "Skip it"), ("replace", "Replace it"), ("both", "Keep 
 THUMB = 40
 FILL_ROWS = 25          # (rows listed between two turns of the event loop)
 WRITERS = 8             # (block files written at once: put_in)
+BATCH = 64              # (block files written in one batch at most: put_in)
 READ_AHEAD = 4          # (files read ahead at once: scan)
 COLUMNS = ("Block", "Kind", "Pins", "File", "Status", "Name already in the library")
 
@@ -60,10 +61,67 @@ class Progress:
         QApplication.processEvents()
         self._t = time.perf_counter()
 
+    def since(self):
+        """Seconds since the event loop last turned."""
+        return time.perf_counter() - self._t
+
     def close(self):
         self.dlg.reset()
         self.dlg.close()
         self.dlg.deleteLater()
+
+
+class Threads:
+    """n threads doing the work handed to them (submit: a concurrent.futures Future), in the
+    order given, as a ThreadPoolExecutor does; but the event loop never waits for them:
+    they are started without waiting for each to run, and close() doesn't wait for them to
+    end. (threading.Thread.start waits until its thread runs: on a busy computer that waits
+    for the computer to give it a turn. The Windows build, 0.30.6: a step of 0.19 s between
+    two turns of the event loop, the one that started the 8 writers; on Linux with every
+    processor busy, 8 such starts took 25 ms, 58 at worst, against 0.2 ms for these.)"""
+
+    def __init__(self, n):
+        import _thread
+        import queue
+        self._n = n
+        self._jobs = queue.SimpleQueue()
+        for _i in range(n):
+            _thread.start_new_thread(self._work, ())
+
+    def _work(self):
+        while True:
+            job = self._jobs.get()
+            if job is None:
+                return
+            fut, fn, args = job
+            if not fut.set_running_or_notify_cancel():
+                continue
+            try:
+                result = fn(*args)
+            except BaseException as ex:     # (handed to whoever waits on fut, as a pool does)
+                fut.set_exception(ex)
+            else:
+                fut.set_result(result)
+
+    def submit(self, fn, *args):
+        from concurrent.futures import Future
+        fut = Future()
+        self._jobs.put((fut, fn, args))
+        return fut
+
+    def close(self):
+        """The work not started yet not done (its futures cancelled); the threads end once
+        the work under way is done."""
+        import queue
+        while True:
+            try:
+                job = self._jobs.get_nowait()
+            except queue.Empty:
+                break
+            if job is not None:
+                job[0].cancel()
+        for _i in range(self._n):
+            self._jobs.put(None)
 
 
 def scan(parent, paths):
@@ -76,11 +134,10 @@ def scan(parent, paths):
     just written can take a while to open, the computer's virus scanner looking at it first
     (0.29: one step of 0.12 s on the Windows build, the others 0.01 s)."""
     from collections import deque
-    from concurrent.futures import ThreadPoolExecutor
     prog = Progress(parent, "Reading %d drawing%s..." % (len(paths), "" if len(paths) == 1
                                                           else "s"), len(paths))
     rows = []
-    pool = ThreadPoolExecutor(READ_AHEAD)
+    pool = Threads(READ_AHEAD)
     ahead = deque()             # [(path, its load's future)], in order
     todo = iter(paths)
     try:
@@ -99,7 +156,7 @@ def scan(parent, paths):
         return rows, prog.longest
     finally:
         # (Cancel: the reads not started aren't; one under way finishes on its own)
-        pool.shutdown(wait=False, cancel_futures=True)
+        pool.close()
         prog.close()
 
 
@@ -117,73 +174,99 @@ def _wait(prog, fut):
 
 def put_in(parent, importer):
     """The importer's blocks put in the library: each decided on the event loop
-    (Importer.next_write), its file written on a thread (Importer.write: no Qt, no project,
-    only the library's file), up to WRITERS at a time, the event loop turning meanwhile;
-    Cancel puts the library back as it was (on a thread too). Returns (finished, the
-    longest time the event loop waited, in seconds).
+    (Importer.next_write), their files written on threads a batch at a time
+    (Importer.write_batch: no Qt, no project, only the library's files), the event loop
+    turning meanwhile; Cancel puts the library back as it was (on a thread too). Returns
+    (finished, the longest time the event loop waited, in seconds).
 
     Nothing here waits on the disk on the event loop: Importer.next_write decides from the
     library's files listed when the Importer was made, and every read, write, rename and
     flush is the threads', and they do no Python work to speak of that the event loop would
     wait its turn behind (0.27.1: one step of 0.45 s on the Windows build, the event loop
-    looking for each file and the threads making each file's text).
+    looking for each file and the threads making each file's text). Nor does it wait on the
+    threads: they are started without waiting for them to run (Threads), and the event loop
+    only looks whether a batch is done.
 
-    A block file is flushed to disk (fsync) before it takes its name, a wait on the disk: one
-    took 0.22 s on the Windows build, and the self-test's 200, one after the other, took 12
-    and 15 s there on a busy disk (2 s on a quiet one). Written a few at a time, the waits
-    overlap."""
+    A block file is flushed to disk before it takes its name, a wait on the disk: one took
+    0.22 s on the Windows build, and the self-test's 200 took 12 to 15 s there on a busy disk
+    (2 s on a quiet one), one after the other and, from 0.27.1, 8 at once alike: the disk
+    empties its cache for one flush at a time. So the files are written in batches
+    (library.write_texts): the disk asked once a batch. One batch is written while the next
+    is decided; a file a row before is in is written in the batch after it."""
     from collections import deque
-    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import wait
     prog = Progress(parent, "Putting %d block%s in the library..." % (
         importer.total(), "" if importer.total() == 1 else "s"), importer.total())
-    busy = deque()              # [(write, its future)], oldest first
-    done = 0
+    writers = Threads(WRITERS)          # (each file's steps, several at once)
+    batches = Threads(1)                # (one batch after the other, in order)
+    busy = deque()                      # [(writes, the batch's future)], oldest first
+    batch, paths = [], set()            # (decided, not handed over yet; their files)
+    state = {"done": 0, "more": True}
+
+    def hand_over():
+        busy.append((list(batch), batches.submit(importer.write_batch, list(batch), writers)))
+        batch.clear()
+        paths.clear()
 
     def finish_oldest():
-        nonlocal done
-        w, fut = busy.popleft()
-        error = _wait(prog, fut)
-        if error is not None and not isinstance(error, OSError):
+        """The oldest batch, done: its blocks noted and counted, in the rows' order."""
+        ws, fut = busy.popleft()
+        error = fut.exception()
+        if error is not None:           # (a file's OSError is in its result)
             raise error
-        importer.wrote(w, None if error else fut.result(), error)
-        done += 1
-        if not prog.tick(done):
+        cancelled = False
+        for w, (old, error) in zip(ws, fut.result()):
+            importer.wrote(w, old, error)       # (all of them, Cancel or not: for rollback)
+            state["done"] += 1
+            cancelled = cancelled or not prog.tick(state["done"])
+        if cancelled:
             raise _Cancelled
 
+    def decide():
+        w = importer.next_write()
+        if w is False:
+            state["more"] = False
+        elif w is None:                 # (skipped)
+            state["done"] += 1
+            if not prog.tick(state["done"]):
+                raise _Cancelled
+        else:
+            key = os.path.normcase(w.path)
+            if key in paths:            # (a file a row before is writing: the next batch)
+                hand_over()
+            batch.append(w)
+            paths.add(key)
+
     try:
-        with ThreadPoolExecutor(WRITERS) as pool:
-            try:
-                while True:
-                    w = importer.next_write()
-                    if w is False:
-                        break
-                    if w is None:               # (skipped)
-                        done += 1
-                        if not prog.tick(done):
-                            raise _Cancelled
-                        continue
-                    # (a file a row before this one is still writing: that one first)
-                    while busy and (len(busy) >= WRITERS or
-                                    any(os.path.normcase(o.path) == os.path.normcase(w.path)
-                                        for o, _f in busy)):
-                        finish_oldest()
-                    busy.append((w, pool.submit(importer.write, w)))
-                while busy:
+        try:
+            while state["more"] or batch or busy:
+                if busy and busy[0][1].done():
                     finish_oldest()
-            except _Cancelled:
-                for _w, fut in busy:            # (those not started yet aren't)
-                    fut.cancel()
-                for w, fut in busy:             # (those started finish before rollback)
-                    if not fut.cancelled():
-                        error = _wait(prog, fut)
-                        importer.wrote(w, None if error else fut.result(), error)
-                busy.clear()
-                error = _wait(prog, pool.submit(importer.rollback))     # (the disk: a thread)
-                if error is not None:
-                    raise error
-                return False, prog.longest
+                elif state["more"] and len(batch) < BATCH and prog.since() < 0.02:
+                    decide()
+                elif batch and (not busy or (len(busy) < 2 and (
+                        len(batch) >= BATCH or not state["more"]))):
+                    hand_over()         # (the writers kept busy, one batch ahead at most)
+                else:
+                    if busy:
+                        wait([busy[0][1]], timeout=0.01)
+                    prog.turn()
+        except _Cancelled:
+            for _ws, fut in busy:       # (those not started yet aren't)
+                fut.cancel()
+            for ws, fut in busy:        # (one under way finishes before rollback)
+                if not fut.cancelled() and _wait(prog, fut) is None:
+                    for w, (old, error) in zip(ws, fut.result()):
+                        importer.wrote(w, old, error)
+            busy.clear()
+            error = _wait(prog, batches.submit(importer.rollback))     # (the disk: a thread)
+            if error is not None:
+                raise error
+            return False, prog.longest
         return True, prog.longest
     finally:
+        writers.close()
+        batches.close()
         prog.close()
 
 
