@@ -290,18 +290,22 @@ class Importer:
         return Write(r, name, self.dest._path(r.kind, name), defn, L.block_text(defn))
 
     def write(self, w):
-        """The block's file written: what it held before read (for rollback), then the new
-        text flushed to disk before it takes the name (library._write_text). Only the disk:
-        no Qt, no project, no Python work to speak of, so it can run on a thread of its own
-        while the event loop turns. Returns what the file held before (None: there was
+        """One block's file written (write_batch): what it held before (None: there was
         none); OSError when it can't be written."""
-        old = None
-        if os.path.exists(w.path):
-            with open(w.path, "rb") as f:
-                old = f.read()
-        self.dest.ensure()
-        L._write_text(w.path, w.text)
+        (old, error), = self.write_batch([w])
+        if error is not None:
+            raise error
         return old
+
+    def write_batch(self, ws, pool=None):
+        """These blocks' files written (no file twice), what each held before read first
+        (for rollback): library.write_texts, each file's text flushed to disk before it takes
+        its name, all of them at once on pool's threads. Only the disk: no Qt, no project, no
+        Python work to speak of, so it can run on a thread of its own while the event loop
+        turns. Returns [(what the file held before or None, None) or (None, its OSError)], in
+        order."""
+        self.dest.ensure()
+        return L.write_texts([(w.path, w.text) for w in ws], pool)
 
     def wrote(self, w, old=None, error=None):
         """A write() finished (old: what it returned; error: its OSError, or None): noted for
@@ -331,14 +335,19 @@ class Importer:
             pass
 
     def rollback(self):
-        """Every file written put back as it was (a new one deleted)."""
-        for path, old in reversed(self.written):
-            if old is None:
-                if os.path.exists(path):
-                    os.remove(path)
-            else:
-                with open(path, "wb") as f:
-                    f.write(old)
+        """Every file written put back as it was (a new one deleted), the old ones written
+        back safely (library.write_texts), so a crash in the middle leaves no half-written
+        file either; OSError when one can't be."""
+        first = {}                  # {file: what it held before the import}
+        for path, old in self.written:
+            first.setdefault(path, old)
+        for _old, error in L.write_texts([(path, old) for path, old in first.items()
+                                          if old is not None]):
+            if error is not None:
+                raise error
+        for path, old in first.items():
+            if old is None and os.path.exists(path):
+                os.remove(path)
         self.written = []
         self.imported = []
 
