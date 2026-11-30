@@ -140,7 +140,7 @@ TEXT_TAG = "KZTEXT"                 # (a flipped block's own texts, as locked AT
 
 # what a block's attributes carry out to AutoCAD (KanzonasCAD's own, internal ones stay home)
 _INTERNAL = {"DEV", "PARENT", "TAG_LOCK", "XREF", "XDEV", "FROM", "TAGLINK", "PART", "SLOT",
-             "NO_FP"}
+             "NO_FP", "STRIPGRP"}
 
 
 def _write_picture(doc, msp, e, path, n):
@@ -342,6 +342,10 @@ def _write_insert(doc, msp, ins, names, flipped=()):
             _text_attrib(ent, t)
     for pt in ins.pin_texts():
         _write(msp, pt.copy(layer=ins.layer or "0"))
+    st = ins.strip_text()
+    if st is not None:
+        # (a terminal strip's tag once over a group of its terminals: stripgroups.py)
+        _write(msp, st.copy(layer=ins.layer or "0"))
 
 
 def _layer_color(dl, color):

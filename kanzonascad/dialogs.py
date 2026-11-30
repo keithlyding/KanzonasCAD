@@ -775,6 +775,16 @@ def project_properties(parent, project, tab=0):
     fp_h.setToolTip("How tall what footprints show on them is, on paper (every footprint in "
                     "the project)")
     form.addRow("Footprint label height (on paper)", fp_h)
+    # (the owner, 0.31.1: "I'd like the group of four to only be labeled once", "Tag once,
+    # numbers each")
+    from . import stripgroups
+    strip_once = QCheckBox("Terminal strips: tag once over each group, numbers on each")
+    strip_once.setObjectName("fp_strip_tag_once")
+    strip_once.setChecked(stripgroups.on(project))
+    strip_once.setToolTip("Terminals of one strip side by side in a row show their numbers "
+                          "(1, 2, 3...) and the strip's tag once over the group, like a "
+                          "marker strip; unticked, each shows TB101-4")
+    form.addRow("", strip_once)
     # (0.28: Terminal wire labels, a panel sheet's footprint terminals with their wires)
     from . import panelwiring
     fp_wh = QDoubleSpinBox()
@@ -940,6 +950,7 @@ def project_properties(parent, project, tab=0):
     settings["xref_height"] = xref_h.value()
     settings["xref_device"] = xdev.isChecked()
     settings["fp_label_height"] = fp_h.value()
+    settings[stripgroups.SETTING] = strip_once.isChecked()
     settings[panelwiring.HEIGHT] = fp_wh.value()
     settings["fp_label_color"] = fp_c.color if fp_c_on.isChecked() and fp_c.color not in (
         None, M.ADAPTIVE) else ""

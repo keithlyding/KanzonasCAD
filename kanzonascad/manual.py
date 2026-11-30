@@ -1904,6 +1904,19 @@ poles are numbered for timed contacts (n5/n7 the common, n6 NC, n8 NO: 15/17, 16
 Terminal block footprint for that terminal: when you place one, type the terminal as
 <b>TB1-4</b> when asked which device it is (its strip's tag, a dash and its number), or
 double-click it and type its <b>Terminal number</b> (it then shows TB1-4).</p>
+<p><b>A strip's tag once over its terminals:</b> terminals of one strip placed side by side in a
+row (butted, or with an end plate between; turned alike, their middles on one line) show the
+strip's tag once, centered over the row just past its top edge, and each terminal only its
+number (1, 2, 3, 4), like a printed marker strip. Any number of terminals makes a group; one
+on its own, another strip's, one past the gap (an end stop between) or in another row shows
+TB1-4 as before. The tag and the numbers take the tag line's size and angle (the copy's,
+else its block's: Block properties, Label lines). It follows every change: move a terminal
+out of the row and it shows TB1-4 again, and the rest regroup; a terminal whose tag line you
+turned off (Footprint label) stays off and doesn't split the row. It prints and goes into PDF
+and DXF exports (the strip's tag as a text, each terminal's TAG attribute still its strip's
+tag). Panel settings, <b>Terminal strips: tag once over each group, numbers on each</b>
+turns it off for the project (each terminal shows TB1-4); it is on in new projects and off
+in projects made before 0.31.1, which open as they were drawn.</p>
 <p><b>Terminal wire labels</b> (Panel tab: Terminals) turns the labels on or off for the panel
 sheet shown (each panel sheet has its own; one step to Undo, kept with the project): each
 terminal of each footprint is labeled with its wire number and where the wire goes, <b>6001 →

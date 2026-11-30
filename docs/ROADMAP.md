@@ -394,6 +394,19 @@ nobody understands).
     wire numbered so, another name or those connectors renamed first. Found while doing it,
     not fixed: answered Source there, the wire takes the number but the source arrow keeps its
     old name (the cross-reference path doesn't run name_refused).
+  - **A strip's tag once over a group of its terminals** ("I'd like the group of four to only
+    be labeled once on the footprint"; asked, "Tag once, numbers each"): stripgroups.py.
+    Decided here: a group is two or more terminal footprints of one strip on one sheet,
+    turned, flipped and scaled alike, their bodies' middles on one line (0.05") and butted
+    (gap 0.1" at most: an end plate fits, an end stop ends it); only those showing the tag
+    line count, and one turned off by hand doesn't split the row. Each shows its number; the
+    first of the row also the strip's tag, centered over the row past the bodies' top edge, at
+    the tag line's size and angle (block-level angle included). Kept on the terminals as
+    attribute STRIPGRP ("1", the first "x,y" in its own coordinates), as xrefs' TAGLINK, worked
+    out in the edit that changes their sheet (only the sheets it touched), so drawing, hit
+    tests, print, PDF and DXF need nothing more. A project setting (Panel settings), on for new
+    projects, off for those of before (opened as drawn). Speed: "speed budget (terminal strip
+    groups)", 2,000 terminals placed, drawn, one moved out, all moved, undone.
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).

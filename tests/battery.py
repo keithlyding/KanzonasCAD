@@ -4779,6 +4779,61 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if st.jumpers:
             kinds.add("jumper")
 
+    def op_strip_group():
+        # (0.31.1) terminals of a strip placed side by side on a panel sheet through Insert, as
+        # a user lays out a strip (each typed as its terminal, TB1-4), sometimes with Panel
+        # settings' "tag once" turned off or on; battery_checks.strip_groups_right works out
+        # from each terminal's drawing which show their number alone and the strip's tag once
+        from PySide6.QtWidgets import QCheckBox
+        from kanzonascad import dialogs, panelwiring, strips
+        from kanzonascad.stripgroups import SETTING
+        if s is p.title_block or s.kind != "panel":
+            return
+        if rnd.random() < 0.15:
+            want = not p.settings.get(SETTING, True)
+            real = dialogs.QDialog.exec
+
+            def answer(dlg):
+                dlg.findChild(QCheckBox, "fp_strip_tag_once").setChecked(want)
+                return QDialog.Accepted
+            dialogs.QDialog.exec = answer
+            try:
+                win.project_properties()
+            finally:
+                dialogs.QDialog.exec = real
+            assert bool(p.settings.get(SETTING)) == want, "Panel settings: tag once not kept"
+            BC.strip_groups_right(p)
+            return
+        tbs = [e for sh in p.sheets for e in sh.inserts() if strips.is_strip_device(e)
+               and e.attrs.get("TAG")]
+        names = [n for n in lib.blocks("footprint")[0]
+                 if panelwiring.terminal_block(lib.get("footprint", n)) and
+                 lib.get("footprint", n).pins]
+        if not tbs or not names:
+            return
+        tb = rnd.choice(tbs)
+        defn = lib.get("footprint", rnd.choice(names))
+        bb = defn.entities[0].bbox()
+        step = bb[2] - bb[0]
+        start = pt()
+        n = rnd.randint(2, 5)
+        made = []
+        for i in range(n):
+            before = set(s.entities)
+            v.run(C.InsertCmd, defn, {})
+            if v.cmd is not None:
+                v.input_text(fmt((start[0] + i * step, start[1])))
+            c = v.cmd
+            if c is not None and c.pending is not None:
+                v.input_text("%s-%d" % (tb.attrs["TAG"], rnd.randint(1, 40)))
+            finish()
+            made += [e for k, e in s.entities.items() if k not in before and
+                     panelwiring.terminal_block(e.defn)]
+        if len(made) == n and all(e.attrs.get("TERM") and "tag" in M.label_keys(e.label)
+                                  for e in made) and p.settings.get(SETTING, True):
+            BC.CHECKED["a row of terminals placed, grouped"] += 1
+        BC.strip_groups_right(p)
+
     def op_panel_wiring():
         # (0.28) panel wiring as a user works with it: a sheet made a panel sheet (Sheet
         # properties' Kind); footprints with terminal positions placed for devices through
@@ -6609,7 +6664,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_join, 3), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
-             (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1)]
+             (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_strip_group, 2)]
     fns = [f for f, w in table for _i in range(w)]
     roundtrips = 0
     path = os.path.join(out, "random.kzcad")
@@ -6637,6 +6692,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     blocks_known(p, other)
                 BC.footprints_follow(p)
                 BC.footprint_label_heights(p)
+                BC.strip_groups_right(p)
                 BC.arrows_follow(p)
                 BC.missing_right(win, p)
                 BC.twins_apart(p)
@@ -6932,6 +6988,19 @@ def mixed_project(win):
         "tag": 0.12 * panel.k(), "cat": 0.08 * panel.k(), "HP": 0.2 * panel.k()}
     assert {k: t.angle for k, t in fpi.label_texts()} == {"tag": 0.0, "cat": 270.0,
                                                           "HP": 270.0}
+    # (0.31.1) three terminals of a strip butted side by side: its tag once over them, a number
+    # on each
+    tbd = lib.get("footprint", "Terminal block 2.5 mm2 (#12 AWG)")
+    tbw = tbd.entities[0].bbox()[2] - tbd.entities[0].bbox()[0]
+    with p.edit("a group of terminals") as ed:
+        ed.block(tbd)
+        grp = [ed.add(panel, M.Insert(tbd.name, (40 + i * tbw, 20), defn=p.blocks[tbd.name],
+                                      attrs={"TAG": "TB9", "TERM": str(i + 11)},
+                                      tag_h=0.08 * panel.k(), label="tag"))
+               for i in range(3)]
+    assert [(dict(panel.entities[e.id].label_texts())["tag"].text,
+             getattr(panel.entities[e.id].strip_text(), "text", None)) for e in grp] == [
+        ("11", "TB9"), ("12", None), ("13", None)]
     with p.edit("a wire showing its color") as ed:
         w0 = next(iter(p.sheets[0].wires()), None)
         if w0 is not None:

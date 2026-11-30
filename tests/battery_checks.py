@@ -2436,3 +2436,83 @@ def panel_wiring_right(project):
             sorted(map(str, (have_l - want_l).elements()))[:3])
         if want_l:
             CHECKED["terminal wire labels as the wires and pins say"] += 1
+
+
+def strip_groups_right(project):
+    """(0.31.1) A strip's tag once over a group of its terminals side by side, worked out here
+    from each terminal footprint's own drawing (not stripgroups.py's rows): with Panel settings'
+    "tag once" on, a terminal showing its tag line beside another of its strip that shows it
+    too (turned, flipped and scaled alike, their bodies' middles on one line, butted: well
+    inside the tolerances) shows its number alone, one in no group TB1-4, a terminal marked
+    has a neighbor of its strip at all (any terminal of it, within the tolerances), each group
+    mark's first terminal shows the strip's tag once; with it off, no mark anywhere."""
+    from kanzonascad.stripgroups import ALIGN, GAP, GROUP, SETTING
+    on = bool(project.settings.get(SETTING, True))
+    for s in project.sheets:
+        terms = []
+        for e in s.inserts():
+            d = e.defn
+            if d is None or d.kind != "footprint" or not (
+                    "terminal" in d.name.lower() or "terminal" in (d.category or "").lower()):
+                continue
+            if not (e.attrs.get("TAG") or "").strip() or not (e.attrs.get("TERM") or "").strip():
+                assert not e.attrs.get(GROUP), "a footprint with no strip or number in a group"
+                continue
+            xs, ys = [], []
+            for p in d.entities:
+                b = p.bbox()
+                xs += [b[0], b[2]]
+                ys += [b[1], b[3]]
+            mid = e.to_world(((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0))
+            a = math.radians(e.angle)
+            terms.append((e, (e.attrs["TAG"].strip().upper(), round(e.angle % 360.0, 6),
+                              e.mirror, round(e.scale, 9)),
+                          mid[0] * math.cos(a) + mid[1] * math.sin(a),
+                          -mid[0] * math.sin(a) + mid[1] * math.cos(a),
+                          (max(xs) - min(xs)) / 2.0 * e.scale))
+        if not on:
+            assert not any(t[0].attrs.get(GROUP) for t in terms), \
+                "a terminal in a group with Panel settings' tag once off"
+            continue
+
+        def near(t, u, align, gap):
+            return t[1] == u[1] and abs(t[3] - u[3]) <= align and \
+                -min(t[4], u[4]) <= abs(t[2] - u[2]) - t[4] - u[4] <= gap
+        heads = collections.Counter()
+        marked = collections.Counter()
+        for t in terms:
+            e = t[0]
+            shows = "tag" in M.label_keys(e.label)
+            g = e.attrs.get(GROUP)
+            if g:
+                assert shows, "a terminal with its tag line off in a group"
+                assert any(t[1] == u[1] and abs(t[3] - u[3]) <= ALIGN + 1e-6 and
+                           abs(t[2] - u[2]) <= t[4] + u[4] + GAP + 1e-6
+                           for u in terms if u[0] is not e), \
+                    "terminal %s-%s in a group with no terminal of its strip beside it" % (
+                        e.attrs["TAG"], e.attrs["TERM"])
+                marked[t[1]] += 1
+                if "," in g:
+                    heads[t[1]] += 1
+                    st = e.strip_text()
+                    assert st is not None and st.text == e.attrs["TAG"].strip(), \
+                        "a group's first terminal shows %r over it" % (st and st.text)
+                    CHECKED["a strip's tag once over its group"] += 1
+            if shows:
+                want = e.attrs["TERM"].strip() if g else "%s-%s" % (
+                    e.attrs["TAG"].strip(), e.attrs["TERM"].strip())
+                got = dict(e.label_texts()).get("tag")
+                assert got is not None and got.text == want, \
+                    "terminal %s-%s shows %r, not %r" % (e.attrs["TAG"], e.attrs["TERM"],
+                                                         got and got.text, want)
+                if not g:
+                    for u in terms:
+                        if u[0] is not e and "tag" in M.label_keys(u[0].label) and \
+                                near(t, u, ALIGN / 2.0, GAP / 2.0):
+                            raise AssertionError(
+                                "terminals %s-%s and %s beside each other, not grouped" % (
+                                    e.attrs["TAG"], e.attrs["TERM"], u[0].attrs["TERM"]))
+                CHECKED["a terminal's tag line as its group says"] += 1
+        for k, n in marked.items():
+            assert 1 <= heads[k] <= n // 2, "%d group(s) shown for %d terminals of %s" % (
+                heads[k], n, k[0])

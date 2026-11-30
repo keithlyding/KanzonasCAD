@@ -71,6 +71,9 @@ DEFAULT_SETTINGS = {
     # footprint terminals' wire labels (Terminal wire labels: panelwiring.py; 0.28), paper
     # inches
     "fp_wire_label_height": 0.05,
+    # a terminal strip's tag once over each group of its terminals side by side, each showing
+    # its number (stripgroups.py; 0.31.1): off for a project from before
+    "fp_strip_tag_once": True,
     "size": "ANSI B (17 x 11)",
     "cols": 10, "rows": 8, "col_start": 1, "row_start": 0,
     "xref_auto": True,          # cross-references follow every change (else: Update command)
@@ -3039,8 +3042,11 @@ class Insert(Entity):
                 # (the footprint block's own, as the bill of materials takes it)
                 v = {"cat": d.catalog, "desc": d.description}.get(key, "")
             if key == "tag" and v and self.attrs.get("TERM", "").strip():
-                # (a terminal's footprint: its strip and number, TB1-4; 0.28)
-                v = "%s-%s" % (v, self.attrs["TERM"].strip())
+                # (a terminal's footprint: its strip and number, TB1-4; 0.28; in a group of
+                # its strip's terminals side by side, its number alone, the strip's tag once
+                # over the group: strip_text, stripgroups.py, 0.31.1)
+                v = self.attrs["TERM"].strip() if self.attrs.get("STRIPGRP") else \
+                    "%s-%s" % (v, self.attrs["TERM"].strip())
             return v or "?"
         v = self.attrs.get(key, "")
         return attr_display(key, v) if v.strip() else None
@@ -3142,6 +3148,29 @@ class Insert(Entity):
             return self.tag_h or 0.125
         return size * (self.label_k or 1.0)
 
+    def strip_text(self):
+        """The strip's tag the first terminal of a group shows once over the group
+        (stripgroups.py), or None: centered over the middle of the row's top edge, just past
+        it, at its tag line's size and angle."""
+        from .stripgroups import anchor
+        d = self.defn
+        at = anchor(self) if d is not None and d.kind == "footprint" else None
+        if at is None or "tag" not in label_keys(self.label):
+            return None
+        h = self.label_height("tag")
+        ang = self.label_angle("tag")
+        t = Text((0.0, 0.0), (self.attrs.get("TAG") or "").strip() or "?", h, ang, "center",
+                 "middle")
+        a, b = self.to_world(at), self.to_world((at[0], at[1] + 1.0))
+        L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        nx, ny = (b[0] - a[0]) / L, (b[1] - a[1]) / L       # (out of the row's top edge)
+        r = math.radians(ang)
+        w = t.width()
+        half = (abs(w * (math.cos(r) * nx + math.sin(r) * ny)) +
+                abs(h * (-math.sin(r) * nx + math.cos(r) * ny))) / 2.0
+        off = half + 0.5 * h
+        return t.copy(pos=[a[0] + nx * off, a[1] + ny * off])
+
     def label_text(self):
         """A footprint's first label line (Footprint label), or None: no label."""
         got = self.label_texts()
@@ -3167,6 +3196,9 @@ class Insert(Entity):
                     out.append(w)
                 if d.kind == "footprint":
                     labels = [t for _k, t in self.label_texts()]
+                    st = self.strip_text()
+                    if st is not None:
+                        labels.append(st)
                     out += labels
                 else:
                     t = self.tag_text()
@@ -4487,6 +4519,8 @@ class Project:
         for bd in d.get("blocks", []) or []:
             b = BlockDef.from_dict(bd)
             p.blocks[b.name] = b
+        if "fp_strip_tag_once" not in (d.get("settings") or {}):
+            p.settings["fp_strip_tag_once"] = False     # (from before 0.31.1: as drawn then)
         if "tap_numbers" not in (d.get("settings") or {}):
             p.settings["tap_numbers"] = "same"      # (from before 0.18.3: numbers as they were)
         old_labels = "fp_label_height" not in (d.get("settings") or {})
@@ -4621,6 +4655,15 @@ class _EditContext:
                 touched = {op[1] for op in self.ed.ops if op[0] == "ent"}
                 sync_block_tags(self.ed, [s for s in self.ed.project.sheets
                                           if sheets or s.id in touched])
+            setting = any(op[0] == "settings" for op in self.ed.ops)
+            if sheets or "insert" in kinds or setting:
+                # terminals of a strip side by side: its tag once over each group
+                # (stripgroups.py, 0.31.1)
+                from .stripgroups import sync as group_strips
+                touched = {op[1] for op in self.ed.ops if op[0] == "ent"}
+                group_strips(self.ed, self.ed.project, [
+                    s for s in self.ed.project.sheets
+                    if sheets or setting or s.id in touched])
             if sheets or "ladder" in kinds or any(op[0] == "settings" for op in self.ed.ops):
                 # ladders drawn or changed, pages renumbered, the numbering style changed:
                 # rung numbers (0.22)
