@@ -2,8 +2,8 @@
 device's", then "footprint shows , its device is None"): a symbol made with Make block was
 placed with no tag and no hidden id; its tag locked (Lock numbers), then copied, the copy got
 a hidden id but, locked, no tag; a footprint linked to it showed an empty tag for a device
-with none. Make block now tags the copy it places as Insert does, and a copy of a device
-locked with no tag gets one."""
+with none. Make block now tags the copy it places as Insert does. A copy of a locked device
+gets no tag, for you to type (0.30.8)."""
 import unittest
 
 from tests.util import APP, window, type_in
@@ -42,7 +42,10 @@ class UntaggedDevicesTest(unittest.TestCase):
         self.assertTrue(ins.attrs.get("DEV"))
         self.assertIn(ins.attrs["DEV"], tags.devices(self.p))
 
-    def test_copy_of_a_device_locked_with_no_tag_gets_one(self):
+    def test_copy_of_a_device_locked_gets_none_to_type(self):
+        # (0.30.8, the owner: "Blank, type them": a copy of a locked device, its tag typed or
+        # none, gets none, locked, for you to type; up to 0.30.7 one with no tag got one, and
+        # a typed one was kept, a duplicate)
         d = M.BlockDef("Untagged coil", "symbol", [M.Circle((0, 0), 0.125)],
                        pins=[{"name": "A1", "pos": (-0.25, 0)}], role="device", prefix="CR")
         with self.p.edit("place") as ed:
@@ -50,21 +53,17 @@ class UntaggedDevicesTest(unittest.TestCase):
             e = ed.add(self.s, M.Insert(d.name, (5, 5), defn=self.p.blocks[d.name],
                                         attrs={"TAG_LOCK": "1"}))
         got = tags.retag_copies(self.p, self.s, [e.copy()])[0]
-        self.assertEqual(got.attrs.get("TAG"), "CR101")
+        self.assertNotIn("TAG", got.attrs)
+        self.assertEqual(got.attrs.get("TAG_LOCK"), "1")
         self.assertTrue(got.attrs.get("DEV"))
-        # a locked tag is still kept as typed
         with self.p.edit("tag") as ed:
             ed.change(self.s, e.copy(attrs={"TAG_LOCK": "1", "TAG": "K7"}))
         got = tags.retag_copies(self.p, self.s, [self.s.entities[e.id].copy()])[0]
-        self.assertEqual(got.attrs.get("TAG"), "K7")
-        # a footprint linked to the copy shows its tag
+        self.assertNotIn("TAG", got.attrs)
+        # added, numbering leaves it so
         with self.p.edit("copy") as ed:
-            c = ed.add(self.s, tags.retag_copies(
-                self.p, self.s, [self.s.entities[e.id].copy(attrs={"TAG_LOCK": "1"})])[0])
-        fp = tags.link_footprint({}, c)
-        self.assertEqual(fp["TAG"], c.attrs["TAG"])
-        self.assertTrue(fp["TAG"])
-
+            c = ed.add(self.s, got)
+        self.assertNotIn("TAG", self.s.entities[c.id].attrs)
 
 if __name__ == "__main__":
     unittest.main()

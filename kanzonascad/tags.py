@@ -35,7 +35,7 @@ makes them CR6001, CR6002; on page 12, CR12001 (set_digits).
 import re
 import uuid
 
-from .model import DashBox, Insert, RATING_FIELDS
+from .model import DashBox, Insert, RATING_FIELDS, Wire
 from .symbols_iec import standard_of
 
 ORDERS = {"across": "Across, then down", "down": "Down, then across",
@@ -571,21 +571,39 @@ def sync_pages(ed, project):
             ed.change(s, e.copy(attrs=_put_tag(dict(e.attrs), give(project, pre, page, n))))
 
 
-def retag_copies(project, sheet, ents):
-    """Devices about to be added to sheet as copies (Copy, Paste, Mirror keeping the original):
-    each unlocked one gets a free tag of this page (its count kept when that's free here, so
-    CR601 pasted on page 7 becomes CR701) and every copy a new hidden id. A locked tag is kept
-    as typed."""
+def retag_copies(project, sheet, ents, links=True, keep_typed=False):
+    """Objects about to be added to sheet as copies (Copy, Ctrl+drag, Paste, Mirror keeping the
+    original, arrays, circuits, Duplicate sheet): each unlocked device gets a free tag of this
+    page (its count kept when that's free here, so CR601 pasted on page 7 becomes CR701) and
+    every copy a new hidden id. What was typed is not copied (the owner, 0.30.8: "they need to
+    either be blank or ask what they should be", then "Blank, type them"): a device with a
+    locked tag gets none (CR?), locked, for you to type; a wire with a locked number none,
+    locked (blank: numbering leaves its group without one, wirenums.sync); with links, an
+    off-sheet connector or arrow no name and no source it was linked to, so it joins nothing
+    (circuits name theirs anew). A blank copied stays blank. keep_typed: a saved circuit placed
+    keeps what was typed in it, as a part of its design (L1, a power rail's name)."""
     page = project.sheet_number(sheet)
     planned = {}                                   # prefix -> counts given in this batch
     out = []
     for e in ents:
-        if is_device(e):
+        if isinstance(e, Wire):
+            if e.num_lock and not keep_typed:
+                e = e.copy(num=None, num_lock=True)
+        elif links and isinstance(e, Insert) and e.defn is not None and \
+                e.defn.wiring == "link":
+            attrs = {k: v for k, v in e.attrs.items() if k not in ("TAG", "FROM")}
+            e = e.copy(attrs=attrs)
+        elif is_device(e):
             attrs = dict(e.attrs, DEV=uuid.uuid4().hex[:12])
-            # (a lock on no tag keeps nothing: the copy gets one, or it would be a device
-            # with no tag a footprint links to, showing none; the long battery, 0.25, seed
-            # 4913: a block made with Make block, its tags locked, then copied)
-            if not locked(e) or not (attrs.get("TAG") or "").strip():
+            if locked(e) and keep_typed and (attrs.get("TAG") or "").strip():
+                pass                    # (a circuit's tag typed in it: kept, as before)
+            elif locked(e):
+                # (typed: none, for you to type; up to 0.30.7 the typed tag was kept, a
+                # duplicate, and a lock on no tag got one, the long battery, 0.25, seed 4913:
+                # Make block now tags the device it places, so a locked device with no tag
+                # is one left blank on purpose)
+                attrs.pop("TAG", None)
+            else:
                 # (in the project's letters: a JIC device pasted into an IEC project, CR601,
                 # becomes K701; its count kept when free)
                 pre = prefix_for(project, e.defn)

@@ -368,6 +368,32 @@ nobody understands).
   - Not done: labels that move out of each other's way where terminals are closer than the
     text, a drawn point-to-point diagram (the owner's no), footprints placed for every
     terminal of a strip at once.
+- 0.30.8 (owner, Nov 30 2026; shipped ahead of 0.31): source and destination arrows, and copies.
+  - **The photo** (a rung copied with its source arrow 9003: the copy's wire numbered 9003, no
+    warning; Update numbers kept it). Cause: arrows of one name join their wires into one, so a
+    copied source's old name joined its wire to the original's. Decided here: a wire has one
+    source; a second source of a name on a wire of its own (no destination of that name beside
+    it: a chain's source carries the wire on) isn't joined, and numbering names it by its own
+    wire's number, as one with no name (wirenums._name_unnamed). The one that keeps the name:
+    on a wire whose number was typed as it, else the first in numbering order. A project saved
+    so is put right by the first edit that numbers wires (Renumber sheet, Update numbers, any
+    wire or symbol change), not by opening it.
+  - **A source arrow is "locked" when its wire's number was typed** (typing its name types the
+    wire's number, 0.27.2): no attribute of its own; Lock or untick the wire's number to change
+    it. Two sources of one name both held so are a duplicate (dupes.sources, "two sources named
+    9003", red at each).
+  - **Destinations follow their source**: checked as it stands (one group, numbered at the
+    source's page; a number typed on any piece numbers the whole wire; a lock on a destination's
+    wire from before it was paired gives way, dropped). Not changed: a destination given a name
+    no source has keeps its wire's last number until numbering gives it one.
+  - **Copies, "Blank, type them"**: a copy of a locked tag gets none, locked (CR?); of a locked
+    wire number none, locked ("blank": wirenums.sync leaves its group, its taps and a wire drawn
+    on to it without; Wire.num_lock with no number); copied arrows and connectors lose their name
+    and link (a source then takes its wire's number; the others show ?). In tags.retag_copies,
+    which Copy, Ctrl+drag, Paste, Mirror, Array, Edit array, Duplicate sheet and the I/O list use.
+    Saved circuits keep what was typed in them (keep_typed). Edit array keeps each copy's own
+    wire number when it moves it, and array membership ignores wire numbers. Supersedes 0.25's
+    "a lock on no tag gets one" (seed 4913): Make block tags what it places since then.
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).

@@ -1350,11 +1350,13 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             return
         dup_tags, dup_nums = dupes.find(d.project)
         over = dupes.over_outlets(d.project)
+        srcs = dupes.sources(d.project)
         near = nearmiss.in_project(d.project)
 
         def spot(s, m):
             return ("near", s.id, round(m[0][0], 4), round(m[0][1], 4))
         now = {("tag", t) for t in dup_tags} | {("num", n) for n in dup_nums} | {
+            ("src", n) for n in srcs} | {
             ("over", t, tuple(sorted(e.attrs["OUTLET"] for _s, e in g[1])))
             for t, g in over.items()} | {
             spot(s, m) for s, got in near.items() for m in got}
@@ -1370,7 +1372,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                   {n: g for n, g in dup_nums.items() if ("num", n) in new},
                                   {t: g for t, g in over.items() if t in newer},
                                   {s: [m for m in got if spot(s, m) in new]
-                                   for s, got in near.items()})
+                                   for s, got in near.items()},
+                                  {n: g for n, g in srcs.items() if ("src", n) in new})
             self._say(text + " (marked red on the drawing)", 10000)
 
     def _tab_changed(self, _i):
@@ -3023,14 +3026,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         for e in src:
             c = e.copy()
             c.id = None
-            if isinstance(c, M.Wire):
-                c = c.copy(num=None, num_lock=False)
-                c.id = None
-            elif isinstance(c, M.Insert) and c.defn is not None and c.defn.wiring == "link":
-                attrs = dict(c.attrs)
-                attrs.pop("TAG", None)
-                attrs.pop("FROM", None)          # (nor the source a destination was linked to)
-                c = c.copy(attrs=attrs)
+            if isinstance(c, M.Wire) and not c.num_lock:
+                # (numbered as the copy's own; a typed number, an arrow's or a connector's
+                # name and a typed tag are left blank to type: tags.retag_copies, 0.30.8)
+                c = c.copy(num=None)
                 c.id = None
             ents.append(c)
         from . import udts
