@@ -2838,9 +2838,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         assert len(p.undo_stack) == n0 + 1, "Stretch took more than one step"
 
+        # (the window as typed: fmt keeps 12 digits, so far out a corner moves by a few
+        # billionths, and an end on the window's edge as worked out here can be just outside
+        # it as typed; the long battery, 0.31, seed 5472, step 1035: x 7410.024189944134
+        # typed as 7410.02418994)
+        typed = [float(c) for c in fmt(rect[:2]).split(",") + fmt(rect[2:]).split(",")]
+
         def inside(r):
-            return rect[0] - 1e-9 <= r[0] <= rect[2] + 1e-9 and \
-                rect[1] - 1e-9 <= r[1] <= rect[3] + 1e-9
+            return typed[0] - 1e-9 <= r[0] <= typed[2] + 1e-9 and \
+                typed[1] - 1e-9 <= r[1] <= typed[3] + 1e-9
         for x in before.values():
             got = s.entities.get(x.id)
             if got is None or all(inside(r) for r in x.points):
@@ -5803,7 +5809,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     x0, y0 = (0.5 + (i % 30) * 0.3) * k, (0.5 + (i // 30) * 0.2) * k
                     ed.add(s, M.Wire([(x0, y0), (x0 + 0.2 * k, y0)]))
             mine = set(s.entities)
-            before = {(sh.id, x.id): (x.num, x.num_lock) for sh in p.sheets for x in sh.wires()}
+            # (a wire joined to a locked one carries the locked number: its group's, typed;
+            # the long battery, seed 5472, step 2047: 1149 on an unlocked piece)
+            locked_group = {(sh.id, x.id) for members in wirenums.groups(p)[0].values()
+                            if any(y.num_lock for _sh, y in members) for sh, x in members}
+            before = {(sh.id, x.id): (x.num, x.num_lock or (sh.id, x.id) in locked_group)
+                      for sh in p.sheets for x in sh.wires()}
             locked_counts = {wirenums.split(x.num, w + 1)[:2] for sh in p.sheets
                              for x in sh.wires() if x.num_lock and wirenums.split(x.num, w + 1)}
             n_asked, steps = len(asked_wires), len(p.undo_stack)
@@ -5824,9 +5835,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if not declined and asked_wires[-1][2]:
                 assert wirenums.digits(p) == w + 1 and len(p.undo_stack) == steps + 2, \
                     "Yes didn't switch to %d digits in a step of its own" % (w + 1)
-                got = wirenums.split(s.entities[new[0].id].num or "", w + 1)
-                assert got is not None and got[0] == page and got[1] >= top - 1, \
-                    s.entities[new[0].id].num
+                # (the new wire takes the lowest count of its page free in the new digits,
+                # worked out from every other wire's number: past the filled ones, or one a
+                # locked number of the old digits held and no longer does, 2001 typed reads
+                # as no count with four; the long battery, seed 5472, step 894: 20001)
+                mine_num = s.entities[new[0].id].num
+                got = wirenums.split(mine_num or "", w + 1)
+                taken = set()
+                for sh in p.sheets:
+                    for x in sh.wires():
+                        c = wirenums.split(x.num or "", w + 1)
+                        # (a locked number holds the count it reads as, an ending too)
+                        if x.num != mine_num and c and c[0] == page and \
+                                (not c[2] or x.num_lock):
+                            taken.add(c[1])
+                assert got is not None and got[0] == page and got[1] not in taken and \
+                    all(c in taken for c in range(1, got[1])), \
+                    "the new wire is %s, not the lowest free count of page %s" % (
+                        s.entities[new[0].id].num, page)
                 for (sid, wid), (num, lock) in before.items():
                     sh = p.sheet_by_id(sid)
                     x = sh.entities.get(wid)
