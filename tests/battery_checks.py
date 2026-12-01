@@ -2471,6 +2471,39 @@ def strips_right(project):
                 "terminal %s-%s's sides %r" % (st.tag, r.num, [x.pin for x in mine])
             if many or len(r.places) != 1:
                 continue
+            j = _junction_under(wires, pins)
+            if j is not None:
+                # (the owner, Dec 1 2026: a terminal centered on a junction, every wire there
+                # landing on it; its sides between them reach all their group reaches)
+                at = [w for w in wires if w.touches(j, TOL)]
+                want_nums = {w.num or "?" for w in at} if numbered else set()
+                got_nums = {n for x in mine for n in x.wires}
+                assert got_nums == want_nums, "terminal %s-%s on a junction: wires %r, there %r" \
+                    % (st.tag, r.num, sorted(got_nums), sorted(want_nums))
+                group = _wire_group(wires, at)
+                ws = [w for w in wires if w.id in group]
+                lands, linked = set(), False
+                for x in s.inserts():
+                    d = x.defn
+                    if x.id == e.id or d is None or d.kind != "symbol" or not d.pins:
+                        continue
+                    xj = _junction_under(wires, dict(x.pin_points())) if _has_term(x) else None
+                    for pn, xq in x.pin_points():
+                        if any(w.touches(xj or xq, TOL) for w in ws):
+                            if d.wiring == "link":
+                                linked = True
+                            else:
+                                lands.add((x.id, pn))
+                got = {(x.id, pn) for side in mine for sh, x, pn in side.to if sh is s}
+                assert linked or got <= lands, \
+                    "terminal %s-%s on a junction lands on %s, its wires reach %s" % (
+                        st.tag, r.num, sorted(got), sorted(lands))
+                run = {(x.id, pn) for sh, x, pn in (r.inside.to if r.inside else ()) if sh is s}
+                assert linked or run == lands, \
+                    "terminal %s-%s on a junction: its run reaches %s, the wires %s" % (
+                        st.tag, r.num, sorted(run), sorted(lands))
+                CHECKED["terminal on a junction: its wires and landings"] += 1
+                continue
             on = [w for q in pins.values() for w in wires if w.touches(q, TOL)]
             want_nums = {w.num or "?" for w in on} if numbered else set()
             got_nums = {n for x in mine for n in x.wires}
@@ -2484,8 +2517,10 @@ def strips_right(project):
                     d = x.defn
                     if d is None or d.kind != "symbol" or not d.pins:
                         continue
+                    # (a terminal on a junction: landed by every wire there, both sides)
+                    xj = _junction_under(wires, dict(x.pin_points())) if _has_term(x) else None
                     for pn, xq in x.pin_points():
-                        if (x.id, pn) == (e.id, name) or not any(w.touches(xq, TOL)
+                        if (x.id, pn) == (e.id, name) or not any(w.touches(xj or xq, TOL)
                                                                  for w in ws):
                             continue
                         if d.wiring == "link":
@@ -2576,6 +2611,17 @@ def panel_wiring_right(project):
                     if a != b:
                         net[b] = a
     bad = {find(g) for g in unsure}
+    # (strips' terminals centered on a junction: every wire there lands on both their sides,
+    # the owner, Dec 1 2026)
+    jt = {}
+    for s in sheets:
+        sw = None
+        for e in s.inserts():
+            if _has_term(e) and len(e.defn.pins) == 2:
+                sw = list(s.wires()) if sw is None else sw
+                j = _junction_under(sw, dict(e.pin_points()))
+                if j is not None:
+                    jt[(s.id, e.id)] = j
     # (every pin wires land on, by net)
     lands = collections.defaultdict(list)
     devs, strip_tags, dev_tags = {}, {}, {}
@@ -2587,6 +2633,10 @@ def panel_wiring_right(project):
             if d.role in ("device", "parent") and d.prefix and e.attrs.get("DEV"):
                 devs[e.attrs["DEV"]] = (s, e)
             if not d.pins or d.wiring == "link":
+                continue
+            if (s.id, e.id) in jt:
+                for g in {find(groups[(s.id, w.id)]) for w in on_pin(s, jt[(s.id, e.id)])}:
+                    lands[g].extend((s, e, name) for name, _q in e.pin_points())
                 continue
             for name, q in e.pin_points():
                 for g in {find(groups[(s.id, w.id)]) for w in on_pin(s, q)}:
@@ -2657,10 +2707,24 @@ def panel_wiring_right(project):
                  tuple(landing_names(g, (s, e, name), loc))) for g, ws in by.items()]
     want, skip = collections.Counter(), set()
     ends_of = {}
+    on_junctions = []
+    # (a unit's rows are told apart by its name only: unnumbered terminals of one strip share
+    # it, TB8)
+    names_seen = collections.Counter(u["name"] for u in units.values())
     for key, u in units.items():
         for _k, s, e in u["syms"]:
             # (a pin named as people read it: a contact's own number, TERM01..., 0.28)
             shown = dict(zip([p["name"] for p in e.defn.pins], _shown_numbers(e)))
+            if (s.id, e.id) in jt:
+                # (on a junction: its two rows hold every wire there between them, checked
+                # below; which side each is on is the program's rule, run and branch)
+                names = [shown.get(n, n) for n, _q in e.pin_points()]
+                skip.update((u["name"], n) for n in names)
+                at = on_pin(s, jt[(s.id, e.id)])
+                if len(u["syms"]) == 1 and numbered and names_seen[u["name"]] == 1 and \
+                        not any(find(groups[(s.id, w.id)]) in bad for w in at):
+                    on_junctions.append((u["name"], names, {w.num or "?" for w in at}))
+                continue
             for name, q in e.pin_points():
                 got = pin_ends(s, e, name, q, u["loc"])
                 name = shown.get(name, name)
@@ -2681,7 +2745,16 @@ def panel_wiring_right(project):
     def split(t):
         return frozenset(x for x in t.split(", ") if x) if t else frozenset()
     have = collections.Counter()
-    for r in panelwiring.rows(project):
+    rows = panelwiring.rows(project)
+    for uname, names, nums in on_junctions:
+        got = set()
+        for r in rows:
+            if r[0] == uname and r[1] in names:
+                got |= split(r[2])
+        assert got == nums, "wiring list: terminal %s on a junction has wires %s, there %s" % (
+            uname, sorted(got), sorted(nums))
+        CHECKED["wiring list: a terminal on a junction has every wire there"] += 1
+    for r in rows:
         if (r[0], r[1]) in skip:
             continue
         nums = split(r[2]) if r[2] or r[6] else None
@@ -3153,3 +3226,27 @@ def check_trim_left_no_join(sheet, crossed, what):
                 raise AssertionError("%s left a wire end on a wire it only crossed, at %r: %r"
                                      % (what, q, e.points))
     CHECKED["a trimmed wire doesn't join a wire it only crossed"] += 1
+
+
+def _junction_under(wires, pins):
+    """The point halfway between a 2-pin terminal's pins when it is a junction of the wires
+    (three or more ways out, a wire ending there), else None: worked out here from the wires
+    themselves, not from wires.py."""
+    if len(pins) != 2:
+        return None
+    (p, q) = list(pins.values())
+    m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+    ways, ends = set(), False
+    for w in wires:
+        pts = w.points
+        if G.dist(pts[0], m) <= TOL or G.dist(pts[-1], m) <= TOL:
+            ends = ends or w.touches(m, TOL)
+        for a, b in zip(pts, pts[1:]):
+            L = G.dist(a, b)
+            if L <= TOL or G.dist_to_segment(m, a, b) > TOL:
+                continue
+            for r in (a, b):
+                if G.dist(m, r) > TOL:
+                    ways.add((round((r[0] - m[0]) / G.dist(m, r), 6),
+                              round((r[1] - m[1]) / G.dist(m, r), 6)))
+    return m if ends and len(ways) >= 3 else None

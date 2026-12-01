@@ -1,7 +1,7 @@
 """The owner's 24 VDC distribution (Nov 30 2026): a strip's terminals at the tees of a rail
 with drops, and the strip's terminal block footprints on a DIN rail, each tagged only TB901.
-A. a terminal inserted on or near a tee goes with a pin on it, turned along the branch
-   (InsertCmd._tee_fit);
+A. a terminal inserted on or near a junction goes with its middle on it, in the dot's place,
+   nothing cut (InsertCmd._tee_fit; the owner, Dec 1 2026, replacing 0.31.1's pin on the tee);
 B. Number terminal footprints numbers footprints along their rail (fpnumber.py, TERMNUM);
 C. a terminal footprint whose block has no pins is said once per block (pinless_note);
 D. a terminal's Tag typed as TB901-1 is strip TB901, terminal 1 (strips.typed_terminal)."""
@@ -14,7 +14,10 @@ from kanzonascad import fpnumber
 from kanzonascad import model as M
 from kanzonascad import panelwiring as PW
 from kanzonascad import railsnap
+from kanzonascad import reports
+from kanzonascad import strips
 from kanzonascad import tags
+from kanzonascad import wires
 
 TB = "Terminal block 2.5 mm2 (#12 AWG)"
 
@@ -37,8 +40,9 @@ class Base(unittest.TestCase):
 
 
 class TeeTest(Base):
-    """A: a terminal held by a pin at a junction of three or more runs points along the
-    branch: the run goes on through the held pin, the branch leaves from the other one."""
+    """A: a terminal dropped on or near a junction (a tee, or a + joined with a dot) goes with
+    its middle exactly on it, in place of the dot, turned along the run, no wire cut (the
+    owner, Dec 1 2026; it replaced 0.31.1's pin on the tee, the drop cut beside it)."""
 
     def setUp(self):
         super().setUp()
@@ -50,13 +54,15 @@ class TeeTest(Base):
             for r in runs:
                 ed.add(self.s, M.Wire(r))
 
-    def insert(self, at=(5.0, 5.0), keys=()):
-        self.v.run(C.InsertCmd, self.term, {"TAG": "TB901"})
+    def insert(self, at=(5.0, 5.0), keys=(), attrs=None):
+        before = set(self.s.entities)
+        self.v.run(C.InsertCmd, self.term, dict(attrs or {"TAG": "TB901"}))
         for k in keys:
             type_in(self.v, k)
         type_in(self.v, "%r,%r" % at)
         self.assertIsNone(self.v.cmd)
-        got = list(self.s.inserts())
+        got = [e for i, e in self.s.entities.items() if i not in before
+               and isinstance(e, M.Insert)]
         self.assertEqual(len(got), 1)
         return got[0]
 
@@ -64,101 +70,135 @@ class TeeTest(Base):
         return sorted(tuple(sorted((tuple(w.points[0]), tuple(w.points[-1]))))
                       for w in self.s.wires())
 
-    def test_tee_through_run_kept_whole_drop_on_pin_2(self):
+    def middle(self, t):
+        (_a, p), (_b, q) = t.pin_points()
+        return ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+
+    def test_tee_through_run_nothing_cut_dot_replaced(self):
         self.wires([(2.0, 5.0), (8.0, 5.0)], [(5.0, 5.0), (5.0, 2.0)])
+        self.assertEqual(wires.junctions(self.s), [(5.0, 5.0)])
+        before = self.ends()
         t = self.insert()
-        pins = dict(t.pin_points())
-        self.assertEqual(pins["1"], (5.0, 5.0))
-        self.assertAlmostEqual(pins["2"][0], 5.0)
-        self.assertAlmostEqual(pins["2"][1], 4.9375)
-        # the rail whole through pin 1; the drop cut, starting on pin 2
-        self.assertEqual(self.ends(), [((2.0, 5.0), (8.0, 5.0)), ((5.0, 2.0), (5.0, 4.9375))])
-        self.assertTrue(any("turned along the branch" in m for m in self.msgs))
+        self.assertEqual(self.middle(t), (5.0, 5.0))
+        self.assertAlmostEqual(t.angle % 180.0, 0.0)            # (along the run)
+        self.assertEqual(self.ends(), before)                   # (no wire cut)
+        self.assertEqual(wires.junctions(self.s), [])           # (the circle, not the dot)
+        self.assertEqual(wires.on_junction(self.s, t), (5.0, 5.0))
+        self.assertTrue(any("in place of its dot" in m for m in self.msgs))
+        self.p.undo()
+        self.assertEqual(wires.junctions(self.s), [(5.0, 5.0)])
 
     def test_tee_of_three_wire_ends(self):
         self.wires([(2.0, 5.0), (5.0, 5.0)], [(5.0, 5.0), (8.0, 5.0)], [(5.0, 5.0), (5.0, 8.0)])
+        before = self.ends()
         t = self.insert()
-        self.assertEqual(dict(t.pin_points())["2"], (5.0, 5.0625))
-        self.assertIn(((5.0, 5.0625), (5.0, 8.0)), self.ends())
-        self.assertIn(((2.0, 5.0), (5.0, 5.0)), self.ends())
-        self.assertIn(((5.0, 5.0), (8.0, 5.0)), self.ends())
+        self.assertEqual(self.middle(t), (5.0, 5.0))
+        self.assertEqual(self.ends(), before)
+        run, branch = wires.run_and_branch(self.s, (5.0, 5.0))
+        self.assertEqual(sorted(tuple(w.points[-1]) for w in branch), [(5.0, 8.0)])
+        self.assertEqual(len(run), 2)
 
-    def test_preview_shows_it_turned(self):
+    def test_branch_keeps_its_tap_number(self):
+        self.wires([(2.0, 5.0), (8.0, 5.0)], [(5.0, 5.0), (5.0, 2.0)])
+        nums = sorted(w.num for w in self.s.wires())
+        self.assertTrue(any("-" in n for n in nums), nums)      # (a tap: 101-1)
+        self.insert()
+        self.assertEqual(sorted(w.num for w in self.s.wires()), nums)
+
+    def test_preview_shows_it_on_the_junction(self):
         self.wires([(2.0, 5.0), (8.0, 5.0)], [(5.0, 5.0), (5.0, 2.0)])
         self.v.run(C.InsertCmd, self.term, {"TAG": "TB901"})
-        self.v.cursor = (5.0, 5.0)
-        ghost = self.v.cmd.preview((5.0, 5.0))[0]
-        self.assertAlmostEqual(ghost.angle, 270.0)
-        self.assertEqual(dict(ghost.pin_points())["1"], (5.0, 5.0))
+        ghost = self.v.cmd.preview((5.02, 5.01))[0]
+        self.assertEqual(self.middle(ghost), (5.0, 5.0))
         self.v.cancel()
 
-    def test_plus_junction_takes_the_branch_nearest_the_cursor(self):
-        runs = ([(2.0, 5.0), (5.0, 5.0)], [(5.0, 5.0), (8.0, 5.0)],
-                [(5.0, 5.0), (5.0, 8.0)], [(5.0, 2.0), (5.0, 5.0)])
-        for cursor, want in (((5.1, 5.6), 90.0), ((4.4, 5.1), 180.0), ((5.0, 4.0), 270.0)):
-            for e in list(self.s.entities.values()):
-                with self.p.edit("clear") as ed:
-                    ed.remove(self.s, e.id)
-            self.wires(*runs)
-            self.v.run(C.InsertCmd, self.term, {"TAG": "TB901"})
-            self.v.cursor = cursor
-            self.v.cmd.point((5.0, 5.0))        # (clicked: the cursor counts)
-            t = next(iter(self.s.inserts()))
-            self.assertAlmostEqual(t.angle, want, msg=cursor)
-            self.assertEqual(dict(t.pin_points())["1"], (5.0, 5.0))
+    def test_plus_junction_run_is_the_lower_number(self):
+        self.wires([(2.0, 5.0), (5.0, 5.0)], [(5.0, 5.0), (8.0, 5.0)],
+                   [(5.0, 5.0), (5.0, 8.0)], [(5.0, 2.0), (5.0, 5.0)])
+        before = self.ends()
+        t = self.insert()
+        self.assertEqual(self.middle(t), (5.0, 5.0))
+        self.assertEqual(self.ends(), before)
+        run, branch = wires.run_and_branch(self.s, (5.0, 5.0))
+        self.assertEqual((len(run), len(branch)), (2, 2))
+        # (the wire numbered first is on the run: the tapped wire, not a tap off it)
+        first = min(self.s.wires(), key=lambda w: (len(w.num or ""), w.num or ""))
+        self.assertIn(first, run)
+        # (the terminal along the run)
+        (_a, p), (_b, q) = t.pin_points()
+        self.assertTrue(all(any(w.touches(x, 1e-6) for w in run) for x in (p, q)))
 
     def test_along_a_plain_wire_and_a_bare_crossing_stay_as_dropped(self):
         self.wires([(2.0, 5.0), (8.0, 5.0)])
         self.assertAlmostEqual(self.insert().angle, 0.0)
+        self.assertEqual(len(self.ends()), 2)                   # (cut in line, as before)
         with self.p.edit("clear") as ed:
             for e in list(self.s.entities.values()):
                 ed.remove(self.s, e.id)
         # (two wires crossing with no end there aren't joined: no junction)
         self.wires([(2.0, 5.0), (8.0, 5.0)], [(5.0, 2.0), (5.0, 8.0)])
-        self.assertAlmostEqual(self.insert().angle, 0.0)
-
-    def test_typed_turn_overrides(self):
-        self.wires([(2.0, 5.0), (8.0, 5.0)], [(5.0, 5.0), (5.0, 2.0)])
-        t = self.insert(keys=("R", "R", "R", "R"))          # (turned by hand, back to 0)
+        t = self.insert()
         self.assertAlmostEqual(t.angle, 0.0)
-        self.assertEqual(dict(t.pin_points())["2"], (5.0625, 5.0))
+        self.assertIsNone(wires.on_junction(self.s, t))
 
-    def test_held_by_pin_2(self):
+    def test_typed_turn_kept_on_the_junction(self):
         self.wires([(2.0, 5.0), (8.0, 5.0)], [(5.0, 5.0), (5.0, 2.0)])
-        t = self.insert(keys=("B",))
-        pins = dict(t.pin_points())
-        self.assertEqual(pins["2"], (5.0, 5.0))
-        self.assertAlmostEqual(pins["1"][1], 4.9375)
-        self.assertEqual(self.ends(), [((2.0, 5.0), (8.0, 5.0)), ((5.0, 2.0), (5.0, 4.9375))])
+        t = self.insert(keys=("R",))
+        self.assertAlmostEqual(t.angle, 90.0)
+        self.assertEqual(self.middle(t), (5.0, 5.0))
+        self.assertEqual(len(self.ends()), 2)
 
-    def test_held_by_its_middle_centered_on_the_tee(self):
-        # (the owner's page 9: a vertical 24 VDC rail at x=3.21374, drops going right; the
-        # terminal held by its middle and dropped centered on the tee had pin 1 on nothing,
-        # pin 2 only touching the drop, nothing cut)
+    def test_owner_page_9_vertical_rail(self):
+        # (the owner's page 9: a vertical 24 VDC rail at x=3.21374, drops going right)
         x = 3.21374
         self.wires([(x, 9.0), (x, 3.0)], [(x, 6.0), (x + 2.0, 6.0)])
-        t = self.insert(at=(x, 6.0), keys=("B", "B"))
-        pins = dict(t.pin_points())
-        self.assertEqual(pins["1"], (x, 6.0))
-        self.assertAlmostEqual(pins["2"][0], x + 0.0625)
-        self.assertAlmostEqual(pins["2"][1], 6.0)
-        ends = self.ends()
-        self.assertIn(((x, 3.0), (x, 9.0)), ends)                  # (the rail whole)
-        drop = [e for e in ends if e[1] == (x + 2.0, 6.0)]
-        self.assertEqual(len(drop), 1)
-        self.assertAlmostEqual(drop[0][0][0], x + 0.0625)           # (cut: from pin 2)
-        self.assertTrue(any("on the junction by pin 1" in m for m in self.msgs))
+        before = self.ends()
+        t = self.insert(at=(x, 6.0))
+        m = self.middle(t)
+        self.assertAlmostEqual(m[0], x, 9)
+        self.assertAlmostEqual(m[1], 6.0, 9)
+        self.assertAlmostEqual(t.angle % 180.0, 90.0)
+        self.assertEqual(self.ends(), before)
+        self.assertEqual(wires.junctions(self.s), [])
 
-    def test_picked_near_the_tee_lands_a_pin_on_it(self):
+    def test_picked_near_the_tee(self):
         self.wires([(2.0, 5.0), (8.0, 5.0)], [(5.0, 5.0), (5.0, 2.0)])
         t = self.insert(at=(5.03, 5.01))
-        pins = dict(t.pin_points())
-        self.assertEqual(pins["1"], (5.0, 5.0))
-        self.assertEqual(self.ends(), [((2.0, 5.0), (8.0, 5.0)), ((5.0, 2.0), (5.0, 4.9375))])
+        self.assertEqual(self.middle(t), (5.0, 5.0))
 
-    def test_branch_shorter_than_the_terminal_left_alone(self):
-        self.wires([(2.0, 5.0), (8.0, 5.0)], [(5.0, 5.0), (5.0, 4.97)])
-        self.assertAlmostEqual(self.insert().angle, 0.0)
+    def test_copied_onto_another_junction_cuts_nothing(self):
+        self.wires([(2.0, 5.0), (8.0, 5.0)], [(5.0, 5.0), (5.0, 2.0)],
+                   [(7.0, 5.0), (7.0, 2.0)])
+        t = self.insert()
+        before = self.ends()
+        self.v.set_selection({t.id})
+        self.v.run(C.CopyCmd)
+        type_in(self.v, "5,5", "7,5")
+        self.v.cancel()
+        self.assertEqual(self.ends(), before)
+        self.assertEqual(wires.junctions(self.s), [])
+
+    def test_sides_jumper_and_count(self):
+        # (the owner's page 11: a bus feeding S1 of drives through a jumpered strip)
+        self.wires([(1.0, 5.0), (9.0, 5.0)], [(3.0, 5.0), (3.0, 2.0)], [(5.0, 5.0), (5.0, 2.0)],
+                   [(7.0, 5.0), (7.0, 2.0)])
+        lt = self.win.library.get("symbol", "Pilot light")
+        self.v.run(C.InsertCmd, lt, {"TAG": "LT1"})
+        type_in(self.v, "3,2")
+        self.insert((3.0, 5.0), attrs={"TAG": "TB901", "TERM": "1"})
+        self.insert((5.0, 5.0), attrs={"TAG": "TB901", "TERM": "2"})
+        rows = {r[1]: r for r in strips.plan_rows(self.p)}
+        run = sorted({w.num for w in self.s.wires() if w.points[0] == (1.0, 5.0)})
+        self.assertEqual(rows["1"][2], run[0])                  # (run in)
+        self.assertNotIn("-", rows["1"][2])
+        self.assertIn("-", rows["1"][4])                        # (branch out: a tap number)
+        self.assertEqual(rows["1"][5], "LT1:1")                 # (where the branch goes only)
+        self.assertEqual(rows["2"][5], "")
+        self.assertEqual(rows["1"][6], "J1: 1, 2")
+        self.assertEqual(rows["2"][6], "J1: 1, 2")
+        got, totals = reports.terminal_count_rows(self.p)
+        self.assertEqual([r[2:4] for r in got], [["2", "1"]])   # (placed: 2, one jumper)
+        self.assertEqual(totals, (2, 1))
 
 
 class NumberBase(Base):

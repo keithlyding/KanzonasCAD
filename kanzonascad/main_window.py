@@ -516,6 +516,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         self._cmd_act("align_obj", "Align ob&jects", C.AlignObjectsCmd, "Align")
         self._cmd_act("term_fp_num", "Number terminal &footprints", C.NumberFootprintsCmd,
                       "Number footprints")
+        self._cmd_act("term_junctions", "Terminals on &junctions", C.TerminalsOnJunctionsCmd,
+                      "Terminals on junctions")
         self._cmd_act("distribute", "Dis&tribute objects", C.DistributeCmd, "Distribute")
         self._cmd_act("trim_wire", "Trim w&ire", C.TrimWireCmd, "Trim wire")
         self._cmd_act("wire_label", "Wire number &label", C.WireLabelCmd, "Wire label")
@@ -885,7 +887,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                   "sheet_ccw",
                   None, "renumber", "update_numbers", "lock_numbers", "num_source",
                   "trace", "xref_update", "xref_freeze", "xref_auto", None, "bom", "cables", "wire_list", "terminal_list", "terminal_strips",
-                  "term_fp_num", "terminal_plan", "terminal_count", "wiring_list", "terminal_labels", "materials",
+                  "term_fp_num", "term_junctions", "terminal_plan", "terminal_count", "wiring_list", "terminal_labels", "materials",
                   "missing_fp", "report_sheet", "report_update", "io_list", None,
                   "sheet_props",
                   "project_props", "schematic_settings", "panel_settings", "edit_tb",
@@ -999,7 +1001,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                       a["dim_units"]]),
             ("Edit wires", "large", [a["trim_wire"], a["wire_label"], a["wire_size"], a["wire_color"],
                                      a["del_wire"], a["del_dot"], a["clean_wires"]]),
-            ("On the wire", "large", [a["scoot"], a["align_dev"]]),
+            ("On the wire", "large", [a["scoot"], a["align_dev"], a["term_junctions"]]),
             ("Numbering", "large", [a["update_numbers"], a["renumber"], a["lock_numbers"],
                                     a["num_source"]]),
             ("Cross-references", "large", [a["trace_panel"], a["sig_arrows"], a["xref_update"],
@@ -4199,6 +4201,43 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             self.pick_device_for(lambda dev: dev is not None and apply(dev))
         else:
             apply(got.get("device"))
+
+    def ask_junction_sheets(self, project, here):
+        """Terminals on junctions, L: the schematic sheets to look on (picked from a list, the
+        one shown ticked) and the wire numbers whose junctions get terminals (typed, 10004,
+        10005); (sheets, numbers), or None when cancelled or nothing was given."""
+        from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QLineEdit,
+                                       QListWidgetItem, QVBoxLayout)
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Terminals on junctions")
+        lay = QVBoxLayout(dlg)
+        lay.addWidget(QLabel("Sheets to put terminals on:"))
+        lst = QListWidget(dlg)
+        sheets = [x for x in project.sheets if x.kind == "schematic"]
+        for x in sheets:
+            it = QListWidgetItem("%s  %s" % (project.sheet_number(x), x.title or ""))
+            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            it.setCheckState(Qt.Checked if x is here else Qt.Unchecked)
+            lst.addItem(it)
+        lay.addWidget(lst)
+        lay.addWidget(QLabel("Every junction on these wire numbers (and their taps) gets a "
+                             "terminal; separate them with commas:"))
+        nums = QLineEdit(dlg)
+        nums.setPlaceholderText("10004, 10005")
+        lay.addWidget(nums)
+        box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, parent=dlg)
+        box.accepted.connect(dlg.accept)
+        box.rejected.connect(dlg.reject)
+        lay.addWidget(box)
+        if dlg.exec() != QDialog.Accepted:
+            return None
+        picked = [x for i, x in enumerate(sheets) if lst.item(i).checkState() == Qt.Checked]
+        typed = [t.strip().upper() for t in nums.text().replace(";", ",").split(",")
+                 if t.strip()]
+        if not picked or not typed:
+            self._say("Terminals on junctions: pick at least one sheet and type a wire number")
+            return None
+        return picked, typed
 
     _picking = None             # (the sheet shown before, what to do with the device picked)
 

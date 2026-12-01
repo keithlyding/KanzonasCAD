@@ -27,6 +27,7 @@ import re
 from . import pull
 from . import tags
 from . import wirenums
+from .wires import terminal_middle
 
 SETTING = "strips"
 PLAN_HEAD = ["Strip", "Terminal", "Internal wire", "Internal to", "External wire",
@@ -254,23 +255,37 @@ def _nets(project):
     return net_of, members
 
 
-def _landings(sheet):
+def _landings(sheet, split=False):
     """{sheet-local wire group root: [(symbol, pin)]} of every pin wires end on (as
     pull._sheet_landings, but every group on a pin: two wires landed on one pin are two groups,
-    and each lands there), kept until the sheet changes."""
-    got = getattr(sheet, "_strip_landings", None)
+    and each lands there), kept until the sheet changes. split: of the groups with taps kept
+    apart (wirenums._sheet_groups' split_taps: a branch's own, for a terminal on a junction)."""
+    attr = "_strip_landings_split" if split else "_strip_landings"
+    got = getattr(sheet, attr, None)
     if got is not None and got[0] == sheet.version:
         return got[1]
-    roots = wirenums._sheet_groups(sheet)
+    roots = wirenums._sheet_groups(sheet, split)
     out = {}
     for ins in sheet.inserts():
         d = ins.defn
         if d is None or not d.pins or d.kind != "symbol" or d.wiring == "link":
             continue
+        got = junction_sides(sheet, ins)
+        if got is not None:
+            # (a strip's terminal on a junction: the run lands on its first side, the branch
+            # on the other)
+            for pin, ws in got:
+                rs = []
+                for w in ws:
+                    if w.id in roots and roots[w.id] not in rs:
+                        rs.append(roots[w.id])
+                for r in rs:
+                    out.setdefault(r, []).append((ins, pin))
+            continue
         for pin, rs in wirenums._pin_groups(sheet, ins, roots).items():
             for r in rs:
                 out.setdefault(r, []).append((ins, pin))
-    sheet._strip_landings = (sheet.version, out)
+    setattr(sheet, attr, (sheet.version, out))
     return out
 
 
@@ -282,6 +297,41 @@ def _pins(ins):
     if len(names) > 1:
         return [names[0], names[-1]]
     return names
+
+
+def junction_sides(sheet, ins):
+    """For a strip's terminal on a junction (wires.on_junction): [(its first pin as drawn,
+    the run's wires), (its other pin, the branch's wires)], the run the internal side and the
+    branch the external one (the owner, Dec 1 2026: "Run in, branch out"); else None."""
+    from . import wires
+    j = wires.on_junction(sheet, ins)
+    if j is None:
+        return None
+    names = _pins(ins)
+    if len(names) != 2:
+        return None
+    run, branch = wires.run_and_branch(sheet, j)
+    return [(names[0], run), (names[1], branch)]
+
+
+def with_nets(ctx, s, ws):
+    """[(wire, net)] of the wires ws of sheet s (pin_wires' form)."""
+    roots = ctx["roots"](s)
+    out = []
+    for o in ws:
+        if o.id in roots:
+            k = (s.id, roots[o.id])
+            out.append((o, ctx["net_of"].get(k, k)))
+    return out
+
+
+def junction_net(ctx, s, ins):
+    """The net of the run a strip's terminal on a junction sits on, or None."""
+    got = junction_sides(s, ins)
+    if got is None:
+        return None
+    nets = with_nets(ctx, s, got[0][1])
+    return nets[0][1] if nets else None
 
 
 def pin_wires(ctx, s, q):
@@ -309,10 +359,12 @@ def net_landings(ctx, net):
     return out
 
 
-def _side(ctx, s, ins, pin, q):
+def _side(ctx, s, ins, pin, q, wire_nets=None):
+    """A side of terminal ins: the wires on its pin at q (or wire_nets, [(wire, net)], for a
+    terminal on a junction) and what they land on."""
     side = Side(pin)
     nets = []
-    for o, n in pin_wires(ctx, s, q):
+    for o, n in (pin_wires(ctx, s, q) if wire_nets is None else wire_nets):
         if ctx["numbered"]:
             num = o.num or "?"
             if num not in side.wires:
@@ -321,11 +373,29 @@ def _side(ctx, s, ins, pin, q):
             nets.append(n)
     for n in nets:
         for sh, x, xp in net_landings(ctx, n):
-            if x is ins and xp == pin and sh is s:
-                continue
+            if x is ins and sh is s and (xp == pin or wire_nets is not None):
+                continue            # (itself: on a junction, either of its sides)
             if not any(x is t[1] and xp == t[2] for t in side.to):
                 side.to.append((sh, x, xp))
     return side
+
+
+def branch_to(s, ins, ws):
+    """[(sheet, symbol, pin)] the branch wires ws of a terminal on a junction land on, on
+    sheet s, with taps kept apart (the branch's own group: its device, not every tap of the
+    wire it taps); the terminal itself left out."""
+    roots = wirenums._sheet_groups(s, True)
+    land = _landings(s, True)
+    out, seen = [], set()
+    for w in ws:
+        r = roots.get(w.id)
+        if r is None or r in seen:
+            continue
+        seen.add(r)
+        for x, xp in land.get(r, ()):
+            if x is not ins and not any(x is t[1] and xp == t[2] for t in out):
+                out.append((s, x, xp))
+    return out
 
 
 def _goes_out(side, loc):
@@ -396,11 +466,24 @@ def find(project, wires=True):
                 if r.places:
                     st.loc = pull.location_of(*r.places[0])
                     break
-        st.jumpers = clean_jumpers(kept.get("jumpers"), set(order))
+        # (terminals of the strip on junctions of one net are bridged: a jumper worked out
+        # from the drawing, with those kept; the owner, Dec 1 2026)
+        bus = {}
+        for r in st.rows:
+            for s, e in (r.places if r.num else ()):
+                if terminal_middle(e) is None:
+                    continue
+                if ctx is None:
+                    ctx = context(project)      # (for the nets only: no sides unless asked)
+                n = junction_net(ctx, s, e)
+                if n is not None and r.num not in bus.setdefault(n, []):
+                    bus[n].append(r.num)
+        st.jumpers = clean_jumpers(list(kept.get("jumpers") or ()) +
+                                   [g for g in bus.values() if len(g) > 1], set(order))
         at = {n: i for i, g in enumerate(st.jumpers) for n in g}
         for r in st.rows:
             r.jumper = at.get(r.num) if r.num else None
-            if ctx is not None:
+            if ctx is not None and wires:
                 sides(ctx, st, r)
         out.append(st)
     out.sort(key=lambda st: (unassigned(st), natural(st.tag.upper()), st.key))
@@ -415,11 +498,19 @@ def sides(ctx, strip, row):
     for s, e in row.places:
         names = _pins(e)
         pts = dict(e.pin_points())
-        got = [_side(ctx, s, e, n, pts[n]) for n in names if n in pts]
+        on = junction_sides(s, e)
+        if on is not None:
+            # (on a junction: run in, branch out, whatever the locations; the branch's side
+            # goes to what the branch reaches, not the whole wire it taps)
+            got = [_side(ctx, s, e, n, pts[n], with_nets(ctx, s, ws)) for n, ws in on]
+            got[1].to = branch_to(s, e, on[1][1])
+        else:
+            got = [_side(ctx, s, e, n, pts[n]) for n in names if n in pts]
         if not got:
             continue
         loc = strip.loc
-        if len(got) == 2 and _goes_out(got[0], loc) and not _goes_out(got[1], loc):
+        if on is None and len(got) == 2 and _goes_out(got[0], loc) and \
+                not _goes_out(got[1], loc):
             got.reverse()
         if len(got) == 1 and _goes_out(got[0], loc):
             got.insert(0, None)

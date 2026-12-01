@@ -133,6 +133,7 @@ def terminal_count_rows(project):
         b = base(g)
         if b != g:
             fam.setdefault(b, []).append(g)
+    placed = _placed_on_junctions(project, gs, base)
     rows = []
     t_all = j_all = 0
     for b, tapped in fam.items():
@@ -146,13 +147,39 @@ def terminal_count_rows(project):
                 page = project.sheet_number(s)
                 if page not in sheets:
                     sheets.append(page)
-        terms = 1 + len(tapped)
+        # (the strips' terminals placed on its junctions, when there are any: those, bridged
+        # by one jumper fewer; the owner, Dec 1 2026: not every tap is a terminal)
+        terms = placed.get(b) or 1 + len(tapped)
         rows.append([num(b), ", ".join(names), str(terms), str(terms - 1),
                      ", ".join(sorted(sheets, key=pull._natural))])
         t_all += terms
         j_all += terms - 1
     rows.sort(key=lambda r: pull._natural(r[0]))
     return rows, (t_all, j_all)
+
+
+def _placed_on_junctions(project, gs, base):
+    """{family's base group: how many strips' terminals sit on junctions of its wires}
+    (wires.on_junction, by the run they sit on)."""
+    from . import wires
+    group_of = {}
+    for g, places in gs.items():
+        for s, ws in places:
+            for w in ws:
+                group_of[(s.id, w.id)] = g
+    out = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if wires.terminal_middle(e) is None:
+                continue
+            j = wires.on_junction(s, e)
+            if j is None:
+                continue
+            run, _branch = wires.run_and_branch(s, j)
+            g = next((group_of[(s.id, w.id)] for w in run if (s.id, w.id) in group_of), None)
+            if g is not None:
+                out[base(g)] = out.get(base(g), 0) + 1
+    return out
 
 
 XLSX = "Excel workbook (*.xlsx)"
