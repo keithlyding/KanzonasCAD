@@ -130,7 +130,8 @@ class Side:
 class Row:
     """A terminal of a strip: its number ("" while it has none), spare (on the strip, not
     drawn), where it is drawn [(sheet, terminal)], its internal and external sides (Side, or
-    None) and its jumper's index (or None)."""
+    None), its jumper's index (or None) and whether the drawing jumpers it (on a junction of a
+    wire another terminal of the strip is on too: no Remove jumper takes it off)."""
 
     def __init__(self, num, spare=False):
         self.num = num
@@ -139,6 +140,7 @@ class Row:
         self.inside = None
         self.outside = None
         self.jumper = None
+        self.drawn_jumper = False
 
 
 class Strip:
@@ -478,11 +480,13 @@ def find(project, wires=True):
                 n = junction_net(ctx, s, e)
                 if n is not None and r.num not in bus.setdefault(n, []):
                     bus[n].append(r.num)
+        drawn = {n for g in bus.values() if len(g) > 1 for n in g}
         st.jumpers = clean_jumpers(list(kept.get("jumpers") or ()) +
                                    [g for g in bus.values() if len(g) > 1], set(order))
         at = {n: i for i, g in enumerate(st.jumpers) for n in g}
         for r in st.rows:
             r.jumper = at.get(r.num) if r.num else None
+            r.drawn_jumper = bool(r.num) and r.num in drawn
             if ctx is not None and wires:
                 sides(ctx, st, r)
         out.append(st)
@@ -608,7 +612,8 @@ class Layout:
         for r in strip.rows:
             self.rows.append({"num": r.num, "orig": r.num if not r.spare else None,
                               "spare": r.spare, "places": [(s.id, e.id) for s, e in r.places],
-                              "jumper": r.jumper, "row": r})
+                              "jumper": r.jumper, "row": r,
+                              "drawn": getattr(r, "drawn_jumper", False)})
         self.start = self.state()
 
     def state(self):
@@ -710,11 +715,13 @@ class Layout:
         return True
 
     def remove_jumper(self, picked):
-        """The picked terminals taken off their jumpers (one left alone bridges nothing).
-        Returns how many."""
+        """The picked terminals taken off their jumpers (one left alone bridges nothing), but
+        those the drawing jumpers (terminals on junctions of one wire: Row.drawn_jumper),
+        which it would only jumper again. Returns how many."""
         n = 0
         for i in set(picked):
-            if 0 <= i < len(self.rows) and self.rows[i]["jumper"] is not None:
+            if 0 <= i < len(self.rows) and self.rows[i]["jumper"] is not None and \
+                    not self.rows[i].get("drawn"):
                 self.rows[i]["jumper"] = None
                 n += 1
         self._tidy()

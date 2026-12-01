@@ -89,6 +89,16 @@ class TerminalsOnJunctionsTest(unittest.TestCase):
         self.assertEqual(self.terminals("TB6"), [])
         self.assertEqual(len(self.terminals("TB5")), 3)
 
+    def test_the_drawings_jumper_isnt_removed_in_the_window(self):
+        # (the battery, seed 91212: Remove jumper on them changed the window, OK made no
+        # step, the drawing jumpering them again)
+        d = self.bus()
+        self.run_on(d["S1"], "TB5")
+        st = next(x for x in strips.find(self.p) if x.tag == "TB5")
+        lay = strips.Layout(st)
+        self.assertEqual(lay.remove_jumper(range(len(lay.rows))), 0)
+        self.assertEqual(lay.state(), lay.start)
+
     def test_numbered_from_the_source_end(self):
         d = self.bus(source_right=True)
         self.run_on(d["S1"], "TB5")

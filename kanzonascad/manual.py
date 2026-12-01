@@ -2029,8 +2029,8 @@ free one) is that terminal from then on.</li>
 jumper with them join it). <b>Remove jumper</b> takes the terminals picked off their jumper (a
 jumper left with one terminal is gone). Jumpers are listed in the editor and on the terminal
 plan, not drawn on the schematic. Terminals of one strip sitting on junctions of one wire
-are always jumpered: that jumper comes from the drawing, so it comes back while they sit
-there.</li>
+are always jumpered: that jumper comes from the drawing, so Remove jumper leaves them on it
+(its button stays grayed for them) while they sit there.</li>
 </ul>
 <p><b>OK</b> puts the new numbers on the terminals on the drawing (every place each is drawn) and
 keeps each strip's order, spares and jumpers with the project, all the strips changed in one

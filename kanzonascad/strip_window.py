@@ -77,7 +77,8 @@ class StripEditorDialog(QDialog):
                  self.remove_spares),
                 ("jumper", "Add jumper", "One jumper bridging the terminals picked (pick two "
                  "or more)", self.add_jumper),
-                ("unjumper", "Remove jumper", "The terminals picked taken off their jumper",
+                ("unjumper", "Remove jumper", "The terminals picked taken off their jumper "
+                 "(not terminals on junctions of one wire: the drawing jumpers those)",
                  self.remove_jumper)):
             b = QPushButton(text)
             b.setObjectName("strip_" + key)
@@ -206,7 +207,8 @@ class StripEditorDialog(QDialog):
         b["spare"].setEnabled(on)
         b["unspare"].setEnabled(any(rows[i]["spare"] for i in got))
         b["jumper"].setEnabled(len(got) >= 2)
-        b["unjumper"].setEnabled(any(rows[i]["jumper"] is not None for i in got))
+        b["unjumper"].setEnabled(any(rows[i]["jumper"] is not None and not rows[i].get("drawn")
+                                     for i in got))
 
     def move(self, delta):
         if self.cur is None:
