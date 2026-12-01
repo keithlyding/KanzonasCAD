@@ -605,6 +605,22 @@ class UdtTest(unittest.TestCase):
         gid = self.insert_on(self.udt(), (2.0, 10.0), "TB9")
         self.assertEqual([t.attrs["TERM"] for t in self.terms(gid)], ["2", "3", "5"])
 
+    def test_terminals_skip_the_spares_of_a_strip_of_unnumbered_terminals(self):
+        # (the battery, 0.31.1, seed 611: strip TB9 on no strip device, its one terminal not
+        # numbered yet, its spare 1 kept by the tag: the strip is there, its spare on it, as
+        # the Terminal strips window shows it, so 1 is taken)
+        from kanzonascad import strips
+        td = self.lib.get("symbol", "Terminal")
+        with self.p.edit("strip") as ed:
+            ed.block(td)
+            ed.add(self.s, M.Insert(td.name, (3, 1), defn=self.p.blocks[td.name],
+                                    attrs={"TAG": "TB9"}))
+            ed.project_settings({strips.SETTING: {strips.TAG_KEY + "TB9": {"spares": ["1"]}}})
+        st = [x for x in strips.find(self.p, wires=False) if x.tag == "TB9"][0]
+        self.assertEqual([(r.num, r.spare) for r in st.rows], [("1", True), ("", False)])
+        gid = self.insert_on(self.udt(), (2.0, 10.0), "TB9")
+        self.assertEqual([t.attrs["TERM"] for t in self.terms(gid)], ["2", "3", "4"])
+
     def test_loose_terminals_numbered_in_the_strip_window(self):
         # (a UDT's terminals on no strip yet: three without a number, TB?; one numbered in the
         # Terminal strips window was shown where it was, under the other two, but the strip

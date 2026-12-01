@@ -1756,10 +1756,13 @@ def strip_numbers(project, tag):
     device of that tag, and those of that tag belonging to no device) and the spares kept
     for it in the project's settings: a strip device's under its hidden id, or, while it has
     nothing kept there, those kept by the tag (from before it had the device); terminals of
-    the tag on no device, those kept by the tag. Spares kept by the tag for a strip that has
-    since got a device with its own are no longer on any strip (the long battery, 0.30, seed
-    5242: TB101's device kept spare 29, the tag still 17 and 18 from before, which the
-    Terminal strips window doesn't show: new terminals rightly took 17 and 18)."""
+    the tag on no device, those kept by the tag, numbered or not (an unnumbered one is enough
+    for the strip to be there, its kept spares on it: seed 611, 0.31.1, TB9's spare 1 kept by
+    the tag, its one terminal not numbered yet: Insert UDT rightly took 2, 3 and 4). Spares
+    kept by the tag for a strip that has since got a device with its own are no longer on any
+    strip (the long battery, 0.30, seed 5242: TB101's device kept spare 29, the tag still 17
+    and 18 from before, which the Terminal strips window doesn't show: new terminals rightly
+    took 17 and 18)."""
     from kanzonascad import tags
     devs = _strip_devices(project, tag)
     every = {e.attrs["DEV"] for s in project.sheets for e in s.inserts()
@@ -1771,15 +1774,17 @@ def strip_numbers(project, tag):
               e.defn.role == "parent" and e.defn.prefix == "TB"}
     for s in project.sheets:
         for e in s.inserts():
-            if not _is_terminal(e) or not e.attrs.get("TERM"):
+            if not _is_terminal(e):
                 continue
-            par = e.attrs.get("PARENT")
+            par, num = e.attrs.get("PARENT"), e.attrs.get("TERM")
             if par in devs:
-                out.add(e.attrs["TERM"])
                 strips.add(par)
             elif par not in every and (e.attrs.get("TAG") or "").upper() == tag.upper():
-                out.add(e.attrs["TERM"])
                 loose = True
+            else:
+                continue
+            if num:
+                out.add(num)
     kept = project.settings.get("strips") or {}
     by_tag = kept.get("tag:" + tag.upper())
     held = [kept[d] if kept.get(d) is not None else by_tag for d in strips]
