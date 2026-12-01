@@ -1530,7 +1530,8 @@ wire never runs through another symbol's pin or another wire's end on the way (t
 it there): where the jog would, it takes another square way, clear of the symbols' drawings
 (in from the side of the pin, say), else a way round the symbols, square, as Wire draws it
 (even with "Wires go around the symbols in their way" off), each wire of a bus its
-own way, side by side. Only where no way round is clear does it take a straight slanted
+own way, side by side. A wire with another wire teed onto it, or a pin on its middle, keeps
+them: its way comes back in at the first of them. Only where no way round is clear does it take a straight slanted
 piece from the pin to the rest of the wire: tidy it afterward with grips or by drawing the
 wire again. Stretch does the same. Select the wires too and they move with it instead.</li>
 <li><b>Placing a symbol on a wire</b> cuts the wire between the symbol's pins, as AutoCAD
