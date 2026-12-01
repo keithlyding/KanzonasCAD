@@ -3082,12 +3082,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if any(len(dict(e.pin_points())) < 6 for e in cbs):
             return
         v.center, v.scale = ds.pos, max(v.scale, 40.0 / s.k())
+        was = (s.number_order, s.number_from)
         v.run(C.NumberSourceCmd)
         if v.cmd is not None:
             v.cmd.pick(ds.pos)
         finish()
         if s.number_from != ds.id:
             return                      # (a pick there took another symbol: not checked)
+        assert p.number_order(s) == "wires", "Numbering source: the sheet numbered %s" % (
+            p.number_order(s))
         with p.edit("Renumber sheet") as ed:
             tags_mod.renumber_sheet(ed, p, s)
         got = [tags_mod.split(s.entities[e.id].attrs.get("TAG", ""), "CB", tags_mod.digits(p))
@@ -3100,7 +3103,86 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     "right" if way > 0 else "left", [s.entities[e.id].attrs["TAG"] for e in cbs])
             BC.CHECKED["numbering follows the bus"] += 1
         with p.edit("order back") as ed:
-            ed.sheet_meta(s, number_order="across", number_from=None)
+            ed.sheet_meta(s, number_order=was[0], number_from=was[1])
+
+    def op_number_order():
+        # (the owner, Nov 30 2026) the numbering order set for the project (Project
+        # properties, Schematic) or a sheet (Sheet properties: as the project or its own),
+        # through the windows as a user would; changing it renumbers nothing; Renumber sheet
+        # then numbers the sheet's devices in the order in effect, worked out here from the
+        # two settings and the devices' zones
+        from PySide6.QtWidgets import QComboBox
+        from kanzonascad import dialogs
+        if s is p.title_block:
+            return
+        level = rnd.choice(["project", "sheet"])
+        pick = rnd.choice(["across", "down", "wires"] + ([None] if level == "sheet" else []))
+        real = dialogs.QDialog.exec
+
+        def answer(dlg):
+            box = dlg.findChild(QComboBox, "number_order")
+            box.setCurrentIndex(box.findData(pick))
+            return QDialog.Accepted
+        tags_before = {(sh.id, e.id): e.attrs.get("TAG") for sh in p.sheets
+                       for e in sh.inserts() if tags_mod.is_device(e)}
+        dialogs.QDialog.exec = answer
+        try:
+            if level == "project":
+                win.project_properties(1)
+            else:
+                win.sheet_properties()
+        finally:
+            dialogs.QDialog.exec = real
+        if level == "project":
+            assert p.settings["number_order"] == pick, "Project properties: numbering order " \
+                "%r, not %r" % (p.settings["number_order"], pick)
+        else:
+            assert s.number_order == pick, "Sheet properties: numbering order %r, not %r" % (
+                s.number_order, pick)
+        tags_after = {(sh.id, e.id): e.attrs.get("TAG") for sh in p.sheets
+                      for e in sh.inserts() if tags_mod.is_device(e)}
+        assert tags_after == tags_before, "the numbering order changed, tags renumbered: %r" % (
+            sorted((k, tags_before[k], tags_after.get(k)) for k in tags_before
+                   if tags_before[k] != tags_after.get(k))[:4],)
+        BC.CHECKED["numbering order set, nothing renumbered"] += 1
+        # the order in effect: the sheet's own, else the project's; wire numbers in it, or
+        # across and down when they don't follow the tags along the wires
+        # (on every sheet)
+        for sh in p.sheets:
+            want = sh.number_order or p.settings["number_order"]
+            follow = sh.wire_order_tags if sh.wire_order_tags is not None else \
+                p.settings.get("wire_order_tags", True)
+            assert p.number_order(sh) == want and wirenums.wire_order(p, sh) == (
+                want if follow or want != "wires" else "across"), \
+                "numbering order in effect %r, wires %r; set: sheet %r, project %r" % (
+                    p.number_order(sh), wirenums.wire_order(p, sh), sh.number_order,
+                    p.settings["number_order"])
+        BC.CHECKED["numbering order in effect: the sheet's, else the project's"] += 1
+        want = s.number_order or p.settings["number_order"]
+        if rnd.random() < 0.3 or (want == "wires" and tags_mod.wire_walk(s) is not None):
+            return                      # (along the wires from a source: op_number_bus)
+        win.renumber_sheet()
+        rows = {n: i for i, n in enumerate(s.row_labels())}
+        cols = {n: i for i, n in enumerate(s.col_labels())}
+
+        def place(e):
+            z = s.zone_at(e.pos[0], e.pos[1])
+            r, c = (rows.get(z[0], 0), cols.get(z[1], 0)) if z else (0, 0)
+            return (c, r, -e.pos[1], e.pos[0]) if want == "down" else \
+                (r, c, -e.pos[1], e.pos[0])
+        by = {}
+        for e in s.inserts():
+            if tags_mod.is_device(e) and not tags_mod.locked(e):
+                pre = tags_mod.prefix_for(p, e.defn)
+                got = tags_mod.split(e.attrs.get("TAG", ""), pre, tags_mod.digits(p))
+                if got is not None:
+                    by.setdefault(pre, []).append((place(e), got[1], e.attrs["TAG"]))
+        for pre, items in by.items():
+            items.sort()
+            counts = [n for _k, n, _t in items]
+            assert counts == sorted(counts), "Renumber sheet, %s: %s not in the order %s" % (
+                pre, [t for _k, _n, t in items][:8], want)
+        BC.CHECKED["Renumber sheet in the numbering order in effect"] += 1
 
     def op_tap():
         # (0.17.2: a wire drawn off the middle of another asks; 0.18.3: Enter numbers it as
@@ -7379,7 +7461,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
-             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2),
+             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
@@ -7933,6 +8015,12 @@ def mixed_project(win):
     v.set_selection(set())
     # (0.21) a picture kept in the project (a logo), on the first sheet
     fileio.import_picture(p, p.sheets[0], picture_file(tempfile.mkdtemp()), (13.0, 8.0))
+    # the project's numbering order down, then across, the first sheet across, then down of
+    # its own (numbered as it was), the panel sheet as the project
+    with p.edit("numbering order") as ed:
+        ed.project_settings({"number_order": "down"})
+        ed.sheet_meta(p.sheets[0], number_order="across")
+    assert [p.number_order(sh) for sh in p.sheets[:2]] == ["across", "down"]
     return p
 
 

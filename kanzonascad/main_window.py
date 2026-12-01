@@ -4306,11 +4306,12 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         """Sheets numbered along the wires with no source picked (or it was erased): said, and
         numbered across and down meanwhile."""
         from . import tags
-        bad = [s for s in sheets if s.number_order == "wires" and tags.wire_walk(s) is None]
+        p = self.view().project
+        bad = [s for s in sheets if p.number_order(s) == "wires" and tags.wire_walk(s) is None]
         if bad:
             self._say("Sheet %s: numbered along the wires, but no source is picked (Numbering "
                       "source, Schematic tab): numbered across, then down" % ", ".join(
-                          str(self.view().project.sheet_number(s)) for s in bad))
+                          str(p.sheet_number(s)) for s in bad))
 
     def _window_of(self, project):
         """The window a numbering question about project is asked in: the active one when it

@@ -1008,6 +1008,20 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
   counts locked numbers hold there) than they count; the question is asked only when the
   change is news (a group drawn or changed in the edit, or one losing its number), not on
   every edit while a page stays full.
+- The numbering order (the owner, Nov 30 2026): a project setting (Project properties,
+  Schematic: Numbering order, Across, then down / Down, then across / Along the wires; across
+  for a new project) that a sheet can override (Sheet properties: Numbering order, As the
+  project for a new sheet), stored as "Wire numbers follow the tags' numbering order" is
+  (settings number_order; a sheet's number_order None for as the project). Everything that
+  numbers in order (tags, wires, taps, terminals, tag and wire digits) reads the one in effect,
+  Project.number_order. Changing it renumbers nothing; Renumber sheet and Update numbers use it.
+  Along the wires stays per sheet from its own Numbering source; a sheet with none is numbered
+  across, then down, as before (and Renumber sheet says so). Numbering source on a sheet of a
+  project numbered along the wires leaves it as the project. Decided here: a project saved
+  before the setting opens numbering exactly as it did: the project takes the order most of
+  its sheets had, across or down (across on a tie; never along the wires, which needs a
+  source on each sheet), those sheets become as the project and the others keep theirs as
+  their own, so changing the project's order later moves the sheets that were alike.
 - Leftover contacts (the owner, Nov 2026): a contact (or a panel footprint) whose device was
   erased by hand keeps its tag, and automatic numbering skips that tag (a new device, Renumber
   sheet, Update numbers, a page renumbered, copies, UDT parts: tags.used_counts), so a new
