@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.8
+
+**New**
+- Title blocks can show the sheets around each sheet: {Next sheet}, {Prev sheet} (or
+  {Previous sheet}), {First sheet} and {Last sheet} give those sheets' page numbers, and are
+  empty where there is none. With panel sheets numbered i, ii in front, {Sheet} OF
+  {Last sheet} gives "12 OF 40" while {Sheets} still counts every sheet.
+
 ## 0.31.7
 
 **New**
