@@ -1297,6 +1297,55 @@ def _beside_outlet_wire(project, sheet, wire, q, want):
     return False
 
 
+def _arrow_joined_outlets(project, sheet, wire):
+    """The numbers (phase and letter) of the distribution outlets' T pins on the wires joined
+    to wire on its sheet or through source and destination arrows of one name, on any sheet:
+    what that one conductor may be numbered."""
+    from kanzonascad import wirenums
+    seen, names, todo = set(), set(), [(sheet, wire.id)]
+    while todo:
+        sh, wid = todo.pop()
+        if (sh.id, wid) in seen:
+            continue
+        roots = wirenums._sheet_groups(sh)
+        group = [w for w in sh.wires() if roots.get(w.id) == roots.get(wid)]
+        seen |= {(sh.id, w.id) for w in group}
+        for a in sh.inserts():
+            if a.block in wirenums.ARROWS and a.attrs.get("TAG") and any(
+                    w.touches(q) for _n, q in a.pin_points() for w in group):
+                name = a.attrs["TAG"].strip()
+                if name in names:
+                    continue
+                names.add(name)
+                for sh2 in project.sheets:
+                    for b in sh2.inserts():
+                        if b.block in wirenums.ARROWS and (b.attrs.get("TAG") or "").strip() == \
+                                name:
+                            todo += [(sh2, w.id) for _n, q in b.pin_points()
+                                     for w in sh2.wires() if w.touches(q)]
+    out = set()
+    for sh in project.sheets:
+        for e in sh.inserts():
+            d = e.defn
+            if d is None or d.wiring != "pdb" or not e.attrs.get("PARENT"):
+                continue
+            k = (e.attrs.get("OUTLET") or "").strip()
+            if not k.isdigit() or int(k) < 1:
+                continue
+            for n, q in e.pin_points():
+                if not n.startswith("T") or not any(
+                        (sh.id, w.id) in seen and w.touches(q) for w in sh.wires()):
+                    continue
+                for bs in project.sheets:
+                    for b in bs.inserts():
+                        if b.defn is not None and b.defn.wiring == "pdb" and \
+                                b.attrs.get("DEV") == e.attrs["PARENT"]:
+                            q2 = dict(b.pin_points()).get("L" + n[1:])
+                            out |= {w.num + wirenums.letters(int(k) - 1) for w in bs.wires()
+                                    if q2 is not None and w.num and w.touches(q2)}
+    return out
+
+
 def own_wire_number_wrong(project, sheet, wire, split, page=None):
     """Why the number of a wire of its own (not a tap) at a source arrow is wrong, or None:
     a number of its page; but a wire on a distribution block outlet's T pin takes its block's
@@ -1333,6 +1382,12 @@ def own_wire_number_wrong(project, sheet, wire, split, page=None):
             want = phase.pop() + letter
             if num != want and _beside_outlet_wire(project, sheet, wire, q, want):
                 break
+            if num != want and num in _arrow_joined_outlets(project, sheet, wire):
+                # (arrows join it to another outlet's terminal of that phase: one conductor,
+                # one number, either outlet's; the long battery, 0.31.3, seed 202611305, step
+                # 2198: outlet 2's T2 wire carried by arrows to outlet 1's, 1097A)
+                CHECKED["a source's wire joined by arrows to another outlet: one of theirs"] += 1
+                return None
             CHECKED["a source's wire on a distribution outlet takes its phase's number"] += 1
             return None if num == want else "a source arrow's wire on outlet %s's %s took %s, " \
                 "not %s" % (k, n, num, want)
@@ -2134,15 +2189,17 @@ def tag_digits_right(project, sheet, only=None):
 def wire_page_full(project, page):
     """(0.31) Every count of page is taken in the project's wire digits (01-99, 001-999...),
     read from the wires' numbers here: numbering leaves a new wire there unnumbered (No said
-    to more digits)."""
+    to more digits). A number with capital letters after the count holds that count too
+    (1510C, an outlet's off 1510, typed: the long battery, 0.31.3, seed 202611309, step
+    1954, page 15's last count free but for it), read as numbering reads it (wirenums.split)."""
     from kanzonascad import wirenums
     w = wirenums.digits(project)
     got = set()
     for sh in project.sheets:
         for x in sh.wires():
-            n = x.num or ""
-            if n.startswith(page) and len(n) == len(page) + w and n[len(page):].isdigit():
-                got.add(int(n[len(page):]))
+            parts = wirenums.split(x.num or "", w)
+            if parts and parts[0] == page:
+                got.add(parts[1])
     return len(got - {0}) >= 10 ** w - 1
 
 
@@ -2920,8 +2977,10 @@ def stretched_clear_of_pins(project, ed, drag=False):
     steps 599 and 620: a run dragged and an end grip dragged, their own wires taken for wires
     a symbol dragged). drag: ed dragged wires by their own grips (a run dragged sideways, ends
     picked and dragged: the owner, Dec 2026, the same rule; those two steps of seed 603 were
-    real), checked whether or not a symbol moved; an end dropped on a pin lands there (a
-    wire's two ends left out, as for every stretched wire)."""
+    real), and Stretch (its wires' ends moved, their corners outside the window left: the
+    long battery, 0.31.3, seed 202611312, step 1439), checked whether or not a symbol
+    moved; an end dropped on a pin lands there (a wire's two ends left out, as for every
+    stretched wire)."""
     if not drag and not any(old != new for _s, old, new in getattr(ed, "pin_moves", ())):
         return 0
     changed, wires_ = {}, []
@@ -2934,8 +2993,14 @@ def stretched_clear_of_pins(project, ed, drag=False):
             continue
         p0, p1 = [tuple(q) for q in a["points"]], [tuple(q) for q in b["points"]]
         if len(p0) == len(p1):
-            d = (p1[0][0] - p0[0][0], p1[0][1] - p0[0][1])
-            if all(abs(v[0] - u[0] - d[0]) <= 1e-9 and abs(v[1] - u[1] - d[1]) <= 1e-9
+            # (moved whole: every point alike, but for an end pulled onto a pin or wire less
+            # than PULL away as any moved end is, its next corner sliding with it, wires.pull_on;
+            # the long battery, 0.31.6, seed 202611267, step 2200: a wire moved whole, one end
+            # and its corner pulled 0.008")
+            from kanzonascad.wires import PULL
+            j = len(p0) // 2
+            d = (p1[j][0] - p0[j][0], p1[j][1] - p0[j][1])
+            if all(abs(v[0] - u[0] - d[0]) <= PULL and abs(v[1] - u[1] - d[1]) <= PULL
                    for u, v in zip(p0, p1)):
                 continue                # (moved whole, or not at all: not stretched)
             if _turned_with_a_symbol(ed, op[1], p0, p1):
@@ -3025,6 +3090,14 @@ def copies_blank(project, ed):
                         roots = wirenums._sheet_groups(s)
                     held = {w.num for w in s.wires() if w.id not in ids and w.num_lock and
                             roots.get(w.id) == roots.get(e.id)}
+                    # (and the name of a destination arrow the step didn't add on a wire of
+                    # its group: joined to its source's wire, the copy is that wire, number
+                    # and all; the long battery, 0.31.3, seed 202611302, step 1387: a copy
+                    # dropped across destination 180001)
+                    group = [w for w in s.wires() if roots.get(w.id) == roots.get(e.id)]
+                    held |= {(a.attrs.get("TAG") or "").strip() for a in s.inserts()
+                             if a.id not in ids and a.block == wirenums.ARROWS[1] and
+                             any(w.touches(q, TOL) for _n, q in a.pin_points() for w in group)}
                     if e.num not in held and cut_from(sid, e) is not None:
                         # (a piece: its group's number is one typed for a wire cut into it,
                         # this one's or, joined by the copy's pin to a piece of another, that
