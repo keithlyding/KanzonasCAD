@@ -2026,7 +2026,8 @@ def udt_others_alone(sheet, ed, was, now):
     two or more of the symbol's pins on it, is cut between them as any symbol placed on a
     wire cuts it (wires.break_under), its pieces beyond the pins left (the long battery, 0.30,
     seed 5222: one of its wires stretched by hand across the other's place, a fuse put on
-    it). A contact of it whose device had been erased, kept with its tag, is left alone too:
+    it), and a wire of it left without a number (its page's counts all taken) given one the
+    rebuild freed, as numbering numbers any group with none. A contact of it whose device had been erased, kept with its tag, is left alone too:
     the devices the rebuild puts down never take its tag (the long battery, 0.30, seed 5252: an
     overload contact F2502 left without its overload relay; the rebuild of another put down
     fuses, given F2502, and the contact linked itself to them). Returns how many were cut."""
@@ -2048,8 +2049,21 @@ def udt_others_alone(sheet, ed, was, now):
                         tap_end.search(x["num"]) and (op[3] is None or op[4] is None or
                                                       op[3].get("num") != op[4].get("num")):
                     roots.add(tap_end.sub("", x["num"]))
+    # (the wire numbers this edit freed: held before it only by wires it took away or
+    # renumbered; another UDT's wire left without one, its page's counts all taken and more
+    # digits answered No, is numbered with one of them as numbering numbers any group with
+    # none; the battery, 0.31.1, seed 609, step 161: 180-182 freed by the rebuild)
+    touched = {op[2] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id}
+    freed = {op[3]["num"] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and
+             op[3] and op[3].get("kind") == "wire" and op[3].get("num")} - \
+        {w.num for w in sheet.wires() if w.id not in touched and w.num}
     for i, d in was.items():
         if now.get(i) == d:
+            continue
+        if d.get("kind") == "wire" and now.get(i) is not None and not d.get("num") and \
+                {k: x for k, x in now[i].items() if k != "num"} == d and \
+                now[i].get("num") in freed:
+            CHECKED["UDT: another's unnumbered wire given a number the rebuild freed"] += 1
             continue
         if d.get("kind") == "wire" and now.get(i) is not None and \
                 {k: x for k, x in d.items() if k != "num"} == \
