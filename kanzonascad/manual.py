@@ -1409,8 +1409,10 @@ command line names the pin: drop it to one side), and where a stretched neighbou
 would pass through a pin or another wire's end, that leg takes another way, as a moved
 symbol's wires do (see Moving a symbol drags its wires): another square way (the run then
 perhaps shorter on its line, the leg coming in from the pin's outer side), else round the
-symbols, else a straight slanted piece. The preview shows the plain drag; the clear way is
-worked out when you click.</p>
+symbols, else a straight slanted piece. The way it takes still runs past every pin the wire
+stays on (a pin on a neighbour the drag made longer keeps its wire: the leg comes back in at
+the neighbour's old corner). The preview shows the plain drag; the clear way is worked out
+when you click.</p>
 <p>Drawing a wire or a bus, <b>pins and wire ends always pull the point onto them</b> (the
 green snap marker shows it), even with Object snap (F3) off, so a wire lands exactly on the
 pin you click near; a symbol's insertion point (its middle, which is not a pin) is never a
