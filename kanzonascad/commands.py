@@ -1098,12 +1098,16 @@ class GripCmd(Command):
         if not got and self._run() is not None:
             _run_drag(self.ctx, self.ent, self._run(), p, say=True)
         if got:
-            from .wires import moved_ends, pull_on
+            from .wires import moved_ends, pull_on, run_line
             # (a wire squeezed to nothing by the drag goes: put_changed; the long battery,
             # seed 4771)
             ends = moved_ends(sheet, list(got.values()))
+            olds = {i: sheet.entities.get(i) for i in got}
+            k = self._run()
+            line = None if k is None or self.others else run_line(self.ent, k, p)
             with self.ctx.edit("Stretch") as ed:
                 put_changed(ed, sheet, got.values())
+                _drags_clear(ed, sheet, olds, line)
                 pull_on(ed, sheet, ends)
         self.finish()
 
@@ -1120,6 +1124,26 @@ def put_changed(ed, sheet, got):
             ed.remove(sheet, e.id)
         else:
             ed.change(sheet, e)
+
+
+def _drags_clear(ed, sheet, olds, line=None):
+    """After a grip drag wrote its wires (olds: {id: the wire before}): a dragged wire that
+    now passes through a symbol's pin or another wire's end it didn't touch before takes a way
+    clear of them (the owner, Dec 2026, as for a symbol's stretched wires): an end dragged, from
+    the end to the rest of the wire (wires.end_drag_clear); a run dragged sideways (line: its
+    new place, wires.run_line), its legs (wires.run_legs_clear), the run staying where it was
+    put. One wire after another, so each sees the ways the ones before it took. The preview
+    stays the plain drag (no search on a mouse move)."""
+    from .wires import end_drag_clear, run_legs_clear
+    settings = ed.project.settings
+    for eid, old in olds.items():
+        new = sheet.entities.get(eid)
+        if not isinstance(old, M.Wire) or not isinstance(new, M.Wire):
+            continue
+        got = end_drag_clear(sheet, settings, old, new) if line is None else \
+            run_legs_clear(sheet, settings, old, new, line)
+        if [tuple(q) for q in got.points] != [tuple(q) for q in new.points]:
+            ed.change(sheet, got)
 
 
 def _stretched_clear(ed, sheet, olds):
@@ -1698,7 +1722,7 @@ def _strands_a_pin(sheet, got):
 def _run_drag(ctx, w, k, p, say=False):
     """{id: new wire} for wire w's run k dragged to p (wires.segment_drag); {} when it can't
     move, saying why when say."""
-    from .wires import doubles_back, segment_drag
+    from .wires import doubles_back, run_line, run_through_pins, segment_drag
     sheet = ctx.sheet()
     got = segment_drag(sheet, w, k, p)
     if got is not None and any(doubles_back(pts) for pts in got.values()):
@@ -1716,6 +1740,17 @@ def _run_drag(ctx, w, k, p, say=False):
             ctx.message("Moved there, the wire would leave a symbol's pin or a wire joined to "
                         "it (a pin on that run, or on the part of the run beside it that would "
                         "get shorter): move the symbol first, or drag the run less far")
+        return {}
+    line = run_line(w, k, p)
+    hit = run_through_pins(sheet, got, line) if line is not None else []
+    if hit:
+        # (the run goes where it is put, so through a pin it would wire that pin in: two
+        # circuits made one; the owner, Dec 2026)
+        if say:
+            e, n = hit[0]
+            ctx.message("Moved there, the run would pass through pin %s of %s and join it to "
+                        "the wire: drag it to one side of the pin" % (
+                            n, e.attrs.get("TAG") or e.block))
         return {}
     return {i: sheet.entities[i].copy(points=[list(q) for q in pts])
             for i, pts in got.items() if i in sheet.entities}
@@ -5462,9 +5497,13 @@ class ScootCmd(_TwoPoint):
             w, k = self.run
             _run_drag(self.ctx, w, k, p, say=True)
         if got:
+            from .wires import run_line
             sheet = self.ctx.sheet()
+            w, k = self.run
+            olds = {i: sheet.entities.get(i) for i in got}
             with self.ctx.edit(self.title) as ed:
                 put_changed(ed, sheet, got.values())
+                _drags_clear(ed, sheet, olds, run_line(w, k, p))
         self.finish()
 
     def preview(self, p):

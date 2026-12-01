@@ -2853,7 +2853,7 @@ def terminal_on_junction(sheet, t, at):
 COPY_STEPS = ("Copy", "Paste", "Array", "Mirror", "Edit array", "Duplicate sheet")
 
 
-def stretched_clear_of_pins(project, ed):
+def stretched_clear_of_pins(project, ed, drag=False):
     """After edit ed (the newest), when it moved a symbol (Move, a drag, Rotate, Distribute,
     Stretch...): no wire it stretched (its points changed other than all moved alike) runs
     through the pin of a symbol the edit left where it was (on it anywhere but its two
@@ -2866,8 +2866,11 @@ def stretched_clear_of_pins(project, ed):
     numbering when a wire run dragged sideways joined two circuits: Edit.pin_moves has it all
     the same) drags no wire, so such an edit moved no symbol (the battery, 0.31.1, seed 603,
     steps 599 and 620: a run dragged and an end grip dragged, their own wires taken for wires
-    a symbol dragged)."""
-    if not any(old != new for _s, old, new in getattr(ed, "pin_moves", ())):
+    a symbol dragged). drag: ed dragged wires by their own grips (a run dragged sideways, ends
+    picked and dragged: the owner, Dec 2026, the same rule; those two steps of seed 603 were
+    real), checked whether or not a symbol moved; an end dropped on a pin lands there (a
+    wire's two ends left out, as for every stretched wire)."""
+    if not drag and not any(old != new for _s, old, new in getattr(ed, "pin_moves", ())):
         return 0
     changed, wires_ = {}, []
     for op in ed.ops:
@@ -2909,7 +2912,8 @@ def stretched_clear_of_pins(project, ed):
             [tuple(round(c, 4) for c in q) for q in p1])
         n += 1
     if n:
-        CHECKED["a stretched wire runs through no pin"] += 1
+        CHECKED["a dragged wire runs through no pin" if drag else
+                "a stretched wire runs through no pin"] += 1
     return n
 
 

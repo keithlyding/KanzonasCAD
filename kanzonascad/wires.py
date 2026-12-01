@@ -131,7 +131,7 @@ def stretch_ends(sheet, settings, w, ends, skip=()):
     return w
 
 
-def _stretch_clear(sheet, settings, old, new, i, p, met):
+def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
     """new (old with end i stretched to p, end_moved's way), or, when that runs through a
     symbol's pin or another wire's end it wasn't on (met: what old met), a way from p to the
     rest of the wire that doesn't (the long battery, 0.30.8, seed 202611303: a disconnect
@@ -148,7 +148,8 @@ def _stretch_clear(sheet, settings, old, new, i, p, met):
     joins nothing new, then lies along no other wire, then is square, then crosses no symbol,
     then the first of those kinds, then the shortest with the fewest corners. When every way
     joins something it stays new, as before (a move isn't refused: the symbol goes where it
-    was put)."""
+    was put). keep: when given, a way it says no to (path: from the wire's end 0, as it
+    would be written) isn't taken (a dragged run's leg: none turning back along the run)."""
     from .model import _unfolded
     if len(new.points) < 2 or not (_met(sheet, new.points, new.id) - met):
         return new
@@ -212,6 +213,8 @@ def _stretch_clear(sheet, settings, old, new, i, p, met):
             if key in seen:
                 continue
             seen.add(key)
+            if keep is not None and not keep(path):
+                continue
             cands.append((sum(G.dist(u, v) for u, v in zip(path, path[1:])) +
                           BEND * k * (len(path) - 2), path))
         for cost, path in sorted(cands, key=lambda c: c[0]):
@@ -226,6 +229,148 @@ def _stretch_clear(sheet, settings, old, new, i, p, met):
     if best is None or best[0] > 0:
         return new
     return got
+
+
+def end_drag_clear(sheet, settings, old, new):
+    """Wire old with one end dragged by its grip to where new has it (Wire.with_grip: the
+    owner, Dec 2026: a dragged wire never passes through a pin it didn't touch before, which
+    joins two circuits): new when its way joins nothing new, else a way from the end to the
+    rest of the wire that doesn't, as a symbol's stretched wire takes (_stretch_clear: the
+    other square ways, then round the symbols, then a straight slanted piece, else new). The
+    end itself stays where it was dropped: on a pin, it lands on that pin. A corner dragged,
+    or both ends (moved alike: the wire moves whole), is left as dragged."""
+    if len(new.points) < 2 or len(old.points) < 2:
+        return new
+    moved = [i for i in (0, -1) if not _same(new.points[i], old.points[i])]
+    if len(moved) != 1:
+        return new
+    i = moved[0]
+    met = _met(sheet, old.points, old.id, inner=False)
+    return _stretch_clear(sheet, settings, old, new, i, tuple(new.points[i]), met)
+
+
+def run_line(w, k, to):
+    """(axis, value) of the line a run k of wire w dragged to pass through to lies along: (1,
+    y) for a run straight across, (0, x) for one up and down; None for a slanted one."""
+    a, b = w.points[k], w.points[k + 1]
+    if abs(a[1] - b[1]) < TOL:
+        return (1, to[1])
+    if abs(a[0] - b[0]) < TOL:
+        return (0, to[0])
+    return None
+
+
+def _on_line(q, line):
+    return abs(q[line[0]] - line[1]) <= TOL
+
+
+def run_through_pins(sheet, got, line):
+    """[(symbol, pin name)] of the pins a dragged run (segment_drag's got: {wire id: new
+    points}; the pieces of them along line, the run's new place and the runs carrying it on)
+    would lie across that its wire didn't touch before (anywhere but the wire's own two ends:
+    an end put on a pin lands there). Such a drop is refused (the owner, Dec 2026: the run goes
+    where it is put, and through a pin it would join two circuits)."""
+    out = []
+    for wid, pts in got.items():
+        old = sheet.entities.get(wid)
+        if not isinstance(old, Wire):
+            continue
+        had = None
+        for a, b in zip(pts, pts[1:]):
+            if not (_on_line(a, line) and _on_line(b, line)):
+                continue
+            for e in sheet.query((min(a[0], b[0]) - TOL, min(a[1], b[1]) - TOL,
+                                  max(a[0], b[0]) + TOL, max(a[1], b[1]) + TOL)):
+                if not isinstance(e, Insert):
+                    continue
+                for n, q in e.pin_points():
+                    if G.dist_to_segment(q, a, b) > TOL or _same(q, pts[0]) or \
+                            _same(q, pts[-1]) or (e, n) in out:
+                        continue
+                    if had is None:
+                        had = _met(sheet, old.points, wid, inner=False)
+                    if ("pin", e.id, n) not in had:
+                        out.append((e, n))
+    return out
+
+
+def run_legs_clear(sheet, settings, old, new, line):
+    """Wire old as a run drag left it (new: segment_drag's points for it): the run, its place
+    along line, stays where it was put; a leg joining it to the rest of the wire (the runs
+    beside it stretched, a jog to an end that stays, a tapping wire's end following it) that
+    would pass through a symbol's pin or another wire's end the wire didn't touch before takes
+    a way clear of them instead, as a symbol's stretched wire does (_stretch_clear: from the
+    run's end to the rest of the wire on that side; the long battery, 0.31.1, seed 603: a run
+    dragged far sideways ran its top leg through a breaker's pin L1, two circuits made one).
+    new when every way would join something, or nothing needs it."""
+    pts = [tuple(q) for q in new.points]
+    olds = [tuple(q) for q in old.points]
+    if len(pts) < 2 or len(olds) < 2:
+        return new
+    met = _met(sheet, olds, old.id, inner=False)
+    if not (_met(sheet, pts, old.id) - met):
+        return new
+    fresh = [not any(_same(q, o) for o in olds) for q in pts]
+    r0 = r1 = None
+    j = 0
+    while j < len(pts):
+        if not _on_line(pts[j], line):
+            j += 1
+            continue
+        e = j
+        while e + 1 < len(pts) and _on_line(pts[e + 1], line):
+            e += 1
+        if any(fresh[j:e + 1]):
+            r0, r1 = j, e
+            break
+        j = e + 1
+    if r0 is None:
+        return new
+    left, right = pts[:r0 + 1], pts[r1:]
+    middle = pts[r0 + 1:r1]
+    from .model import _unfolded
+    # (a leg may come back along the run, the run then shorter on its line (in at a pin from
+    # its outer side, say), but not past what is joined to the run: the wires' ends on it)
+    held = [q for u, v in zip(pts[r0:r1 + 1], pts[r0 + 1:r1 + 1])
+            for o in sheet.query((min(u[0], v[0]) - TOL, min(u[1], v[1]) - TOL,
+                                  max(u[0], v[0]) + TOL, max(u[1], v[1]) + TOL))
+            if isinstance(o, Wire) and o.id != old.id
+            for q in (tuple(o.points[0]), tuple(o.points[-1]))
+            if G.dist_to_segment(q, u, v) <= TOL]
+
+    def whole(lft, rgt):
+        return [tuple(q) for q in _unfolded(list(lft) + list(middle) + list(rgt))]
+
+    def fine(path):
+        on = [(u, v) for u, v in zip(path, path[1:])
+              if _on_line(u, line) and _on_line(v, line) and G.dist(u, v) > TOL]
+        return bool(on) and all(any(G.dist_to_segment(q, u, v) <= TOL for u, v in on)
+                                for q in held)
+
+    def side(chain, rest, join):
+        """chain: from the run's end out to the wire's end, as dragged; rest: the old points
+        of the wire beyond the dragged part, nearest first; join(path) the whole wire."""
+        if len(chain) < 2 or not rest:
+            return chain
+        v_old = old.copy(points=[list(chain[0])] + [list(q) for q in rest])
+        v_new = old.copy(points=[list(q) for q in chain])
+        got = _stretch_clear(sheet, settings, v_old, v_new, 0, chain[0], met,
+                             keep=lambda path: fine(join(path)))
+        return [tuple(q) for q in got.points]
+    # (the old points the drag left as they were on each side, from the wire's ends in)
+    a = 0
+    while a < r0 and a < len(olds) and _same(olds[a], pts[a]):
+        a += 1
+    b = 0
+    while b < len(pts) - 1 - r1 and b < len(olds) and _same(olds[-1 - b], pts[-1 - b]):
+        b += 1
+    lchain = side(left[::-1], olds[:a][::-1], lambda path: whole(path[::-1], right))
+    rchain = side(right, olds[len(olds) - b:] if b else [],
+                  lambda path: whole(lchain[::-1], path))
+    got = whole(lchain[::-1], rchain)
+    if got == pts or len(got) < 2 or not fine(got):
+        return new
+    return old.copy(points=[list(q) for q in got])
 
 
 def pins_on(sheet, p, tol=TOL):
