@@ -2877,6 +2877,34 @@ def terminal_on_junction(sheet, t, at):
 COPY_STEPS = ("Copy", "Paste", "Array", "Mirror", "Edit array", "Duplicate sheet")
 
 
+def _turned_with_a_symbol(ed, sid, p0, p1):
+    """Whether a wire's points p0 -> p1 are one turn or mirror image of them all (the same
+    shape, its every point carried alike) that also carried every pin of a symbol edit ed
+    moved on that sheet: the wire was rotated or mirrored whole with the selection, as a wire
+    moved whole with it is, and lands where the user put it (the long battery, 0.31.2 candidate,
+    seed 6015, step 1137: a wire 5,200" long rotated half a turn with a symbol, across a pin of
+    a symbol left where it was, taken for a wire Rotate stretched). A wire the program
+    reshaped keeps an end where it was, or gains or loses corners: no turn of it carries a
+    moved symbol's pins along with it."""
+    z0 = [complex(*q) for q in p0]
+    z1 = [complex(*q) for q in p1]
+    k = max(range(len(z0)), key=lambda i: abs(z0[i] - z0[0]))
+    du, dv = z0[k] - z0[0], z1[k] - z1[0]
+    if abs(du) <= 1e-9 or abs(abs(du) - abs(dv)) > 1e-6:
+        return False
+    maps = (lambda z, w=dv / du: z1[0] + w * (z - z0[0]),                           # turned
+            lambda z, w=dv / du.conjugate(): z1[0] + w * (z - z0[0]).conjugate())   # mirrored
+    for f in maps:
+        if any(abs(f(u) - v) > 1e-6 for u, v in zip(z0, z1)):
+            continue
+        for sheet, old, new in getattr(ed, "pin_moves", ()):
+            if sheet.id != sid or old == new or set(old) != set(new):
+                continue
+            if all(abs(f(complex(*old[n])) - complex(*new[n])) <= 1e-6 for n in old):
+                return True
+    return False
+
+
 def stretched_clear_of_pins(project, ed, drag=False):
     """After edit ed (the newest), when it moved a symbol (Move, a drag, Rotate, Distribute,
     Stretch...): no wire it stretched (its points changed other than all moved alike) runs
@@ -2910,6 +2938,8 @@ def stretched_clear_of_pins(project, ed, drag=False):
             if all(abs(v[0] - u[0] - d[0]) <= 1e-9 and abs(v[1] - u[1] - d[1]) <= 1e-9
                    for u, v in zip(p0, p1)):
                 continue                # (moved whole, or not at all: not stretched)
+            if _turned_with_a_symbol(ed, op[1], p0, p1):
+                continue                # (turned or mirrored whole with a symbol: not stretched)
         wires_.append((op[1], op[2], p0, p1))
     n = 0
     for sid, eid, p0, p1 in wires_:
