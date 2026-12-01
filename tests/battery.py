@@ -68,6 +68,7 @@ from kanzonascad import tags as tags_mod  # noqa: E402
 from kanzonascad import strips as strips_mod  # noqa: E402
 from kanzonascad import xrefs as XR  # noqa: E402
 from kanzonascad import udts as UDT  # noqa: E402
+from kanzonascad.stripgroups import GROUP as STRIPGRP  # noqa: E402
 from tests import battery_checks as BC  # noqa: E402
 
 
@@ -716,8 +717,9 @@ def mouse_drag(v, rnd):
     before = {i: s.entities[i].bbox() for i in v.sel}
     # (a contact block dragged onto or off its operator's dashed line hides or shows its tag,
     # 0.19.10, so its box changes size: its place is checked instead)
-    was_at = {i: (s.entities[i].pos, s.entities[i].hidden) for i in v.sel
-              if isinstance(s.entities[i], M.Insert)}
+    was_at = {i: (s.entities[i].pos, s.entities[i].hidden, s.entities[i].attrs.get(STRIPGRP),
+                  (s.entities[i].angle, s.entities[i].mirror, s.entities[i].scale))
+              for i in v.sel if isinstance(s.entities[i], M.Insert)}
     # (a ladder dragged past another is numbered on from it, and its box takes the numbers'
     # widths: its rails are checked instead, as Move's check, seed 4401)
     rails = {i: (s.entities[i].a, s.entities[i].b) for i in v.sel
@@ -745,12 +747,13 @@ def mouse_drag(v, rnd):
     finally:
         v.snap_on = was
     tol = 1e-6 * max(1.0, max(abs(c) for b in before.values() for c in b))
+    regrouped = False
     for i, b in before.items():
         e = s.entities.get(i)
         assert e is not None, "a dragged object is gone"
         nb = e.bbox()
         if i in was_at and isinstance(e, M.Insert) and e.hidden != was_at[i][1]:
-            pos, hid = was_at[i]
+            pos, hid = was_at[i][:2]
             assert set(e.hidden) ^ set(hid) == {"TAG"} and e.defn is not None and \
                 e.defn.prefix in XR.LINKED, \
                 "dragging %s changed what it shows: %r to %r" % (e.block, hid, e.hidden)
@@ -758,6 +761,18 @@ def mouse_drag(v, rnd):
                 "dragged %s by %s, it moved %s" % (e.block, d, (e.pos[0] - pos[0],
                                                                 e.pos[1] - pos[1]))
             BC.CHECKED["drag: a contact block's tag on or off its dashed line"] += 1
+            continue
+        if i in was_at and isinstance(e, M.Insert) and e.attrs.get(STRIPGRP) != was_at[i][2]:
+            # (0.31.1: a terminal dragged into or out of a group of its strip shows the strip's
+            # tag or only its number, so its box changes size (the battery, seed 604, step 185:
+            # TB102-29 dragged out of its row showed TB102 again, its box 0.40" wide to 1.47"):
+            # its place is checked instead, and what it shows by strip_groups_right)
+            pos, _hid, _grp, how = was_at[i]
+            assert all(abs(e.pos[k] - pos[k] - d[k]) <= tol + 1e-9 for k in range(2)) and \
+                (e.angle, e.mirror, e.scale) == how, "dragged %s by %s, it moved %s" % (
+                    e.block, d, (e.pos[0] - pos[0], e.pos[1] - pos[1]))
+            regrouped = True
+            BC.CHECKED["drag: a terminal into or out of its strip's group"] += 1
             continue
         if i in rails:
             for q0, q1 in zip(rails[i], (e.a, e.b)):
@@ -768,6 +783,8 @@ def mouse_drag(v, rnd):
         assert all(abs(nb[k] - b[k] - d[k % 2]) <= tol + 1e-9 for k in range(4)), \
             "dragged %s by %s, it moved %s (its box %s to %s)" % (
                 e.kind, d, (nb[0] - b[0], nb[1] - b[1]), b, nb)
+    if regrouped:
+        BC.strip_groups_right(v.project)
     BC.CHECKED["drag"] += 1
     v.set_selection(set())
 
@@ -804,7 +821,8 @@ def random_editing(log, out, ops, seed, drawing=None):
     from kanzonascad.main_window import MainWindow
     # (the questions it answers at random are put on the window's class: put back after, so
     # tests run after it in the same process ask as the program does)
-    asks = {k: MainWindow.__dict__[k] for k in ("ask_tag_digits", "ask_wire_digits")}
+    asks = {k: MainWindow.__dict__[k] for k in ("ask_tag_digits", "ask_wire_digits",
+                                                "ask_convert_dashed")}
     try:
         with same_everywhere(seed):
             return _random_editing(log, out, ops, seed, drawing)
@@ -850,6 +868,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
         5482: a UDT placed, a field set in Properties)."""
         return sum(1 for a in asked_wires[mark[0]:] if a[2]) + \
             sum(1 for a in asked_digits[mark[1]:] if a[1])
+    # (0.31.1: Update numbers asks whether to read terminals tagged TB901-1 as strip and
+    # number; answered at random, its own numbers, checked in op_update_numbers)
+    asked_dashed = []
+    arnd = random.Random(seed * 41 + 13)
+
+    def ask_dashed(_win, found):
+        yes = arnd.random() < 0.6
+        asked_dashed.append(yes)
+        return yes
+    type(win).ask_convert_dashed = ask_dashed
     digit_sheets = set()                # (the sheets op_tag_digits made)
     wire_sheets = set()                 # (and op_wire_digits)
     if drawing:
@@ -888,7 +916,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             "Relay coil (IEC)", "Contact NO (IEC)", "Contact NC (IEC)",
             "Circuit breaker 3-pole (IEC)", "Motor protection circuit breaker 3-pole",
             "Overload relay, electronic 3-pole", "Selector switch 3-position",
-            "Selector switch 3-position contact, closed right", "1769-IF4 module"]
+            "Selector switch 3-position contact, closed right", "1769-IF4 module",
+            # (0.31.1: the M12 connectors, their footprints among the built-in ones below)
+            "M12 connector 5-pin A-coded", "M12 connector 4-pin D-coded"]
     syms = [n for n in syms if lib.get("symbol", n) is not None]
     start = norm(p.to_dict())
     counts = {}
@@ -1439,9 +1469,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
         if held is not None and len(new) == 1:
             got = dict(new[0].pin_points())[held]
-            assert got == at, "%s held by pin %s: the pin went to %s, not %s" % (
-                name, held, got, at)
-            BC.CHECKED["insert by its pin"] += 1
+            if got != at and strips_mod.is_terminal(new[0]) and BC.terminal_on_junction(
+                    s, new[0], at):
+                BC.CHECKED["terminal near a tee: a pin put on it"] += 1
+            else:
+                assert got == at, "%s held by pin %s: the pin went to %s, not %s" % (
+                    name, held, got, at)
+                BC.CHECKED["insert by its pin"] += 1
         if len(new) == 1 and tags_mod.is_device(new[0]) and not tags_mod.locked(new[0]):
             # (0.29: tagged with the project's prefix: an IEC project's 81346-2 letter, K for
             # a relay, Q for a contactor, X for a terminal strip; worked out from the table)
@@ -2733,6 +2767,95 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     e.block, [(t.text, t.bbox()) for t in mine], eb, ws[0].points)
         BC.CHECKED["source and destination arrows"] += 1
 
+    def plant_dashed():
+        # (an old project's: terminals and terminal footprints tagged TB901-1, typed so before
+        # 0.31.1, unlinked and with no number; some numbers already on their strips) ->
+        # [(sheet id, id, strip tag, number, kind)] of every terminal so tagged, in page order
+        from kanzonascad import panelwiring
+        pool = [(sh, e) for sh in p.sheets for e in sh.inserts()
+                if strips_mod.is_terminal(e) or (e.defn is not None and
+                                                 panelwiring.terminal_block(e.defn))]
+        if not pool:
+            return []
+        picked = rnd.sample(pool, min(len(pool), rnd.randint(1, 4)))
+        with p.edit("an old project's dashed tags") as ed:
+            for sh, e in picked:
+                attrs = {k: x for k, x in e.attrs.items() if k not in ("PARENT", "TERM")}
+                attrs["TAG"] = "TB%d-%d" % (rnd.choice([907, 908]), rnd.randint(1, 4))
+                ed.change(sh, e.copy(attrs=attrs))
+        # (and those planted by an earlier step and answered No then, still tagged so: Update
+        # numbers reads them all, in page order, the first footprint of two alike taking the
+        # number; the long battery, 0.31.1, seed 6011, step 449: one left from before, TB908-1
+        # like one planted now, both read as TB908 1, and the check, counting only those
+        # planted now, took the earlier one's 1 as on the strip before)
+        whole = {(e.attrs.get("TAG") or "").strip().upper()
+                 for _s, e in tags_mod.devices(p).values()}
+        out = []
+        for sh in p.sheets:
+            for e in sh.inserts():
+                if e.defn is None or (e.attrs.get("TERM") or "").strip() or not (
+                        strips_mod.is_terminal(e) if e.defn.kind == "symbol" else
+                        e.defn.kind == "footprint" and panelwiring.terminal_block(e.defn)):
+                    continue
+                tag = (e.attrs.get("TAG") or "").strip().upper()
+                head, dash, num = tag.rpartition("-")
+                if dash and head.strip() and num.strip().isdigit() and tag not in whole:
+                    out.append((sh.id, e.id, head.strip(), num.strip(), e.defn.kind))
+        return out
+
+    def dashed_right(planted, yes):
+        # worked out from the drawing: No, each as it was; Yes, each its strip's terminal of
+        # that number, unless that number was on its strip already for another terminal of
+        # its kind (a schematic one; for a footprint, another footprint, the first of two
+        # planted alike) and it is left as it was
+        from kanzonascad import panelwiring
+        mine = {(sid, eid) for sid, eid, *_r in planted}
+
+        def held(head, kind):
+            out = set()
+            for sh in p.sheets:
+                for e in sh.inserts():
+                    if (sh.id, e.id) in mine or e.defn is None or e.defn.kind != kind:
+                        continue
+                    if kind == "symbol" and not strips_mod.is_terminal(e):
+                        continue
+                    # (a strip's footprints are those on panel sheets, as numbering counts them)
+                    if kind == "footprint" and (sh.kind != "panel" or
+                                                not panelwiring.terminal_block(e.defn)):
+                        continue
+                    num = (e.attrs.get("TERM") or "").strip()
+                    par = e.attrs.get("PARENT")
+                    dev = tags_mod.devices(p).get(par) if par else None
+                    tag = (dev[1] if dev is not None and strips_mod.is_strip_device(dev[1])
+                           else e).attrs.get("TAG", "").strip().upper()
+                    if num and tag == head:
+                        out.add(num)
+            return out
+        given = {}
+        for sid, eid, head, num, kind in planted:
+            sh = p.sheet_by_id(sid)
+            e = sh.entities.get(eid) if sh is not None else None
+            if e is None:
+                continue
+            tag = e.attrs.get("TAG", "").strip().upper()
+            term = (e.attrs.get("TERM") or "").strip()
+            if not yes:
+                assert tag == "%s-%s" % (head, num) and not term, \
+                    "answered No, %s-%s became %s / %s" % (head, num, tag, term)
+                continue
+            before = held(head, kind) | (given.get((head, kind), set()) if kind == "footprint"
+                                         else set())
+            if num in before:
+                assert tag == "%s-%s" % (head, num) and not term, \
+                    "%s-%s converted, though %s was on its strip" % (head, num, num)
+                BC.CHECKED["TB901-1 tags: a number on its strip left as it was"] += 1
+            else:
+                assert tag == head and term == num, \
+                    "%s-%s read as %s / %s" % (head, num, tag, term)
+                given.setdefault((head, kind), set()).add(num)
+        BC.CHECKED["TB901-1 tags read as strip and number (Yes)" if yes else
+                   "TB901-1 tags left (No)"] += 1
+
     def op_update_numbers():
         # (0.18) Update numbers and cross-references, as the window answers: tags, wires,
         # cross-references, renumbered or kept, on this sheet or every sheet, one step; then
@@ -2740,13 +2863,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
         o = {"tags": rnd.random() < 0.8, "wires": rnd.random() < 0.8,
              "xrefs": rnd.random() < 0.8, "renumber": rnd.random() < 0.5,
              "sheets": [s] if rnd.random() < 0.5 else list(p.sheets)}
+        planted = plant_dashed() if rnd.random() < 0.3 else []
         win.ask_update_numbers = lambda project, sheet: o
         n0 = len(p.undo_stack)
+        asked = len(asked_dashed)
         try:
             win.update_numbers()
         finally:
             win.__dict__.pop("ask_update_numbers", None)
         assert len(p.undo_stack) - n0 <= 1, "Update numbers took more than one step"
+        if planted and o["tags"]:
+            assert len(asked_dashed) == asked + 1, "terminals tagged TB901-1: not asked"
+            dashed_right(planted, asked_dashed[-1])
         if o["tags"]:
             seen = {}
             for sh in o["sheets"]:
@@ -2983,12 +3111,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if any(len(dict(e.pin_points())) < 6 for e in cbs):
             return
         v.center, v.scale = ds.pos, max(v.scale, 40.0 / s.k())
+        was = (s.number_order, s.number_from)
         v.run(C.NumberSourceCmd)
         if v.cmd is not None:
             v.cmd.pick(ds.pos)
         finish()
         if s.number_from != ds.id:
             return                      # (a pick there took another symbol: not checked)
+        assert p.number_order(s) == "wires", "Numbering source: the sheet numbered %s" % (
+            p.number_order(s))
         with p.edit("Renumber sheet") as ed:
             tags_mod.renumber_sheet(ed, p, s)
         got = [tags_mod.split(s.entities[e.id].attrs.get("TAG", ""), "CB", tags_mod.digits(p))
@@ -3001,7 +3132,86 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     "right" if way > 0 else "left", [s.entities[e.id].attrs["TAG"] for e in cbs])
             BC.CHECKED["numbering follows the bus"] += 1
         with p.edit("order back") as ed:
-            ed.sheet_meta(s, number_order="across", number_from=None)
+            ed.sheet_meta(s, number_order=was[0], number_from=was[1])
+
+    def op_number_order():
+        # (the owner, Nov 30 2026) the numbering order set for the project (Project
+        # properties, Schematic) or a sheet (Sheet properties: as the project or its own),
+        # through the windows as a user would; changing it renumbers nothing; Renumber sheet
+        # then numbers the sheet's devices in the order in effect, worked out here from the
+        # two settings and the devices' zones
+        from PySide6.QtWidgets import QComboBox
+        from kanzonascad import dialogs
+        if s is p.title_block:
+            return
+        level = rnd.choice(["project", "sheet"])
+        pick = rnd.choice(["across", "down", "wires"] + ([None] if level == "sheet" else []))
+        real = dialogs.QDialog.exec
+
+        def answer(dlg):
+            box = dlg.findChild(QComboBox, "number_order")
+            box.setCurrentIndex(box.findData(pick))
+            return QDialog.Accepted
+        tags_before = {(sh.id, e.id): e.attrs.get("TAG") for sh in p.sheets
+                       for e in sh.inserts() if tags_mod.is_device(e)}
+        dialogs.QDialog.exec = answer
+        try:
+            if level == "project":
+                win.project_properties(1)
+            else:
+                win.sheet_properties()
+        finally:
+            dialogs.QDialog.exec = real
+        if level == "project":
+            assert p.settings["number_order"] == pick, "Project properties: numbering order " \
+                "%r, not %r" % (p.settings["number_order"], pick)
+        else:
+            assert s.number_order == pick, "Sheet properties: numbering order %r, not %r" % (
+                s.number_order, pick)
+        tags_after = {(sh.id, e.id): e.attrs.get("TAG") for sh in p.sheets
+                      for e in sh.inserts() if tags_mod.is_device(e)}
+        assert tags_after == tags_before, "the numbering order changed, tags renumbered: %r" % (
+            sorted((k, tags_before[k], tags_after.get(k)) for k in tags_before
+                   if tags_before[k] != tags_after.get(k))[:4],)
+        BC.CHECKED["numbering order set, nothing renumbered"] += 1
+        # the order in effect: the sheet's own, else the project's; wire numbers in it, or
+        # across and down when they don't follow the tags along the wires
+        # (on every sheet)
+        for sh in p.sheets:
+            want = sh.number_order or p.settings["number_order"]
+            follow = sh.wire_order_tags if sh.wire_order_tags is not None else \
+                p.settings.get("wire_order_tags", True)
+            assert p.number_order(sh) == want and wirenums.wire_order(p, sh) == (
+                want if follow or want != "wires" else "across"), \
+                "numbering order in effect %r, wires %r; set: sheet %r, project %r" % (
+                    p.number_order(sh), wirenums.wire_order(p, sh), sh.number_order,
+                    p.settings["number_order"])
+        BC.CHECKED["numbering order in effect: the sheet's, else the project's"] += 1
+        want = s.number_order or p.settings["number_order"]
+        if rnd.random() < 0.3 or (want == "wires" and tags_mod.wire_walk(s) is not None):
+            return                      # (along the wires from a source: op_number_bus)
+        win.renumber_sheet()
+        rows = {n: i for i, n in enumerate(s.row_labels())}
+        cols = {n: i for i, n in enumerate(s.col_labels())}
+
+        def place(e):
+            z = s.zone_at(e.pos[0], e.pos[1])
+            r, c = (rows.get(z[0], 0), cols.get(z[1], 0)) if z else (0, 0)
+            return (c, r, -e.pos[1], e.pos[0]) if want == "down" else \
+                (r, c, -e.pos[1], e.pos[0])
+        by = {}
+        for e in s.inserts():
+            if tags_mod.is_device(e) and not tags_mod.locked(e):
+                pre = tags_mod.prefix_for(p, e.defn)
+                got = tags_mod.split(e.attrs.get("TAG", ""), pre, tags_mod.digits(p))
+                if got is not None:
+                    by.setdefault(pre, []).append((place(e), got[1], e.attrs["TAG"]))
+        for pre, items in by.items():
+            items.sort()
+            counts = [n for _k, n, _t in items]
+            assert counts == sorted(counts), "Renumber sheet, %s: %s not in the order %s" % (
+                pre, [t for _k, _n, t in items][:8], want)
+        BC.CHECKED["Renumber sheet in the numbering order in effect"] += 1
 
     def op_tap():
         # (0.17.2: a wire drawn off the middle of another asks; 0.18.3: Enter numbers it as
@@ -3768,6 +3978,33 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         k, f.attrs.get(k), got[1].attrs.get(k))
             BC.CHECKED["linked footprint ratings"] += 1
 
+    def fp_line_readable(e, kk):
+        """Whether a footprint's label line is kept readable, from what is stored: the copy's
+        Keep readable for a line turned on it, its block's for one taking its block's angle."""
+        if "@" + kk not in e.attr_rot and e.defn.label_rot.get(kk):
+            return kk not in e.defn.label_as_set
+        return kk not in e.label_as_set
+
+    def fp_label_angles_check(g):
+        """Each label line drawn at the angle worked out here from what is stored: turned on
+        the copy, else in its block (both from the footprint's own direction, flipped with
+        it), else read across or upward as the footprint is turned; kept readable (90 < a <=
+        270 drawn 180 less) unless unticked."""
+        for k, t in g.label_texts():
+            kk = M.label_size_key(k)
+            r = g.attr_rot.get("@" + kk)
+            if r is None:
+                r = g.defn.label_rot.get(kk)
+            if r is None:
+                a = 90.0 if 45.0 <= g.angle % 180.0 < 135.0 else 0.0
+            else:
+                a = (g.angle + (-r if g.mirror else r)) % 360.0
+                if fp_line_readable(g, kk) and 90.0 + 1e-9 < a <= 270.0 + 1e-9:
+                    a -= 180.0
+            assert abs((t.angle - a + 180.0) % 360.0 - 180.0) < 1e-6, \
+                "label line %s drawn at %r, not %r" % (k, t.angle, a)
+            BC.CHECKED["footprint label line height and angle"] += 1
+
     def op_fp_label_sizes():
         # (0.24.1) a footprint's label lines' text sizes and turns, as a user sets them: sizes
         # in its block (Block properties, Label text sizes: saved to the library and the
@@ -3776,6 +4013,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # Each line's height and angle are worked out here from what was stored: the copy's
         # size, else the block's, else the project's (tag_h); a line turned on its own at its
         # angle with the footprint, kept readable (90 < a <= 270 drawn 180 less) unless unticked
+        # (0.31.1) and its block's angles and Keep readable (Block properties, Label lines):
+        # taken by every copy with no angle of its own, a copy's own turn kept
         from unittest import mock
         from PySide6.QtWidgets import QDoubleSpinBox, QCheckBox
         from kanzonascad import library_panel
@@ -3791,12 +4030,22 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 f.block, "footprint")) is not None:
             want = {k: rnd.choice([0.0, 0.05, 0.1, 0.15, 0.2]) for k in rnd.sample(
                 keys, rnd.randint(1, len(keys)))}
+            turns = {k: (rnd.choice([0.0, 90.0, 90.0, 180.0, 270.0, 45.0]), rnd.random() < 0.7)
+                     for k in rnd.sample(keys, rnd.randint(1, len(keys)))}
+            # (the copies of its block, each line's angle on its own before)
+            mates = {(sh.id, e.id): dict(e.attr_rot) for sh in p.sheets
+                     for e in sh.inserts() if e.block == f.block}
 
             def answer(dlg):
                 for k, x in want.items():
                     b = dlg.findChild(QDoubleSpinBox, "label_size_" + k)
                     assert b is not None and b.isEnabled(), "Block properties: no size for " + k
                     b.setValue(x)
+                for k, (a, keep) in turns.items():
+                    b = dlg.findChild(QDoubleSpinBox, "label_angle_" + k)
+                    assert b is not None and b.isEnabled(), "Block properties: no angle for " + k
+                    b.setValue(a)
+                    dlg.findChild(QCheckBox, "label_readable_" + k).setChecked(keep)
                 return QDialog.Accepted
             library_panel.QDialog.exec = answer
             try:
@@ -3812,6 +4061,26 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert got.get(k) == (x or None), "Block properties: %s's size %r, typed %r" % (
                     k, got.get(k), x)
             BC.CHECKED["footprint label sizes in its block"] += 1
+            blk = p.blocks[f.block]
+            for k, (a, keep) in turns.items():
+                assert blk.label_rot.get(k, 0.0) == a, "Block properties: %s's angle %r, " \
+                    "typed %r" % (k, blk.label_rot.get(k), a)
+                assert (k in blk.label_as_set) == (not keep), "Block properties: %s's Keep " \
+                    "readable not kept" % k
+            if turns:
+                BC.CHECKED["footprint label angles in its block"] += 1
+            for sh in p.sheets:
+                for e in sh.inserts():
+                    if (sh.id, e.id) not in mates:
+                        continue
+                    assert e.attr_rot == mates[(sh.id, e.id)], "Block properties changed a " \
+                        "copy's own angles: %r, was %r" % (e.attr_rot, mates[(sh.id, e.id)])
+                    for k, (a, keep) in turns.items():
+                        if "@" + k in e.attr_rot:
+                            BC.CHECKED["a copy's own label angle kept over its block's"] += 1
+                        elif a and e.label_value(k.lower() if k.lower() in M.LABELS else k):
+                            BC.CHECKED["copies taking their block's label angle"] += 1
+                    fp_label_angles_check(e)
         else:
             f = s.entities[f.id]
             others = [e for e in fs if e.id != f.id][:rnd.randint(0, 2)]
@@ -3844,7 +4113,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     want.pop(k, None)
             assert g.label_sizes == want, "a copy's sizes %r, typed %r over %r" % (
                 g.label_sizes, sizes, had)
-            assert (turn in g.label_as_set) == (not keep), "Keep readable not kept"
+            assert fp_line_readable(g, turn) == keep, "Keep readable not kept"
             for o in others:
                 ow = dict(before[o.id])
                 for k in set(had) | set(want):
@@ -3867,16 +4136,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             size = g.label_sizes.get(kk) or blk.get(kk)
             h = size * g.label_k if size else (g.tag_h or 0.125)
             assert abs(t.height - h) < 1e-9, "label line %s %r tall, not %r" % (k, t.height, h)
-            r = g.attr_rot.get("@" + kk)
-            if r is None:
-                a = 90.0 if 45.0 <= g.angle % 180.0 < 135.0 else 0.0
-            else:
-                a = (g.angle + (-r if g.mirror else r)) % 360.0
-                if kk not in g.label_as_set and 90.0 + 1e-9 < a <= 270.0 + 1e-9:
-                    a -= 180.0
-            assert abs((t.angle - a + 180.0) % 360.0 - 180.0) < 1e-6, \
-                "label line %s drawn at %r, not %r" % (k, t.angle, a)
-            BC.CHECKED["footprint label line height and angle"] += 1
+        fp_label_angles_check(g)
         shown = [(k, t.text, t.pos, t.height, t.angle) for k, t in g.label_texts()]
         # (saved and opened, the same; undone and redone, the same)
         q = M.Project.from_dict(json.loads(json.dumps(p.to_dict())))
@@ -3960,7 +4220,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if key.startswith("label_angle_"):
             return round(e.attr_angle("@" + key[12:]), 2) % 360.0
         if key.startswith("label_readable_"):
-            return key[15:] not in e.label_as_set
+            return fp_line_readable(e, key[15:])
         if key.startswith("label_"):
             return key[6:] in M.label_keys(e.label)
         if key == "gauge":
@@ -4237,13 +4497,61 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # given a device's tag (linked) or another (unlinked) in the panel, a footprint
         # placed for a device; then the devices listed, counted and marked are those worked
         # out from the rules (battery_checks.missing_footprints)
+        from unittest import mock
         from PySide6.QtWidgets import QCheckBox, QComboBox, QLineEdit
         from kanzonascad import dialogs, library_panel
         from kanzonascad import tags
         r = rnd.random()
         devs = [e for e in s.inserts() if tags.is_device(e)]
         fps_here = [e for e in s.inserts() if tags.is_footprint(e)]
-        if r < 0.25:
+
+        def no_fp_of(e):
+            # (ticked on it, else as its symbol says unless unticked on it: 0.31.1)
+            return e.attrs.get("NO_FP", "1" if e.defn.no_fp else "") == "1"
+        name = M.library_block_name(devs[0].block, "symbol") if devs else None
+        if r < 0.08 and devs and lib.get("symbol", name) is not None:
+            # (0.31.1) the symbol ticked No footprint needed in the library (Block properties,
+            # the drawing's copies updated): its devices without a choice of their own follow
+            on = not p.blocks[devs[0].block].no_fp
+            # (by sheet and id: a sheet copied keeps its objects' ids)
+            own = {(sh.id, e.id): e.attrs.get("NO_FP") for sh in p.sheets
+                   for e in sh.inserts() if e.block == devs[0].block}
+            real = library_panel.QDialog.exec
+
+            def answer(dlg):
+                dlg.findChild(QCheckBox, "block_no_footprint").setChecked(on)
+                return QDialog.Accepted
+            library_panel.QDialog.exec = answer
+            try:
+                with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+                    new = win.block_properties("symbol", name)
+            finally:
+                library_panel.QDialog.exec = real
+            if new is None:
+                return
+            assert new.no_fp == on and lib.get("symbol", name).no_fp == on, \
+                "Block properties: No footprint needed not kept"
+            # (the drawing offered the update is the one Block properties works for: another
+            # window's, its own copies stay as they were)
+            doc = win._drawing_doc()
+            here = doc is not None and doc.project is p
+            if not here:
+                on = not on
+                BC.CHECKED["No footprint needed in the library, another drawing updated"] += 1
+            for sh in p.sheets:
+                for e in sh.inserts():
+                    if (sh.id, e.id) in own:
+                        assert e.attrs.get("NO_FP") == own[(sh.id, e.id)], "a device's own " \
+                            "No footprint needed changed with its symbol's"
+                        if own[(sh.id, e.id)] is None:
+                            assert no_fp_of(e) == on, \
+                                "%s (%s) not following its symbol's No footprint needed " \
+                                "%r: its block's %r, the project's %r" % (
+                                    e.attrs.get("TAG"), e.block, on, e.defn.no_fp,
+                                    p.blocks[e.block].no_fp)
+                            BC.CHECKED["devices following their symbol's No footprint " \
+                                       "needed"] += 1
+        elif r < 0.25:
             kind = rnd.choice(["panel", "schematic", s.kind])
             loc = rnd.choice(["", "MCP", "JB-1", "FIELD", s.location])
             real = dialogs.QDialog.exec
@@ -4273,7 +4581,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 win.edit_attributes(d)
             finally:
                 library_panel.QDialog.exec = real
-            assert (s.entities[d.id].attrs.get("NO_FP") == "1") == on, "No footprint needed"
+            assert no_fp_of(s.entities[d.id]) == on, "No footprint needed"
         elif r < 0.65 and devs:
             pick = rnd.sample(devs, min(len(devs), rnd.randint(1, 3)))
             props_fill([e.id for e in pick])
@@ -4282,7 +4590,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 on = props_widget("nofp").checkState() == Qt.PartiallyChecked or \
                     rnd.random() < 0.5
                 props_set("nofp", on)
-                assert all((s.entities[e.id].attrs.get("NO_FP") == "1") == on for e in pick), \
+                assert all(no_fp_of(s.entities[e.id]) == on for e in pick), \
                     "No footprint needed set %r in the Properties panel: %r" % (on, [
                         s.entities[e.id].attrs.get("NO_FP") for e in pick])
             else:
@@ -4797,6 +5105,61 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if st.jumpers:
             kinds.add("jumper")
 
+    def op_strip_group():
+        # (0.31.1) terminals of a strip placed side by side on a panel sheet through Insert, as
+        # a user lays out a strip (each typed as its terminal, TB1-4), sometimes with Panel
+        # settings' "tag once" turned off or on; battery_checks.strip_groups_right works out
+        # from each terminal's drawing which show their number alone and the strip's tag once
+        from PySide6.QtWidgets import QCheckBox
+        from kanzonascad import dialogs, panelwiring, strips
+        from kanzonascad.stripgroups import SETTING
+        if s is p.title_block or s.kind != "panel":
+            return
+        if rnd.random() < 0.15:
+            want = not p.settings.get(SETTING, True)
+            real = dialogs.QDialog.exec
+
+            def answer(dlg):
+                dlg.findChild(QCheckBox, "fp_strip_tag_once").setChecked(want)
+                return QDialog.Accepted
+            dialogs.QDialog.exec = answer
+            try:
+                win.project_properties()
+            finally:
+                dialogs.QDialog.exec = real
+            assert bool(p.settings.get(SETTING)) == want, "Panel settings: tag once not kept"
+            BC.strip_groups_right(p)
+            return
+        tbs = [e for sh in p.sheets for e in sh.inserts() if strips.is_strip_device(e)
+               and e.attrs.get("TAG")]
+        names = [n for n in lib.blocks("footprint")[0]
+                 if panelwiring.terminal_block(lib.get("footprint", n)) and
+                 lib.get("footprint", n).pins]
+        if not tbs or not names:
+            return
+        tb = rnd.choice(tbs)
+        defn = lib.get("footprint", rnd.choice(names))
+        bb = defn.entities[0].bbox()
+        step = bb[2] - bb[0]
+        start = pt()
+        n = rnd.randint(2, 5)
+        made = []
+        for i in range(n):
+            before = set(s.entities)
+            v.run(C.InsertCmd, defn, {})
+            if v.cmd is not None:
+                v.input_text(fmt((start[0] + i * step, start[1])))
+            c = v.cmd
+            if c is not None and c.pending is not None:
+                v.input_text("%s-%d" % (tb.attrs["TAG"], rnd.randint(1, 40)))
+            finish()
+            made += [e for k, e in s.entities.items() if k not in before and
+                     panelwiring.terminal_block(e.defn)]
+        if len(made) == n and all(e.attrs.get("TERM") and "tag" in M.label_keys(e.label)
+                                  for e in made) and p.settings.get(SETTING, True):
+            BC.CHECKED["a row of terminals placed, grouped"] += 1
+        BC.strip_groups_right(p)
+
     def op_panel_wiring():
         # (0.28) panel wiring as a user works with it: a sheet made a panel sheet (Sheet
         # properties' Kind); footprints with terminal positions placed for devices through
@@ -5310,6 +5673,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                   "devs": {e.attrs.get("DEV") for x in p.sheets for e in x.inserts()},
                   "links": set(wirenums.connectors(p))}
         win.ask_circuit = lambda: got
+        mark = asked_mark()
         try:
             win.insert_circuit()
         finally:
@@ -5326,8 +5690,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
         at = pt()
         v.input_text(fmt(at))
         assert v.cmd is None, "Insert circuit still running after its point"
+        # (and a step of its own after it for each Yes to more digits it asked: its devices
+        # past 99 of a letter on the page, as the window's tags_full makes it; 0.31.1, seed
+        # 607, step 47: LT201-LT299 taken, Three-digit tag counts)
+        before["yes"] = yes = yes_since(mark)
         BC.circuit_placed(p, sh, got, at, angle, scale, before)
+        if yes:
+            BC.CHECKED["circuit placed: Yes to more digits a step of its own"] += 1
         if rnd.random() < 0.2:
+            for _i in range(yes):
+                p.undo()
             p.undo()
             assert set(sh.entities) == before["ids"], "Undo left part of the circuit"
             BC.CHECKED["circuit undone in one step"] += 1
@@ -5717,11 +6089,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             name, val = rnd.choice(scalefit.presets_like(s.scale_name))
             win._set_scale(name, val)
         elif scalefit.fit_for(p, s) is not None:        # (else it opens the Sheet scale window)
-            if 1.0 / scalefit.fit_for(p, s)[1] > MAX_K:
+            val = scalefit.fit_for(p, s)[1]
+            if 1.0 / val > MAX_K:
                 BC.CHECKED["Fit past 1:100 left out (drawings kept realistic)"] += 1
                 return
-            win.fit_scale()
-            BC.fit_oracle(p, s)
+            BC.fit_checked(p, s, val, win.fit_scale)
 
     # ---- sheets of every size, turn and scale, several of them -------------------------------
     def op_world():
@@ -6409,6 +6781,23 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     tapped.setdefault(n[:k], set()).add(n)
                     break
         rows, (got_t, got_j) = reports.terminal_count_rows(p)
+        # (0.31: a page full at its digits, answered No to more, leaves its new wires without a
+        # number: a family with one of them in it shows "?" for it, which the numbers can't
+        # place. Only then; those families are left out of both sides, the rest checked as
+        # ever: the long battery, 0.31.1, seed 6011, step 199, 101 to 199 on page 1 and a tap
+        # drawn off an unnumbered wire)
+        blank = [r for r in rows if "?" in {r[0]} | {t.strip() for t in r[1].split(",")}]
+        if blank:
+            assert any(not w.num for sh in p.sheets for w in sh.wires()), \
+                "Terminal count: a family with no number, though every wire has one"
+            BC.CHECKED["terminal count: a family with an unnumbered wire"] += 1
+            names = set().union(*({r[0]} | {t.strip() for t in r[1].split(",")}
+                                  for r in blank)) - {"?"}
+            rows = [r for r in rows if r not in blank]
+            got_t = sum(int(r[2]) for r in rows)
+            got_j = sum(int(r[3]) for r in rows)
+            for b in [b for b, v in tapped.items() if ({b} | v) & names]:
+                del tapped[b]
         # (a tap that lands on a PLC point, numbered by its address, has no -1 to go by: the
         # seed 44's O:3/3 tapped by Local:9:O.Data.1. It counts only when it really is the
         # address of a PLC point on the project, and every other tap is a -1 of its own number)
@@ -6568,6 +6957,100 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     "a copy of %s draws its pieces %r (piece %r, copy %r)" % (
                         PIECES, cols, color, e.color)
                 BC.CHECKED["a block piece's own color on its copies"] += 1
+
+    RAILFP = "Battery rail point"
+    lib.save_block(M.BlockDef(RAILFP, "footprint",
+                              [M.Polyline([(0, 0), (1, 0), (1, 2), (0, 2)], True)],
+                              pins=[{"name": "1", "pos": (0.5, 2.0)},
+                                    {"name": "2", "pos": (0.5, 0.0)}]))
+
+    def op_fp_rail_point():
+        # (0.31.1) a footprint's DIN rail point changed in Edit block (its DIN RAIL text moved,
+        # or erased) and saved; with its copies updated, "N copies of ... sit on a DIN rail.
+        # Keep them on it?" is asked when the rail point moved and copies sit on a rail on any
+        # sheet, answered at random: after Yes every copy that was on a rail has its new rail
+        # point where its old one was (on the rail still), after No none moved; copies off a
+        # rail never move; the update and the moves are one step
+        from unittest import mock
+        from kanzonascad import railsnap as RS
+        if rnd.random() < 0.5 or not BE.copies(p, RAILFP):
+            # a rail, and a copy turned any of four ways put on it (typed: exactly)
+            o = clear_of_drawing(s.k())
+            if o is None:
+                return
+            v.run(C.RailCmd)
+            type_in(v, fmt(o))
+            if v.cmd is not None:
+                v.input_text(fmt((o[0] + 3.0, o[1])))
+            finish()
+            before = set(s.entities)
+            v.run(C.InsertCmd, lib.get("footprint", RAILFP), {})
+            for _i in range(rnd.randint(0, 3)):
+                if v.cmd is not None:
+                    v.input_text("R")
+            if v.cmd is not None:
+                v.input_text(fmt((o[0] + 1.5, o[1] + 4.0)))
+            finish()
+            new = [e for i, e in s.entities.items() if i not in before and RS.is_footprint(e)]
+            if len(new) == 1:
+                v.set_selection({new[0].id})
+                v.run(C.MoveCmd)
+                if v.cmd is not None:
+                    v.input_text(fmt(RS.rail_point(new[0])))
+                if v.cmd is not None:
+                    v.input_text(fmt((o[0] + 1.5, o[1])))
+                finish()
+        was = [(sh, e.id, RS.rail_point(e), RS.on_rail(sh, e), e.pos)
+               for sh, e in BE.copies(p, RAILFP) if e.defn is not None]
+        if not was:
+            return
+        old_rp = p.blocks[RAILFP].rail_point()
+        d = win.edit_block("footprint", RAILFP)
+        if d is None:
+            return
+        bs = d.view.sheet()
+        mark = next(e for e in bs.entities.values() if e.layer == BE.LAYER_RAIL)
+        how = rnd.choice(["move", "move", "erase", "keep"])
+        with d.project.edit("rail point") as ed:
+            if how == "move":
+                ed.change(bs, mark.moved(rnd.choice([-0.25, 0.0, 0.5]),
+                                         rnd.choice([-0.5, 0.25, 0.75])))
+            elif how == "erase":
+                ed.remove(bs, mark.id)
+        update = QMessageBox.Yes if rnd.random() < 0.8 else QMessageBox.No
+        keep = rnd.choice([QMessageBox.Yes, QMessageBox.No])
+        asked = []
+
+        def answer(_parent, _title, text, *a, **k):
+            asked.append(text)
+            return keep if "on a DIN rail. Keep" in text else update
+        steps = len(p.undo_stack)
+        with mock.patch.object(QMessageBox, "question", side_effect=answer):
+            assert win.save_block(), "Save block failed"
+        new_rp = p.blocks[RAILFP].rail_point()
+        moved_rp = update == QMessageBox.Yes and G.dist(old_rp, new_rp) > 1e-9
+        on = [t for t in was if t[3]]
+        rail_q = [q for q in asked if "on a DIN rail. Keep" in q]
+        assert bool(rail_q) == bool(moved_rp and on), \
+            "the DIN rail question %s (rail point %r to %r, %d of %d copies on a rail)" % (
+                "asked" if rail_q else "not asked", old_rp, new_rp, len(on), len(was))
+        if rail_q:
+            assert rail_q[0].startswith("%d cop" % len(on)), rail_q[0]
+        assert len(p.undo_stack) == steps + (update == QMessageBox.Yes), "not one step"
+        for sh, eid, rp, on_rail, pos in was:
+            e = sh.entities.get(eid)
+            if e is None:
+                continue
+            if rail_q and keep == QMessageBox.Yes and on_rail:
+                got = RS.rail_point(e)
+                assert G.dist(got, rp) <= 1e-6 * max(1.0, abs(rp[0]), abs(rp[1])), \
+                    "a copy kept on its rail: its rail point %r, was %r" % (got, rp)
+                assert RS.on_rail(sh, e), "a copy kept on its rail is off it"
+                BC.CHECKED["a footprint's new rail point: Yes kept its copies on the rail"] += 1
+            else:
+                assert e.pos == pos, "a copy of %s moved (on a rail: %s, answers %r)" % (
+                    RAILFP, on_rail, asked)
+                BC.CHECKED["a footprint's new rail point: the other copies stay"] += 1
 
     def op_lock_file():
         # (0.25) the battery's project saved and held open for editing by this copy, as Open
@@ -6827,24 +7310,226 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert norm(p.to_dict()) == done, "Redo didn't give the symbol standard's change back"
         BC.CHECKED["the symbol standard: one Undo restored everything"] += 1
 
+    def op_terminal_tee():
+        # (0.31.1, the owner's 24 VDC distribution) a strip's Terminal clicked through Insert
+        # onto a tee (a run with a drop off it: the run one wire or two ending there) or a +
+        # of four wire ends, held by pin 1, pin 2 (B) or its middle (B, B: pin 1 then goes on
+        # the junction): it turns itself along a branch, that pin on the junction. Worked out from the wires' ways out of the junction before
+        # and after, not from the code: every way but one still leaves the junction, the
+        # other pin is a terminal's length along the missing way, and a wire leaves it that
+        # way; at a tee that way is the drop's, never the run's
+        a = clear_of_drawing(s.k())
+        if a is None:
+            return
+        L = 1.0 * s.k()
+        u = rnd.choice([(1.0, 0.0), (0.0, 1.0)])
+        d = rnd.choice([(-u[1], u[0]), (u[1], -u[0])])
+        shape = rnd.choice(["through", "ends", "plus"])
+
+        def at(v_, t):
+            return (a[0] + v_[0] * t, a[1] + v_[1] * t)
+        with p.edit("tee to land on") as ed:
+            if shape == "through":
+                ed.add(s, M.Wire([at(u, -L), at(u, L)]))
+            else:
+                ed.add(s, M.Wire([at(u, -L), a]))
+                ed.add(s, M.Wire([a, at(u, L)]))
+            ed.add(s, M.Wire([a, at(d, L)]))
+            if shape == "plus":
+                ed.add(s, M.Wire([a, at(d, -L)]))
+
+        def ways(q):
+            out = set()
+            for w in s.wires():
+                if w.touches(q, wires.TOL):
+                    out |= wires._ways_out(w, q)
+            return out
+        before_ways = ways(a)
+        before = set(s.entities)
+        v.run(C.InsertCmd, lib.get("symbol", "Terminal"), {"TAG": "TB" + str(rnd.randint(1, 9))})
+        for _b in range(rnd.choice([0, 0, 1, 2])):
+            v.input_text("B")           # (held by pin 2, or by its middle: pin 1 on the tee)
+        held = v.cmd.holds[v.cmd.hold][0] or "1"
+        v.input_text(fmt(a))
+        finish()
+        new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        assert len(new) == 1, "the terminal wasn't placed at the tee"
+        pins = dict(new[0].pin_points())
+        assert G.dist(pins[held], a) <= 1e-9, "the terminal's pin %s isn't on the tee" % held
+        o = pins["2" if held == "1" else "1"]
+        n = G.dist(a, o)
+        dd = (round((o[0] - a[0]) / n, 6), round((o[1] - a[1]) / n, 6))
+        assert dd in before_ways, "the terminal at a %s points %s, along no wire (%s)" % (
+            shape, dd, sorted(before_ways))
+        if shape != "plus":
+            assert dd == (round(d[0], 6), round(d[1], 6)), \
+                "the terminal at a tee points %s, not along the drop %s" % (dd, d)
+        assert ways(a) == before_ways - {dd}, \
+            "at a %s the run through the held pin isn't whole: %s, was %s" % (
+                shape, sorted(ways(a)), sorted(before_ways))
+        assert dd in ways(o) and any(G.dist(w.points[0], o) <= 1e-9 or
+                                     G.dist(w.points[-1], o) <= 1e-9 for w in s.wires()), \
+            "the branch doesn't leave from the terminal's other pin"
+        BC.CHECKED["terminal at a %s turned along its branch" % (
+            "+" if shape == "plus" else "tee")] += 1
+
+    def op_number_footprints():
+        # (0.31.1) Number terminal footprints as a user does it: a DIN rail drawn (across or
+        # up and down, from either end), terminal block footprints placed on it through
+        # Insert at spots in any order (turned or not, answered None when asked which
+        # terminal), selected, then the command: the strip's tag typed (a strip of the
+        # drawing's or a new one), Renumber or Skip when some are numbered, the first number
+        # typed or Enter. Worked out here, not from fpnumber: the numbers go up along the rail
+        # (left to right, top to bottom), from the lowest no other footprint of the strip has
+        # (or the one typed), passing over those; each linked to the strip's symbol when there
+        # is one, and to the schematic terminal of its number when there is one; one Undo step
+        from kanzonascad import panelwiring, strips
+        if s is p.title_block or s.kind != "panel":
+            return
+        names = [n for n in lib.blocks("footprint")[0]
+                 if panelwiring.terminal_block(lib.get("footprint", n))]
+        o = clear_of_drawing(s.k())
+        if not names or o is None:
+            return
+        across = rnd.random() < 0.6
+        length = 6.0
+        ends = [o, (o[0] + length, o[1])] if across else [o, (o[0], o[1] - length)]
+        if rnd.random() < 0.5:
+            ends.reverse()
+        v.run(C.RailCmd)
+        v.input_text(fmt(ends[0]))
+        v.input_text(fmt(ends[1]))
+        finish()
+        defn = lib.get("footprint", rnd.choice(names))
+        k = rnd.randint(2, 6)
+        spots = rnd.sample(range(1, 11), k)             # (0.5" apart along the rail)
+        turns = rnd.randint(0, 3)
+        made = []
+        for j in spots:
+            q = (o[0] + j * 0.5, o[1]) if across else (o[0], o[1] - j * 0.5)
+            off = M.Insert(defn.name, (0.0, 0.0), 90.0 * turns, 1.0, False, {},
+                           defn).to_world(defn.rail_point())
+            before = set(s.entities)
+            v.run(C.InsertCmd, defn, {})
+            for _t in range(turns):
+                v.input_text("R")
+            v.input_text(fmt((q[0] - off[0], q[1] - off[1])))
+            if v.cmd is not None and v.cmd.pending is not None:
+                v.input_text("N")
+            finish()
+            made += [e for i, e in s.entities.items() if i not in before and
+                     panelwiring.terminal_block(e.defn)]
+        if len(made) != k:
+            return
+        # (some numbered already, by the strip's terminal number typed in Properties)
+        tbs = [e for sh in p.sheets for e in sh.inserts() if strips.is_strip_device(e)
+               and e.attrs.get("TAG")]
+        tag = rnd.choice(tbs).attrs["TAG"].strip().upper() if tbs and rnd.random() < 0.6 \
+            else "TB%d" % rnd.randint(901, 905)
+        with p.edit("some numbered") as ed:
+            for e in made:
+                if rnd.random() < 0.25:
+                    ed.change(s, s.entities[e.id].copy(attrs=dict(
+                        s.entities[e.id].attrs, TAG=tag, TERM=str(rnd.randint(1, 30)))))
+        made = [s.entities[e.id] for e in made]
+        dev = next((e for e in tbs if e.attrs["TAG"].strip().upper() == tag), None)
+        dev_id = dev.attrs.get("DEV") if dev is not None else None
+        ids = {e.id for e in made}
+
+        def of_strip(e):
+            par = (e.attrs.get("PARENT") or "").strip()
+            if par:
+                return par == dev_id
+            return (e.attrs.get("TAG") or "").strip().upper() == tag
+        renumber = rnd.random() < 0.5
+        todo = [e for e in made if renumber or not e.attrs.get("TERM")]
+        keep = {e.id for e in todo}
+        others = {(e.attrs.get("TERM") or "").strip() for sh in p.sheets if sh.kind == "panel"
+                  for e in sh.inserts() if e.id not in keep and panelwiring.terminal_block(
+                      e.defn) and (e.attrs.get("TERM") or "").strip() and of_strip(e)}
+        typed = rnd.choice([None, None, rnd.randint(1, 20)])
+        first = typed
+        if first is None:
+            first = 1
+            while str(first) in others:
+                first += 1
+        mine_numbered = any(e.attrs.get("TERM") for e in made)
+        tagged = any((e.attrs.get("TAG") or "").strip() for e in made)
+        before_doc = norm(p.to_dict())
+        n_undo = len(p.undo_stack)
+        v.set_selection(ids)
+        v.run(C.NumberFootprintsCmd)
+        if not tagged:
+            v.input_text(tag)
+        if mine_numbered:
+            v.input_text("R" if renumber else "S")
+        if v.cmd is not None:
+            v.input_text(str(typed) if typed is not None else "")
+        assert v.cmd is None, "Number terminal footprints still asking"
+        if not todo:
+            assert norm(p.to_dict()) == before_doc, "nothing to number, yet something changed"
+            return
+        # (along the rail: rightward or downward, by each one's rail point)
+        axis = (lambda q: q[0]) if across else (lambda q: -q[1])
+        order = sorted(todo, key=lambda e: axis(e.to_world(e.defn.rail_point())))
+        want, n = [], first
+        for _e in order:
+            while str(n) in others:
+                n += 1
+            want.append(str(n))
+            n += 1
+        got = [s.entities[e.id].attrs.get("TERM") for e in order]
+        assert got == want, "footprints numbered %s along the rail, not %s (others %s)" % (
+            got, want, sorted(others))
+        sch = set()
+        for sh in p.sheets:
+            for e in sh.inserts():
+                if strips.is_terminal(e) and (e.attrs.get("TERM") or "").strip():
+                    par = (e.attrs.get("PARENT") or "").strip()
+                    if (dev_id and par == dev_id) or (
+                            not par and (e.attrs.get("TAG") or "").strip().upper() == tag):
+                        sch.add(e.attrs["TERM"].strip())
+        w = panelwiring.wiring(p)
+        for e in order:
+            now = s.entities[e.id]
+            if dev_id:
+                assert now.attrs.get("PARENT") == dev_id, "a numbered footprint not linked " \
+                    "to its strip %s" % tag
+            else:
+                assert now.attrs.get("TAG", "").upper() == tag and not now.attrs.get("PARENT")
+            u = w.fp_unit.get((s.id, e.id))
+            has = u is not None and any(strips.is_terminal(x) for _sh, x in u.symbols)
+            assert has == (now.attrs["TERM"] in sch), \
+                "%s-%s linked to a schematic terminal: %s, drawn: %s" % (
+                    tag, now.attrs["TERM"], has, now.attrs["TERM"] in sch)
+        BC.CHECKED["terminal footprints numbered along the rail"] += 1
+        assert len(p.undo_stack) == n_undo + 1, "Number terminal footprints: not one step"
+        after = norm(p.to_dict())
+        p.undo()
+        assert norm(p.to_dict()) == before_doc, "Undo didn't take the numbering back whole"
+        p.redo()
+        assert norm(p.to_dict()) == after, "Redo didn't put the numbering back"
+        BC.CHECKED["terminal footprints numbered: one Undo step"] += 1
+
     table = [(op_wire, 18), (op_bus, 3), (op_symbol, 14), (op_line, 4), (op_text, 3),
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
-             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2),
+             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
              (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2),
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
-             (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1),
+             (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_join, 3), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
-             (op_arrow_copy, 2)]
+             (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2),
+             (op_number_footprints, 2)]
     fns = [f for f, w in table for _i in range(w)]
     roundtrips = 0
     path = os.path.join(out, "random.kzcad")
@@ -6864,16 +7549,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if p.undo_stack and p.undo_stack[-1] is not top:
                 BC.leftovers_not_taken(p, p.undo_stack[-1])
                 BC.copies_blank(p, p.undo_stack[-1])
+                BC.stretched_clear_of_pins(p, p.undo_stack[-1])
             BC.arrows_follow_sources(p)
             check_sheet(s)
             blocks_known(p, s)
             BC.check_index(s, crnd)
+            BC.misfit_agrees(p, s)
             if i % 25 == 24:
                 for other in p.sheets:
                     check_sheet(other)
                     blocks_known(p, other)
                 BC.footprints_follow(p)
                 BC.footprint_label_heights(p)
+                BC.strip_groups_right(p)
                 BC.arrows_follow(p)
                 BC.missing_right(win, p)
                 BC.twins_apart(p)
@@ -7152,19 +7840,37 @@ def mixed_project(win):
                                   units="1/16"))
         ed.sheet_meta(panel, show_title_block=False)
     # (0.24.1) a footprint whose label lines have sizes of their own, in its block and on the
-    # copy, one turned and drawn as set (Keep readable off), on the 1:4 panel sheet
+    # copy, one turned and drawn as set (Keep readable off), on the 1:4 panel sheet; (0.31.1)
+    # its block turning the tag 90 degrees and HP to 180 as set, the copy turned 90
     fpn = sorted(n for n, d in lib.blocks("footprint")[0].items() if d.builtin)[0]
     fpd = M.BlockDef.from_dict(dict(lib.get("footprint", fpn).to_dict(),
-                                    label_sizes={"TAG": 0.12}))
+                                    label_sizes={"TAG": 0.12}, label_rot={"TAG": 90.0,
+                                                                          "HP": 180.0},
+                                    label_as_set=["HP"]))
     with p.edit("a footprint with sized label lines") as ed:
         ed.block(fpd)
         fpi = ed.add(panel, M.Insert(fpn, (20, 20), defn=p.blocks[fpn],
                                      attrs={"TAG": "M9", "CAT": "100-C09", "HP": "5"},
                                      tag_h=0.08 * panel.k(), label="tag,cat,HP",
                                      label_sizes={"HP": 0.2}, label_as_set=["CAT"],
-                                     attr_rot={"@CAT": 180.0}))
+                                     attr_rot={"@CAT": 180.0}, angle=90.0))
     assert {k: t.height for k, t in fpi.label_texts()} == {
         "tag": 0.12 * panel.k(), "cat": 0.08 * panel.k(), "HP": 0.2 * panel.k()}
+    assert {k: t.angle for k, t in fpi.label_texts()} == {"tag": 0.0, "cat": 270.0,
+                                                          "HP": 270.0}
+    # (0.31.1) three terminals of a strip butted side by side: its tag once over them, a number
+    # on each
+    tbd = lib.get("footprint", "Terminal block 2.5 mm2 (#12 AWG)")
+    tbw = tbd.entities[0].bbox()[2] - tbd.entities[0].bbox()[0]
+    with p.edit("a group of terminals") as ed:
+        ed.block(tbd)
+        grp = [ed.add(panel, M.Insert(tbd.name, (40 + i * tbw, 20), defn=p.blocks[tbd.name],
+                                      attrs={"TAG": "TB9", "TERM": str(i + 11)},
+                                      tag_h=0.08 * panel.k(), label="tag"))
+               for i in range(3)]
+    assert [(dict(panel.entities[e.id].label_texts())["tag"].text,
+             getattr(panel.entities[e.id].strip_text(), "text", None)) for e in grp] == [
+        ("11", "TB9"), ("12", None), ("13", None)]
     with p.edit("a wire showing its color") as ed:
         w0 = next(iter(p.sheets[0].wires()), None)
         if w0 is not None:
@@ -7248,13 +7954,29 @@ def mixed_project(win):
         strips.apply(ed, p, [lay])
     assert p.settings["strips"][tb.key] == {"order": ["1", "3", "2", "4"], "spares": ["4"],
                                             "jumpers": [["1", "3"]]}, p.settings["strips"]
+    # (0.31.1) M12 connectors, a wire on each one's pin 1; footprints placed for them below
+    m12 = {}
+    for name, tag, at in (("M12 connector 5-pin A-coded", "X1", "36,8"),
+                          ("M12 connector 4-pin D-coded", "X2", "38,8")):
+        v.run(C.InsertCmd, lib.get("symbol", name), {"TAG": tag})
+        type_in(v, at)
+        while v.cmd is not None:
+            v.cmd.enter()
+        m12[tag] = [e for e in p.sheets[0].inserts() if e.block == name][0]
+        q1 = dict(m12[tag].pin_points())["1"]
+        v.run(C.WireCmd)
+        type_in(v, "%g,%g" % q1, "%g,%g" % (q1[0] - 1, q1[1]))
+        if v.cmd is not None:
+            v.cmd.enter()
     # (0.28) panel wiring: the breaker's footprint (with terminal positions) and a terminal
     # block for TB1-1 placed through Insert on the panel sheet, its Terminal wire labels on
     from kanzonascad import panelwiring
     panel = next(sh for sh in p.sheets if sh.kind == "panel")
     v.show_sheet(panel.id)
     for name, at, who in (("Breaker 3-pole (DIN)", "12,20", "CB1"),
-                          ("Terminal block 2.5 mm2 (#12 AWG)", "16,20", "TB1-1")):
+                          ("Terminal block 2.5 mm2 (#12 AWG)", "16,20", "TB1-1"),
+                          ("M12 A-coded 5-pin female", "20,20", "X1"),
+                          ("M12 D-coded 4-pin male", "22,20", "X2")):
         v.run(C.InsertCmd, lib.get("footprint", name), {})
         type_in(v, at)
         if v.cmd is not None and v.cmd.pending is not None:
@@ -7263,6 +7985,10 @@ def mixed_project(win):
             v.cmd.enter()
     tf = [e for e in panel.inserts() if e.attrs.get("TERM") == "1"]
     assert len(tf) == 1 and tf[0].label_value("tag") == "TB1-1", [e.attrs for e in tf]
+    for name, tag in (("M12 A-coded 5-pin female", "X1"), ("M12 D-coded 4-pin male", "X2")):
+        xf = [e for e in panel.inserts() if e.block == name]
+        assert len(xf) == 1 and xf[0].attrs.get("PARENT") == m12[tag].attrs["DEV"], [
+            e.attrs for e in xf]
     win._update_ui()
     win.acts["terminal_labels"].trigger()
     assert panel.terminal_labels
@@ -7345,6 +8071,12 @@ def mixed_project(win):
     v.set_selection(set())
     # (0.21) a picture kept in the project (a logo), on the first sheet
     fileio.import_picture(p, p.sheets[0], picture_file(tempfile.mkdtemp()), (13.0, 8.0))
+    # the project's numbering order down, then across, the first sheet across, then down of
+    # its own (numbered as it was), the panel sheet as the project
+    with p.edit("numbering order") as ed:
+        ed.project_settings({"number_order": "down"})
+        ed.sheet_meta(p.sheets[0], number_order="across")
+    assert [p.number_order(sh) for sh in p.sheets[:2]] == ["across", "down"]
     return p
 
 
@@ -7626,8 +8358,7 @@ def real_drawing(log, out, path=None):
                 x for x in shown if x in ("AB", "700-HA32A1", "PANEL")][:3]
     assert scalefit.outside(p, s) is None, "opened, it runs %s" % scalefit.outside(p, s)
     if scalefit.fit_for(p, s) is not None:
-        win.fit_scale()
-        BC.fit_oracle(p, s)
+        BC.fit_checked(p, s, scalefit.fit_for(p, s)[1], win.fit_scale)
     v.zoom("extents")
     assert BC.view_shows(v, s.extents())
     v.select_all()
@@ -7653,9 +8384,16 @@ def real_drawing(log, out, path=None):
 
 # ---- 6b. Fit on many drawings ------------------------------------------------------------------
 def fit_many(log, out):
+    left_key = "Fit left a drawing around the title block where it was"
+    around = BC.CHECKED["doesn't fit: a drawing around the title block fits"]
+    left = BC.CHECKED[left_key]
     n = BC.fit_cases(random.Random(13), 300)
+    around = BC.CHECKED["doesn't fit: a drawing around the title block fits"] - around
+    left = BC.CHECKED[left_key] - left
     return "%d drawings of every size and place, with notes at their edges, on sheets of " \
-        "every size, turn and scale: after Fit each fits, and the next bigger scale doesn't" % n
+        "every size, turn and scale: after Fit each fits, and the next bigger scale doesn't; " \
+        "%d spread around the title block, nothing on it, fit; %d of those Fit left where " \
+        "they were" % (n, around, left)
 
 
 # ---- 7. Windows paths ----------------------------------------------------------------------------

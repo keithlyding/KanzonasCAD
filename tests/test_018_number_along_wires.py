@@ -167,7 +167,8 @@ class NumberSourceCommandTest(unittest.TestCase):
             q = M.Project.from_dict(p.to_dict()).sheets[0]
             self.assertEqual((q.number_order, q.number_from), ("wires", e.id))
             p.undo()
-            self.assertEqual(s.number_order, "across")
+            self.assertIsNone(s.number_order)               # (as the project: across)
+            self.assertEqual(p.number_order(s), "across")
         finally:
             v.project.saved_at = len(v.project.undo_stack)
             win.close()

@@ -147,12 +147,12 @@ def _contact_pole():
 
 
 def _iec(jic, name, category, ents, role="device", contact="", prefix="", pins=None, tag=TAG,
-         description="", attr_texts=()):
+         description="", attr_texts=(), no_fp=False):
     full = name + SUFFIX
     if jic:
         IEC_FOR[full] = jic
     return _sym(full, CAT + category, ents, role, contact, prefix, pins, tag,
-                description=description + " (IEC 60617)", attr_texts=attr_texts)
+                description=description + " (IEC 60617)", attr_texts=attr_texts, no_fp=no_fp)
 
 
 def iec_symbols():
@@ -259,7 +259,7 @@ def iec_symbols():
     o += [Circle((0.0, 0.0), 0.1875), Text((0.0, -0.01), "M", 0.1, align="center"),
           Text((0.0, -0.11), "1~", 0.06, align="center")]
     S.append(_iec("Motor", "Motor", "Indicators and loads", o, "device", "", "MTR",
-                  description="Motor, single-phase",
+                  description="Motor, single-phase", no_fp=True,
                   attr_texts=_rating(y=-0.33, fields=("HP", "VOLTS", "FLA"))))
     o = []
     _leads(0.125, o)
@@ -289,6 +289,11 @@ def iec_symbols():
                   _three_pins(), tag=(0.0, TAG3_Y),
                   description="Disconnector (isolator), three poles",
                   attr_texts=_rating(y=RATING3_Y, fields=("AMPS", "VOLTS"))))
+    S.append(_iec("Local disconnect 3-pole", "Local disconnector 3-pole", "Power",
+                  _three(_disconnector_pole) + _link(0.01, 0.58, -0.45), "device", "", "DS",
+                  _three_pins(), tag=(0.0, TAG3_Y), no_fp=True,
+                  description="Local disconnector (isolator) at the motor, three poles",
+                  attr_texts=_rating(y=RATING3_Y, fields=("AMPS", "VOLTS"))))
     S.append(_iec("Fuses 3-pole", "Fuses 3-pole", "Power", _three(_fuse_pole), "device", "",
                   "FU", _three_pins(), tag=(0.0, TAG3_Y), description="Fuses, three poles",
                   attr_texts=_rating(y=RATING3_Y, fields=("VOLTS",))))
@@ -308,7 +313,7 @@ def iec_symbols():
         o.append(Line((-PIN, y), (cx - (rm * rm - y * y) ** 0.5, y)))
     S.append(_iec("Motor 3-phase", "Motor 3-phase", "Power", o, "device", "", "MTR",
                   [{"name": "T%d" % (i + 1), "pos": (-PIN, y)} for i, y in enumerate(POLES)],
-                  tag=(cx, TAG3_Y), description="Three-phase motor",
+                  tag=(cx, TAG3_Y), description="Three-phase motor", no_fp=True,
                   attr_texts=_rating(cx, RATING3_Y, fields=("HP", "VOLTS", "FLA"))))
     # ---- wiring ------------------------------------------------------------------------------
     o = [Circle((0.0, 0.0), 0.03125), Line((-0.03125, -0.03125), (0.03125, 0.03125))]

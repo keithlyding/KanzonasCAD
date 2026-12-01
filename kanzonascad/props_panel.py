@@ -189,6 +189,8 @@ def _attr_put(win, project, k):
             raise ValueError("a source arrow's name is its wire's number: select it alone to "
                              "renumber the wire")
         apply_changes(ed, win.attribute_changes(project, s, cur, attrs, shown))
+        if k in ("TERM", "TAG"):
+            win.say_pinless_terminal(cur, attrs)    # (a pinless terminal footprint: said)
         if k == "TAG" and cur.defn is not None and cur.defn.wiring == "link" and \
                 value.upper() != (cur.attrs.get("TAG") or "").strip().upper():
             # (a name numbering would put back: refused, the step undone, with the reason;
@@ -349,7 +351,9 @@ def block_fields(win, project, sheet, ents):
 
     def nofp_put(ed, s, cur, value):
         apply_changes(ed, win.attribute_changes(project, s, cur,
-                                                missing_fp.with_flag(cur.attrs, value), {}))
+                                                missing_fp.with_flag(
+                                                    cur.attrs, value,
+                                                    missing_fp.block_says(cur)), {}))
     out.append(Field("nofp", "No footprint needed", "check", dev_get(missing_fp.not_needed),
                      nofp_put, tip="Not listed or marked as a device without a footprint "
                                    "(one that goes on no panel)"))
@@ -427,10 +431,8 @@ def footprint_lines(win, project, sheet, ents):
                                                     {"label_sizes": sizes}))
 
         def readable_put(ed, s, cur, value, key=key):
-            as_set = set(cur.label_as_set)
-            (as_set.discard if value else as_set.add)(key)
             apply_changes(ed, win.attribute_changes(project, s, cur, dict(cur.attrs),
-                                                    {"label_as_set": frozenset(as_set)}))
+                                                    {"label_readable": {key: bool(value)}}))
         blocks = {e.defn.label_sizes.get(key) for e in ents}
         if len(blocks) == 1 and next(iter(blocks)):
             blank = "%g block" % next(iter(blocks))
@@ -451,7 +453,7 @@ def footprint_lines(win, project, sheet, ents):
                   decimals=2, suffix=" deg", row=title,
                   tip="The angle it is drawn at; once turned, it turns with the footprint"),
             Field("label_readable_" + key, title, "check",
-                  lambda e, key=key: key not in e.label_as_set, readable_put, row=title,
+                  lambda e, key=key: e.label_readable(key), readable_put, row=title,
                   tip="Keep readable. Ticked: turned upside down or to read from the left, drawn facing "
                       "you (180 as 0, 270 as 90); unticked: exactly at its angle"),
         ]

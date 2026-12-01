@@ -75,10 +75,19 @@ DEFAULT_SETTINGS = {
     # footprint terminals' wire labels (Terminal wire labels: panelwiring.py; 0.28), paper
     # inches
     "fp_wire_label_height": 0.05,
+    # a terminal strip's tag once over each group of its terminals side by side, each showing
+    # its number (stripgroups.py; 0.31.1): off for a project from before
+    "fp_strip_tag_once": True,
     "size": "ANSI B (17 x 11)",
     "cols": 10, "rows": 8, "col_start": 1, "row_start": 0,
     "xref_auto": True,          # cross-references follow every change (else: Update command)
     "wire_order_tags": True,    # wire numbers in the tags' numbering order (else across/down)
+    # the numbering order of every sheet that doesn't choose its own (Sheet properties):
+    # "across" (then down), "down" (then across) or "wires" (along the wires from each sheet's
+    # Numbering source); Project.number_order (the owner, Nov 30 2026: a project setting with a
+    # per-sheet override, as wire_order_tags); a project from before keeps its sheets' own
+    # (from_dict)
+    "number_order": "across",
     "duct_hatch": False,        # wire duct drawn with a light hatch (Panel settings)
     "xref_height": 0.065,       # cross-reference text (0.08 before 0.18: "slightly smaller")
     "wire_numbers": True,       # wires numbered by themselves (wirenums.py)
@@ -2300,7 +2309,7 @@ class BlockDef:
                  category="", description="", role="device", contact="", prefix="",
                  builtin=False, wiring="", attr_texts=(), manufacturer="", family="",
                  series="", catalog="", rail_pos=None, own_colors=False, show_pins=False,
-                 phases="", label_sizes=None):
+                 phases="", label_sizes=None, label_rot=None, label_as_set=(), no_fp=False):
         self.name = str(name)
         self.kind = kind if kind in BLOCK_KINDS else "symbol"
         self.entities = list(entities)
@@ -2363,6 +2372,19 @@ class BlockDef:
         # key, as label_size_key makes it: paper inches}; a line not listed takes the
         # project's Footprint label height
         self.label_sizes = clean_label_sizes(label_sizes)
+        # its label lines' angles (Block properties, Label lines: the owner, 0.31.1, "like a
+        # breaker. Breakers are mounted close to each other, so I want all of them to be
+        # vertical"): {key (label_size_key): degrees turned from the footprint's own
+        # direction, as a copy's attr_rot "@KEY"}, so a copy turned 90 degrees keeps its lines
+        # as they were on the part; a copy turned on its own keeps its own. A line not listed
+        # (or at 0) is read across, or upward on a part turned sideways (_label_auto_angle)
+        self.label_rot = clean_label_rot(label_rot)
+        # those drawn exactly at that angle, upside down included (Keep readable unticked)
+        self.label_as_set = frozenset(label_size_key(k) for k in (label_as_set or ()))
+        # a symbol whose devices need no footprint (Block properties, No footprint needed: the
+        # owner, 0.31.1; a motor, a local disconnect): each copy is ticked unless unticked on
+        # its own (its attribute NO_FP "0"; missing_fp.not_needed)
+        self.no_fp = bool(no_fp)
         # what a copy of it with no tag yet shows before its "?": "" its prefix (CR?), or the
         # letter its project's tags are made of (K? in a project of IEC 60617 symbols). Not
         # kept in the file: set by the project it is in (Project.sync_tag_letters)
@@ -2385,7 +2407,10 @@ class BlockDef:
                     {"own_colors": True} if self.own_colors else {}) | (
                     {"show_pins": True} if self.show_pins else {}) | (
                     {"phases": self.phases} if self.phases else {}) | (
-                    {"label_sizes": dict(self.label_sizes)} if self.label_sizes else {})
+                    {"label_sizes": dict(self.label_sizes)} if self.label_sizes else {}) | (
+                    {"label_rot": dict(self.label_rot)} if self.label_rot else {}) | (
+                    {"label_as_set": sorted(self.label_as_set)} if self.label_as_set else {}) | (
+                    {"no_fp": True} if self.no_fp else {})
 
     @classmethod
     def from_dict(cls, d, builtin=False):
@@ -2397,7 +2422,8 @@ class BlockDef:
                    d.get("attr_texts", ()), d.get("manufacturer", ""), d.get("family", ""),
                    d.get("series", ""), d.get("catalog", ""), d.get("rail_pos"),
                    d.get("own_colors", False), d.get("show_pins", False),
-                   d.get("phases", ""), d.get("label_sizes"))
+                   d.get("phases", ""), d.get("label_sizes"), d.get("label_rot"),
+                   d.get("label_as_set", ()), d.get("no_fp", False))
 
     @property
     def shown_name(self):
@@ -2630,6 +2656,19 @@ def clean_label_sizes(sizes):
         except (TypeError, ValueError):
             continue
         if v > 0 and math.isfinite(v):
+            out[label_size_key(k)] = v
+    return out
+
+
+def clean_label_rot(rot):
+    """{key: degrees} as kept: keys upper case, angles 0 to 360, none at 0 (0: not turned)."""
+    out = {}
+    for k, v in (rot or {}).items():
+        try:
+            v = float(v) % 360.0
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(v) and 1e-9 < v < 360.0 - 1e-9:
             out[label_size_key(k)] = v
     return out
 
@@ -2871,9 +2910,20 @@ class Insert(Entity):
         return Text(self.to_world(spot), text, h, 0.0, align, valign)
 
     def _turned(self, name):
-        """The angle on the drawing of an attribute turned on this copy (attr_rot)."""
-        r = self.attr_rot[name]
+        """The angle on the drawing of an attribute turned on this copy (attr_rot), or of a
+        footprint's label line ("@KEY") turned in its block (BlockDef.label_rot)."""
+        r = self.attr_rot.get(name)
+        if r is None:
+            r = self._block_rot(name)
         return (self.angle + (-r if self.mirror else r)) % 360.0
+
+    def _block_rot(self, name):
+        """A footprint's label line's ("@KEY") angle in its block (Block properties), None:
+        not turned there."""
+        d = self.defn
+        if d is None or d.kind != "footprint" or not name.startswith("@") or not d.label_rot:
+            return None
+        return d.label_rot.get(name[1:])
 
     def attr_spots(self):
         """[(attribute name, its text's world point, world angle, its spot)]: each attribute of
@@ -2923,10 +2973,10 @@ class Insert(Entity):
         """The angle on the drawing an attribute's text is drawn at (the attributes window's
         Angle; an attribute not shown: where it would be). A footprint's label line ("@KEY"):
         the angle set, before Keep readable turns it to face the reader (label_angle)."""
-        if name in self.attr_rot:
+        if name in self.attr_rot or self._block_rot(name) is not None:
             return self._turned(name)
         if name.startswith("@") and self.defn is not None and self.defn.kind == "footprint":
-            return self._label_auto_angle()         # (a label line not turned on its own)
+            return self._label_auto_angle()         # (a label line not turned at all)
         if name == "TAG":
             t = self.tag_text()
             return t.angle if t is not None else 0.0
@@ -2939,7 +2989,8 @@ class Insert(Entity):
 
     def with_attr_angle(self, name, angle):
         """A copy with that attribute's text drawn at angle (degrees on the drawing); from then
-        on it turns with the block. Its block's own angle: back to as the block draws it."""
+        on it turns with the block. Its block's own angle: back to as the block draws it (a
+        footprint's label line: following its block's angle again, Block properties)."""
         rot = dict(self.attr_rot)
         rot.pop(name, None)
         plain = self.copy(attr_rot=rot).attr_angle(name)
@@ -3009,8 +3060,11 @@ class Insert(Entity):
                 # (the footprint block's own, as the bill of materials takes it)
                 v = {"cat": d.catalog, "desc": d.description}.get(key, "")
             if key == "tag" and v and self.attrs.get("TERM", "").strip():
-                # (a terminal's footprint: its strip and number, TB1-4; 0.28)
-                v = "%s-%s" % (v, self.attrs["TERM"].strip())
+                # (a terminal's footprint: its strip and number, TB1-4; 0.28; in a group of
+                # its strip's terminals side by side, its number alone, the strip's tag once
+                # over the group: strip_text, stripgroups.py, 0.31.1)
+                v = self.attrs["TERM"].strip() if self.attrs.get("STRIPGRP") else \
+                    "%s-%s" % (v, self.attrs["TERM"].strip())
             return v or "?"
         v = self.attrs.get(key, "")
         return attr_display(key, v) if v.strip() else None
@@ -3054,18 +3108,43 @@ class Insert(Entity):
 
     def label_angle(self, key):
         """The angle a footprint's label line is drawn at: turned on this copy (attr_rot
-        "@KEY", the attributes window's Angle: it turns with the footprint afterward), else as
-        the footprint is turned (_label_auto_angle); kept readable (from the bottom or the
+        "@KEY", the attributes window's Angle: it turns with the footprint afterward), else
+        turned in its block (BlockDef.label_rot: from the footprint's own direction, as a
+        copy's), else as the footprint is turned (_label_auto_angle); kept readable (from the bottom or the
         right: 180 drawn as 0, 270 as 90, about its own middle) unless Keep readable is
-        unticked for it (label_as_set). (Up to 0.24 a line's Angle wasn't kept: the owner,
+        unticked for it (label_readable). (Up to 0.24 a line's Angle wasn't kept: the owner,
         0.24.1, "I also reoriented the label 90 degrees and it reverted back".)"""
         name = "@" + label_size_key(key)
-        if name not in self.attr_rot:
+        if name not in self.attr_rot and self._block_rot(name) is None:
             return self._label_auto_angle()
         ang = self._turned(name)
-        if label_size_key(key) not in self.label_as_set and 90.0 + 1e-9 < ang <= 270.0 + 1e-9:
+        if self.label_readable(key) and 90.0 + 1e-9 < ang <= 270.0 + 1e-9:
             ang = (ang - 180.0) % 360.0
         return ang
+
+    def label_readable(self, key):
+        """Whether a footprint's label line is kept readable (Keep readable): as this copy
+        says when the line is turned on it, as its block says when it takes its block's angle
+        (Block properties), else as this copy says (a line not turned reads across anyway)."""
+        k = label_size_key(key)
+        if "@" + k not in self.attr_rot and self._block_rot("@" + k) is not None:
+            return k not in self.defn.label_as_set
+        return k not in self.label_as_set
+
+    def with_label_readable(self, key, readable):
+        """A copy with a label line's Keep readable as given. A line taking its block's angle
+        and set otherwise than its block's: turned on this copy at that angle, so it is this
+        copy's own from then on (its block's later angle no longer moves it)."""
+        k = label_size_key(key)
+        e = self
+        if bool(readable) != self.label_readable(k) and "@" + k not in self.attr_rot and \
+                self._block_rot("@" + k) is not None:
+            rot = dict(self.attr_rot)
+            rot["@" + k] = self._block_rot("@" + k)
+            e = self.copy(attr_rot=rot)
+        as_set = set(e.label_as_set)
+        (as_set.discard if readable else as_set.add)(k)
+        return e.copy(label_as_set=sorted(as_set)) if as_set != e.label_as_set else e
 
     def label_size(self, key):
         """A label line's text size in paper inches as set (this copy's, else its block's),
@@ -3086,6 +3165,29 @@ class Insert(Entity):
         if size is None:
             return self.tag_h or 0.125
         return size * (self.label_k or 1.0)
+
+    def strip_text(self):
+        """The strip's tag the first terminal of a group shows once over the group
+        (stripgroups.py), or None: centered over the middle of the row's top edge, just past
+        it, at its tag line's size and angle."""
+        from .stripgroups import anchor
+        d = self.defn
+        at = anchor(self) if d is not None and d.kind == "footprint" else None
+        if at is None or "tag" not in label_keys(self.label):
+            return None
+        h = self.label_height("tag")
+        ang = self.label_angle("tag")
+        t = Text((0.0, 0.0), (self.attrs.get("TAG") or "").strip() or "?", h, ang, "center",
+                 "middle")
+        a, b = self.to_world(at), self.to_world((at[0], at[1] + 1.0))
+        L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        nx, ny = (b[0] - a[0]) / L, (b[1] - a[1]) / L       # (out of the row's top edge)
+        r = math.radians(ang)
+        w = t.width()
+        half = (abs(w * (math.cos(r) * nx + math.sin(r) * ny)) +
+                abs(h * (-math.sin(r) * nx + math.cos(r) * ny))) / 2.0
+        off = half + 0.5 * h
+        return t.copy(pos=[a[0] + nx * off, a[1] + ny * off])
 
     def label_text(self):
         """A footprint's first label line (Footprint label), or None: no label."""
@@ -3112,6 +3214,9 @@ class Insert(Entity):
                     out.append(w)
                 if d.kind == "footprint":
                     labels = [t for _k, t in self.label_texts()]
+                    st = self.strip_text()
+                    if st is not None:
+                        labels.append(st)
                     out += labels
                 else:
                     t = self.tag_text()
@@ -3477,6 +3582,9 @@ def _cabinet(v):
     return [w, h, max(d, 0.0)] if w > 0 and h > 0 else None
 
 
+# a sheet's numbering orders (Sheet.number_order, Project.number_order; tags.ORDERS names them)
+NUMBER_ORDERS = ("across", "down", "wires")
+
 SHEET_KINDS = {"schematic": "Schematic", "panel": "Panel", "report": "Report", "other": "Other"}
 TITLE_BLOCK_ID = 0          # the project's title block is kept as a sheet with this id
 
@@ -3494,7 +3602,10 @@ class Sheet:
         self.kind = "schematic"             # schematic, panel, report or other (defaults only)
         self.location = ""                  # where what's drawn on it is: a panel or box (MCP,
                                             # JB-1, FIELD); a device's LOC wins (pull.py)
-        self.number_order = "across"        # tags (and wire numbers): across/down then the other
+        # tags (and wire numbers): "across"/"down" then the other, "wires" along the wires from
+        # number_from, or None: as the project says (Project properties' "Numbering order";
+        # Project.number_order gives the one in effect)
+        self.number_order = None
         # ("wires": along the wires from this symbol, its id: the owner, 0.18, "Can it track my
         # bus?"; tags.wire_walk)
         self.number_from = None
@@ -3837,8 +3948,8 @@ class Sheet:
         self.own_layout = bool(d.get("own_layout", False))
         self.kind = d.get("kind", "schematic") if d.get("kind") in SHEET_KINDS else "schematic"
         self.location = str(d.get("location", "") or "").strip()
-        self.number_order = d.get("number_order") if d.get("number_order") in (
-            "down", "wires") else "across"
+        self.number_order = d.get("number_order") if d.get("number_order") in NUMBER_ORDERS \
+            else None
         self.number_from = d.get("number_from")
         self.wire_order_tags = d.get("wire_order_tags")
         self.show_border = d.get("show_border")
@@ -4200,6 +4311,17 @@ class Project:
                 return got
         return "-1"
 
+    def number_order(self, sheet):
+        """The numbering order in effect on the sheet (NUMBER_ORDERS): its own, else the
+        project's (Project properties, Schematic: "Numbering order"). What Renumber sheet,
+        Update numbers, wire numbers (wirenums.wire_order), terminals and tag digits all go
+        by; "wires" with no Numbering source numbers across, then down (tags.order_key)."""
+        got = getattr(sheet, "number_order", None)
+        if got in NUMBER_ORDERS:
+            return got
+        got = self.settings.get("number_order")
+        return got if got in NUMBER_ORDERS else "across"
+
     def referencing(self, sheet):
         """How places on the sheet are given: "grid" or "ladder" (its own, else the
         project's)."""
@@ -4437,10 +4559,13 @@ class Project:
         for bd in d.get("blocks", []) or []:
             b = BlockDef.from_dict(bd)
             p.blocks[b.name] = b
+        if "fp_strip_tag_once" not in (d.get("settings") or {}):
+            p.settings["fp_strip_tag_once"] = False     # (from before 0.31.1: as drawn then)
         if "tap_numbers" not in (d.get("settings") or {}):
             p.settings["tap_numbers"] = "same"      # (from before 0.18.3: numbers as they were)
         if "wire_digits" not in (d.get("settings") or {}):
             p.settings["wire_digits"] = 3           # (from before 0.31: 6001, as they were)
+        old_order = "number_order" not in (d.get("settings") or {})
         old_labels = "fp_label_height" not in (d.get("settings") or {})
         ratio = DEFAULT_SETTINGS["fp_label_height"] / float(p.settings.get("tag_height") or 0.1)
         for sd in d.get("sheets", []):
@@ -4458,6 +4583,8 @@ class Project:
             p.sheets.append(s)
             for e in s.entities.values():
                 p.ensure_layer(e.layer)
+        if old_order:
+            _project_order(p)
         if not p.sheets:
             p.sheets.append(Sheet(title="Sheet 1", id=p.new_sheet_id()))
         if "title_block" in d:
@@ -4493,6 +4620,20 @@ class Project:
             p = cls.from_dict(json.load(f))
         p.path = path
         return p
+
+
+def _project_order(p):
+    """A project saved before the project had a numbering order (each sheet had its own,
+    across then down to start): the project takes the order most of its sheets have,
+    across then down or down then across (across on a tie; never along the wires, which each
+    sheet does from a source of its own), and the sheets of that order follow the project (as
+    the project); the others keep theirs. Each sheet numbers exactly as before."""
+    had = [(s, s.number_order or "across") for s in p.sheets]   # (none stored: across)
+    down = sum(1 for _s, o in had if o == "down")
+    order = "down" if down > sum(1 for _s, o in had if o == "across") else "across"
+    p.settings["number_order"] = order
+    for s, o in had:
+        s.number_order = None if o == order else o
 
 
 def _only_udts(op):
@@ -4580,6 +4721,15 @@ class _EditContext:
                 touched = {op[1] for op in self.ed.ops if op[0] == "ent"}
                 sync_block_tags(self.ed, [s for s in self.ed.project.sheets
                                           if sheets or s.id in touched])
+            setting = any(op[0] == "settings" for op in self.ed.ops)
+            if sheets or "insert" in kinds or setting:
+                # terminals of a strip side by side: its tag once over each group
+                # (stripgroups.py, 0.31.1)
+                from .stripgroups import sync as group_strips
+                touched = {op[1] for op in self.ed.ops if op[0] == "ent"}
+                group_strips(self.ed, self.ed.project, [
+                    s for s in self.ed.project.sheets
+                    if sheets or setting or s.id in touched])
             if sheets or "ladder" in kinds or any(op[0] == "settings" for op in self.ed.ops):
                 # ladders drawn or changed, pages renumbered, the numbering style changed:
                 # rung numbers (0.22)

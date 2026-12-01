@@ -84,6 +84,14 @@ BUDGET = {
     "wiring_open": 1.0,         # a panel sheet's labels worked out and the sheet drawn
     "wiring_zoom": 2.0,         # ten zoomed repaints of it
     "wiring_edit": 0.5,         # a device retagged on a schematic sheet, the labels following
+    # (0.31.1: a strip's tag once over each group of its terminals, stripgroups.py) on a panel
+    # sheet of 2,000 terminals, 50 strips of 40 in rows:
+    "groups_place": 2.0,        # placed in one step, the groups worked out
+    "groups_draw": 1.0,         # the sheet opened and drawn
+    "groups_move_one": 0.3,     # one terminal moved out of its row, the groups following
+    "groups_move_all": 2.0,     # all 2,000 moved in one step
+    "groups_undo": 1.0,         # that undone
+    "fp_number": 1.0,           # 1,000 terminal footprints numbered along 20 DIN rails
     "near_first": 0.1,          # (0.30.4) the first near-miss pass over its 24 sheets (the
                                 # first edit after opening it: 0.1 s here up to 0.30, 0.25 s
                                 # on the build's Linux computer, most of that retag)
@@ -1249,6 +1257,122 @@ def run(log_path):
                 "Terminal strips... opened %.3f s, the terminal plan %.3f s, a strip renumbered "
                 "and written back %.3f s" % (dg, do, dp, da))
     log.check("speed budget (terminal strips)", terminal_strips)
+
+    def strip_groups():
+        # (0.31.1, the owner: "I'd like the group of four to only be labeled once") 2,000
+        # terminal footprints on a 1:4 panel sheet, 50 strips of 40 butted side by side, each
+        # showing its tag line: every row a group, its tag once and a number on each
+        from . import stripgroups
+        w = state["win"]
+        lib = w.library
+        tb = lib.get("footprint", "Terminal block 2.5 mm2 (#12 AWG)")
+        p = M.Project.new()
+        ps = p.sheets[0]
+        ps.kind, ps.scale = "panel", 0.25
+        p.blocks[tb.name] = tb
+        bx = tb.entities[0].bbox()
+        step = bx[2] - bx[0]
+        news = []
+        for k in range(50):
+            for i in range(40):
+                news.append(M.Insert(tb.name, (4.0 + i * step + (k % 2) * 12.0,
+                                               4.0 + (k // 2) * 2.5), defn=tb,
+                                     attrs={"TAG": "TB%d" % (k + 1), "TERM": str(i + 1)},
+                                     label="tag", tag_h=0.08 * ps.k()))
+        t0 = time.perf_counter()
+        with p.edit("Terminals") as ed:
+            for e in news:
+                ed.add(ps, e)
+        dp = time.perf_counter() - t0
+        p.undo_stack.clear()
+        firsts = [e for e in ps.inserts() if stripgroups.anchor(e) is not None]
+        assert len(firsts) == 50, "%d groups, not 50" % len(firsts)
+        assert all(e.attrs.get(stripgroups.GROUP) for e in ps.inserts())
+        d = w.add_document(p)
+        v = d.view
+        t0 = time.perf_counter()
+        v.show_sheet(ps.id)
+        v.zoom("extents")
+        v.repaint()
+        app.processEvents()
+        dd = time.perf_counter() - t0
+        one = next(e for e in ps.inserts() if e.attrs.get("TERM") == "20")
+        t0 = time.perf_counter()
+        with p.edit("Move") as ed:
+            ed.change(ps, one.moved(0.0, -1.5))
+        v.repaint()
+        d1 = time.perf_counter() - t0
+        assert ps.entities[one.id].attrs.get(stripgroups.GROUP) is None, \
+            "a terminal moved out of its row still in its group"
+        t0 = time.perf_counter()
+        with p.edit("Move all") as ed:
+            for e in list(ps.inserts()):
+                ed.change(ps, e.moved(1.0, 1.0))
+        v.repaint()
+        da = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        p.undo()
+        v.repaint()
+        du = time.perf_counter() - t0
+        assert sum(1 for e in ps.inserts() if stripgroups.anchor(e) is not None) == 51
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        assert dp < BUDGET["groups_place"], "2,000 terminals placed in %.2f s" % dp
+        assert dd < BUDGET["groups_draw"], "their sheet drawn in %.2f s" % dd
+        assert d1 < BUDGET["groups_move_one"], "one moved out of its row in %.2f s" % d1
+        assert da < BUDGET["groups_move_all"], "all 2,000 moved in %.2f s" % da
+        assert du < BUDGET["groups_undo"], "that undone in %.2f s" % du
+        return ("2,000 terminals in 50 groups: placed %.3f s, drawn %.3f s, one moved out of "
+                "its row %.3f s, all moved %.3f s, undone %.3f s" % (dp, dd, d1, da, du))
+    log.check("speed budget (terminal strip groups)", strip_groups)
+
+    def number_footprints():
+        # (0.31.1) Number terminal footprints on 1,000 footprints of one strip, 50 on each of
+        # 20 DIN rails (every other rail drawn from its right end), half of them with a
+        # schematic terminal of their number to link to: selected, the command, Enter
+        from . import commands as C
+        from . import fpnumber
+        w = state["win"]
+        lib = w.library
+        tb = lib.get("footprint", "Terminal block 2.5 mm2 (#12 AWG)")
+        term = lib.get("symbol", "Terminal")
+        p = M.Project.new()
+        sch = p.sheets[0]
+        p.blocks[tb.name] = tb
+        p.blocks[term.name] = term
+        ps = p.make_sheet("Panel", "panel")
+        ps.scale = 0.25
+        p.sheets.append(ps)
+        for i in range(500):
+            sch._put(M.Insert(term.name, (1.0 + (i % 25) * 0.5, 1.0 + (i // 25) * 0.4),
+                             defn=term, attrs={"TAG": "TB1", "TERM": str(2 * i + 1)}))
+        for r in range(20):
+            y = 4.0 + r * 3.0
+            a, b = (2.0, y), (40.0, y)
+            ps._put(M.Rail(b, a, "TS35x7.5", 35 * M.MM_IN) if r % 2 else
+                    M.Rail(a, b, "TS35x7.5", 35 * M.MM_IN))
+            for i in range(50):
+                ps._put(M.Insert(tb.name, (39.0 - i * 0.7, y), defn=tb, attrs={"TAG": "TB1"}))
+        d = w.add_document(p)
+        v = d.view
+        v.show_sheet(ps.id)
+        v.set_selection({e.id for e in ps.inserts()})
+        t0 = time.perf_counter()
+        v.run(C.NumberFootprintsCmd)
+        v.input_text("")
+        dn = time.perf_counter() - t0
+        assert v.cmd is None, "Number terminal footprints still asking"
+        first = [e for e in ps.inserts() if e.attrs.get("TERM") == "1"]
+        assert len(first) == 1 and abs(first[0].pos[0] - 4.7) < 1e-6 and \
+            abs(first[0].pos[1] - 61.0) < 1e-6, "TB1-1 isn't the leftmost on the top rail"
+        nums = sorted(int(e.attrs["TERM"]) for e in ps.inserts())
+        assert nums == list(range(1, 1001)), "1,000 footprints not numbered 1 to 1,000"
+        assert fpnumber.schematic_numbers(p, "TB1") == {str(2 * i + 1) for i in range(500)}
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        assert dn < BUDGET["fp_number"], "1,000 terminal footprints numbered in %.2f s" % dn
+        return "1,000 terminal footprints on 20 rails numbered %.3f s" % dn
+    log.check("speed budget (numbering terminal footprints)", number_footprints)
 
     def panel_wiring():
         from . import panelwiring, wirenums

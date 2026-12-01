@@ -6,6 +6,7 @@ Typed input (see parse_point): "3,4" absolute, "@1,0" relative to the last point
 relative polar, a plain number = that distance toward the cursor (direct distance entry).
 """
 
+import math
 import re
 
 from . import geometry as G
@@ -1121,6 +1122,32 @@ def put_changed(ed, sheet, got):
             ed.change(sheet, e)
 
 
+def _stretched_clear(ed, sheet, olds):
+    """After Stretch wrote its wires (olds: {id: the wire before}): a wire whose ends it
+    stretched (not moved whole) that now runs through a symbol's pin or another wire's end
+    takes a way clear of them instead (wires.stretch_ends, as a symbol's wires dragged by
+    Move: the long battery, 0.30.8, seed 202611303, a wire's corner slid up through a fuse's
+    pin). The preview stays the plain stretch (no search on a mouse move)."""
+    from .wires import stretch_ends
+    for eid, old in olds.items():
+        new = sheet.entities.get(eid)
+        if old is None or new is None or len(new.points) < 2:
+            continue
+        ends = {i: tuple(new.points[i]) for i in (0, -1)
+                if G.dist(new.points[i], old.points[i]) > 1e-9}
+        if not ends:
+            continue
+        if len(ends) == 2:
+            d0 = (ends[0][0] - old.points[0][0], ends[0][1] - old.points[0][1])
+            d1 = (ends[-1][0] - old.points[-1][0], ends[-1][1] - old.points[-1][1])
+            if G.dist(d0, d1) <= 1e-9:
+                continue                        # (moved whole)
+        got = stretch_ends(sheet, ed.project.settings, old, ends)
+        if [tuple(q) for q in got.points] != [tuple(q) for q in new.points] and \
+                len(got.points) >= 2:
+            ed.change(sheet, got)
+
+
 def stretched(sheet, rect, dx, dy):
     """STRETCH (as AutoCAD's): what a crossing window rect (x0, y0, x1, y1) moved by dx, dy
     does: an object wholly inside moves; a wire's ends inside move, its next corner sliding
@@ -1197,8 +1224,10 @@ class StretchCmd(Command):
             if got:
                 from .wires import moved_ends, pull_on
                 ends = moved_ends(sheet, got)
+                olds = {e.id: sheet.entities.get(e.id) for e in got if isinstance(e, M.Wire)}
                 with self.ctx.edit(self.title) as ed:
                     put_changed(ed, sheet, got)
+                    _stretched_clear(ed, sheet, olds)
                     pull_on(ed, sheet, ends)
             self.finish()
 
@@ -3169,7 +3198,8 @@ class MakeBlockCmd(Command):
                           catalog=d.get("catalog", ""),
                           show_pins=bool(d.get("show_pins", False)),
                           own_colors=any(c.color is not None for c in ents),
-                          phases=d.get("phases", ""))
+                          phases=d.get("phases", ""),
+                          no_fp=d["kind"] == "symbol" and bool(d.get("no_fp", False)))
         if d["kind"] == "symbol":
             if tag_pt is not None:
                 defn.tag_pos = (tag_pt[0] - bx, tag_pt[1] - by)
@@ -3425,6 +3455,7 @@ class InsertCmd(Command):
         self.footprint_of = False       # (the device asked for is a footprint's)
         self.link_name = None           # an off-sheet connector's name offered
         self.placed_mirror = None       # flipped as placed (_fit), once a point is picked
+        self.by_hand = False            # turned or flipped by hand (R, F, V): kept as typed
 
     def begin(self):
         self._ask()
@@ -3438,15 +3469,96 @@ class InsertCmd(Command):
         self.ctx.prompt("Specify insertion point for %s%s" % (
             self.defn.name, " (where pin %s goes)" % name if name else ""), opts)
 
-    def origin(self, p, mirror=None):
+    def origin(self, p, mirror=None, angle=None):
         """The block's insertion point for its hold (a pin, or its base point) at p, as it is
-        turned and flipped now (or flipped as mirror says)."""
+        turned and flipped now (or flipped as mirror says, turned as angle says)."""
         q = self.holds[self.hold][1]
         if q == (0.0, 0.0):
             return p
-        w = M.Insert(self.defn.name, (0.0, 0.0), self.angle, 1.0,
+        w = M.Insert(self.defn.name, (0.0, 0.0), self.angle if angle is None else angle, 1.0,
                      self.mirror if mirror is None else mirror, {}, self.defn).to_world(q)
         return (p[0] - w[0], p[1] - w[1])
+
+    def _tee_fit(self, p):
+        """(insertion point, angle) of a strip's terminal (a 2-pin symbol numbered on a strip)
+        picked on or near a junction of three or more wire runs (a tee, a + joined with a
+        dot), or None: one pin exactly on the junction (the pin it is held by, else pin 1)
+        and the terminal turned along the branch, so the run goes on through that pin and the
+        branch, cut, leaves from the other one (the owner's 24 VDC distribution, Nov 30 2026;
+        held by its middle and centered on the tee, it had pin 1 on nothing and pin 2 only
+        touching the drop, which went on uncut). Near: a junction within the terminal's
+        length of the point picked (the nearest). The branch: at a tee the way out with no way
+        straight across from it (the drop, not the through run); at a + (every way has one
+        across) the way nearest the cursor, else nearest the way the terminal points now.
+        None too when turned or flipped by hand (R, F, V: placed as typed), or with no branch
+        at least as long as the terminal (it would hang past the wire's end)."""
+        d = self.defn
+        if self.by_hand or d.kind != "symbol" or len(d.pins) != 2 or \
+                not any(a.get("attr") == "TERM" for a in d.attr_texts):
+            return None
+        from .wires import TOL
+        on = self.hold if self.holds[self.hold][0] is not None else 0
+        held, other = d.pins[on]["pos"], d.pins[1 - on]["pos"]
+        flat = M.Insert(d.name, (0.0, 0.0), 0.0, 1.0, self.mirror, {}, d)
+        a0, b0 = flat.to_world(held), flat.to_world(other)
+        reach = G.dist(a0, b0)
+        if reach <= TOL:
+            return None
+        sheet = self.ctx.sheet()
+        near = [(0.0, p)]
+        r = reach + TOL
+        for e in sheet.query((p[0] - r, p[1] - r, p[0] + r, p[1] + r)):
+            if isinstance(e, M.Wire):
+                for q in (e.points[0], e.points[-1]):
+                    if TOL < G.dist(p, q) <= r:
+                        near.append((G.dist(p, q), tuple(q)))
+        near.sort()
+        for _d, j in near:
+            ways = self._ways_at(sheet, j, TOL)
+            if ways is not None:
+                break
+        else:
+            return None
+        branch = [k for k in ways if (round(-k[0], 6), round(-k[1], 6)) not in ways] or \
+            list(ways)
+        branch = [k for k in branch if ways[k] >= reach - TOL]
+        if not branch:
+            return None
+        # (the cursor, unless the point was typed: it may be anywhere then)
+        cur = None if getattr(self.ctx, "_typing", False) else getattr(self.ctx, "cursor", None)
+        if cur is not None and G.dist(cur, j) > reach:
+            aim = ((cur[0] - j[0]) / G.dist(cur, j), (cur[1] - j[1]) / G.dist(cur, j))
+        else:
+            t = math.radians(self.angle)
+            ux, uy = (b0[0] - a0[0]) / reach, (b0[1] - a0[1]) / reach
+            aim = (ux * math.cos(t) - uy * math.sin(t), ux * math.sin(t) + uy * math.cos(t))
+        k = max(branch, key=lambda k: (k[0] * aim[0] + k[1] * aim[1], k))
+        turn = math.degrees(math.atan2(k[1], k[0]) - math.atan2(b0[1] - a0[1], b0[0] - a0[0]))
+        turn = round(turn % 360.0, 9) % 360.0
+        w = M.Insert(d.name, (0.0, 0.0), turn, 1.0, self.mirror, {}, d).to_world(held)
+        return (j[0] - w[0], j[1] - w[1]), turn
+
+    @staticmethod
+    def _ways_at(sheet, j, tol):
+        """{way out (rounded unit vector): how far the wire goes that way} of the wires at a
+        junction j, or None when j is none (fewer than three ways, or no wire ending there:
+        two wires only crossing aren't joined)."""
+        ways = {}
+        ends = 0
+        for e in sheet.query_point(j, tol):
+            if not isinstance(e, M.Wire) or not e.touches(j, tol):
+                continue
+            ends += G.dist(e.points[0], j) <= tol or G.dist(e.points[-1], j) <= tol
+            for a, b in zip(e.points, e.points[1:]):
+                L = G.dist(a, b)
+                if L <= tol or G.dist_to_segment(j, a, b) > tol:
+                    continue
+                for r, q in ((a, b), (b, a)):
+                    left = G.dist(j, r)
+                    if left > tol:
+                        k = (round((r[0] - q[0]) / L, 6), round((r[1] - q[1]) / L, 6))
+                        ways[k] = max(ways.get(k, 0.0), left)
+        return ways if len(ways) >= 3 and ends else None
 
     def _landed(self, sheet, q, tol=1e-6):
         """A pin at q would join something: a wire through or ending at q, or a pin there."""
@@ -3461,15 +3573,19 @@ class InsertCmd(Command):
         return False
 
     def _fit(self, p):
-        """Where it goes for a point picked (the insertion point) and whether it is flipped:
-        as turned and flipped, unless flipped the other way more of its pins land on wires
-        or pins (the owner, 0.16: "I want to be able to orient it either direction and still
-        connect to wires or devices properly": a 3-pole symbol turned to run down a vertical
-        bus had its poles off the bus, only L1 on it)."""
+        """Where it goes for a point picked (the insertion point), whether it is flipped and
+        its angle: as turned and flipped, unless flipped the other way more of its pins land
+        on wires or pins (the owner, 0.16: "I want to be able to orient it either direction
+        and still connect to wires or devices properly": a 3-pole symbol turned to run down a
+        vertical bus had its poles off the bus, only L1 on it); a strip's terminal held at a
+        tee turned along its branch, a pin on the junction (_tee_fit)."""
         here = self.mirror
         d = self.defn
+        got = self._tee_fit(p)
+        if got is not None:
+            return got[0], here, got[1]
         if d.kind != "symbol" or len(d.pins) < 3 or self.holds[self.hold][0] is None:
-            return self.origin(p), here
+            return self.origin(p), here, self.angle
         sheet = self.ctx.sheet()
 
         def count(m):
@@ -3477,7 +3593,7 @@ class InsertCmd(Command):
             return sum(1 for _n, q in ins.pin_points() if self._landed(sheet, q))
         if count(not here) > count(here):
             here = not here
-        return self.origin(p, here), here
+        return self.origin(p, here), here, self.angle
 
     def text(self, s):
         k = s.strip().upper()
@@ -3512,12 +3628,21 @@ class InsertCmd(Command):
                 self._place(self.pending, self.attrs)       # (none: a footprint of its own)
                 return True
             got = tags.find_tag(self.ctx.project, k)
-            term = self._terminal_of(k) if got is None and self.footprint_of else None
+            term = self._terminal_of(k) if got is None and (
+                self.footprint_of or self._is_terminal()) else None
             if got is not None:
                 self._place(self.pending, self._link(got[1]))
-            elif term is not None:
-                # (a terminal block's footprint: TB1-4 typed, terminal 4 of strip TB1, 0.28)
+            elif term is not None and term[0] is not None:
+                # (a terminal block's footprint: TB1-4 typed, terminal 4 of strip TB1, 0.28; a
+                # terminal so typed too, 0.31.1)
                 self._place(self.pending, dict(self._link(term[0]), TERM=term[1]))
+            elif term is not None:
+                # (no Terminal strip of that tag: the strip goes by its tag, 0.31.1)
+                self._place(self.pending, dict(
+                    {x: y for x, y in self.attrs.items() if x != "PARENT"},
+                    TAG=term[2], TERM=term[1]))
+                self.ctx.message("No Terminal strip is tagged %s: terminal %s of strip %s, by "
+                                 "its tag" % (term[2], term[1], term[2]))
             elif self.footprint_of:
                 self._place(self.pending, dict(self.attrs, TAG=k))
                 self.ctx.message("No device is tagged %s: the footprint shows it, linked to "
@@ -3531,8 +3656,10 @@ class InsertCmd(Command):
             return True
         if k == "R":
             self.angle = (self.angle + 90.0) % 360.0
+            self.by_hand = True
             return True
         if k in ("F", "V"):
+            self.by_hand = True
             # flipped as it is on the drawing, however turned (the owner, 0.17: "Symbols need
             # to be able to flip horizontally and vertically when inserting"). A copy's mirror
             # turns it upside down before its angle turns it: turned a, upside down again is
@@ -3629,17 +3756,27 @@ class InsertCmd(Command):
             return
         super().enter()
 
+    def _is_terminal(self):
+        """A strip's terminal symbol (numbered on its strip: TERM)."""
+        d = self.defn
+        return d.kind == "symbol" and any(a.get("attr") == "TERM" for a in d.attr_texts)
+
     def _terminal_of(self, typed):
-        """(strip device, terminal number) of a terminal typed as TB1-4 (its strip's tag, a
-        dash, its number), or None."""
+        """(strip device or None, terminal number, strip tag) of a terminal typed as TB1-4
+        (its strip's tag, a dash, its number), or None. A terminal block's footprint takes a
+        number of any kind on a strip symbol (TB1-4A, as since 0.28); otherwise the number is
+        digits (strips.split_typed)."""
         from . import strips, tags
         tag, dash, num = (typed or "").strip().rpartition("-")
         if not dash or not tag or not num.strip():
             return None
-        got = tags.find_tag(self.ctx.project, tag)
-        if got is None or not strips.is_strip_device(got[1]):
+        dev = strips.strip_named(self.ctx.project, tag)
+        if dev is not None and self.footprint_of:
+            return dev, num.strip(), tag.strip().upper()
+        got = strips.split_typed(self.ctx.project, typed)
+        if got is None:
             return None
-        return got[1], num.strip()
+        return strips.strip_named(self.ctx.project, got[0]), got[1], got[0]
 
     def _link(self, device):
         """Its attributes as device's contact (or, a footprint, as device's footprint)."""
@@ -3648,11 +3785,11 @@ class InsertCmd(Command):
             return tags.link_footprint(self.attrs, device, self.defn)
         return tags.link_attrs(self.attrs, device)
 
-    def _make(self, p, defn, mirror=None, attrs=None):
+    def _make(self, p, defn, mirror=None, attrs=None, angle=None):
         layer = "SYMBOLS" if self.defn.kind == "symbol" else "PANEL"
         tag_h = self.ctx.project.settings.get("tag_height") * self.ctx.sheet().k() \
             if self.defn.kind == "symbol" else None
-        return M.Insert(defn.name, p, self.angle, 1.0,
+        return M.Insert(defn.name, p, self.angle if angle is None else angle, 1.0,
                         self.mirror if mirror is None else mirror,
                         self.attrs if attrs is None else attrs, defn, tag_h, layer=layer)
 
@@ -3679,8 +3816,8 @@ class InsertCmd(Command):
     def preview(self, p):
         if self.pending is not None:
             return [self._make(self.pending, self.defn, self.placed_mirror, self._ghost_attrs())]
-        at, m = self._fit(p)
-        return [self._make(self._on_rail(at), self.defn, m, self._ghost_attrs())]
+        at, m, turn = self._fit(p)
+        return [self._make(self._on_rail(at), self.defn, m, self._ghost_attrs(), turn)]
 
     def _sized_to_bus(self, p):
         """A power distribution block (or its outlet) picked on a bus whose phases are spaced
@@ -3707,7 +3844,15 @@ class InsertCmd(Command):
         if self.pending is not None:
             return                      # (waiting for the contact's device)
         self._sized_to_bus(p)
-        at, self.placed_mirror = self._fit(p)
+        at, self.placed_mirror, turn = self._fit(p)
+        if self._tee_fit(p) is not None:
+            # (a pin put on a tee, turned along its branch: placed so, and said)
+            self.angle = turn
+            pin = self.holds[self.hold][0] or self.defn.pins[0]["name"]
+            self.ctx.message("%s on the junction by pin %s, turned along the branch: the run "
+                             "goes on through pin %s, the branch leaves from the other pin "
+                             "(R, F or V before picking: placed as you turn it)" % (
+                                 self.defn.name, pin, pin))
         p = self._on_rail(at)
         d = self.defn
         if d.wiring == "link" and not self.attrs.get("TAG") and d.name == "Source arrow":
@@ -3811,6 +3956,12 @@ class InsertCmd(Command):
                 from .wires import break_under
                 if break_under(ed, sheet, ins):
                     self.ctx.message("Wire cut to fit %s" % self.defn.name)
+        if defn.kind == "footprint" and (ins.attrs.get("TERM") or "").strip():
+            # (a strip's terminal whose block has no pins: said once per block, 0.31.1)
+            from .panelwiring import pinless_note
+            note = pinless_note([defn])
+            if note:
+                self.ctx.message(note)
         self.ctx.set_selection(set())
         self.finish()
 
@@ -5512,6 +5663,114 @@ class DistributeCmd(Command):
         self.finish()
 
 
+class NumberFootprintsCmd(Command):
+    """TERMNUM (Number terminal footprints, Panel tab: Terminals): the selected terminal block
+    footprints of one strip numbered in order along their DIN rail (fpnumber.py), each then
+    that terminal of the strip (TB901-1, TB901-2...), linked to the schematic terminal of its
+    number when there is one; one Undo step. Asked on the command line: the strip's tag when
+    none of them has one; Renumber or Skip those numbered already (Enter: Skip); the first
+    number (Enter: the lowest no other footprint of the strip has)."""
+    name, title = "TERMNUM", "Number terminal footprints"
+    selects = True
+
+    def begin(self):
+        from . import fpnumber, strips, tags
+        ents = _selected(self.ctx)
+        self.ents = [e for e in ents if fpnumber.is_terminal_footprint(e)]
+        self.renumber = True
+        self.step = None
+        if not self.ents:
+            self.ctx.message("Select terminal block footprints to number (a footprint whose "
+                             "block's name or category says Terminal)")
+            self.finish()
+            return
+        if len(self.ents) < len(ents):
+            self.ctx.message("%d selected object(s) aren't terminal footprints: left as they "
+                             "are" % (len(ents) - len(self.ents)))
+        devs = tags.devices(self.ctx.project)
+        found = sorted({t for t in (fpnumber.strip_tag(e, devs) for e in self.ents) if t},
+                       key=strips.natural)
+        if len(found) > 1:
+            self.ctx.message("These footprints are of %d strips (%s): select one strip's "
+                             "footprints" % (len(found), ", ".join(found)))
+            self.finish()
+            return
+        if not found:
+            self.step = "tag"
+            self.ctx.prompt("Strip tag for these footprints (as TB1)")
+            return
+        self.tag = found[0]
+        self._ask_numbered()
+
+    def _ask_numbered(self):
+        done = sum(1 for e in self.ents if (e.attrs.get("TERM") or "").strip())
+        if done:
+            self.step = "numbered"
+            self.ctx.prompt("%d of the %d footprints %s numbered already: Renumber them, or "
+                            "Skip them (Enter: Skip, their numbers kept)" % (
+                                done, len(self.ents), "is" if done == 1 else "are"),
+                            [("Renumber", "R"), ("Skip", "S")])
+            return
+        self._ask_start()
+
+    def _free(self):
+        from . import fpnumber
+        skip = {e.id for e in self.ents if self.renumber or
+                not (e.attrs.get("TERM") or "").strip()}
+        return fpnumber.lowest_free(fpnumber.taken(self.ctx.project, self.tag, skip))
+
+    def _ask_start(self):
+        if not self.renumber and all((e.attrs.get("TERM") or "").strip() for e in self.ents):
+            self.ctx.message("Every footprint selected is numbered already: nothing numbered")
+            self.finish()
+            return
+        self.step = "start"
+        free = self._free()
+        self.ctx.prompt("Number from: Enter for %d (the lowest free on %s), or type a number"
+                        % (free, self.tag), [(str(free), str(free))])
+
+    def text(self, s):
+        t = s.strip().upper()
+        if self.step == "tag" and t:
+            if t.endswith("-") or t.startswith("-"):
+                return False
+            self.tag = t
+            self._ask_numbered()
+            return True
+        if self.step == "numbered" and t[:1] in ("R", "S"):
+            self.renumber = t[:1] == "R"
+            self._ask_start()
+            return True
+        if self.step == "start" and t.isdigit() and int(t) >= 1:
+            self._apply(int(t))
+            return True
+        return False
+
+    def enter(self):
+        if self.selecting():
+            return Command.enter(self)
+        if self.step == "numbered":
+            self.renumber = False
+            self._ask_start()
+            return
+        if self.step == "start":
+            self._apply(None)
+            return
+        self.finish()
+
+    def _apply(self, start):
+        from . import fpnumber, panelwiring
+        sheet = self.ctx.sheet()
+        with self.ctx.edit(self.title) as ed:
+            res = fpnumber.number(ed, self.ctx.project, sheet, self.ents, self.tag, start,
+                                  self.renumber)
+        self.ctx.message(fpnumber.report(res, self.tag))
+        note = panelwiring.pinless_note(res.pinless)
+        if note:
+            self.ctx.message(note)
+        self.finish()
+
+
 class DeleteDotCmd(Command):
     """DELDOT: click a junction dot and it goes (the wires still join there; Undo, or a click
     on the same spot again, brings it back). Keep clicking; Enter ends. A dot goes where three
@@ -5708,8 +5967,11 @@ class NumberSourceCmd(Command):
         if e is None or not e.pin_points():
             self.ctx.message("Click a symbol with pins")
             return
+        # (a sheet of a project numbered along the wires follows it, as the project; else it
+        # is numbered along the wires on its own, Sheet properties' "Numbering order")
+        how = None if self.ctx.project.settings.get("number_order") == "wires" else "wires"
         with self.ctx.edit(self.title) as ed:
-            ed.sheet_meta(self.ctx.sheet(), number_order="wires", number_from=e.id)
+            ed.sheet_meta(self.ctx.sheet(), number_order=how, number_from=e.id)
         self.ctx.message("Numbering on this sheet follows the wires from %s: Renumber sheet or "
                          "Update numbers numbers it so" % (e.attrs.get("TAG") or e.block_name))
         self.finish()
@@ -6371,6 +6633,7 @@ COMMANDS = {
     "DISTRIBUTE": (DistributeCmd, ["DIST"]),
     "DELDOT": (DeleteDotCmd, ["DD"]),
     "ALIGNOBJ": (AlignObjectsCmd, ["ALO"]),
+    "TERMNUM": (NumberFootprintsCmd, ["NTF"]),
     "LAYOFF": (LayerOffCmd, []),
     "LAYISO": (LayerIsoCmd, []),
     "LAYON": (LayerOnCmd, []),

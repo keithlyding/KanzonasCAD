@@ -514,6 +514,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         self._cmd_act("scoot", "Sc&oot", C.ScootCmd, "Scoot")
         self._cmd_act("align_dev", "&Align devices", C.AlignDevicesCmd, "Align")
         self._cmd_act("align_obj", "Align ob&jects", C.AlignObjectsCmd, "Align")
+        self._cmd_act("term_fp_num", "Number terminal &footprints", C.NumberFootprintsCmd,
+                      "Number footprints")
         self._cmd_act("distribute", "Dis&tribute objects", C.DistributeCmd, "Distribute")
         self._cmd_act("trim_wire", "Trim w&ire", C.TrimWireCmd, "Trim wire")
         self._cmd_act("wire_label", "Wire number &label", C.WireLabelCmd, "Wire label")
@@ -883,7 +885,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                   "sheet_ccw",
                   None, "renumber", "update_numbers", "lock_numbers", "num_source",
                   "trace", "xref_update", "xref_freeze", "xref_auto", None, "bom", "cables", "wire_list", "terminal_list", "terminal_strips",
-                  "terminal_plan", "terminal_count", "wiring_list", "terminal_labels", "materials",
+                  "term_fp_num", "terminal_plan", "terminal_count", "wiring_list", "terminal_labels", "materials",
                   "missing_fp", "report_sheet", "report_update", "io_list", None,
                   "sheet_props",
                   "project_props", "schematic_settings", "panel_settings", "edit_tb",
@@ -1022,7 +1024,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             ("Real size", "small", [a["scale"], a["sheet_scale"]]),
             ("Arrange", "large", [a["align_obj"], a["distribute"]]),
             # (Terminal strips: on the Panel tab, as AutoCAD Electrical's terminal strip editor)
-            ("Terminals", "large", [a["terminal_strips"], a["terminal_labels"]]),
+            ("Terminals", "large", [a["terminal_strips"], a["term_fp_num"],
+                                    a["terminal_labels"]]),
             ("Reports", "large", [a["materials"], a["missing_fp"], a["wiring_list"]]),
             ("Parts", "small", [a["new_part"], a["assign_part"], a["save_as_part"]]),
             ("Layers", "small", [self.panel_layer_box, self.panel_layer_states, a["layers"],
@@ -3160,8 +3163,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
 
     def fit_scale(self):
         """Fit: the biggest scale at which what is drawn (or the cabinet) fits, the drawing
-        moved to the middle when it wouldn't lie inside where it is. With neither, the Sheet
-        scale window (for the cabinet's size)."""
+        moved to the middle only when, where it is, something would be past the border or on
+        the title block at that scale. With neither, the Sheet scale window (for the
+        cabinet's size)."""
         v = self.view()
         if v is None or v.sheet() is v.project.title_block:
             return
@@ -3172,9 +3176,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             self.sheet_scale()
             return
         name, val = fit
-        box = scalefit.box_at(s, val)               # (as it will be at that scale)
-        area, tb = scalefit.room(p, s)
-        move = box is not None and not scalefit.placed_inside(box, val, area, tb)
+        # (left where it is when nothing would be past the border or on the title block at
+        # that scale, judged object by object: the owner, Dec 2026, "Don't move if it fits")
+        move = scalefit.misfit_at(p, s, val) is not None
         scalefit.apply(p, s, name, val, center=move)
         self.cmdline.add_history("Sheet %s: Fit, scale %s%s" % (
             p.sheet_number(s), s.scale_text(), " (the drawing moved to the middle)" if move
@@ -4045,11 +4049,27 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             with v.project.edit("Attributes") as ed:
                 for sh, e in changes:
                     ed.change(sh, e)
+            self.say_pinless_terminal(ins, attrs)
+
+    def say_pinless_terminal(self, ins, attrs):
+        """A footprint just made a strip's terminal (its Terminal number typed) whose block
+        has no pins: why its wires can't be shown and how to fix it, on the command line,
+        once per block this session (0.31.1). A Tag typed as TB1-4 types the number too."""
+        from .strips import typed_terminal
+        num = (typed_terminal(self.view().project, ins, attrs).get("TERM") or "").strip()
+        if not num or num == (ins.attrs.get("TERM") or "").strip() or ins.defn is None or \
+                ins.defn.kind != "footprint":
+            return
+        from .panelwiring import pinless_note
+        note = pinless_note([ins.defn])
+        if note:
+            self._say(note, 15000)
 
     def attribute_changes(self, project, sheet, ins, attrs, shown, others=()):
         """[(sheet, changed copy)]: what a placed block's attributes window answers change
         (attrs, its new attributes; shown, what attributes_dialog puts in it: hidden, angles,
-        a footprint's label, label sizes, line angles, Keep readable, its device's ratings),
+        a footprint's label, label sizes, line angles, Keep readable ({key: ticked}), its
+        device's ratings),
         nothing when nothing changes. The Properties panel's edits go through it too, so the
         two always change the same things the same way."""
         from . import tags
@@ -4062,6 +4082,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             attrs = {k: x for k, x in attrs.items() if k != "TAGLINK"}    # (hidden by hand)
         from .wirenums import unlink_renamed
         attrs = unlink_renamed(project, ins, attrs)     # (a destination arrow's name typed)
+        from .strips import typed_terminal
+        attrs = typed_terminal(project, ins, attrs)     # (TB901-1 typed: strip TB901, 1)
         if ins.defn is not None and ins.defn.kind == "footprint" and \
                 attrs.get("TAG", "") != ins.attrs.get("TAG", ""):
             # a footprint's tag typed: the device with that tag is the one it is now (none
@@ -4077,8 +4099,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             new = new.with_attr_angle(n, ang)
         for n, ang in shown.get("label_angles", {}).items():
             new = new.with_attr_angle(n, ang)       # (a footprint's label line, "@KEY")
-        if "label_as_set" in shown:
-            new = new.copy(label_as_set=sorted(shown["label_as_set"]))
+        for k, keep in shown.get("label_readable", {}).items():
+            if keep != new.label_readable(k):
+                new = new.with_label_readable(k, keep)
         more = []
         if "label_sizes" in shown:
             new = new.copy(label_sizes=shown["label_sizes"])
@@ -4284,11 +4307,12 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         """Sheets numbered along the wires with no source picked (or it was erased): said, and
         numbered across and down meanwhile."""
         from . import tags
-        bad = [s for s in sheets if s.number_order == "wires" and tags.wire_walk(s) is None]
+        p = self.view().project
+        bad = [s for s in sheets if p.number_order(s) == "wires" and tags.wire_walk(s) is None]
         if bad:
             self._say("Sheet %s: numbered along the wires, but no source is picked (Numbering "
                       "source, Schematic tab): numbered across, then down" % ", ".join(
-                          str(self.view().project.sheet_number(s)) for s in bad))
+                          str(p.sheet_number(s)) for s in bad))
 
     def _window_of(self, project):
         """The window a numbering question about project is asked in: the active one when it
@@ -4425,11 +4449,20 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         got = self.ask_update_numbers(v.project, v.sheet())
         if not got or not got["sheets"] or not (got["tags"] or got["wires"] or got["xrefs"]):
             return
-        from . import tags, wirenums, xrefs
+        from . import fpnumber, tags, wirenums, xrefs
         p = v.project
         sheets = [s for s in got["sheets"] if s is not p.title_block]
         done = []
+        # (terminals and footprints tagged TB901-1, typed so before 0.31.1: read as strip and
+        # number if the answer is Yes, the whole project's, in this same step)
+        dashed = fpnumber.dashed(p) if got["tags"] else []
+        convert = bool(dashed) and self.ask_convert_dashed(dashed)
+        clashes, conv = [], []
         with p.edit("Update numbers and cross-references") as ed:
+            if convert:
+                conv, clashes = fpnumber.convert_dashed(ed, p, dashed)
+                done.append("%d terminal(s) and footprint(s) read as strip and number" %
+                            len(conv))
             if got["tags"]:
                 n = sum((tags.renumber_sheet if got["renumber"] else tags.fix_sheet)(ed, p, s)
                         for s in sheets)
@@ -4449,7 +4482,32 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             msg += "; frozen, cross-references kept: sheet(s) %s" % ", ".join(
                 str(p.sheet_number(s)) for s in frozen)
         self.cmdline.add_history(msg)
+        if clashes:
+            self._say("Left as tagged, that number on the strip already: %s" % "; ".join(
+                "%s-%s (sheet %s)" % (head, num, p.sheet_number(s))
+                for s, _e, head, num in clashes), 15000)
+        from .panelwiring import pinless_note
+        note = pinless_note([e.defn for e in conv if e.defn.kind == "footprint"])
+        if note:
+            self._say(note, 15000)          # (a pinless terminal footprint: said once)
         self._update_ui()
+
+    def ask_convert_dashed(self, found):
+        """Asks whether to read the terminals and footprints tagged like TB901-1 as strip
+        TB901, terminal 1 (Update numbers): True for Yes (a test replaces it)."""
+        _s, _e, head, num = found[0]
+        r = QMessageBox.question(
+            self, "Update numbers",
+            "%d of the project's terminals and terminal footprints %s tagged like %s-%s (a "
+            "strip's tag and a terminal number in the tag), so each is a strip of its own.\n\n"
+            "Read them as strip %s, terminal %s? Each then takes its strip's tag and its "
+            "Terminal number, and footprints link to the schematic terminals of the same strip "
+            "and number. A number already on its strip for another terminal is left as it is "
+            "(said on the command line). One Undo step with the update.\n\nNo: they stay as "
+            "they are." % (len(found), "is" if len(found) == 1 else "are", head, num, head,
+                           num),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        return r == QMessageBox.Yes
 
     def lock_numbers(self):
         """Lock numbers...: lock (or unlock) wire numbers and/or device tags as they are, on
@@ -4604,7 +4662,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             if arrow is not None and wirenums.name_refused(ed, v.project, v.sheet(), arrow.id,
                                                           num):
                 raise wirenums.NameRefused(wirenums.name_taken_text(v.project, v.sheet(),
-                                                                    arrow, num))
+                                                                    arrow, num, cur))
 
     def arrow_renumbers(self, v, ins, typed, before=()):
         """A name typed for a source arrow on a numbered wire (its attributes window, or Tag in
@@ -4632,9 +4690,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         the same number": only a locked number stays beside another wire's); "done" when it is
         done here (with before, apply_wire_number's, in its step), False when cancelled.
         arrow: the source arrow whose name typed this is; when it can't take num once the
-        wires are joined (connectors of that name on a third wire: wirenums._follow_numbers
-        leaves it alone), the step is undone and NameRefused raised (the long battery, 0.31,
-        seed 5482: the wire renumbered, its arrows left with their old name)."""
+        wires are joined (connectors of that name on a third wire: numbering leaves its name
+        alone), the step is undone and NameRefused raised, as the message advises (0.31.1:
+        the wire was renumbered, its arrows left with their old name)."""
         from . import wirenums
         project, sheet = v.project, v.sheet()
         others = wirenums.others_numbered(project, sheet, cur, num)

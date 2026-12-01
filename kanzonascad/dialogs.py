@@ -112,6 +112,12 @@ class _LayoutBoxes:
                 lab.setEnabled(on)
 
 
+def _order_name(key):
+    """A numbering order's name inside "As the project (...)": across, then down..."""
+    from .tags import ORDERS
+    return "along the wires" if key == "wires" else ORDERS[key][0].lower() + ORDERS[key][1:]
+
+
 def _gray(text):
     lab = QLabel(text)
     lab.setWordWrap(True)
@@ -143,11 +149,14 @@ def sheet_properties(parent, project, sheet):
                    "locations are listed in Cables between locations (Sheets menu). A device "
                    "elsewhere gets its own (double-click it: Location).")
     order = QComboBox()
+    order.setObjectName("number_order")
     from .tags import ORDERS
+    order.addItem("As the project (%s)" % _order_name(project.number_order(None)), None)
     for key, label in ORDERS.items():
         order.addItem(label, key)
-    order.setCurrentIndex(order.findData(sheet.number_order))
-    order.setToolTip("The order Renumber sheet numbers devices in (and, later, wires)")
+    order.setCurrentIndex(max(order.findData(sheet.number_order), 0))
+    order.setToolTip("The order Renumber sheet and Update numbers number this sheet's devices "
+                     "and wires in: as Project properties says, or this sheet's own")
     scale = _scale_box(sheet.scale, sheet.scale_name)
     scale.setObjectName("scale")
 
@@ -603,6 +612,17 @@ def project_properties(parent, project, tab=0):
                     "one number per wire, on its longest run")
     ends.setObjectName("wire_label_ends")
     form.addRow("Number near both ends of wires longer than", ends)
+    porder = QComboBox()
+    porder.setObjectName("number_order")
+    for key, label in _tags.ORDERS.items():
+        porder.addItem(label, key)
+    porder.setCurrentIndex(max(porder.findData(project.number_order(None)), 0))
+    porder.setToolTip("The order Renumber sheet and Update numbers number devices and wires in, "
+                      "on every sheet that doesn't choose its own (Sheet properties). Along the "
+                      "wires: each sheet from its Numbering source (Schematic tab); a sheet with "
+                      "none is numbered across, then down. Changing it renumbers nothing by "
+                      "itself.")
+    form.addRow("Numbering order", porder)
     worder = QCheckBox("Wire numbers follow the tags' numbering order (along the wires too)")
     worder.setObjectName("wire_order_tags")
     worder.setChecked(bool(st.get("wire_order_tags", True)))
@@ -801,6 +821,16 @@ def project_properties(parent, project, tab=0):
     fp_h.setToolTip("How tall what footprints show on them is, on paper (every footprint in "
                     "the project)")
     form.addRow("Footprint label height (on paper)", fp_h)
+    # (the owner, 0.31.1: "I'd like the group of four to only be labeled once", "Tag once,
+    # numbers each")
+    from . import stripgroups
+    strip_once = QCheckBox("Terminal strips: tag once over each group, numbers on each")
+    strip_once.setObjectName("fp_strip_tag_once")
+    strip_once.setChecked(stripgroups.on(project))
+    strip_once.setToolTip("Terminals of one strip side by side in a row show their numbers "
+                          "(1, 2, 3...) and the strip's tag once over the group, like a "
+                          "marker strip; unticked, each shows TB101-4")
+    form.addRow("", strip_once)
     # (0.28: Terminal wire labels, a panel sheet's footprint terminals with their wires)
     from . import panelwiring
     fp_wh = QDoubleSpinBox()
@@ -960,6 +990,7 @@ def project_properties(parent, project, tab=0):
     settings["wire_numbers_io"] = wire_io.isChecked()
     settings["wire_number_height"] = num_h.value()
     settings["wire_label_ends"] = ends.value()
+    settings["number_order"] = porder.currentData()
     settings["wire_order_tags"] = worder.isChecked()
     settings["tap_numbers"] = taps.currentData()
     settings["tap_style"] = tstyle.currentData()
@@ -979,6 +1010,7 @@ def project_properties(parent, project, tab=0):
     settings["xref_height"] = xref_h.value()
     settings["xref_device"] = xdev.isChecked()
     settings["fp_label_height"] = fp_h.value()
+    settings[stripgroups.SETTING] = strip_once.isChecked()
     settings[panelwiring.HEIGHT] = fp_wh.value()
     settings["fp_label_color"] = fp_c.color if fp_c_on.isChecked() and fp_c.color not in (
         None, M.ADAPTIVE) else ""

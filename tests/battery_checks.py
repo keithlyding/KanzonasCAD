@@ -482,13 +482,19 @@ def same_place(a, b, what):
 
 # ---- Fit ---------------------------------------------------------------------------------------
 def fit_oracle(project, sheet):
-    """After Fit: the status bar says it fits, and the next bigger scale wouldn't (the drawing
-    measured as it would be there: text keeps its size on paper)."""
+    """After Fit: the status bar says it fits, and so does each object, worked out here
+    (fits_in_place: nothing past the border or on the title block, the drawing's whole box
+    may cover it); and the next bigger scale wouldn't fit (the drawing measured as it would
+    be there: text keeps its size on paper; the whole box anywhere in the room, as Fit picks
+    the scale)."""
     from kanzonascad import scalefit as F
     box = F.drawing_box(sheet)
     if box is None:
         return
     why = F.outside(project, sheet)
+    assert (why is None) == fits_in_place(project, sheet, sheet.scale), \
+        "the status bar says %s, each object %s" % (
+            why, "fits" if why is not None else "doesn't")
     if why is not None:
         # (only when it fits at no scale: text alone bigger than the room, which on paper never
         # shrinks; then Fit picks the scale the drawing itself fits at)
@@ -512,6 +518,77 @@ def fit_oracle(project, sheet):
     CHECKED["fit"] += 1
 
 
+def fits_in_place(project, sheet, scale):
+    """At `scale` (each object as it will be there: paper-sized ones grown as Edit.sheet_scale
+    grows them), where it is, is every object inside the zone frame and off the title block
+    (0.01" on paper allowed)? Worked out here from each object, not by scalefit."""
+    from kanzonascad.sheetframe import title_block_rect
+    k0 = sheet.k()
+    k = 1.0 / scale
+    f = k / k0
+    x0, y0, x1, y1 = (c / k0 for c in sheet.zone_frame())          # (paper inches)
+    t = None
+    if not sheet.reserve and sheet is not project.title_block:
+        r = title_block_rect(project, sheet)
+        t = None if r is None else tuple(c / k0 for c in r)
+    tol = 0.01
+    for e in sheet.entities.values():
+        c = M.paper_scaled(e, f) if abs(f - 1.0) > 1e-12 else None
+        b = tuple(v / k for v in (c or e).bbox())
+        if b[0] < x0 - tol or b[1] < y0 - tol or b[2] > x1 + tol or b[3] > y1 + tol:
+            return False
+        if t is not None and b[0] < t[2] - tol and b[2] > t[0] + tol and \
+                b[1] < t[3] - tol and b[3] > t[1] + tol:
+            return False
+    return True
+
+
+def box_beside_block(project, sheet, scale):
+    """Does the drawing's whole box at `scale` (box_scaled), where it is, lie beside, above
+    or below the title block (inside the zone frame, off the block)? Worked out here."""
+    tol = 1e-6
+    b = tuple(c * scale for c in box_scaled(sheet, scale))
+    return any(b[0] >= q[0] - tol and b[1] >= q[1] - tol and b[2] <= q[2] + tol and
+               b[3] <= q[3] + tol for q in free_regions(project, sheet))
+
+
+def fit_as_the_app(project, sheet, fit):
+    """Fit as MainWindow.fit_scale does it, at fit ((name, scale) scalefit.fit_for gave)."""
+    from kanzonascad import scalefit as F
+    F.apply(project, sheet, fit[0], fit[1],
+            center=F.misfit_at(project, sheet, fit[1]) is not None)
+
+
+def fit_checked(project, sheet, scale, do_fit):
+    """do_fit() (Fit, at `scale`), checked: a drawing that already fit where it was at that
+    scale (fits_in_place) isn't moved (fit_left_in_place), and after it fit_oracle. Returns
+    whether it fit where it was."""
+    here = fits_in_place(project, sheet, scale)
+    before, f = dict(sheet.entities), (1.0 / scale) / sheet.k()
+    do_fit()
+    if here:
+        fit_left_in_place(before, sheet, f)
+    fit_oracle(project, sheet)
+    return here
+
+
+def fit_left_in_place(before, sheet, f):
+    """After Fit on a drawing that already fit where it is at the scale Fit chose
+    (fits_in_place; before: its objects then; f: how many times the drawing units per paper
+    inch grew): nothing moved, paper-sized objects only grown (the owner, Dec 2026: "Don't
+    move if it fits"; up to 0.31 Fit moved a drawing at the left and top right, nothing on
+    the title block, beside the block)."""
+    def close(x, y):
+        return abs(x - y) <= 1e-9 * max(1.0, abs(x), abs(y))
+    for i, e in before.items():
+        want = (M.paper_scaled(e, f) if abs(f - 1.0) > 1e-12 else None) or e
+        got = sheet.entities[i].bbox()
+        assert all(close(x, y) for x, y in zip(want.bbox(), got)), \
+            "Fit moved a drawing that fit where it was (%s: %s -> %s)" % (
+                e.kind, [round(c, 6) for c in want.bbox()], [round(c, 6) for c in got])
+    CHECKED["Fit left a drawing that fit where it was"] += 1
+
+
 def box_scaled(sheet, scale):
     """The drawing's box at another scale, worked out here (paper-sized pieces as
     Edit.sheet_scale makes them), not by scalefit."""
@@ -523,23 +600,66 @@ def box_scaled(sheet, scale):
     return bb
 
 
+def misfit_agrees(project, sheet):
+    """The status bar's "doesn't fit" (scalefit.outside) says what the Print question's list
+    (scalefit.culprits) shows, and, worked out here from each object's box and the title
+    block, over the title block only when some object is on it: up to 0.31 the whole
+    drawing's box was asked, and a drawing at the left and top right was said to cover the
+    title block in the corner between (the owner, Nov 2026)."""
+    from kanzonascad import scalefit as F
+    from kanzonascad.sheetframe import title_block_rect
+    why = F.outside(project, sheet)
+    whys = {w for _e, w in F.culprits(project, sheet)}
+    if why == "past the border" or "past the border" in whys:
+        assert why == "past the border" and "past the border" in whys, \
+            "the status bar says %s, the Print question %s" % (why, sorted(whys))
+        return
+    assert (why == "over the title block") == ("over the title block" in whys), \
+        "the status bar says %s, the Print question %s" % (why, sorted(whys))
+    r = None
+    if not sheet.reserve and sheet is not project.title_block:
+        r = title_block_rect(project, sheet)
+    if r is None or not sheet.entities:
+        assert why is None, "nothing on a title block, and it runs %s" % why
+        return
+    k, tol = sheet.k(), 0.01
+    t = tuple(c / k for c in r)
+
+    def over(b):
+        b = tuple(c / k for c in b)
+        return b[0] < t[2] - tol and b[2] > t[0] + tol and b[1] < t[3] - tol and \
+            b[3] > t[1] + tol
+    on = any(over(e.bbox()) for e in sheet.entities.values())
+    assert (why == "over the title block") == on, \
+        "the status bar says %s, but %s on the title block" % (why, "something is" if on
+                                                              else "nothing is")
+    CHECKED["doesn't fit: agrees with what's on the title block"] += 1
+    if not on and over(F.drawing_box(sheet)):
+        CHECKED["doesn't fit: a drawing around the title block fits"] += 1
+
+
 def truly_fits(project, sheet, w, h, tol=1e-6):
     """Can a drawing w x h (paper inches) sit inside the zone frame and off the title block
     (what the status bar's "doesn't fit" asks), worked out here, not by scalefit: the frame,
     or the parts of it beside, above or below a title block in a corner."""
+    return any(w <= rx1 - rx0 + tol and h <= ry1 - ry0 + tol
+               for rx0, ry0, rx1, ry1 in free_regions(project, sheet))
+
+
+def free_regions(project, sheet):
+    """The zone frame (paper inches), or the parts of it beside, above or below a title
+    block in a corner: where a drawing's whole box may sit. Worked out here."""
     from kanzonascad.sheetframe import title_block_rect
     k = sheet.k()
     x0, y0, x1, y1 = (c / k for c in sheet.zone_frame())
-    regions = [(x0, y0, x1, y1)]
     if not sheet.reserve and sheet is not project.title_block:
         r = title_block_rect(project, sheet)
         if r is not None:
             t = tuple(c / k for c in r)
             if t[0] < x1 and t[2] > x0 and t[1] < y1 and t[3] > y0:
-                regions = [(x0, y0, min(x1, t[0]), y1), (max(x0, t[2]), y0, x1, y1),
-                           (x0, y0, x1, min(y1, t[1])), (x0, max(y0, t[3]), x1, y1)]
-    return any(w <= rx1 - rx0 + tol and h <= ry1 - ry0 + tol
-               for rx0, ry0, rx1, ry1 in regions)
+                return [(x0, y0, min(x1, t[0]), y1), (max(x0, t[2]), y0, x1, y1),
+                        (x0, y0, x1, min(y1, t[1])), (x0, max(y0, t[3]), x1, y1)]
+    return [(x0, y0, x1, y1)]
 
 
 def fit_cases(rnd, n=300):
@@ -571,13 +691,49 @@ def fit_cases(rnd, n=300):
         fit = F.fit_for(p, s)
         if fit is None:
             continue
-        name, val = fit
-        box = F.box_at(s, val) if hasattr(F, "box_at") else F.drawing_box(s)
-        area, tb = F.room(p, s)
-        F.apply(p, s, name, val, center=not F.placed_inside(box, val, area, tb))
-        fit_oracle(p, s)
+        fit_checked(p, s, fit[1], lambda: fit_as_the_app(p, s, fit))
+        misfit_agrees(p, s)
+        around_title_block(p, s, rnd)
         done += 1
     return done
+
+
+def around_title_block(project, sheet, rnd):
+    """Small pieces put anywhere in the frame but on the title block (their whole box most
+    often covers it), sometimes one on it too: the status bar says it doesn't fit only then
+    (misfit_agrees); Fit then leaves it where it is when it fits there at the scale it picks,
+    and after it each object fits (fit_oracle). Undone after."""
+    from kanzonascad import scalefit as F
+    from kanzonascad.sheetframe import title_block_rect
+    if sheet.reserve or sheet is project.title_block:
+        return
+    r = title_block_rect(project, sheet)
+    if r is None:
+        return
+    k = sheet.k()
+    x0, y0, x1, y1 = sheet.zone_frame()
+    with project.edit("around the title block") as ed:
+        for _i in range(rnd.randint(2, 6)):
+            d = rnd.uniform(0.05, 1.0) * k
+            cx, cy = rnd.uniform(x0 + d, x1 - d), rnd.uniform(y0 + d, y1 - d)
+            if cx + d > r[0] and cx - d < r[2] and cy + d > r[1] and cy - d < r[3]:
+                continue                            # (on the title block)
+            ed.add(sheet, M.Circle((cx, cy), d))
+        if rnd.random() < 0.3:
+            ed.add(sheet, M.Line((r[0], r[1]), (r[0] + (r[2] - r[0]) * rnd.uniform(0.2, 1),
+                                                r[1] + (r[3] - r[1]) * rnd.uniform(0.2, 1))))
+    misfit_agrees(project, sheet)
+    fit = F.fit_for(project, sheet)
+    if fit is not None:
+        steps = len(project.undo_stack)
+        whole = box_beside_block(project, sheet, fit[1])
+        if fit_checked(project, sheet, fit[1], lambda: fit_as_the_app(project, sheet, fit)) \
+                and not whole:
+            # (up to 0.31 Fit moved these: their whole box covers the title block)
+            CHECKED["Fit left a drawing around the title block where it was"] += 1
+        while len(project.undo_stack) > steps:
+            project.undo()
+    project.undo()
 
 
 # ---- the view ----------------------------------------------------------------------------------
@@ -1220,7 +1376,8 @@ def missing_footprints(project):
                 continue
             if d.role not in ("device", "parent") or not d.prefix or d.wiring == "link":
                 continue
-            if e.attrs.get("NO_FP") == "1":
+            # (ticked on it, else as its symbol says unless unticked on it: 0.31.1)
+            if e.attrs.get("NO_FP", "1" if d.no_fp else "") == "1":
                 continue
             loc = ((e.attrs.get("LOC") or "").strip() or s.location or "").strip().upper()
             if loc.startswith("FIELD") or (loc and named and loc not in named):
@@ -1303,14 +1460,16 @@ def _key(name, q):
 def circuit_placed(project, sheet, circuit, at, angle, scale, before):
     """What placing a saved circuit must have done, from the circuit's own data and the
     project before (before: {"ids": entity ids on the sheet, "devs": every device's hidden
-    id, "links": connector names, "undo": the undo stack's length}):
+    id, "links": connector names, "undo": the undo stack's length, "yes": how many Yes to
+    more digits it asked}):
     - each of its symbols is on the sheet, new, where its base point says (turned, scaled);
     - every new device has a tag of this page no other device has, and a new hidden id;
     - a contact (footprint, dashed box) whose device came with it belongs to that device's
       new copy and shows its tag; one whose device stayed behind belongs to none;
     - its connectors' names are new ones, two of one name in it one name still;
     - its locked wire numbers are on the sheet, locked;
-    - all of it is one step of the undo stack."""
+    - all of it is one step of the undo stack (each Yes to more digits it asked a step of
+      its own after it: Main window's tags_full and wires_full)."""
     from kanzonascad import tags
     new = [e for e in sheet.inserts() if e.id not in before["ids"]]
     found = {}
@@ -1403,8 +1562,11 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
         have = {w.num for w in sheet.wires() if w.num_lock}
         assert locked <= have, "locked wire numbers %s not kept (%s)" % (locked, have)
         CHECKED["circuit: locked wire numbers kept"] += 1
-    assert len(project.undo_stack) == before["undo"] + 1, "a circuit placed in %d steps" % (
-        len(project.undo_stack) - before["undo"])
+    yes = before.get("yes", 0)
+    steps = [ed.name for ed in project.undo_stack[before["undo"]:]]
+    assert len(steps) == 1 + yes and steps[0] == "Insert circuit %s" % circuit.name and \
+        all(n.endswith((" tag counts", " wire numbers")) for n in steps[1:]), \
+        "a circuit placed in %d steps (%d Yes to more digits): %s" % (len(steps), yes, steps)
     CHECKED["circuit placed"] += 1
 
 
@@ -1864,7 +2026,8 @@ def udt_others_alone(sheet, ed, was, now):
     two or more of the symbol's pins on it, is cut between them as any symbol placed on a
     wire cuts it (wires.break_under), its pieces beyond the pins left (the long battery, 0.30,
     seed 5222: one of its wires stretched by hand across the other's place, a fuse put on
-    it). A contact of it whose device had been erased, kept with its tag, is left alone too:
+    it), and a wire of it left without a number (its page's counts all taken) given one the
+    rebuild freed, as numbering numbers any group with none. A contact of it whose device had been erased, kept with its tag, is left alone too:
     the devices the rebuild puts down never take its tag (the long battery, 0.30, seed 5252: an
     overload contact F2502 left without its overload relay; the rebuild of another put down
     fuses, given F2502, and the contact linked itself to them). Returns how many were cut."""
@@ -1886,8 +2049,21 @@ def udt_others_alone(sheet, ed, was, now):
                         tap_end.search(x["num"]) and (op[3] is None or op[4] is None or
                                                       op[3].get("num") != op[4].get("num")):
                     roots.add(tap_end.sub("", x["num"]))
+    # (the wire numbers this edit freed: held before it only by wires it took away or
+    # renumbered; another UDT's wire left without one, its page's counts all taken and more
+    # digits answered No, is numbered with one of them as numbering numbers any group with
+    # none; the battery, 0.31.1, seed 609, step 161: 180-182 freed by the rebuild)
+    touched = {op[2] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id}
+    freed = {op[3]["num"] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and
+             op[3] and op[3].get("kind") == "wire" and op[3].get("num")} - \
+        {w.num for w in sheet.wires() if w.id not in touched and w.num}
     for i, d in was.items():
         if now.get(i) == d:
+            continue
+        if d.get("kind") == "wire" and now.get(i) is not None and not d.get("num") and \
+                {k: x for k, x in now[i].items() if k != "num"} == d and \
+                now[i].get("num") in freed:
+            CHECKED["UDT: another's unnumbered wire given a number the rebuild freed"] += 1
             continue
         if d.get("kind") == "wire" and now.get(i) is not None and \
                 {k: x for k, x in d.items() if k != "num"} == \
@@ -2588,7 +2764,172 @@ def panel_wiring_right(project):
             CHECKED["terminal wire labels as the wires and pins say"] += 1
 
 
+def strip_groups_right(project):
+    """(0.31.1) A strip's tag once over a group of its terminals side by side, worked out here
+    from each terminal footprint's own drawing (not stripgroups.py's rows): with Panel settings'
+    "tag once" on, a terminal showing its tag line beside another of its strip that shows it
+    too (turned, flipped and scaled alike, their bodies' middles on one line, butted: well
+    inside the tolerances) shows its number alone, one in no group TB1-4, a terminal marked
+    has a neighbor of its strip at all (any terminal of it, within the tolerances), each group
+    mark's first terminal shows the strip's tag once; with it off, no mark anywhere."""
+    from kanzonascad.stripgroups import ALIGN, GAP, GROUP, SETTING
+    on = bool(project.settings.get(SETTING, True))
+    for s in project.sheets:
+        terms = []
+        for e in s.inserts():
+            d = e.defn
+            if d is None or d.kind != "footprint" or not (
+                    "terminal" in d.name.lower() or "terminal" in (d.category or "").lower()):
+                continue
+            if not (e.attrs.get("TAG") or "").strip() or not (e.attrs.get("TERM") or "").strip():
+                assert not e.attrs.get(GROUP), "a footprint with no strip or number in a group"
+                continue
+            xs, ys = [], []
+            for p in d.entities:
+                b = p.bbox()
+                xs += [b[0], b[2]]
+                ys += [b[1], b[3]]
+            mid = e.to_world(((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0))
+            a = math.radians(e.angle)
+            terms.append((e, (e.attrs["TAG"].strip().upper(), round(e.angle % 360.0, 6),
+                              e.mirror, round(e.scale, 9)),
+                          mid[0] * math.cos(a) + mid[1] * math.sin(a),
+                          -mid[0] * math.sin(a) + mid[1] * math.cos(a),
+                          (max(xs) - min(xs)) / 2.0 * e.scale))
+        if not on:
+            assert not any(t[0].attrs.get(GROUP) for t in terms), \
+                "a terminal in a group with Panel settings' tag once off"
+            continue
+
+        def near(t, u, align, gap):
+            return t[1] == u[1] and abs(t[3] - u[3]) <= align and \
+                -min(t[4], u[4]) <= abs(t[2] - u[2]) - t[4] - u[4] <= gap
+        heads = collections.Counter()
+        marked = collections.Counter()
+        for t in terms:
+            e = t[0]
+            shows = "tag" in M.label_keys(e.label)
+            g = e.attrs.get(GROUP)
+            if g:
+                assert shows, "a terminal with its tag line off in a group"
+                assert any(t[1] == u[1] and abs(t[3] - u[3]) <= ALIGN + 1e-6 and
+                           abs(t[2] - u[2]) <= t[4] + u[4] + GAP + 1e-6
+                           for u in terms if u[0] is not e), \
+                    "terminal %s-%s in a group with no terminal of its strip beside it" % (
+                        e.attrs["TAG"], e.attrs["TERM"])
+                marked[t[1]] += 1
+                if "," in g:
+                    heads[t[1]] += 1
+                    st = e.strip_text()
+                    assert st is not None and st.text == e.attrs["TAG"].strip(), \
+                        "a group's first terminal shows %r over it" % (st and st.text)
+                    CHECKED["a strip's tag once over its group"] += 1
+            if shows:
+                want = e.attrs["TERM"].strip() if g else "%s-%s" % (
+                    e.attrs["TAG"].strip(), e.attrs["TERM"].strip())
+                got = dict(e.label_texts()).get("tag")
+                assert got is not None and got.text == want, \
+                    "terminal %s-%s shows %r, not %r" % (e.attrs["TAG"], e.attrs["TERM"],
+                                                         got and got.text, want)
+                if not g:
+                    for u in terms:
+                        if u[0] is not e and "tag" in M.label_keys(u[0].label) and \
+                                near(t, u, ALIGN / 2.0, GAP / 2.0):
+                            raise AssertionError(
+                                "terminals %s-%s and %s beside each other, not grouped" % (
+                                    e.attrs["TAG"], e.attrs["TERM"], u[0].attrs["TERM"]))
+                CHECKED["a terminal's tag line as its group says"] += 1
+        for k, n in marked.items():
+            assert 1 <= heads[k] <= n // 2, "%d group(s) shown for %d terminals of %s" % (
+                heads[k], n, k[0])
+
+
+def terminal_on_junction(sheet, t, at):
+    """Whether a strip's terminal placed for the point at sits with a pin on a run (two or
+    more wire ways through it) no farther from at than the terminal is long, its other pin
+    where a wire ends (the branch): where Insert puts one picked near a tee (0.31.1). Worked
+    out from the wires, not InsertCmd's code."""
+    from kanzonascad import geometry as G
+    from kanzonascad import wires
+    pins = [q for _n, q in t.pin_points()]
+    reach = G.dist(pins[0], pins[1])
+    for i, q in enumerate(pins):
+        if G.dist(q, at) > reach + 1e-9:
+            continue
+        ways = set()
+        for w in sheet.wires():
+            if w.touches(q, wires.TOL):
+                ways |= wires._ways_out(w, q)
+        o = pins[1 - i]
+        # (the run goes on through this pin, two ways or more; the branch, cut, ends at the
+        # other pin)
+        if len(ways) >= 2 and any(G.dist(w.points[0], o) <= wires.TOL or
+                                  G.dist(w.points[-1], o) <= wires.TOL for w in sheet.wires()):
+            return True
+    return False
+
+
 COPY_STEPS = ("Copy", "Paste", "Array", "Mirror", "Edit array", "Duplicate sheet")
+
+
+def stretched_clear_of_pins(project, ed):
+    """After edit ed (the newest), when it moved a symbol (Move, a drag, Rotate, Distribute,
+    Stretch...): no wire it stretched (its points changed other than all moved alike) runs
+    through the pin of a symbol the edit left where it was (on it anywhere but its two
+    ends: wired to that pin on the way) unless it already met that pin before (the long
+    battery, 0.30.8, seed 202611303, step 1097: a disconnect moved down and across, its three
+    wires jogged through the pins of the fuses and contactor below it, three circuits made
+    one, and no check saw it until a later bus landing lost its wire). Worked out from every
+    symbol on the sheet, not through its index. Returns how many stretched wires were looked
+    at. A symbol the edit changed without moving its pins (a source arrow renamed by
+    numbering when a wire run dragged sideways joined two circuits: Edit.pin_moves has it all
+    the same) drags no wire, so such an edit moved no symbol (the battery, 0.31.1, seed 603,
+    steps 599 and 620: a run dragged and an end grip dragged, their own wires taken for wires
+    a symbol dragged)."""
+    if not any(old != new for _s, old, new in getattr(ed, "pin_moves", ())):
+        return 0
+    changed, wires_ = {}, []
+    for op in ed.ops:
+        if op[0] != "ent":
+            continue
+        changed.setdefault(op[1], set()).add(op[2])
+        a, b = op[3], op[4]
+        if not a or not b or a.get("kind") != "wire" or b.get("kind") != "wire":
+            continue
+        p0, p1 = [tuple(q) for q in a["points"]], [tuple(q) for q in b["points"]]
+        if len(p0) == len(p1):
+            d = (p1[0][0] - p0[0][0], p1[0][1] - p0[0][1])
+            if all(abs(v[0] - u[0] - d[0]) <= 1e-9 and abs(v[1] - u[1] - d[1]) <= 1e-9
+                   for u, v in zip(p0, p1)):
+                continue                # (moved whole, or not at all: not stretched)
+        wires_.append((op[1], op[2], p0, p1))
+    n = 0
+    for sid, eid, p0, p1 in wires_:
+        s = project.sheet_by_id(sid)
+        if s is None or eid not in s.entities:
+            continue
+        if [tuple(q) for q in s.entities[eid].points] != p1:
+            continue                    # (changed again by a later step: not this edit's)
+
+        def on(q, pts, inner):
+            if inner and any(G.dist(q, x) <= 1e-6 for x in (pts[0], pts[-1])):
+                return False
+            return any(G.dist_to_segment(q, a, b) <= 1e-6 for a, b in zip(pts, pts[1:]))
+        hit = []
+        for e in s.entities.values():
+            if not isinstance(e, M.Insert) or e.id in changed.get(sid, ()):
+                continue
+            for name, q in e.pin_points():
+                if on(q, p1, True) and not on(q, p0, False):
+                    hit.append("%s pin %s at %s" % (e.attrs.get("TAG") or e.block, name,
+                                                    tuple(round(c, 4) for c in q)))
+        assert not hit, "%s stretched wire %d through %s (wired to it on the way): %s -> %s" % (
+            ed.name, eid, ", ".join(hit[:3]), [tuple(round(c, 4) for c in q) for q in p0],
+            [tuple(round(c, 4) for c in q) for q in p1])
+        n += 1
+    if n:
+        CHECKED["a stretched wire runs through no pin"] += 1
+    return n
 
 
 def copies_blank(project, ed):

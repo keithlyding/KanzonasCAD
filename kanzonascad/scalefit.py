@@ -136,6 +136,15 @@ def box_at(sheet, scale, paper_text=True):
     f = (1.0 / scale) / sheet.k() if scale > 0 else 1.0
     if abs(f - 1.0) < 1e-12:
         return box
+    bb = _fit_parts(sheet)[0]
+    for pb in _paper_boxes(sheet, f):
+        bb = G.bbox_union(bb, pb)
+    return bb
+
+
+def _fit_parts(sheet):
+    """(the box of what keeps its size in real inches, [what keeps its size on paper]), kept
+    per sheet version."""
     got = getattr(sheet, "_fit_parts", None)
     if got is None or got[0] != sheet.version:
         rigid, paper = None, []
@@ -145,10 +154,19 @@ def box_at(sheet, scale, paper_text=True):
             else:
                 rigid = G.bbox_union(rigid, e.bbox())
         got = sheet._fit_parts = (sheet.version, rigid, paper)
-    bb = got[1]
-    for e in got[2]:
-        bb = G.bbox_union(bb, M.paper_scaled(e, f).bbox())
-    return bb
+    return got[1], got[2]
+
+
+def _paper_boxes(sheet, f):
+    """The boxes (real inches) of what keeps its size on paper, as each will be when the
+    drawing units per paper inch grow f times (box_at), kept per sheet version and f: the
+    Sheet scale window asks on every change."""
+    key = (sheet.version, f)
+    got = getattr(sheet, "_paper_boxes", None)
+    if got is None or got[0] != key:
+        got = sheet._paper_boxes = (key, [M.paper_scaled(e, f).bbox()
+                                          for e in _fit_parts(sheet)[1]])
+    return got[1]
 
 
 def presets_like(sheet_name):
@@ -236,24 +254,81 @@ def _spoken(t):
 
 def outside(project, sheet):
     """Why what is drawn doesn't fit the sheet as it is placed now: 'past the border' or
-    'over the title block', or None when it fits (or nothing is drawn)."""
-    box = drawing_box(sheet)
+    'over the title block', or None when it fits (or nothing is drawn). The same measure as
+    culprits(): past the border when the drawing's box is (the same as when some object's
+    is), over the title block only when some object's own box is. Up to 0.31 the whole
+    drawing's box was asked: a drawing at the left and top right, nothing on the title block
+    in the corner between, was said not to fit (the owner, Nov 2026)."""
+    return misfit_at(project, sheet, sheet.scale)
+
+
+def misfit_at(project, sheet, scale, room_=None, shift=None, paper_text=True):
+    """outside() as it would be at `scale` (what is drawn as it will be there: box_at), in
+    room_ ((area, tb): the sheet turned; room() when None), with the whole drawing moved by
+    shift ((dx, dy) real inches; None: where it is), worked out without changing the sheet.
+    Fit, the Sheet scale window and turning a sheet move the drawing only when this isn't
+    None: up to 0.31 they asked whether the whole drawing's box lay beside the title block,
+    and moved a drawing at the left and top right, nothing on the title block, that fit
+    where it was (the owner, Dec 2026: "Don't move if it fits")."""
+    box = box_at(sheet, scale, paper_text)
     if box is None:
         return None
-    k = sheet.k()
-    area, tb = room(project, sheet)
-    b = tuple(c / k for c in box)                       # paper inches
-    tol = 0.01
+    k = 1.0 / scale if scale > 0 else 1.0
+    area, tb = room(project, sheet) if room_ is None else room_
+    dx, dy = (0.0, 0.0) if shift is None else (float(shift[0]), float(shift[1]))
+    b = ((box[0] + dx) / k, (box[1] + dy) / k, (box[2] + dx) / k, (box[3] + dy) / k)
     # (the margins are what Fit keeps clear, not the limit: the limit is the frame itself)
-    if b[0] < area[0] - MARGIN - tol or b[1] < area[1] - MARGIN - tol or \
-            b[2] > area[2] + MARGIN + tol or b[3] > area[3] + MARGIN + tol:
+    if _past(b, area):
         return "past the border"
-    if tb is not None:
-        t = (tb[0] + MARGIN, tb[1] + MARGIN, tb[2] - MARGIN, tb[3] - MARGIN)  # (the block)
-        if b[0] < t[2] - tol and b[2] > t[0] + tol and b[1] < t[3] - tol and \
-                b[3] > t[1] + tol:
-            return "over the title block"
+    f = k / sheet.k() if paper_text else 1.0
+    if tb is not None and _on_title_block(sheet, _block(tb), k, (dx, dy), f):
+        return "over the title block"
     return None
+
+
+_TOL = 0.01         # paper inches an object may touch the frame or the title block by
+
+
+def _block(tb):
+    """The title block itself (paper inches) from room()'s box of it (which has the margin)."""
+    return (tb[0] + MARGIN, tb[1] + MARGIN, tb[2] - MARGIN, tb[3] - MARGIN)
+
+
+def _past(b, area):
+    """True when a box (paper inches) runs past the zone frame (room()'s area less MARGIN)."""
+    return b[0] < area[0] - MARGIN - _TOL or b[1] < area[1] - MARGIN - _TOL or \
+        b[2] > area[2] + MARGIN + _TOL or b[3] > area[3] + MARGIN + _TOL
+
+
+def _over(b, t):
+    """True when a box (paper inches) overlaps the title block t (paper inches)."""
+    return b[0] < t[2] - _TOL and b[2] > t[0] + _TOL and b[1] < t[3] - _TOL and \
+        b[3] > t[1] + _TOL
+
+
+def _on_title_block(sheet, t, k, shift=(0.0, 0.0), f=1.0):
+    """True when some object's own box overlaps the title block t (paper inches), at k
+    drawing units per paper inch, the drawing moved by shift (real inches), what keeps its
+    size on paper grown f times (misfit_at): only those the sheet's spatial index finds
+    there are measured (the status bar asks on every change, on sheets of 60,000 objects),
+    kept per sheet version."""
+    key = (sheet.version, k, t, shift, f)
+    got = getattr(sheet, "_tb_hit", None)
+    if got is not None and got[0] == key:
+        return got[1]
+    dx, dy = shift
+    rect = (t[0] * k - dx, t[1] * k - dy, t[2] * k - dx, t[3] * k - dy)   # (drawing units)
+    grown = abs(f - 1.0) > 1e-12
+
+    def over(bb):
+        return _over(((bb[0] + dx) / k, (bb[1] + dy) / k, (bb[2] + dx) / k,
+                      (bb[3] + dy) / k), t)
+    hit = any(over(e.bbox()) for e in sheet.query(rect)
+              if not (grown and M.paper_sized(e)))
+    if not hit and grown:
+        hit = any(over(bb) for bb in _paper_boxes(sheet, f))
+    sheet._tb_hit = (key, hit)
+    return hit
 
 
 def culprits(project, sheet):
@@ -262,16 +337,13 @@ def culprits(project, sheet):
     "the drawing(s) that cause this notification need to be identified"."""
     k = sheet.k()
     area, tb = room(project, sheet)
-    tol = 0.01
     out = []
-    t = (tb[0] + MARGIN, tb[1] + MARGIN, tb[2] - MARGIN, tb[3] - MARGIN) if tb else None
+    t = _block(tb) if tb else None
     for e in sheet.entities.values():
         b = tuple(c / k for c in e.bbox())
-        if b[0] < area[0] - MARGIN - tol or b[1] < area[1] - MARGIN - tol or \
-                b[2] > area[2] + MARGIN + tol or b[3] > area[3] + MARGIN + tol:
+        if _past(b, area):
             out.append((e, "past the border"))
-        elif t is not None and b[0] < t[2] - tol and b[2] > t[0] + tol and \
-                b[1] < t[3] - tol and b[3] > t[1] + tol:
+        elif t is not None and _over(b, t):
             out.append((e, "over the title block"))
     return out
 
@@ -330,14 +402,6 @@ def centering(box, scale, area, tb):
     return None
 
 
-def placed_inside(box, scale, area, tb):
-    """True when a drawing box (real inches) at `scale`, where it is, lies inside one of the
-    free boxes (up to the frame and the title block: where the status bar says it fits)."""
-    b = tuple(c * scale for c in box)
-    return any(b[0] >= f[0] - 1e-6 and b[1] >= f[1] - 1e-6 and b[2] <= f[2] + 1e-6 and
-               b[3] <= f[3] + 1e-6 for f in free_boxes(*limits(area, tb)))
-
-
 def fit_for(project, sheet, room_=None, named=None, paper_text=True):
     """(name, scale) Fit picks for a sheet: from what is drawn (as it will be at each scale
     tried: box_at), or, with nothing drawn, from its cabinet size (front and side). None when
@@ -361,8 +425,9 @@ def fit_for(project, sheet, room_=None, named=None, paper_text=True):
 def turned_offset(project, sheet, rotation, scale=None):
     """(dx, dy) real inches that keeps what is drawn on the page when the sheet is turned to
     `rotation` (at `scale`, the sheet's own when None): the same distance from the paper's
-    middle, or, when that leaves it outside, the middle of the room it fits best. None when
-    nothing is drawn or nothing need move."""
+    middle, or, when that leaves something past the border or over the title block (judged
+    object by object: misfit_at), the middle of the room it fits best. None when nothing is
+    drawn or nothing need move."""
     scale = sheet.scale if scale is None else scale
     box = box_at(sheet, scale)
     if box is None:
@@ -375,8 +440,7 @@ def turned_offset(project, sheet, rotation, scale=None):
     area, tb = room(project, tmp_scaled)
 
     def kept(dx, dy):
-        return placed_inside((box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy), scale,
-                             area, tb)
+        return misfit_at(project, sheet, scale, (area, tb), (dx, dy)) is None
     dx, dy = on_grid(((w1 - w0) / 2, (h1 - h0) / 2), kept)
     if not kept(dx, dy):
         c = centering(box, scale, area, tb)

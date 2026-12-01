@@ -510,16 +510,33 @@ def copies(project, name):
     return out
 
 
-def update_copies(ed, project, defn, old_name=None, pin_map=None):
+def rail_copies(project, name, defn):
+    """The copies of a footprint (named name in the project) whose rail point sits on a DIN
+    rail, when its new block defn puts the rail point elsewhere (Edit block moved the DIN RAIL
+    text, erased it, or changed the drawing whose middle it was): [(sheet, copy)]. [] when the
+    rail point stays, or the block isn't a footprint. Copies off any rail aren't counted."""
+    from .railsnap import on_rail
+    old = project.blocks.get(name)
+    if old is None or old.kind != "footprint" or defn.kind != "footprint" or \
+            G.dist(old.rail_point(), defn.rail_point()) <= 1e-9:
+        return []
+    return [(s, e) for s, e in copies(project, name) if on_rail(s, e)]
+
+
+def update_copies(ed, project, defn, old_name=None, pin_map=None, keep_on_rail=()):
     """Give a project's copies of a block (named old_name, else defn.name) the new block, in
     the edit ed: the definition replaced, renamed copies renamed, and the wires on their pins
     taken along (pins matched by name, through pin_map {old name: new name or None}).
-    Their tags, descriptions and other attributes stay. Returns (copies updated, wires left
-    where they were because their pin is gone)."""
+    Their tags, descriptions and other attributes stay. keep_on_rail: copies (rail_copies)
+    moved so their new rail point lands where their old one was, on the rail (the owner,
+    0.31.1), their wires following as on a Move. Returns (copies updated, wires left where
+    they were because their pin is gone)."""
+    from .railsnap import rail_point
     from .wires import TOL
     old_name = old_name or defn.name
     found = copies(project, old_name)
     before = [(s, e.id, e.pin_points()) for s, e in found]
+    rail_at = {(s.id, e.id): rail_point(e) for s, e in keep_on_rail}
     ed.block(defn)
     if old_name != defn.name:
         n = len(ed.pin_moves)
@@ -530,6 +547,17 @@ def update_copies(ed, project, defn, old_name=None, pin_map=None):
             ed.change(s, c)
         del ed.pin_moves[n:]                # (added below, with the pins' new names)
         ed.drop_block(old_name)
+    if rail_at:
+        n = len(ed.pin_moves)
+        for s, eid, _pts in before:
+            cur = s.entities.get(eid)
+            was = rail_at.get((s.id, eid))
+            if cur is None or was is None:
+                continue
+            now = rail_point(cur)
+            if now != was:
+                ed.change(s, cur.moved(was[0] - now[0], was[1] - now[1]))
+        del ed.pin_moves[n:]                # (their wires follow from where they were: below)
     stranded = 0
     for s, eid, old_pts in before:
         cur = s.entities.get(eid)

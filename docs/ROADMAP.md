@@ -394,6 +394,117 @@ nobody understands).
     Saved circuits keep what was typed in them (keep_typed). Edit array keeps each copy's own
     wire number when it moves it, and array membership ignores wire numbers. Supersedes 0.25's
     "a lock on no tag gets one" (seed 4913): Make block tags what it places since then.
+- 0.31.1 (owner, Nov 30 2026):
+  - **Footprint label angles in the block** ("like a breaker. Breakers are mounted close to
+    each other, so I want all of them to be vertical"): Block properties, Label lines, an
+    Angle and Keep readable per line beside its size, kept with the block (BlockDef.label_rot,
+    label_as_set). Decided here: the angle is turned from the footprint's own direction, as a
+    copy's own Angle is (attr_rot "@KEY"), so a breaker placed at 90 keeps its tag along the
+    part; 0 is "automatic" (read across, or upward on a part turned sideways, as before). A
+    copy with a line turned on its own keeps it; typing the block's angle there follows the
+    block again. Keep readable goes with the angle used (the copy's for its own, the block's
+    for the block's); changing it on a copy that follows the block makes that line the copy's
+    own at the block's angle. No speed line: one dict lookup per label line.
+  - **No footprint needed on a symbol** (the owner): Block properties' tick box, kept with the
+    block (BlockDef.no_fp). Decided here: a default the devices read, not a flag copied onto
+    each at placing (every way a device is placed, pasted or made by a UDT gets it, with
+    nothing written on them): a device without its own choice follows its symbol, ticked
+    "1" or unticked "0" on its own (NO_FP) it keeps that; ticked again as its symbol says,
+    its own is dropped. Devices placed before follow once the project's copy of the block
+    changes (Yes to Block properties' update, or Update blocks from library), as any other
+    change of a block. Shipped ticked: Motor, Motor 3-phase (JIC and IEC), and a new Local
+    disconnect 3-pole (JIC; Local disconnector 3-pole, IEC) for the disconnect at the motor;
+    the plain disconnects stay unticked (a main's or a UDT's disconnect is in the panel).
+  - **Arrow name clash message** says what works: Source or Destination only when the
+    connectors of that name are on the wire numbered so; with them on a third wire, or no
+    wire numbered so, another name or those connectors renamed first. Found while doing it
+    and fixed: answered Source or Destination with them on a third wire, the wire took the
+    number and its source arrow kept its old name (the cross-reference path didn't run
+    name_refused). Now refused with the message, nothing changed, as 0.31's long-battery
+    sweep (seed 5482) decided for the same case on its branch.
+  - **A strip's tag once over a group of its terminals** ("I'd like the group of four to only
+    be labeled once on the footprint"; asked, "Tag once, numbers each"): stripgroups.py.
+    Decided here: a group is two or more terminal footprints of one strip on one sheet,
+    turned, flipped and scaled alike, their bodies' middles on one line (0.05") and butted
+    (gap 0.1" at most: an end plate fits, an end stop ends it); only those showing the tag
+    line count, and one turned off by hand doesn't split the row. Each shows its number; the
+    first of the row also the strip's tag, centered over the row past the bodies' top edge, at
+    the tag line's size and angle (block-level angle included). Kept on the terminals as
+    attribute STRIPGRP ("1", the first "x,y" in its own coordinates), as xrefs' TAGLINK, worked
+    out in the edit that changes their sheet (only the sheets it touched), so drawing, hit
+    tests, print, PDF and DXF need nothing more. A project setting (Panel settings), on for new
+    projects, off for those of before (opened as drawn). Speed: "speed budget (terminal strip
+    groups)", 2,000 terminals placed, drawn, one moved out, all moved, undone.
+  - **M12 connectors, A-coded 5-pin and D-coded 4-pin** (the owner, Nov 30 2026: a schematic
+    symbol and face-view footprints, male and female, linked; first asked as an A-coded 4-pin,
+    then 5-pin, as the owner's own drawing; then a D-coded 4-pin for Ethernet): connectors.py.
+    Decided here: a symbol a coding (M12 connector 5-pin A-coded, M12 connector 4-pin D-coded;
+    JIC/Wiring, offered in both standards as the drive terminals are; contacts a column 1/4"
+    apart, wires on the left; the D-coded one shows each contact's signal), tag prefix X (the
+    owner tags them X01; IEC 81346-2's class too), a footprint a coding and gender (M12
+    A-coded 5-pin male / female, M12 D-coded 4-pin male / female; Generic/Connectors) and a
+    generic part each (no maker or catalog number) tying the symbol to it; the coding in every
+    name. Faces viewed from the mating side, key up, both codings: male 1 upper right, 2 upper
+    left, 3 lower left, 4 lower right (counterclockwise), female the mirror image (clockwise,
+    the owner's drawing); A-coded 5 in the middle, a round notch between 1 and 2; D-coded no
+    middle contact, a wide key between 1 and 2 and a small one 106.5 degrees round, between 2
+    and 3. Sources: Phoenix Contact 1422985, binder 763 and 876, Murrelektronik 7000-12041,
+    7000-44511 and 7000-44851, Conec 43-03920 data sheets (IEC 61076-2-101 itself not read).
+    Contacts on a 5 mm circle; nuts 14.8 mm (A) and 15.5 mm (D); the carrier (9 mm) and the
+    keys' sizes drawn by eye. In the descriptions: A 1 BN, 2 WH, 3 BU, 4 BK, 5 GY (IEC
+    60947-5-2; Amphenol LTW's cordsets), noting GN/YE on 5 on some (Phoenix, Murrelektronik);
+    D 1 TD+, 2 RD+, 3 TD-, 4 RD- (a device's port; Murrelektronik's M12-to-RJ45 cable takes
+    1, 2, 3, 4 to RJ45 1, 3, 2, 6) and PROFINET's 1 YE, 2 WH, 3 OG, 4 BU, other cordsets
+    possibly otherwise. Not done: an A-coded 4-pin, M8, other codings (B, X, power codings).
+  - **Terminals at a tee, footprints numbered along the rail** (the owner's 24 VDC
+    distribution, a rail with drops, TB901/TB902; his three choices, Nov 30 2026):
+    - *Auto-turn at a tee* (InsertCmd._tee_fit). Decided here: a strip's terminal is a
+      2-pin symbol with a TERM attribute (the JIC and IEC Terminal, or a block of your own so
+      made); picked on or within its own length (1/16") of a point where wires leave three
+      or more ways with at least one wire end there (a tee; a + of ends, as a dot marks it;
+      two wires only crossing are no junction), it goes with a pin exactly on that junction
+      (the pin it is held by; held by its middle, pin 1: the owner centered his on the tees
+      of page 9 and they cut nothing) and points along the branch: the way out with no way straight
+      across from it (the drop), or at a + the way nearest the cursor (a typed point: nearest
+      the way it points now). A branch shorter than the terminal is left alone. Typed R, F or
+      V before the click places it as turned (the override: in line in the rail at a tee).
+      Only Insert: Move, Copy and Paste keep a terminal's angle. The preview shows it; the
+      command line says it was turned.
+    - *Number terminal footprints* (TERMNUM, NTF; Panel tab, Terminals; Sheets menu;
+      fpnumber.py). Decided here: one strip per run (two tags selected: refused, said); its
+      tag asked when none has one; numbered already: Renumber or Skip asked, Enter Skip (no
+      work lost); the first number: Enter the lowest no other footprint of the strip has, or
+      typed; numbers another footprint of the strip has passed over (never two alike). Order:
+      along each rail by the rail point (rightward on a rail more across than up and down,
+      downward otherwise, whichever end it was drawn from); rails in reading order of their
+      first end (top to bottom, then left to right); footprints on no rail after, left to
+      right if they spread wider than tall, else top to bottom. Linking as typing TB1-4 at
+      Insert does (the strip symbol's id and tag when there is one, else the tag alone);
+      footprints on top of each other said (the owner's page 1 has two such pairs in TB901).
+      Speed: "speed budget (numbering terminal footprints)", 1,000 on 20 rails < 1 s.
+    - *A pinless terminal footprint said* (panelwiring.pinless_note): when one becomes a
+      strip's terminal (Terminal number typed in its attributes window or the Properties
+      panel, placed as TB1-4, or numbered), once per block per session (kept in memory, not
+      the project), naming the block and the fix (Edit block..., Add pin 1 and 2, Save block).
+    - *A strip's tag and number typed as a terminal's Tag* (D, the owner typed TB901-1 as
+      each terminal's tag on page 9 and TB901-24 as footprints' and got a strip per
+      terminal): in the attributes window, the Properties panel and Insert's "which strip /
+      which terminal" prompt, a Tag typed as TB901-1 on a terminal (a symbol with TERM) or a
+      terminal block footprint is strip TB901, terminal 1 (linked to the Terminal strip TB901
+      when there is one); only when the part after the last dash is digits and no device has
+      the whole tag; also one tagged so before, when its attributes are applied again
+      (OK in its window: decided here, so the owner's page 9 converts by double-click). A number already on the strip is
+      taken as the Terminal number field takes it (the same number drawn twice is one
+      terminal: strips.py; nothing refused).
+    - *Update numbers converts them* (the owner: "YES, Update numbers should offer to
+      convert"): with Device tags ticked, terminals and terminal block footprints tagged
+      TB901-1 with no TERM, in the whole project whatever sheets are picked (decided here:
+      they are mis-typed tags, not numbering), asked once (Yes to start); Yes converts them
+      in the update's own Undo step, a number already on its strip for another terminal of
+      the same kind (schematic, or footprint on a panel sheet; of two footprints tagged
+      alike, the second) left as it is and named on the command line; No leaves them.
+      Renumber sheet doesn't ask (decided here: one click, no window; it doesn't share Update
+      numbers' path). fpnumber.dashed / convert_dashed.
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).
@@ -656,7 +767,11 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
      - Footprints onto rail (owner, Nov 2026; 0.12.6): placed, moved, copied or dragged, a
        footprint locks onto a rail's centerline by its rail point and slides along; near a
        neighbor on the rail it butts against it. Each footprint block may set its rail point
-       (the middle of its clip) in Edit block; else the middle of its drawing.
+       (the middle of its clip) in Edit block; else the middle of its drawing. Saving a
+       changed rail point (owner's choice, 30 Nov 2026) asks "N copies of ... sit on a DIN
+       rail. Keep them on it?" after Yes to updating the copies: Yes moves each copy on a rail
+       (any sheet) so its new rail point lands where its old one was, in the same step; No
+       leaves them. Update blocks from library doesn't ask (it moves nothing).
 6. **Part assignment** (wanted: the owner, Nov 2026): projects keep their own copies of the parts they use (as they do of
    blocks), so a part leaving the library never breaks a drawing.
    - Symbol, footprint and part stay three separate things; the symbol never knows the brand.
@@ -893,6 +1008,20 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
   counts locked numbers hold there) than they count; the question is asked only when the
   change is news (a group drawn or changed in the edit, or one losing its number), not on
   every edit while a page stays full.
+- The numbering order (the owner, Nov 30 2026): a project setting (Project properties,
+  Schematic: Numbering order, Across, then down / Down, then across / Along the wires; across
+  for a new project) that a sheet can override (Sheet properties: Numbering order, As the
+  project for a new sheet), stored as "Wire numbers follow the tags' numbering order" is
+  (settings number_order; a sheet's number_order None for as the project). Everything that
+  numbers in order (tags, wires, taps, terminals, tag and wire digits) reads the one in effect,
+  Project.number_order. Changing it renumbers nothing; Renumber sheet and Update numbers use it.
+  Along the wires stays per sheet from its own Numbering source; a sheet with none is numbered
+  across, then down, as before (and Renumber sheet says so). Numbering source on a sheet of a
+  project numbered along the wires leaves it as the project. Decided here: a project saved
+  before the setting opens numbering exactly as it did: the project takes the order most of
+  its sheets had, across or down (across on a tie; never along the wires, which needs a
+  source on each sheet), those sheets become as the project and the others keep theirs as
+  their own, so changing the project's order later moves the sheets that were alike.
 - Leftover contacts (the owner, Nov 2026): a contact (or a panel footprint) whose device was
   erased by hand keeps its tag, and automatic numbering skips that tag (a new device, Renumber
   sheet, Update numbers, a page renumbered, copies, UDT parts: tags.used_counts), so a new

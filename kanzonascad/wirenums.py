@@ -14,8 +14,8 @@ ends (switch the project to the next digits?).
   (the first in the project's order).
 - Through a distribution block (wiring "distribution"), the wires on its other pins take the
   number of the wire on its first pin with A, B, C... added (6001A, 6001B... Z, AA, AB...).
-- Numbers are given in each sheet's numbering order (across then down, or down then across)
-  and kept: drawing more doesn't renumber what's there. A group without one takes the lowest
+- Numbers are given in each sheet's numbering order (wire_order: its own or the project's,
+  across then down, down then across or along the wires) and kept: drawing more doesn't renumber what's there. A group without one takes the lowest
   free number of its page (deleted numbers come back). When two groups join, the lower
   number stays; when a group splits, the part later in order takes a new one. A number whose
   page isn't its group's page any more (the sheet was renumbered) follows, like device tags.
@@ -533,13 +533,15 @@ def _pin_groups(sheet, ins, roots):
 
 
 def wire_order(project, sheet):
-    """The numbering order wire numbers take on a sheet: the tags' (Sheet.number_order), or
-    across and down when the sheet (or, as it says, the project) has them not follow it."""
+    """The numbering order wire numbers take on a sheet: the tags' (Project.number_order: the
+    sheet's own or the project's), or across and down when the sheet (or, as it says, the
+    project) has them not follow it."""
+    how = project.number_order(sheet)
     follow = sheet.wire_order_tags
     if follow is None:
         follow = bool(project.settings.get("wire_order_tags", True))
-    if follow or sheet.number_order != "wires":
-        return sheet.number_order
+    if follow or how != "wires":
+        return how
     return "across"
 
 
@@ -549,7 +551,6 @@ def _summary(sheet, how, taps_mode, width):
     connectors' groups [(name, root)], its distribution blocks [(input root, [output
     roots])] and its taps [(tapped root, tap root, sort key of where it taps)] (tap_numbers
     "suffix": numbered from the wire they tap)."""
-    how = how or sheet.number_order
     sig = (sheet.version, how, sheet.size, sheet.cols, sheet.rows,
            sheet.col_start, sheet.row_start, sheet.number_from, taps_mode, width)
     got = getattr(sheet, "_num_summary", None)
@@ -940,12 +941,17 @@ def name_refused(ed, project, sheet, iid, typed):
     return "numbering names it %s" % now
 
 
-def name_taken_text(project, sheet, arrow, num, crossref=False):
+def name_taken_text(project, sheet, arrow, num, wire=None, crossref=False):
     """Why the source arrow on sheet can't be named num with its wire numbered num: connectors
     of that name (in any case) on another wire, which the name would join to it (a wire number
-    6010a, its arrows named 6010A: the long battery, 0.30, seed 5243). crossref: it was asked
-    as a cross-reference, answered Source or Destination, and those connectors are on a third
-    wire, not the one numbered num (the long battery, 0.31, seed 5482)."""
+    6010a, its arrows named 6010A: the long battery, 0.30, seed 5243). What it advises is what
+    works (the owner, 0.31.1): with wire (the arrow's), when other wires are numbered num (the
+    cross-reference question was asked and answered "just the same number") and the
+    connectors are on them, Source or Destination joins the two; connectors on a wire of
+    another number (a third wire), or no wire numbered num (nothing was asked): another name,
+    or those connectors renamed first. crossref: asked as a cross-reference and answered Source
+    or Destination, with those connectors on a third wire (refused then too: taking the name
+    would join that wire as well)."""
     key = (num or "").strip().upper()
     mine = linked_pair(project, sheet, arrow)
     there = [(s, c) for s, c in connectors(project).get(key, ())
@@ -955,13 +961,30 @@ def name_taken_text(project, sheet, arrow, num, crossref=False):
         s, c = there[0]
         where = " (at %s)" % (project.zone_text(s, c.pos[0], c.pos[1]) or
                                "sheet %s" % project.sheet_number(s))
+    third = ("%s is also the name of connectors on another wire%s, not the one numbered %s: "
+             "the source arrow can't take it without joining that wire too, whichever answer "
+             "is given. Type another name, or rename or erase those connectors first."
+             % (key, where, key))
     if crossref:
-        return ("%s is also the name of connectors on another wire%s, not the one numbered %s: "
-                "the source arrow can't take it without joining that wire too. Rename those "
-                "connectors, or type another name." % (key, where, key))
-    return ("%s is the name of connectors on another wire%s: the source arrow can't take it "
-            "without joining the two wires. Answer Source or Destination when asked to make "
-            "it a cross-reference, or type another name." % (key, where))
+        return third
+    others = others_numbered(project, sheet, wire, num) if wire is not None else []
+    ends = {(s.id, _end_key(q)) for _k, ws in others for s, w in ws
+            for q in (w.points[0], w.points[-1])}
+    on_numbered = bool(there) and all(
+        any((s.id, _end_key(q)) in ends for _n, q in c.pin_points()) for s, c in there)
+    head = ("%s is the name of connectors on another wire%s: the source arrow can't take it "
+            "without joining the two wires" % (key, where))
+    if others and on_numbered:
+        return head + (". Type it again and answer Source or Destination to make it a "
+                       "cross-reference, or type another name.")
+    if others:
+        return third
+    return head + ". Type another name, or rename or erase those connectors first."
+
+
+def _end_key(q):
+    """A point as a key that a wire's end and a pin on it share (rounded past drawing slop)."""
+    return (round(q[0], 6), round(q[1], 6))
 
 
 def linked_pair(project, sheet, arrow):

@@ -103,7 +103,8 @@ every sheet; the type brings up the matching ribbon tab and shows in the Sheets 
 <b>location</b> (the panel or box what it shows is in: MCP, JB-1, FIELD; see Cables between
 panels), page number and, if it differs from the project's, its own revision, and its
 default <b>wire layer</b> (the layer new wires on it go on: as the project, or one of its own;
-see Colors and layers), its <b>References</b> (as the project, Grid or Ladder: see Ladders), and
+see Colors and layers), its <b>Numbering order</b> (as the project, or its own: see Device
+tags), its <b>References</b> (as the project, Grid or Ladder: see Ladders), and
 how its <b>Tap numbers end in</b> (as the project, -1, a or -a: see Wire numbers).
 Its size and zones are the project's unless you tick "This sheet has its own size and zones";
 then set how many columns run along the top and the first one's number (11 makes a sheet
@@ -122,7 +123,9 @@ new ladders, and the height of new text.</li>
 uses unless it has its own (8 rows, A to H, and 10 columns to start), the device tag height
 (changing it resizes every tag), <b>Tag count digits</b> (2, 3 or 4: CR101, CR1001 or CR10001,
 for pages with more than 99, or 999, devices of one letter; see Device tags), <b>Wire number
-digits</b> (2, 3 or 4: 601, 6001 or 60001 on page 6; see Wire numbers), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
+digits</b> (2, 3 or 4: 601, 6001 or 60001 on page 6; see Wire numbers), the <b>Numbering
+order</b> of every sheet that doesn't choose its own (Across, then down to start; see Device
+tags), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
 letters device tags are made of: changing it can ask to retag the unlocked devices, see IEC
 60617 symbols), and the symbol color.</li>
 <li><b>Panel</b> (also <b>Panel settings...</b>): the footprint and dimension colors,
@@ -387,6 +390,19 @@ fuse, breaker, disconnect, overload heater and contact, pilot light, motor, sole
 transformer, terminal strip and terminal, ground, distribution block, off-sheet connector;
 three-phase: 3-pole breaker, disconnect and fuses, fused disconnect, contactor power contacts,
 overload heaters, starter, motor, drive control terminals, variable frequency drive; power supply; PLC I/O card with input and output points).
+Since 0.31.1 also two M12 connectors (IEC 61076-2-101; JIC/Wiring, offered in JIC and IEC
+projects alike), their contacts in a column 1/4 inch apart with the wires landing on the left,
+tagged <b>X</b> (X101: X is also IEC 81346-2's letter for connectors). <b>M12 connector 5-pin
+A-coded</b>, for sensors and actuators: contacts 1 to 5; its description gives the sensor
+cable colors of IEC 60947-5-2: 1 brown (BN), 2 white (WH), 3 blue (BU), 4 black (BK), 5 gray
+(GY); some 5-wire cordsets have green-yellow on 5, so check the cordset's data sheet. <b>M12
+connector 4-pin D-coded</b>, for Ethernet (100 Mbit/s: PROFINET, EtherNet/IP, EtherCAT):
+contacts 1 to 4, each with its signal beside its number: 1 TD+, 2 RD+, 3 TD-, 4 RD- (as on
+a device's port; a switch's port has TD and RD the other way round); its description gives
+the PROFINET cable colors 1 yellow (YE), 2 white (WH), 3 orange (OG), 4 blue (BU), and other
+Ethernet cordsets may differ. Each needs a footprint, as any device: <b>M12 A-coded 5-pin
+male</b> or <b>female</b>, <b>M12 D-coded 4-pin male</b> or <b>female</b> (Panel footprints,
+below).
 Since 0.29 also: a <b>Motor protection circuit breaker 3-pole</b> (a manual motor starter
 such as Allen-Bradley's 140M: breaker poles and their thermal trip, L1-L3 in, T1-T3 out 1 inch
 away, its auxiliary contacts belonging to it), an <b>Overload relay, electronic 3-pole</b> (the
@@ -460,7 +476,19 @@ relay and a timer relay (Control); 24 VDC power supplies of 2.5, 5 and 10 A; ter
 (2.5, 4 and 10 mm2, ground and fuse terminals), an end plate and an end stop (Terminals); a PLC
 processor and an I/O module (PLC); control transformers of 100, 250 and 500 VA (Transformers,
 for the back panel); 22 mm pushbuttons, pilot lights and selector switches and a 40 mm
-emergency stop (Door devices). DIN-rail devices are 18 mm a pole and about 90 mm tall; each one's
+emergency stop (Door devices); M12 connectors, male and female (Connectors, 0.31.1: <b>M12
+A-coded 5-pin male</b> and <b>female</b>, <b>M12 D-coded 4-pin male</b> and <b>female</b>),
+each a face view drawn to scale as seen from the mating side with the coding key up: the
+coupling nut (14.8 mm A-coded, 15.5 mm D-coded), the M12 thread, the contact carrier with its
+keys, the contacts on a 5 mm circle, numbered. On both codings the male's pins run 1 upper
+right, 2 upper left, 3 lower left, 4 lower right (counterclockwise) and the female's
+sockets, its mirror image, 1 upper left, 2 upper right, 3 lower right, 4 lower left
+(clockwise), the key between 1 and 2; the A-coded one has 5 in the middle, the D-coded one
+no middle contact, a wider key and a second, small key between 2 and 3, as Phoenix Contact's,
+binder's and Murrelektronik's drawings show them. Seen from the back (the wiring side) a face
+turns the other way: the male from the back reads as the female's face. The tag goes under
+it.
+DIN-rail devices are 18 mm a pole and about 90 mm tall; each one's
 description gives its size. They are typical, not any maker's: for a part you buy, draw its
 own from its maker's drawing (Make block), or Edit block one of these and save it under your
 own name. In the Allen-Bradley categories (0.29): PowerFlex 525 drives by frame, A to E, at
@@ -481,9 +509,13 @@ and 24V DC coils), 800F-X10 and 800F-X01 contact blocks, 1492-J3, J4 and JG3 ter
 with the 1492-EBJ3 end barrier and 1492-EAJ35 end anchor, 1606-XLP power supplies (30, 50,
 100 W), PowerFlex 525 drives (480V, 0.5 to 15 HP), the PLC modules above, the 1756-L83E and
 1769-L33ER controllers, the 1756-PA72 power supply, 1756 chassis and the 1734-AENT adapter.
-Each part's notes say what to check in Rockwell's selection guide before ordering (coil
+Each Allen-Bradley part's notes say what to check in Rockwell's selection guide before ordering (coil
 voltage, current range); where no footprint of its own is built in, it uses the generic one
-nearest its size. Assign part... offers them for the devices of their symbols. A built-in part
+nearest its size. Also four generic parts (0.31.1), with no maker or catalog number: <b>M12 5-pin A-coded
+connector, male (pins)</b> and <b>female (sockets)</b>, <b>M12 4-pin D-coded connector, male
+(pins)</b> and <b>female (sockets)</b>, each its coding's M12 connector symbol with the
+footprint of its gender (<b>Assign part...</b> on a placed connector says which it is).
+Assign part... offers them for the devices of their symbols. A built-in part
 can't be deleted; changed (double-click it), your copy takes its place.</li>
 <li><b>A symbol and a footprint with the same name</b> (a starter's schematic symbol and its
 panel footprint, both "Starter") stay apart in a project: placed from the Library, made with
@@ -834,7 +866,8 @@ across the part where the rail's centerline runs) is the middle of the part's ra
 it to where the rail's center crosses the part (its height on the part is what counts on a
 rail across; snap to the clip's drawing if it has one) and the part sits right on the rail
 when placed; left where it opened, it stays the middle of the drawing (also when the drawing
-changes); erased, it goes back to that. The blue <b>LABEL</b> text on layer BLOCK TAG is
+changes); erased, it goes back to that. Saving a changed rail point offers to keep the
+copies already on a DIN rail on it (below). The blue <b>LABEL</b> text on layer BLOCK TAG is
 where its <b>Footprint label</b> goes, the same way: left where it opened, the middle of the
 drawing; moved, that spot. <b>Save block</b>
 (Library menu, the ribbon's Block tab, or Save, Ctrl+S, in that tab) puts it back in your library: the
@@ -859,7 +892,14 @@ they take the new drawing, a renamed block's copies take its new name, and their
 descriptions, manufacturers and catalog numbers stay. Wires stay on the pins (matched by
 name; two pins of one name in their order) and stretch to where the pins moved; a wire on a pin that is gone stays where it was,
 and the command line says how many. No keeps the old drawing. Other projects keep their own
-copies of the block as they were.</p>
+copies of the block as they were. When a footprint's DIN rail point changed (its DIN RAIL text
+moved or erased, or the drawing whose middle it was changed) and copies of it sit on a DIN
+rail, it then asks <b>N copies of ... sit on a DIN rail. Keep them on it?</b> (on every sheet
+of the project). Yes moves each of them so its new rail point lands where its old one was,
+turned, flipped and sized as that copy is, in the same step as the update (one Undo takes back
+both); their labels go with them and wires on their pins follow as on a Move. No leaves them
+where they are, off the rail's centerline. Copies not on a rail are never moved. A block
+edited from the Library with no drawing open has no copies to update or move.</p>
 <p><b>Update blocks from library...</b> (Library menu) does the same for every block in the
 project in the drawing tab that the library has differently: one of yours changed since it
 was placed, or a JIC symbol a newer KanzonasCAD draws differently. It lists them and asks
@@ -988,18 +1028,27 @@ changes it. Untick "Lock this tag" there to give it back. The same window's <b>N
 needed</b> leaves a device out of Devices without a footprint (one that goes on no
 panel).</li>
 <li><b>Renumber sheet</b> (Schematic tab, Sheets menu) numbers the sheet's unlocked devices
-01, 02... per prefix in the sheet's <b>numbering order</b> (Sheet properties): across then
-down, or down then across, or <b>along the wires</b>. Locked tags stay and their numbers are
-skipped. Only devices hold numbers: a footprint, contact or power section carrying a device's
+01, 02... per prefix in the sheet's <b>numbering order</b>: across then down, or down then
+across, or <b>along the wires</b>. The project sets it (Project properties, Schematic:
+<b>Numbering order</b>, Across, then down to start) for every sheet that doesn't choose its own
+(Sheet properties: <b>Numbering order</b>, As the project to start, or one of the three).
+Changing either renumbers nothing by itself: Renumber sheet and Update numbers (renumbering)
+then number in it. A project saved before there was a
+project setting opens numbering exactly as it did: the project takes the order most of its
+sheets had (across then down, or down then across), those sheets follow it, and the others keep
+theirs as their own. Locked tags stay and their numbers are skipped. Only devices hold numbers: a footprint, contact or power section carrying a device's
 tag takes the device's new tag, and never makes it skip one.</li>
 <li><b>Along the wires</b> follows a bus however it winds round the sheet (right along the top
 row, down the side and back left along the next, say). <b>Numbering source</b> (NUMSOURCE;
 Schematic tab: Numbering, Sheets menu): click the symbol the wires start from (the disconnect)
-and the sheet is numbered along the wires from it, as you would trace them: each branch off the
+and the sheet is numbered along the wires from it (its numbering order set to Along the wires,
+or left as the project when the project's is), as you would trace them: each branch off the
 bus in the order its drop leaves the bus, and everything down that branch (its contactor, drive
 and motor) with the same count, M209, VFD209 and MTR209. Wire numbers follow too: a branch's
 own wires get their numbers before the next branch's (a drop off the bus is the bus's wire and
-has its number). Devices the wires don't reach from the source come after, across then down.
+has its number). Devices the wires don't reach from the source come after, across then down;
+a sheet numbered along the wires with no source picked (the project's order along the wires,
+say) is numbered across, then down, and Renumber sheet says so.
 Renumber sheet or Update numbers then numbers it so. A bus wire that doubles back on itself
 (Clean up wires straightens it) can upset the order. Whether wire numbers follow the tags'
 order or go across and down is a project setting (Project properties, Schematic: <b>Wire
@@ -1013,7 +1062,14 @@ for tags and 001, 002... for wires, in each sheet's order; locked ones stay) or 
 numbers</b> (only what has no number gets one, and a number that isn't of its sheet's page is
 fixed, its count kept when free). And where: <b>This sheet</b>, <b>The whole project</b>, or
 <b>These sheets</b> (tick them in the list). One step: Undo takes it all back. Frozen sheets
-keep their cross-references.</li>
+keep their cross-references. With Device tags ticked, when any terminal or terminal block
+footprint in the project is tagged like <b>TB901-1</b> with no Terminal number (typed so before
+0.31.1, which made each a strip of its own), it asks once whether to read them as strip TB901,
+terminal 1: <b>Yes</b> gives each its strip's tag and its Terminal number (linked to the
+Terminal strip TB901 when there is one; footprints then link to the schematic terminals of the
+same strip and number), in the same Undo step; one whose number is on its strip already for
+another terminal (another footprint, for a footprint) is left as it is, and the command line
+names it. <b>No</b> leaves them all. Renumber sheet doesn't ask.</li>
 <li><b>Lock numbers...</b> (Schematic tab: Numbering, Sheets menu) locks wire numbers and/or
 device tags as they are, so numbering, Renumber sheet and Update numbers leave them alone:
 <b>The selected objects</b> (select the wires and devices first), <b>This sheet</b>, <b>The
@@ -1296,7 +1352,16 @@ and, once a panel sheet names its location (Sheet properties: MCP...), any locat
 sheet has (JB-1 with no JB-1 panel sheet). With no panel sheet naming a location, only FIELD
 tells.</li>
 <li><b>No footprint needed</b> (a device's attributes window, or the Properties panel) leaves
-out one device you know goes on no panel.</li>
+out one device you know goes on no panel. A symbol can say it for all its devices: in the
+Library, its <b>Block properties...</b> has <b>No footprint needed (its devices start out
+ticked)</b>. Every device placed from it then starts out ticked, and devices already placed
+follow once the drawing takes the change (Yes when Block properties offers to update the
+drawing, or <b>Update blocks from library</b>). Untick it on one device to have that device
+need a footprint after all: that device keeps its own choice whatever its symbol says
+later; ticking it again puts it back with its symbol. The built-in motors (Motor, Motor
+3-phase) and the local disconnect (Local disconnect 3-pole, in the field at the motor) ship
+ticked; the plain disconnects don't, since a main or a starter's disconnect is in the
+panel.</li>
 <li><b>Has a footprint</b>: a footprint on a <b>panel sheet</b> (Sheet properties: Type Panel)
 that was placed for the device (it asks which device it is, see Which device a footprint is),
 or one placed for none that carries the device's tag.</li>
@@ -1449,8 +1514,14 @@ same spot again (or Undo) to bring it back; keep clicking, Enter ends. It is kep
 sheet.</li>
 <li><b>Moving a symbol drags its wires</b>: the wire ends on its pins come along (Move, Rotate,
 Mirror, Scale, dragging it or its grip), staying straight across and up or down (a jog is added
-where needed), on every pin, two pins with the same name too (a drive's two GND). Select the
-wires too and they move with it instead.</li>
+where needed), on every pin, two pins with the same name too (a drive's two GND). A dragged
+wire never runs through another symbol's pin or another wire's end on the way (that would wire
+it there): where the jog would, it takes another square way, clear of the symbols' drawings
+(in from the side of the pin, say), else a way round the symbols, square, as Wire draws it
+(even with "Wires go around the symbols in their way" off), each wire of a bus its
+own way, side by side. Only where no way round is clear does it take a straight slanted
+piece from the pin to the rest of the wire: tidy it afterward with grips or by drawing the
+wire again. Stretch does the same. Select the wires too and they move with it instead.</li>
 <li><b>Placing a symbol on a wire</b> cuts the wire between the symbol's pins, as AutoCAD
 Electrical does: drop a contact onto a rung and it is wired in. The same goes for a symbol
 copied (Copy), moved (Move) or pasted (Ctrl+V) onto a wire: the wire is cut between its pins and
@@ -1547,7 +1618,25 @@ takes a tag, TB601). Placing a terminal asks which strip, as a contact asks for 
 shows the strip's tag and numbers itself on the strip: 1, 2, 3... (the lowest free number;
 a copy takes the next one). Double-click a terminal to type its number instead. The strip
 lists where its terminals are. <b>Terminal strips...</b> puts a strip's terminals in order,
-renumbers them and adds spares and jumpers (Terminal strips, below).</li>
+renumbers them and adds spares and jumpers (Terminal strips, below). <b>A terminal at a
+tee</b> (a wire running on with a drop off it, as a 24 VDC distribution rail): click the
+terminal on the tee, or near it (within the terminal's length), and it goes with pin 1
+exactly on the tee and turns itself along the drop, so the rail runs on whole through pin 1
+and the drop is cut to leave from pin 2, with its own wire number; the preview shows it so.
+Held by pin 2 (B), pin 2 goes on the tee; held by its middle (B again), pin 1. Where three
+or more wires end there, or four meet with a dot (a +), it points along the one nearest the
+cursor. A wire only passing over the point, or crossing another with no dot, is no junction:
+it goes in line as dropped. Typed R, F or V before you click places it as you turned it,
+where you click (to put it in line in the rail at a tee). Only Insert does this: a terminal
+moved, copied or pasted onto a tee keeps its angle.
+<b>Typing a terminal's strip and number as its Tag</b>, <b>TB901-1</b> (in its attributes
+window, the Properties panel or when Insert asks which strip), makes it terminal 1 of strip
+TB901: its Tag TB901 and its Terminal number 1, linked to the Terminal strip TB901 when
+there is one. The same goes for a terminal block's footprint (TB901-24). Only when what
+follows the last dash is a number, and no device is tagged with the whole of it; anything
+else stays the tag as typed. Terminals tagged so before 0.31.1: <b>Update numbers and
+cross-references...</b> offers to convert them all (below); double-click one and OK converts
+that one.</li>
 <li><b>PLC input</b> and <b>PLC output</b> points belong to a <b>PLC I/O card</b> the same
 way, and list under it; double-click a point to type its <b>address</b> (I:0/3, %I0.3...),
 shown under it.</li>
@@ -1649,8 +1738,9 @@ shows the wire's number as it is now, never a copy typed in, so renumbering chan
 It goes with the wire: moved, copied, joined, cut (each piece keeps the labels on it), undone
 and saved with it. Type <b>R</b> then click near one to take it off; <b>U</b> undoes the
 last.</li>
-<li>Numbers are given in the sheet's <b>numbering order</b> (Sheet properties: across then down,
-or down then across) and then <b>kept</b>: drawing more doesn't renumber what's there. A new
+<li>Numbers are given in the sheet's <b>numbering order</b> (the project's, Project properties,
+Schematic, unless Sheet properties gives the sheet its own: across then down, down then across,
+or along the wires) and then <b>kept</b>: drawing more doesn't renumber what's there. A new
 wire takes the lowest free number of its page, so a deleted number comes back.</li>
 <li>When two wires are joined, the lower number stays; when one is cut in two (a symbol placed
 on it, Trim), the part later in order takes a new number.</li>
@@ -1758,7 +1848,7 @@ wire. So a name typed for a source arrow on a numbered wire (its attributes wind
 the Properties panel) renumbers the wire, as that number typed on the wire does: the wire takes
 it, locked, its destination arrows and their wires follow, and a number another wire already
 has asks whether it is a cross-reference, as there (cancelled, the name stays as it was); one
-step, with the rest of the window's answer, that Undo takes back. A name the arrows of another wire already go by (6010A, for a wire numbered 6010a or 6010A) would join the two wires: typed for a source arrow it is refused, with a message, and nothing changes, unless you answer Source or Destination to the cross-reference question. When the arrows of that name are on a third wire, not the one with that number, it is refused even then (taking it would join that wire too): rename those arrows, or type another name. A name another pair already goes by is left alone, so two pairs never join. A destination arrow
+step, with the rest of the window's answer, that Undo takes back. A name the arrows of another wire already go by (6010A, for a wire numbered 6010a or 6010A) would join the two wires: typed for a source arrow it is refused, with a message, and nothing changes, unless you answer Source or Destination to the cross-reference question (asked when a wire is numbered that, and only of use when those arrows are on it). When the arrows of that name are on a third wire, not the one with that number, it is refused whatever the answer (taking it would join that wire too): the message says so; rename or erase those arrows, or type another name. A name another pair already goes by is left alone, so two pairs never join. A destination arrow
 offers the name of a source still waiting for it (or <b>List...</b> on the command line picks the one it continues from a list of them, wire number and place, waiting ones first; <b>Pick on drawing</b> lets you go to its sheet and click it, and comes back; a destination paired either way is <b>linked</b> to that source arrow: it shows that one whatever the order of the others, and follows it when its wire is renumbered, until that source arrow is deleted. Double-click a destination arrow to change it: <b>Comes from</b> lists every source arrow, or <b>Automatic</b> pairs it by order; a name typed for a linked destination, with Comes from left as it was, or its Tag in the Properties panel, pairs it by that name instead, no longer linked); placed, its wire takes the source's number
 and its layer (480V BRN, with its color and gauge). Each arrow shows only its other half's
 place: a destination its source, a source its destination. A wire carried on over several
@@ -1935,10 +2025,50 @@ n's common is both <b>n1</b> and <b>n3</b>, its NC screw <b>n2</b> and its NO sc
 (pole 1: 11/13, 12, 14; pole 2: 21/23, 22, 24...), so a relay's NO contact 13-14 lands on pole
 1's common and NO screws and its NC 21-22 on pole 2's common and NC screws; the timer relay's 2
 poles are numbered for timed contacts (n5/n7 the common, n6 NC, n8 NO: 15/17, 16, 18 and 25/27,
-26, 28). The power supplies, the PLC and the others have none yet. A terminal's footprint is a
+26, 28); the M12 connectors (each contact a pin, 1 to 5 or 1 to 4, where it is on the face). The power
+supplies, the PLC and the others have none yet. A terminal's footprint is a
 Terminal block footprint for that terminal: when you place one, type the terminal as
 <b>TB1-4</b> when asked which device it is (its strip's tag, a dash and its number), or
 double-click it and type its <b>Terminal number</b> (it then shows TB1-4).</p>
+<p><b>Number terminal footprints</b> (TERMNUM, NTF; Panel tab: Terminals; Sheets menu) numbers a
+strip's terminal block footprints in one go, in order along their DIN rail: select the
+footprints (a window across the rail; anything else selected is left alone), then the
+command. They must be one strip's: each tagged TB901, say, or linked to the Terminal strip
+TB901; with no tag on any, it asks for the strip's tag. Some numbered already: it asks
+<b>Renumber</b> them in the new order, or <b>Skip</b> them, their numbers kept (Enter: Skip).
+Then the first number: Enter for the lowest no other footprint of the strip has, or type one.
+They are numbered left to right on a rail that runs across, top to bottom on one that runs
+up and down (whichever end the rail was drawn from, however each footprint is turned: by
+where it clips onto the rail), the top rail first when there are several, and footprints on
+no rail after them by position (left to right, or top to bottom when they spread taller
+than wide). A number another footprint of the strip has is passed over, so no two have one
+number. Each becomes that terminal of the strip, TB901-1, TB901-2..., as if typed when placed:
+linked to the strip's Terminal strip symbol when there is one, and to the schematic terminal
+of its number when that is drawn (its wires then label it: Terminal wire labels). One Undo
+step. The command line says how many were numbered, how many a schematic terminal stands
+behind and which numbers have none yet (place those terminals on the schematic and they link
+by their number), and any two footprints on top of each other (numbered one after the
+other: erase one).</p>
+<p><b>A terminal footprint without pins:</b> when a footprint whose block has no pins becomes a
+strip's terminal (its Terminal number typed, placed as TB1-4, or Number terminal footprints),
+the command line says so once per block (not for every footprint, until you restart): its
+terminal wire labels and its Device wiring list Footprint column can't show where the wires
+land. To fix it, select one of them, <b>Edit block...</b>, <b>Add pin</b> at each screw named
+<b>1</b> and <b>2</b> (the schematic Terminal's pins: 1 on the left, 2 on the right as drawn),
+and <b>Save block</b> (Yes to update its copies).</p>
+<p><b>A strip's tag once over its terminals:</b> terminals of one strip placed side by side in a
+row (butted, or with an end plate between; turned alike, their middles on one line) show the
+strip's tag once, centered over the row just past its top edge, and each terminal only its
+number (1, 2, 3, 4), like a printed marker strip. Any number of terminals makes a group; one
+on its own, another strip's, one past the gap (an end stop between) or in another row shows
+TB1-4 as before. The tag and the numbers take the tag line's size and angle (the copy's,
+else its block's: Block properties, Label lines). It follows every change: move a terminal
+out of the row and it shows TB1-4 again, and the rest regroup; a terminal whose tag line you
+turned off (Footprint label) stays off and doesn't split the row. It prints and goes into PDF
+and DXF exports (the strip's tag as a text, each terminal's TAG attribute still its strip's
+tag). Panel settings, <b>Terminal strips: tag once over each group, numbers on each</b>
+turns it off for the project (each terminal shows TB1-4); it is on in new projects and off
+in projects made before 0.31.1, which open as they were drawn.</p>
 <p><b>Terminal wire labels</b> (Panel tab: Terminals) turns the labels on or off for the panel
 sheet shown (each panel sheet has its own; one step to Undo, kept with the project): each
 terminal of each footprint is labeled with its wire number and where the wire goes, <b>6001 →
@@ -2214,14 +2344,20 @@ on every sheet, forever. Each sheet has <b>one scale</b> that only sets how big 
 <li><b>Sheet scale...</b> (Panel tab) shows the sheet at its paper size with your drawing
 inside at the scale you pick, says what the scale means in plain words ("1 inch on paper = 4
 inches of panel") and how much of the room the drawing takes, in green when it fits, amber
-when it fits but not where it is (tick <b>Move the drawing to the middle of the free
-space</b>), red when it is too big (it names a scale that fits). Pick 1:1, 1:2, 1:3, 1:4, 1:5,
+when it fits but not where it is (something would run past the border or lie over the title
+block there: tick <b>Move the drawing to the middle of the free space</b>), red when it is too
+big (it names a scale that fits). A drawing spread around the title block, nothing on it, fits
+where it is: green, and the box isn't ticked. Pick 1:1, 1:2, 1:3, 1:4, 1:5,
 1:6, 1:8, 1:9, 1:10, 1:12, 1:16 or 1:20, or an architectural one (3" = 1'-0"...), or type one
 (1:7).</li>
 <li><b>Fit</b> picks the biggest of those scales (the architectural ones on a sheet that has
 one) at which the drawing fits inside the border and clear of the title block; past 1:20, the
-next whole 1:N that fits (1:23). It uses the same test as the status bar's <b>doesn't fit</b>,
-and when it has to move the drawing, centers it with a little space kept around it if there is room for that.
+next whole 1:N that fits (1:23). It picks the scale for the drawing as a whole, beside or
+above the title block. When at that scale nothing would run past the border or lie over the
+title block where the drawing is (a drawing at the left and top right, nothing on the title
+block in the corner between them), Fit leaves it where it is; else it moves the whole drawing
+beside or above the title block, centered, with a little space kept around it if there is
+room for that.
 It moves the drawing by whole inches (by 1/2", 1/4" or 1/8" when the room is tight), so a drawing
 on the snap grid stays on it and new wires still meet the old ones; turning a sheet and opening a
 DXF or DWG move it the same way.
@@ -2233,8 +2369,9 @@ size is kept with the sheet, and the next panel sheet offers the one you used la
 <li><b>Rotate sheet clockwise</b> (Ctrl+Shift+Plus) and <b>Rotate sheet counterclockwise</b>
 (Ctrl+Shift+Minus), in the Sheets menu and on the Sheets tab, turn a sheet a quarter turn, for
 a tall, narrow cabinet on a tall sheet. The border, the zones and the title block turn with it,
-as if you turned the paper; the drawing stays upright and stays on the page (one undoable
-step). Grid references follow the turned zones. Sheet properties and the Sheet scale window
+as if you turned the paper; the drawing stays upright and keeps its place from the middle of
+the paper, unless something would then run past the border or lie over the title block: then
+it moves to the middle of the free room (one undoable step). Grid references follow the turned zones. Sheet properties and the Sheet scale window
 set it too (<b>Rotation</b>: upright, turned clockwise, upside down, turned counterclockwise).
 When a quarter turn would print the drawing (or the cabinet) bigger, the Sheet scale window
 says so ("Turned tall it prints bigger: 1:4 instead of 1:5") with a <b>Turn it</b> button; Fit
@@ -2252,9 +2389,10 @@ project's setting changes no sheet already made. Changing a sheet's kind in Shee
 while nothing is drawn on it changes its scale to the project's for that kind (shown in the
 Scale box before you press OK, so you can pick another); a sheet with a drawing on it keeps its
 scale.</li>
-<li>When the drawing runs past the border or over the title block at the sheet's scale, the
-status bar says <b>doesn't fit</b> (in amber), and Export to PDF and Print ask before printing
-it cut off, naming what doesn't fit (see Printing).</li>
+<li>When something drawn runs past the border or lies over the title block at the sheet's
+scale, the status bar says <b>doesn't fit</b> (in amber), and Export to PDF and Print ask before
+printing it cut off, naming what doesn't fit (see Printing). A drawing spread around the title
+block (at the left and above it, nothing on it) fits.</li>
 <li>The border, zones and title block are drawn around the real-size drawing, enlarged by the
 scale, so the sheet prints at its paper size (PDF) with the drawing at that scale. DXF
 exports hold the real-size drawing with the border enlarged around it, as AutoCAD drawings
@@ -2320,7 +2458,7 @@ labels were the tag height). An empty tag or description shows "?"; an empty rat
 line. It prints and goes into PDF and DXF exports. Changing the tag, part number or
 description (double-click the footprint) changes the label.
 <b>A size for each line:</b> a footprint block can give each of its label lines a text size
-of its own (Block properties..., <b>Label text sizes</b>: a size beside Tag, Part number, each
+of its own (Block properties..., <b>Label lines</b>: a size beside Tag, Part number, each
 rating and the rest, in inches on paper; blank takes the project's Footprint label height),
 and a placed copy can have its own over its block's: double-click it, and in <b>Shown on
 it</b> set a line's <b>Text size</b> (blank: the block's, its size shown greyed, else the
@@ -2340,7 +2478,19 @@ then turns with the footprint (Rotate). A line is kept readable: turned to 180 i
 0, and 270 at 90, on the same spot, so it reads from the bottom or the right, as the
 footprint's own lines do. Untick its <b>Keep readable</b> to draw it exactly at its angle,
 upside down included. (Up to 0.24 a line's Angle wasn't kept: it went back to how the
-footprint was turned.)</li>
+footprint was turned.)
+<b>Turning a line in its block:</b> Block properties..., <b>Label lines</b>, also gives each
+line an <b>Angle</b> and <b>Keep readable</b> for every copy of the block, as for breakers
+mounted side by side that should all read upward: set Tag's Angle to 90. The angle is turned
+from the footprint's own direction, as a copy's line is: a breaker placed at 0 reads upward,
+one placed turned 90 reads across, still along the part. <b>automatic</b> (0) reads across, or
+upward on a part turned sideways. Every copy without an angle of its own takes it, copies
+placed before included (after <b>Update blocks from library</b>, or Yes when Block properties
+offers to update the drawing). A copy whose line was turned on its own keeps its own angle;
+typing the block's angle in its Angle, it follows its block again. Changing a copy's Keep
+readable for a line that takes its block's angle makes that line the copy's own, at the
+block's angle. Undo takes each change back, and DXF exports and printing draw the lines as
+shown.</li>
 <li><b>Which device a footprint is</b>: placing a footprint (Insert footprint, or a part's
 footprint) asks which schematic device it is, as a contact asks which coil: <b>Enter</b> takes
 the one offered (the next device with no footprint yet, in page order; one with the
@@ -2370,7 +2520,8 @@ a duct's or rail's edge, an end), the part goes exactly where you snapped, held 
 you picked it up by, and isn't pulled onto the rail. Moving a rail together with what is on it moves them all as they are. A
 footprint's DIN rail point is the middle of its drawing unless its block says otherwise:
 parts whose clip isn't halfway up (many breakers, contactors, power supplies) get theirs in
-<b>Edit block...</b> (see <b>Changing a library block</b>). The rail's own snaps still work
+<b>Edit block...</b> (see <b>Changing a library block</b>); changing it there offers to
+move the copies already on a rail so they stay on it. The rail's own snaps still work
 for anything else: a mounting slot's center (Center, for an end stop or a screw), the middle
 of a long edge (Midpoint), its centerline (Nearest, Perpendicular), and Align objects.</li>
 <li><b>Bill of materials...</b> (Sheets menu, Output tab: Reports) lists every part the project

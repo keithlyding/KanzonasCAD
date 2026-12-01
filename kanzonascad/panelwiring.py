@@ -448,3 +448,28 @@ def describe_missing(found):
             "pins named as the device's (Edit block)" % (
                 n, "" if n == 1 else "s", "s" if n == 1 else "ve", "; ".join(parts),
                 "its" if len(by_block) == 1 else "their"))
+
+
+# blocks the command line has said have no pins, this session (once per block, not per
+# footprint: the owner places dozens of one terminal block)
+_PINLESS_SAID = set()
+
+
+def pinless_note(defns):
+    """The command line's note on terminal footprint blocks without pins, just linked or
+    numbered as a strip's terminals: "" for none, or for blocks it has named already this
+    session."""
+    names = []
+    for d in defns:
+        if d is None or d.pins or d.name.upper() in _PINLESS_SAID:
+            continue
+        _PINLESS_SAID.add(d.name.upper())
+        names.append(d.name)
+    if not names:
+        return ""
+    one = len(names) == 1
+    return ("%s ha%s no pins, so Terminal wire labels and the Device wiring list can't show "
+            "where %s wires land: select a footprint of %s, Edit block..., then Add pin at "
+            "each screw, named 1 and 2 (as the schematic terminal's pins), and Save block" % (
+                ", ".join(names), "s" if one else "ve", "its" if one else "their",
+                "it" if one else "each"))

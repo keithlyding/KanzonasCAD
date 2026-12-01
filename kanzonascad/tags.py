@@ -9,7 +9,8 @@ makes them CR6001, CR6002; on page 12, CR12001; to four (past 999), CR60001 (set
 - A device placed without a tag gets the lowest free count for its prefix on its page.
 - A tag typed by hand is locked (attribute TAG_LOCK): numbering never changes it.
 - Renumber sheet gives the unlocked devices of a sheet the counts 01, 02... in the sheet's
-  numbering order (across then down, or down then across).
+  numbering order (Project.number_order: its own or the project's; across then down, down
+  then across, or along the wires).
 - When a sheet's page number changes (typed, or by moving sheets), its unlocked tags follow:
   CR601 becomes CR701 (sync_pages, run at the end of every edit that touched sheets).
 - Every device also carries a hidden id (attribute DEV) that survives renaming: contacts,
@@ -375,7 +376,7 @@ def renumber_sheet(ed, project, sheet):
     project's letters, prefix_for()), in the sheet's order. Locked tags keep theirs (and their
     numbers are skipped). Returns how many changed."""
     page = project.sheet_number(sheet)
-    key = order_key(sheet, sheet.number_order)
+    key = order_key(sheet, project.number_order(sheet))
     devices = [e for e in sheet.entities.values() if is_device(e)]
     pos = {e.id: key(e.pos, [q for _n, q in e.pin_points()]) for e in devices}
     changed = 0
@@ -426,7 +427,7 @@ def fix_sheet(ed, project, sheet, letters=False):
     page = project.sheet_number(sheet)
     w = digits(project)
     changed = 0
-    key = order_key(sheet, sheet.number_order)
+    key = order_key(sheet, project.number_order(sheet))
     # (a tag two devices have is fixed too: the later in order takes a free one; the tags of
     # other sheets' devices and of this sheet's locked ones are kept)
     seen = {e.attrs.get("TAG", "") for s in project.sheets for e in s.inserts()
@@ -508,7 +509,7 @@ def set_digits(ed, project, width):
     held = set()                                # the tags kept as typed, upper case
     for s in project.sheets:
         page = project.sheet_number(s)
-        key = order_key(s, s.number_order)
+        key = order_key(s, project.number_order(s))
         devs = sorted((e for e in s.inserts() if is_device(e)),
                       key=lambda e: key(e.pos, [q for _n, q in e.pin_points()]))
         for e in devs:
@@ -873,7 +874,7 @@ def number_terminals(ed, project):
             if v.isdigit():
                 used.add(int(v))
         for s, e in sorted(items, key=lambda se: (project.sheets.index(se[0]),
-                                                   order_key(se[0], se[0].number_order)(
+                                                   order_key(se[0], project.number_order(se[0]))(
                                                        se[1].pos))):
             if e.attrs.get(attr):
                 continue

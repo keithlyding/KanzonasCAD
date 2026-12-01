@@ -55,6 +55,46 @@ def is_strip_device(e):
     return tags.is_device(e) and d.role == "parent" and d.prefix == "TB"
 
 
+def split_typed(project, typed):
+    """(strip tag, terminal number) of a tag typed as a strip's terminal, TB901-1 (the part
+    after the last dash a number), or None: not so, or a device of the project has that very
+    tag (a strip tagged TB-1 is TB-1)."""
+    t = (typed or "").strip().upper()
+    head, dash, num = t.rpartition("-")
+    head, num = head.strip(), num.strip()
+    if not dash or not head or not num.isdigit() or tags.find_tag(project, t) is not None:
+        return None
+    return head, num
+
+
+def strip_named(project, tag):
+    """The Terminal strip symbol tagged tag (the insert), or None."""
+    got = tags.find_tag(project, tag)
+    return got[1] if got is not None and is_strip_device(got[1]) else None
+
+
+def typed_terminal(project, ins, attrs):
+    """attrs of a terminal (a schematic one, or a terminal block's footprint) whose Tag was
+    typed as its strip's tag and number, TB901-1: its tag TB901 and its Terminal number 1,
+    linked to the Terminal strip TB901 when there is one (the owner, Nov 30 2026: "TB901-1"
+    typed as a terminal's tag made a strip of its own); any other attrs as they are."""
+    from .panelwiring import terminal_block
+    typed = (attrs.get("TAG") or "").strip()
+    d = getattr(ins, "defn", None)
+    fp = d is not None and d.kind == "footprint" and terminal_block(d)
+    if not fp and not (d is not None and d.kind == "symbol" and pull.is_terminal(ins)):
+        return attrs
+    got = split_typed(project, typed)
+    if got is None:
+        return attrs
+    out = dict(attrs, TAG=got[0], TERM=got[1])
+    dev = strip_named(project, got[0])
+    if fp:
+        return tags.link_footprint(out, dev, d) if dev is not None else \
+            {k: x for k, x in out.items() if k != "PARENT"}
+    return tags.link_attrs(out, dev)
+
+
 def key_of(e, devs=None):
     """The key a terminal's strip is kept by: its strip device's hidden id, else "tag:" and its
     tag."""

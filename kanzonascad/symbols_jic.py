@@ -57,10 +57,10 @@ def _pins(a="1", b="2"):
 
 
 def _sym(name, category, ents, role="device", contact="", prefix="", pins=None, tag=TAG,
-         description="", wiring="", attr_texts=()):
+         description="", wiring="", attr_texts=(), no_fp=False):
     return BlockDef(name, "symbol", ents, pins if pins is not None else _pins(), tag, 0.1,
                     category, description, role, contact, prefix, builtin=True, wiring=wiring,
-                    attr_texts=attr_texts)
+                    attr_texts=attr_texts, no_fp=no_fp)
 
 
 # ---- three-pole power symbols ------------------------------------------------------------------
@@ -511,7 +511,7 @@ def builtin_symbols():
     _leads(0.1875, o)
     o += [Circle((0, 0), 0.1875), Text((0, -0.04), "MTR", 0.08, align="center")]
     S.append(_sym("Motor", "JIC/Indicators and loads", o, "device", "", "MTR", tag=TAG,
-                  description="Motor",
+                  description="Motor", no_fp=True,
                   attr_texts=_rating(y=-0.33, fields=("HP", "VOLTS", "FLA"))))
     o = [Line((-PIN, 0), (-0.125, 0)), Line((0.125, 0), (PIN, 0)),
          Polyline([(-0.125, -0.0625), (0.125, -0.0625), (0.125, 0.0625), (-0.125, 0.0625)], True),
@@ -557,6 +557,12 @@ def builtin_symbols():
     S.append(_sym("Disconnect 3-pole", "JIC/Power", _three(ds_pole) + _link(0.0, 0.58, -0.42),
                   "device", "", "DS", _three_pins(), tag=(0.0, TAG3_Y),
                   description="Disconnect switch, three poles",
+                  attr_texts=_rating(y=RATING3_Y, fields=("AMPS", "VOLTS"))))
+    # (0.31.1: a disconnect at the motor, in the field: no footprint needed, as a motor)
+    S.append(_sym("Local disconnect 3-pole", "JIC/Power",
+                  _three(ds_pole) + _link(0.0, 0.58, -0.42), "device", "", "DS", _three_pins(),
+                  tag=(0.0, TAG3_Y), no_fp=True,
+                  description="Local disconnect switch at the motor, three poles",
                   attr_texts=_rating(y=RATING3_Y, fields=("AMPS", "VOLTS"))))
     S.append(_sym("Fuses 3-pole", "JIC/Power", _three(fu_pole), "device", "", "FU",
                   _three_pins(), tag=(0.0, TAG3_Y), description="Fuses, three poles",
@@ -623,7 +629,7 @@ def builtin_symbols():
         o.append(Line((-PIN, y), (x, y)))
     S.append(_sym("Motor 3-phase", "JIC/Power", o, "device", "", "MTR",
                   [{"name": "T%d" % (i + 1), "pos": (-PIN, y)} for i, y in enumerate(POLES)],
-                  tag=(cx, TAG3_Y), description="Three-phase motor",
+                  tag=(cx, TAG3_Y), description="Three-phase motor", no_fp=True,
                   attr_texts=_rating(cx, RATING3_Y, fields=("HP", "VOLTS", "FLA"))))
     # a ground on each side (the owner, 0.17.4: "Vfd symbol needs to have a ground connection
     # on both sides"): PE1 under L1-L3, PE2 under T1-T3, 3/4" past the last phase (not 1/2":
