@@ -782,7 +782,13 @@ Rockwell it is the hardware series letter on the label (Series A, B, C...); othe
 and in its catalog (1756-A10, 1769-L33ER, 3RT2015-1BB41...). Placing the block fills it in as
 the placed copy's catalog number (CAT), as a part does. Give one when the block is one part
 (a footprint usually is); leave it empty for a generic symbol many parts use, and link those
-parts to it with <b>New part...</b> instead.</li>
+parts to it with <b>New part...</b> instead. A footprint placed with Insert takes its block's
+catalog number, manufacturer and description, the project's copy of the block first (as
+Block properties set them there), and a device it is linked to with none doesn't blank them.
+Linked to a device that has a different catalog number, the footprint takes the device's
+(and the device's manufacturer, or none), and the command line says so: change one of them
+so they agree. The built-in footprints have no catalog number of their own: place a part, or
+give the block one with Block properties.</li>
 </ul>
 <p>Makers name things differently, and there is no one right way: pick a way of writing each
 name and keep to it (Allen-Bradley or Rockwell Automation, not both), so your blocks group
@@ -1096,7 +1102,8 @@ device, or <b>L</b> for a list of them, or <b>P</b> to <b>pick it on the drawing
 wires and other objects don't light up, as they can't be picked); you come back and the
 contact is placed, linked to it (Esc stops). A tag no device has yet is kept, and the contact links itself
 to the device you give that tag (typed on it: double-click it, or the Properties panel).
-<b>Enter</b> places it on its own, linked to no device
+<b>Enter</b> (or the <b>On its own</b> button; the prompt shows it as the default,
+<code>Belongs to &lt;on its own&gt;</code>) places it on its own, linked to no device
 (its reference shows <b>?</b>; double-click it to link it later), and so does a contact with
 no device in the project to offer. A Starter 3-pole is a device of its own with its own tag
 (M), not a contact of a coil: its auxiliary and overload contacts belong to it.</li>
@@ -1578,7 +1585,10 @@ them (trimmed pieces stay wires), and they print and export (DXF) as polylines.<
 and it goes, up to the nearest wire, pin or bend on either side (to the wire's end when there
 is none): on a wire that turns a corner, only the straight run you clicked goes, up to the
 corner. No cutting edges to pick, and only wires are trimmed, even where a symbol's line is
-nearer. Keep clicking; U takes back the last one, Enter ends.</li>
+nearer. Where the piece left only crossed another wire (no dot there), its end stops 1/16"
+on paper short of that wire, so the two stay unconnected; where it met a wire at a junction or a
+pin, its end stays on it, still connected. Keep clicking; U takes back the last one, Enter
+ends.</li>
 <li><b>Delete wire</b> (DELWIRE, DW): with objects selected, only the wires among them go
 (window-select a whole area and the symbols stay); with nothing selected, click wires one by
 one.</li>
@@ -1639,17 +1649,33 @@ takes a tag, TB601). Placing a terminal asks which strip, as a contact asks for 
 shows the strip's tag and numbers itself on the strip: 1, 2, 3... (the lowest free number;
 a copy takes the next one). Double-click a terminal to type its number instead. The strip
 lists where its terminals are. <b>Terminal strips...</b> puts a strip's terminals in order,
-renumbers them and adds spares and jumpers (Terminal strips, below). <b>A terminal at a
-tee</b> (a wire running on with a drop off it, as a 24 VDC distribution rail): click the
-terminal on the tee, or near it (within the terminal's length), and it goes with pin 1
-exactly on the tee and turns itself along the drop, so the rail runs on whole through pin 1
-and the drop is cut to leave from pin 2, with its own wire number; the preview shows it so.
-Held by pin 2 (B), pin 2 goes on the tee; held by its middle (B again), pin 1. Where three
-or more wires end there, or four meet with a dot (a +), it points along the one nearest the
-cursor. A wire only passing over the point, or crossing another with no dot, is no junction:
-it goes in line as dropped. Typed R, F or V before you click places it as you turned it,
-where you click (to put it in line in the rail at a tee). Only Insert does this: a terminal
-moved, copied or pasted onto a tee keeps its angle.
+renumbers them and adds spares and jumpers (Terminal strips, below). <b>A terminal on a
+junction</b> (a tee, a wire running on with a drop off it, as a 24 VDC distribution rail; or
+a + joined with a dot): click the terminal on the junction, or near it (within the terminal's
+length), and its circle goes exactly on the junction, in place of the dot, turned along the
+run. No wire is cut: every wire at the junction lands on the terminal, the run on its
+internal side and the branch on its external side (in the terminal plan and Terminal strips),
+and the branch keeps its tap number (10004-1). At a + the straight pair with the lower wire
+number is the run. Terminals of one strip on junctions of one wire are jumpered (a jumper
+worked out from the drawing, shown in Terminal strips and the terminal plan), and Terminal
+count counts the terminals placed on a tapped wire's junctions (with one jumper fewer)
+instead of one per tap. A wire only passing over the point, or crossing another with no dot,
+is no junction: a terminal dropped on a plain wire goes in line as before, cutting it.
+Typed R, F or V before you click turns it on the junction as you turned it. Move, Copy and
+Paste onto a junction keep its angle, and cut no wire there either.
+<b>Terminals on junctions</b> (TERMJ, TJ; Sheets menu, and the Schematic tab's On the wire
+group) puts a strip's terminals on many junctions at once, each as above. On the sheet shown,
+select the wires that branch off where terminals go (the drops to each drive's S1, say) and
+run it, or run it and select them, Enter when done: a terminal goes on each junction they
+branch off from (selecting the run itself gives none). For other sheets, type <b>L</b>
+instead: tick the sheets in the list and type wire numbers (10004, 10005); every junction on
+those wires and their taps on the ticked sheets gets one. Not every tap is a terminal, so
+there is no whole-project choice, and a junction that has a terminal already is left alone.
+Then type the strip's tag (TB5; its button when the project has strips) and the first number
+(Enter: the lowest free on the strip). They are numbered in order along each bus from its
+start (its end on a symbol's pin, the source; else its first end top to bottom, left to
+right), sheets in order, passing over numbers the strip has, and those on one wire are
+jumpered. One Undo step.
 <b>Typing a terminal's strip and number as its Tag</b>, <b>TB901-1</b> (in its attributes
 window, the Properties panel or when Insert asks which strip), makes it terminal 1 of strip
 TB901: its Tag TB901 and its Terminal number 1, linked to the Terminal strip TB901 when
@@ -1934,7 +1960,8 @@ how many terminals and jumpers the tapped wires need: every wire number tapped o
 one for each tap, bridged by one jumper fewer than terminals (6001 tapped three times: 4
 terminals, 3 jumpers), with the sheets they are on and the totals at the bottom. It counts one
 wire on each terminal side, the most you can need: multi-level terminals, or two wires on a
-side, need fewer. It counts taps numbered -1, -2..., a, b... or -a, -b... (or with numbers of
+side, need fewer. A tapped wire with strips' terminals placed on its junctions counts those
+terminals instead, bridged by one jumper fewer. It counts taps numbered -1, -2..., a, b... or -a, -b... (or with numbers of
 their own: Project properties, Schematic, <b>Wires tapped off a wire are numbered</b>); taps
 that keep the wire's number aren't told apart, and it says so. All three are worked out from the drawing each time they open; <b>Save as CSV or Excel...</b>
 writes them for a label printer (CSV) or as an Excel workbook (pick "Excel workbook" as the
@@ -1988,7 +2015,9 @@ free one) is that terminal from then on.</li>
 <li><b>Add jumper</b>: one jumper bridging the terminals picked (two or more; those already on a
 jumper with them join it). <b>Remove jumper</b> takes the terminals picked off their jumper (a
 jumper left with one terminal is gone). Jumpers are listed in the editor and on the terminal
-plan, not drawn on the schematic.</li>
+plan, not drawn on the schematic. Terminals of one strip sitting on junctions of one wire
+are always jumpered: that jumper comes from the drawing, so it comes back while they sit
+there.</li>
 </ul>
 <p><b>OK</b> puts the new numbers on the terminals on the drawing (every place each is drawn) and
 keeps each strip's order, spares and jumpers with the project, all the strips changed in one
@@ -2243,7 +2272,9 @@ polylines, circles and the rest are left out too.</td></tr>
 <tr><td>Trim</td><td>TRIM, TR</td><td>Click the part of an object to cut away: it is trimmed
 back to the nearest crossing objects on either side (every object is a cutting edge, as in
 AutoCAD's quick mode). An object nothing crosses is erased. As the cursor goes over an
-object, only the piece a click there would cut away lights up. U undoes the last trim.</td></tr>
+object, only the piece a click there would cut away lights up. A wire trimmed where it only
+crossed another wire stops 1/16" on paper short of it, unconnected (as Trim wire). U undoes the
+last trim.</td></tr>
 <tr><td>Zoom</td><td>ZOOM, Z</td><td>Extents (E), Sheet (S), In (I), Out (O).</td></tr>
 <tr><td>Linear dimension</td><td>DIMLINEAR, DLI, DIM</td><td>Pick the two points to measure,
 then where the dimension line goes: across or up and down, whichever way you pull it.</td></tr>

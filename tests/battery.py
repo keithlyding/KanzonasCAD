@@ -2593,9 +2593,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         w = rnd.choice(ws)
         a, b = w.points[0], w.points[1]
+        crossed = BC.only_crossed(s, w)
         v.run(C.TrimWireCmd)
         v.cmd.pick(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
         finish()
+        if crossed:
+            BC.check_trim_left_no_join(s, crossed, "Trim wire")
 
     def length(e):
         import math
@@ -2623,9 +2626,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         v.run(C.TrimCmd)
         hit = v.pick_entity(q)
         lit = v.cmd.hover_parts(hit, q) if hit is not None else None
+        crossed = BC.only_crossed(s, hit) if isinstance(hit, M.Wire) else []
         before = set(s.entities)
         v.cmd.pick(q)
         finish()
+        if crossed:
+            BC.check_trim_left_no_join(s, crossed, "Trim")
         if hit is not None and lit and isinstance(hit, (M.Line, M.Polyline, M.Arc, M.Circle)) \
                 and hit.id not in s.entities:
             # (0.16.5: what lights up as the cursor goes over it is what is cut away: the rest
@@ -3926,16 +3932,41 @@ def _random_editing(log, out, ops, seed, drawing=None):
     def op_footprint():
         # a built-in generic footprint, placed as Insert footprint does (0.16: asked which
         # device it is; Enter: the next one with no footprint)
-        from kanzonascad import tags
+        from kanzonascad import strips, tags
         before = set(s.entities)
         offered = tags.footprint_candidates(p)
-        v.run(C.InsertCmd, lib.get("footprint", rnd.choice(fps)), {})
+        block = lib.get("footprint", rnd.choice(fps))
+        # (Dec 1 2026: the owner's footprints got no catalog number when it was set on the
+        # project's copy of the block, Block properties, and not on the library's: sometimes
+        # the project's copy is given a part number, maker and description first)
+        pc = M.project_block(p, block.name, "footprint")
+        if rnd.random() < 0.5:
+            with p.edit("Block properties") as ed:
+                pc = M.ensure_block(ed, p, block)
+                ed.block(M.BlockDef.from_dict(dict(
+                    pc.to_dict(), catalog="BAT-%d" % rnd.randint(1, 9),
+                    manufacturer="Maker %d" % rnd.randint(1, 3), description="Part")))
+            pc = M.project_block(p, block.name, "footprint")
+        v.run(C.InsertCmd, block, {})
         if v.cmd is not None:
             v.input_text(fmt(pt()))
         if v.cmd is not None and rnd.random() < 0.2:
             v.input_text("N")
         finish()
         new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        own = (pc.catalog if pc is not None and pc.catalog else block.catalog).strip()
+        if len(new) == 1 and own:
+            # the placed copy's catalog number: its block's, or a linked device's other one
+            f = new[0]
+            got = tags.devices(p).get(f.attrs.get("PARENT") or "")
+            dcat = (got[1].attrs.get("CAT") or "").strip() if got is not None and \
+                not strips.is_strip_device(got[1]) else ""
+            want = dcat if dcat and dcat.upper() != own.upper() else own
+            assert (f.attrs.get("CAT") or "").upper() == want.upper(), \
+                "a footprint placed with catalog number %r, its block's %r, its device's %r" % (
+                    f.attrs.get("CAT"), own, dcat)
+            BC.CHECKED["a placed footprint's catalog number: its block's, or its device's "
+                       "other one"] += 1
         if offered and len(new) == 1 and new[0].attrs.get("PARENT"):
             # some device's footprint now, with its tag, and the only footprint with it
             f = new[0]
@@ -6818,6 +6849,34 @@ def _random_editing(log, out, ops, seed, drawing=None):
             got_j = sum(int(r[3]) for r in rows)
             for b in [b for b, v in tapped.items() if ({b} | v) & names]:
                 del tapped[b]
+        # (the owner, Dec 1 2026: a family with strips' terminals on its junctions counts
+        # those, one jumper fewer. Worked out here from the terminals centered on a junction
+        # and the numbers of the wires there; such a row is checked so, then counted in the
+        # totals below as the numbers give it)
+        on_j = []
+        for sh in p.sheets:
+            sw = None
+            for e in sh.inserts():
+                if BC._has_term(e) and e.defn is not None and len(e.defn.pins) == 2:
+                    sw = list(sh.wires()) if sw is None else sw
+                    j = BC._junction_under(sw, dict(e.pin_points()))
+                    if j is not None:
+                        on_j.append({w.num for w in sw if w.num and w.touches(j, 1e-6)})
+        placed_rows = []
+        for r in rows:
+            fam = {r[0]} | {t.strip() for t in r[1].split(",") if t.strip()}
+            n = sum(1 for at in on_j if at & fam)
+            if n:
+                assert (r[2], r[3]) == (str(n), str(n - 1)), \
+                    "Terminal count: %s with %d terminals on its junctions reads %s, %s" % (
+                        r[0], n, r[2], r[3])
+                BC.CHECKED["terminal count: terminals placed on junctions"] += 1
+                placed_rows.append((r, fam, n))
+        for r, fam, n in placed_rows:
+            got_t += len(fam) - n
+            got_j += (len(fam) - 1) - (n - 1)
+            if any(t.strip() == r[0] for t in r[1].split(",")):
+                return                      # (a PLC address twin in it: not told apart)
         # (a tap that lands on a PLC point, numbered by its address, has no -1 to go by: the
         # seed 44's O:3/3 tapped by Local:9:O.Data.1. It counts only when it really is the
         # address of a PLC point on the project, and every other tap is a -1 of its own number)
@@ -7351,13 +7410,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         BC.CHECKED["the symbol standard: one Undo restored everything"] += 1
 
     def op_terminal_tee():
-        # (0.31.1, the owner's 24 VDC distribution) a strip's Terminal clicked through Insert
-        # onto a tee (a run with a drop off it: the run one wire or two ending there) or a +
-        # of four wire ends, held by pin 1, pin 2 (B) or its middle (B, B: pin 1 then goes on
-        # the junction): it turns itself along a branch, that pin on the junction. Worked out from the wires' ways out of the junction before
-        # and after, not from the code: every way but one still leaves the junction, the
-        # other pin is a terminal's length along the missing way, and a wire leaves it that
-        # way; at a tee that way is the drop's, never the run's
+        # (the owner, Dec 1 2026, replacing 0.31.1's pin on the tee) a strip's Terminal
+        # clicked through Insert onto a tee (a run with a drop off it: the run one wire or two
+        # ending there) or a + of four wire ends, held by any pin or its middle, sometimes
+        # turned by hand: its middle goes on the junction in place of the dot, no wire is
+        # changed, and every wire there lands on it, the branch on its second side. Worked out
+        # from the wires before and after, not from the code
         a = clear_of_drawing(s.k())
         if a is None:
             return
@@ -7385,33 +7443,118 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     out |= wires._ways_out(w, q)
             return out
         before_ways = ways(a)
+        before_wires = sorted((w.id, tuple(map(tuple, w.points)), w.num) for w in s.wires())
         before = set(s.entities)
         v.run(C.InsertCmd, lib.get("symbol", "Terminal"), {"TAG": "TB" + str(rnd.randint(1, 9))})
         for _b in range(rnd.choice([0, 0, 1, 2])):
-            v.input_text("B")           # (held by pin 2, or by its middle: pin 1 on the tee)
-        held = v.cmd.holds[v.cmd.hold][0] or "1"
+            v.input_text("B")           # (held by pin 2, or by its middle: no matter)
+        if rnd.random() < 0.2:
+            v.input_text("R")           # (turned by hand: kept, still on the junction)
         v.input_text(fmt(a))
         finish()
         new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
-        assert len(new) == 1, "the terminal wasn't placed at the tee"
-        pins = dict(new[0].pin_points())
-        assert G.dist(pins[held], a) <= 1e-9, "the terminal's pin %s isn't on the tee" % held
-        o = pins["2" if held == "1" else "1"]
-        n = G.dist(a, o)
-        dd = (round((o[0] - a[0]) / n, 6), round((o[1] - a[1]) / n, 6))
-        assert dd in before_ways, "the terminal at a %s points %s, along no wire (%s)" % (
-            shape, dd, sorted(before_ways))
-        if shape != "plus":
-            assert dd == (round(d[0], 6), round(d[1], 6)), \
-                "the terminal at a tee points %s, not along the drop %s" % (dd, d)
-        assert ways(a) == before_ways - {dd}, \
-            "at a %s the run through the held pin isn't whole: %s, was %s" % (
-                shape, sorted(ways(a)), sorted(before_ways))
-        assert dd in ways(o) and any(G.dist(w.points[0], o) <= 1e-9 or
-                                     G.dist(w.points[-1], o) <= 1e-9 for w in s.wires()), \
-            "the branch doesn't leave from the terminal's other pin"
-        BC.CHECKED["terminal at a %s turned along its branch" % (
+        assert len(new) == 1, "the terminal wasn't placed at the junction"
+        t = new[0]
+        (_n1, p1), (_n2, p2) = t.pin_points()
+        mid = ((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2)
+        assert G.dist(mid, a) <= 1e-9, "the terminal at a %s isn't centered on it: %r, %r" % (
+            shape, mid, a)
+        after_wires = sorted((w.id, tuple(map(tuple, w.points)), w.num) for w in s.wires())
+        assert after_wires == before_wires, "a terminal at a %s changed its wires: %r -> %r" % (
+            shape, before_wires, after_wires)
+        assert ways(a) == before_ways, "the junction's ways changed"
+        assert not any(G.dist(q, a) <= 1e-6 for q in wires.junctions(s)), \
+            "a dot still shows under the terminal at a %s" % shape
+        # every wire at the junction lands on it: the branch (no way straight across) on its
+        # second side, the run on its first
+        from kanzonascad import strips, wirenums
+        roots = wirenums._sheet_groups(s)
+        land = strips._landings(s)
+        names = strips._pins(t)
+        for w in s.wires():
+            if not w.touches(a, wires.TOL):
+                continue
+            ws = wires._ways_out(w, a)
+            straight = any((round(-k[0], 6), round(-k[1], 6)) in before_ways for k in ws)
+            assert any(x is t for x, _p in land.get(roots[w.id], ())), \
+                "wire %r at the junction doesn't land on the terminal" % (w.points,)
+            if shape != "plus" and not straight:
+                assert any(x is t and q == names[1] for x, q in land.get(roots[w.id], ())), \
+                    "the branch %r isn't on the terminal's second side" % (w.points,)
+        BC.CHECKED["terminal on a %s, in place of its dot" % (
             "+" if shape == "plus" else "tee")] += 1
+
+    def op_terminals_on_junctions():
+        # (the owner, Dec 1 2026) Terminals on junctions as a user runs it: a bus at a spot of
+        # its own with drops off it, some drops selected, the command, a strip's tag typed,
+        # Enter or a first number typed. Worked out here, not from junction_terms: a terminal
+        # of that tag centered on each picked drop's junction, numbered up along the bus from
+        # its start (no source here: its own end first top to bottom, then left to right), none a
+        # number the strip had; no wire changed; those on the bus jumpered
+        from kanzonascad import strips
+        if s is p.title_block or s.kind != "schematic":
+            return
+        a = clear_of_drawing(s.k())
+        if a is None:
+            return
+        k = s.k()
+        u = rnd.choice([(1.0, 0.0), (0.0, -1.0)])         # (across left to right, or down)
+        side = (u[1], -u[0]) if rnd.random() < 0.5 else (-u[1], u[0])
+        n = rnd.randint(2, 5)
+
+        def at(t, off=0.0):
+            return (a[0] + u[0] * t + side[0] * off, a[1] + u[1] * t + side[1] * off)
+        drops = []
+        with p.edit("bus with drops") as ed:
+            ed.add(s, M.Wire([at(0.0), at((n + 1) * k)]))
+            for i in range(n):
+                drops.append(ed.add(s, M.Wire([at((i + 1) * k), at((i + 1) * k, k)])))
+        picked = sorted(rnd.sample(range(n), rnd.randint(1, n)))
+        tag = "TB" + str(rnd.randint(10, 19))
+        had = {(e.attrs.get("TERM") or "").strip() for sh in p.sheets for e in sh.inserts()
+               if (e.attrs.get("TAG") or "").upper() == tag and e.attrs.get("TERM")}
+        before_wires = sorted((w.id, tuple(map(tuple, w.points)), w.num) for w in s.wires())
+        before = set(s.entities)
+        v.set_selection({drops[i].id for i in picked})
+        v.run(C.TerminalsOnJunctionsCmd)
+        if v.cmd is None:
+            raise AssertionError("Terminals on junctions found no junction to put terminals on")
+        v.input_text(tag)
+        start = None
+        if rnd.random() < 0.3:
+            start = rnd.randint(1, 6)
+            v.input_text(str(start))
+        else:
+            v.cmd.enter()
+        finish()
+        new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        assert len(new) == len(picked), "%d terminals for %d junctions" % (len(new), len(picked))
+        at_ = {}
+        for e in new:
+            (_n1, p1), (_n2, p2) = e.pin_points()
+            at_[(round((p1[0] + p2[0]) / 2, 6), round((p1[1] + p2[1]) / 2, 6))] = e
+        nums = []
+        for i in picked:
+            q = at((i + 1) * k)
+            e = at_.get((round(q[0], 6), round(q[1], 6)))
+            assert e is not None, "no terminal centered on junction %r" % (q,)
+            assert (e.attrs.get("TAG") or "").upper() == tag or e.attrs.get("PARENT"), \
+                "a terminal of %r, not %s" % (e.attrs.get("TAG"), tag)
+            nums.append(int(e.attrs["TERM"]))
+        assert nums == sorted(nums) and len(set(nums)) == len(nums), \
+            "numbered %r along the bus" % nums
+        assert not ({str(x) for x in nums} & had), "a number %s had: %r" % (tag, nums)
+        if start is not None:
+            assert nums[0] >= start, "numbered from %d, not %d" % (nums[0], start)
+        after_wires = sorted((w.id, tuple(map(tuple, w.points)), w.num) for w in s.wires())
+        assert after_wires == before_wires, "Terminals on junctions changed wires"
+        if len(nums) > 1:
+            st = next((x for x in strips.find(p) if x.tag.upper() == tag), None)
+            assert st is not None and any({str(x) for x in nums} <= set(g)
+                                          for g in st.jumpers), \
+                "%s's terminals on one bus not jumpered: %r" % (
+                    tag, st.jumpers if st is not None else None)
+        BC.CHECKED["terminals on junctions: centered, numbered along the bus, jumpered"] += 1
 
     def op_number_footprints():
         # (0.31.1) Number terminal footprints as a user does it: a DIN rail drawn (across or
@@ -7569,6 +7712,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2),
+             (op_terminals_on_junctions, 2),
              (op_number_footprints, 2)]
     fns = [f for f, w in table for _i in range(w)]
     roundtrips = 0

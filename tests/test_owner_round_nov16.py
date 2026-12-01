@@ -90,7 +90,8 @@ class TrimToTheBendTest(Base):
         self.v.cmd.pick((4.0, 1.0))
         self.v.cancel()
         pts = sorted(w.points for w in self.s.wires())
-        self.assertIn([(1.0, 1.0), (3.0, 1.0)], pts)
+        # (stopped half a jump short of the wire it only crossed, unjoined: 1 Dec 2026)
+        self.assertIn([(1.0, 1.0), (2.9375, 1.0)], pts)
         self.assertIn([(5.0, 1.0), (5.0, 4.0)], pts)
 
 

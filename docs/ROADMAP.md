@@ -458,7 +458,8 @@ nobody understands).
     possibly otherwise. Not done: an A-coded 4-pin, M8, other codings (B, X, power codings).
   - **Terminals at a tee, footprints numbered along the rail** (the owner's 24 VDC
     distribution, a rail with drops, TB901/TB902; his three choices, Nov 30 2026):
-    - *Auto-turn at a tee* (InsertCmd._tee_fit). Decided here: a strip's terminal is a
+    - *Auto-turn at a tee* (replaced in 0.31.7: the terminal goes centered on the junction,
+      below). Decided here: a strip's terminal is a
       2-pin symbol with a TERM attribute (the JIC and IEC Terminal, or a block of your own so
       made); picked on or within its own length (1/16") of a point where wires leave three
       or more ways with at least one wire end there (a tee; a + of ends, as a dot marks it;
@@ -505,6 +506,52 @@ nobody understands).
       alike, the second) left as it is and named on the command line; No leaves them.
       Renumber sheet doesn't ask (decided here: one click, no window; it doesn't share Update
       numbers' path). fpnumber.dashed / convert_dashed.
+- 0.31.7 (owner, Dec 1 2026: "terminals at junctions, plus two fixes (one release)"; his
+  answers the same day):
+  - **A terminal on a junction** (replaces 0.31.1's *Auto-turn at a tee* above): a strip's
+    terminal picked on or within its length of a junction (a tee, a + joined with a dot) goes
+    with its middle (halfway between its two pins: the circle) exactly on it, turned along the
+    run (R, F, V first: as turned, still centered), cutting nothing (wires.break_under skips
+    it, so Move, Copy and Paste onto a junction cut nothing either). Worked out from the
+    drawing, never stored (wires.on_junction): its dot isn't drawn (wires.junctions), every
+    wire there lands on it. The wires still meet, so numbering is as before: the branch keeps
+    10004-1. A terminal dropped on a plain wire cuts it, in line, as before.
+  - *Sides* (answered "Run in, branch out"): the run (the way straight through) is the
+    internal side, on the first pin as drawn; the branch the external side, whatever the
+    locations. At a + the straight pair whose lowest wire number comes first is the run.
+    Decided here: the branch side goes to what the branch itself reaches (its group with taps
+    kept apart), the run side to the whole wire as any terminal on a tapped wire; the
+    terminal itself is never its own landing. The device wiring list follows the same rule.
+  - *Jumpered* (answered "Strip and plan"): terminals of one strip on junctions of one wire
+    net are bridged by a jumper worked out from the drawing (strips.find), merged with the
+    jumpers kept; Remove jumper can't take it away while they sit there. Terminal count: a
+    tapped wire with terminals on its junctions counts those, one jumper fewer, instead of
+    one per tap (reports._placed_on_junctions).
+  - **Terminals on junctions** (TERMJ, TJ; Sheets menu, Schematic tab: On the wire;
+    junction_terms.py). Scope (the owner: no whole-project option, "not every tap is a
+    terminal"): on the sheet shown, the junctions the selected wires branch off from
+    (selecting the run gives none); with L, sheets ticked in a list and wire numbers typed
+    (answered "Wire numbers I type"): every junction on those numbers and their taps. Order
+    (answered "Along each bus"): sheets in order, buses by their lowest wire number, along
+    each from its start (its end on a pin of a symbol that isn't a terminal; else the bus's
+    own first end top to bottom, left to right), by distance along the wires. Strip tag typed
+    (the project's strips as buttons), first number Enter for the lowest free or typed,
+    passing over numbers the strip has; one Undo step.
+  - **Trim stops short of a wire it only crossed**: Trim and Trim wire cut where a wire only
+    crossed another (no wire end, no pin there) end the piece half a jump (crossings.SIZE,
+    1/16" on paper) short of it, farther at a slant or a touching bend, never past the next
+    pin or junction (wires.stop_short); a junction or pin keeps the end on it. Battery check
+    "a trimmed wire doesn't join a wire it only crossed".
+  - **A placed footprint's catalog number** (the owner: "find out why ... and fix it"): the
+    cause was the project's copy of the block holding the catalog number (Block properties)
+    while Insert read the library's. Decided by the owner: linked to a device with another
+    catalog number, the device's is kept and the command line warns; MFR and DESC carried
+    from the block too. Decided here: the device's manufacturer goes with its number (or
+    none), never the footprint's beside it; only Insert does this (the attributes window,
+    where a number may be typed in the same edit, and a strip's terminal block, whose
+    strip's number isn't the block's, keep linking as before).
+  - **Belongs to** shows its default as AutoCAD does, `Belongs to <on its own>`, with an On
+    its own button first (the nearest device first in the brackets read as the default).
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).
