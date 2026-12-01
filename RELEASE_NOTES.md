@@ -6,6 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.4
+
+**Fixed**
+- Moving a symbol whose wire has another wire teed onto it no longer drags that wire
+  straight through the pins of a symbol in its way. The wire now goes around them and
+  comes back in at the tee, so nothing is wired together by accident.
+
 ## 0.31.3
 
 **Fixed**
