@@ -2697,6 +2697,62 @@ def terminal_on_junction(sheet, t, at):
 COPY_STEPS = ("Copy", "Paste", "Array", "Mirror", "Edit array", "Duplicate sheet")
 
 
+def stretched_clear_of_pins(project, ed):
+    """After edit ed (the newest), when it moved a symbol (Move, a drag, Rotate, Distribute,
+    Stretch...): no wire it stretched (its points changed other than all moved alike) runs
+    through the pin of a symbol the edit left where it was (on it anywhere but its two
+    ends: wired to that pin on the way) unless it already met that pin before (the long
+    battery, 0.30.8, seed 202611303, step 1097: a disconnect moved down and across, its three
+    wires jogged through the pins of the fuses and contactor below it, three circuits made
+    one, and no check saw it until a later bus landing lost its wire). Worked out from every
+    symbol on the sheet, not through its index. Returns how many stretched wires were looked
+    at."""
+    if not getattr(ed, "pin_moves", None):
+        return 0
+    changed, wires_ = {}, []
+    for op in ed.ops:
+        if op[0] != "ent":
+            continue
+        changed.setdefault(op[1], set()).add(op[2])
+        a, b = op[3], op[4]
+        if not a or not b or a.get("kind") != "wire" or b.get("kind") != "wire":
+            continue
+        p0, p1 = [tuple(q) for q in a["points"]], [tuple(q) for q in b["points"]]
+        if len(p0) == len(p1):
+            d = (p1[0][0] - p0[0][0], p1[0][1] - p0[0][1])
+            if all(abs(v[0] - u[0] - d[0]) <= 1e-9 and abs(v[1] - u[1] - d[1]) <= 1e-9
+                   for u, v in zip(p0, p1)):
+                continue                # (moved whole, or not at all: not stretched)
+        wires_.append((op[1], op[2], p0, p1))
+    n = 0
+    for sid, eid, p0, p1 in wires_:
+        s = project.sheet_by_id(sid)
+        if s is None or eid not in s.entities:
+            continue
+        if [tuple(q) for q in s.entities[eid].points] != p1:
+            continue                    # (changed again by a later step: not this edit's)
+
+        def on(q, pts, inner):
+            if inner and any(G.dist(q, x) <= 1e-6 for x in (pts[0], pts[-1])):
+                return False
+            return any(G.dist_to_segment(q, a, b) <= 1e-6 for a, b in zip(pts, pts[1:]))
+        hit = []
+        for e in s.entities.values():
+            if not isinstance(e, M.Insert) or e.id in changed.get(sid, ()):
+                continue
+            for name, q in e.pin_points():
+                if on(q, p1, True) and not on(q, p0, False):
+                    hit.append("%s pin %s at %s" % (e.attrs.get("TAG") or e.block, name,
+                                                    tuple(round(c, 4) for c in q)))
+        assert not hit, "%s stretched wire %d through %s (wired to it on the way): %s -> %s" % (
+            ed.name, eid, ", ".join(hit[:3]), [tuple(round(c, 4) for c in q) for q in p0],
+            [tuple(round(c, 4) for c in q) for q in p1])
+        n += 1
+    if n:
+        CHECKED["a stretched wire runs through no pin"] += 1
+    return n
+
+
 def copies_blank(project, ed):
     """(0.30.8, the owner: copies "need to either be blank or ask what they should be", then
     "Blank, type them") After a step that copies (Copy, Ctrl+drag, Paste, Array, Mirror, Edit

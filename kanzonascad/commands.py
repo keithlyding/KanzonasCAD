@@ -1122,6 +1122,32 @@ def put_changed(ed, sheet, got):
             ed.change(sheet, e)
 
 
+def _stretched_clear(ed, sheet, olds):
+    """After Stretch wrote its wires (olds: {id: the wire before}): a wire whose ends it
+    stretched (not moved whole) that now runs through a symbol's pin or another wire's end
+    takes a way clear of them instead (wires.stretch_ends, as a symbol's wires dragged by
+    Move: the long battery, 0.30.8, seed 202611303, a wire's corner slid up through a fuse's
+    pin). The preview stays the plain stretch (no search on a mouse move)."""
+    from .wires import stretch_ends
+    for eid, old in olds.items():
+        new = sheet.entities.get(eid)
+        if old is None or new is None or len(new.points) < 2:
+            continue
+        ends = {i: tuple(new.points[i]) for i in (0, -1)
+                if G.dist(new.points[i], old.points[i]) > 1e-9}
+        if not ends:
+            continue
+        if len(ends) == 2:
+            d0 = (ends[0][0] - old.points[0][0], ends[0][1] - old.points[0][1])
+            d1 = (ends[-1][0] - old.points[-1][0], ends[-1][1] - old.points[-1][1])
+            if G.dist(d0, d1) <= 1e-9:
+                continue                        # (moved whole)
+        got = stretch_ends(sheet, ed.project.settings, old, ends)
+        if [tuple(q) for q in got.points] != [tuple(q) for q in new.points] and \
+                len(got.points) >= 2:
+            ed.change(sheet, got)
+
+
 def stretched(sheet, rect, dx, dy):
     """STRETCH (as AutoCAD's): what a crossing window rect (x0, y0, x1, y1) moved by dx, dy
     does: an object wholly inside moves; a wire's ends inside move, its next corner sliding
@@ -1198,8 +1224,10 @@ class StretchCmd(Command):
             if got:
                 from .wires import moved_ends, pull_on
                 ends = moved_ends(sheet, got)
+                olds = {e.id: sheet.entities.get(e.id) for e in got if isinstance(e, M.Wire)}
                 with self.ctx.edit(self.title) as ed:
                     put_changed(ed, sheet, got)
+                    _stretched_clear(ed, sheet, olds)
                     pull_on(ed, sheet, ends)
             self.finish()
 

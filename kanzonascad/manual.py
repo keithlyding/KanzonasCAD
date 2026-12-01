@@ -1502,8 +1502,14 @@ same spot again (or Undo) to bring it back; keep clicking, Enter ends. It is kep
 sheet.</li>
 <li><b>Moving a symbol drags its wires</b>: the wire ends on its pins come along (Move, Rotate,
 Mirror, Scale, dragging it or its grip), staying straight across and up or down (a jog is added
-where needed), on every pin, two pins with the same name too (a drive's two GND). Select the
-wires too and they move with it instead.</li>
+where needed), on every pin, two pins with the same name too (a drive's two GND). A dragged
+wire never runs through another symbol's pin or another wire's end on the way (that would wire
+it there): where the jog would, it takes another square way, clear of the symbols' drawings
+(in from the side of the pin, say), else a way round the symbols, square, as Wire draws it
+(even with "Wires go around the symbols in their way" off), each wire of a bus its
+own way, side by side. Only where no way round is clear does it take a straight slanted
+piece from the pin to the rest of the wire: tidy it afterward with grips or by drawing the
+wire again. Stretch does the same. Select the wires too and they move with it instead.</li>
 <li><b>Placing a symbol on a wire</b> cuts the wire between the symbol's pins, as AutoCAD
 Electrical does: drop a contact onto a rung and it is wired in. The same goes for a symbol
 copied (Copy), moved (Move) or pasted (Ctrl+V) onto a wire: the wire is cut between its pins and
