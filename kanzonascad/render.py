@@ -400,7 +400,7 @@ class SheetRenderer:
         sig = (s.size, s.rotation, s.scale, s.scale_name, s.reserve, s.cols, s.rows,
                s.col_start, s.row_start, s.title,
                p.sheet_number(s),
-               len(p.sheets),
+               p.sheet_count(s),
                tuple(sorted(p.fields.items())), p.title_block.version, self._layer_sig(),
                self.pal.dark, frame_sig(p, s))
         if sig != self._frame_sig:

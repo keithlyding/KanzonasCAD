@@ -6,6 +6,15 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.8
+
+**New**
+- Panel pages can be numbered apart from the schematic pages: tick "Number panel sheets i,
+  ii, iii... apart from the others" in Project properties (Panel tab). Panel sheets then
+  number i, ii, iii and the schematic sheets 1, 2, 3, so adding a panel page never changes a
+  schematic page's number, wire numbers or tags. Grid references, cross-references, title
+  blocks and reports show the Roman page (ii-D1).
+
 ## 0.31.6
 
 **Fixed**

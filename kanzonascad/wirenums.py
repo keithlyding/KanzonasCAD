@@ -41,10 +41,10 @@ from functools import lru_cache
 
 from . import geometry as G
 from . import tags
-from .model import Text
+from .model import PAGE_RE, page_of, Text
 
 TOL = 1e-6
-_NUM = {w: re.compile(r"(\d+?)(\d{%d})([A-Z]*)" % w) for w in (2, 3, 4)}
+_NUM = {w: re.compile(r"(%s)(\d{%d})([A-Z]*)" % (PAGE_RE, w)) for w in (2, 3, 4)}
 
 # the project setting: the digits of a wire number's count on its page (2, 3 or 4)
 DIGITS = "wire_digits"
@@ -124,7 +124,7 @@ def split(num, width):
     """(page, count, suffix) of a wire number made as numbering makes them with width digits
     (the project's: digits()), or None."""
     m = _NUM[width].fullmatch(num or "")
-    return (m.group(1), int(m.group(2)), m.group(3)) if m else None
+    return (page_of(m.group(1)), int(m.group(2)), m.group(3)) if m else None
 
 
 def make(page, count, suffix, width):

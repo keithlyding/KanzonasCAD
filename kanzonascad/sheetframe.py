@@ -178,7 +178,7 @@ def strip_title_block(sheet, side):
 def field_values(project, sheet):
     v = dict(project.fields)
     v["Sheet"] = project.sheet_number(sheet)
-    v["Sheets"] = str(len(project.sheets))
+    v["Sheets"] = project.sheet_count(sheet)
     v["Sheet title"] = sheet.title
     v["Scale"] = sheet.scale_text()
     v["Print date"] = print_date()

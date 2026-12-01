@@ -133,7 +133,7 @@ def sheet_properties(parent, project, sheet):
     form = QFormLayout(dlg)
     title = QLineEdit(sheet.title)
     number = QLineEdit("" if sheet.number in (None, "") else str(sheet.number))
-    number.setPlaceholderText("automatic: %d" % (project.sheets.index(sheet) + 1))
+    number.setPlaceholderText("automatic: %s" % project.auto_number(sheet))
     rev = QLineEdit(sheet.fields.get("Revision", ""))
     rev.setObjectName("revision")
     rev.setPlaceholderText("the project's: %s" % (project.fields.get("Revision") or "(none)"))
@@ -779,6 +779,17 @@ def project_properties(parent, project, tab=0):
                          "sets how big it prints); each sheet's own afterward (Sheet scale, "
                          "Sheet properties). Sheets already made keep theirs.")
     form.addRow("New panel sheets' scale", pnl_scale)
+    # (the owner, Dec 1 2026: a panel page added mustn't shift the schematic pages' numbers)
+    roman_pages = QCheckBox("Number panel sheets i, ii, iii... apart from the others")
+    roman_pages.setObjectName("panel_roman")
+    roman_pages.setChecked(bool(st.get("panel_roman", False)))
+    roman_pages.setToolTip("Panel sheets take lowercase Roman page numbers in their own order "
+                           "(ii-D1 in grid references), and the schematic sheets 1, 2, 3... "
+                           "counting only themselves, so adding a panel page never changes "
+                           "a schematic page's number, wire numbers or tags. A sheet's own "
+                           "number (Sheet properties) stays as typed. Unticked: every sheet "
+                           "by its place in the list.")
+    form.addRow("", roman_pages)
     fp_color = _color_button(project.layer_color("PANEL"))
     form.addRow("Footprint color (layer PANEL)", fp_color)
     dim_color = _color_button(project.layer_color("DIMENSIONS"))
@@ -1007,6 +1018,7 @@ def project_properties(parent, project, tab=0):
     settings["wire_gauge_height"] = wgh.value()
     settings["footprint_label"] = fp_show.currentData()
     settings["duct_hatch"] = hatch.isChecked()
+    settings["panel_roman"] = roman_pages.isChecked()
     settings["xref_height"] = xref_h.value()
     settings["xref_device"] = xdev.isChecked()
     settings["fp_label_height"] = fp_h.value()
