@@ -6,7 +6,7 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
-## 0.31.4
+## 0.31.6
 
 **Fixed**
 - A symbol moved (or rotated, aligned, stretched) next to other symbols could still drag one
@@ -18,6 +18,19 @@ build fails without them.
   corners.
 - A dragged or stretched wire could stop a hair (0.0024") short of another wire's end, so
   the two looked joined and weren't. Such ways are now avoided.
+
+## 0.31.5
+
+**Fixed**
+- Security: the DWG reader (ezdwg) is updated to 0.22.0, which checks DWG files more
+  carefully for damage before reading them.
+
+## 0.31.4
+
+**Fixed**
+- Moving a symbol whose wire has another wire teed onto it no longer drags that wire
+  straight through the pins of a symbol in its way. The wire now goes around them and
+  comes back in at the tee, so nothing is wired together by accident.
 
 ## 0.31.3
 

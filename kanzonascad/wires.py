@@ -192,8 +192,10 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
     misses = _near_misses(sheet, new.points, new.id)
     if not joins and not misses:
         return new
+    held = []
     if keep is None:
-        keep = keeps(sheet, old, new.points)
+        held = _held(sheet, old, new.points)
+        keep = _keeping(held)
     pts = [tuple(q) for q in old.points]
     if i != 0:
         pts.reverse()
@@ -219,6 +221,13 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
                        if G.dist_to_segment(q, u, v) <= TOL and not _same(q, u) and
                        not _same(q, v))
         anchors += [(tuple(q), pts[j + 1:]) for _d, q in inner]
+    # (and in at the first point it must keep, another wire's end or a pin on its middle: every
+    # way in at a corner past it leaves it (the battery, seed 566, steps 31 and 352: a fuse
+    # moved across another one, a terminal moved past a resistor's pin, their wires' other
+    # ends with a wire's end on them; the only ways kept ran straight through the pins))
+    first = _first_held(pts, held)
+    if first is not None:
+        anchors.append(first)
 
     def square():
         for a, rest in anchors:
@@ -437,17 +446,45 @@ def keeps(sheet, old, pts):
     beside a dragged one, which the drag made longer). Not what old met at an end that moved:
     an end dragged off a pin leaves it, though its way may pass it (seed 563 with that kept,
     an end dragged along its line past the pin it was on and on through two more)."""
+    return _keeping(_held(sheet, old, pts))
+
+
+def _held(sheet, old, pts):
+    """The points keeps holds a path for wire old to: [point] of each pin and other wire's end
+    old met (but at an end that moved) that pts still meets."""
     gone = [q for q in (old.points[0], old.points[-1])
             if not any(_same(q, x) for x in (pts[0], pts[-1]))]
     had = {key for key, q in _met(sheet, old.points, old.id, inner=False, where=True).items()
            if not any(_same(q, x) for x in gone)}
-    on = [q for key, q in _met(sheet, pts, old.id, inner=False, where=True).items()
-          if key in had]
+    return [q for key, q in _met(sheet, pts, old.id, inner=False, where=True).items()
+            if key in had]
 
+
+def _keeping(on):
+    """keep(path): does the path pass every point of on (_held's)?"""
     def keep(path):
         return all(any(G.dist_to_segment(q, u, v) <= TOL for u, v in zip(path, path[1:]))
                    for q in on)
     return keep
+
+
+def _first_held(pts, held):
+    """(point, the points after it) for the point of held (_held's) nearest pts[0] along pts
+    (a wire's old points from the end that moved), when it lies past pts[0] and isn't the far
+    end; else None. A way in past it would leave it, so it is the farthest a way may come in."""
+    best, d = None, 0.0
+    for j, (a, b) in enumerate(zip(pts, pts[1:]), 1):
+        for q in held:
+            if _same(q, pts[0]) or _same(q, pts[-1]) or G.dist_to_segment(q, a, b) > TOL:
+                continue
+            t = d + G.dist(a, q)
+            if best is None or t < best[0]:
+                rest = pts[j + 1:] if _same(q, b) else pts[j:]
+                best = (t, (tuple(q), rest))
+        if best is not None:
+            break
+        d += G.dist(a, b)
+    return best[1] if best is not None else None
 
 
 def end_drag_clear(sheet, settings, old, new):
