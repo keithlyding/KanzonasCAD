@@ -6,6 +6,18 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.2
+
+**Fixed**
+- Dragging a wire's run sideways no longer runs its legs through another symbol's pin, which
+  joined two circuits. The legs take another square way, else go round the symbols. A run
+  dropped right across a pin isn't moved, and the command line names the pin.
+- Dragging a wire's end with its grip no longer passes the wire through pins on the way. The
+  end still lands where you drop it, on a pin too.
+- The first bus drawn on a sheet at another scale than 1:1 (1:50, say) put its wires almost on
+  top of each other, and the next bus on a 1:1 sheet did the same. A bus now starts 1/2 inch
+  apart on paper on every sheet, as the manual says.
+
 ## 0.31.1
 
 **New**
