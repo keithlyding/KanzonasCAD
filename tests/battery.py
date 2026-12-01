@@ -2753,7 +2753,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
     def plant_dashed():
         # (an old project's: terminals and terminal footprints tagged TB901-1, typed so before
         # 0.31.1, unlinked and with no number; some numbers already on their strips) ->
-        # [(sheet id, id, strip tag, number, kind, numbers of that strip and kind before)]
+        # [(sheet id, id, strip tag, number, kind)] of every terminal so tagged, in page order
         from kanzonascad import panelwiring
         pool = [(sh, e) for sh in p.sheets for e in sh.inserts()
                 if strips_mod.is_terminal(e) or (e.defn is not None and
@@ -2766,13 +2766,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 attrs = {k: x for k, x in e.attrs.items() if k not in ("PARENT", "TERM")}
                 attrs["TAG"] = "TB%d-%d" % (rnd.choice([907, 908]), rnd.randint(1, 4))
                 ed.change(sh, e.copy(attrs=attrs))
+        # (and those planted by an earlier step and answered No then, still tagged so: Update
+        # numbers reads them all, in page order, the first footprint of two alike taking the
+        # number; the long battery, 0.31.1, seed 6011, step 449: one left from before, TB908-1
+        # like one planted now, both read as TB908 1, and the check, counting only those
+        # planted now, took the earlier one's 1 as on the strip before)
+        whole = {(e.attrs.get("TAG") or "").strip().upper()
+                 for _s, e in tags_mod.devices(p).values()}
         out = []
-        for sh, e in picked:
-            now = sh.entities.get(e.id)
-            if now is None or (now.attrs.get("TERM") or "").strip():
-                continue
-            head, _d, num = now.attrs["TAG"].rpartition("-")
-            out.append((sh.id, e.id, head, num, now.defn.kind))
+        for sh in p.sheets:
+            for e in sh.inserts():
+                if e.defn is None or (e.attrs.get("TERM") or "").strip() or not (
+                        strips_mod.is_terminal(e) if e.defn.kind == "symbol" else
+                        e.defn.kind == "footprint" and panelwiring.terminal_block(e.defn)):
+                    continue
+                tag = (e.attrs.get("TAG") or "").strip().upper()
+                head, dash, num = tag.rpartition("-")
+                if dash and head.strip() and num.strip().isdigit() and tag not in whole:
+                    out.append((sh.id, e.id, head.strip(), num.strip(), e.defn.kind))
         return out
 
     def dashed_right(planted, yes):
@@ -2809,7 +2820,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             e = sh.entities.get(eid) if sh is not None else None
             if e is None:
                 continue
-            tag, term = e.attrs.get("TAG", ""), (e.attrs.get("TERM") or "").strip()
+            tag = e.attrs.get("TAG", "").strip().upper()
+            term = (e.attrs.get("TERM") or "").strip()
             if not yes:
                 assert tag == "%s-%s" % (head, num) and not term, \
                     "answered No, %s-%s became %s / %s" % (head, num, tag, term)
@@ -2821,7 +2833,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     "%s-%s converted, though %s was on its strip" % (head, num, num)
                 BC.CHECKED["TB901-1 tags: a number on its strip left as it was"] += 1
             else:
-                assert tag.upper() == head and term == num, \
+                assert tag == head and term == num, \
                     "%s-%s read as %s / %s" % (head, num, tag, term)
                 given.setdefault((head, kind), set()).add(num)
         BC.CHECKED["TB901-1 tags read as strip and number (Yes)" if yes else
@@ -6743,6 +6755,23 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     tapped.setdefault(n[:k], set()).add(n)
                     break
         rows, (got_t, got_j) = reports.terminal_count_rows(p)
+        # (0.31: a page full at its digits, answered No to more, leaves its new wires without a
+        # number: a family with one of them in it shows "?" for it, which the numbers can't
+        # place. Only then; those families are left out of both sides, the rest checked as
+        # ever: the long battery, 0.31.1, seed 6011, step 199, 101 to 199 on page 1 and a tap
+        # drawn off an unnumbered wire)
+        blank = [r for r in rows if "?" in {r[0]} | {t.strip() for t in r[1].split(",")}]
+        if blank:
+            assert any(not w.num for sh in p.sheets for w in sh.wires()), \
+                "Terminal count: a family with no number, though every wire has one"
+            BC.CHECKED["terminal count: a family with an unnumbered wire"] += 1
+            names = set().union(*({r[0]} | {t.strip() for t in r[1].split(",")}
+                                  for r in blank)) - {"?"}
+            rows = [r for r in rows if r not in blank]
+            got_t = sum(int(r[2]) for r in rows)
+            got_j = sum(int(r[3]) for r in rows)
+            for b in [b for b, v in tapped.items() if ({b} | v) & names]:
+                del tapped[b]
         # (a tap that lands on a PLC point, numbered by its address, has no -1 to go by: the
         # seed 44's O:3/3 tapped by Local:9:O.Data.1. It counts only when it really is the
         # address of a PLC point on the project, and every other tap is a -1 of its own number)
