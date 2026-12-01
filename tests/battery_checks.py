@@ -1460,14 +1460,16 @@ def _key(name, q):
 def circuit_placed(project, sheet, circuit, at, angle, scale, before):
     """What placing a saved circuit must have done, from the circuit's own data and the
     project before (before: {"ids": entity ids on the sheet, "devs": every device's hidden
-    id, "links": connector names, "undo": the undo stack's length}):
+    id, "links": connector names, "undo": the undo stack's length, "yes": how many Yes to
+    more digits it asked}):
     - each of its symbols is on the sheet, new, where its base point says (turned, scaled);
     - every new device has a tag of this page no other device has, and a new hidden id;
     - a contact (footprint, dashed box) whose device came with it belongs to that device's
       new copy and shows its tag; one whose device stayed behind belongs to none;
     - its connectors' names are new ones, two of one name in it one name still;
     - its locked wire numbers are on the sheet, locked;
-    - all of it is one step of the undo stack."""
+    - all of it is one step of the undo stack (each Yes to more digits it asked a step of
+      its own after it: Main window's tags_full and wires_full)."""
     from kanzonascad import tags
     new = [e for e in sheet.inserts() if e.id not in before["ids"]]
     found = {}
@@ -1560,8 +1562,11 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
         have = {w.num for w in sheet.wires() if w.num_lock}
         assert locked <= have, "locked wire numbers %s not kept (%s)" % (locked, have)
         CHECKED["circuit: locked wire numbers kept"] += 1
-    assert len(project.undo_stack) == before["undo"] + 1, "a circuit placed in %d steps" % (
-        len(project.undo_stack) - before["undo"])
+    yes = before.get("yes", 0)
+    steps = [ed.name for ed in project.undo_stack[before["undo"]:]]
+    assert len(steps) == 1 + yes and steps[0] == "Insert circuit %s" % circuit.name and \
+        all(n.endswith((" tag counts", " wire numbers")) for n in steps[1:]), \
+        "a circuit placed in %d steps (%d Yes to more digits): %s" % (len(steps), yes, steps)
     CHECKED["circuit placed"] += 1
 
 

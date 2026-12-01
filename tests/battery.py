@@ -5673,6 +5673,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                   "devs": {e.attrs.get("DEV") for x in p.sheets for e in x.inserts()},
                   "links": set(wirenums.connectors(p))}
         win.ask_circuit = lambda: got
+        mark = asked_mark()
         try:
             win.insert_circuit()
         finally:
@@ -5689,8 +5690,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
         at = pt()
         v.input_text(fmt(at))
         assert v.cmd is None, "Insert circuit still running after its point"
+        # (and a step of its own after it for each Yes to more digits it asked: its devices
+        # past 99 of a letter on the page, as the window's tags_full makes it; 0.31.1, seed
+        # 607, step 47: LT201-LT299 taken, Three-digit tag counts)
+        before["yes"] = yes = yes_since(mark)
         BC.circuit_placed(p, sh, got, at, angle, scale, before)
+        if yes:
+            BC.CHECKED["circuit placed: Yes to more digits a step of its own"] += 1
         if rnd.random() < 0.2:
+            for _i in range(yes):
+                p.undo()
             p.undo()
             assert set(sh.entities) == before["ids"], "Undo left part of the circuit"
             BC.CHECKED["circuit undone in one step"] += 1
