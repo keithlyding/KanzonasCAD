@@ -1460,14 +1460,16 @@ def _key(name, q):
 def circuit_placed(project, sheet, circuit, at, angle, scale, before):
     """What placing a saved circuit must have done, from the circuit's own data and the
     project before (before: {"ids": entity ids on the sheet, "devs": every device's hidden
-    id, "links": connector names, "undo": the undo stack's length}):
+    id, "links": connector names, "undo": the undo stack's length, "yes": how many Yes to
+    more digits it asked}):
     - each of its symbols is on the sheet, new, where its base point says (turned, scaled);
     - every new device has a tag of this page no other device has, and a new hidden id;
     - a contact (footprint, dashed box) whose device came with it belongs to that device's
       new copy and shows its tag; one whose device stayed behind belongs to none;
     - its connectors' names are new ones, two of one name in it one name still;
     - its locked wire numbers are on the sheet, locked;
-    - all of it is one step of the undo stack."""
+    - all of it is one step of the undo stack (each Yes to more digits it asked a step of
+      its own after it: Main window's tags_full and wires_full)."""
     from kanzonascad import tags
     new = [e for e in sheet.inserts() if e.id not in before["ids"]]
     found = {}
@@ -1560,8 +1562,11 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
         have = {w.num for w in sheet.wires() if w.num_lock}
         assert locked <= have, "locked wire numbers %s not kept (%s)" % (locked, have)
         CHECKED["circuit: locked wire numbers kept"] += 1
-    assert len(project.undo_stack) == before["undo"] + 1, "a circuit placed in %d steps" % (
-        len(project.undo_stack) - before["undo"])
+    yes = before.get("yes", 0)
+    steps = [ed.name for ed in project.undo_stack[before["undo"]:]]
+    assert len(steps) == 1 + yes and steps[0] == "Insert circuit %s" % circuit.name and \
+        all(n.endswith((" tag counts", " wire numbers")) for n in steps[1:]), \
+        "a circuit placed in %d steps (%d Yes to more digits): %s" % (len(steps), yes, steps)
     CHECKED["circuit placed"] += 1
 
 
@@ -2021,7 +2026,8 @@ def udt_others_alone(sheet, ed, was, now):
     two or more of the symbol's pins on it, is cut between them as any symbol placed on a
     wire cuts it (wires.break_under), its pieces beyond the pins left (the long battery, 0.30,
     seed 5222: one of its wires stretched by hand across the other's place, a fuse put on
-    it). A contact of it whose device had been erased, kept with its tag, is left alone too:
+    it), and a wire of it left without a number (its page's counts all taken) given one the
+    rebuild freed, as numbering numbers any group with none. A contact of it whose device had been erased, kept with its tag, is left alone too:
     the devices the rebuild puts down never take its tag (the long battery, 0.30, seed 5252: an
     overload contact F2502 left without its overload relay; the rebuild of another put down
     fuses, given F2502, and the contact linked itself to them). Returns how many were cut."""
@@ -2043,8 +2049,21 @@ def udt_others_alone(sheet, ed, was, now):
                         tap_end.search(x["num"]) and (op[3] is None or op[4] is None or
                                                       op[3].get("num") != op[4].get("num")):
                     roots.add(tap_end.sub("", x["num"]))
+    # (the wire numbers this edit freed: held before it only by wires it took away or
+    # renumbered; another UDT's wire left without one, its page's counts all taken and more
+    # digits answered No, is numbered with one of them as numbering numbers any group with
+    # none; the battery, 0.31.1, seed 609, step 161: 180-182 freed by the rebuild)
+    touched = {op[2] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id}
+    freed = {op[3]["num"] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and
+             op[3] and op[3].get("kind") == "wire" and op[3].get("num")} - \
+        {w.num for w in sheet.wires() if w.id not in touched and w.num}
     for i, d in was.items():
         if now.get(i) == d:
+            continue
+        if d.get("kind") == "wire" and now.get(i) is not None and not d.get("num") and \
+                {k: x for k, x in now[i].items() if k != "num"} == d and \
+                now[i].get("num") in freed:
+            CHECKED["UDT: another's unnumbered wire given a number the rebuild freed"] += 1
             continue
         if d.get("kind") == "wire" and now.get(i) is not None and \
                 {k: x for k, x in d.items() if k != "num"} == \
