@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.5
+
+**Fixed**
+- Security: the DWG reader (ezdwg) is updated to 0.22.0, which checks DWG files more
+  carefully for damage before reading them.
+
 ## 0.31.4
 
 **Fixed**
