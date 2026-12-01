@@ -1,4 +1,4 @@
-"""The battery's check of a source arrow's wire on a distribution outlet (BC.own_wire_number_wrong):
+"""Two battery checks. A source arrow's wire on a distribution outlet (BC.own_wire_number_wrong):
 when arrows join that wire to another outlet's terminal of the same phase, the two are one
 conductor with one number, either outlet's letter (the long battery, 0.31.3, seed 202611305,
 step 2198: a source on outlet 2's T2 wire, its destination on outlet 1's, both 1097A; the
@@ -64,6 +64,53 @@ class OutletArrowsCheckTest(unittest.TestCase):
         self.assertEqual(nums, {self.base + "A"})
         self.assertIsNone(self.wrong())
 
+
+
+class MovedWholePulledEndTest(unittest.TestCase):
+    """BC.stretched_clear_of_pins: a wire moved whole (every corner alike) with one end then
+    pulled less than 0.01" onto a pin, as any moved end is, is not a stretched wire: it goes
+    where it was put, across a pin too (the long battery, 0.31.6, seed 202611267, step 2200:
+    a wire moved whole, one end pulled 0.008", taken for one stretched through two pins)."""
+
+    def setUp(self):
+        self.win, self.v = window()
+        self.p = self.v.project
+        self.s = self.v.sheet()
+
+    def tearDown(self):
+        self.p.saved_at = len(self.p.undo_stack)
+        self.win.close()
+        self.assertTrue(APP)
+
+    def test_moved_whole(self):
+        from types import SimpleNamespace
+        from tests import battery_checks as BC
+        name = "Circuit breaker 1-pole"
+        d = self.win.library.get("symbol", name)
+        with self.p.edit("part") as ed:
+            cb = ed.add(self.s, M.Insert(name, (0.0, 0.0), 0.0, 1.0, False, {"TAG": "CB1"}, d,
+                                         0.1))
+        o = self.s.entities[cb.id].pin_points()[0][1]
+        with self.p.edit("parts") as ed:
+            ed.change(self.s, self.s.entities[cb.id].moved(6.0 - o[0], 5.0 - o[1]))
+            w = ed.add(self.s, M.Wire([(2.0, 5.0), (5.0, 5.0), (5.0, 3.0)]))
+        self.assertEqual(self.s.entities[cb.id].pin_points()[0][1], (6.0, 5.0))
+        before = self.s.entities[w.id].to_dict()
+        # (moved 1, 1 whole: its middle run on the pin; its first end then pulled 0.008")
+        with self.p.edit("Move") as ed:
+            ed.change(self.s, self.s.entities[w.id].copy(points=[(3.0, 6.008), (6.0, 6.0),
+                                                                 (6.0, 4.0)]))
+        after = self.s.entities[w.id].to_dict()
+        ed = SimpleNamespace(name="Move", ops=[("ent", self.s.id, w.id, before, after)],
+                             pin_moves=[(self.s, {"x": (0.0, 0.0)}, {"x": (1.0, 0.0)})])
+        self.assertEqual(BC.stretched_clear_of_pins(self.p, ed), 0)
+        # (stretched for real, its middle corner moved alone: still caught)
+        after2 = dict(after, points=[[2.0, 5.0], [6.0, 6.0], [6.0, 4.0]])
+        ed.ops = [("ent", self.s.id, w.id, before, after2)]
+        with self.p.edit("stretch") as e2:
+            e2.change(self.s, self.s.entities[w.id].copy(points=[(2.0, 5.0), (6.0, 6.0),
+                                                                 (6.0, 4.0)]))
+        self.assertRaises(AssertionError, BC.stretched_clear_of_pins, self.p, ed)
 
 if __name__ == "__main__":
     unittest.main()

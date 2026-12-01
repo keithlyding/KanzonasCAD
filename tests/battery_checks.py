@@ -2993,8 +2993,14 @@ def stretched_clear_of_pins(project, ed, drag=False):
             continue
         p0, p1 = [tuple(q) for q in a["points"]], [tuple(q) for q in b["points"]]
         if len(p0) == len(p1):
-            d = (p1[0][0] - p0[0][0], p1[0][1] - p0[0][1])
-            if all(abs(v[0] - u[0] - d[0]) <= 1e-9 and abs(v[1] - u[1] - d[1]) <= 1e-9
+            # (moved whole: every point alike, but for an end pulled onto a pin or wire less
+            # than PULL away as any moved end is, its next corner sliding with it, wires.pull_on;
+            # the long battery, 0.31.6, seed 202611267, step 2200: a wire moved whole, one end
+            # and its corner pulled 0.008")
+            from kanzonascad.wires import PULL
+            j = len(p0) // 2
+            d = (p1[j][0] - p0[j][0], p1[j][1] - p0[j][1])
+            if all(abs(v[0] - u[0] - d[0]) <= PULL and abs(v[1] - u[1] - d[1]) <= PULL
                    for u, v in zip(p0, p1)):
                 continue                # (moved whole, or not at all: not stretched)
             if _turned_with_a_symbol(ed, op[1], p0, p1):
