@@ -67,14 +67,14 @@ def follow_pins(ed):
             ed.change(sheet, cur)
 
 
-def _met(sheet, pts, wid, inner=True):
+def _met(sheet, pts, wid, inner=True, where=False):
     """What a path for wire wid meets: {("pin", symbol id, pin name, its place among the
     symbol's pins)} for the symbol pins on it (each pin its own, two of one name too: a drive's
     two GND, the battery, seed 612, a wire on one GND dragged through the other), {("end", wire
     id, 0 or -1)} for the other wires' ends on it; inner: anywhere but its own two ends (where
-    it is meant to join)."""
+    it is meant to join); where: {key: its point} instead."""
     ends = (pts[0], pts[-1]) if inner else ()
-    out = set()
+    out = {}
     for a, b in zip(pts, pts[1:]):
         for e in sheet.query((min(a[0], b[0]) - TOL, min(a[1], b[1]) - TOL,
                               max(a[0], b[0]) + TOL, max(a[1], b[1]) + TOL)):
@@ -87,8 +87,8 @@ def _met(sheet, pts, wid, inner=True):
             for key, q in got:
                 if key not in out and not any(_same(q, x) for x in ends) and \
                         G.dist_to_segment(q, a, b) <= TOL:
-                    out.add(key)
-    return out
+                    out[key] = q
+    return out if where else set(out)
 
 
 def _overlaps(sheet, pts, wid):
@@ -151,10 +151,15 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
     then the first of those kinds, then the shortest with the fewest corners. When every way
     joins something it stays new, as before (a move isn't refused: the symbol goes where it
     was put). keep: when given, a way it says no to (path: from the wire's end 0, as it
-    would be written) isn't taken (a dragged run's leg: none turning back along the run)."""
+    would be written) isn't taken (a dragged run's leg: none turning back along the run).
+    With no keep (old and new the whole wire), nor is a way that leaves a pin or a wire's
+    end old had and new still has (keeps: a pin on the wire's middle loses its wire; keep
+    says so for a dragged run's leg, run_legs_clear)."""
     from .model import _unfolded
     if len(new.points) < 2 or not (_met(sheet, new.points, new.id) - met):
         return new
+    if keep is None:
+        keep = keeps(sheet, old, new.points)
     pts = [tuple(q) for q in old.points]
     if i != 0:
         pts.reverse()
@@ -219,7 +224,7 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
             if key in seen:
                 continue
             seen.add(key)
-            if keep is not None and not keep(path):
+            if not keep(path):
                 continue
             cands.append((sum(G.dist(u, v) for u, v in zip(path, path[1:])) +
                           BEND * k * (len(path) - 2), path))
@@ -235,6 +240,26 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
     if best is None or best[0] > 0:
         return new
     return got
+
+
+def keeps(sheet, old, pts):
+    """keep(path): does a path for wire old still meet every pin and other wire's end that old
+    met and pts (its points as stretched or dragged) still meets? A way round that skips one
+    leaves it without its wire (the battery, 0.31.2, seed 563, step 717: a pin on the run
+    beside a dragged one, which the drag made longer). Not what old met at an end that moved:
+    an end dragged off a pin leaves it, though its way may pass it (seed 563 with that kept,
+    an end dragged along its line past the pin it was on and on through two more)."""
+    gone = [q for q in (old.points[0], old.points[-1])
+            if not any(_same(q, x) for x in (pts[0], pts[-1]))]
+    had = {key for key, q in _met(sheet, old.points, old.id, inner=False, where=True).items()
+           if not any(_same(q, x) for x in gone)}
+    on = [q for key, q in _met(sheet, pts, old.id, inner=False, where=True).items()
+          if key in had]
+
+    def keep(path):
+        return all(any(G.dist_to_segment(q, u, v) <= TOL for u, v in zip(path, path[1:]))
+                   for q in on)
+    return keep
 
 
 def end_drag_clear(sheet, settings, old, new):
@@ -309,8 +334,9 @@ def run_legs_clear(sheet, settings, old, new, line):
     would pass through a symbol's pin or another wire's end the wire didn't touch before takes
     a way clear of them instead, as a symbol's stretched wire does (_stretch_clear: from the
     run's end to the rest of the wire on that side; the long battery, 0.31.1, seed 603: a run
-    dragged far sideways ran its top leg through a breaker's pin L1, two circuits made one).
-    new when every way would join something, or nothing needs it."""
+    dragged far sideways ran its top leg through a breaker's pin L1, two circuits made one),
+    and still on every pin and wire end the drag kept it on (keeps). new when every way would
+    join something, or nothing needs it."""
     pts = [tuple(q) for q in new.points]
     olds = [tuple(q) for q in old.points]
     if len(pts) < 2 or len(olds) < 2:
@@ -318,6 +344,7 @@ def run_legs_clear(sheet, settings, old, new, line):
     met = _met(sheet, olds, old.id, inner=False)
     if not (_met(sheet, pts, old.id) - met):
         return new
+    kept = keeps(sheet, old, pts)
     fresh = [not any(_same(q, o) for o in olds) for q in pts]
     r0 = r1 = None
     j = 0
@@ -355,15 +382,23 @@ def run_legs_clear(sheet, settings, old, new, line):
         return bool(on) and all(any(G.dist_to_segment(q, u, v) <= TOL for u, v in on)
                                 for q in held)
 
-    def side(chain, rest, join):
+    def side(chain, rest, join, corner):
         """chain: from the run's end out to the wire's end, as dragged; rest: the old points
-        of the wire beyond the dragged part, nearest first; join(path) the whole wire."""
+        of the wire beyond the dragged part, nearest first; join(path) the whole wire; corner:
+        the old point before rest, which the drag moved. A run beside the dragged one made
+        longer keeps its old length (corner to rest) where it was: a leg may come back to the
+        corner, so a pin on that length keeps its wire (seed 563, step 717: the only ways in
+        to rest skipped the pin)."""
         if len(chain) < 2 or not rest:
             return chain
+        if corner is not None and len(chain) > len(rest) and \
+                not any(_same(corner, q) for q in (chain[-len(rest) - 1], rest[0])) and \
+                G.dist_to_segment(corner, chain[-len(rest) - 1], rest[0]) <= TOL:
+            rest = [corner] + list(rest)
         v_old = old.copy(points=[list(chain[0])] + [list(q) for q in rest])
         v_new = old.copy(points=[list(q) for q in chain])
         got = _stretch_clear(sheet, settings, v_old, v_new, 0, chain[0], met,
-                             keep=lambda path: fine(join(path)))
+                             keep=lambda path: fine(join(path)) and kept(join(path)))
         return [tuple(q) for q in got.points]
     # (the old points the drag left as they were on each side, from the wire's ends in)
     a = 0
@@ -372,9 +407,11 @@ def run_legs_clear(sheet, settings, old, new, line):
     b = 0
     while b < len(pts) - 1 - r1 and b < len(olds) and _same(olds[-1 - b], pts[-1 - b]):
         b += 1
-    lchain = side(left[::-1], olds[:a][::-1], lambda path: whole(path[::-1], right))
+    lchain = side(left[::-1], olds[:a][::-1], lambda path: whole(path[::-1], right),
+                  olds[a] if a < len(olds) else None)
     rchain = side(right, olds[len(olds) - b:] if b else [],
-                  lambda path: whole(lchain[::-1], path))
+                  lambda path: whole(lchain[::-1], path),
+                  olds[len(olds) - b - 1] if len(olds) - b - 1 >= 0 else None)
     got = whole(lchain[::-1], rchain)
     if got == pts or len(got) < 2 or not fine(got):
         return new

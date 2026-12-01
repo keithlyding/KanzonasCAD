@@ -33,6 +33,18 @@ class RibbonNamesTest(unittest.TestCase):
                 st.setValue("ribbon_group_names", had)
         self.assertTrue(APP)
 
+    def test_freeze_button_says_xrefs(self):
+        """It freezes a sheet's cross-references only (the owner, Dec 1 2026: "Freeze sheet"
+        read as freezing the whole sheet)."""
+        win, v = window()
+        try:
+            self.assertEqual(win.acts["xref_freeze"].iconText(), "Freeze xrefs")
+            self.assertEqual(win.acts["xref_freeze"].text().replace("&", ""),
+                             "Freeze cross-references")
+        finally:
+            v.project.saved_at = len(v.project.undo_stack)
+            win.close()
+
     def test_panduit_starts_wire_duct(self):
         self.assertIn("PANDUIT", C.COMMANDS["DUCT"][1])
         win, v = window()

@@ -6,6 +6,16 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.3
+
+**Fixed**
+- The Schematic tab's "Freeze sheet" button is now called **Freeze xrefs**. It only ever
+  froze a sheet's cross-references; to keep a sheet's wire numbers and device tags as they
+  are, use Lock numbers....
+- Dragging a wire's run sideways no longer takes a pin off the wire: when the run beside it
+  got longer and had to go round other pins, its way round could skip a pin that was on it.
+  The way round now comes back in before that pin.
+
 ## 0.31.2
 
 **Fixed**

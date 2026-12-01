@@ -6831,6 +6831,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         want_fams = [{b} | v for b, v in tapped.items()]
         heads = {frozenset({b} | v): b for b, v in tapped.items()}
         extra = 0
+        bridges = 0                         # (jumpers joining families in one row)
         for r in rows:
             fam = {r[0]} | {t.strip() for t in r[1].split(",") if t.strip()}
             # (a tap on a PLC point of the same address as the wire it taps, both numbered by
@@ -6848,6 +6849,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 r[0], sorted(named - fam))
             # (with no -1 among them, all but one, whichever heads it, are addresses)
             odd = other - addrs if mine else (set() if len(fam - addrs) <= 1 else fam - addrs)
+            hs = {heads[frozenset(f)] for f in mine}
+            if mine and r[0] in other:
+                # (a tap numbered by its PLC address, tapped in turn, off a wire with no -1 of
+                # its own: 116 tapped by I:1/8, I:1/8-1 off that, one net headed by 116 (seed
+                # 563, step 99). Only so: every family in the row headed by a real address)
+                odd -= {r[0]}
+                assert hs <= addrs, "Terminal count: %s's row holds the families of %s" % (
+                    r[0], sorted(hs))
+                BC.CHECKED["terminal count: a PLC address tap tapped in turn"] += 1
             assert not odd, \
                 "Terminal count: %s's taps %s neither -1, -2... nor a PLC address" % (
                     r[0], sorted(odd))
@@ -6856,6 +6866,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     "Terminal count: the row of %s headed by %s" % (
                         heads[frozenset(mine[0])], r[0])
                 BC.CHECKED["terminal count: headed by the tapped number"] += 1
+            if len(mine) > 1 and r[0] not in other:
+                # (the same off a wire with a -1 of its own: I:1/8 tapping 101 beside 101-2,
+                # I:1/8-1 off it (seed 563, step 74): the row headed by 101, every other
+                # family in it headed by a real address)
+                assert r[0] in hs and hs - {r[0]} <= addrs, \
+                    "Terminal count: %s's row joins the families of %s" % (r[0], sorted(hs))
+                BC.CHECKED["terminal count: a PLC address tap tapped in turn"] += 1
+            # (one row, one net: its families bridged by one jumper more each than the numbers
+            # give them, 4 terminals and 3 jumpers for 101, 101-2, I:1/8, I:1/8-1)
+            bridges += max(len(mine) - 1, 0)
             if other:
                 extra += len(other) if mine else len(other) - 1
                 BC.CHECKED["terminal count: a tap numbered by its PLC address"] += 1
@@ -6866,7 +6886,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 raise AssertionError("Terminal count: tapped %s left out" % sorted(f))
         want_t = sum(len(f) for f in want_fams if f) + extra + \
             sum(1 for f in want_fams if not f)
-        want_j = sum(len(f) - 1 for f in want_fams if f) + extra
+        want_j = sum(len(f) - 1 for f in want_fams if f) + extra + bridges
         assert (got_t, got_j) == (want_t, want_j), \
             "Terminal count: %d terminals, %d jumpers; from the numbers %d, %d" % (
                 got_t, got_j, want_t, want_j)

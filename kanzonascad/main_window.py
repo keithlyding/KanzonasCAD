@@ -624,7 +624,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
           label="Update",
           tip="Bring the cross-references of every sheet up to date (frozen sheets keep theirs)")
         A("xref_freeze", "&Freeze cross-references", self.freeze_xrefs, icon="xref_freeze",
-          checkable=True, label="Freeze sheet",
+          checkable=True, label="Freeze xrefs",
           tip="Keep this sheet's cross-references as they are now (an issued sheet); untick to "
               "let them follow the drawing again")
         A("xref_auto", "Update cross-references &automatically", self.auto_xrefs,

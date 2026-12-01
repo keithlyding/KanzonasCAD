@@ -1207,9 +1207,10 @@ when it is opened, and its cross-references the new size unless it was changed.<
 <li>They follow every change. <b>Update cross-references automatically</b> (Schematic tab,
 Sheets menu) turns that off for the project: every sheet then keeps what it shows until
 <b>Update cross-references</b>.</li>
-<li><b>Freeze cross-references</b> (Schematic tab, Sheets menu) holds the current sheet's
+<li><b>Freeze cross-references</b> (<b>Freeze xrefs</b> on the Schematic tab, Sheets menu) holds the current sheet's
 references as they are, for a sheet that has been issued; Update cross-references leaves it
-alone until you untick Freeze.</li>
+alone until you untick Freeze. It freezes only the cross-references: to keep a sheet's wire
+numbers and device tags as they are, use <b>Lock numbers...</b>.</li>
 <li>While any sheet shows references that aren't what the drawing says, the status bar says
 <b>Cross-references out of date</b>, with the sheets in its tip; click it to update them.</li>
 </ul>
@@ -1408,8 +1409,10 @@ command line names the pin: drop it to one side), and where a stretched neighbou
 would pass through a pin or another wire's end, that leg takes another way, as a moved
 symbol's wires do (see Moving a symbol drags its wires): another square way (the run then
 perhaps shorter on its line, the leg coming in from the pin's outer side), else round the
-symbols, else a straight slanted piece. The preview shows the plain drag; the clear way is
-worked out when you click.</p>
+symbols, else a straight slanted piece. The way it takes still runs past every pin the wire
+stays on (a pin on a neighbour the drag made longer keeps its wire: the leg comes back in at
+the neighbour's old corner). The preview shows the plain drag; the clear way is worked out
+when you click.</p>
 <p>Drawing a wire or a bus, <b>pins and wire ends always pull the point onto them</b> (the
 green snap marker shows it), even with Object snap (F3) off, so a wire lands exactly on the
 pin you click near; a symbol's insertion point (its middle, which is not a pin) is never a
