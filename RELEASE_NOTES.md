@@ -14,6 +14,11 @@ build fails without them.
   number i, ii, iii and the schematic sheets 1, 2, 3, so adding a panel page never changes a
   schematic page's number, wire numbers or tags. Grid references, cross-references, title
   blocks and reports show the Roman page (ii-D1).
+
+**Fixed**
+- Terminal strips: Remove jumper no longer seems to take off a jumper that terminals on one
+  wire's junctions always have (the button now stays grayed for them).
+
 ## 0.31.7
 
 **New**
