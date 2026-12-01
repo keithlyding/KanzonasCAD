@@ -6,6 +6,19 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.4
+
+**Fixed**
+- A symbol moved (or rotated, aligned, stretched) next to other symbols could still drag one
+  of its wires through another symbol's pin, joining two circuits, when the usual ways were
+  all blocked. Its wires now look for any square way through the gaps between the pins
+  before falling back to a slanted piece, and may come back onto the wire at a pin it
+  already ran through.
+- Stretch could run a wire through a pin when the window caught both of its ends but not its
+  corners.
+- A dragged or stretched wire could stop a hair (0.0024") short of another wire's end, so
+  the two looked joined and weren't. Such ways are now avoided.
+
 ## 0.31.3
 
 **Fixed**

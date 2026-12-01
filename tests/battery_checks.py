@@ -2134,15 +2134,17 @@ def tag_digits_right(project, sheet, only=None):
 def wire_page_full(project, page):
     """(0.31) Every count of page is taken in the project's wire digits (01-99, 001-999...),
     read from the wires' numbers here: numbering leaves a new wire there unnumbered (No said
-    to more digits)."""
+    to more digits). A number with capital letters after the count holds that count too
+    (1510C, an outlet's off 1510, typed: the long battery, 0.31.3, seed 202611309, step
+    1954, page 15's last count free but for it), read as numbering reads it (wirenums.split)."""
     from kanzonascad import wirenums
     w = wirenums.digits(project)
     got = set()
     for sh in project.sheets:
         for x in sh.wires():
-            n = x.num or ""
-            if n.startswith(page) and len(n) == len(page) + w and n[len(page):].isdigit():
-                got.add(int(n[len(page):]))
+            parts = wirenums.split(x.num or "", w)
+            if parts and parts[0] == page:
+                got.add(parts[1])
     return len(got - {0}) >= 10 ** w - 1
 
 
@@ -2920,8 +2922,10 @@ def stretched_clear_of_pins(project, ed, drag=False):
     steps 599 and 620: a run dragged and an end grip dragged, their own wires taken for wires
     a symbol dragged). drag: ed dragged wires by their own grips (a run dragged sideways, ends
     picked and dragged: the owner, Dec 2026, the same rule; those two steps of seed 603 were
-    real), checked whether or not a symbol moved; an end dropped on a pin lands there (a
-    wire's two ends left out, as for every stretched wire)."""
+    real), and Stretch (its wires' ends moved, their corners outside the window left: the
+    long battery, 0.31.3, seed 202611312, step 1439), checked whether or not a symbol
+    moved; an end dropped on a pin lands there (a wire's two ends left out, as for every
+    stretched wire)."""
     if not drag and not any(old != new for _s, old, new in getattr(ed, "pin_moves", ())):
         return 0
     changed, wires_ = {}, []
@@ -3025,6 +3029,14 @@ def copies_blank(project, ed):
                         roots = wirenums._sheet_groups(s)
                     held = {w.num for w in s.wires() if w.id not in ids and w.num_lock and
                             roots.get(w.id) == roots.get(e.id)}
+                    # (and the name of a destination arrow the step didn't add on a wire of
+                    # its group: joined to its source's wire, the copy is that wire, number
+                    # and all; the long battery, 0.31.3, seed 202611302, step 1387: a copy
+                    # dropped across destination 180001)
+                    group = [w for w in s.wires() if roots.get(w.id) == roots.get(e.id)]
+                    held |= {(a.attrs.get("TAG") or "").strip() for a in s.inserts()
+                             if a.id not in ids and a.block == wirenums.ARROWS[1] and
+                             any(w.touches(q, TOL) for _n, q in a.pin_points() for w in group)}
                     if e.num not in held and cut_from(sid, e) is not None:
                         # (a piece: its group's number is one typed for a wire cut into it,
                         # this one's or, joined by the copy's pin to a piece of another, that

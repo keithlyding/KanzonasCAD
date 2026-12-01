@@ -1161,11 +1161,14 @@ def _stretched_clear(ed, sheet, olds):
                 if G.dist(new.points[i], old.points[i]) > 1e-9}
         if not ends:
             continue
-        if len(ends) == 2:
+        if len(ends) == 2 and len(new.points) == len(old.points):
+            # (moved whole: every point alike, not only its two ends, a wire whose middle
+            # stayed outside the window has its two ends moved alike too, the long battery,
+            # 0.31.3, seed 202611312, step 1439: its corner slid through a PLC module's pin)
             d0 = (ends[0][0] - old.points[0][0], ends[0][1] - old.points[0][1])
-            d1 = (ends[-1][0] - old.points[-1][0], ends[-1][1] - old.points[-1][1])
-            if G.dist(d0, d1) <= 1e-9:
-                continue                        # (moved whole)
+            if all(G.dist((v[0] - u[0], v[1] - u[1]), d0) <= 1e-9
+                   for u, v in zip(old.points, new.points)):
+                continue
         got = stretch_ends(sheet, ed.project.settings, old, ends)
         if [tuple(q) for q in got.points] != [tuple(q) for q in new.points] and \
                 len(got.points) >= 2:
