@@ -7654,9 +7654,12 @@ def real_drawing(log, out, path=None):
 
 # ---- 6b. Fit on many drawings ------------------------------------------------------------------
 def fit_many(log, out):
+    around = BC.CHECKED["doesn't fit: a drawing around the title block fits"]
     n = BC.fit_cases(random.Random(13), 300)
+    around = BC.CHECKED["doesn't fit: a drawing around the title block fits"] - around
     return "%d drawings of every size and place, with notes at their edges, on sheets of " \
-        "every size, turn and scale: after Fit each fits, and the next bigger scale doesn't" % n
+        "every size, turn and scale: after Fit each fits, and the next bigger scale doesn't; " \
+        "%d spread around the title block, nothing on it, fit" % (n, around)
 
 
 # ---- 7. Windows paths ----------------------------------------------------------------------------
