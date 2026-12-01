@@ -458,7 +458,7 @@ nobody understands).
     possibly otherwise. Not done: an A-coded 4-pin, M8, other codings (B, X, power codings).
   - **Terminals at a tee, footprints numbered along the rail** (the owner's 24 VDC
     distribution, a rail with drops, TB901/TB902; his three choices, Nov 30 2026):
-    - *Auto-turn at a tee* (replaced in 0.31.6: the terminal goes centered on the junction,
+    - *Auto-turn at a tee* (replaced in 0.31.7: the terminal goes centered on the junction,
       below). Decided here: a strip's terminal is a
       2-pin symbol with a TERM attribute (the JIC and IEC Terminal, or a block of your own so
       made); picked on or within its own length (1/16") of a point where wires leave three
@@ -506,7 +506,7 @@ nobody understands).
       alike, the second) left as it is and named on the command line; No leaves them.
       Renumber sheet doesn't ask (decided here: one click, no window; it doesn't share Update
       numbers' path). fpnumber.dashed / convert_dashed.
-- 0.31.6 (owner, Dec 1 2026: "terminals at junctions, plus two fixes (one release)"; his
+- 0.31.7 (owner, Dec 1 2026: "terminals at junctions, plus two fixes (one release)"; his
   answers the same day):
   - **A terminal on a junction** (replaces 0.31.1's *Auto-turn at a tee* above): a strip's
     terminal picked on or within its length of a junction (a tee, a + joined with a dot) goes

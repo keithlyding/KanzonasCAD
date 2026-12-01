@@ -7734,7 +7734,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.leftovers_not_taken(p, p.undo_stack[-1])
                 BC.copies_blank(p, p.undo_stack[-1])
                 BC.stretched_clear_of_pins(p, p.undo_stack[-1],
-                                           drag=name in ("wire_run", "grips"))
+                                           drag=name in ("wire_run", "grips", "stretch"))
             BC.arrows_follow_sources(p)
             check_sheet(s)
             blocks_known(p, s)

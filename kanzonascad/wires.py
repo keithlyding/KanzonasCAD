@@ -92,6 +92,32 @@ def _met(sheet, pts, wid, inner=True, where=False):
     return out if where else set(out)
 
 
+def _near_misses(sheet, pts, wid):
+    """How many pins and other wires' ends a path for wire wid passes or stops just short
+    of (nearer than PULL, farther than TOL), and how many of its own corners and ends stop
+    just short of another wire: wires that look joined and aren't (the long battery, 0.31.3,
+    seed 202611303, step 1016: an end dragged onto an end off the grid, its way round turned
+    halfway, 0.0024" short of the next wire's end)."""
+    n = 0
+    for a, b in zip(pts, pts[1:]):
+        for e in sheet.query((min(a[0], b[0]) - PULL, min(a[1], b[1]) - PULL,
+                              max(a[0], b[0]) + PULL, max(a[1], b[1]) + PULL)):
+            if isinstance(e, Insert):
+                qs = [q for _n, q in e.pin_points()]
+            elif isinstance(e, Wire) and e.id != wid:
+                qs = [e.points[0], e.points[-1]]
+            else:
+                continue
+            n += sum(1 for q in qs if TOL < G.dist_to_segment(q, a, b) < PULL)
+    for p in pts:
+        for o in sheet.query((p[0] - PULL, p[1] - PULL, p[0] + PULL, p[1] + PULL)):
+            if isinstance(o, Wire) and o.id != wid:
+                d = min(G.dist_to_segment(p, c, d) for c, d in zip(o.points, o.points[1:]))
+                if TOL < d < PULL:
+                    n += 1
+    return n
+
+
 def _overlaps(sheet, pts, wid):
     """How many runs of other wires lie along the path's own (drawn over one another, two
     wires look like one)."""
@@ -147,8 +173,12 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
     symbols, as Wire draws them with wire_around on (here whatever that setting: a wire
     through a pin is never wanted), kept the project's wire_clear from them, then a grid step
     farther each time (wires of a bus moved together each find a way round of their own, side
-    by side, not over the first one's); then a straight slanted piece. Taken: the one that
-    joins nothing new, then lies along no other wire, then is square, then crosses no symbol,
+    by side, not over the first one's); then the shortest square way on the 1/8" grid that
+    meets nothing new (grid_way; to the first three of those places only); then a straight
+    slanted piece (the owner, Dec 2026: round the pins first, then slanted). Besides the
+    wire's corners, each way may come back onto the wire at a pin or wire end it ran through
+    on those runs. Taken: the one that joins nothing new, then stops just short of nothing
+    (_near_misses), then lies along no other wire, then is square, then crosses no symbol,
     then the first of those kinds, then the shortest with the fewest corners. When every way
     joins something it stays new, as before (a move isn't refused: the symbol goes where it
     was put). keep: when given, a way it says no to (path: from the wire's end 0, as it
@@ -157,7 +187,11 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
     end old had and new still has (keeps: a pin on the wire's middle loses its wire; keep
     says so for a dragged run's leg, run_legs_clear)."""
     from .model import _unfolded
-    if len(new.points) < 2 or not (_met(sheet, new.points, new.id) - met):
+    if len(new.points) < 2:
+        return new
+    joins = bool(_met(sheet, new.points, new.id) - met)
+    misses = _near_misses(sheet, new.points, new.id)
+    if not joins and not misses:
         return new
     held = []
     if keep is None:
@@ -178,6 +212,16 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
         clear = CLEAR
     clear = clear if clear > 0 else CLEAR
     anchors = [(pts[j], pts[j + 1:]) for j in range(1, min(len(pts), 4))]
+    # (and the pins and wire ends old ran through on those runs, so a way can come back onto
+    # the wire there: a pin on its middle it must keep, with no clear way to its next corner,
+    # the long battery, 0.31.3, seed 202611305, step 11: breakers piled on one another)
+    on_old = list(_met(sheet, old.points, old.id, where=True).values())
+    for j in range(min(len(pts) - 1, 3)):
+        u, v = pts[j], pts[j + 1]
+        inner = sorted((G.dist(u, q), q) for q in on_old
+                       if G.dist_to_segment(q, u, v) <= TOL and not _same(q, u) and
+                       not _same(q, v))
+        anchors += [(tuple(q), pts[j + 1:]) for _d, q in inner]
     # (and in at the first point it must keep, another wire's end or a pin on its middle: every
     # way in at a corner past it leaves it (the battery, seed 566, steps 31 and 352: a fuse
     # moved across another one, a terminal moved past a resistor's pin, their wires' other
@@ -203,6 +247,12 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
                 for h in (True, False):
                     yield route_around(sheet, p, a, route(p, a, h), clear + n * 0.125), rest
 
+    def grid():
+        for a, rest in anchors[:3]:
+            way = grid_way(sheet, p, a, old.id, met)
+            if way is not None:
+                yield way, rest
+
     def slanted():
         for a, rest in anchors:
             yield [a], rest
@@ -216,13 +266,13 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
                      for u, v in zip(q, q[1:]) for _e, bb in boxes)
         slant = any(abs(u[0] - v[0]) > TOL and abs(u[1] - v[1]) > TOL
                     for u, v in zip(q, q[1:]))
-        return (len(_met(sheet, q, w.id) - met), _overlaps(sheet, q, w.id), slant, inside,
-                kind, cost)
+        return (len(_met(sheet, q, w.id) - met), _near_misses(sheet, q, w.id),
+                _overlaps(sheet, q, w.id), slant, inside, kind, cost)
     seen = set()
     best, got = None, new
     # (kind by kind, so a way round is only looked for when no simple square way is clear;
     # within a kind the cheapest first: the first clear all round ends the search)
-    for kind, ways in enumerate((square, around, slanted)):
+    for kind, ways in enumerate((square, around, grid, slanted)):
         cands = []
         for piece, rest in ways():
             path = _unfolded([p] + list(piece) + list(rest))
@@ -243,13 +293,151 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
             sc = score(cand, kind, cost)
             if best is None or sc < best:
                 best, got = sc, cand
-            if sc[:4] == (0, 0, False, False):
+            if sc[:5] == (0, 0, 0, False, False):
                 break
-        if best is not None and best[:4] == (0, 0, False, False):
+        if best is not None and best[:5] == (0, 0, 0, False, False):
             break
-    if best is None or best[0] > 0:
+    if best is None or best[0] > 0 or (not joins and best[1] >= misses):
         return new
     return got
+
+
+def _points_of(sheet, keys):
+    """Where the things _met names are now: {key: point}."""
+    out = {}
+    for key in keys:
+        e = sheet.entities.get(key[1])
+        if key[0] == "pin" and isinstance(e, Insert):
+            pins = e.pin_points()
+            if key[3] < len(pins):
+                out[key] = pins[key[3]][1]
+        elif key[0] == "end" and isinstance(e, Wire) and e.points:
+            out[key] = tuple(e.points[key[2]])
+    return out
+
+
+GRID_NODES = 20000  # (a grid way is looked for on at most this many crossings: else none)
+
+
+def grid_way(sheet, p, a, wid, met):
+    """The corner points (from p, a last) of the shortest square way from p to a, with the
+    fewest corners, on the 1/8" grid through p and a, that passes no symbol pin and no other
+    wire's end but those in met (what the wire met already: on them it may), comes no nearer
+    than PULL to any of them without being on it, turns or ends on no other wire and lies along
+    none; None when there is none in the area round them (2" more each way) or that area is too
+    big to search. The last resort before a slanted piece for a stretched or dragged wire, when
+    no plain square way and no way round the symbols is clear (the long battery, 0.31.3, seed
+    202611305, step 2247: a contact moved into a tangle of wires and pins)."""
+    import heapq
+    from bisect import bisect_left, bisect_right
+    k = sheet.k()
+    g, pad = 0.125 * k, 2.0 * k
+    x0, y0 = min(p[0], a[0]) - pad, min(p[1], a[1]) - pad
+    x1, y1 = max(p[0], a[0]) + pad, max(p[1], a[1]) + pad
+
+    def lattice(lo, hi, vs):
+        out = set()
+        for v in vs:
+            i0, i1 = math.ceil((lo - v) / g - 1e-9), math.floor((hi - v) / g + 1e-9)
+            if (i1 - i0) * len(vs) > 2 * math.sqrt(GRID_NODES):
+                return None
+            out.update(round(v + i * g, 9) for i in range(i0, i1 + 1))
+        return sorted(out)
+    xs = lattice(x0, x1, {p[0], a[0]})
+    ys = lattice(y0, y1, {p[1], a[1]})
+    if xs is None or ys is None or len(xs) * len(ys) > GRID_NODES:
+        return None
+    region = (x0 - PULL, y0 - PULL, x1 + PULL, y1 + PULL)
+    near_ok = list(_points_of(sheet, met).values()) + [tuple(p), tuple(a)]
+    pts, segs = [], []                  # (points to keep off (allowed: on it), other wires' runs)
+    for e in sheet.query(region):
+        if isinstance(e, Insert):
+            pts += [(q, any(_same(q, m) for m in near_ok)) for _n, q in e.pin_points()]
+        elif isinstance(e, Wire) and e.id != wid:
+            pts += [(tuple(q), any(_same(q, m) for m in near_ok))
+                    for q in (e.points[0], e.points[-1])]
+            segs += list(zip(e.points, e.points[1:]))
+    # (per grid line, the points within PULL of it and the other wires' runs along it)
+    rows = {j: [] for j in range(len(ys))}
+    cols = {i: [] for i in range(len(xs))}
+    for q, ok in pts:
+        for j in range(bisect_left(ys, q[1] - PULL), bisect_right(ys, q[1] + PULL)):
+            rows[j].append((q[0], ok and abs(ys[j] - q[1]) <= TOL))
+        for i in range(bisect_left(xs, q[0] - PULL), bisect_right(xs, q[0] + PULL)):
+            cols[i].append((q[1], ok and abs(xs[i] - q[0]) <= TOL))
+    runs_h = {j: [] for j in range(len(ys))}
+    runs_v = {i: [] for i in range(len(xs))}
+    on_wire = set()                     # (crossings on another wire: no corner or end there)
+    for c, d in segs:
+        if abs(c[1] - d[1]) <= TOL:
+            for j in range(bisect_left(ys, c[1] - PULL), bisect_right(ys, c[1] + PULL)):
+                lo, hi = sorted((c[0], d[0]))
+                if abs(ys[j] - c[1]) <= TOL:
+                    runs_h[j].append((lo, hi))
+                for i in range(bisect_left(xs, lo - PULL), bisect_right(xs, hi + PULL)):
+                    on_wire.add((i, j))
+        elif abs(c[0] - d[0]) <= TOL:
+            for i in range(bisect_left(xs, c[0] - PULL), bisect_right(xs, c[0] + PULL)):
+                lo, hi = sorted((c[1], d[1]))
+                if abs(xs[i] - c[0]) <= TOL:
+                    runs_v[i].append((lo, hi))
+                for j in range(bisect_left(ys, lo - PULL), bisect_right(ys, hi + PULL)):
+                    on_wire.add((i, j))
+        else:
+            for i, x in enumerate(xs):
+                for j, y in enumerate(ys):
+                    if G.dist_to_segment((x, y), c, d) < PULL:
+                        on_wire.add((i, j))
+    start = (xs.index(round(p[0], 9)), ys.index(round(p[1], 9)))
+    goal = (xs.index(round(a[0], 9)), ys.index(round(a[1], 9)))
+    on_wire -= {start, goal}
+
+    def clear(line, lo, hi):
+        """No point near this piece of a grid line (lo..hi along it) but one allowed on it."""
+        return not any(lo - PULL < v < hi + PULL and not (ok and lo - TOL <= v <= hi + TOL)
+                       for v, ok in line)
+
+    def free(runs, lo, hi):
+        return not any(min(hi, r1) - max(lo, r0) > TOL for r0, r1 in runs)
+
+    def step_ok(i, j, ni, nj):
+        if (ni, nj) in on_wire:
+            return False
+        if nj == j:
+            lo, hi = sorted((xs[i], xs[ni]))
+            return clear(rows[j], lo, hi) and free(runs_h[j], lo, hi)
+        lo, hi = sorted((ys[j], ys[nj]))
+        return clear(cols[i], lo, hi) and free(runs_v[i], lo, hi)
+    best = {(start, None): 0.0}
+    heap = [(0.0, start, None)]
+    came = {}
+    end = None
+    while heap:
+        cost, node, way = heapq.heappop(heap)
+        if best.get((node, way), 1e300) < cost - 1e-12:
+            continue
+        if node == goal:
+            end = (node, way)
+            break
+        i, j = node
+        for di, dj, w in ((1, 0, "x"), (-1, 0, "x"), (0, 1, "y"), (0, -1, "y")):
+            ni, nj = i + di, j + dj
+            if not (0 <= ni < len(xs) and 0 <= nj < len(ys)) or not step_ok(i, j, ni, nj):
+                continue
+            nc = cost + abs(xs[ni] - xs[i]) + abs(ys[nj] - ys[j]) + \
+                (BEND * k if way is not None and way != w else 0.0)
+            if nc < best.get(((ni, nj), w), 1e300) - 1e-12:
+                best[((ni, nj), w)] = nc
+                came[((ni, nj), w)] = (node, way)
+                heapq.heappush(heap, (nc, (ni, nj), w))
+    if end is None:
+        return None
+    out, st = [], end
+    while st is not None and st != (start, None):
+        out.append((xs[st[0][0]], ys[st[0][1]]))
+        st = came.get(st)
+    out.reverse()
+    return out[:-1] + [tuple(a)]
 
 
 def keeps(sheet, old, pts):
@@ -305,7 +493,8 @@ def end_drag_clear(sheet, settings, old, new):
     owner, Dec 2026: a dragged wire never passes through a pin it didn't touch before, which
     joins two circuits): new when its way joins nothing new, else a way from the end to the
     rest of the wire that doesn't, as a symbol's stretched wire takes (_stretch_clear: the
-    other square ways, then round the symbols, then a straight slanted piece, else new). The
+    other square ways, then round the symbols, then a square way on the grid, then a straight
+    slanted piece, else new). The
     end itself stays where it was dropped: on a pin, it lands on that pin. A corner dragged,
     or both ends (moved alike: the wire moves whole), is left as dragged."""
     if len(new.points) < 2 or len(old.points) < 2:

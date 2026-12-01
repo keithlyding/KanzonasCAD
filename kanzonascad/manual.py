@@ -1416,7 +1416,8 @@ command line names the pin: drop it to one side), and where a stretched neighbou
 would pass through a pin or another wire's end, that leg takes another way, as a moved
 symbol's wires do (see Moving a symbol drags its wires): another square way (the run then
 perhaps shorter on its line, the leg coming in from the pin's outer side), else round the
-symbols, else a straight slanted piece. The way it takes still runs past every pin the wire
+symbols, else any square way through the gaps between the pins, else a straight slanted piece.
+The way it takes still runs past every pin the wire
 stays on (a pin on a neighbour the drag made longer keeps its wire: the leg comes back in at
 the neighbour's old corner). The preview shows the plain drag; the clear way is worked out
 when you click.</p>
@@ -1537,10 +1538,14 @@ wire never runs through another symbol's pin or another wire's end on the way (t
 it there): where the jog would, it takes another square way, clear of the symbols' drawings
 (in from the side of the pin, say), else a way round the symbols, square, as Wire draws it
 (even with "Wires go around the symbols in their way" off), each wire of a bus its
-own way, side by side. A wire with another wire teed onto it, or a pin on its middle, keeps
-them: its way comes back in at the first of them. Only where no way round is clear does it take a straight slanted
+own way, side by side, else any square way through the gaps between the pins and wire ends
+nearby (the shortest, with the fewest corners). A wire with another wire teed onto it, or a pin
+on its middle, keeps them: its way may come back in at any of them on its first runs. The way it
+takes stops just short of no pin or wire (one that would look joined and isn't). Only where no
+square way is clear does it take a straight slanted
 piece from the pin to the rest of the wire: tidy it afterward with grips or by drawing the
-wire again. Stretch does the same. Select the wires too and they move with it instead.</li>
+wire again. Stretch does the same, also for a wire whose two ends it moved alike while its
+corners stayed outside the window. Select the wires too and they move with it instead.</li>
 <li><b>Placing a symbol on a wire</b> cuts the wire between the symbol's pins, as AutoCAD
 Electrical does: drop a contact onto a rung and it is wired in. The same goes for a symbol
 copied (Copy), moved (Move) or pasted (Ctrl+V) onto a wire: the wire is cut between its pins and
@@ -1567,8 +1572,9 @@ line says so).</li>
 <li>Wires are ordinary objects otherwise: grips stretch their corners (an end dropped less than
 0.01" from a pin or another wire is put on it; an end dragged lands where you drop it, on a
 pin too, but the wire on its way there never passes through a pin or another wire's end it
-didn't touch before: it takes another square way, else round the symbols, else a straight
-slanted piece; the preview shows the plain drag), Trim and Erase work on
+didn't touch before: it takes another square way, else round the symbols, else any square way
+through the gaps between the pins, else a straight slanted piece; the preview shows the plain
+drag), Trim and Erase work on
 them (trimmed pieces stay wires), and they print and export (DXF) as polylines.</li>
 </ul>
 

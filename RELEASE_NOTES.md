@@ -6,7 +6,7 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
-## 0.31.6
+## 0.31.7
 
 **New**
 - A terminal dropped on a wire junction (a tee, or a cross with a dot) now sits right on
@@ -23,12 +23,23 @@ build fails without them.
   (which connected them with a dot): the end now stops just short of it.
 - When inserting a contact or terminal, the "Belongs to" prompt now shows "on its own" as
   the default, matching what Enter does.
-- Stretch no longer drags a wire through a symbol's pins when both of the wire's ends are
-  inside the window but its middle isn't: the wire now goes around them.
 - A footprint you insert now gets its block's catalog number, manufacturer and
   description, also when you set them with Block properties in the project. If it is
   linked to a device with a different catalog number, the device's is kept and you are
   told.
+
+## 0.31.6
+
+**Fixed**
+- A symbol moved (or rotated, aligned, stretched) next to other symbols could still drag one
+  of its wires through another symbol's pin, joining two circuits, when the usual ways were
+  all blocked. Its wires now look for any square way through the gaps between the pins
+  before falling back to a slanted piece, and may come back onto the wire at a pin it
+  already ran through.
+- Stretch could run a wire through a pin when the window caught both of its ends but not its
+  corners.
+- A dragged or stretched wire could stop a hair (0.0024") short of another wire's end, so
+  the two looked joined and weren't. Such ways are now avoided.
 
 ## 0.31.5
 
