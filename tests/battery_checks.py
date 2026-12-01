@@ -1297,6 +1297,55 @@ def _beside_outlet_wire(project, sheet, wire, q, want):
     return False
 
 
+def _arrow_joined_outlets(project, sheet, wire):
+    """The numbers (phase and letter) of the distribution outlets' T pins on the wires joined
+    to wire on its sheet or through source and destination arrows of one name, on any sheet:
+    what that one conductor may be numbered."""
+    from kanzonascad import wirenums
+    seen, names, todo = set(), set(), [(sheet, wire.id)]
+    while todo:
+        sh, wid = todo.pop()
+        if (sh.id, wid) in seen:
+            continue
+        roots = wirenums._sheet_groups(sh)
+        group = [w for w in sh.wires() if roots.get(w.id) == roots.get(wid)]
+        seen |= {(sh.id, w.id) for w in group}
+        for a in sh.inserts():
+            if a.block in wirenums.ARROWS and a.attrs.get("TAG") and any(
+                    w.touches(q) for _n, q in a.pin_points() for w in group):
+                name = a.attrs["TAG"].strip()
+                if name in names:
+                    continue
+                names.add(name)
+                for sh2 in project.sheets:
+                    for b in sh2.inserts():
+                        if b.block in wirenums.ARROWS and (b.attrs.get("TAG") or "").strip() == \
+                                name:
+                            todo += [(sh2, w.id) for _n, q in b.pin_points()
+                                     for w in sh2.wires() if w.touches(q)]
+    out = set()
+    for sh in project.sheets:
+        for e in sh.inserts():
+            d = e.defn
+            if d is None or d.wiring != "pdb" or not e.attrs.get("PARENT"):
+                continue
+            k = (e.attrs.get("OUTLET") or "").strip()
+            if not k.isdigit() or int(k) < 1:
+                continue
+            for n, q in e.pin_points():
+                if not n.startswith("T") or not any(
+                        (sh.id, w.id) in seen and w.touches(q) for w in sh.wires()):
+                    continue
+                for bs in project.sheets:
+                    for b in bs.inserts():
+                        if b.defn is not None and b.defn.wiring == "pdb" and \
+                                b.attrs.get("DEV") == e.attrs["PARENT"]:
+                            q2 = dict(b.pin_points()).get("L" + n[1:])
+                            out |= {w.num + wirenums.letters(int(k) - 1) for w in bs.wires()
+                                    if q2 is not None and w.num and w.touches(q2)}
+    return out
+
+
 def own_wire_number_wrong(project, sheet, wire, split, page=None):
     """Why the number of a wire of its own (not a tap) at a source arrow is wrong, or None:
     a number of its page; but a wire on a distribution block outlet's T pin takes its block's
@@ -1333,6 +1382,12 @@ def own_wire_number_wrong(project, sheet, wire, split, page=None):
             want = phase.pop() + letter
             if num != want and _beside_outlet_wire(project, sheet, wire, q, want):
                 break
+            if num != want and num in _arrow_joined_outlets(project, sheet, wire):
+                # (arrows join it to another outlet's terminal of that phase: one conductor,
+                # one number, either outlet's; the long battery, 0.31.3, seed 202611305, step
+                # 2198: outlet 2's T2 wire carried by arrows to outlet 1's, 1097A)
+                CHECKED["a source's wire joined by arrows to another outlet: one of theirs"] += 1
+                return None
             CHECKED["a source's wire on a distribution outlet takes its phase's number"] += 1
             return None if num == want else "a source arrow's wire on outlet %s's %s took %s, " \
                 "not %s" % (k, n, num, want)
