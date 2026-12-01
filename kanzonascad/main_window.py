@@ -3163,8 +3163,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
 
     def fit_scale(self):
         """Fit: the biggest scale at which what is drawn (or the cabinet) fits, the drawing
-        moved to the middle when it wouldn't lie inside where it is. With neither, the Sheet
-        scale window (for the cabinet's size)."""
+        moved to the middle only when, where it is, something would be past the border or on
+        the title block at that scale. With neither, the Sheet scale window (for the
+        cabinet's size)."""
         v = self.view()
         if v is None or v.sheet() is v.project.title_block:
             return
@@ -3175,9 +3176,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             self.sheet_scale()
             return
         name, val = fit
-        box = scalefit.box_at(s, val)               # (as it will be at that scale)
-        area, tb = scalefit.room(p, s)
-        move = box is not None and not scalefit.placed_inside(box, val, area, tb)
+        # (left where it is when nothing would be past the border or on the title block at
+        # that scale, judged object by object: the owner, Dec 2026, "Don't move if it fits")
+        move = scalefit.misfit_at(p, s, val) is not None
         scalefit.apply(p, s, name, val, center=move)
         self.cmdline.add_history("Sheet %s: Fit, scale %s%s" % (
             p.sheet_number(s), s.scale_text(), " (the drawing moved to the middle)" if move

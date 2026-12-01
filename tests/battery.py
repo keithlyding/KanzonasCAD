@@ -6063,11 +6063,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             name, val = rnd.choice(scalefit.presets_like(s.scale_name))
             win._set_scale(name, val)
         elif scalefit.fit_for(p, s) is not None:        # (else it opens the Sheet scale window)
-            if 1.0 / scalefit.fit_for(p, s)[1] > MAX_K:
+            val = scalefit.fit_for(p, s)[1]
+            if 1.0 / val > MAX_K:
                 BC.CHECKED["Fit past 1:100 left out (drawings kept realistic)"] += 1
                 return
-            win.fit_scale()
-            BC.fit_oracle(p, s)
+            BC.fit_checked(p, s, val, win.fit_scale)
 
     # ---- sheets of every size, turn and scale, several of them -------------------------------
     def op_world():
@@ -8332,8 +8332,7 @@ def real_drawing(log, out, path=None):
                 x for x in shown if x in ("AB", "700-HA32A1", "PANEL")][:3]
     assert scalefit.outside(p, s) is None, "opened, it runs %s" % scalefit.outside(p, s)
     if scalefit.fit_for(p, s) is not None:
-        win.fit_scale()
-        BC.fit_oracle(p, s)
+        BC.fit_checked(p, s, scalefit.fit_for(p, s)[1], win.fit_scale)
     v.zoom("extents")
     assert BC.view_shows(v, s.extents())
     v.select_all()
@@ -8359,12 +8358,16 @@ def real_drawing(log, out, path=None):
 
 # ---- 6b. Fit on many drawings ------------------------------------------------------------------
 def fit_many(log, out):
+    left_key = "Fit left a drawing around the title block where it was"
     around = BC.CHECKED["doesn't fit: a drawing around the title block fits"]
+    left = BC.CHECKED[left_key]
     n = BC.fit_cases(random.Random(13), 300)
     around = BC.CHECKED["doesn't fit: a drawing around the title block fits"] - around
+    left = BC.CHECKED[left_key] - left
     return "%d drawings of every size and place, with notes at their edges, on sheets of " \
         "every size, turn and scale: after Fit each fits, and the next bigger scale doesn't; " \
-        "%d spread around the title block, nothing on it, fit" % (n, around)
+        "%d spread around the title block, nothing on it, fit; %d of those Fit left where " \
+        "they were" % (n, around, left)
 
 
 # ---- 7. Windows paths ----------------------------------------------------------------------------

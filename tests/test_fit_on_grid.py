@@ -6,6 +6,8 @@ check, seed 264)."""
 import random
 import unittest
 
+from tests.util import in_a_free_box
+
 from kanzonascad import model as M
 from kanzonascad import scalefit as F
 
@@ -56,7 +58,7 @@ class FitOnGridTest(unittest.TestCase):
                 moved += 1
             self.assertEqual(off_grid(s), [], "Fit moved the drawing by %s" % (d,))
             area, tb = F.room(p, s)
-            self.assertTrue(F.placed_inside(s.extents(), s.scale, area, tb))
+            self.assertTrue(in_a_free_box(s.extents(), s.scale, area, tb))
         self.assertGreater(moved, 30)           # (the check saw drawings being moved)
 
     def test_turning_the_sheet_keeps_the_drawing_on_the_grid(self):
@@ -88,7 +90,7 @@ class FitOnGridTest(unittest.TestCase):
             d = F.centering(box, 1.0, area, tb)
             self.assertIsNotNone(d)
             moved = (box[0] + d[0], box[1] + d[1], box[2] + d[0], box[3] + d[1])
-            self.assertTrue(F.placed_inside(moved, 1.0, area, tb))
+            self.assertTrue(in_a_free_box(moved, 1.0, area, tb))
 
 
 if __name__ == "__main__":

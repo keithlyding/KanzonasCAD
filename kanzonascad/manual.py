@@ -2344,14 +2344,20 @@ on every sheet, forever. Each sheet has <b>one scale</b> that only sets how big 
 <li><b>Sheet scale...</b> (Panel tab) shows the sheet at its paper size with your drawing
 inside at the scale you pick, says what the scale means in plain words ("1 inch on paper = 4
 inches of panel") and how much of the room the drawing takes, in green when it fits, amber
-when it fits but not where it is (tick <b>Move the drawing to the middle of the free
-space</b>), red when it is too big (it names a scale that fits). Pick 1:1, 1:2, 1:3, 1:4, 1:5,
+when it fits but not where it is (something would run past the border or lie over the title
+block there: tick <b>Move the drawing to the middle of the free space</b>), red when it is too
+big (it names a scale that fits). A drawing spread around the title block, nothing on it, fits
+where it is: green, and the box isn't ticked. Pick 1:1, 1:2, 1:3, 1:4, 1:5,
 1:6, 1:8, 1:9, 1:10, 1:12, 1:16 or 1:20, or an architectural one (3" = 1'-0"...), or type one
 (1:7).</li>
 <li><b>Fit</b> picks the biggest of those scales (the architectural ones on a sheet that has
 one) at which the drawing fits inside the border and clear of the title block; past 1:20, the
-next whole 1:N that fits (1:23). It fits the drawing as a whole, beside or above the title
-block (so it can move it there), and when it has to move the drawing, centers it with a little space kept around it if there is room for that.
+next whole 1:N that fits (1:23). It picks the scale for the drawing as a whole, beside or
+above the title block. When at that scale nothing would run past the border or lie over the
+title block where the drawing is (a drawing at the left and top right, nothing on the title
+block in the corner between them), Fit leaves it where it is; else it moves the whole drawing
+beside or above the title block, centered, with a little space kept around it if there is
+room for that.
 It moves the drawing by whole inches (by 1/2", 1/4" or 1/8" when the room is tight), so a drawing
 on the snap grid stays on it and new wires still meet the old ones; turning a sheet and opening a
 DXF or DWG move it the same way.
@@ -2363,8 +2369,9 @@ size is kept with the sheet, and the next panel sheet offers the one you used la
 <li><b>Rotate sheet clockwise</b> (Ctrl+Shift+Plus) and <b>Rotate sheet counterclockwise</b>
 (Ctrl+Shift+Minus), in the Sheets menu and on the Sheets tab, turn a sheet a quarter turn, for
 a tall, narrow cabinet on a tall sheet. The border, the zones and the title block turn with it,
-as if you turned the paper; the drawing stays upright and stays on the page (one undoable
-step). Grid references follow the turned zones. Sheet properties and the Sheet scale window
+as if you turned the paper; the drawing stays upright and keeps its place from the middle of
+the paper, unless something would then run past the border or lie over the title block: then
+it moves to the middle of the free room (one undoable step). Grid references follow the turned zones. Sheet properties and the Sheet scale window
 set it too (<b>Rotation</b>: upright, turned clockwise, upside down, turned counterclockwise).
 When a quarter turn would print the drawing (or the cabinet) bigger, the Sheet scale window
 says so ("Turned tall it prints bigger: 1:4 instead of 1:5") with a <b>Turn it</b> button; Fit

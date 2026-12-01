@@ -3,7 +3,7 @@ bar's scale menu, Fit and warning."""
 import json
 import unittest
 
-from tests.util import APP, window
+from tests.util import APP, in_a_free_box, window
 
 from kanzonascad import model as M
 from kanzonascad import scalefit as F
@@ -81,7 +81,7 @@ class ScaleFitModelTest(unittest.TestCase):
         self.assertEqual(len(self.p.undo_stack), steps + 1)
         self.assertIsNone(F.outside(self.p, self.s))
         area, tb = F.room(self.p, self.s)
-        self.assertTrue(F.placed_inside(self.s.extents(), s, area, tb))
+        self.assertTrue(in_a_free_box(self.s.extents(), s, area, tb))
         # paper-sized text kept its printed height
         self.assertAlmostEqual(self.s.entities[t.id].height * s, 0.125)
         self.p.undo()
@@ -229,9 +229,8 @@ class FitUpToTheFrameTest(unittest.TestCase):
             ed.add(self.s, M.Polyline([(36.17, -12.64), (91.56, -12.64), (91.56, 21.27),
                                        (36.17, 21.27)], True))
         self.assertEqual(F.fit_for(self.p, self.s), ("", 0.25))
-        box = F.drawing_box(self.s)
         area, tb = F.room(self.p, self.s)
-        self.assertFalse(F.placed_inside(box, 0.25, area, tb))
+        self.assertEqual(F.misfit_at(self.p, self.s, 0.25), "past the border")
         F.apply(self.p, self.s, "", 0.25, center=True)
         self.assertIsNone(F.outside(self.p, self.s))
         b = [c * 0.25 for c in F.drawing_box(self.s)]
@@ -408,6 +407,99 @@ class RotateSheetTest(unittest.TestCase):
         finally:
             v.project.saved_at = len(v.project.undo_stack)
             win.close()
+
+
+class DontMoveIfItFitsTest(unittest.TestCase):
+    """The owner, Dec 2026 ("Don't move if it fits"): a panel at 1:8 drawn at the left and
+    top right, nothing on the title block in the corner between. Fit kept 1:8 but moved the
+    whole drawing above the block (its whole box covers the block), the Sheet scale window
+    said "fits, but not where it is" and ticked Move to the middle, and turning the sheet
+    moved it too. Judged object by object, it fits where it is: it stays."""
+
+    def setUp(self):
+        self.win, self.v = window()
+        self.p = self.v.project
+        self.s = self.v.sheet()                 # ANSI B, title block in the lower right
+        with self.p.edit("panel") as ed:
+            ed.sheet_meta(self.s, kind="panel")
+            ed.sheet_scale(self.s, 1 / 8)
+        k = self.s.k()
+        area, tb = F.room(self.p, self.s)
+        a, t = F.limits(area, tb)
+        tall = a[3] - t[3] - 0.2                # (the room above the block, less a little)
+        top = a[3] - 0.5
+        with self.p.edit("draw") as ed:         # (paper inches -> real)
+            self.left = ed.add(self.s, M.Line((k * (a[0] + 0.5), k * (top - tall)),
+                                              (k * (a[0] + 1.0), k * (top - tall + 0.5))))
+            self.right = ed.add(self.s, M.Line((k * (a[2] - 1.0), k * (top - 0.5)),
+                                               (k * (a[2] - 0.5), k * top)))
+        box = [c / k for c in F.drawing_box(self.s)]
+        # (its whole box covers the title block's corner; each piece is clear of it)
+        self.assertTrue(box[0] < t[0] and box[2] > t[0] + 1 and box[1] < t[3])
+        self.assertIsNone(F.outside(self.p, self.s))
+
+    def tearDown(self):
+        self.p.saved_at = len(self.p.undo_stack)
+        self.win.close()
+
+    def where(self):
+        return {e.id: e.bbox() for e in self.s.entities.values()}
+
+    def test_fit_leaves_it_where_it_is(self):
+        self.assertEqual(F.fit_for(self.p, self.s), ("", 1 / 8))
+        self.assertIsNone(F.misfit_at(self.p, self.s, 1 / 8))
+        before = self.where()
+        self.win.fit_scale()
+        self.assertEqual(self.s.scale_text(), "1:8")
+        self.assertEqual(self.where(), before)
+        self.assertNotIn("doesn't fit", self.win.scale_label.text())
+
+    def test_sheet_scale_window_says_it_fits(self):
+        from kanzonascad.scale_dialog import SheetScaleDialog
+        d = SheetScaleDialog(self.win, self.p, self.s, None)
+        self.assertEqual(d.combo.currentText(), "1:8")
+        self.assertEqual(d.state(d.scale()), "good")
+        self.assertFalse(d.center.isChecked())
+        self.assertNotIn("not where it is", d.usage.text())
+        d.fit()
+        self.assertEqual((d.combo.currentText(), d.state(d.scale())), ("1:8", "good"))
+        self.assertFalse(d.center.isChecked())
+        before = self.where()
+        d.grab()
+        d._ok()
+        self.assertEqual(self.where(), before)
+
+    def test_something_on_the_block_moves_as_before(self):
+        from kanzonascad.scale_dialog import SheetScaleDialog
+        k = self.s.k()
+        area, tb = F.room(self.p, self.s)
+        with self.p.edit("on the block") as ed:
+            ed.add(self.s, M.Circle(((tb[0] + tb[2]) / 2 * k, (tb[1] + tb[3]) / 2 * k), 2.0))
+        self.assertEqual(F.outside(self.p, self.s), "over the title block")
+        d = SheetScaleDialog(self.win, self.p, self.s, None)
+        self.assertTrue(d.center.isChecked())
+        d.fit()                                 # (a smaller scale: the block is in its box)
+        self.assertTrue(d.center.isChecked())
+        self.assertEqual(d.state(d.scale()), "good")        # (moved to the middle)
+        d.center.setChecked(False)
+        self.assertEqual(d.state(d.scale()), "warn")
+        d.close()
+        before = self.where()
+        self.win.fit_scale()
+        self.assertNotEqual(self.where(), before)
+        self.assertIsNone(F.outside(self.p, self.s))
+        self.assertTrue(in_a_free_box(F.drawing_box(self.s), self.s.scale, *F.room(self.p,
+                                                                                    self.s)))
+
+    def test_turning_doesnt_move_it(self):
+        # upside down the paper keeps its size (nothing need move) and the title block is in
+        # the top left: the left piece is below it, the right piece far from it
+        before = self.where()
+        self.assertIsNone(F.turned_offset(self.p, self.s, 180))
+        F.apply(self.p, self.s, self.s.scale_name, self.s.scale, rotation=180)
+        self.assertEqual(self.s.rotation, 180)
+        self.assertIsNone(F.outside(self.p, self.s))
+        self.assertEqual(self.where(), before)
 
 
 if __name__ == "__main__":

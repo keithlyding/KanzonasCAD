@@ -62,3 +62,13 @@ def by_base_point(view):
     cmd = view.cmd
     for _i in range(len(cmd.holds) - 1):
         assert view.input_text("B")
+
+
+def in_a_free_box(box, scale, area, tb):
+    """True when a drawing box (real inches) at `scale` lies inside one of the free boxes
+    beside, above or below the title block (up to the frame and the title block): where Fit
+    centers a drawing that has to move."""
+    from kanzonascad import scalefit as F
+    b = tuple(c * scale for c in box)
+    return any(b[0] >= f[0] - 1e-6 and b[1] >= f[1] - 1e-6 and b[2] <= f[2] + 1e-6 and
+               b[3] <= f[3] + 1e-6 for f in F.free_boxes(*F.limits(area, tb)))

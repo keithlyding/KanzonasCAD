@@ -153,8 +153,9 @@ class SheetScaleDialog(QDialog):
             "imported before version 0.15.2, whose text was sized for the drawing).")
         self.center = QCheckBox("Move the drawing to the middle of the free space")
         self.center.setObjectName("center")
-        self.center.setToolTip("The drawing doesn't lie inside the border at this scale where "
-                               "it is now: move all of it (one undoable step)")
+        self.center.setToolTip("Where it is now, something drawn would run past the border or "
+                               "lie over the title block at this scale: move all of it (one "
+                               "undoable step)")
 
         # the sheet turned: a tall, narrow cabinet may print bigger on a tall sheet
         self.orient = QComboBox()
@@ -308,10 +309,20 @@ class SheetScaleDialog(QDialog):
         w, h = self.size_at(s)
         if not F.fits(w, h, s, self.area, self.tb):
             return "bad"
-        if self.box is not None and not self.center.isChecked() and \
-                not F.placed_inside(self.box_at(s), s, self.area, self.tb):
+        if self.box is not None and not self.center.isChecked() and not self.fits_here(s):
             return "warn"
         return "good"
+
+    def fits_here(self, s):
+        """True when, at scale s, the drawing left where it is (on the sheet as turned here:
+        where turning puts it) has nothing past the border or on the title block, judged
+        object by object (as the status bar judges it): it needn't move. Up to 0.31 its whole
+        box had to lie beside the title block (the owner, Dec 2026: "Don't move if it fits")."""
+        shift = None
+        if self.rotation() != self.sheet.rotation:
+            shift = F.turned_offset(self.project, self.sheet, self.rotation(), s)
+        return F.misfit_at(self.project, self.sheet, s, (self.area, self.tb), shift,
+                           self.paper_text.isChecked()) is None
 
     # ---- reacting ---------------------------------------------------------------------------
     def _center_clicked(self, _on):
@@ -321,8 +332,8 @@ class SheetScaleDialog(QDialog):
     def _changed(self, *_a):
         s = self.scale()
         if s is not None and self.box is not None and not self._center_touched:
-            # offered (ticked) only when the drawing, where it is, isn't inside at this scale
-            out = not F.placed_inside(self.box, s, self.area, self.tb)
+            # offered (ticked) only when the drawing, where it is, doesn't fit at this scale
+            out = not self.fits_here(s)
             self.center.blockSignals(True)
             self.center.setChecked(out)
             self.center.blockSignals(False)
@@ -418,7 +429,7 @@ class SheetScaleDialog(QDialog):
             tmp = M.Sheet()
             tmp.scale, tmp.scale_name = s, name
             self.combo.setEditText(tmp.scale_text())
-        if self.box is not None and not F.placed_inside(self.box_at(s), s, self.area, self.tb):
+        if self.box is not None and not self.fits_here(s):
             self.center.setChecked(True)
 
     def _ok(self):

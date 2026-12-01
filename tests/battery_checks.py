@@ -482,13 +482,19 @@ def same_place(a, b, what):
 
 # ---- Fit ---------------------------------------------------------------------------------------
 def fit_oracle(project, sheet):
-    """After Fit: the status bar says it fits, and the next bigger scale wouldn't (the drawing
-    measured as it would be there: text keeps its size on paper)."""
+    """After Fit: the status bar says it fits, and so does each object, worked out here
+    (fits_in_place: nothing past the border or on the title block, the drawing's whole box
+    may cover it); and the next bigger scale wouldn't fit (the drawing measured as it would
+    be there: text keeps its size on paper; the whole box anywhere in the room, as Fit picks
+    the scale)."""
     from kanzonascad import scalefit as F
     box = F.drawing_box(sheet)
     if box is None:
         return
     why = F.outside(project, sheet)
+    assert (why is None) == fits_in_place(project, sheet, sheet.scale), \
+        "the status bar says %s, each object %s" % (
+            why, "fits" if why is not None else "doesn't")
     if why is not None:
         # (only when it fits at no scale: text alone bigger than the room, which on paper never
         # shrinks; then Fit picks the scale the drawing itself fits at)
@@ -510,6 +516,77 @@ def fit_oracle(project, sheet):
     assert not truly_fits(project, sheet, (b[2] - b[0]) * nxt, (b[3] - b[1]) * nxt), \
         "Fit chose %s but 1:%g fits too" % (sheet.scale_text(), 1 / nxt)
     CHECKED["fit"] += 1
+
+
+def fits_in_place(project, sheet, scale):
+    """At `scale` (each object as it will be there: paper-sized ones grown as Edit.sheet_scale
+    grows them), where it is, is every object inside the zone frame and off the title block
+    (0.01" on paper allowed)? Worked out here from each object, not by scalefit."""
+    from kanzonascad.sheetframe import title_block_rect
+    k0 = sheet.k()
+    k = 1.0 / scale
+    f = k / k0
+    x0, y0, x1, y1 = (c / k0 for c in sheet.zone_frame())          # (paper inches)
+    t = None
+    if not sheet.reserve and sheet is not project.title_block:
+        r = title_block_rect(project, sheet)
+        t = None if r is None else tuple(c / k0 for c in r)
+    tol = 0.01
+    for e in sheet.entities.values():
+        c = M.paper_scaled(e, f) if abs(f - 1.0) > 1e-12 else None
+        b = tuple(v / k for v in (c or e).bbox())
+        if b[0] < x0 - tol or b[1] < y0 - tol or b[2] > x1 + tol or b[3] > y1 + tol:
+            return False
+        if t is not None and b[0] < t[2] - tol and b[2] > t[0] + tol and \
+                b[1] < t[3] - tol and b[3] > t[1] + tol:
+            return False
+    return True
+
+
+def box_beside_block(project, sheet, scale):
+    """Does the drawing's whole box at `scale` (box_scaled), where it is, lie beside, above
+    or below the title block (inside the zone frame, off the block)? Worked out here."""
+    tol = 1e-6
+    b = tuple(c * scale for c in box_scaled(sheet, scale))
+    return any(b[0] >= q[0] - tol and b[1] >= q[1] - tol and b[2] <= q[2] + tol and
+               b[3] <= q[3] + tol for q in free_regions(project, sheet))
+
+
+def fit_as_the_app(project, sheet, fit):
+    """Fit as MainWindow.fit_scale does it, at fit ((name, scale) scalefit.fit_for gave)."""
+    from kanzonascad import scalefit as F
+    F.apply(project, sheet, fit[0], fit[1],
+            center=F.misfit_at(project, sheet, fit[1]) is not None)
+
+
+def fit_checked(project, sheet, scale, do_fit):
+    """do_fit() (Fit, at `scale`), checked: a drawing that already fit where it was at that
+    scale (fits_in_place) isn't moved (fit_left_in_place), and after it fit_oracle. Returns
+    whether it fit where it was."""
+    here = fits_in_place(project, sheet, scale)
+    before, f = dict(sheet.entities), (1.0 / scale) / sheet.k()
+    do_fit()
+    if here:
+        fit_left_in_place(before, sheet, f)
+    fit_oracle(project, sheet)
+    return here
+
+
+def fit_left_in_place(before, sheet, f):
+    """After Fit on a drawing that already fit where it is at the scale Fit chose
+    (fits_in_place; before: its objects then; f: how many times the drawing units per paper
+    inch grew): nothing moved, paper-sized objects only grown (the owner, Dec 2026: "Don't
+    move if it fits"; up to 0.31 Fit moved a drawing at the left and top right, nothing on
+    the title block, beside the block)."""
+    def close(x, y):
+        return abs(x - y) <= 1e-9 * max(1.0, abs(x), abs(y))
+    for i, e in before.items():
+        want = (M.paper_scaled(e, f) if abs(f - 1.0) > 1e-12 else None) or e
+        got = sheet.entities[i].bbox()
+        assert all(close(x, y) for x, y in zip(want.bbox(), got)), \
+            "Fit moved a drawing that fit where it was (%s: %s -> %s)" % (
+                e.kind, [round(c, 6) for c in want.bbox()], [round(c, 6) for c in got])
+    CHECKED["Fit left a drawing that fit where it was"] += 1
 
 
 def box_scaled(sheet, scale):
@@ -565,19 +642,24 @@ def truly_fits(project, sheet, w, h, tol=1e-6):
     """Can a drawing w x h (paper inches) sit inside the zone frame and off the title block
     (what the status bar's "doesn't fit" asks), worked out here, not by scalefit: the frame,
     or the parts of it beside, above or below a title block in a corner."""
+    return any(w <= rx1 - rx0 + tol and h <= ry1 - ry0 + tol
+               for rx0, ry0, rx1, ry1 in free_regions(project, sheet))
+
+
+def free_regions(project, sheet):
+    """The zone frame (paper inches), or the parts of it beside, above or below a title
+    block in a corner: where a drawing's whole box may sit. Worked out here."""
     from kanzonascad.sheetframe import title_block_rect
     k = sheet.k()
     x0, y0, x1, y1 = (c / k for c in sheet.zone_frame())
-    regions = [(x0, y0, x1, y1)]
     if not sheet.reserve and sheet is not project.title_block:
         r = title_block_rect(project, sheet)
         if r is not None:
             t = tuple(c / k for c in r)
             if t[0] < x1 and t[2] > x0 and t[1] < y1 and t[3] > y0:
-                regions = [(x0, y0, min(x1, t[0]), y1), (max(x0, t[2]), y0, x1, y1),
-                           (x0, y0, x1, min(y1, t[1])), (x0, max(y0, t[3]), x1, y1)]
-    return any(w <= rx1 - rx0 + tol and h <= ry1 - ry0 + tol
-               for rx0, ry0, rx1, ry1 in regions)
+                return [(x0, y0, min(x1, t[0]), y1), (max(x0, t[2]), y0, x1, y1),
+                        (x0, y0, x1, min(y1, t[1])), (x0, max(y0, t[3]), x1, y1)]
+    return [(x0, y0, x1, y1)]
 
 
 def fit_cases(rnd, n=300):
@@ -609,11 +691,7 @@ def fit_cases(rnd, n=300):
         fit = F.fit_for(p, s)
         if fit is None:
             continue
-        name, val = fit
-        box = F.box_at(s, val) if hasattr(F, "box_at") else F.drawing_box(s)
-        area, tb = F.room(p, s)
-        F.apply(p, s, name, val, center=not F.placed_inside(box, val, area, tb))
-        fit_oracle(p, s)
+        fit_checked(p, s, fit[1], lambda: fit_as_the_app(p, s, fit))
         misfit_agrees(p, s)
         around_title_block(p, s, rnd)
         done += 1
@@ -623,7 +701,9 @@ def fit_cases(rnd, n=300):
 def around_title_block(project, sheet, rnd):
     """Small pieces put anywhere in the frame but on the title block (their whole box most
     often covers it), sometimes one on it too: the status bar says it doesn't fit only then
-    (misfit_agrees). Undone after."""
+    (misfit_agrees); Fit then leaves it where it is when it fits there at the scale it picks,
+    and after it each object fits (fit_oracle). Undone after."""
+    from kanzonascad import scalefit as F
     from kanzonascad.sheetframe import title_block_rect
     if sheet.reserve or sheet is project.title_block:
         return
@@ -643,6 +723,16 @@ def around_title_block(project, sheet, rnd):
             ed.add(sheet, M.Line((r[0], r[1]), (r[0] + (r[2] - r[0]) * rnd.uniform(0.2, 1),
                                                 r[1] + (r[3] - r[1]) * rnd.uniform(0.2, 1))))
     misfit_agrees(project, sheet)
+    fit = F.fit_for(project, sheet)
+    if fit is not None:
+        steps = len(project.undo_stack)
+        whole = box_beside_block(project, sheet, fit[1])
+        if fit_checked(project, sheet, fit[1], lambda: fit_as_the_app(project, sheet, fit)) \
+                and not whole:
+            # (up to 0.31 Fit moved these: their whole box covers the title block)
+            CHECKED["Fit left a drawing around the title block where it was"] += 1
+        while len(project.undo_stack) > steps:
+            project.undo()
     project.undo()
 
 
