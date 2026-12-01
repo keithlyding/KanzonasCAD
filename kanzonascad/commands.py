@@ -2173,9 +2173,12 @@ class BusCmd(Command):
         # (the last spacing is the same on paper on a sheet of another scale: kept in that
         # sheet's units, a 1/2" bus from a 1:24 sheet was 12" apart on a 1:1 one, too wide to
         # find a way round a symbol, and ran through it: the battery, seed 433)
-        then = getattr(self.ctx, "_bus_k", None)
-        if then:
-            self.spacing *= self.ctx.sheet().k() / then
+        # (and the 1/2" to start is on paper too, as the manual says: taken as 0.5 drawing units
+        # on a 1:50 sheet, the first bus there was 0.01" apart on paper, and went on to a 1:1
+        # sheet as 0.01", a bus round a symbol leaving each end 0.01" from the next wire, the
+        # battery's seed 614)
+        then = getattr(self.ctx, "_bus_k", None) or 1.0
+        self.spacing *= self.ctx.sheet().k() / then
         # (the spacing kept for the next bus: the one chosen (typed, or kept from before), not
         # one taken from the pins or wires a bus started on: 1/2" between a drive's pins on a
         # 1:58 sheet, carried to a 1:1 one as the same on paper, put the next bus's wires
