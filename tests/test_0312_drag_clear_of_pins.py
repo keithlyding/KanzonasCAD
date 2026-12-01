@@ -113,6 +113,29 @@ class DragClearOfPinsTest(unittest.TestCase):
         self.assertTrue(any("pin A1 of CR2" in m for m in self.said), self.said)
         self.assertEqual(self.through(), [])
 
+    def test_run_carried_on_beside_a_terminal(self):
+        # (the battery, seed 610, step 993: overload heaters wired to a row of terminals 1/16"
+        # tall, each pole's wire in two pieces; the middle pole's upper piece dragged far
+        # right. The lower piece carries the run on, its end holding the run below; the top
+        # leg reaches terminal pin 1 only from its outer side, a grid step out: with the ways
+        # tried no nearer than 1/4", none was clear, and the leg stayed through the next
+        # terminal's pin 1)
+        ol = self.place("Overload heaters 3-pole", (10.25, 10.0), 90.0, "OL1")
+        tb = [self.place("Terminal", (x, 11.0), 90.0, "TB1") for x in (9.75, 10.25, 10.75)]
+        for t, (n, q) in zip(tb, sorted((n, q) for n, q in ol.items() if n.startswith("T"))):
+            self.wire([q, (q[0], 10.75)])
+            wid = self.wire([(q[0], 10.75), t["1"]])
+            if n == "T2":
+                top = wid
+        self.assertEqual(self.through(), [])
+        self.drag(top, 2, (14.0, 10.8))
+        self.assertEqual(self.through(), [])
+        w = self.s.entities[top]
+        self.assertEqual(tuple(w.points[-1]), tb[1]["1"])
+        self.assertTrue(any(abs(a[0] - 14.0) < 1e-9 and abs(b[0] - 14.0) < 1e-9
+                            for a, b in zip(w.points, w.points[1:])), w.points)
+        self.square(top)
+
     # ---- an end dragged ----------------------------------------------------------------------
     def end_setup(self):
         # (the fuses' T pins in a row along y = 9.75; a wire coming in from the right)

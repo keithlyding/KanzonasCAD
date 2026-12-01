@@ -157,7 +157,11 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
     if i != 0:
         pts.reverse()
     k = sheet.k()
-    out = sorted({round(d, 9) for d in (0.25, 0.5, 1.0, 0.25 * k, 0.5 * k, k)})
+    # (a grid step out too: a pin with little room before what the wire must keep (a terminal
+    # 1/16" from its next pin, under a dragged run whose other wire's end holds it, the
+    # battery, seed 610), reached from its outer side a grid step out)
+    out = sorted({round(d, 9) for d in (0.125, 0.25, 0.5, 1.0, 0.125 * k, 0.25 * k, 0.5 * k,
+                                        k)})
     try:
         clear = float(settings.get("wire_clear", CLEAR))
     except (TypeError, ValueError):
