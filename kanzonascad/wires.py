@@ -68,16 +68,18 @@ def follow_pins(ed):
 
 
 def _met(sheet, pts, wid, inner=True):
-    """What a path for wire wid meets: {("pin", symbol id, pin name)} for the symbol pins on
-    it, {("end", wire id, 0 or -1)} for the other wires' ends on it; inner: anywhere but its
-    own two ends (where it is meant to join)."""
+    """What a path for wire wid meets: {("pin", symbol id, pin name, its place among the
+    symbol's pins)} for the symbol pins on it (each pin its own, two of one name too: a drive's
+    two GND, the battery, seed 612, a wire on one GND dragged through the other), {("end", wire
+    id, 0 or -1)} for the other wires' ends on it; inner: anywhere but its own two ends (where
+    it is meant to join)."""
     ends = (pts[0], pts[-1]) if inner else ()
     out = set()
     for a, b in zip(pts, pts[1:]):
         for e in sheet.query((min(a[0], b[0]) - TOL, min(a[1], b[1]) - TOL,
                               max(a[0], b[0]) + TOL, max(a[1], b[1]) + TOL)):
             if isinstance(e, Insert):
-                got = [(("pin", e.id, n), q) for n, q in e.pin_points()]
+                got = [(("pin", e.id, n, j), q) for j, (n, q) in enumerate(e.pin_points())]
             elif isinstance(e, Wire) and e.id != wid:
                 got = [(("end", e.id, i), e.points[i]) for i in (0, -1)]
             else:
@@ -274,7 +276,7 @@ def run_through_pins(sheet, got, line):
     would lie across that its wire didn't touch before (anywhere but the wire's own two ends:
     an end put on a pin lands there). Such a drop is refused (the owner, Dec 2026: the run goes
     where it is put, and through a pin it would join two circuits)."""
-    out = []
+    out, seen = [], set()
     for wid, pts in got.items():
         old = sheet.entities.get(wid)
         if not isinstance(old, Wire):
@@ -287,13 +289,15 @@ def run_through_pins(sheet, got, line):
                                   max(a[0], b[0]) + TOL, max(a[1], b[1]) + TOL)):
                 if not isinstance(e, Insert):
                     continue
-                for n, q in e.pin_points():
+                for j, (n, q) in enumerate(e.pin_points()):
+                    key = ("pin", e.id, n, j)
                     if G.dist_to_segment(q, a, b) > TOL or _same(q, pts[0]) or \
-                            _same(q, pts[-1]) or (e, n) in out:
+                            _same(q, pts[-1]) or key in seen:
                         continue
+                    seen.add(key)
                     if had is None:
                         had = _met(sheet, old.points, wid, inner=False)
-                    if ("pin", e.id, n) not in had:
+                    if key not in had:
                         out.append((e, n))
     return out
 

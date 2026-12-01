@@ -136,6 +136,38 @@ class DragClearOfPinsTest(unittest.TestCase):
                             for a, b in zip(w.points, w.points[1:])), w.points)
         self.square(top)
 
+    def test_run_dragged_past_a_second_pin_of_one_name(self):
+        # (the battery, seed 612, step 513: a wire from one drive's GND to another's, under
+        # them; both drives have a second GND, the two at one point between the wire's ends.
+        # Dragged right, the run's jog back to its end ran along their line through that
+        # point: taken for the GND pins the wire was already on, as pins were known by their
+        # symbol and name, it was left through both)
+        d = M.BlockDef("Drive two grounds", "symbol",
+                       [M.Polyline([(0.0, -0.75), (1.0, -0.75), (1.0, 0.75), (0.0, 0.75)],
+                                   True)],
+                       pins=[{"name": "L1", "pos": (0.0, 0.5)},
+                             {"name": "GND", "pos": (0.0, -0.5)},
+                             {"name": "T1", "pos": (1.0, 0.5)},
+                             {"name": "GND", "pos": (1.0, -0.5)}],
+                       prefix="VFD", tag_pos=(0.5, 0.9), role="device")
+        with self.p.edit("drives") as ed:
+            ed.block(d)
+            for x, tag in ((54.0, "VFD1"), (53.0, "VFD2")):
+                ed.add(self.s, M.Insert(d.name, (x, 77.0), defn=self.p.blocks[d.name],
+                                        attrs={"TAG": tag}))
+        wid = self.wire([(55.0, 76.5), (55.0, 76.25), (53.0, 76.25), (53.0, 76.5)])
+        self.assertEqual(len([n for e in self.s.inserts() for n, q in e.pin_points()
+                              if G.dist(q, (54.0, 76.5)) < 1e-9]), 2)
+        self.assertEqual(self.through(), [])
+        self.drag(wid, 4 + 2, (60.0, 76.4))
+        self.assertEqual(self.through(), [])
+        w = self.s.entities[wid]
+        self.assertEqual((tuple(w.points[0]), tuple(w.points[-1])),
+                         ((55.0, 76.5), (53.0, 76.5)))
+        self.assertTrue(any(abs(a[0] - 60.0) < 1e-9 and abs(b[0] - 60.0) < 1e-9
+                            for a, b in zip(w.points, w.points[1:])), w.points)
+        self.square(wid)
+
     # ---- an end dragged ----------------------------------------------------------------------
     def end_setup(self):
         # (the fuses' T pins in a row along y = 9.75; a wire coming in from the right)
