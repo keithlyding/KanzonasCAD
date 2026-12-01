@@ -186,7 +186,7 @@ def free_numbers(project, tag):
     from . import strips
     key = tag.strip().upper()
     out = set()
-    for st in strips.find(project, wires=False):
+    for st in strips.find(project, wires=False, drawn=False):
         if st.tag.upper() == key:
             out.update(r.num for r in st.rows if r.num)
     return out

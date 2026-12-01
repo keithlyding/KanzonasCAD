@@ -27,7 +27,7 @@ import re
 from . import pull
 from . import tags
 from . import wirenums
-from .wires import terminal_middle
+from .wires import on_junction, terminal_middle
 
 SETTING = "strips"
 PLAN_HEAD = ["Strip", "Terminal", "Internal wire", "Internal to", "External wire",
@@ -417,11 +417,13 @@ def context(project):
             "numbered": wirenums.enabled(project)}
 
 
-def find(project, wires=True):
+def find(project, wires=True, drawn=True):
     """[Strip] of the project, by tag (TB?, X? in an IEC project, last: terminals on no strip
     yet), each with its terminals in order; wires: each terminal's sides worked out too (the
     Terminal strips window lists the strips without, and works out a strip's when it shows
-    it: sides)."""
+    it: sides); drawn: the jumpers the drawing makes too (terminals on junctions of one wire),
+    left out where only the numbers matter (Insert UDT finds the strips once a UDT: its speed
+    budget)."""
     found = {}
     devs = tags.devices(project)
     for s in project.sheets:
@@ -471,22 +473,25 @@ def find(project, wires=True):
         # (terminals of the strip on junctions of one net are bridged: a jumper worked out
         # from the drawing, with those kept; the owner, Dec 1 2026)
         bus = {}
-        for r in st.rows:
+        for r in (st.rows if drawn else ()):
             for s, e in (r.places if r.num else ()):
-                if terminal_middle(e) is None:
+                # (only a terminal on a junction: the nets, a walk of the whole project, are
+                # worked out once one is; Insert UDT finds the strips again and again: its
+                # speed budget, 0.31.7's build)
+                if terminal_middle(e) is None or on_junction(s, e) is None:
                     continue
                 if ctx is None:
                     ctx = context(project)      # (for the nets only: no sides unless asked)
                 n = junction_net(ctx, s, e)
                 if n is not None and r.num not in bus.setdefault(n, []):
                     bus[n].append(r.num)
-        drawn = {n for g in bus.values() if len(g) > 1 for n in g}
+        by_drawing = {n for g in bus.values() if len(g) > 1 for n in g}
         st.jumpers = clean_jumpers(list(kept.get("jumpers") or ()) +
                                    [g for g in bus.values() if len(g) > 1], set(order))
         at = {n: i for i, g in enumerate(st.jumpers) for n in g}
         for r in st.rows:
             r.jumper = at.get(r.num) if r.num else None
-            r.drawn_jumper = bool(r.num) and r.num in drawn
+            r.drawn_jumper = bool(r.num) and r.num in by_drawing
             if ctx is not None and wires:
                 sides(ctx, st, r)
         out.append(st)
