@@ -103,7 +103,8 @@ every sheet; the type brings up the matching ribbon tab and shows in the Sheets 
 <b>location</b> (the panel or box what it shows is in: MCP, JB-1, FIELD; see Cables between
 panels), page number and, if it differs from the project's, its own revision, and its
 default <b>wire layer</b> (the layer new wires on it go on: as the project, or one of its own;
-see Colors and layers), its <b>References</b> (as the project, Grid or Ladder: see Ladders), and
+see Colors and layers), its <b>Numbering order</b> (as the project, or its own: see Device
+tags), its <b>References</b> (as the project, Grid or Ladder: see Ladders), and
 how its <b>Tap numbers end in</b> (as the project, -1, a or -a: see Wire numbers).
 Its size and zones are the project's unless you tick "This sheet has its own size and zones";
 then set how many columns run along the top and the first one's number (11 makes a sheet
@@ -122,7 +123,9 @@ new ladders, and the height of new text.</li>
 uses unless it has its own (8 rows, A to H, and 10 columns to start), the device tag height
 (changing it resizes every tag), <b>Tag count digits</b> (2, 3 or 4: CR101, CR1001 or CR10001,
 for pages with more than 99, or 999, devices of one letter; see Device tags), <b>Wire number
-digits</b> (2, 3 or 4: 601, 6001 or 60001 on page 6; see Wire numbers), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
+digits</b> (2, 3 or 4: 601, 6001 or 60001 on page 6; see Wire numbers), the <b>Numbering
+order</b> of every sheet that doesn't choose its own (Across, then down to start; see Device
+tags), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
 letters device tags are made of: changing it can ask to retag the unlocked devices, see IEC
 60617 symbols), and the symbol color.</li>
 <li><b>Panel</b> (also <b>Panel settings...</b>): the footprint and dimension colors,
@@ -988,18 +991,27 @@ changes it. Untick "Lock this tag" there to give it back. The same window's <b>N
 needed</b> leaves a device out of Devices without a footprint (one that goes on no
 panel).</li>
 <li><b>Renumber sheet</b> (Schematic tab, Sheets menu) numbers the sheet's unlocked devices
-01, 02... per prefix in the sheet's <b>numbering order</b> (Sheet properties): across then
-down, or down then across, or <b>along the wires</b>. Locked tags stay and their numbers are
-skipped. Only devices hold numbers: a footprint, contact or power section carrying a device's
+01, 02... per prefix in the sheet's <b>numbering order</b>: across then down, or down then
+across, or <b>along the wires</b>. The project sets it (Project properties, Schematic:
+<b>Numbering order</b>, Across, then down to start) for every sheet that doesn't choose its own
+(Sheet properties: <b>Numbering order</b>, As the project to start, or one of the three).
+Changing either renumbers nothing by itself: Renumber sheet and Update numbers (renumbering)
+then number in it. A project saved before there was a
+project setting opens numbering exactly as it did: the project takes the order most of its
+sheets had (across then down, or down then across), those sheets follow it, and the others keep
+theirs as their own. Locked tags stay and their numbers are skipped. Only devices hold numbers: a footprint, contact or power section carrying a device's
 tag takes the device's new tag, and never makes it skip one.</li>
 <li><b>Along the wires</b> follows a bus however it winds round the sheet (right along the top
 row, down the side and back left along the next, say). <b>Numbering source</b> (NUMSOURCE;
 Schematic tab: Numbering, Sheets menu): click the symbol the wires start from (the disconnect)
-and the sheet is numbered along the wires from it, as you would trace them: each branch off the
+and the sheet is numbered along the wires from it (its numbering order set to Along the wires,
+or left as the project when the project's is), as you would trace them: each branch off the
 bus in the order its drop leaves the bus, and everything down that branch (its contactor, drive
 and motor) with the same count, M209, VFD209 and MTR209. Wire numbers follow too: a branch's
 own wires get their numbers before the next branch's (a drop off the bus is the bus's wire and
-has its number). Devices the wires don't reach from the source come after, across then down.
+has its number). Devices the wires don't reach from the source come after, across then down;
+a sheet numbered along the wires with no source picked (the project's order along the wires,
+say) is numbered across, then down, and Renumber sheet says so.
 Renumber sheet or Update numbers then numbers it so. A bus wire that doubles back on itself
 (Clean up wires straightens it) can upset the order. Whether wire numbers follow the tags'
 order or go across and down is a project setting (Project properties, Schematic: <b>Wire
@@ -1649,8 +1661,9 @@ shows the wire's number as it is now, never a copy typed in, so renumbering chan
 It goes with the wire: moved, copied, joined, cut (each piece keeps the labels on it), undone
 and saved with it. Type <b>R</b> then click near one to take it off; <b>U</b> undoes the
 last.</li>
-<li>Numbers are given in the sheet's <b>numbering order</b> (Sheet properties: across then down,
-or down then across) and then <b>kept</b>: drawing more doesn't renumber what's there. A new
+<li>Numbers are given in the sheet's <b>numbering order</b> (the project's, Project properties,
+Schematic, unless Sheet properties gives the sheet its own: across then down, down then across,
+or along the wires) and then <b>kept</b>: drawing more doesn't renumber what's there. A new
 wire takes the lowest free number of its page, so a deleted number comes back.</li>
 <li>When two wires are joined, the lower number stays; when one is cut in two (a symbol placed
 on it, Trim), the part later in order takes a new number.</li>

@@ -79,6 +79,12 @@ DEFAULT_SETTINGS = {
     "cols": 10, "rows": 8, "col_start": 1, "row_start": 0,
     "xref_auto": True,          # cross-references follow every change (else: Update command)
     "wire_order_tags": True,    # wire numbers in the tags' numbering order (else across/down)
+    # the numbering order of every sheet that doesn't choose its own (Sheet properties):
+    # "across" (then down), "down" (then across) or "wires" (along the wires from each sheet's
+    # Numbering source); Project.number_order (the owner, Nov 30 2026: a project setting with a
+    # per-sheet override, as wire_order_tags); a project from before keeps its sheets' own
+    # (from_dict)
+    "number_order": "across",
     "duct_hatch": False,        # wire duct drawn with a light hatch (Panel settings)
     "xref_height": 0.065,       # cross-reference text (0.08 before 0.18: "slightly smaller")
     "wire_numbers": True,       # wires numbered by themselves (wirenums.py)
@@ -3477,6 +3483,9 @@ def _cabinet(v):
     return [w, h, max(d, 0.0)] if w > 0 and h > 0 else None
 
 
+# a sheet's numbering orders (Sheet.number_order, Project.number_order; tags.ORDERS names them)
+NUMBER_ORDERS = ("across", "down", "wires")
+
 SHEET_KINDS = {"schematic": "Schematic", "panel": "Panel", "report": "Report", "other": "Other"}
 TITLE_BLOCK_ID = 0          # the project's title block is kept as a sheet with this id
 
@@ -3494,7 +3503,10 @@ class Sheet:
         self.kind = "schematic"             # schematic, panel, report or other (defaults only)
         self.location = ""                  # where what's drawn on it is: a panel or box (MCP,
                                             # JB-1, FIELD); a device's LOC wins (pull.py)
-        self.number_order = "across"        # tags (and wire numbers): across/down then the other
+        # tags (and wire numbers): "across"/"down" then the other, "wires" along the wires from
+        # number_from, or None: as the project says (Project properties' "Numbering order";
+        # Project.number_order gives the one in effect)
+        self.number_order = None
         # ("wires": along the wires from this symbol, its id: the owner, 0.18, "Can it track my
         # bus?"; tags.wire_walk)
         self.number_from = None
@@ -3837,8 +3849,8 @@ class Sheet:
         self.own_layout = bool(d.get("own_layout", False))
         self.kind = d.get("kind", "schematic") if d.get("kind") in SHEET_KINDS else "schematic"
         self.location = str(d.get("location", "") or "").strip()
-        self.number_order = d.get("number_order") if d.get("number_order") in (
-            "down", "wires") else "across"
+        self.number_order = d.get("number_order") if d.get("number_order") in NUMBER_ORDERS \
+            else None
         self.number_from = d.get("number_from")
         self.wire_order_tags = d.get("wire_order_tags")
         self.show_border = d.get("show_border")
@@ -4200,6 +4212,17 @@ class Project:
                 return got
         return "-1"
 
+    def number_order(self, sheet):
+        """The numbering order in effect on the sheet (NUMBER_ORDERS): its own, else the
+        project's (Project properties, Schematic: "Numbering order"). What Renumber sheet,
+        Update numbers, wire numbers (wirenums.wire_order), terminals and tag digits all go
+        by; "wires" with no Numbering source numbers across, then down (tags.order_key)."""
+        got = getattr(sheet, "number_order", None)
+        if got in NUMBER_ORDERS:
+            return got
+        got = self.settings.get("number_order")
+        return got if got in NUMBER_ORDERS else "across"
+
     def referencing(self, sheet):
         """How places on the sheet are given: "grid" or "ladder" (its own, else the
         project's)."""
@@ -4441,6 +4464,7 @@ class Project:
             p.settings["tap_numbers"] = "same"      # (from before 0.18.3: numbers as they were)
         if "wire_digits" not in (d.get("settings") or {}):
             p.settings["wire_digits"] = 3           # (from before 0.31: 6001, as they were)
+        old_order = "number_order" not in (d.get("settings") or {})
         old_labels = "fp_label_height" not in (d.get("settings") or {})
         ratio = DEFAULT_SETTINGS["fp_label_height"] / float(p.settings.get("tag_height") or 0.1)
         for sd in d.get("sheets", []):
@@ -4458,6 +4482,8 @@ class Project:
             p.sheets.append(s)
             for e in s.entities.values():
                 p.ensure_layer(e.layer)
+        if old_order:
+            _project_order(p)
         if not p.sheets:
             p.sheets.append(Sheet(title="Sheet 1", id=p.new_sheet_id()))
         if "title_block" in d:
@@ -4493,6 +4519,20 @@ class Project:
             p = cls.from_dict(json.load(f))
         p.path = path
         return p
+
+
+def _project_order(p):
+    """A project saved before the project had a numbering order (each sheet had its own,
+    across then down to start): the project takes the order most of its sheets have,
+    across then down or down then across (across on a tie; never along the wires, which each
+    sheet does from a source of its own), and the sheets of that order follow the project (as
+    the project); the others keep theirs. Each sheet numbers exactly as before."""
+    had = [(s, s.number_order or "across") for s in p.sheets]   # (none stored: across)
+    down = sum(1 for _s, o in had if o == "down")
+    order = "down" if down > sum(1 for _s, o in had if o == "across") else "across"
+    p.settings["number_order"] = order
+    for s, o in had:
+        s.number_order = None if o == order else o
 
 
 def _only_udts(op):

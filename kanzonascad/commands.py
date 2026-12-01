@@ -5708,8 +5708,11 @@ class NumberSourceCmd(Command):
         if e is None or not e.pin_points():
             self.ctx.message("Click a symbol with pins")
             return
+        # (a sheet of a project numbered along the wires follows it, as the project; else it
+        # is numbered along the wires on its own, Sheet properties' "Numbering order")
+        how = None if self.ctx.project.settings.get("number_order") == "wires" else "wires"
         with self.ctx.edit(self.title) as ed:
-            ed.sheet_meta(self.ctx.sheet(), number_order="wires", number_from=e.id)
+            ed.sheet_meta(self.ctx.sheet(), number_order=how, number_from=e.id)
         self.ctx.message("Numbering on this sheet follows the wires from %s: Renumber sheet or "
                          "Update numbers numbers it so" % (e.attrs.get("TAG") or e.block_name))
         self.finish()

@@ -14,8 +14,8 @@ ends (switch the project to the next digits?).
   (the first in the project's order).
 - Through a distribution block (wiring "distribution"), the wires on its other pins take the
   number of the wire on its first pin with A, B, C... added (6001A, 6001B... Z, AA, AB...).
-- Numbers are given in each sheet's numbering order (across then down, or down then across)
-  and kept: drawing more doesn't renumber what's there. A group without one takes the lowest
+- Numbers are given in each sheet's numbering order (wire_order: its own or the project's,
+  across then down, down then across or along the wires) and kept: drawing more doesn't renumber what's there. A group without one takes the lowest
   free number of its page (deleted numbers come back). When two groups join, the lower
   number stays; when a group splits, the part later in order takes a new one. A number whose
   page isn't its group's page any more (the sheet was renumbered) follows, like device tags.
@@ -533,13 +533,15 @@ def _pin_groups(sheet, ins, roots):
 
 
 def wire_order(project, sheet):
-    """The numbering order wire numbers take on a sheet: the tags' (Sheet.number_order), or
-    across and down when the sheet (or, as it says, the project) has them not follow it."""
+    """The numbering order wire numbers take on a sheet: the tags' (Project.number_order: the
+    sheet's own or the project's), or across and down when the sheet (or, as it says, the
+    project) has them not follow it."""
+    how = project.number_order(sheet)
     follow = sheet.wire_order_tags
     if follow is None:
         follow = bool(project.settings.get("wire_order_tags", True))
-    if follow or sheet.number_order != "wires":
-        return sheet.number_order
+    if follow or how != "wires":
+        return how
     return "across"
 
 
@@ -549,7 +551,6 @@ def _summary(sheet, how, taps_mode, width):
     connectors' groups [(name, root)], its distribution blocks [(input root, [output
     roots])] and its taps [(tapped root, tap root, sort key of where it taps)] (tap_numbers
     "suffix": numbered from the wire they tap)."""
-    how = how or sheet.number_order
     sig = (sheet.version, how, sheet.size, sheet.cols, sheet.rows,
            sheet.col_start, sheet.row_start, sheet.number_from, taps_mode, width)
     got = getattr(sheet, "_num_summary", None)
