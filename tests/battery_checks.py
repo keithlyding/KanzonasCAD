@@ -2862,8 +2862,12 @@ def stretched_clear_of_pins(project, ed):
     wires jogged through the pins of the fuses and contactor below it, three circuits made
     one, and no check saw it until a later bus landing lost its wire). Worked out from every
     symbol on the sheet, not through its index. Returns how many stretched wires were looked
-    at."""
-    if not getattr(ed, "pin_moves", None):
+    at. A symbol the edit changed without moving its pins (a source arrow renamed by
+    numbering when a wire run dragged sideways joined two circuits: Edit.pin_moves has it all
+    the same) drags no wire, so such an edit moved no symbol (the battery, 0.31.1, seed 603,
+    steps 599 and 620: a run dragged and an end grip dragged, their own wires taken for wires
+    a symbol dragged)."""
+    if not any(old != new for _s, old, new in getattr(ed, "pin_moves", ())):
         return 0
     changed, wires_ = {}, []
     for op in ed.ops:

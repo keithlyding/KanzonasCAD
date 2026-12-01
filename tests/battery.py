@@ -68,6 +68,7 @@ from kanzonascad import tags as tags_mod  # noqa: E402
 from kanzonascad import strips as strips_mod  # noqa: E402
 from kanzonascad import xrefs as XR  # noqa: E402
 from kanzonascad import udts as UDT  # noqa: E402
+from kanzonascad.stripgroups import GROUP as STRIPGRP  # noqa: E402
 from tests import battery_checks as BC  # noqa: E402
 
 
@@ -716,8 +717,9 @@ def mouse_drag(v, rnd):
     before = {i: s.entities[i].bbox() for i in v.sel}
     # (a contact block dragged onto or off its operator's dashed line hides or shows its tag,
     # 0.19.10, so its box changes size: its place is checked instead)
-    was_at = {i: (s.entities[i].pos, s.entities[i].hidden) for i in v.sel
-              if isinstance(s.entities[i], M.Insert)}
+    was_at = {i: (s.entities[i].pos, s.entities[i].hidden, s.entities[i].attrs.get(STRIPGRP),
+                  (s.entities[i].angle, s.entities[i].mirror, s.entities[i].scale))
+              for i in v.sel if isinstance(s.entities[i], M.Insert)}
     # (a ladder dragged past another is numbered on from it, and its box takes the numbers'
     # widths: its rails are checked instead, as Move's check, seed 4401)
     rails = {i: (s.entities[i].a, s.entities[i].b) for i in v.sel
@@ -745,12 +747,13 @@ def mouse_drag(v, rnd):
     finally:
         v.snap_on = was
     tol = 1e-6 * max(1.0, max(abs(c) for b in before.values() for c in b))
+    regrouped = False
     for i, b in before.items():
         e = s.entities.get(i)
         assert e is not None, "a dragged object is gone"
         nb = e.bbox()
         if i in was_at and isinstance(e, M.Insert) and e.hidden != was_at[i][1]:
-            pos, hid = was_at[i]
+            pos, hid = was_at[i][:2]
             assert set(e.hidden) ^ set(hid) == {"TAG"} and e.defn is not None and \
                 e.defn.prefix in XR.LINKED, \
                 "dragging %s changed what it shows: %r to %r" % (e.block, hid, e.hidden)
@@ -758,6 +761,18 @@ def mouse_drag(v, rnd):
                 "dragged %s by %s, it moved %s" % (e.block, d, (e.pos[0] - pos[0],
                                                                 e.pos[1] - pos[1]))
             BC.CHECKED["drag: a contact block's tag on or off its dashed line"] += 1
+            continue
+        if i in was_at and isinstance(e, M.Insert) and e.attrs.get(STRIPGRP) != was_at[i][2]:
+            # (0.31.1: a terminal dragged into or out of a group of its strip shows the strip's
+            # tag or only its number, so its box changes size (the battery, seed 604, step 185:
+            # TB102-29 dragged out of its row showed TB102 again, its box 0.40" wide to 1.47"):
+            # its place is checked instead, and what it shows by strip_groups_right)
+            pos, _hid, _grp, how = was_at[i]
+            assert all(abs(e.pos[k] - pos[k] - d[k]) <= tol + 1e-9 for k in range(2)) and \
+                (e.angle, e.mirror, e.scale) == how, "dragged %s by %s, it moved %s" % (
+                    e.block, d, (e.pos[0] - pos[0], e.pos[1] - pos[1]))
+            regrouped = True
+            BC.CHECKED["drag: a terminal into or out of its strip's group"] += 1
             continue
         if i in rails:
             for q0, q1 in zip(rails[i], (e.a, e.b)):
@@ -768,6 +783,8 @@ def mouse_drag(v, rnd):
         assert all(abs(nb[k] - b[k] - d[k % 2]) <= tol + 1e-9 for k in range(4)), \
             "dragged %s by %s, it moved %s (its box %s to %s)" % (
                 e.kind, d, (nb[0] - b[0], nb[1] - b[1]), b, nb)
+    if regrouped:
+        BC.strip_groups_right(v.project)
     BC.CHECKED["drag"] += 1
     v.set_selection(set())
 
