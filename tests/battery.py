@@ -6868,6 +6868,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             check_sheet(s)
             blocks_known(p, s)
             BC.check_index(s, crnd)
+            BC.misfit_agrees(p, s)
             if i % 25 == 24:
                 for other in p.sheets:
                     check_sheet(other)

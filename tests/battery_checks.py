@@ -523,6 +523,44 @@ def box_scaled(sheet, scale):
     return bb
 
 
+def misfit_agrees(project, sheet):
+    """The status bar's "doesn't fit" (scalefit.outside) says what the Print question's list
+    (scalefit.culprits) shows, and, worked out here from each object's box and the title
+    block, over the title block only when some object is on it: up to 0.31 the whole
+    drawing's box was asked, and a drawing at the left and top right was said to cover the
+    title block in the corner between (the owner, Nov 2026)."""
+    from kanzonascad import scalefit as F
+    from kanzonascad.sheetframe import title_block_rect
+    why = F.outside(project, sheet)
+    whys = {w for _e, w in F.culprits(project, sheet)}
+    if why == "past the border" or "past the border" in whys:
+        assert why == "past the border" and "past the border" in whys, \
+            "the status bar says %s, the Print question %s" % (why, sorted(whys))
+        return
+    assert (why == "over the title block") == ("over the title block" in whys), \
+        "the status bar says %s, the Print question %s" % (why, sorted(whys))
+    r = None
+    if not sheet.reserve and sheet is not project.title_block:
+        r = title_block_rect(project, sheet)
+    if r is None or not sheet.entities:
+        assert why is None, "nothing on a title block, and it runs %s" % why
+        return
+    k, tol = sheet.k(), 0.01
+    t = tuple(c / k for c in r)
+
+    def over(b):
+        b = tuple(c / k for c in b)
+        return b[0] < t[2] - tol and b[2] > t[0] + tol and b[1] < t[3] - tol and \
+            b[3] > t[1] + tol
+    on = any(over(e.bbox()) for e in sheet.entities.values())
+    assert (why == "over the title block") == on, \
+        "the status bar says %s, but %s on the title block" % (why, "something is" if on
+                                                              else "nothing is")
+    CHECKED["doesn't fit: agrees with what's on the title block"] += 1
+    if not on and over(F.drawing_box(sheet)):
+        CHECKED["doesn't fit: a drawing around the title block fits"] += 1
+
+
 def truly_fits(project, sheet, w, h, tol=1e-6):
     """Can a drawing w x h (paper inches) sit inside the zone frame and off the title block
     (what the status bar's "doesn't fit" asks), worked out here, not by scalefit: the frame,
@@ -576,8 +614,36 @@ def fit_cases(rnd, n=300):
         area, tb = F.room(p, s)
         F.apply(p, s, name, val, center=not F.placed_inside(box, val, area, tb))
         fit_oracle(p, s)
+        misfit_agrees(p, s)
+        around_title_block(p, s, rnd)
         done += 1
     return done
+
+
+def around_title_block(project, sheet, rnd):
+    """Small pieces put anywhere in the frame but on the title block (their whole box most
+    often covers it), sometimes one on it too: the status bar says it doesn't fit only then
+    (misfit_agrees). Undone after."""
+    from kanzonascad.sheetframe import title_block_rect
+    if sheet.reserve or sheet is project.title_block:
+        return
+    r = title_block_rect(project, sheet)
+    if r is None:
+        return
+    k = sheet.k()
+    x0, y0, x1, y1 = sheet.zone_frame()
+    with project.edit("around the title block") as ed:
+        for _i in range(rnd.randint(2, 6)):
+            d = rnd.uniform(0.05, 1.0) * k
+            cx, cy = rnd.uniform(x0 + d, x1 - d), rnd.uniform(y0 + d, y1 - d)
+            if cx + d > r[0] and cx - d < r[2] and cy + d > r[1] and cy - d < r[3]:
+                continue                            # (on the title block)
+            ed.add(sheet, M.Circle((cx, cy), d))
+        if rnd.random() < 0.3:
+            ed.add(sheet, M.Line((r[0], r[1]), (r[0] + (r[2] - r[0]) * rnd.uniform(0.2, 1),
+                                                r[1] + (r[3] - r[1]) * rnd.uniform(0.2, 1))))
+    misfit_agrees(project, sheet)
+    project.undo()
 
 
 # ---- the view ----------------------------------------------------------------------------------
