@@ -1207,9 +1207,10 @@ when it is opened, and its cross-references the new size unless it was changed.<
 <li>They follow every change. <b>Update cross-references automatically</b> (Schematic tab,
 Sheets menu) turns that off for the project: every sheet then keeps what it shows until
 <b>Update cross-references</b>.</li>
-<li><b>Freeze cross-references</b> (Schematic tab, Sheets menu) holds the current sheet's
+<li><b>Freeze cross-references</b> (<b>Freeze xrefs</b> on the Schematic tab, Sheets menu) holds the current sheet's
 references as they are, for a sheet that has been issued; Update cross-references leaves it
-alone until you untick Freeze.</li>
+alone until you untick Freeze. It freezes only the cross-references: to keep a sheet's wire
+numbers and device tags as they are, use <b>Lock numbers...</b>.</li>
 <li>While any sheet shows references that aren't what the drawing says, the status bar says
 <b>Cross-references out of date</b>, with the sheets in its tip; click it to update them.</li>
 </ul>
