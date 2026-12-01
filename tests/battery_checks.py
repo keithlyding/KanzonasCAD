@@ -3116,3 +3116,40 @@ def arrows_follow_sources(project):
             assert w.num == head[2].num, "destination %s's wire numbered %s, its source's %s" % (
                 name, w.num, head[2].num)
             CHECKED["a destination's wire carries its source's number"] += 1
+
+
+def only_crossed(sheet, w):
+    """The points where wire w only crosses another wire: in the middle of both, with no
+    wire's end and no pin there (a jump, not a junction)."""
+    from kanzonascad.trim import entity_intersections
+    tol = 1e-6
+    x0, y0, x1, y1 = w.bbox()
+    out = []
+    for o in sheet.query((x0 - tol, y0 - tol, x1 + tol, y1 + tol)):
+        if o.id == w.id or not isinstance(o, M.Wire):
+            continue
+        for q in entity_intersections(w, o):
+            joined = False
+            for e in sheet.query_point(q, tol):
+                if isinstance(e, M.Wire):
+                    joined = joined or G.dist(e.points[0], q) <= tol or \
+                        G.dist(e.points[-1], q) <= tol
+                elif isinstance(e, M.Insert):
+                    joined = joined or any(G.dist(r, q) <= tol for _n, r in e.pin_points())
+            if not joined:
+                out.append(tuple(q))
+    return out
+
+
+def check_trim_left_no_join(sheet, crossed, what):
+    """After a wire was trimmed: no wire ends on a point where it only crossed another wire
+    before (crossed: only_crossed's points), which would join the two as a tee (the owner,
+    1 Dec 2026: "A trimmed wire must not join a wire it only crossed")."""
+    tol = 1e-6
+    for q in crossed:
+        for e in sheet.query_point(q, tol):
+            if isinstance(e, M.Wire) and (G.dist(e.points[0], q) <= tol or
+                                          G.dist(e.points[-1], q) <= tol):
+                raise AssertionError("%s left a wire end on a wire it only crossed, at %r: %r"
+                                     % (what, q, e.points))
+    CHECKED["a trimmed wire doesn't join a wire it only crossed"] += 1

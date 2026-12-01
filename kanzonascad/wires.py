@@ -1086,6 +1086,57 @@ def _hits(sheet, w):
     return pts, cum, sorted(out)
 
 
+def only_crossed_at(sheet, w, q):
+    """The wires w only crosses (or touches) at q, a point on it: in their middle, with no
+    wire end and no pin at q; [] at a junction (a wire end or a pin there: joined) or where
+    it meets no other wire. An end of a piece of w left at such a point would join them as a
+    tee (the owner, 1 Dec 2026: "A trimmed wire must not join a wire it only crossed")."""
+    crossed = []
+    for o in sheet.query_point(q, TOL):
+        if o.id == w.id:
+            continue
+        if isinstance(o, Insert):
+            if any(_same(r, q) for _n, r in o.pin_points()):
+                return []
+            continue
+        if not isinstance(o, Wire):
+            continue
+        if _same(o.points[0], q) or _same(o.points[-1], q):
+            return []
+        if o.distance(q) <= TOL:
+            crossed.append(o)
+    return crossed
+
+
+def stop_short(sheet, w, pts, cum, cuts, s, way):
+    """Where a piece of w kept on the side way (-1: before s, 1: after) ends for a cut at s
+    (a distance along it, on cuts): s, or, where s only crosses a wire (only_crossed_at),
+    half a jump's length on paper short of it (crossings.SIZE), farther where that end
+    would still be within half of that of the wire (a slant, or a wire touched at a bend);
+    never past the next cut on that side (a pin or junction there: it ends on it, or short
+    of it in turn when that is a crossing too). 0 or the wire's length: no piece is left."""
+    from .crossings import SIZE
+    gap = SIZE * sheet.k()
+    total = cum[-1]
+    while TOL < s < total - TOL:
+        crossed = only_crossed_at(sheet, w, _poly_piece(pts, cum, s, s)[0])
+        if not crossed:
+            return s
+        if way < 0:
+            nxt = max([c for c in cuts if c < s - TOL], default=0.0)
+        else:
+            nxt = min([c for c in cuts if c > s + TOL], default=total)
+        back = gap
+        while abs(nxt - s) - back > TOL:
+            t = s + way * back
+            q = _poly_piece(pts, cum, t, t)[0]
+            if min(o.distance(q) for o in crossed) >= gap / 2:
+                return t
+            back *= 2
+        s = nxt
+    return s
+
+
 def trim_wire(sheet, w, click):
     """Trim wire at click: the part of w between the nearest points on either side where it
     meets another wire or a pin, or bends, goes (to the wire's end when there is none on that
@@ -1101,6 +1152,10 @@ def trim_wire(sheet, w, click):
     keep = dict(layer=w.layer, color=w.color, num=w.num, num_lock=w.num_lock,
                 own_num=w.own_num, same_num=w.same_num, awg=w.awg,
                     show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style)
+    # (cut where it only crossed a wire: its ends stop short of that wire, unjoined; a piece
+    # shorter than that goes)
+    lo = stop_short(sheet, w, pts, cum, cuts, lo, -1)
+    hi = stop_short(sheet, w, pts, cum, cuts, hi, 1)
     out, ends = [], []
     if lo > TOL:
         piece = _poly_piece(pts, cum, 0.0, lo)

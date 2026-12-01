@@ -86,6 +86,10 @@ class InsertTest(unittest.TestCase):
         self.assertIsNotNone(cmd)                       # (asking which device)
         tag = coil.attrs["TAG"]
         self.assertIn((tag + " (nearest)", tag), self.v._prompt[1])
+        # (the default is on its own: in angle brackets, and its button first, not the
+        # nearest device, the owner, 1 Dec 2026)
+        self.assertIn("<on its own>", self.v._prompt[0])
+        self.assertEqual(self.v._prompt[1][0], ("On its own", ""))
         cmd.enter()
         (no,) = [e for e in self.v.sheet().inserts() if e.block == "Contact NO"]
         self.assertNotIn("PARENT", no.attrs)

@@ -76,10 +76,13 @@ def _poly_piece(pts, cum, s0, s1):
     return out
 
 
-def trim(ent, click, cutters):
+def trim(ent, click, cutters, short=None):
     """What replaces ent when it is trimmed at the point click: a list of new entities (empty:
     the object goes). cutters: the other entities that may cross it. None when the pick
-    doesn't remove anything (it can't happen today: kept for the caller's clarity)."""
+    doesn't remove anything (it can't happen today: kept for the caller's clarity). short: for
+    a wire, short(points, distances, cuts, s, way) gives where a piece kept on the side way
+    (-1 before s, 1 after) ends for a cut at s (wires.stop_short: short of a wire it only
+    crossed)."""
     crossings = []
     for c in cutters:
         if c.id == ent.id:
@@ -117,6 +120,9 @@ def trim(ent, click, cutters):
         if not ent.closed:
             lo = max([s for s in ss if s < s0 - EPS], default=None)
             hi = min([s for s in ss if s > s0 + EPS], default=None)
+            if short is not None:
+                lo = None if lo is None else short(pts, cum, ss, lo, -1)
+                hi = None if hi is None else short(pts, cum, ss, hi, 1)
             out = []
             if lo is not None and lo > EPS:
                 out.append(_mk_poly(_poly_piece(pts, cum, 0.0, lo), keep))
@@ -195,11 +201,11 @@ def _arc_cut(ent, click, crossings):
     return sw, lo, hi, tol
 
 
-def trimmed_away(ent, click, cutters):
+def trimmed_away(ent, click, cutters, short=None):
     """The piece of ent a trim at click would cut away (the owner, 0.16: "For regular trim, it
     needs to only highlight the portion of the line that will actually get trimmed"):
     [entities] drawn as that piece (the whole object when nothing crosses it), or None when it
-    can't be trimmed. The same crossings and the same piece as trim()."""
+    can't be trimmed. The same crossings and the same piece as trim() (short: as trim's)."""
     crossings = []
     for c in cutters:
         if c.id == ent.id:
@@ -227,6 +233,8 @@ def trimmed_away(ent, click, cutters):
         if not ent.closed:
             lo = max([s for s in ss if s < s0 - EPS], default=0.0)
             hi = min([s for s in ss if s > s0 + EPS], default=total)
+            if short is not None:
+                lo, hi = short(pts, cum, ss, lo, -1), short(pts, cum, ss, hi, 1)
             return [Polyline(_poly_piece(pts, cum, lo, hi))]
         ss = [s for s in ss if s < total - EPS] or ss
         ss = sorted({0.0 if abs(s - total) < EPS else s for s in ss})

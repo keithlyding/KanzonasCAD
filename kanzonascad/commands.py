@@ -1022,11 +1022,20 @@ class TrimCmd(Command):
         return [c for c in sheet.query(ent.bbox()) if c.id != ent.id
                 and self.ctx.layer_visible(c.layer)]
 
+    def _short(self, ent):
+        """For a wire: its pieces end short of a wire it only crossed (wires.stop_short), so
+        they don't join it (the owner, 1 Dec 2026)."""
+        if not isinstance(ent, M.Wire):
+            return None
+        from .wires import stop_short
+        sheet = self.ctx.sheet()
+        return lambda pts, cum, cuts, s, way: stop_short(sheet, ent, pts, cum, cuts, s, way)
+
     def hover_parts(self, ent, p):
         """What a click at p on ent would cut away, lit as the cursor goes over it (CadView),
         not the whole object; [] when it can't be trimmed."""
         from .trim import trimmed_away
-        return trimmed_away(ent, p, self._cutters(ent)) or []
+        return trimmed_away(ent, p, self._cutters(ent), self._short(ent)) or []
 
     def pick(self, p):
         ent = self.ctx.pick_entity(p)
@@ -1034,7 +1043,7 @@ class TrimCmd(Command):
             return
         sheet = self.ctx.sheet()
         cutters = self._cutters(ent)
-        res = trim_entity(ent, p, cutters)
+        res = trim_entity(ent, p, cutters, self._short(ent))
         if res is None:
             self.ctx.message("That object can't be trimmed.")
             return
@@ -3929,11 +3938,13 @@ class InsertCmd(Command):
                 self.pending = p
                 s, e = self.cands[0]
                 tag = e.attrs.get("TAG", "?")
-                self.ctx.prompt("Belongs to: type a tag, or pick %s (%s, the nearest); Enter: "
-                                "on its own" % (tag, project.zone_text(s, e.pos[0], e.pos[1])
-                                                or "?"),
-                                [("%s (nearest)" % tag, tag), ("List", "L"),
-                                 ("Pick on drawing", "P")])
+                # (the default in angle brackets, first among the options: with the nearest
+                # device first in the brackets, it read as the default, the owner, 1 Dec 2026)
+                self.ctx.prompt("Belongs to <on its own>: type a tag, or pick %s (%s, the "
+                                "nearest)" % (tag, project.zone_text(s, e.pos[0], e.pos[1])
+                                              or "?"),
+                                [("On its own", ""), ("%s (nearest)" % tag, tag),
+                                 ("List", "L"), ("Pick on drawing", "P")])
                 return
             self.ctx.message("Nothing to link this %s to yet (a %s device): placed unlinked "
                              "(double-click it to link it later)"

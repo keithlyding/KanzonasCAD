@@ -2593,9 +2593,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         w = rnd.choice(ws)
         a, b = w.points[0], w.points[1]
+        crossed = BC.only_crossed(s, w)
         v.run(C.TrimWireCmd)
         v.cmd.pick(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
         finish()
+        if crossed:
+            BC.check_trim_left_no_join(s, crossed, "Trim wire")
 
     def length(e):
         import math
@@ -2623,9 +2626,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         v.run(C.TrimCmd)
         hit = v.pick_entity(q)
         lit = v.cmd.hover_parts(hit, q) if hit is not None else None
+        crossed = BC.only_crossed(s, hit) if isinstance(hit, M.Wire) else []
         before = set(s.entities)
         v.cmd.pick(q)
         finish()
+        if crossed:
+            BC.check_trim_left_no_join(s, crossed, "Trim")
         if hit is not None and lit and isinstance(hit, (M.Line, M.Polyline, M.Arc, M.Circle)) \
                 and hit.id not in s.entities:
             # (0.16.5: what lights up as the cursor goes over it is what is cut away: the rest

@@ -1096,7 +1096,8 @@ device, or <b>L</b> for a list of them, or <b>P</b> to <b>pick it on the drawing
 wires and other objects don't light up, as they can't be picked); you come back and the
 contact is placed, linked to it (Esc stops). A tag no device has yet is kept, and the contact links itself
 to the device you give that tag (typed on it: double-click it, or the Properties panel).
-<b>Enter</b> places it on its own, linked to no device
+<b>Enter</b> (or the <b>On its own</b> button; the prompt shows it as the default,
+<code>Belongs to &lt;on its own&gt;</code>) places it on its own, linked to no device
 (its reference shows <b>?</b>; double-click it to link it later), and so does a contact with
 no device in the project to offer. A Starter 3-pole is a device of its own with its own tag
 (M), not a contact of a coil: its auxiliary and overload contacts belong to it.</li>
@@ -1572,7 +1573,10 @@ them (trimmed pieces stay wires), and they print and export (DXF) as polylines.<
 and it goes, up to the nearest wire, pin or bend on either side (to the wire's end when there
 is none): on a wire that turns a corner, only the straight run you clicked goes, up to the
 corner. No cutting edges to pick, and only wires are trimmed, even where a symbol's line is
-nearer. Keep clicking; U takes back the last one, Enter ends.</li>
+nearer. Where the piece left only crossed another wire (no dot there), its end stops 1/16"
+on paper short of that wire, so the two stay unconnected; where it met a wire at a junction or a
+pin, its end stays on it, still connected. Keep clicking; U takes back the last one, Enter
+ends.</li>
 <li><b>Delete wire</b> (DELWIRE, DW): with objects selected, only the wires among them go
 (window-select a whole area and the symbols stay); with nothing selected, click wires one by
 one.</li>
@@ -2237,7 +2241,9 @@ polylines, circles and the rest are left out too.</td></tr>
 <tr><td>Trim</td><td>TRIM, TR</td><td>Click the part of an object to cut away: it is trimmed
 back to the nearest crossing objects on either side (every object is a cutting edge, as in
 AutoCAD's quick mode). An object nothing crosses is erased. As the cursor goes over an
-object, only the piece a click there would cut away lights up. U undoes the last trim.</td></tr>
+object, only the piece a click there would cut away lights up. A wire trimmed where it only
+crossed another wire stops 1/16" on paper short of it, unconnected (as Trim wire). U undoes the
+last trim.</td></tr>
 <tr><td>Zoom</td><td>ZOOM, Z</td><td>Extents (E), Sheet (S), In (I), Out (O).</td></tr>
 <tr><td>Linear dimension</td><td>DIMLINEAR, DLI, DIM</td><td>Pick the two points to measure,
 then where the dimension line goes: across or up and down, whichever way you pull it.</td></tr>
