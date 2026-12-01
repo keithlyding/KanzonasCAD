@@ -6,6 +6,41 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.1
+
+**New**
+- M12 connectors: a 5-pin A-coded one for sensors and a 4-pin D-coded one for Ethernet. Each has
+  a schematic symbol (tagged X) and male and female panel footprints drawn to scale as seen
+  from the mating side, numbered as the makers number them. The descriptions give the usual
+  cable colors.
+- Number terminal footprints (Panel tab, Terminals): select a strip's terminal block
+  footprints and they are numbered TB901-1, -2, -3... along their DIN rail, each linked to the
+  schematic terminal of its number.
+- A Terminal clicked on or near a tee goes with its pin on the tee and turns along the drop:
+  the rail stays whole and the drop leaves from the terminal's other pin.
+- Typing TB901-1 as a terminal's tag makes it terminal 1 of strip TB901. Update numbers offers
+  to convert terminals and footprints tagged that way before.
+- The numbering order (across then down, down then across, or along the wires) is set for the
+  whole project in Project properties, Schematic. A sheet can still choose its own; new sheets
+  follow the project. Projects saved before number exactly as they did.
+- A footprint label's angle can be set once in its block (all breakers vertical, say).
+- Library symbols can be marked "No footprint needed" (motors and local disconnects are).
+- Moving a footprint's DIN rail point in Edit block asks whether to keep the copies already on
+  a rail on it; Yes moves them back onto their rail.
+- Adjacent terminals of one strip are tagged once on the panel, each showing its number.
+- A terminal footprint whose block has no pins: the command line says so once and how to add
+  them.
+
+**Fixed**
+- Moving a symbol no longer drags its wires through the pins of the symbols nearby. A wire
+  that can't keep its shape takes another square route, going round the symbols if it must,
+  and only takes a slanted piece where no way round is clear. Stretch does the same.
+- A sheet drawn around its title block, with nothing on it, no longer says it doesn't fit, and
+  Print no longer asks about it. Fit and the Sheet scale window leave such a drawing where it
+  is.
+- The orange missing-footprint marks never print.
+- The message refusing a source arrow name used on another wire says what you can do.
+
 ## 0.31
 
 **New**
