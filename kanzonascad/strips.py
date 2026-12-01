@@ -415,11 +415,15 @@ def context(project):
             "numbered": wirenums.enabled(project)}
 
 
-def find(project, wires=True):
+def find(project, wires=True, jumpers=True):
     """[Strip] of the project, by tag (TB?, X? in an IEC project, last: terminals on no strip
     yet), each with its terminals in order; wires: each terminal's sides worked out too (the
     Terminal strips window lists the strips without, and works out a strip's when it shows
-    it: sides)."""
+    it: sides); jumpers: the jumpers of terminals on junctions of one net worked out from the
+    drawing too (else only those kept: for the strips' tags and numbers alone, as a UDT put
+    on a strip takes its next numbers, the self-test's "speed budget (UDTs)", 0.31.7: the
+    junctions looked for every terminal, a hundred UDTs put on a strip of 300 terminals one
+    after another took three times as long)."""
     found = {}
     devs = tags.devices(project)
     for s in project.sheets:
@@ -469,7 +473,7 @@ def find(project, wires=True):
         # (terminals of the strip on junctions of one net are bridged: a jumper worked out
         # from the drawing, with those kept; the owner, Dec 1 2026)
         bus = {}
-        for r in st.rows:
+        for r in (st.rows if jumpers else ()):
             for s, e in (r.places if r.num else ()):
                 if terminal_middle(e) is None:
                     continue
