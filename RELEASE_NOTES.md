@@ -14,6 +14,27 @@ build fails without them.
   number i, ii, iii and the schematic sheets 1, 2, 3, so adding a panel page never changes a
   schematic page's number, wire numbers or tags. Grid references, cross-references, title
   blocks and reports show the Roman page (ii-D1).
+## 0.31.7
+
+**New**
+- A terminal dropped on a wire junction (a tee, or a cross with a dot) now sits right on
+  the junction in place of the dot. No wire is cut: every wire there lands on it, the run
+  on one side and the branch on the other, and the branch keeps its tap number (10004-1).
+  Terminals of one strip on the same wire are jumpered, and Terminal count counts the
+  terminals you placed.
+- Terminals on junctions (Sheets menu): puts a strip's terminals on many junctions at once,
+  the ones your selected wires branch off from, or on sheets you pick, every junction on
+  the wire numbers you type. They are numbered in order along the bus.
+
+**Fixed**
+- Trimming a wire where it only crossed another wire no longer leaves its end on that wire
+  (which connected them with a dot): the end now stops just short of it.
+- When inserting a contact or terminal, the "Belongs to" prompt now shows "on its own" as
+  the default, matching what Enter does.
+- A footprint you insert now gets its block's catalog number, manufacturer and
+  description, also when you set them with Block properties in the project. If it is
+  linked to a device with a different catalog number, the device's is kept and you are
+  told.
 
 ## 0.31.6
 

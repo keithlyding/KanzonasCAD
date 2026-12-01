@@ -8,6 +8,7 @@
 """
 
 import math
+import re
 
 from . import geometry as G
 from .model import Wire, Insert, wire_rank
@@ -681,6 +682,108 @@ def _ways_out(e, p):
     return out
 
 
+def junction_ways(sheet, j, tol=TOL):
+    """{way out (rounded unit vector): [wires leaving j that way]} at a junction j, or None
+    when j is none: fewer than three ways, or no wire ending there (two wires only crossing
+    aren't joined)."""
+    ways, ends = {}, 0
+    for e in sheet.query_point(j, tol):
+        if not isinstance(e, Wire) or not e.touches(j, tol):
+            continue
+        ends += _same(e.points[0], j, tol) or _same(e.points[-1], j, tol)
+        for k in _ways_out(e, j):
+            got = ways.setdefault(k, [])
+            if e not in got:
+                got.append(e)
+    return ways if len(ways) >= 3 and ends else None
+
+
+def terminal_middle(ins):
+    """The middle of a strip's terminal (a 2-pin symbol numbered on a strip: a TERM
+    attribute), halfway between its pins; None for anything else."""
+    d = getattr(ins, "defn", None)
+    if not isinstance(ins, Insert) or d is None or d.kind != "symbol" or len(d.pins) != 2 or \
+            not any(a.get("attr") == "TERM" for a in d.attr_texts):
+        return None
+    (_n, a), (_m, b) = ins.pin_points()
+    return ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+
+
+def on_junction(sheet, ins):
+    """The junction a strip's terminal sits on, its middle exactly there (a tee, or a + joined
+    with a dot), or None. Such a terminal takes the junction's dot's place and every wire
+    there lands on it: the run on its first pin's side, the branch on the other (the owner,
+    Dec 1 2026)."""
+    m = terminal_middle(ins)
+    return m if m is not None and junction_ways(sheet, m) is not None else None
+
+
+def terminals_at(sheet, j, tol=TOL):
+    """The strips' terminals sitting on the junction j (on_junction)."""
+    out = []
+    for e in sheet.query_point(j, tol):
+        m = terminal_middle(e)
+        if m is not None and _same(m, j, tol):
+            out.append(e)
+    return out
+
+
+def _run_pair(ways, pairs, key):
+    return min(pairs, key=lambda pair: min(key(w) for k in pair for w in ways[k]))
+
+
+def run_way(sheet, j):
+    """The direction (a rounded unit vector) the run goes through junction j (run_and_branch),
+    or None when j is no junction or has no straight way through."""
+    run, _branch = run_and_branch(sheet, j)
+    if not run:
+        return None
+    ways = junction_ways(sheet, j)
+    for k, ws in sorted(ways.items()):
+        o = (round(-k[0], 6), round(-k[1], 6))
+        if o in ways and any(w in run for w in ws):
+            return k
+    return None
+
+
+def run_and_branch(sheet, j, key=None):
+    """([run wires], [branch wires]) at a junction j: the run the way straight through (two
+    ways out opposite each other), the branch the rest. At a + (every way has one opposite)
+    the run is the straight pair whose wires come first by key (their lowest wire number: the
+    tapped wire, not its tap). ([], []) when j is no junction."""
+    ways = junction_ways(sheet, j)
+    if ways is None:
+        return [], []
+    pairs = []
+    for k in sorted(ways):
+        o = (round(-k[0], 6), round(-k[1], 6))
+        if o in ways and (o, k) not in pairs:
+            pairs.append((k, o))
+    if not pairs:
+        return [], [w for ws in ways.values() for w in dict.fromkeys(ws)]
+    if key is None:
+        def key(w):
+            # (natural order: 9999 before 10004, 10004 before 10004-1; no number last)
+            t = str(w.num or "")
+            return (not t, [(0, int(x), "") if x.isdigit() else (1, 0, x)
+                            for x in re.split(r"(\d+)", t) if x])
+
+    run_pair = _run_pair(ways, pairs, key)
+    run = []
+    for k in run_pair:
+        for w in ways[k]:
+            if w not in run:
+                run.append(w)
+    branch = []
+    for k, ws in ways.items():
+        if k in run_pair:
+            continue
+        for w in ws:
+            if w not in run and w not in branch:
+                branch.append(w)
+    return run, branch
+
+
 def _dot_at(sheet, p):
     """Does a junction dot belong at p: a wire end where wires go off three or more ways (an
     end on another wire's middle or corner: a tap; three or more ends), with no pin there
@@ -770,7 +873,9 @@ def junctions(sheet):
                 dots.discard(k)
     sheet._junction_state = (cur, dots)
     hidden = set(getattr(sheet, "no_dots", ()) or ())
-    out = sorted(k for k in dots if k not in hidden)    # (Delete dot: the wires still join)
+    # (Delete dot: the wires still join; a strip's terminal on the junction takes the dot's
+    # place, the owner, Dec 1 2026)
+    out = sorted(k for k in dots if k not in hidden and not terminals_at(sheet, k, 2 * TOL))
     sheet._junctions = (sheet.version, out)
     return out
 
@@ -779,9 +884,10 @@ def junctions(sheet):
 def break_under(ed, sheet, ins, skip=()):
     """Cut the wires the symbol was placed on, between its pins (as AutoCAD Electrical does):
     a wire with two or more of the pins on it loses the part between the outermost two. skip:
-    ids of wires left alone (a moved symbol's own wires, which follow it)."""
+    ids of wires left alone (a moved symbol's own wires, which follow it). A strip's terminal
+    on a junction cuts nothing: the wires stay joined there and land on it (on_junction)."""
     pins = [q for _n, q in ins.pin_points()]
-    if len(pins) < 2:
+    if len(pins) < 2 or on_junction(sheet, ins) is not None:
         return 0
     cut = 0
     bb = ins.bbox()
@@ -1275,6 +1381,57 @@ def _hits(sheet, w):
     return pts, cum, sorted(out)
 
 
+def only_crossed_at(sheet, w, q):
+    """The wires w only crosses (or touches) at q, a point on it: in their middle, with no
+    wire end and no pin at q; [] at a junction (a wire end or a pin there: joined) or where
+    it meets no other wire. An end of a piece of w left at such a point would join them as a
+    tee (the owner, 1 Dec 2026: "A trimmed wire must not join a wire it only crossed")."""
+    crossed = []
+    for o in sheet.query_point(q, TOL):
+        if o.id == w.id:
+            continue
+        if isinstance(o, Insert):
+            if any(_same(r, q) for _n, r in o.pin_points()):
+                return []
+            continue
+        if not isinstance(o, Wire):
+            continue
+        if _same(o.points[0], q) or _same(o.points[-1], q):
+            return []
+        if o.distance(q) <= TOL:
+            crossed.append(o)
+    return crossed
+
+
+def stop_short(sheet, w, pts, cum, cuts, s, way):
+    """Where a piece of w kept on the side way (-1: before s, 1: after) ends for a cut at s
+    (a distance along it, on cuts): s, or, where s only crosses a wire (only_crossed_at),
+    half a jump's length on paper short of it (crossings.SIZE), farther where that end
+    would still be within half of that of the wire (a slant, or a wire touched at a bend);
+    never past the next cut on that side (a pin or junction there: it ends on it, or short
+    of it in turn when that is a crossing too). 0 or the wire's length: no piece is left."""
+    from .crossings import SIZE
+    gap = SIZE * sheet.k()
+    total = cum[-1]
+    while TOL < s < total - TOL:
+        crossed = only_crossed_at(sheet, w, _poly_piece(pts, cum, s, s)[0])
+        if not crossed:
+            return s
+        if way < 0:
+            nxt = max([c for c in cuts if c < s - TOL], default=0.0)
+        else:
+            nxt = min([c for c in cuts if c > s + TOL], default=total)
+        back = gap
+        while abs(nxt - s) - back > TOL:
+            t = s + way * back
+            q = _poly_piece(pts, cum, t, t)[0]
+            if min(o.distance(q) for o in crossed) >= gap / 2:
+                return t
+            back *= 2
+        s = nxt
+    return s
+
+
 def trim_wire(sheet, w, click):
     """Trim wire at click: the part of w between the nearest points on either side where it
     meets another wire or a pin, or bends, goes (to the wire's end when there is none on that
@@ -1290,6 +1447,10 @@ def trim_wire(sheet, w, click):
     keep = dict(layer=w.layer, color=w.color, num=w.num, num_lock=w.num_lock,
                 own_num=w.own_num, same_num=w.same_num, awg=w.awg,
                     show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style)
+    # (cut where it only crossed a wire: its ends stop short of that wire, unjoined; a piece
+    # shorter than that goes)
+    lo = stop_short(sheet, w, pts, cum, cuts, lo, -1)
+    hi = stop_short(sheet, w, pts, cum, cuts, hi, 1)
     out, ends = [], []
     if lo > TOL:
         piece = _poly_piece(pts, cum, 0.0, lo)

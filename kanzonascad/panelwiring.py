@@ -218,18 +218,30 @@ class Wiring:
         ctx = self.ctx
         out = []
         for s, e in u.symbols:
+            # (a strip's terminal on a junction: the run on its first side, the branch on the
+            # other, the branch going to what it reaches, never to the terminal itself; the
+            # owner, Dec 1 2026)
+            on = strips.junction_sides(s, e)
+            on = dict(on) if on is not None else None
             for name, q in e.pin_points():
                 # (named as people read it, a contact by its own number, 13: as its
                 # footprint's terminals are)
                 pin = Pin(s, e, e.pin_number(name))
                 by_net = {}
-                for w, net in strips.pin_wires(ctx, s, q):
+                got = strips.pin_wires(ctx, s, q) if on is None else \
+                    strips.with_nets(ctx, s, on.get(name, ()))
+                branch = on is not None and name == list(on)[-1]
+                for w, net in got:
                     end = by_net.get(net)
                     if end is None:
                         end = by_net[net] = End()
                         pin.ends.append(end)
-                        end.landings = [t for t in strips.net_landings(ctx, net)
-                                        if not (t[1] is e and t[2] == name and t[0] is s)]
+                        if branch:
+                            end.landings = strips.branch_to(s, e, on[name])
+                        else:
+                            end.landings = [t for t in strips.net_landings(ctx, net)
+                                            if not (t[1] is e and t[0] is s and
+                                                    (t[2] == name or on is not None))]
                     end.wires.append(w)
                     if ctx["numbered"]:
                         n = w.num or "?"

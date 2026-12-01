@@ -31,15 +31,57 @@ class WireToolsTest(unittest.TestCase):
         self.add([(1, 5), (11, 5)], [(4, 3), (4, 7)], [(8, 3), (8, 7)])
         self.v.run(C.TrimWireCmd)
         self.v.cmd.pick((6, 5))                         # the piece between the two crossings
-        self.assertIn(((1.0, 5.0), (4.0, 5.0)), self.paths())
-        self.assertIn(((8.0, 5.0), (11.0, 5.0)), self.paths())
+        # (it only crossed them: its ends stop half a jump short, unjoined, the owner, 1 Dec
+        # 2026: "A trimmed wire must not join a wire it only crossed")
+        self.assertIn(((1.0, 5.0), (3.9375, 5.0)), self.paths())
+        self.assertIn(((8.0625, 5.0), (11.0, 5.0)), self.paths())
+        self.assertFalse(wires.junctions(self.s))
         self.v.cmd.pick((10, 5))                        # nothing beyond 8: to the end
-        self.assertNotIn(((8.0, 5.0), (11.0, 5.0)), self.paths())
+        self.assertNotIn(((8.0625, 5.0), (11.0, 5.0)), self.paths())
         type_in(self.v, "U")                            # takes back the last one
-        self.assertIn(((8.0, 5.0), (11.0, 5.0)), self.paths())
+        self.assertIn(((8.0625, 5.0), (11.0, 5.0)), self.paths())
         self.v.cmd.enter()
         self.p.undo()
         self.assertIn(((1.0, 5.0), (11.0, 5.0)), self.paths())
+
+    def test_trim_wire_at_a_tee_stays_joined(self):
+        # a wire ending on the rung at 4 (a tee): the rung's piece cut there still meets it
+        self.add([(1, 5), (11, 5)], [(4, 5), (4, 8)], [(8, 3), (8, 7)])
+        self.v.run(C.TrimWireCmd)
+        self.v.cmd.pick((6, 5))
+        # (still joined: the two wires meeting end to end there are made one)
+        self.assertIn(((4.0, 8.0), (4.0, 5.0), (1.0, 5.0)), self.paths())
+        self.assertIn(((8.0625, 5.0), (11.0, 5.0)), self.paths())
+
+    def test_trim_stops_short_of_a_wire_it_only_crossed(self):
+        # Trim (not Trim wire) the same way, and what it lights is what goes
+        self.add([(1, 5), (11, 5)], [(4, 3), (4, 7)], [(8, 3), (8, 7)])
+        rung = next(w for w in self.s.wires() if w.points[0] == (1.0, 5.0))
+        self.v.run(C.TrimCmd)
+        lit = self.v.cmd.hover_parts(rung, (6, 5))
+        self.assertEqual([tuple(map(tuple, e.points)) for e in lit],
+                         [((3.9375, 5.0), (8.0625, 5.0))])
+        self.v.cmd.pick((6, 5))
+        self.assertIn(((1.0, 5.0), (3.9375, 5.0)), self.paths())
+        self.assertIn(((8.0625, 5.0), (11.0, 5.0)), self.paths())
+        self.assertFalse(wires.junctions(self.s))
+
+    def test_trim_wire_at_a_bend_touching_another_bend(self):
+        # (battery seed 91201: two wires bent at the same point, touching there unjoined; the
+        # piece cut at that bend ended on the other wire's bend and joined it)
+        self.add([(1, 6), (3, 6), (3, 5), (0, 5)], [(4, 5), (3, 5), (3, 3), (0, 3)])
+        self.v.run(C.TrimWireCmd)
+        self.v.cmd.pick((3.5, 5))
+        self.assertIn(((3.0, 4.9375), (3.0, 3.0), (0.0, 3.0)), self.paths())
+        self.assertFalse(wires.junctions(self.s))
+
+    def test_trim_wire_stop_short_scales_with_the_sheet(self):
+        # on a 1:4 sheet half a jump is 1/16" on paper: 0.25 in drawing units
+        self.s.scale = 0.25
+        self.add([(0, 20), (40, 20)], [(16, 10), (16, 30)])
+        self.v.run(C.TrimWireCmd)
+        self.v.cmd.pick((30, 20))
+        self.assertIn(((0.0, 20.0), (15.75, 20.0)), self.paths())
 
     def test_trim_wire_stops_at_a_pin_and_joins_what_is_left(self):
         coil = self.win.library.get("symbol", "Relay coil")
