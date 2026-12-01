@@ -6,6 +6,24 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.6
+
+**New**
+- A terminal dropped on a wire junction (a tee, or a cross with a dot) now sits right on
+  the junction in place of the dot. No wire is cut: every wire there lands on it, the run
+  on one side and the branch on the other, and the branch keeps its tap number (10004-1).
+  Terminals of one strip on the same wire are jumpered, and Terminal count counts the
+  terminals you placed.
+- Terminals on junctions (Sheets menu): puts a strip's terminals on many junctions at once,
+  the ones your selected wires branch off from, or on sheets you pick, every junction on
+  the wire numbers you type. They are numbered in order along the bus.
+
+**Fixed**
+- Trimming a wire where it only crossed another wire no longer leaves its end on that wire
+  (which connected them with a dot): the end now stops just short of it.
+- When inserting a contact or terminal, the "Belongs to" prompt now shows "on its own" as
+  the default, matching what Enter does.
+
 ## 0.31.5
 
 **Fixed**
