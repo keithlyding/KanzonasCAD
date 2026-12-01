@@ -236,24 +236,57 @@ def _spoken(t):
 
 def outside(project, sheet):
     """Why what is drawn doesn't fit the sheet as it is placed now: 'past the border' or
-    'over the title block', or None when it fits (or nothing is drawn)."""
+    'over the title block', or None when it fits (or nothing is drawn). The same measure as
+    culprits(): past the border when the drawing's box is (the same as when some object's
+    is), over the title block only when some object's own box is. Up to 0.31 the whole
+    drawing's box was asked: a drawing at the left and top right, nothing on the title block
+    in the corner between, was said not to fit (the owner, Nov 2026)."""
     box = drawing_box(sheet)
     if box is None:
         return None
     k = sheet.k()
     area, tb = room(project, sheet)
     b = tuple(c / k for c in box)                       # paper inches
-    tol = 0.01
     # (the margins are what Fit keeps clear, not the limit: the limit is the frame itself)
-    if b[0] < area[0] - MARGIN - tol or b[1] < area[1] - MARGIN - tol or \
-            b[2] > area[2] + MARGIN + tol or b[3] > area[3] + MARGIN + tol:
+    if _past(b, area):
         return "past the border"
-    if tb is not None:
-        t = (tb[0] + MARGIN, tb[1] + MARGIN, tb[2] - MARGIN, tb[3] - MARGIN)  # (the block)
-        if b[0] < t[2] - tol and b[2] > t[0] + tol and b[1] < t[3] - tol and \
-                b[3] > t[1] + tol:
-            return "over the title block"
+    if tb is not None and _on_title_block(sheet, _block(tb), k):
+        return "over the title block"
     return None
+
+
+_TOL = 0.01         # paper inches an object may touch the frame or the title block by
+
+
+def _block(tb):
+    """The title block itself (paper inches) from room()'s box of it (which has the margin)."""
+    return (tb[0] + MARGIN, tb[1] + MARGIN, tb[2] - MARGIN, tb[3] - MARGIN)
+
+
+def _past(b, area):
+    """True when a box (paper inches) runs past the zone frame (room()'s area less MARGIN)."""
+    return b[0] < area[0] - MARGIN - _TOL or b[1] < area[1] - MARGIN - _TOL or \
+        b[2] > area[2] + MARGIN + _TOL or b[3] > area[3] + MARGIN + _TOL
+
+
+def _over(b, t):
+    """True when a box (paper inches) overlaps the title block t (paper inches)."""
+    return b[0] < t[2] - _TOL and b[2] > t[0] + _TOL and b[1] < t[3] - _TOL and \
+        b[3] > t[1] + _TOL
+
+
+def _on_title_block(sheet, t, k):
+    """True when some object's own box overlaps the title block t (paper inches): only those
+    the sheet's spatial index finds there are measured (the status bar asks on every change,
+    on sheets of 60,000 objects), kept per sheet version."""
+    key = (sheet.version, k, t)
+    got = getattr(sheet, "_tb_hit", None)
+    if got is not None and got[0] == key:
+        return got[1]
+    rect = tuple(c * k for c in t)                      # (drawing units)
+    hit = any(_over(tuple(c / k for c in e.bbox()), t) for e in sheet.query(rect))
+    sheet._tb_hit = (key, hit)
+    return hit
 
 
 def culprits(project, sheet):
@@ -262,16 +295,13 @@ def culprits(project, sheet):
     "the drawing(s) that cause this notification need to be identified"."""
     k = sheet.k()
     area, tb = room(project, sheet)
-    tol = 0.01
     out = []
-    t = (tb[0] + MARGIN, tb[1] + MARGIN, tb[2] - MARGIN, tb[3] - MARGIN) if tb else None
+    t = _block(tb) if tb else None
     for e in sheet.entities.values():
         b = tuple(c / k for c in e.bbox())
-        if b[0] < area[0] - MARGIN - tol or b[1] < area[1] - MARGIN - tol or \
-                b[2] > area[2] + MARGIN + tol or b[3] > area[3] + MARGIN + tol:
+        if _past(b, area):
             out.append((e, "past the border"))
-        elif t is not None and b[0] < t[2] - tol and b[2] > t[0] + tol and \
-                b[1] < t[3] - tol and b[3] > t[1] + tol:
+        elif t is not None and _over(b, t):
             out.append((e, "over the title block"))
     return out
 

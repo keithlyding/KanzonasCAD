@@ -95,6 +95,32 @@ class ScaleFitModelTest(unittest.TestCase):
                                   ((tb[0] + tb[2]) / 2 + 1, (tb[1] + tb[3]) / 2 + 0.5)))
         self.assertEqual(F.outside(self.p, self.s), "over the title block")
 
+    def test_drawing_around_the_title_block_fits(self):
+        # (the owner, Nov 2026: a drawing at the left and top right, nothing on the title
+        # block in the corner between them, was said not to fit: its whole box covers the
+        # corner. Fits; with one object on the block, it doesn't, and that's the culprit.)
+        with self.p.edit("1:4") as ed:
+            ed.sheet_scale(self.s, 0.25)
+        k = self.s.k()
+        area, tb = F.room(self.p, self.s)
+        self.assertGreater(tb[0], area[0] + 1)              # (a block in the lower right)
+        with self.p.edit("draw") as ed:
+            ed.add(self.s, M.Line((area[0] * k, area[1] * k), (area[0] * k + 8, area[3] * k)))
+            ed.add(self.s, M.Line((area[2] * k - 8, area[3] * k), (area[2] * k, area[3] * k)))
+        box = F.drawing_box(self.s)
+        self.assertTrue(box[0] / k < tb[0] and box[2] / k > tb[0] + F.MARGIN and
+                        box[1] / k < tb[3] - F.MARGIN)     # (its box covers the block)
+        self.assertEqual(F.culprits(self.p, self.s), [])
+        self.assertIsNone(F.outside(self.p, self.s))
+        mid = ((tb[0] + tb[2]) / 2 * k, (tb[1] + tb[3]) / 2 * k)
+        with self.p.edit("on the block") as ed:
+            on = ed.add(self.s, M.Circle(mid, 2.0))
+        self.assertEqual(F.outside(self.p, self.s), "over the title block")
+        self.assertEqual([(e.id, why) for e, why in F.culprits(self.p, self.s)],
+                         [(on.id, "over the title block")])
+        self.p.undo()                                       # (asked again after the change)
+        self.assertIsNone(F.outside(self.p, self.s))
+
 
 class SheetScaleWindowTest(unittest.TestCase):
     def setUp(self):

@@ -2350,8 +2350,8 @@ space</b>), red when it is too big (it names a scale that fits). Pick 1:1, 1:2, 
 (1:7).</li>
 <li><b>Fit</b> picks the biggest of those scales (the architectural ones on a sheet that has
 one) at which the drawing fits inside the border and clear of the title block; past 1:20, the
-next whole 1:N that fits (1:23). It uses the same test as the status bar's <b>doesn't fit</b>,
-and when it has to move the drawing, centers it with a little space kept around it if there is room for that.
+next whole 1:N that fits (1:23). It fits the drawing as a whole, beside or above the title
+block (so it can move it there), and when it has to move the drawing, centers it with a little space kept around it if there is room for that.
 It moves the drawing by whole inches (by 1/2", 1/4" or 1/8" when the room is tight), so a drawing
 on the snap grid stays on it and new wires still meet the old ones; turning a sheet and opening a
 DXF or DWG move it the same way.
@@ -2382,9 +2382,10 @@ project's setting changes no sheet already made. Changing a sheet's kind in Shee
 while nothing is drawn on it changes its scale to the project's for that kind (shown in the
 Scale box before you press OK, so you can pick another); a sheet with a drawing on it keeps its
 scale.</li>
-<li>When the drawing runs past the border or over the title block at the sheet's scale, the
-status bar says <b>doesn't fit</b> (in amber), and Export to PDF and Print ask before printing
-it cut off, naming what doesn't fit (see Printing).</li>
+<li>When something drawn runs past the border or lies over the title block at the sheet's
+scale, the status bar says <b>doesn't fit</b> (in amber), and Export to PDF and Print ask before
+printing it cut off, naming what doesn't fit (see Printing). A drawing spread around the title
+block (at the left and above it, nothing on it) fits.</li>
 <li>The border, zones and title block are drawn around the real-size drawing, enlarged by the
 scale, so the sheet prints at its paper size (PDF) with the drawing at that scale. DXF
 exports hold the real-size drawing with the border enlarged around it, as AutoCAD drawings
