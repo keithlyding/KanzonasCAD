@@ -1756,10 +1756,13 @@ def strip_numbers(project, tag):
     device of that tag, and those of that tag belonging to no device) and the spares kept
     for it in the project's settings: a strip device's under its hidden id, or, while it has
     nothing kept there, those kept by the tag (from before it had the device); terminals of
-    the tag on no device, those kept by the tag. Spares kept by the tag for a strip that has
-    since got a device with its own are no longer on any strip (the long battery, 0.30, seed
-    5242: TB101's device kept spare 29, the tag still 17 and 18 from before, which the
-    Terminal strips window doesn't show: new terminals rightly took 17 and 18)."""
+    the tag on no device, those kept by the tag, numbered or not (an unnumbered one is enough
+    for the strip to be there, its kept spares on it: seed 611, 0.31.1, TB9's spare 1 kept by
+    the tag, its one terminal not numbered yet: Insert UDT rightly took 2, 3 and 4). Spares
+    kept by the tag for a strip that has since got a device with its own are no longer on any
+    strip (the long battery, 0.30, seed 5242: TB101's device kept spare 29, the tag still 17
+    and 18 from before, which the Terminal strips window doesn't show: new terminals rightly
+    took 17 and 18)."""
     from kanzonascad import tags
     devs = _strip_devices(project, tag)
     every = {e.attrs["DEV"] for s in project.sheets for e in s.inserts()
@@ -1771,15 +1774,17 @@ def strip_numbers(project, tag):
               e.defn.role == "parent" and e.defn.prefix == "TB"}
     for s in project.sheets:
         for e in s.inserts():
-            if not _is_terminal(e) or not e.attrs.get("TERM"):
+            if not _is_terminal(e):
                 continue
-            par = e.attrs.get("PARENT")
+            par, num = e.attrs.get("PARENT"), e.attrs.get("TERM")
             if par in devs:
-                out.add(e.attrs["TERM"])
                 strips.add(par)
             elif par not in every and (e.attrs.get("TAG") or "").upper() == tag.upper():
-                out.add(e.attrs["TERM"])
                 loose = True
+            else:
+                continue
+            if num:
+                out.add(num)
     kept = project.settings.get("strips") or {}
     by_tag = kept.get("tag:" + tag.upper())
     held = [kept[d] if kept.get(d) is not None else by_tag for d in strips]
@@ -2872,7 +2877,35 @@ def terminal_on_junction(sheet, t, at):
 COPY_STEPS = ("Copy", "Paste", "Array", "Mirror", "Edit array", "Duplicate sheet")
 
 
-def stretched_clear_of_pins(project, ed):
+def _turned_with_a_symbol(ed, sid, p0, p1):
+    """Whether a wire's points p0 -> p1 are one turn or mirror image of them all (the same
+    shape, its every point carried alike) that also carried every pin of a symbol edit ed
+    moved on that sheet: the wire was rotated or mirrored whole with the selection, as a wire
+    moved whole with it is, and lands where the user put it (the long battery, 0.31.2 candidate,
+    seed 6015, step 1137: a wire 5,200" long rotated half a turn with a symbol, across a pin of
+    a symbol left where it was, taken for a wire Rotate stretched). A wire the program
+    reshaped keeps an end where it was, or gains or loses corners: no turn of it carries a
+    moved symbol's pins along with it."""
+    z0 = [complex(*q) for q in p0]
+    z1 = [complex(*q) for q in p1]
+    k = max(range(len(z0)), key=lambda i: abs(z0[i] - z0[0]))
+    du, dv = z0[k] - z0[0], z1[k] - z1[0]
+    if abs(du) <= 1e-9 or abs(abs(du) - abs(dv)) > 1e-6:
+        return False
+    maps = (lambda z, w=dv / du: z1[0] + w * (z - z0[0]),                           # turned
+            lambda z, w=dv / du.conjugate(): z1[0] + w * (z - z0[0]).conjugate())   # mirrored
+    for f in maps:
+        if any(abs(f(u) - v) > 1e-6 for u, v in zip(z0, z1)):
+            continue
+        for sheet, old, new in getattr(ed, "pin_moves", ()):
+            if sheet.id != sid or old == new or set(old) != set(new):
+                continue
+            if all(abs(f(complex(*old[n])) - complex(*new[n])) <= 1e-6 for n in old):
+                return True
+    return False
+
+
+def stretched_clear_of_pins(project, ed, drag=False):
     """After edit ed (the newest), when it moved a symbol (Move, a drag, Rotate, Distribute,
     Stretch...): no wire it stretched (its points changed other than all moved alike) runs
     through the pin of a symbol the edit left where it was (on it anywhere but its two
@@ -2885,8 +2918,11 @@ def stretched_clear_of_pins(project, ed):
     numbering when a wire run dragged sideways joined two circuits: Edit.pin_moves has it all
     the same) drags no wire, so such an edit moved no symbol (the battery, 0.31.1, seed 603,
     steps 599 and 620: a run dragged and an end grip dragged, their own wires taken for wires
-    a symbol dragged)."""
-    if not any(old != new for _s, old, new in getattr(ed, "pin_moves", ())):
+    a symbol dragged). drag: ed dragged wires by their own grips (a run dragged sideways, ends
+    picked and dragged: the owner, Dec 2026, the same rule; those two steps of seed 603 were
+    real), checked whether or not a symbol moved; an end dropped on a pin lands there (a
+    wire's two ends left out, as for every stretched wire)."""
+    if not drag and not any(old != new for _s, old, new in getattr(ed, "pin_moves", ())):
         return 0
     changed, wires_ = {}, []
     for op in ed.ops:
@@ -2902,6 +2938,8 @@ def stretched_clear_of_pins(project, ed):
             if all(abs(v[0] - u[0] - d[0]) <= 1e-9 and abs(v[1] - u[1] - d[1]) <= 1e-9
                    for u, v in zip(p0, p1)):
                 continue                # (moved whole, or not at all: not stretched)
+            if _turned_with_a_symbol(ed, op[1], p0, p1):
+                continue                # (turned or mirrored whole with a symbol: not stretched)
         wires_.append((op[1], op[2], p0, p1))
     n = 0
     for sid, eid, p0, p1 in wires_:
@@ -2928,7 +2966,8 @@ def stretched_clear_of_pins(project, ed):
             [tuple(round(c, 4) for c in q) for q in p1])
         n += 1
     if n:
-        CHECKED["a stretched wire runs through no pin"] += 1
+        CHECKED["a dragged wire runs through no pin" if drag else
+                "a stretched wire runs through no pin"] += 1
     return n
 
 

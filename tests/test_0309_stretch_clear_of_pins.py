@@ -178,5 +178,76 @@ class WiresFollowingTogetherTest(unittest.TestCase):
         self.assertTrue(APP)
 
 
+class TurnedWholeTest(unittest.TestCase):
+    """A wire rotated whole with the selection lands where the user turned it, as one moved
+    whole with it does: the battery's check of stretched wires leaves it alone, and still
+    sees a wire the program reshaped (the long battery, 0.31.2 candidate, seed 6015, step 1137:
+    a wire rotated half a turn with a symbol, across a pin of a symbol left where it was)."""
+
+    def setUp(self):
+        self.win, self.v = window()
+        self.v.osnap_on = self.v.snap_on = self.v.ortho_on = self.v.polar_on = False
+        self.p, self.s = self.v.project, self.v.sheet()
+        d = self.win.library.get("symbol", "Contact NO")
+        with self.p.edit("parts") as ed:
+            self.a = ed.add(self.s, M.Insert("Contact NO", (10.0, 10.0), 0.0, 1.0, False,
+                                             {"TAG": "CR1"}, d, 0.1)).id
+        self.left, self.right = sorted((q for _n, q in self.s.entities[self.a].pin_points()),
+                                       key=lambda q: q[0])
+        # (a second contact to the left, its right pin 2" left of CR1's left pin, and a wire
+        # from CR1's right pin 3" to the right: turned half a turn about CR1's left pin, it
+        # lies across CR2's right pin)
+        with self.p.edit("parts") as ed:
+            self.b = ed.add(self.s, M.Insert("Contact NO", (10.0, 10.0), 0.0, 1.0, False,
+                                             {"TAG": "CR2"}, d, 0.1)).id
+        sh = self.left[0] - 2.0 - self.right[0]
+        b = self.s.entities[self.b]
+        with self.p.edit("parts") as ed:
+            ed.change(self.s, b.copy(pos=[b.pos[0] + sh, b.pos[1]]))
+        with self.p.edit("wires") as ed:
+            self.w = ed.add(self.s, M.Wire([self.right, (self.right[0] + 3.0,
+                                                         self.right[1])])).id
+
+    def tearDown(self):
+        self.p.saved_at = len(self.p.undo_stack)
+        self.win.close()
+        self.assertTrue(APP)
+
+    def test_rotated_whole_with_its_symbol(self):
+        from tests import battery_checks as BC
+        self.v.set_selection({self.a, self.w})
+        self.v.run(C.RotateCmd)
+        self.v.input_text("%r,%r" % self.left)
+        self.v.input_text("180")
+        self.assertIsNone(self.v.cmd)
+        w = self.s.entities[self.w]
+        pin = dict(self.s.entities[self.b].pin_points())
+        cr2_right = max(pin.values(), key=lambda q: q[0])
+        # (turned whole, as the user turned it: across CR2's right pin)
+        self.assertTrue(w.touches(cr2_right), w.points)
+        self.assertEqual(BC.stretched_clear_of_pins(self.p, self.p.undo_stack[-1]), 0)
+
+    def test_reshaped_wire_still_seen(self):
+        # (the same wire turned half a turn about another point than CR1 was, so that it
+        # lies across CR2's right pin: no turn carries both, so the check looks at it and
+        # sees it through that pin)
+        import types
+        from tests import battery_checks as BC
+        w = self.s.entities[self.w]
+        old = w.to_dict()
+        new = w.rotated(((self.left[0] + self.right[0] - 1.0) / 2, self.left[1]), 180.0)
+        a = self.s.entities[self.a]
+        a2 = a.rotated(self.left, 180.0)
+        self.s._put(new)
+        ed = types.SimpleNamespace(
+            name="Rotate", ops=[["ent", self.s.id, self.w, old, new.to_dict()],
+                                ["ent", self.s.id, self.a, a.to_dict(), a2.to_dict()]],
+            pin_moves=[(self.s, M.pin_keys(a.pin_points()), M.pin_keys(a2.pin_points()))])
+        try:
+            self.assertRaises(AssertionError, BC.stretched_clear_of_pins, self.p, ed)
+        finally:
+            self.s._put(w)
+
+
 if __name__ == "__main__":
     unittest.main()

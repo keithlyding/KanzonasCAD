@@ -41,6 +41,14 @@ class BusSpacingScaleTest(unittest.TestCase):
         self.assertAlmostEqual(self.spacing_on(self.one), 0.5)      # (and back)
         self.assertAlmostEqual(self.spacing_on(self.one), 0.5)      # (not growing each time)
 
+    def test_the_first_bus_on_a_scaled_sheet(self):
+        # (0.31.2: the 1/2" to start is on paper too: the first bus on a 1:50 sheet put its
+        # wires 0.5 apart there, 0.01" on paper, and that went on to a 1:1 sheet as 0.01"; a bus
+        # round a symbol there left each wire's end 0.01" from the next wire, the battery's
+        # seed 614)
+        self.assertAlmostEqual(self.spacing_on(self.four), 2.0)     # (1/2" on paper at 1:4)
+        self.assertAlmostEqual(self.spacing_on(self.one), 0.5)
+
     def test_a_spacing_taken_from_wires_isnt_kept(self):
         # (0.22: a bus started on wires side by side takes their spacing, for that bus only:
         # wires 2" apart on the 1:4 sheet (1/2" on paper) made the next bus on the 1:1 sheet

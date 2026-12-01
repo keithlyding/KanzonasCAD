@@ -1401,7 +1401,15 @@ neighbours stretch, staying square. The wires on it follow: a wire teed onto the
 end with it, a wire carrying the run straight on moves with it, and one joined at a corner
 stretches. An end of the run on a pin or another wire stays connected through a short jog. A
 run with a symbol's pin on its middle (or at a corner of it) isn't moved: the command line
-says so (move the symbol, or Scoot it along the wire).</p>
+says so (move the symbol, or Scoot it along the wire). A dragged wire never passes through a
+symbol's pin it didn't touch before (that would wire the pin in, two circuits made one): the
+run goes where you put it, but a run whose new place would lie across a pin isn't moved (the
+command line names the pin: drop it to one side), and where a stretched neighbour or a jog
+would pass through a pin or another wire's end, that leg takes another way, as a moved
+symbol's wires do (see Moving a symbol drags its wires): another square way (the run then
+perhaps shorter on its line, the leg coming in from the pin's outer side), else round the
+symbols, else a straight slanted piece. The preview shows the plain drag; the clear way is
+worked out when you click.</p>
 <p>Drawing a wire or a bus, <b>pins and wire ends always pull the point onto them</b> (the
 green snap marker shows it), even with Object snap (F3) off, so a wire lands exactly on the
 pin you click near; a symbol's insertion point (its middle, which is not a pin) is never a
@@ -1546,7 +1554,10 @@ slides along its own wire (as Scoot) into line: the same column on rungs across,
 on wires up and down. One that would leave its wire stops where its wire ends (the command
 line says so).</li>
 <li>Wires are ordinary objects otherwise: grips stretch their corners (an end dropped less than
-0.01" from a pin or another wire is put on it), Trim and Erase work on
+0.01" from a pin or another wire is put on it; an end dragged lands where you drop it, on a
+pin too, but the wire on its way there never passes through a pin or another wire's end it
+didn't touch before: it takes another square way, else round the symbols, else a straight
+slanted piece; the preview shows the plain drag), Trim and Erase work on
 them (trimmed pieces stay wires), and they print and export (DXF) as polylines.</li>
 </ul>
 
@@ -2621,7 +2632,8 @@ attribute shown). A polyline or rectangle also has a grip in the <b>middle of ea
 drag it and that side moves straight out or in (a rectangle stays a rectangle, longer or
 shorter); a wire has its corners only. <b>Shift+click</b> grips to pick several (on any of
 the selected objects: the ends of a bus's wires, say): they turn red; click one of them and
-then where it goes, and all of them move the same way, in one step. Shift+click a picked grip
+then where it goes, and all of them move the same way, in one step (a wire's end that would
+pass through a pin on the way goes round it, each wire its own way). Shift+click a picked grip
 again to put it back; Esc drops them all.</li>
 <li>Select first, then start Move, Copy objects, Rotate... (or start the command and then
 select, pressing Enter when done).</li>

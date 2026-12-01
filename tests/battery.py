@@ -1248,6 +1248,26 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 if lost:
                     BC.CHECKED["wire run that would leave a pin refused"] += 1
                     return
+                # (refused, as it must be when the run's new place, along the line through
+                # to, would lie across a pin its wire didn't touch before (not at a wire's
+                # end): it would wire that pin in, the owner, Dec 2026; worked out here from
+                # every pin)
+                c = 1 if horiz0 else 0
+                across = []
+                for x in s.wires():
+                    if x.id not in got:
+                        continue
+                    q1 = got[x.id]
+                    for u, v_ in zip(q1, q1[1:]):
+                        if abs(u[c] - to[c]) > 1e-6 or abs(v_[c] - to[c]) > 1e-6:
+                            continue
+                        across += [q for q in pins_all
+                                   if G.dist_to_segment(q, u, v_) <= 1e-6 and
+                                   G.dist(q, q1[0]) > 1e-6 and G.dist(q, q1[-1]) > 1e-6 and
+                                   not x.touches(q)]
+                if across:
+                    BC.CHECKED["wire run across a pin refused"] += 1
+                    return
         horiz = abs(a[1] - b[1]) < 1e-9
         moved = any((abs(p[1] - to[1]) < 1e-9 and abs(q[1] - to[1]) < 1e-9) if horiz else
                     (abs(p[0] - to[0]) < 1e-9 and abs(q[0] - to[0]) < 1e-9)
@@ -7549,7 +7569,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if p.undo_stack and p.undo_stack[-1] is not top:
                 BC.leftovers_not_taken(p, p.undo_stack[-1])
                 BC.copies_blank(p, p.undo_stack[-1])
-                BC.stretched_clear_of_pins(p, p.undo_stack[-1])
+                BC.stretched_clear_of_pins(p, p.undo_stack[-1],
+                                           drag=name in ("wire_run", "grips"))
             BC.arrows_follow_sources(p)
             check_sheet(s)
             blocks_known(p, s)
