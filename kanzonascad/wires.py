@@ -10,7 +10,7 @@
 import math
 
 from . import geometry as G
-from .model import Wire, Insert
+from .model import Wire, Insert, wire_rank
 from .trim import _poly_cum, _poly_param, _poly_piece
 
 TOL = 1e-6
@@ -129,6 +129,21 @@ def _key(p):
     return (round(p[0], 6), round(p[1], 6))
 
 
+def _dot_by_key(sheet, k):
+    """Is there a dot at key k as junctions() works it out on a whole sheet: a wire end whose
+    key is k with a dot at that end (_dot_at at the end itself, not at the rounded key: an end
+    a hair from a rounding boundary, 1686.1122905 against 1686.1122905030002, has another key
+    than its neighbor's, and the rounded point can still find a junction within TOL that the
+    ends themselves no longer make; the long battery, 0.31, seed 5502, step 2802: a dot left
+    after Clean up wires took one of the two wires there away)."""
+    for o in _near(sheet, k, 2 * TOL):
+        if isinstance(o, Wire):
+            for q in (o.points[0], o.points[-1]):
+                if _key(q) == k and _dot_at(sheet, q):
+                    return True
+    return False
+
+
 def junctions(sheet):
     """Points where wires join and a dot belongs (see _dot_at), kept per sheet version. After
     an edit only the points near what it changed are looked at again (entities are values:
@@ -171,7 +186,7 @@ def junctions(sheet):
             else:
                 look.update(_key(q) for _n, q in e.pin_points())
         for k in look:
-            if _dot_at(sheet, k):
+            if _dot_by_key(sheet, k):
                 dots.add(k)
             else:
                 dots.discard(k)
@@ -729,8 +744,8 @@ def _drop_if_covered(ed, sheet, w):
         if o.id == w.id or not isinstance(o, Wire):
             continue
         # (two identical wires: the one with its own number, else the older, stays)
-        if covered(w, o) and (not covered(o, w) or (w.num_lock, -_order(w.id)) <=
-                              (o.num_lock, -_order(o.id))):
+        if covered(w, o) and (not covered(o, w) or (wire_rank(w), -_order(w.id)) <=
+                              (wire_rank(o), -_order(o.id))):
             ed.remove(sheet, w.id)
             return True
     return False
@@ -775,7 +790,7 @@ def join_at(ed, sheet, points):
                 through = True
         if len(ends) != 2 or through or ends[0][0].id == ends[1][0].id or pins_on(sheet, p):
             continue
-        (a, ia), (b, ib) = sorted(ends, key=lambda t: (not t[0].num_lock, _order(t[0].id)))
+        (a, ia), (b, ib) = sorted(ends, key=lambda t: (-wire_rank(t[0]), _order(t[0].id)))
         if a.layer != b.layer or a.awg != b.awg:
             # (a 480 V wire meeting a 120 V one, or a 10 AWG one a 12: they stay two wires,
             # each keeping its layer and size, 0.18.2)
@@ -1049,7 +1064,7 @@ def heal(ed, sheet, ins):
         if len(merged) < 2:
             continue
         labels = _joined_labels(wa, ia != -1, wb, ib != 0, G.dist(a, b))
-        if wb.num_lock and not wa.num_lock:
+        if wire_rank(wb) > wire_rank(wa):
             wa, wb = wb, wa
             merged = merged[::-1]
             total = sum(G.dist(x, y) for x, y in zip(merged, merged[1:]))

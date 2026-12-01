@@ -24,6 +24,8 @@ class WireLockXrefTest(unittest.TestCase):
         v = self.v
         v.osnap_on = v.snap_on = v.ortho_on = v.polar_on = False
         self.p = v.project
+        # (written for three-digit wire numbers, 1001: as a project from before 0.31 keeps)
+        self.p.settings["wire_digits"] = 3
         self.s1 = v.sheet()
         self.win.add_sheet()
         self.s2 = self.p.sheets[1]

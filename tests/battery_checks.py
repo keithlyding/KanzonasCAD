@@ -858,14 +858,17 @@ def second_window(win, w2, project, listeners_before):
 # ---- footprints and their devices --------------------------------------------------------------
 def footprints_follow(project):
     """Every footprint linked to a device shows that device's tag as it is now (renumbered,
-    its sheet moved, undone...)."""
+    its sheet moved, undone...). A device with no tag (TAG left out: a copy of a typed tag,
+    0.30.8, or CR? when a page is full) shows none on its footprint, kept as TAG "" there
+    (tags.link_attrs): no tag either way, as the other checks read it (the long battery, 0.31,
+    seeds 5531 and 5533: a footprint linked to a device left CR?)."""
     from kanzonascad import tags
     index = tags.devices(project)
     for s in project.sheets:
         for e in s.inserts():
             if tags.is_footprint(e) and e.attrs.get("PARENT") in index:
                 dev = index[e.attrs["PARENT"]][1]
-                assert e.attrs.get("TAG") == dev.attrs.get("TAG"), \
+                assert (e.attrs.get("TAG") or "") == (dev.attrs.get("TAG") or ""), \
                     "footprint shows %s, its device is %s" % (e.attrs.get("TAG"),
                                                               dev.attrs.get("TAG"))
                 CHECKED["footprint follows its device"] += 1
@@ -912,8 +915,14 @@ def arrows_follow(project):
                 names.setdefault(name, []).append(e)
                 on.setdefault(name, set()).update(group.get((s.id, w.id)) for w in ws)
             if e.block == wirenums.ARROWS[0]:
-                nums = {w.num.upper() for w in ws if w.num}
-                if len(nums) == 1 and name:
+                # (a wire with no number at its pin counts as one of another number: an arrow
+                # on the point where a tap kept apart meets its wire (tap numbers "own") sits
+                # on two wires, and it goes by one of them, the first at its pin, as with two
+                # numbered ones; the long battery, 0.31, seed 5551, step 2341: page 44 out of
+                # two-digit counts, the arrow kept its name on the wire left without a number
+                # while the tap took a count Update numbers freed, 4487)
+                nums = {(w.num or "").upper() for w in ws}
+                if len(nums) == 1 and name and "" not in nums:
                     srcs.append((name, nums.pop(), group.get((s.id, ws[0].id))))
     wanted = {}
     for name, num, g in srcs:
@@ -1138,8 +1147,8 @@ def own_wire_number_wrong(project, sheet, wire, split, page=None):
     phase number with the outlet's letter, wherever the block is (the manual: an outlet "on any
     sheet"; outlet 4 of page 25's PDB2501 on page 9 is 25005D: the long battery, 0.27, seed
     5022). Worked out from the drawing: the outlet's OUTLET, the wire on its block's L pin.
-    split: wirenums.split. page: the page its number must start with (the sheet's own to
-    start)."""
+    split: wirenums.split (read in the project's digits). page: the page its number must
+    start with (the sheet's own to start)."""
     num = wire.num
     for e in sheet.inserts():
         d = e.defn
@@ -1177,7 +1186,8 @@ def own_wire_number_wrong(project, sheet, wire, split, page=None):
         # as a wire of its own, below)
         CHECKED["a source's wire beside an outlet's wire on its terminal: its own number"] += 1
         break
-    got = split(num)
+    from kanzonascad import wirenums
+    got = split(num, wirenums.digits(project))
     if got is None or got[0] != (page or project.sheet_number(sheet)):
         return "a source arrow's wire on page %s took %s from a destination's page" % (
             project.sheet_number(sheet), num)
@@ -1315,8 +1325,12 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
                                  _placed_at(d["pos"], at, angle, scale))))
     assert len(new) == len(want), "circuit of %d symbols placed %d" % (len(want), len(new))
     for _d, k in want:
-        assert k in found, "a symbol of the circuit isn't where it goes: %s (new: %s)" % (
-            k, sorted(found))
+        # (within a millionth of an inch: rounded to six places, one worked out a hair under
+        # .5 millionths and one exactly on it rounded apart, 108.874999 and 108.875; the long
+        # battery, 0.31, seed 5489, step 843)
+        assert any(n == k[0] and abs(x - k[1]) <= 1.5e-6 and abs(y - k[2]) <= 1.5e-6
+                   for n, x, y in found), \
+            "a symbol of the circuit isn't where it goes: %s (new: %s)" % (k, sorted(found))
     page = project.sheet_number(sheet)
     devices = [e for s in project.sheets for e in s.inserts() if tags.is_device(e)]
     for e in new:
@@ -1336,14 +1350,19 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
     # (only symbols found alone at their spot: two of one block on one spot can't be told
     # apart)
     def one(k):
-        got = found.get(k, [])
+        got = [e for (n, x, y), es in found.items() if n == k[0] and abs(x - k[1]) <= 1.5e-6
+               and abs(y - k[2]) <= 1.5e-6 for e in es]
         return got[0] if len(got) == 1 else None
     devs = {}
     tag_of = {}
     for d, k in want:
         if d.get("attrs", {}).get("DEV"):
             devs[d["attrs"]["DEV"]] = k
-            tag_of.setdefault(d["attrs"].get("TAG", "").strip().upper(), k)
+            # (by a tag it has: a contact with none isn't its, nor of a device with none, a
+            # copy of one whose tag was typed, 0.30.8; circuits._relinked, the long battery,
+            # seed 202611301, step 2127)
+            if d["attrs"].get("TAG", "").strip():
+                tag_of.setdefault(d["attrs"]["TAG"].strip().upper(), k)
     for d, k in want:
         e = one(k)
         if e is None or tags.is_device(e) or not (tags.is_child(e) or tags.is_footprint(e)):
@@ -1855,8 +1874,29 @@ def udt_others_alone(sheet, ed, was, now):
            op[4].get("kind") == "insert" and op[2] in sheet.entities]
     gone = {op[2] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and op[4] is None}
     cut = 0
+    # (the roots of the tap numbers this edit put down or took away: a tap's ending is its
+    # place among the taps off its wire, -a, -b, -c in numbering order, so another UDT's tap
+    # off the same wire can move up or down one; the long battery, 0.31, seed 5501, step
+    # 1443: 2530-c became 2530-b when the rebuild took a tap off 2530 away)
+    tap_end = re.compile(r"(?:-\d+|-?[a-z]+)[a-z0-9]*$")
+    roots = set()
+    for op in ed.ops:
+        if op[0] == "ent" and op[1] == sheet.id:
+            for x in (op[3], op[4]):
+                if x and x.get("kind") == "wire" and x.get("num") and \
+                        tap_end.search(x["num"]) and (op[3] is None or op[4] is None or
+                                                      op[3].get("num") != op[4].get("num")):
+                    roots.add(tap_end.sub("", x["num"]))
     for i, d in was.items():
         if now.get(i) == d:
+            continue
+        if d.get("kind") == "wire" and now.get(i) is not None and \
+                {k: x for k, x in d.items() if k != "num"} == \
+                {k: x for k, x in now[i].items() if k != "num"} and \
+                d.get("num") and now[i].get("num") and \
+                tap_end.search(d["num"]) and tap_end.search(now[i]["num"]) and \
+                tap_end.sub("", d["num"]) == tap_end.sub("", now[i]["num"]) in roots:
+            CHECKED["UDT: another's tap renumbered among the taps off its wire"] += 1
             continue
         assert d.get("kind") == "wire" and i not in now and i in gone, \
             "UDT properties changed another placed UDT's %s %s" % (d.get("kind"), i)
@@ -1909,6 +1949,84 @@ def tag_digits_right(project, sheet, only=None):
         assert tag not in seen, "%s twice on page %s" % (tag, page)
         seen.add(tag)
     CHECKED["tag digits: the tags in the project's digits, of their page"] += 1
+
+
+def wire_page_full(project, page):
+    """(0.31) Every count of page is taken in the project's wire digits (01-99, 001-999...),
+    read from the wires' numbers here: numbering leaves a new wire there unnumbered (No said
+    to more digits)."""
+    from kanzonascad import wirenums
+    w = wirenums.digits(project)
+    got = set()
+    for sh in project.sheets:
+        for x in sh.wires():
+            n = x.num or ""
+            if n.startswith(page) and len(n) == len(page) + w and n[len(page):].isdigit():
+                got.add(int(n[len(page):]))
+    return len(got - {0}) >= 10 ** w - 1
+
+
+def wire_digits_right(project):
+    """(0.31) The wire numbers numbering gave (unlocked, the page and a count: digits only;
+    not a tap's, an outlet's or a PLC address; a tap off a tap in tap style "a" ends in digits
+    with nothing between, 14042a off 14042 and 140421 off that one's tap... worked out from the
+    drawing: _digit_tap) are the page of one of their group's sheets
+    and exactly the project's wire digits after it (601 with two, 6001 with three, 60001 with
+    four; never 6100, page 61's, on page 6), none twice. Worked out from the numbers' text and
+    the sheets' pages here, not from wirenums.split's width. Returns how many it looked at."""
+    from kanzonascad import wirenums
+    if not wirenums.enabled(project):
+        return 0
+    w = wirenums.digits(project)
+    same = set(project.settings.get("same_numbers") or ())
+    gs, _dist = wirenums.groups(project)
+    seen, n = {}, 0
+    for k, members in gs.items():
+        if any(x.num_lock for _s, x in members):
+            continue
+        nums = {x.num for _s, x in members if x.num}
+        if len(nums) != 1:
+            continue
+        num = nums.pop()
+        if not num.isdigit() or num in same:
+            continue
+        pages = {project.sheet_number(sh) for sh, _x in members}
+        if not any(num.startswith(pg) and len(num) == len(pg) + w for pg in pages) and \
+                _digit_tap(members, num):
+            CHECKED["wire digits: a tap's number of digits only, off the wire it taps"] += 1
+            continue
+        assert any(num.startswith(pg) and len(num) == len(pg) + w and
+                   int(num[len(pg):]) >= 1 for pg in pages), \
+            "wire number %s on page(s) %s: not the page and %d digits" % (
+                num, ", ".join(sorted(pages)), w)
+        assert num not in seen, "wire number %s on two groups" % num
+        seen[num] = k
+        n += 1
+    if n:
+        CHECKED["wire digits: numbers in the project's digits, of their page, none twice"] += 1
+    return n
+
+
+def _digit_tap(members, num):
+    """Is num, the number of the group of members ([(sheet, wire)]), a tap's: the number m of
+    a wire of another group that one of its wires taps (an end on it), or that taps it, with
+    num m and digits after (tap style "a" a tap off a tap: 14042 tapped is 14042a... and a tap
+    off a locked wire's tap chain 140421, the long battery, 0.31, seed 5462)? From the
+    drawing: the wires touching their ends, not wirenums' own reading."""
+    mine = {(sh.id, x.id) for sh, x in members}
+    tol = 1e-6
+    for sh, a in members:
+        x0, y0, x1, y1 = a.bbox()
+        for b in sh.query((x0 - tol, y0 - tol, x1 + tol, y1 + tol)):
+            if getattr(b, "kind", "") != "wire" or (sh.id, b.id) in mine or not b.num:
+                continue
+            m = b.num
+            if not (num.startswith(m) and len(num) > len(m) and num[len(m):].isdigit()):
+                continue
+            if any(b.touches(q, tol) for q in (a.points[0], a.points[-1])) or \
+                    any(a.touches(q, tol) for q in (b.points[0], b.points[-1])):
+                return True
+    return False
 
 
 def _dev_of(d):
@@ -2574,3 +2692,153 @@ def terminal_on_junction(sheet, t, at):
                                   G.dist(w.points[-1], o) <= wires.TOL for w in sheet.wires()):
             return True
     return False
+
+
+COPY_STEPS = ("Copy", "Paste", "Array", "Mirror", "Edit array", "Duplicate sheet")
+
+
+def copies_blank(project, ed):
+    """(0.30.8, the owner: copies "need to either be blank or ask what they should be", then
+    "Blank, type them") After a step that copies (Copy, Ctrl+drag, Paste, Array, Mirror, Edit
+    array, Duplicate sheet), worked out from what it added: a device copied with a locked tag
+    has none; a wire with a locked number has it only when joined to a wire that isn't new
+    with that number typed (pasted onto the original itself), else none; a destination
+    arrow or an off-sheet connector added has no name and no source it was linked to; a source
+    arrow either none or its own wire's number, never the name of another source on a wire of
+    its own. So no copy duplicates a typed tag, wire number or arrow name."""
+    if ed.name not in COPY_STEPS:
+        return
+    from kanzonascad import tags, wirenums
+    from kanzonascad.wires import TOL
+    added = {}
+    # (wires with a typed number the step took away: a copy put on one cuts it at the copy's
+    # pins, and its pieces left outside the copy, new wires, keep the number typed for it; the
+    # long battery, 0.31, seed 5532, step 722: a disconnector copied half a pitch over onto
+    # its original's wires)
+    cut = {}
+    for op in ed.ops:
+        if op[0] == "ent" and op[3] is None and op[4] is not None:
+            added.setdefault(op[1], set()).add(op[2])
+        elif op[0] == "ent" and op[4] is None and op[3] is not None and \
+                op[3].get("kind") == "wire" and op[3].get("num_lock") and op[3].get("num"):
+            cut.setdefault(op[1], []).append(op[3])
+
+    def cut_from(sid, e):
+        """The typed number of the wire the step took away that wire e is a piece of, or
+        None."""
+        for d in cut.get(sid, ()):
+            pts = [tuple(q) for q in d["points"]]
+            if all(any(G.dist_to_segment(q, a, b) <= TOL for a, b in zip(pts, pts[1:]))
+                   for q in e.points):
+                return d["num"]
+        return None
+    for sid, ids in added.items():
+        s = project.sheet_by_id(sid)
+        if s is None:
+            continue
+        roots = None
+        for i in ids:
+            e = s.entities.get(i)
+            if e is None:
+                continue
+            if isinstance(e, M.Insert) and tags.is_device(e) and e.attrs.get("TAG_LOCK") == "1":
+                assert not (e.attrs.get("TAG") or "").strip(), \
+                    "a copy of a device with a typed tag took %r" % e.attrs.get("TAG")
+                CHECKED["a copy of a typed tag left blank"] += 1
+            elif isinstance(e, M.Wire) and e.num_lock and wirenums.enabled(project):
+                if e.num:
+                    if roots is None:
+                        roots = wirenums._sheet_groups(s)
+                    held = {w.num for w in s.wires() if w.id not in ids and w.num_lock and
+                            roots.get(w.id) == roots.get(e.id)}
+                    if e.num not in held and cut_from(sid, e) is not None:
+                        # (a piece: its group's number is one typed for a wire cut into it,
+                        # this one's or, joined by the copy's pin to a piece of another, that
+                        # one's, the long battery, 0.31, seed 5531, step 1803)
+                        typed = {cut_from(sid, w) for w in s.wires() if w.id in ids and
+                                 roots.get(w.id) == roots.get(e.id)}
+                        assert e.num in typed, \
+                            "a piece of a cut wire took the typed number %s, not one of %s" % (
+                                e.num, sorted(n for n in typed if n))
+                        CHECKED["a piece of a wire with a typed number, cut by a copy, keeps "
+                                "it"] += 1
+                        continue
+                    assert e.num in held, "a copied wire took the typed number %s" % e.num
+                else:
+                    CHECKED["a copy of a typed wire number left blank"] += 1
+            elif isinstance(e, M.Insert) and e.defn is not None and e.defn.wiring == "link":
+                name = (e.attrs.get("TAG") or "").strip().upper()
+                assert not e.attrs.get("FROM"), "a copied destination kept its link"
+                if e.block != wirenums.ARROWS[0]:
+                    assert not name, "a copied %s kept the name %s" % (e.block_name, name)
+                    CHECKED["a copied arrow or connector left without a name"] += 1
+                elif name:
+                    nums = {w.num.strip().upper() for _n, q in e.pin_points()
+                            for w in s.query_point(q, TOL)
+                            if isinstance(w, M.Wire) and w.num and w.touches(q, TOL)}
+                    assert name in nums, "a copied source arrow named %s, its wire %s" % (
+                        name, sorted(nums))
+                    CHECKED["a copied source arrow follows its own wire"] += 1
+
+
+def arrows_follow_sources(project):
+    """(0.30.8, the owner: "Destination arrows and wire numbers need to always get their
+    numbers from their sources"; a source "when not locked ... needs to take on the wire number
+    of what it's attached to") Worked out from each arrow and the wire at its pin: every
+    destination linked to a source (FROM) has its name; every destination of a name that one
+    source has carries that source's wire's number on its own wire; no two sources of one name
+    on wires of their own unless dupes flags them (a chain's source beside its destination
+    carries the wire on)."""
+    from kanzonascad import dupes, wirenums
+    from kanzonascad.wires import TOL
+    if not wirenums.enabled(project):
+        return
+
+    def wire_at(s, e):
+        for _n, q in e.pin_points():
+            for w in s.query_point(q, TOL):
+                if isinstance(w, M.Wire) and w.touches(q, TOL):
+                    return w
+        return None
+    srcs, dsts = {}, []
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.block not in wirenums.ARROWS:
+                continue
+            name = (e.attrs.get("TAG") or "").strip().upper()
+            if e.block == wirenums.ARROWS[0]:
+                if name:
+                    srcs.setdefault(name, []).append((s, e, wire_at(s, e)))
+            else:
+                dsts.append((s, e, name, wire_at(s, e)))
+    chain = {(name, s.id, w.id) for s, _e, name, w in dsts if w is not None and name}
+    flagged = dupes.sources(project)
+    firsts = {}
+    for name, got in srcs.items():
+        own = [(s, e, w) for s, e, w in got if w is not None]
+        roots = {}
+        heads = []
+        for s, e, w in own:
+            r = roots.setdefault(s.id, wirenums._sheet_groups(s))
+            mates = {x.id for x in s.wires() if r.get(x.id) == r.get(w.id)}
+            if any((name, s.id, m) in chain for m in mates):
+                continue
+            heads.append((s, e, w, (s.id, r.get(w.id))))
+        if len({h[3] for h in heads}) > 1:
+            assert name in flagged, "two sources named %s, not flagged" % name
+            CHECKED["two sources of one name flagged"] += 1
+        elif heads:
+            firsts[name] = heads[0]
+    for s, d, name, w in dsts:
+        if d.attrs.get("FROM"):
+            got = wirenums.linked_source(project, d)
+            if got is not None:
+                want = (got[1].attrs.get("TAG") or "").strip().upper()
+                assert name == want, "a linked destination named %s, its source %s" % (
+                    name, want)
+                CHECKED["a linked destination shows its source's name"] += 1
+        head = firsts.get(name)
+        if head is not None and w is not None and head[2].num:
+            assert w.num == head[2].num, "destination %s's wire numbered %s, its source's %s" % (
+                name, w.num, head[2].num)
+            CHECKED["a destination's wire carries its source's number"] += 1

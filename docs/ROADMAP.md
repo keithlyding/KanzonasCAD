@@ -368,6 +368,32 @@ nobody understands).
   - Not done: labels that move out of each other's way where terminals are closer than the
     text, a drawn point-to-point diagram (the owner's no), footprints placed for every
     terminal of a strip at once.
+- 0.30.8 (owner, Nov 30 2026; shipped ahead of 0.31): source and destination arrows, and copies.
+  - **The photo** (a rung copied with its source arrow 9003: the copy's wire numbered 9003, no
+    warning; Update numbers kept it). Cause: arrows of one name join their wires into one, so a
+    copied source's old name joined its wire to the original's. Decided here: a wire has one
+    source; a second source of a name on a wire of its own (no destination of that name beside
+    it: a chain's source carries the wire on) isn't joined, and numbering names it by its own
+    wire's number, as one with no name (wirenums._name_unnamed). The one that keeps the name:
+    on a wire whose number was typed as it, else the first in numbering order. A project saved
+    so is put right by the first edit that numbers wires (Renumber sheet, Update numbers, any
+    wire or symbol change), not by opening it.
+  - **A source arrow is "locked" when its wire's number was typed** (typing its name types the
+    wire's number, 0.27.2): no attribute of its own; Lock or untick the wire's number to change
+    it. Two sources of one name both held so are a duplicate (dupes.sources, "two sources named
+    9003", red at each).
+  - **Destinations follow their source**: checked as it stands (one group, numbered at the
+    source's page; a number typed on any piece numbers the whole wire; a lock on a destination's
+    wire from before it was paired gives way, dropped). Not changed: a destination given a name
+    no source has keeps its wire's last number until numbering gives it one.
+  - **Copies, "Blank, type them"**: a copy of a locked tag gets none, locked (CR?); of a locked
+    wire number none, locked ("blank": wirenums.sync leaves its group, its taps and a wire drawn
+    on to it without; Wire.num_lock with no number); copied arrows and connectors lose their name
+    and link (a source then takes its wire's number; the others show ?). In tags.retag_copies,
+    which Copy, Ctrl+drag, Paste, Mirror, Array, Edit array, Duplicate sheet and the I/O list use.
+    Saved circuits keep what was typed in them (keep_typed). Edit array keeps each copy's own
+    wire number when it moves it, and array membership ignores wire numbers. Supersedes 0.25's
+    "a lock on no tag gets one" (seed 4913): Make block tags what it places since then.
 - 0.31.1 (owner, Nov 30 2026):
   - **Footprint label angles in the block** ("like a breaker. Breakers are mounted close to
     each other, so I want all of them to be vertical"): Block properties, Label lines, an
@@ -697,7 +723,8 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
 2. **Wire numbers and off-sheet connectors** (0.6):
    - Source/destination arrows for a wire continuing on another sheet, linked in pairs, each
      showing the other's location (`7-A2`); the wire keeps its start sheet's number.
-   - Wire numbers: page number + 3 digits (`6001`); one number per connected group of
+   - Wire numbers: page number + 3 digits (`6001`; 2 digits, `601`, in new projects since
+     0.31, 3 or 4 when asked: Standing decisions); one number per connected group of
      wires, changing only through a device or terminal; after a distribution block the
      branches get A-Z suffixes (`6001A`...`AA`); a wire continuing to another sheet keeps the
      number of the sheet it starts on; sequence across-then-down or down-then-across per
@@ -962,8 +989,25 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
   and count (tags.set_digits). Decided here: "a tag typed by hand", kept, is a locked one or an
   unlocked one not made as numbering makes them (imported CR1, MAIN); one that reads as a
   three-digit count holds it. No isn't asked again while the project is open; back to two
-  digits only while every count fits. Not done: wire numbers have the same limit at the 1000th
-  wire on a page (11000 on page 1 reads as page 11's, 11001 is page 11's first).
+  digits only while every count fits. Past 999 with three digits it asks the same for four
+  (CR10001; the owner, Nov 30 2026, "1000 wires or components"); Project properties' Tag count
+  digits is 2, 3 or 4.
+- Wire numbers past 99 and 999 on a page (the owner, Nov 30 2026: "If any Page has more than
+  100 wires, it needs to prompt to ask for triple digits. If it has more than 1000 more, it
+  needs to ask for quadruple digits"; chosen: "Start at 2, ask for 3, then 4"): a new project
+  numbers wires with a two-digit count (601 on page 6); numbering that would give a page its
+  100th (6100, page 61's) leaves the wire unnumbered and asks once per change whether to
+  switch to three digits (6001), and at the 1,000th to four (60001): a project setting
+  (wire_digits; Project properties, Schematic, Wire number digits 2/3/4), one Undo step, every
+  number numbering gave keeping its page and count, taps and outlets following
+  (wirenums.set_digits); locked numbers stay, their counts skipped. No isn't asked again while
+  the project is open. Decided here: a project saved before 0.31 (no wire_digits saved) opens
+  with three, so nothing in it changes; a template is a project, so an old template keeps three
+  too and a new one keeps what it was saved with; fewer digits are refused while a page has
+  more groups numbered by page (not taps, outlets, PLC addresses or locked numbers, plus the
+  counts locked numbers hold there) than they count; the question is asked only when the
+  change is news (a group drawn or changed in the edit, or one losing its number), not on
+  every edit while a page stays full.
 - Leftover contacts (the owner, Nov 2026): a contact (or a panel footprint) whose device was
   erased by hand keeps its tag, and automatic numbering skips that tag (a new device, Renumber
   sheet, Update numbers, a page renumbered, copies, UDT parts: tags.used_counts), so a new

@@ -59,9 +59,13 @@ DEFAULT_SETTINGS = {
     # the symbols Insert symbol offers: "jic" (JIC/NFPA, US) or "iec" (IEC 60617): a project's
     # own (Project properties, Schematic; 0.29); every project from before is JIC
     "symbol_standard": "jic",
-    # the digits of a device tag's count on its page: 2 (CR101), or 3 (CR1001) once switched
-    # (past 99 devices of a letter on a page; tags.set_digits)
+    # the digits of a device tag's count on its page: 2 (CR101), 3 (CR1001) or 4 (CR10001)
+    # once switched (past 99, then 999, devices of a letter on a page; tags.set_digits)
     "tag_digits": 2,
+    # the digits of a wire number's count on its page: 2 (601), 3 (6001) or 4 (60001) once
+    # switched (past 99, then 999, wires on a page; wirenums.set_digits; the owner, Nov 30
+    # 2026, "Start at 2, ask for 3, then 4"); a project from before 0.31 has 3 (from_dict)
+    "wire_digits": 2,
     "fp_label_height": 0.08,    # what footprints show on them, paper inches (0.1 before 0.18.1)
     "fp_label_color": "",       # their color ("": the footprint's; the owner, 0.18.7: a
                                 # footprint on layer 0 is white, "I want the tagname to be
@@ -436,6 +440,12 @@ class Polyline(Entity):
 TAP_STYLES = ("-1", "a", "-a")
 
 
+def wire_rank(w):
+    """How strongly a wire's number holds when two wires become one (Join, cleanup): a typed
+    number, then a blank to type (locked with no number), then numbering's."""
+    return 2 if w.num_lock and w.num else 1 if w.num_lock else 0
+
+
 @_register
 class Wire(Polyline):
     """A wire: a polyline on layer WIRES whose ends attach to symbol pins, wire ends or other
@@ -451,9 +461,11 @@ class Wire(Polyline):
         kw.setdefault("layer", "WIRES")
         super().__init__(points, False, **kw)
         # its wire number (every wire of a connected group has the same: wirenums.py) and
-        # whether it was typed (locked: numbering leaves it alone)
+        # whether it was typed (locked: numbering leaves it alone); locked with no number:
+        # blank, the user's to type (a copy of a wire whose number was typed, tags.retag_copies:
+        # the owner, 0.30.8, "Blank, type them"), numbering leaves its group without one
         self.num = str(num) if num else None
-        self.num_lock = bool(num_lock) and bool(num)
+        self.num_lock = bool(num_lock)
         # a wire tapped off another (its end on the other's middle) with a number of its own:
         # not one group with it for numbering (the owner, 0.17.2: "when I tap off a wire, I
         # can either change the wire number or leave as is")
@@ -483,8 +495,8 @@ class Wire(Polyline):
         d = super()._data()
         if self.num:
             d["num"] = self.num
-            if self.num_lock:
-                d["num_lock"] = True
+        if self.num_lock:
+            d["num_lock"] = True             # (with no number: blank, to type)
         if self.own_num:
             d["own_num"] = True
         if self.same_num:
@@ -4200,6 +4212,11 @@ class Project:
         # called (the window asks whether to switch to three-digit counts), when it is set
         self.tags_full = set()
         self.on_tags_full = None
+        # (and the pages numbering couldn't give a wire group a number in it, its count past
+        # the project's wire digits: wirenums.sync; on_wires_full(project, them) asks whether
+        # to switch to the next digits)
+        self.wires_full = set()
+        self.on_wires_full = None
         self._edits_open = 0
         self.listeners = []         # called with no arguments after each change
         self.revision = 0           # counts the changes (edits, undo, redo): the views keep a
@@ -4523,6 +4540,8 @@ class Project:
             p.settings["fp_strip_tag_once"] = False     # (from before 0.31.1: as drawn then)
         if "tap_numbers" not in (d.get("settings") or {}):
             p.settings["tap_numbers"] = "same"      # (from before 0.18.3: numbers as they were)
+        if "wire_digits" not in (d.get("settings") or {}):
+            p.settings["wire_digits"] = 3           # (from before 0.31: 6001, as they were)
         old_labels = "fp_label_height" not in (d.get("settings") or {})
         ratio = DEFAULT_SETTINGS["fp_label_height"] / float(p.settings.get("tag_height") or 0.1)
         for sd in d.get("sheets", []):
@@ -4601,10 +4620,17 @@ class _EditContext:
         except BaseException:
             if not p._edits_open:
                 p.tags_full = set()             # (the failed step's devices are gone)
+                p.wires_full = set()
             raise
+        # (said once the outermost edit has ended, for every device and wire of it at once;
+        # the wires first: a switch of their digits (Yes) is an edit of its own, which asks
+        # about the tags still waiting as it ends, so they are asked about once)
+        if not p._edits_open and p.wires_full:
+            full, p.wires_full = p.wires_full, set()
+            if exc_type is None and p.on_wires_full is not None:
+                p.on_wires_full(p, full)
         if not p._edits_open and p.tags_full:
             full, p.tags_full = p.tags_full, set()
-            # (said once the outermost edit has ended, for every device of it at once)
             if exc_type is None and p.on_tags_full is not None:
                 p.on_tags_full(p, full)
         return out

@@ -30,6 +30,8 @@ BUDGET = {
     "near_scan": 1.0,           # near misses on that sheet worked out whole (opened)
     "wire_groups_dense": 1.5,   # (0.30.6) its first wire-group build, both ways of joining taps:
                                 # 0.6 s here, 1.9 s before (wire by wire, each way afresh)
+    "wire_digits": 2.0,         # (0.31) 12,000 wires on 40 pages switched to four-digit counts
+                                # (every number given again, one edit), then undone
     # a sheet of notes: 2,000 hatches (and their outlines), 1,000 leaders, 1,000 multi-line
     # notes, 1,000 pictures and 2,000 texts (text drawn as filled outlines took seconds a zoom
     # step here)
@@ -251,6 +253,17 @@ def run(log_path):
         assert not heavy, "start-up imported %s (import them where they're used)" % heavy
         return "%.2f s" % dt
     log.check("start-up", start)
+    # (numbering past a page's digits asks whether to switch to more: a modal question nobody
+    # answers here, which waited for ever, 0.30.5. Answered No and kept; the check at the end
+    # fails if any was asked: a sheet with more than 99 tags of a letter or wires on a page
+    # sets its project's digits, as Yes would)
+    asked = []
+    if "win" in state:
+        def no_question(_win, _project, full, width):
+            asked.append((sorted(full), width, log.lines[-1][:40]))
+            return False
+        type(state["win"]).ask_tag_digits = no_question
+        type(state["win"]).ask_wire_digits = no_question
 
     def drawing():
         v = state["view"]
@@ -466,6 +479,8 @@ def run(log_path):
         import time
         from . import wirenums
         p = M.Project.new()
+        # (300 wires a page: three-digit wire numbers, as Yes to the question makes them)
+        p.settings[wirenums.DIGITS] = 3
         with p.edit("sheets") as ed:
             for i in range(39):
                 ed.add_sheet(p.make_sheet("S%d" % i))
@@ -485,7 +500,22 @@ def run(log_path):
         each = (time.perf_counter() - t) / 10
         assert each < 0.25, "a wire added to a 12,000-wire project took %.0f ms" % (each * 1000)
         assert wirenums.labels(p, sh)
-        return "12,000 wires numbered; one more wire %.0f ms" % (each * 1000)
+        # (0.31: the whole project switched to four-digit counts, every number given again
+        # with its page and count, in one edit; and undone)
+        t = time.perf_counter()
+        with p.edit("Four-digit wire numbers") as ed:
+            wirenums.set_digits(ed, p, 4)
+        switch = time.perf_counter() - t
+        got = sorted({w.num for w in sh.wires()})
+        assert got[0] == "60001" and len(got) == 310, got[:3]
+        t = time.perf_counter()
+        p.undo()
+        back = time.perf_counter() - t
+        assert sorted({w.num for w in sh.wires()})[0] == "6001"
+        assert switch + back < BUDGET["wire_digits"], \
+            "12,000 wires switched to four digits in %.2f s, undone in %.2f s" % (switch, back)
+        return ("12,000 wires numbered; one more wire %.0f ms; switched to four digits %.2f "
+                "s, undone %.2f s" % (each * 1000, switch, back))
     log.check("wire numbers", wire_numbers)
 
     def wire_editing():
@@ -775,6 +805,7 @@ def run(log_path):
         coil, no = w.library.get("symbol", "Relay coil"), w.library.get("symbol", "Contact NO")
         rnd = random.Random(11)
         src = M.Project.new()
+        src.settings["wire_digits"] = 3         # (its wires numbered 1000... as made: 0.31)
         while len(src.sheets) < 40:
             src.sheets.append(src.make_sheet("Sheet %d" % (len(src.sheets) + 1)))
         for k, s in enumerate(src.sheets):
@@ -1461,6 +1492,7 @@ def run(log_path):
         coil, no = w.library.get("symbol", "Relay coil"), w.library.get("symbol", "Contact NO")
         rnd = random.Random(11)
         p = M.Project.new()
+        p.settings["wire_digits"] = 3           # (its wires numbered 1000... as made: 0.31)
         while len(p.sheets) < 50:
             p.sheets.append(p.make_sheet("Sheet %d" % (len(p.sheets) + 1)))
         picks = []
@@ -1567,6 +1599,7 @@ def run(log_path):
         coil = w.library.get("symbol", "Relay coil")
         rnd = random.Random(25)
         p = M.Project.new()
+        p.settings["wire_digits"] = 4           # (2,000 wires on its page: 0.31)
         s = p.sheets[0]
         p.blocks[coil.name] = coil
         picks = []
@@ -1803,8 +1836,8 @@ def run(log_path):
         files, full = (L.flushes[k] - before[k] for k in ("files", "full"))
         # (where the time went: on the Windows build 200 files flushed to disk one after the
         # other once took 12 s, their steps all short)
-        parts = "reading %.2f s, listing %.2f s, writing %.2f s" % (
-            t_read - t0, t_list - t_read, t0 + dt - t_list)
+        parts = "reading %.2f s, listing %.2f s, writing %.2f s; %d files, %d full flushes" % (
+            t_read - t0, t_list - t_read, t0 + dt - t_list, files, full)
         dlg.deleteLater()
         assert done and len(imp.imported) == 200, (done, len(imp.imported), imp.failed)
         got = Library(lib.folder).get("symbol", "HCR117")
@@ -1822,9 +1855,9 @@ def run(log_path):
         assert step < BUDGET["block_folder_step"], \
             "a step of %.3f s (reading %.3f, listing %.3f, writing %.3f)" % (
                 step, read_step, listed, put_step)
-        return ("200 block files read, listed and put in the library %.2f s (%s, %d full "
-                "flushes to disk); longest step %.3f s (reading %.3f, listing %.3f, writing "
-                "%.3f)" % (dt, parts, full, step, read_step, listed, put_step))
+        return ("200 block files read, listed and put in the library %.2f s (%s to disk); "
+                "longest step %.3f s (reading %.3f, listing %.3f, writing %.3f)" % (
+                    dt, parts, step, read_step, listed, put_step))
     log.check("speed budget (import blocks)", block_folder)
 
     def device_sheet(w):
@@ -1833,8 +1866,10 @@ def run(log_path):
         coil, no = w.library.get("symbol", "Relay coil"), w.library.get("symbol", "Contact NO")
         p = M.Project.new()
         # (more than 99 relays on its page: three-digit tag counts, as Yes to the question
-        # makes them, so placing 100 more numbers them without asking)
+        # makes them, so placing 100 more numbers them without asking; and the 400 wires of
+        # a circuit placed on it three-digit wire numbers, 0.31)
         p.settings["tag_digits"] = 3
+        p.settings["wire_digits"] = 3
         s = p.sheets[0]
         p.blocks[coil.name], p.blocks[no.name] = coil, no
         for i in range(700):
@@ -1983,6 +2018,10 @@ def run(log_path):
                 "%.2f s; 10 copied %.2f s, undone %.2f s" % (slow, drebuild, dundo, dall,
                                                              dcopy, dcundo))
     log.check("speed budget (UDTs)", udt_speed)
+
+    def no_questions():
+        assert not asked, "numbering asked to switch digits (nobody answers): %s" % asked[:5]
+    log.check("numbering asked no question", no_questions)
 
     w = state.get("win")
     if w is not None:

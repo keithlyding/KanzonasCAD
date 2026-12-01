@@ -279,6 +279,43 @@ class ArrowNameTypedTest(unittest.TestCase):
         self.renumbered("X1077")
         self.assertEqual(len(self.p.undo_stack), n + 1)
 
+    def test_panel_source_cross_reference_with_connectors_of_the_name_on_a_third_wire(self):
+        # (the long battery, 0.31, seed 5482, step 2049: a source arrow given 4064, another
+        # wire's number, answered Source; but a pair named 4064 sat on a third wire: the wires
+        # were joined and the wire renumbered 4064, while its arrows kept their old name, which
+        # numbering couldn't change without joining that third wire too. Now refused, said,
+        # nothing changed)
+        from PySide6.QtWidgets import QMessageBox
+        with self.p.edit("w") as ed:
+            other = ed.add(self.s1, M.Wire([(2.0, 1.0), (6.0, 1.0)]))
+            third = ed.add(self.s2, M.Wire([(2.0, 2.0), (6.0, 2.0)]))
+        with self.p.edit("n") as ed:
+            wirenums.set_number(ed, self.p, self.s1, self.s1.entities[other.id], "1077")
+        with self.p.edit("a pair of that name elsewhere") as ed:
+            ed.add(self.s2, M.Insert(DST, (2.0, 2.0), 0.0, 1.0, False, {"TAG": "1077"},
+                                     self.lib.get("symbol", DST), 0.1))
+        self.assertNotEqual(self.s2.entities[third.id].num, "1077")
+        src, dst = self.linked()
+        for how in ("source", "destination"):
+            asked, told = [], []
+            self.win.ask_cross_reference = lambda n, where: asked.append(n) or how
+            real = QMessageBox.information
+            QMessageBox.information = staticmethod(lambda *a, **k: told.append(a[2]))
+            n = len(self.p.undo_stack)
+            try:
+                self.panel_tag(self.s1, src, "1077")
+            finally:
+                QMessageBox.information = real
+                self.win.__dict__.pop("ask_cross_reference", None)
+            self.assertEqual(asked, ["1077"])
+            self.assertEqual(len(told), 1)
+            self.assertIn("not the one numbered 1077", told[0])
+            self.assertEqual(self.s1.entities[src.id].to_dict(), src.to_dict())
+            self.assertEqual(self.s2.entities[dst.id].to_dict(), dst.to_dict())
+            self.assertEqual(self.num(), src.attrs["TAG"])
+            self.assertEqual(self.s1.entities[other.id].num, "1077")
+            self.assertEqual(len(self.p.undo_stack), n)
+
     def test_panel_several_selected_with_a_source_says_why(self):
         # (its name is its wire's number: one at a time, as a wire's number is typed)
         src, dst = self.linked()

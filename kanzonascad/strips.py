@@ -522,9 +522,15 @@ class Layout:
 
     def state(self):
         # (which terminal has which number, not the numbers alone: a strip turned round and
-        # renumbered reads 1, 2, 3... as before)
-        return ([(tuple(r["places"]), r["orig"], r["num"], r["spare"]) for r in self.rows],
-                self.jumpers())
+        # renumbered reads 1, 2, 3... as before. The terminals with no number yet, kept after
+        # the numbered ones, in no order the strip keeps (kept(): the drawing orders them):
+        # moved among themselves, nothing changes, so OK makes no step and says nothing; the
+        # long battery, 0.31, seed 5495, step 56: "changed", and no step to undo)
+        def row(r):
+            return (tuple(r["places"]), r["orig"], r["num"], r["spare"])
+        fixed = [row(r) for r in self.rows if r["num"] or r["spare"]]
+        loose = sorted(row(r) for r in self.rows if not (r["num"] or r["spare"]))
+        return (fixed, loose, self.jumpers())
 
     def changed(self):
         return self.state() != self.start

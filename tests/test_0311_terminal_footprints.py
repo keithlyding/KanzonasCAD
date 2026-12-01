@@ -22,7 +22,8 @@ TB = "Terminal block 2.5 mm2 (#12 AWG)"
 class Base(unittest.TestCase):
     def setUp(self):
         self.win, self.v = window()
-        self.win.ask_three_digits = lambda _project, _full: False
+        self.win.ask_tag_digits = lambda _project, _full, _width: False
+        self.win.ask_wire_digits = lambda _project, _pages, _width: False
         self.v.osnap_on = self.v.snap_on = self.v.ortho_on = self.v.polar_on = False
         self.p = self.v.project
         self.msgs = []

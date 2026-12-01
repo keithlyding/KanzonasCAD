@@ -74,7 +74,8 @@ the top, rows A, B, C ... down the left side; nothing on the right or bottom, so
 gets that room) and a <b>title block</b> in the lower right corner.</p>
 <p>The <b>page number</b> of a sheet is its position in the project unless you type one in
 <b>Sheet properties...</b>. It is the first part of every grid reference (6-D1) and, later,
-of every wire number (6001, 6002 ...).</p>
+of every wire number (601, 602 ... on page 6; 6001 once the project has three-digit wire
+numbers).</p>
 <ul>
 <li><b>New sheet</b> adds a sheet after the one shown, the same size and zones.</li>
 <li><b>Ctrl+Tab</b> shows the next sheet in page order and <b>Ctrl+Shift+Tab</b> the one
@@ -90,7 +91,9 @@ with everything on it, titled with the next number no sheet has ("Motors" become
 then "Motors-3"; "480 Distribution - 1" becomes "480 Distribution - 2"), on a page of its own (the next free number when the
 original's was typed). Its devices get tags of its page (CR201 becomes CR301), its wires new
 numbers, and its off-sheet connectors and arrows no name (so it isn't joined to the original's
-wires: name them for the copy). One step, so Undo takes it back.</li>
+wires): a source arrow then takes its new wire's number, the others show ? until you name
+them. What was typed (a locked tag or wire number) is left blank for you to type, as any copy
+does (see Device tags). One step, so Undo takes it back.</li>
 <li><b>Delete sheet</b> removes the sheet shown (Undo brings it back).</li>
 <li><b>Move sheet up</b> and <b>Move sheet down</b> change the order (and so the automatic
 page numbers).</li>
@@ -117,8 +120,9 @@ Ladder: places given by rung; see Ladders), <b>Rung numbers</b> and the <b>Rung 
 new ladders, and the height of new text.</li>
 <li><b>Schematic</b> (also <b>Schematic settings...</b>): the sheet size and zones every sheet
 uses unless it has its own (8 rows, A to H, and 10 columns to start), the device tag height
-(changing it resizes every tag), <b>Three-digit tag counts</b> (CR1001 instead of CR101, for
-pages with more than 99 devices of one letter; see Device tags), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
+(changing it resizes every tag), <b>Tag count digits</b> (2, 3 or 4: CR101, CR1001 or CR10001,
+for pages with more than 99, or 999, devices of one letter; see Device tags), <b>Wire number
+digits</b> (2, 3 or 4: 601, 6001 or 60001 on page 6; see Wire numbers), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
 letters device tags are made of: changing it can ask to retag the unlocked devices, see IEC
 60617 symbols), and the symbol color.</li>
 <li><b>Panel</b> (also <b>Panel settings...</b>): the footprint and dimension colors,
@@ -564,8 +568,9 @@ circuit builder does:</p>
 <li>Select it (symbols, wires, text, lines, a ladder: anything on the sheet), then <b>Save
 circuit...</b> (Library menu; also on the menu of the Schematic tab's Insert symbol button;
 typed SAVECIRCUIT or CIRCSAVE). Click its base point, the point it is placed by (Enter: the
-lower left corner of what is selected), and give it a name, a category (Motor control,
-Lighting...) and a description. It is a file of its own in the library's <b>circuits</b>
+lower left corner of what is selected, moved onto the 1/8" grid its pins and wire ends are on,
+so that placed by a grid point its pins land on the grid too), and give it a name, a
+category (Motor control, Lighting...) and a description. It is a file of its own in the library's <b>circuits</b>
 folder, in the first library or, with Save new blocks and parts to the second library ticked,
 the second, with its own copies of the blocks it uses and its layers; a circuit of that name
 already there is replaced once you say so.</li>
@@ -960,7 +965,7 @@ block...</b> to change its drawing, move or add pins (Add pin) and move its tag 
 <h2>Device tags</h2>
 <p>Every device you place gets its tag by itself: the symbol's prefix, the page number and a
 two-digit count on that page (three digits once the project is switched: more than 99 on a
-page, below). On page 6 that's <b>CR601</b>, CR602, <b>M601</b>, PB601...; on
+page, below; four past 999). On page 6 that's <b>CR601</b>, CR602, <b>M601</b>, PB601...; on
 page 12, CR1201. The <code>CR?</code> you may have seen before means a device still waiting
 for a number (Renumber sheet gives it one); in an IEC project it shows its letter, <code>K?</code>.
 A contact not yet linked to a device shows the same.</p>
@@ -997,14 +1002,22 @@ not made as numbering makes them (an imported CR1 or MAIN, or another page's); w
 (CR1005 typed on page 10 is page 1's 005 in three digits) its count is skipped, and so is the
 count of a tag a leftover contact holds. <b>No</b>
 leaves the new devices without a tag (CR?) and says why on the command line; it isn't asked
-again while the project is open. <b>Three-digit tag counts</b> in Project properties
-(Schematic) switches the project either way at any time, retagging it the same way; back to two
-digits only while no page has more than 99 of a letter (it says so and stays at three). With
-three digits a page holds 999 of a letter; past that a new device is left CR? and it says
-so.</li>
-<li><b>Copies</b> (Copy, Paste, Mirror keeping the original, Ctrl+drag) get their own tag;
-a device pasted onto another page takes that page's number (CR601 pasted on page 7 becomes
-CR701 when that's free).</li>
+again while the project is open. <b>Tag count digits</b> in Project properties
+(Schematic) switches the project either way at any time, retagging it the same way; to fewer
+digits only while no page has more of a letter than they count (it says so and keeps them).
+With three digits a page holds 999 of a letter; the 1,000th asks the same way whether to switch
+to <b>four-digit tag counts</b> (CR1001 becomes CR10001; the new one CR11000). With four, past
+9,999 a new device is left CR? and it says so.</li>
+<li><b>Copies</b> (Copy, Paste, Mirror keeping the original, Ctrl+drag, Array, Duplicate
+sheet) get their own tag; a device pasted onto another page takes that page's number (CR601
+pasted on page 7 becomes CR701 when that's free). A tag you typed (locked) isn't copied: the
+copy is left without one, shown CR?, still locked, for you to type (numbering leaves it so),
+so a copy never repeats a typed tag. The same goes for a wire number you typed: the copy's
+wire has none (no label) until you type one, and numbering doesn't fill it; a wire drawn on to
+it is part of that blank wire too. A copied source arrow takes its new wire's number; a copied
+destination arrow or off-sheet connector has no name (it shows ?) and isn't joined to the
+original's. Saved circuits keep what was typed in them (a power rail's L1), as part of the
+circuit.</li>
 <li>When a sheet's <b>page number changes</b> (typed in Sheet properties, or by moving sheets
 around), its tags follow: CR601 becomes CR701.</li>
 <li><b>Typing a tag yourself</b> (double-click the device) locks it: automatic numbering never
@@ -1652,8 +1665,11 @@ follows it when the module is renumbered or retagged.</li>
 </ul>
 
 <h2>Wire numbers</h2>
-<p>Every wire gets its number by itself: the page number and three digits, <b>6001</b>, 6002...
-on page 6. The number shows above the wire (beside it when it runs up and down), on its
+<p>Every wire gets its number by itself: the page number and a two-digit count, <b>601</b>,
+602... on page 6 (on page 12, 1201). A project with more than 99 wires on a page counts with
+three digits (<b>6001</b>, 6002...), past 999 with four (60001): see <b>More than 99 on a
+page</b> below. A project saved before KanzonasCAD 0.31 keeps three digits, so its numbers
+don't change; the examples below use three digits too (6001 reads 601 in a new project). The number shows above the wire (beside it when it runs up and down), on its
 longest straight piece, in the middle of the longest stretch clear of crossings and
 junctions, <b>where it is out of the way</b>: when another wire, a symbol or its texts, or
 another number is there, it moves along the wire, or to the other side of it, to the first
@@ -1729,9 +1745,12 @@ isn't marked as a duplicate. A wire with no open end
 that aren't joined have, anywhere in the project, gets a <b>red frame</b> round it on the
 drawing, on every sheet it is on, until you fix it (on the screen only: it doesn't print). When
 one appears (a tag typed, something pasted, a number locked), the command line says which and
-on what sheets. Not duplicates: a contact or footprint showing its device's tag, wires joined
-by off-sheet connectors or source and destination arrows (one wire), and a number kept with
-"No: just the same number".</li>
+on what sheets. Two source arrows of one name on two wires are a duplicate too ("two sources
+named 9003": a wire has one source and its destinations), marked red at each. Not
+duplicates: a contact or footprint showing its device's tag, wires joined by off-sheet
+connectors or one source and its destination arrows (one wire, on any sheets; a source beside
+a destination of its name carries the wire on), a number kept with "No: just the same number",
+and the blanks a copy leaves for you to type.</li>
 <li><b>Near misses are marked too.</b> A wire end or a symbol's pin that almost touches a wire,
 a wire end or another symbol's pin without being joined to it (nearer than 0.01", drawing
 units, but not on it) gets a red frame round the spot, on every sheet, until you fix it (on
@@ -1747,8 +1766,24 @@ it). Crossing wires that pass through each other with no end near aren't marked,
 and pins on slanted runs (where a slanted wire crosses is chance).</li>
 <li>When a sheet's page number changes, its unlocked wire numbers follow (6001 becomes 7001),
 as device tags do.</li>
-<li><b>Renumber sheet</b> also numbers the sheet's unlocked wires again, 001, 002... in
-order.</li>
+<li><b>Renumber sheet</b> also numbers the sheet's unlocked wires again, 01, 02... (001,
+002... with three digits) in order.</li>
+<li><b>More than 99 on a page</b>: two digits end at 199 on page 1 (1100 would read as a number
+of page 11). When numbering would give a page its 100th wire number (a wire drawn or cut, a
+symbol placed on a wire, Renumber sheet, Update numbers, a page renumbered, copies, a circuit
+or UDT placed), it asks once for the whole change: <b>Switch the project to three-digit wire
+numbers?</b> <b>Yes</b> renumbers the whole project in one step of its own (Undo takes it
+back): every number numbering gave keeps its page and count in three digits (601 becomes 6001;
+on page 12, 1201 becomes 12001), taps and distribution outlets follow the number they come from
+(601-1 becomes 6001-1), and the new wires get theirs (1100). A number typed and locked stays as
+it is; when it reads as a count in three digits (1005 typed is page 1's 005) the wire that had
+that count takes the lowest free one. <b>No</b> leaves the new wires without a number and says
+why on the command line; it isn't asked again while the project is open. With three digits the
+1,000th wire of a page asks the same way about <b>four-digit wire numbers</b> (6001 becomes
+60001). <b>Wire number digits</b> in Project properties (Schematic) sets 2, 3 or 4 at any time,
+renumbering the same way; fewer digits only while no page has more wires numbered by page than
+they count (it says so and keeps them). With four, past 9,999 the new wires are left
+unnumbered and it says so. Wires numbered by a PLC point's address aren't counted.</li>
 <li><b>Distribution block</b> (Library, JIC/Wiring): the wires on its outputs take the number
 of the wire on its input with A, B, C... added (6001A, 6001B; after Z come AA, AB...).</li>
 <li><b>Power distribution block</b> (Library, JIC/Wiring: <b>Distribution block 3-pole</b> and
@@ -1776,7 +1811,16 @@ running up and down it reads up, in line with the wire (as that wire's number re
 it is level. A source arrow placed on the end of a numbered wire is named by the wire's number (2046):
 nothing to type (unless another source arrow has that name: then it asks). It keeps following
 it: when the wire is renumbered (a number typed, Renumber sheet, Update numbers), the source
-arrow takes the new number and its destination arrows follow their source. A wire carried on by
+arrow takes the new number and its destination arrows follow their source. A source arrow
+never numbers its wire by an old name: it always takes its own wire's number, unless that
+number was typed through it (below). A wire has one source: a second source arrow of the same
+name on another wire (a rung copied before 0.30.8, which kept its arrow's name) isn't joined
+to the first; numbering gives its wire a number of its own and the arrow takes it, as
+Renumber sheet, Update numbers or any edit on the project does for a project saved so. Two
+sources of one name that each wire's typed number holds are marked as a duplicate ("two
+sources named 9003"). A destination arrow and its wire always show their source's number, on
+every sheet the wire reaches; a number typed on a destination's wire numbers the whole wire,
+its source included. A wire carried on by
 arrows is numbered where its source is (page 6: 6012), whatever sheets its destinations are
 on. A number locked on a destination's wire before an arrow joined it to the source (typed
 there earlier) doesn't take the source's wire over: the source keeps a number of its own page and
@@ -2604,7 +2648,9 @@ at exactly the coordinates they were copied from, as AutoCAD's Paste to Original
 copy from sheet 1, show sheet 2, Ctrl+V, Enter, and they land in the same spot. Works between projects,
 and after KanzonasCAD is closed and started again. Their layers come with them: a layer the
 project you paste into doesn't have is added as it was (its color, line type, wire size and
-color); a layer it already has keeps its own.</li>
+color); a layer it already has keeps its own. As with every copy, tags and wire numbers you
+typed are left blank in what you paste, for you to type, and arrows aren't joined to the
+originals (Device tags, Copies).</li>
 <li><b>Delete</b> erases the selection.</li>
 </ul>
 

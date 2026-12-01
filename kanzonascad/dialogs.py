@@ -254,7 +254,9 @@ def sheet_properties(parent, project, sheet):
     form.addRow("Arrows show the far device", xdev)
     form.addRow("Page number", number)
     form.addRow("Revision", rev)
-    form.addRow(_gray("The page number starts each wire number (page 6: 6001, 6002 ...) and "
+    from .wirenums import digits as _wd, make as _wm
+    form.addRow(_gray("The page number starts each wire number (page 6: %s, %s ...) and "
+                      % (_wm("6", 1, "", _wd(project)), _wm("6", 2, "", _wd(project))) +
                       "each grid reference (6-D1). Leave it, or the revision, empty to use "
                       "the automatic number or the project's revision."))
     own = QCheckBox("This sheet has its own size and zones (not the project's)")
@@ -527,15 +529,22 @@ def project_properties(parent, project, tab=0):
     tag_h.setSuffix(" in")
     tag_h.setValue(float(st["tag_height"]))
     form.addRow("Device tag height", tag_h)
-    # (the owner, Nov 2026: past 99 devices of a letter on a page, asked to switch; here too)
-    digits3 = QCheckBox("Three-digit tag counts (CR1001, CR1002 on page 1)")
-    digits3.setObjectName("tag_digits")
-    digits3.setChecked(st.get("tag_digits") == 3)
-    digits3.setToolTip("Device tags count on their page with three digits instead of two, "
-                       "for pages with more than 99 devices of one letter: CR1001 on page 1, "
-                       "CR12001 on page 12. Changing it retags every device numbering gave, "
-                       "its page and count kept; locked tags stay as typed.")
-    form.addRow("", digits3)
+    # (the owner, Nov 2026: past 99 devices of a letter on a page, asked to switch; here too;
+    # past 999, four, Nov 30 2026)
+    from . import tags as _tags, wirenums
+    tdig = QComboBox()
+    tdig.setObjectName("tag_digits")
+    for w in _tags.WIDTHS:
+        tdig.addItem("%d (%s, %s on page 1)" % (w, _tags.make("CR", "1", 1, w),
+                                                _tags.make("CR", "1", 2, w)), w)
+    tdig.setCurrentIndex(max(tdig.findData(_tags.digits(project)), 0))
+    tdig.setToolTip("The digits a device tag counts with on its page: two to start (CR101), "
+                    "three for pages with more than 99 devices of one letter (CR1001; "
+                    "CR12001 on page 12), four past 999 (CR10001). Changing it retags every "
+                    "device numbering gave, its page and count kept; locked tags stay as "
+                    "typed. Fewer digits are refused while a page has more devices of a "
+                    "letter than they count.")
+    form.addRow("Tag count digits", tdig)
     # (the owner, 0.22.1: "also put in IEC symbols"; a project's own, JIC to start)
     from .symbols_iec import STANDARDS, standard_of
     std = QComboBox()
@@ -550,9 +559,26 @@ def project_properties(parent, project, tab=0):
                    "letters when some have the other ones. Your own symbols are offered "
                    "either way.")
     form.addRow("Symbol standard", std)
-    wire_nums = QCheckBox("Number wires (page number + 3 digits: 6001, 6002...)")
+    wire_nums = QCheckBox("Number wires (the page number and a count: %s, %s... on page 6)" % (
+        wirenums.make("6", 1, "", wirenums.digits(project)),
+        wirenums.make("6", 2, "", wirenums.digits(project))))
     wire_nums.setChecked(bool(st.get("wire_numbers", True)))
     form.addRow("Wire numbers", wire_nums)
+    # (the owner, Nov 30 2026: "Start at 2, ask for 3, then 4"; asked past 99 and 999 wires on
+    # a page, and here)
+    wdig = QComboBox()
+    wdig.setObjectName("wire_digits")
+    for w in wirenums.WIDTHS:
+        wdig.addItem("%d (%s, %s on page 6)" % (w, wirenums.make("6", 1, "", w),
+                                                wirenums.make("6", 2, "", w)), w)
+    wdig.setCurrentIndex(max(wdig.findData(wirenums.digits(project)), 0))
+    wdig.setToolTip("The digits a wire number counts with on its page: two in a new project "
+                    "(601), three for pages with more than 99 wires (6001), four past 999 "
+                    "(60001); a project from before 0.31 has three. Changing it renumbers "
+                    "every wire numbering gave, its page and count kept (taps and "
+                    "distribution outlets with it); locked numbers stay as typed. Fewer "
+                    "digits are refused while a page has more wires than they count.")
+    form.addRow("Wire number digits", wdig)
     wire_io = QCheckBox("Number wires on PLC I/O points by their address (O:3/0, I:2/7)")
     wire_io.setObjectName("wire_numbers_io")
     wire_io.setChecked(bool(st.get("wire_numbers_io", False)))
@@ -914,18 +940,31 @@ def project_properties(parent, project, tab=0):
     settings["show_border"] = show_border.isChecked()
     settings["show_title_block"] = show_tb.isChecked()
     settings["tag_height"] = tag_h.value()
-    settings["tag_digits"] = 3 if digits3.isChecked() else 2
-    if settings["tag_digits"] == 2 and st.get("tag_digits") == 3:
-        from .tags import digits_fit
-        over = digits_fit(project, 2)
+    settings["tag_digits"] = tdig.currentData()
+    if settings["tag_digits"] < _tags.digits(project):
+        over = _tags.digits_fit(project, settings["tag_digits"])
         if over:
             QMessageBox.warning(
                 parent, "Project properties",
-                "The tags stay at three digits: %s %s more than 99 devices of a letter, "
-                "which two digits can't number." % (
+                "The tags stay at %d digits: %s %s more than %d devices of a letter, which %d "
+                "digits can't number." % (
+                    _tags.digits(project),
                     ", ".join("page %s (%s)" % (pg, pre) for pre, pg in over[:6]),
-                    "has" if len(over) == 1 else "have"))
-            settings["tag_digits"] = 3
+                    "has" if len(over) == 1 else "have", 10 ** settings["tag_digits"] - 1,
+                    settings["tag_digits"]))
+            settings["tag_digits"] = _tags.digits(project)
+    settings["wire_digits"] = wdig.currentData()
+    if settings["wire_digits"] < wirenums.digits(project):
+        over = wirenums.over(project, settings["wire_digits"])
+        if over:
+            QMessageBox.warning(
+                parent, "Project properties",
+                "The wire numbers stay at %d digits: %s %s more than %d wires numbered by "
+                "page, which %d digits can't number." % (
+                    wirenums.digits(project), ", ".join("page %s" % pg for pg in over[:6]),
+                    "has" if len(over) == 1 else "have", 10 ** settings["wire_digits"] - 1,
+                    settings["wire_digits"]))
+            settings["wire_digits"] = wirenums.digits(project)
     settings["symbol_standard"] = std.currentData()
     settings["wire_numbers"] = wire_nums.isChecked()
     settings["wire_numbers_io"] = wire_io.isChecked()
@@ -1009,10 +1048,12 @@ def project_properties(parent, project, tab=0):
             for e in new:
                 ed.add(tb, e)
             settings["tb_kept"] = kept
-        if settings["tag_digits"] != st.get("tag_digits"):
+        if settings["tag_digits"] != _tags.digits(project):
             # (every device numbering gave retagged in the new digits, in this step)
-            from .tags import set_digits
-            set_digits(ed, project, settings["tag_digits"])
+            _tags.set_digits(ed, project, settings["tag_digits"])
+        if settings["wire_digits"] != wirenums.digits(project):
+            # (and every wire numbering gave renumbered in them)
+            wirenums.set_digits(ed, project, settings["wire_digits"])
         if settings != st:
             ed.project_settings(settings)
         if retag:
@@ -2806,7 +2847,9 @@ def update_numbers_dialog(parent, project, sheet):
     what = QGroupBox("Update")
     wl = QVBoxLayout(what)
     tags_box = QCheckBox("Device tags (CR601, M602...)")
-    wires_box = QCheckBox("Wire numbers (6001, 6002...)")
+    from .wirenums import digits as _wd, make as _wm
+    wires_box = QCheckBox("Wire numbers (%s, %s...)" % (_wm("6", 1, "", _wd(project)),
+                                                       _wm("6", 2, "", _wd(project))))
     xref_box = QCheckBox("Cross-references (contacts, connectors and arrows)")
     for name, b in (("tags", tags_box), ("wires", wires_box), ("xrefs", xref_box)):
         b.setObjectName(name)

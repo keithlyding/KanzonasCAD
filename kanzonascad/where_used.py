@@ -463,7 +463,8 @@ def _wire(project, idx, out, num, sid, wid):
         # holding up the drawing; the owner, 0.23)
         mode = wirenums.tap_mode(project)
         for s in project.sheets:
-            wirenums._summary(s, wirenums.wire_order(project, s), mode)
+            wirenums._summary(s, wirenums.wire_order(project, s), mode,
+                              wirenums.digits(project))
             yield
         for nodes in wirenums.groups(project)[0].values():
             if any(s.id == sid and w.id == wid for s, w in nodes):

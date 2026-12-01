@@ -4,14 +4,15 @@ CR1100 too, and Renumber sheet gave page 1 the tags of page 11's devices (CR1101
 numbering never gives such a tag: the device is left CR? and the window asks, once for the
 whole edit, whether to switch the project to three-digit counts (CR1001; page 10, CR10001).
 Yes retags every device numbering gave, its page and count kept, in one Undo step of its own;
-No leaves CR? and says so on the command line. Project properties, Schematic, Three-digit tag
-counts switches it too (and back, while every count fits two digits)."""
+No leaves CR? and says so on the command line. Project properties, Schematic, Tag count digits
+switches it too (and back, while every count fits two digits). Past 999 with three digits it
+asks the same for four (CR10001; the owner, Nov 30 2026), and with four it only says so."""
 
 import unittest
 from collections import Counter
 from unittest import mock
 
-from PySide6.QtWidgets import QCheckBox, QDialog, QMessageBox
+from PySide6.QtWidgets import QComboBox, QDialog, QMessageBox
 
 from tests.util import window, type_in, NEAREST
 
@@ -100,7 +101,7 @@ class ThreeDigitsTest(unittest.TestCase):
         self.assertIn("page 1 (CR)", self.asked[0])
         hist = self.win.cmdline.history.toPlainText()
         self.assertIn("No tag left for page 1 (CR)", hist)
-        self.assertIn("Three-digit tag counts", hist)
+        self.assertIn("Tag count digits", hist)
         # (not asked again while the project is open: said)
         e2 = self.place((14.0, 9.0))
         self.assertIsNone(self.tag(e2))
@@ -201,22 +202,60 @@ class ThreeDigitsTest(unittest.TestCase):
         with self.p.edit("page") as ed:
             ed.sheet_meta(sheet, number=number)
 
-    def test_three_digit_full_says_only(self):
+    def fill_three(self):
+        """Page 1 with CR1001 to CR1999 (three digits)."""
         self.p.settings["tag_digits"] = 3
         with self.p.edit("coils") as ed:
             d = M.ensure_block(ed, self.p, self.coil)
-            for i in range(1, 1000):
-                ed.add(self.s, M.Insert(d.name, (1.0, 1.0), defn=d,
-                                        attrs={"TAG": tags.make("CR", "1", i, 3),
-                                               "DEV": "d%d" % i}))
+            got = [ed.add(self.s, M.Insert(d.name, (1.0 + (i % 30) * 0.5,
+                                                    1.0 + (i // 30) * 0.3), defn=d,
+                                           attrs={"TAG": tags.make("CR", "1", i, 3),
+                                                  "DEV": "d%d" % i}))
+                   for i in range(1, 1000)]
+        return got
+
+    def test_three_digit_full_asks_for_four_no(self):
+        self.fill_three()
         e = self.place()
+        self.assertIsNone(self.tag(e))                      # (CR?, not CR11000)
+        self.assertEqual(len(self.asked), 1)
+        self.assertIn("Switch the project to four-digit tag counts?", self.asked[0])
+        self.assertIn("CR1999 are taken, and CR11000 would read as a tag of page 11",
+                      self.asked[0])
+        self.assertIn("No tag left for page 1 (CR): every 3-digit count is taken",
+                      self.win.cmdline.history.toPlainText())
+        self.place((14.0, 9.0))                             # (No said: not asked again)
+        self.assertEqual(len(self.asked), 1)
+        self.assertEqual(tags.digits(self.p), 3)
+
+    def test_three_digit_full_asks_for_four_yes(self):
+        first = self.fill_three()
+        steps = len(self.p.undo_stack)
+        self.answer = QMessageBox.Yes
+        e = self.place()
+        self.assertEqual(len(self.asked), 1)
+        self.assertEqual(tags.digits(self.p), 4)
+        self.assertEqual(len(self.p.undo_stack), steps + 2)
+        self.assertEqual(self.tag(e), "CR11000")
+        self.assertEqual([self.tag(first[0]), self.tag(first[-1])], ["CR10001", "CR10999"])
+        self.p.undo()
+        self.assertEqual(tags.digits(self.p), 3)
+        self.assertEqual(self.tag(first[0]), "CR1001")
         self.assertIsNone(self.tag(e))
+
+    def test_four_digit_full_says_only(self):
+        self.p.settings["tag_digits"] = 4
+        self.assertEqual(tags.give(self.p, "CR", "1", 9999), "CR19999")
+        self.assertEqual(tags.give(self.p, "CR", "1", 10000), "")
+        self.p.tags_full = set()
+        self.run_(self.win.tags_full, self.p, {("CR", "1")})
         self.assertEqual(self.asked, [])
-        self.assertIn("every 3-digit count is taken", self.win.cmdline.history.toPlainText())
+        self.assertIn("every 4-digit count is taken", self.win.cmdline.history.toPlainText())
 
     def props(self, on):
         def exec_(dlg):
-            dlg.findChild(QCheckBox, "tag_digits").setChecked(on)
+            box = dlg.findChild(QComboBox, "tag_digits")
+            box.setCurrentIndex(box.findData(3 if on else 2))
             return QDialog.Accepted
         warned = []
         with mock.patch.object(dialogs.QDialog, "exec", exec_), \

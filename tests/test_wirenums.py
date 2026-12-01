@@ -12,6 +12,8 @@ class WireNumberTest(unittest.TestCase):
         self.win, self.v = window()
         self.v.osnap_on = self.v.snap_on = False
         self.p = self.v.project
+        # (written for three-digit wire numbers, 1001: as a project from before 0.31 keeps)
+        self.p.settings["wire_digits"] = 3
         lib = self.win.library
         self.coil = lib.get("symbol", "Relay coil")
         self.db = lib.get("symbol", "Distribution block 4-way")

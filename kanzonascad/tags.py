@@ -4,7 +4,7 @@ A device is a placed schematic symbol whose role is "device" or "parent" (a coil
 a fuse...) and whose symbol has a tag prefix (CR, M, PB...). Its tag is the prefix, the page
 number of its sheet and a two-digit count on that page: CR601, CR602, M601; on page 12, CR1201.
 A project switched to three-digit counts (digits(), past 99 devices of a letter on a page)
-makes them CR6001, CR6002; on page 12, CR12001 (set_digits).
+makes them CR6001, CR6002; on page 12, CR12001; to four (past 999), CR60001 (set_digits).
 
 - A device placed without a tag gets the lowest free count for its prefix on its page.
 - A tag typed by hand is locked (attribute TAG_LOCK): numbering never changes it.
@@ -29,13 +29,14 @@ makes them CR6001, CR6002; on page 12, CR12001 (set_digits).
   page 11's count 00, and every one after it too (CR1110 is page 11's tenth). Numbering never
   gives such a tag: the device is left with none (CR?, give()) and the project is told
   (Project.tags_full); the program asks to switch the project to three-digit counts (the
-  owner, Nov 2026).
+  owner, Nov 2026), and past 999 with three to four-digit counts (the owner, Nov 30 2026:
+  "If it has more than 1000 more, it needs to ask for quadruple digits").
 """
 
 import re
 import uuid
 
-from .model import DashBox, Insert, RATING_FIELDS
+from .model import DashBox, Insert, RATING_FIELDS, Wire
 from .symbols_iec import standard_of
 
 ORDERS = {"across": "Across, then down", "down": "Down, then across",
@@ -144,14 +145,17 @@ def locked(e):
     return e.attrs.get("TAG_LOCK") == "1"
 
 
-# the project setting: how many digits a tag's count on its page has (2, or 3 once switched)
+# the project setting: how many digits a tag's count on its page has (2, or 3 or 4 once
+# switched)
 DIGITS = "tag_digits"
+WIDTHS = (2, 3, 4)
 
 
 def digits(project):
-    """The digits of a tag's count in project: 2 (CR101), or 3 (CR1001) once it was switched
-    to three-digit counts (set_digits; Project properties, Schematic, Three-digit tag counts)."""
-    return 3 if project is not None and project.settings.get(DIGITS) == 3 else 2
+    """The digits of a tag's count in project: 2 (CR101), 3 (CR1001) or 4 (CR10001) once it
+    was switched (set_digits; Project properties, Schematic, Tag count digits)."""
+    w = project.settings.get(DIGITS) if project is not None else 2
+    return w if w in WIDTHS else 2
 
 
 def split(tag, prefix, width=2):
@@ -486,8 +490,8 @@ def digits_fit(project, width):
 
 
 def set_digits(ed, project, width):
-    """Switch the project to tags of width digits (3: CR1001 on page 1, CR10001 on page 10; 2:
-    back to CR101), in edit ed (one step of Undo). Every device whose tag numbering gave
+    """Switch the project to tags of width digits (3: CR1001 on page 1, CR10001 on page 10; 4:
+    CR10001 on page 1; 2: back to CR101), in edit ed (one step of Undo). Every device whose tag numbering gave
     (_program_tag: unlocked and made as the project's tags are, of its sheet's page) keeps its
     page and count in the new digits (CR105 becomes CR1005); one with no tag yet takes the
     lowest free count of its page, in the sheet's numbering order. A locked tag, and an
@@ -571,21 +575,39 @@ def sync_pages(ed, project):
             ed.change(s, e.copy(attrs=_put_tag(dict(e.attrs), give(project, pre, page, n))))
 
 
-def retag_copies(project, sheet, ents):
-    """Devices about to be added to sheet as copies (Copy, Paste, Mirror keeping the original):
-    each unlocked one gets a free tag of this page (its count kept when that's free here, so
-    CR601 pasted on page 7 becomes CR701) and every copy a new hidden id. A locked tag is kept
-    as typed."""
+def retag_copies(project, sheet, ents, links=True, keep_typed=False):
+    """Objects about to be added to sheet as copies (Copy, Ctrl+drag, Paste, Mirror keeping the
+    original, arrays, circuits, Duplicate sheet): each unlocked device gets a free tag of this
+    page (its count kept when that's free here, so CR601 pasted on page 7 becomes CR701) and
+    every copy a new hidden id. What was typed is not copied (the owner, 0.30.8: "they need to
+    either be blank or ask what they should be", then "Blank, type them"): a device with a
+    locked tag gets none (CR?), locked, for you to type; a wire with a locked number none,
+    locked (blank: numbering leaves its group without one, wirenums.sync); with links, an
+    off-sheet connector or arrow no name and no source it was linked to, so it joins nothing
+    (circuits name theirs anew). A blank copied stays blank. keep_typed: a saved circuit placed
+    keeps what was typed in it, as a part of its design (L1, a power rail's name)."""
     page = project.sheet_number(sheet)
     planned = {}                                   # prefix -> counts given in this batch
     out = []
     for e in ents:
-        if is_device(e):
+        if isinstance(e, Wire):
+            if e.num_lock and not keep_typed:
+                e = e.copy(num=None, num_lock=True)
+        elif links and isinstance(e, Insert) and e.defn is not None and \
+                e.defn.wiring == "link":
+            attrs = {k: v for k, v in e.attrs.items() if k not in ("TAG", "FROM")}
+            e = e.copy(attrs=attrs)
+        elif is_device(e):
             attrs = dict(e.attrs, DEV=uuid.uuid4().hex[:12])
-            # (a lock on no tag keeps nothing: the copy gets one, or it would be a device
-            # with no tag a footprint links to, showing none; the long battery, 0.25, seed
-            # 4913: a block made with Make block, its tags locked, then copied)
-            if not locked(e) or not (attrs.get("TAG") or "").strip():
+            if locked(e) and keep_typed and (attrs.get("TAG") or "").strip():
+                pass                    # (a circuit's tag typed in it: kept, as before)
+            elif locked(e):
+                # (typed: none, for you to type; up to 0.30.7 the typed tag was kept, a
+                # duplicate, and a lock on no tag got one, the long battery, 0.25, seed 4913:
+                # Make block now tags the device it places, so a locked device with no tag
+                # is one left blank on purpose)
+                attrs.pop("TAG", None)
+            else:
                 # (in the project's letters: a JIC device pasted into an IEC project, CR601,
                 # becomes K701; its count kept when free)
                 pre = prefix_for(project, e.defn)

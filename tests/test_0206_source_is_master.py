@@ -17,6 +17,8 @@ class SourceIsMasterTest(unittest.TestCase):
     def setUp(self):
         self.win, self.v = window()
         self.p = self.v.project
+        # (written for three-digit wire numbers, 1001: as a project from before 0.31 keeps)
+        self.p.settings["wire_digits"] = 3
         self.lib = self.win.library
         with self.p.edit("sheets") as ed:
             for t in ("Two", "Three"):

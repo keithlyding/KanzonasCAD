@@ -499,6 +499,7 @@ class TraceTest(unittest.TestCase):
     def test_speed_on_a_few_thousand(self):
         coil, no = self.lib.get("symbol", "Relay coil"), self.lib.get("symbol", "Contact NO")
         s = self.s1
+        self.p.settings["wire_digits"] = 4      # (1,500 wires on the page: 0.31)
         with self.p.edit("many") as ed:
             for i in range(1500):
                 x, y = 1 + (i % 30) * 0.5, 1 + (i // 30) * 0.2

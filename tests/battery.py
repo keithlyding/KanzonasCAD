@@ -801,8 +801,17 @@ def random_editing(log, out, ops, seed, drawing=None):
     """drawing: a DXF, DWG or project to start from (the owner's own drawings, on their
     computer: they never go in the repository) instead of an empty project. The same seed
     gives the same run on any computer (same_everywhere)."""
-    with same_everywhere(seed):
-        return _random_editing(log, out, ops, seed, drawing)
+    from kanzonascad.main_window import MainWindow
+    # (the questions it answers at random are put on the window's class: put back after, so
+    # tests run after it in the same process ask as the program does)
+    asks = {k: MainWindow.__dict__[k] for k in ("ask_tag_digits", "ask_wire_digits",
+                                                "ask_convert_dashed")}
+    try:
+        with same_everywhere(seed):
+            return _random_editing(log, out, ops, seed, drawing)
+    finally:
+        for k, f in asks.items():
+            setattr(MainWindow, k, f)
 
 
 def _random_editing(log, out, ops, seed, drawing=None):
@@ -816,16 +825,36 @@ def _random_editing(log, out, ops, seed, drawing=None):
     asked_digits = []
     drnd = random.Random(seed * 31 + 7)
 
-    def ask_digits(_win, _project, full):
+    def ask_digits(_win, _project, full, _width):
         yes = drnd.random() < 0.5
         asked_digits.append((sorted(full), yes))
         return yes
+    # (0.31: and past 99 (999) wires on a page whether to switch to three (four) digit wire
+    # numbers; answered at random with numbers of its own too, checked in op_wire_digits)
+    asked_wires = []
+    wrnd = random.Random(seed * 37 + 11)
+
+    def ask_wire_digits(_win, _project, pages, width):
+        yes = wrnd.random() < 0.5
+        asked_wires.append((sorted(pages), width, yes))
+        return yes
     # (on the class: every window the battery opens on the project asks this way)
-    type(win).ask_three_digits = ask_digits
+    type(win).ask_tag_digits = ask_digits
+    type(win).ask_wire_digits = ask_wire_digits
+
+    def asked_mark():
+        return (len(asked_wires), len(asked_digits))
+
+    def yes_since(mark):
+        """How many Yes to more digits (wire numbers or tags) since mark (asked_mark()): each
+        a step of Undo of its own after the edit that asked (0.31; the long battery, seed
+        5482: a UDT placed, a field set in Properties)."""
+        return sum(1 for a in asked_wires[mark[0]:] if a[2]) + \
+            sum(1 for a in asked_digits[mark[1]:] if a[1])
     # (0.31.1: Update numbers asks whether to read terminals tagged TB901-1 as strip and
     # number; answered at random, its own numbers, checked in op_update_numbers)
     asked_dashed = []
-    arnd = random.Random(seed * 37 + 11)
+    arnd = random.Random(seed * 41 + 13)
 
     def ask_dashed(_win, found):
         yes = arnd.random() < 0.6
@@ -833,6 +862,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         return yes
     type(win).ask_convert_dashed = ask_dashed
     digit_sheets = set()                # (the sheets op_tag_digits made)
+    wire_sheets = set()                 # (and op_wire_digits)
     if drawing:
         closer = DialogCloser() if CLOSER is None else None
         try:
@@ -1411,7 +1441,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if c is not None and c.pending is not None and c.cands and not c.footprint_of and \
                 c.link_name is None:
             dev = c.cands[0][1]
-            if rnd.random() < 0.5:
+            # (a device left blank by a copy of a typed tag, 0.30.8, has no tag to type: Enter)
+            if dev.attrs.get("TAG") and rnd.random() < 0.5:
                 v.input_text(dev.attrs["TAG"])
                 linked = tags_mod.find_tag(p, dev.attrs["TAG"])[1].attrs["DEV"]
             else:
@@ -1919,7 +1950,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                        for c, d in sides), "a dash off its outline"
         assert e.text == text
         if dev is not None:
-            assert e.tag() == dev.attrs.get("TAG"), "the polygon shows %r, not %r" % (
+            # (a device with no tag, a copy of a typed one left CR?, 0.30.8: none shown)
+            assert e.tag() == (dev.attrs.get("TAG") or ""), "the polygon shows %r, not %r" % (
                 e.tag(), dev.attrs.get("TAG"))
             BC.CHECKED["dashed polygon belongs to a device"] += 1
         BC.CHECKED["dashed polygon"] += 1
@@ -2653,6 +2685,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
         a, b = rnd.sample(ws, 2)
         if wirenums.group_of(p, s, a)[0] == wirenums.group_of(p, s, b)[0]:
             return
+        # (a wire has one source, 0.30.8: one a destination arrow already feeds from another
+        # source isn't given a second; its new source would be a second source of that wire's
+        # name, numbered as its own wire instead)
+        fed = {(sh.id, w.id) for sh, w in wirenums.group_of(p, s, b)[1]}
+        if any(e.block == wirenums.ARROWS[1] and any(
+                (sh.id, w.id) in fed for _n, q in e.pin_points()
+                for w in sh.query_point(q, W.TOL) if isinstance(w, M.Wire))
+               for sh in p.sheets for e in sh.inserts()):
+            return
         qa, qb = rnd.choice(opens(a)), rnd.choice(opens(b))
         num = a.num
         before = {e.id for e in s.inserts()}
@@ -2917,9 +2958,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         assert len(p.undo_stack) == n0 + 1, "Stretch took more than one step"
 
+        # (the window as typed: fmt keeps 12 digits, so far out a corner moves by a few
+        # billionths, and an end on the window's edge as worked out here can be just outside
+        # it as typed; the long battery, 0.31, seed 5472, step 1035: x 7410.024189944134
+        # typed as 7410.02418994)
+        typed = [float(c) for c in fmt(rect[:2]).split(",") + fmt(rect[2:]).split(",")]
+
         def inside(r):
-            return rect[0] - 1e-9 <= r[0] <= rect[2] + 1e-9 and \
-                rect[1] - 1e-9 <= r[1] <= rect[3] + 1e-9
+            return typed[0] - 1e-9 <= r[0] <= typed[2] + 1e-9 and \
+                typed[1] - 1e-9 <= r[1] <= typed[3] + 1e-9
         for x in before.values():
             got = s.entities.get(x.id)
             if got is None or all(inside(r) for r in x.points):
@@ -3391,7 +3438,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         o = clear_of_drawing(k)
         if o is None:
             return
-        foreign = "%s%03d" % (p.sheet_number(s), rnd.randint(700, 899))
+        # (a count not numbering's next: 700-899, 70-89 with two digits)
+        wd = WN.digits(p)
+        foreign = WN.make(p.sheet_number(s), rnd.randint(700, 899) // (10 if wd == 2 else 1),
+                          "", wd)
         with p.edit("a wire numbered by hand") as ed:
             ed.add(s, M.Wire([o, (o[0] + 3.0 * k, o[1])], num=foreign, num_lock=True))
         win.pick_connector = lambda cands: next(
@@ -3416,7 +3466,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # 1006-1, 1006-1a, 1006a..., and that wire may be carried from another page by arrows,
         # page 1's 1001 tapped on page 2 is 1001-1 there: the long battery's seed 4793)
         base = TAP_END.sub("", now[0].num)
-        got = WN.split(base)
+        got = WN.split(base, WN.digits(p))
         if got is None and WN.by_io_address(p):
             return                          # (numbered by a PLC point's address, O:3/0)
         if base == now[0].num:
@@ -3760,11 +3810,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
             f = new[0]
             dev = tags.devices(p).get(f.attrs["PARENT"])
             assert dev is not None, "a footprint linked to no device"
-            assert f.attrs.get("TAG") == dev[1].attrs.get("TAG"), "a footprint's tag isn't its device's"
-            same = [e for sh in p.sheets for e in sh.inserts() if tags.is_footprint(e)
-                    and e.attrs.get("TAG", "").upper() == f.attrs["TAG"].upper()]
-            assert len(same) == 1, "two footprints tagged %s" % f.attrs["TAG"]
-            BC.CHECKED["footprint takes a device"] += 1
+            # (a device with no tag, a copy of a typed one left CR?, 0.30.8: its footprint
+            # shows none, TAG "" where the device has no TAG, and two such footprints aren't
+            # two of one tag; the long battery, 0.31, seed 5533)
+            assert (f.attrs.get("TAG") or "") == (dev[1].attrs.get("TAG") or ""), \
+                "a footprint's tag isn't its device's"
+            tag = (f.attrs.get("TAG") or "").upper()
+            if tag:
+                same = [e for sh in p.sheets for e in sh.inserts() if tags.is_footprint(e)
+                        and (e.attrs.get("TAG") or "").upper() == tag]
+                assert len(same) == 1, "two footprints tagged %s" % tag
+                BC.CHECKED["footprint takes a device"] += 1
+            else:
+                BC.CHECKED["footprint takes a device with no tag yet"] += 1
 
     def op_fp_labels():
         # (0.18.1) a footprint's label as the Footprint label menu and grips change it: a line
@@ -4198,6 +4256,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             want = value
         before = {e.id: e.to_dict() for e in pick}
         n = len(p.undo_stack)
+        mark = asked_mark()
         # (a name typed for a source arrow on a numbered wire numbers the wire, as typed on
         # the wire: the owner, Nov 27 2026, "Renumber the wire"; with several selected it is
         # refused, said; a destination arrow linked by hand takes it, no longer linked: never
@@ -4245,8 +4304,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             got = [sh.entities[i].attrs.get("TAG") for sh, i in dests if i in sh.entities]
             assert all(t == value for t in got), \
                 "Properties: source arrow named %r; its destinations show %r" % (value, got)
-            assert len(p.undo_stack) == n + 1, "Properties: a source arrow's name took %d " \
-                "steps" % (len(p.undo_stack) - n)
+            assert len(p.undo_stack) == n + 1 + yes_since(mark), \
+                "Properties: a source arrow's name took %d steps" % (len(p.undo_stack) - n)
             BC.CHECKED["properties: a source arrow's name numbered its wire%s" % (
                 " (asked: %s)" % how if asked else "")] += 1
         elif several:
@@ -4255,6 +4314,22 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert all(s.entities[e.id].to_dict() == before[e.id] for e in pick) and \
                 len(p.undo_stack) == n, "Properties: %r refused, but something changed" % value
             BC.CHECKED["properties: a source arrow's name with others, refused, said"] += 1
+            return
+        if key == "TAG" and said.startswith("Tag: numbering names it "):
+            # (a name for an arrow that numbering would put back is refused and the step
+            # undone, with the reason: never put back silently. A destination arrow given
+            # another source's name, its wire also carried on by an arrow of its own name:
+            # the two names on one wire, the source arrows follow its number and so would
+            # this one; the long battery, 0.31, seed 5512, step 1515. The name it says is the
+            # number of the wire at one of the arrows picked, and nothing changed)
+            back = said[len("Tag: numbering names it "):].strip()
+            assert all(s.entities[e.id].to_dict() == before[e.id] for e in pick) and \
+                len(p.undo_stack) == n, "Properties: %r refused, but something changed" % value
+            assert any(isinstance(e, M.Insert) and e.block in wirenums.ARROWS and
+                       (wirenums.number_at(s, e) or "").upper() == back.upper()
+                       for e in pick), "Properties: %r refused as %r, no arrow's wire" % (
+                           value, back)
+            BC.CHECKED["properties: an arrow's name numbering puts back, refused, said"] += 1
             return
         now = [s.entities.get(e.id) for e in pick]
         for old, e in zip(pick, now):
@@ -4281,8 +4356,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.CHECKED["properties: a %s renamed" % (
                     "linked destination arrow" if e.attrs.get("FROM") else e.block.lower())] += 1
         if any(s.entities[e.id].to_dict() != before[e.id] for e in pick):
-            assert len(p.undo_stack) == n + 1, "Properties: %s took %d steps" % (
-                key, len(p.undo_stack) - n)
+            # (and one more for each Yes to more digits it asked: their own steps)
+            assert len(p.undo_stack) == n + 1 + yes_since(mark), \
+                "Properties: %s took %d steps" % (key, len(p.undo_stack) - n)
             after = {e.id: s.entities[e.id].to_dict() for e in pick}
             if len(p.undo_stack) == n + 1:
                 p.undo()
@@ -4756,6 +4832,36 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert a == old, "Assign part changed a device of another symbol"
         assert p.settings["parts"][part.id]["catalog"] == part.catalog
         BC.CHECKED["part assigned to the devices of its symbol"] += 1
+
+    def op_arrow_copy():
+        # (0.30.8) a source arrow with its wire copied, as the owner copied a rung (Copy, two
+        # points), or its wire renumbered at the source (a number typed, or given back to
+        # numbering); BC.copies_blank and BC.arrows_follow_sources check what must follow,
+        # worked out from the arrows and wires
+        from kanzonascad.wires import TOL
+        from kanzonascad import wirenums
+        srcs = [e for e in s.inserts() if e.block == wirenums.ARROWS[0] and
+                not v.layer_locked(e.layer)]
+        if not srcs:
+            return
+        a = rnd.choice(srcs)
+        ws = [w for _n, q in a.pin_points() for w in s.query_point(q, TOL)
+              if isinstance(w, M.Wire) and w.touches(q, TOL) and not v.layer_locked(w.layer)]
+        if not ws:
+            return
+        if rnd.random() < 0.4 and wirenums.enabled(p):
+            num = rnd.choice(["", "%d" % rnd.randint(9000, 9050)])
+            with p.edit("Wire number") as ed:
+                wirenums.set_number(ed, p, s, s.entities[ws[0].id], num)
+            BC.CHECKED["a source's wire renumbered"] += 1
+            return
+        v.set_selection({a.id, ws[0].id})
+        v.run(C.CopyCmd)
+        k = s.k()
+        q = pt()
+        type_in(v, fmt(a.pos), fmt((q[0], q[1] + rnd.choice([-1, 1]) * 0.5 * k)))
+        finish()
+        BC.CHECKED["a source arrow copied with its wire"] += 1
 
     def op_strips():
         # (0.27) terminal strips as a user makes and edits them: a Terminal strip and terminals
@@ -5262,9 +5368,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         "a wire on PLC point %s is numbered %s" % (sorted(addrs), nums)
                     BC.CHECKED["wire on a PLC point numbered by its address"] += 1
                 else:
+                    # (or none, on a page with every count taken: No said to more
+                    # digits, 0.31)
+                    full = any(BC.wire_page_full(p, p.sheet_number(sh)) for sh, _w in gs[g])
                     assert not nums & addrs and all(
-                        n and (wirenums.split(TAP_END.sub("", n)) or
-                               off_typed_number(g, n, gs)) for n in nums), \
+                        (n and (wirenums.split(TAP_END.sub("", n), wirenums.digits(p)) or
+                                off_typed_number(g, n, gs))) or (n is None and full)
+                        for n in nums), \
                         "with I/O numbering off, a wire on PLC point %s is %s" % (
                             sorted(addrs), nums)
                     BC.CHECKED["wire on a PLC point numbered again when turned off"] += 1
@@ -5521,6 +5631,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                    if rnd.random() < 0.7}
         before = set(sh.udts)
         n_undo = len(p.undo_stack)
+        asked = asked_mark()
         # (its terminals' strip, as the owner picks it in Insert UDT: none yet, one of the
         # project's, or a new one; 0.30, Nov 27 2026)
         strip = None
@@ -5542,7 +5653,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         v.input_text(fmt(at))
         assert v.cmd is None, "Insert UDT still running after its point"
         new = set(sh.udts) - before
-        assert len(new) == 1 and len(p.undo_stack) == n_undo + 1, (new, n_undo)
+        # (and a step of its own for each Yes to more digits it asked: its wires past 99 on a
+        # page, 0.31; the long battery, seed 5482, step 239: Three-digit wire numbers)
+        yes = yes_since(asked)
+        assert len(new) == 1 and len(p.undo_stack) == n_undo + 1 + yes, (new, n_undo)
+        if yes:
+            BC.CHECKED["UDT placed: Yes to more digits a step of its own"] += 1
         gid = new.pop()
         inst = sh.udts[gid]
         assert (inst["angle"], inst["scale"]) == ((90.0 * turns) % 360.0, scale), inst
@@ -5573,11 +5689,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         v.set_selection(ids)
         if how == "copy":
-            bb = None
-            for i in ids:
-                bb = G.bbox_union(bb, sh.entities[i].bbox())
+            # (from a point of it a person snaps to, a symbol's insertion point, not the corner
+            # of its extents: that corner, off the grid by its texts, put the copy off the
+            # grid, and a run of its wire dragged across the sheet later passed 0.006" from an
+            # unrelated terminal's pin, the long battery, 0.31, seed 5532, step 698)
+            base = min((sh.entities[i].pos for i in ids
+                        if isinstance(sh.entities[i], M.Insert)), default=None)
+            if base is None:
+                bb = None
+                for i in ids:
+                    bb = G.bbox_union(bb, sh.entities[i].bbox())
+                base = (bb[0], bb[1])
             v.run(C.CopyCmd)
-            type_in(v, fmt((bb[0], bb[1])), fmt(o))
+            type_in(v, fmt(base), fmt(o))
             finish()
         else:
             if not win.copy_clip():
@@ -5679,12 +5803,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
         win.ask_udt_properties = lambda *a: answer
         win.confirm_udt_changes = lambda title, intro, plans, *a, **kw: (plans, {})
         n_undo = len(p.undo_stack)
+        mark = asked_mark()
         try:
             win.udt_properties()
         finally:
             win.__dict__.pop("ask_udt_properties", None)
             win.__dict__.pop("confirm_udt_changes", None)
-        assert len(p.undo_stack) <= n_undo + 1, "UDT properties took more than one step"
+        # (a Yes to more digits it asked is a step of its own after it, 0.31: the checks
+        # below that read its one step are then left out)
+        assert len(p.undo_stack) <= n_undo + 1 + yes_since(mark), \
+            "UDT properties took more than one step"
         inst = sh.udts.get(gid)
         if inst is None:
             return
@@ -5881,8 +6009,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             warned = []
 
             def exec_(dlg):
-                from PySide6.QtWidgets import QCheckBox
-                dlg.findChild(QCheckBox, "tag_digits").setChecked(False)
+                from PySide6.QtWidgets import QComboBox
+                box = dlg.findChild(QComboBox, "tag_digits")
+                box.setCurrentIndex(box.findData(2))
                 return QDialog.Accepted
             with mock.patch.object(dialogs.QDialog, "exec", exec_), \
                     mock.patch.object(QMessageBox, "warning",
@@ -5920,7 +6049,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                   for sh in p.sheets for e in sh.inserts() if tags_mod.is_device(e)}
         n_asked, steps = len(asked_digits), len(p.undo_stack)
         # (No said before in this project: not asked again, said)
-        declined = getattr(p, "three_digits_declined", False)
+        declined = 3 in getattr(p, "tag_digits_declined", set())
         v.run(C.InsertCmd, light, {})
         v.input_text(fmt((14.5, 10.0)))
         finish()
@@ -5933,9 +6062,22 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if not declined and asked_digits[-1][1]:
             assert tags_mod.digits(p) == 3 and len(p.undo_stack) == steps + 2, \
                 "Yes didn't switch to three digits in a step of its own"
-            got = tags_mod.split(s.entities[new[0].id].attrs.get("TAG", ""), pre, 3)
-            assert got is not None and got[0] == page and got[1] >= 100, \
-                s.entities[new[0].id].attrs
+            # (the new device takes the lowest count of its page free in three digits, worked
+            # out from every other tag on the project: past the 99, or one a tag typed in two
+            # digits held and no longer does, P301 locked reads as no count in three; the
+            # long battery, 0.31, seed 5513, step 732: P3001)
+            mine_tag = s.entities[new[0].id].attrs.get("TAG", "")
+            got = tags_mod.split(mine_tag, pre, 3)
+            taken = set()
+            for sh in p.sheets:
+                for x in sh.inserts():
+                    c = tags_mod.split(x.attrs.get("TAG", ""), pre, 3)
+                    if x.id != new[0].id or sh is not s:
+                        if c and c[0] == page:
+                            taken.add(c[1])
+            assert got is not None and got[0] == page and got[1] not in taken and \
+                all(c in taken for c in range(1, got[1])), \
+                "the 100th is %s, not the lowest free count of page %s" % (mine_tag, page)
             for (sid, eid), (tag, lock, got) in before.items():
                 e = p.sheet_by_id(sid).entities[eid]
                 here = p.sheet_number(p.sheet_by_id(sid))
@@ -5961,6 +6103,177 @@ def _random_editing(log, out, ops, seed, drawing=None):
         with p.edit("lights away") as ed:
             for eid in mine:
                 ed.remove(s, eid)
+
+    def op_wire_digits():
+        # (0.31, the owner, Nov 30 2026: "Start at 2, ask for 3, then 4") a new sheet with every
+        # count of the project's wire digits but one taken (99 wires, or 999), then one more
+        # drawn as a person does: asked once whether to switch to the next digits; Yes gives
+        # every number numbering gave the new digits, its page and count kept (locked numbers
+        # as typed, one Undo step), No leaves the new wire unnumbered, never 6100 (page 61's).
+        # Or Project properties sets fewer digits: refused while a page needs more
+        nonlocal s
+        from unittest import mock
+        from PySide6.QtWidgets import QComboBox
+        from kanzonascad import dialogs
+        w = wirenums.digits(p)
+        if not wirenums.enabled(p):
+            return
+        if w == 4 or (w == 3 and rnd.random() < 0.5):
+            over = wirenums.over(p, w - 1)
+            warned = []
+
+            def exec_(dlg):
+                box = dlg.findChild(QComboBox, "wire_digits")
+                box.setCurrentIndex(box.findData(w - 1))
+                return QDialog.Accepted
+            with mock.patch.object(dialogs.QDialog, "exec", exec_), \
+                    mock.patch.object(QMessageBox, "warning",
+                                      side_effect=lambda *a: warned.append(a)):
+                win.project_properties(1)
+            if over:
+                assert warned and wirenums.digits(p) == w, "fewer wire digits past their count"
+                BC.CHECKED["wire digits: kept past what fewer count"] += 1
+            else:
+                assert not warned and wirenums.digits(p) == w - 1, "not down to %d" % (w - 1)
+                BC.wire_digits_right(p)
+                BC.CHECKED["wire digits: down to fewer"] += 1
+            return
+        # (a sheet this step made before, if it is still there with no wires on it; else a
+        # new one, three at most)
+        back = s.id
+        again = [sh for sh in p.sheets if sh.id in wire_sheets and not sh.wires() and
+                 sh.kind != "panel"]
+        if again:
+            v.show_sheet(again[0].id)
+        elif len(wire_sheets) < 3:
+            win.add_sheet()
+            wire_sheets.add(v.sheet().id)
+        else:
+            return
+        s = v.sheet()
+        mine = set()
+        try:
+            page = p.sheet_number(s)
+            if any(p.sheet_number(sh) == page for sh in p.sheets if sh is not s):
+                return                      # (a page number two sheets have: theirs shared)
+            top = 10 ** w
+            held = set()
+            for sh in p.sheets:
+                for x in sh.wires():
+                    got = wirenums.split(x.num or "", w)
+                    if got and got[0] == page and not got[2]:
+                        held.add(got[1])
+            k = s.k()
+            with p.edit("full page of wires") as ed:
+                for i in range(top - 1 - len(held - {0})):
+                    x0, y0 = (0.5 + (i % 30) * 0.3) * k, (0.5 + (i // 30) * 0.2) * k
+                    ed.add(s, M.Wire([(x0, y0), (x0 + 0.2 * k, y0)]))
+            mine = set(s.entities)
+            # (a wire joined to a locked one carries the locked number: its group's, typed;
+            # the long battery, seed 5472, step 2047: 1149 on an unlocked piece)
+            # A lock holds only on the group's home page when a source arrow carries it on:
+            # the first sheet in order with a source arrow on it; one locked on a destination's
+            # page is numbered as the source's (the owner, 0.19.11; the long battery, 0.31,
+            # seed 5512, step 1071: 6035 locked on page 13, its source on page 6, became 60035)
+            order = {sh.id: k for k, sh in enumerate(p.sheets)}
+
+            at_source = set()           # ((sheet id, wire id) of wires on a source arrow)
+            for sh in p.sheets:
+                for c in sh.inserts():
+                    if c.block == wirenums.ARROWS[0]:
+                        for _n, q in c.pin_points():
+                            at_source |= {(sh.id, x.id) for x in sh.query_point(q, 1e-6)
+                                          if isinstance(x, M.Wire) and x.touches(q, 1e-6)}
+
+            def holding(members):
+                srcs = [sh for sh, x in members if (sh.id, x.id) in at_source]
+                home = min(srcs, key=lambda sh: order[sh.id]) if srcs else None
+                return {(sh.id, y.id) for sh, y in members
+                        if y.num_lock and (home is None or sh is home)}
+            locked_group, held_lock = set(), set()
+            for members in wirenums.groups(p)[0].values():
+                hold = holding(members)
+                held_lock |= hold
+                if hold:
+                    locked_group |= {(sh.id, x.id) for sh, x in members}
+            before = {(sh.id, x.id): (x.num, (sh.id, x.id) in locked_group)
+                      for sh in p.sheets for x in sh.wires()}
+            locked_counts = {wirenums.split(x.num, w + 1)[:2] for sh in p.sheets
+                             for x in sh.wires() if (sh.id, x.id) in held_lock and
+                             wirenums.split(x.num, w + 1)}
+            n_asked, steps = len(asked_wires), len(p.undo_stack)
+            declined = w + 1 in getattr(p, "wire_digits_declined", set())
+            v.run(C.WireCmd)
+            v.input_text(fmt((10.0 * k, 9.0 * k)))
+            if v.cmd is not None:
+                v.input_text(fmt((11.0 * k, 9.0 * k)))
+            finish()
+            new = [x for x in s.wires() if x.id not in mine]
+            if len(new) != 1:
+                return                      # (drawn onto something: not a wire of its own)
+            mine.add(new[0].id)
+            assert len(asked_wires) == n_asked + (0 if declined else 1), \
+                "the %dth wire on page %s: asked %d times" % (top, page, len(asked_wires) - n_asked)
+            BC.CHECKED["wire digits: the next past the digits asks once" if not declined else
+                       "wire digits: No said before, not asked again"] += 1
+            if not declined and asked_wires[-1][2]:
+                assert wirenums.digits(p) == w + 1 and len(p.undo_stack) == steps + 2, \
+                    "Yes didn't switch to %d digits in a step of its own" % (w + 1)
+                # (the new wire takes the lowest count of its page free in the new digits,
+                # worked out from every other wire's number: past the filled ones, or one a
+                # locked number of the old digits held and no longer does, 2001 typed reads
+                # as no count with four; the long battery, seed 5472, step 894: 20001)
+                mine_num = s.entities[new[0].id].num
+                got = wirenums.split(mine_num or "", w + 1)
+                taken = set()
+                for sh in p.sheets:
+                    for x in sh.wires():
+                        c = wirenums.split(x.num or "", w + 1)
+                        # (a locked number holds the count it reads as, an ending too)
+                        if x.num != mine_num and c and c[0] == page and \
+                                (not c[2] or x.num_lock):
+                            taken.add(c[1])
+                assert got is not None and got[0] == page and got[1] not in taken and \
+                    all(c in taken for c in range(1, got[1])), \
+                    "the new wire is %s, not the lowest free count of page %s" % (
+                        s.entities[new[0].id].num, page)
+                for (sid, wid), (num, lock) in before.items():
+                    sh = p.sheet_by_id(sid)
+                    x = sh.entities.get(wid)
+                    if x is None:
+                        continue
+                    if lock:
+                        assert x.num == num, "a typed number %s changed to %s" % (num, x.num)
+                        continue
+                    old = wirenums.split(num or "", w)
+                    if old is None or old[2] or old[0] != p.sheet_number(sh) or \
+                            old[:2] in locked_counts:
+                        continue            # (a tap's, an outlet's, carried, or its count held)
+                    assert wirenums.split(x.num or "", w + 1) is not None and \
+                        wirenums.split(x.num, w + 1)[:2] == old[:2], "%s became %s" % (num, x.num)
+                BC.wire_digits_right(p)
+                p.undo()
+                assert wirenums.digits(p) == w and s.entities[new[0].id].num is None, \
+                    "Undo didn't take the switch back"
+                p.redo()
+                BC.CHECKED["wire digits: Yes switched, one Undo step"] += 1
+            else:
+                assert wirenums.digits(p) == w and s.entities[new[0].id].num is None, \
+                    s.entities[new[0].id].num
+                assert "No wire number left for page %s" % page in \
+                    win.cmdline.history.toPlainText()
+                BC.wire_digits_right(p)
+                BC.CHECKED["wire digits: No left it unnumbered"] += 1
+        finally:
+            # (the wires taken away: the sheet as light as the others, the project can go
+            # back to fewer digits, and the other steps go on drawing where they were)
+            if mine:
+                with p.edit("wires away") as ed:
+                    for eid in mine:
+                        if eid in s.entities and s.entities[eid].kind == "wire":
+                            ed.remove(s, eid)
+            if p.sheet_by_id(back) is not None:
+                v.show_sheet(back)
 
     def op_new_sheet():
         if len(p.sheets) >= 6:
@@ -6363,6 +6676,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
         extra = 0
         for r in rows:
             fam = {r[0]} | {t.strip() for t in r[1].split(",") if t.strip()}
+            # (a tap on a PLC point of the same address as the wire it taps, both numbered by
+            # it, O:1/7 tapped by O:1/7: a terminal and a jumper of its own, which the set of
+            # numbers can't tell; only by a real PLC address: the long battery, 0.31, seed
+            # 5494, step 174)
+            twins = sum(1 for t in r[1].split(",") if t.strip() == r[0])
+            if twins and r[0] in addrs:
+                extra += twins
+                BC.CHECKED["terminal count: a tap of the same PLC address"] += 1
             mine = [f for f in want_fams if f & fam]
             named = set().union(*mine) if mine else set()
             other = fam - named
@@ -6836,7 +7157,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 for e in sh.inserts():
                     if tags_mod.is_child(e) and e.attrs.get("PARENT") in index:
                         par = index[e.attrs["PARENT"]][1]
-                        assert e.attrs.get("TAG") == par.attrs.get("TAG"), \
+                        # (no tag either way: TAG "" on a contact of a device with no TAG)
+                        assert (e.attrs.get("TAG") or "") == (par.attrs.get("TAG") or ""), \
                             "contact %s of %s" % (e.attrs.get("TAG"), par.attrs.get("TAG"))
             BC.CHECKED["the symbol standard: Yes retagged the unlocked devices"] += 1
         elif retag:
@@ -7068,8 +7390,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_join, 3), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
-             (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_strip_group, 2),
-             (op_terminal_tee, 2), (op_number_footprints, 2)]
+             (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
+             (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2),
+             (op_number_footprints, 2)]
     fns = [f for f, w in table for _i in range(w)]
     roundtrips = 0
     path = os.path.join(out, "random.kzcad")
@@ -7088,6 +7411,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             v.set_selection(set())
             if p.undo_stack and p.undo_stack[-1] is not top:
                 BC.leftovers_not_taken(p, p.undo_stack[-1])
+                BC.copies_blank(p, p.undo_stack[-1])
+            BC.arrows_follow_sources(p)
             check_sheet(s)
             blocks_known(p, s)
             BC.check_index(s, crnd)
@@ -7105,6 +7430,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.panel_wiring_right(p)
                 BC.placeholders_follow(p)
                 BC.contact_numbers_apart(p)
+                BC.wire_digits_right(p)
                 io_apart()
             if i % 50 == 49:
                 v.repaint()

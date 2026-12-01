@@ -341,6 +341,23 @@ def _worked_out(project):
                 out[s.id].append(item)
                 # (the reference line leads to the other half; the device under it doesn't)
                 aims[s.id].append(_spans(text, start, parts) if i == 0 else [])
+    # an arrow or connector with no name (a copy's, left blank to type: tags.retag_copies,
+    # 0.30.8): "?" where its other half's place goes, so it is seen to be paired with none
+    for s in project.sheets:
+        for c in s.inserts():
+            if c.defn is None or c.defn.wiring != "link" or (c.attrs.get("TAG") or "").strip():
+                continue
+            hh = hk[s.id]
+            if c.block not in ARROWS:
+                bb = c.bbox()
+                out[s.id].append((round((bb[0] + bb[2]) / 2.0, 6), round(bb[1] - GAP - hh, 6),
+                                  "?", hh))
+                aims[s.id].append([])
+                continue
+            num = number_at(s, c)
+            for item in _arrow_lines(s, c, ["%s / ?" % num if num else "?"], hh):
+                out[s.id].append(item)
+                aims[s.id].append([])
     for s, c in contacts:
         if tags.number_attr(c) == "TERM":
             continue                    # (a terminal shows its number, not where its strip is;
