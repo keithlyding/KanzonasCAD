@@ -3768,6 +3768,40 @@ class InsertCmd(Command):
             return
         super().enter()
 
+    def _footprint_part(self, project, defn, attrs):
+        """(attrs, warning or None) of a footprint about to be placed (the owner, Dec 1 2026:
+        "Inserting a footprint must give the placed copy the footprint's catalog number"):
+        its catalog number, manufacturer and description as given (a part's) or as its block
+        says, the project's copy first (Block properties set there; the library's may have
+        none), never a linked device's blank one over them. Linked to a device with another
+        catalog number: the device's kept, and a warning (its manufacturer with it: the
+        device's, or none). Not for a strip's terminal block: its strip's number isn't the
+        block's."""
+        from . import strips, tags
+        out = dict(attrs)
+        own = {k: (self.attrs.get(k) or tags.own_default(defn, k) or
+                   tags.own_default(self.defn, k)).strip() for k in tags.OWN_FIELDS}
+        got = tags.devices(project).get(out.get("PARENT") or "")
+        dev = got[1] if got is not None and not strips.is_strip_device(got[1]) else None
+        warn = None
+        dcat = (dev.attrs.get("CAT") or "").strip() if dev is not None else ""
+        if dcat and own["CAT"] and dcat.upper() != own["CAT"].upper():
+            out["CAT"] = dcat
+            # (its maker with it: the device's, or none, never the footprint's beside the
+            # device's number)
+            if (dev.attrs.get("MFR") or "").strip():
+                out["MFR"] = dev.attrs["MFR"]
+            else:
+                out.pop("MFR", None)
+            warn = ("%s's catalog number is %s, the footprint's %s: the device's kept on the "
+                    "footprint (change one of them so they agree)" % (
+                        dev.attrs.get("TAG") or "The device", dcat, own["CAT"]))
+            own = {k: v for k, v in own.items() if k not in ("CAT", "MFR")}
+        for k, v in own.items():
+            if v and not (out.get(k) or "").strip():
+                out[k] = v
+        return out, warn
+
     def _is_terminal(self):
         """A strip's terminal symbol (numbered on its strip: TERM)."""
         d = self.defn
@@ -3940,11 +3974,14 @@ class InsertCmd(Command):
     def _place(self, p, attrs):
         project = self.ctx.project
         sheet = self.ctx.sheet()
+        warn = None
         with self.ctx.edit("Insert %s" % self.defn.name) as ed:
             # the project keeps its own copy (a block already in it stays as it was), under
             # its name, or "name (footprint)" when a symbol already has that name (0.18)
             defn = M.ensure_block(ed, project, self.defn)
             from . import tags
+            if defn.kind == "footprint":
+                attrs, warn = self._footprint_part(project, defn, attrs)
             ins = self._make(p, defn, self.placed_mirror).copy(attrs=attrs)
             ins = ins.copy(attrs=tags.new_attrs(project, sheet, defn, ins.attrs))
             if defn.kind == "footprint":
@@ -3969,6 +4006,8 @@ class InsertCmd(Command):
                 from .wires import break_under
                 if break_under(ed, sheet, ins):
                     self.ctx.message("Wire cut to fit %s" % self.defn.name)
+        if warn:
+            self.ctx.message(warn)
         if defn.kind == "footprint" and (ins.attrs.get("TERM") or "").strip():
             # (a strip's terminal whose block has no pins: said once per block, 0.31.1)
             from .panelwiring import pinless_note

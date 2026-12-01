@@ -542,6 +542,14 @@ nobody understands).
     1/16" on paper) short of it, farther at a slant or a touching bend, never past the next
     pin or junction (wires.stop_short); a junction or pin keeps the end on it. Battery check
     "a trimmed wire doesn't join a wire it only crossed".
+  - **A placed footprint's catalog number** (the owner: "find out why ... and fix it"): the
+    cause was the project's copy of the block holding the catalog number (Block properties)
+    while Insert read the library's. Decided by the owner: linked to a device with another
+    catalog number, the device's is kept and the command line warns; MFR and DESC carried
+    from the block too. Decided here: the device's manufacturer goes with its number (or
+    none), never the footprint's beside it; only Insert does this (the attributes window,
+    where a number may be typed in the same edit, and a strip's terminal block, whose
+    strip's number isn't the block's, keep linking as before).
   - **Belongs to** shows its default as AutoCAD does, `Belongs to <on its own>`, with an On
     its own button first (the nearest device first in the brackets read as the default).
 

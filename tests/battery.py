@@ -3932,16 +3932,41 @@ def _random_editing(log, out, ops, seed, drawing=None):
     def op_footprint():
         # a built-in generic footprint, placed as Insert footprint does (0.16: asked which
         # device it is; Enter: the next one with no footprint)
-        from kanzonascad import tags
+        from kanzonascad import strips, tags
         before = set(s.entities)
         offered = tags.footprint_candidates(p)
-        v.run(C.InsertCmd, lib.get("footprint", rnd.choice(fps)), {})
+        block = lib.get("footprint", rnd.choice(fps))
+        # (Dec 1 2026: the owner's footprints got no catalog number when it was set on the
+        # project's copy of the block, Block properties, and not on the library's: sometimes
+        # the project's copy is given a part number, maker and description first)
+        pc = M.project_block(p, block.name, "footprint")
+        if rnd.random() < 0.5:
+            with p.edit("Block properties") as ed:
+                pc = M.ensure_block(ed, p, block)
+                ed.block(M.BlockDef.from_dict(dict(
+                    pc.to_dict(), catalog="BAT-%d" % rnd.randint(1, 9),
+                    manufacturer="Maker %d" % rnd.randint(1, 3), description="Part")))
+            pc = M.project_block(p, block.name, "footprint")
+        v.run(C.InsertCmd, block, {})
         if v.cmd is not None:
             v.input_text(fmt(pt()))
         if v.cmd is not None and rnd.random() < 0.2:
             v.input_text("N")
         finish()
         new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        own = (pc.catalog if pc is not None and pc.catalog else block.catalog).strip()
+        if len(new) == 1 and own:
+            # the placed copy's catalog number: its block's, or a linked device's other one
+            f = new[0]
+            got = tags.devices(p).get(f.attrs.get("PARENT") or "")
+            dcat = (got[1].attrs.get("CAT") or "").strip() if got is not None and \
+                not strips.is_strip_device(got[1]) else ""
+            want = dcat if dcat and dcat.upper() != own.upper() else own
+            assert (f.attrs.get("CAT") or "").upper() == want.upper(), \
+                "a footprint placed with catalog number %r, its block's %r, its device's %r" % (
+                    f.attrs.get("CAT"), own, dcat)
+            BC.CHECKED["a placed footprint's catalog number: its block's, or its device's "
+                       "other one"] += 1
         if offered and len(new) == 1 and new[0].attrs.get("PARENT"):
             # some device's footprint now, with its tag, and the only footprint with it
             f = new[0]

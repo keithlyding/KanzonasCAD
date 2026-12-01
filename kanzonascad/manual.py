@@ -782,7 +782,13 @@ Rockwell it is the hardware series letter on the label (Series A, B, C...); othe
 and in its catalog (1756-A10, 1769-L33ER, 3RT2015-1BB41...). Placing the block fills it in as
 the placed copy's catalog number (CAT), as a part does. Give one when the block is one part
 (a footprint usually is); leave it empty for a generic symbol many parts use, and link those
-parts to it with <b>New part...</b> instead.</li>
+parts to it with <b>New part...</b> instead. A footprint placed with Insert takes its block's
+catalog number, manufacturer and description, the project's copy of the block first (as
+Block properties set them there), and a device it is linked to with none doesn't blank them.
+Linked to a device that has a different catalog number, the footprint takes the device's
+(and the device's manufacturer, or none), and the command line says so: change one of them
+so they agree. The built-in footprints have no catalog number of their own: place a part, or
+give the block one with Block properties.</li>
 </ul>
 <p>Makers name things differently, and there is no one right way: pick a way of writing each
 name and keep to it (Allen-Bradley or Rockwell Automation, not both), so your blocks group

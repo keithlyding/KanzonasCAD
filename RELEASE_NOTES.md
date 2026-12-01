@@ -23,6 +23,10 @@ build fails without them.
   (which connected them with a dot): the end now stops just short of it.
 - When inserting a contact or terminal, the "Belongs to" prompt now shows "on its own" as
   the default, matching what Enter does.
+- A footprint you insert now gets its block's catalog number, manufacturer and
+  description, also when you set them with Block properties in the project. If it is
+  linked to a device with a different catalog number, the device's is kept and you are
+  told.
 
 ## 0.31.5
 
