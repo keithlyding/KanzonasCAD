@@ -62,8 +62,9 @@ class TerminalListTest(unittest.TestCase):
                 out = -1.0 if x < 0 else 1.0
                 ed.add(self.s, M.Wire([(10.0 + x, 5.0 + y), (10.0 + x + out, 5.0 + y)]))
         rows = [r for r in reports.terminal_rows(self.p) if r[0] == "TB201"]
-        self.assertEqual([r[1] for r in rows], ["7 (L1-T1)", "7 (L2-T2)", "7 (L3-T3)",
-                                                "7 (PE-PE2)"])
+        # (each pole its own number from 0.31.16, counting on from TERM 7)
+        self.assertEqual([r[1] for r in rows], ["7 (L1-T1)", "8 (L2-T2)", "9 (L3-T3)",
+                                         "10 (PE-PE2)"])
         num = {}
         for w in self.s.wires():
             num[w.points[0]] = w.num
@@ -85,8 +86,9 @@ class TerminalListTest(unittest.TestCase):
             ed.block(d)
             ed.add(self.s, M.Insert(d.name, (10.0, 5.0), 270.0, 1.0, False,
                                     {"TAG": "TB201", "TERM": "1"}, self.p.blocks[d.name], 0.1))
+        # (each pole its own number from 0.31.16, counting on from TERM: the owner, Dec 2 2026)
         self.assertEqual([r[1] for r in reports.terminal_rows(self.p)],
-                         ["1 (1-2)", "1 (3-4)", "1 (5-6)", "1 (PE1-PE2)"])
+                         ["1 (1-2)", "2 (3-4)", "3 (5-6)", "4 (PE1-PE2)"])
 
     def test_two_pin_terminal_as_before(self):
         d = self.win.library.get("symbol", "Terminal")

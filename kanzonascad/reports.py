@@ -105,10 +105,40 @@ def terminal_poles(ins):
     return out
 
 
+def pole_numbers(ins):
+    """The terminal numbers of a terminal's poles, in terminal_poles' order (the owner, Dec 2
+    2026: a terminal block of several poles, TB201, and its four footprints numbered 1 to 4):
+    typed in its TERMS attribute ("5,6,7,8", one for each pole), else counting on from its
+    Terminal number (TERM 5: 5, 6, 7, 8), else 1, 2, 3... A one-pole terminal: its TERM."""
+    n = len(terminal_poles(ins))
+    term = (ins.attrs.get("TERM") or "").strip()
+    if n <= 1:
+        return [term]
+    typed = [t.strip() for t in (ins.attrs.get("TERMS") or "").split(",")]
+    if len(typed) == n and all(typed):
+        return typed
+    first = int(term) if term.isdigit() else 1
+    return [str(first + i) for i in range(n)]
+
+
+def parse_pole_numbers(ins, text):
+    """TERMS from what was typed ("5, 6, 7, 8"): one number for each pole, all different;
+    ValueError, saying what's wrong, otherwise."""
+    n = len(terminal_poles(ins))
+    got = [t.strip() for t in str(text or "").replace(";", ",").split(",")]
+    if len(got) != n or not all(got):
+        raise ValueError("this terminal block has %d terminals: type %d numbers, e.g. %s"
+                         % (n, n, ", ".join(str(i + 1) for i in range(n))))
+    if len({g.upper() for g in got}) != n:
+        raise ValueError("each terminal of the block needs a number of its own")
+    return ",".join(got)
+
+
 def terminal_rows(project):
     """[[strip, terminal, wires on its left pin, wires on its right pin, where]] for every
-    terminal (a row per pole of a terminal block of several: its number and the pole's pins,
-    1 (L1-T1)), by strip then terminal number; a terminal with no number yet as "?". A
+    terminal (a row per pole of a terminal block of several: the pole's number, pole_numbers,
+    and its pins, 1 (L1-T1)), by strip then terminal number; a terminal with no number yet as
+    "?". A
     terminal on a junction: the run's wires on its left pin, the branch's on its right (as
     strips.junction_sides)."""
     from . import strips
@@ -132,8 +162,9 @@ def terminal_rows(project):
                 at = {n: list(dict.fromkeys(w.num or num_of.get(roots.get(w.id), "") or "?"
                                             for w in ws)) for n, ws in on}
             tag = (ins.attrs.get("TAG", "") or "").strip() or pull.no_strip(ins)
-            term = (ins.attrs.get("TERM", "") or "").strip() or "?"
+            nums = pole_numbers(ins)
             for i, (left, right) in enumerate(poles):
+                term = nums[i] or "?"
                 what = term if len(poles) == 1 else "%s (%s-%s)" % (
                     term, left or "", right or "")
                 out.append(((pull._natural(tag), pull._natural(term), i),
