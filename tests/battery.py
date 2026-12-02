@@ -62,6 +62,9 @@ from kanzonascad import geometry as G  # noqa: E402
 # a tap's ending on the number it taps: -1, a or -a, and off a tap more of the other kind
 # (2007-1a, 2007a1, 2007-a1a; 0.22.4), lowercase (a distribution outlet's 1006A isn't one)
 TAP_END = re.compile(r"(?:-\d+|-?[a-z]+)[a-z0-9]*$")
+# (the tap ending of a whole wire number, stripped to its base: only after the base's own digit
+# or letter, so a panel page's Roman numerals, iii71, aren't taken for a tap ending, 0.31.8)
+TAP_TAIL = re.compile(r"(?<=[0-9A-Z])(?:-\d+|-?[a-z]+)[a-z0-9]*$")
 from kanzonascad import wires, crossings, wirenums, wirelayers, fileio, templates  # noqa: E402
 from kanzonascad import nearmiss  # noqa: E402
 from kanzonascad import tags as tags_mod  # noqa: E402
@@ -3602,7 +3605,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # (a wire of its own: a number of its page. A tap is numbered from the wire it taps,
         # 1006-1, 1006-1a, 1006a..., and that wire may be carried from another page by arrows,
         # page 1's 1001 tapped on page 2 is 1001-1 there: the long battery's seed 4793)
-        base = TAP_END.sub("", now[0].num)
+        base = TAP_TAIL.sub("", now[0].num)
         got = WN.split(base, WN.digits(p))
         if got is None and WN.by_io_address(p):
             return                          # (numbered by a PLC point's address, O:3/0)
@@ -5338,9 +5341,25 @@ def _random_editing(log, out, ops, seed, drawing=None):
         made = win.report_sheet(key)
         assert made and all(m.report == key for m in made), "Report sheet made no sheet"
         texts = set()
+        from kanzonascad.scalefit import room
         for m in made:
-            why = outside(p, m)
-            assert why is None, "a %s sheet is drawn %s" % (key, why)
+            if key == "contents":
+                # (a contents page keeps what else is drawn on it: its table within the room
+                # its frame and title block leave, seed 91220)
+                area, _tb = room(p, m)
+                k = m.k()
+                for e in m.entities.values():
+                    if e.layer == "REPORT":
+                        bb = e.bbox()
+                        tol = 1e-6 * max(1.0, *(abs(c) for c in bb))
+                        assert area[0] * k - tol <= bb[0] and bb[2] <= area[2] * k + tol and \
+                            area[1] * k - tol <= bb[1] and bb[3] <= area[3] * k + tol, \
+                            "the contents table drawn past its frame: %r, room %r" % (
+                                bb, [c * k for c in area])
+                BC.CHECKED["table of contents: its table in its frame"] += 1
+            else:
+                why = outside(p, m)
+                assert why is None, "a %s sheet is drawn %s" % (key, why)
             texts |= {e.text.rstrip("\u2026") for e in m.entities.values()
                       if isinstance(e, M.Text)}
         for r in rows:
@@ -5465,7 +5484,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         a source arrow's wire, renumbered CR995 by the name typed for the arrow, is CR995-1
         (the long battery, 0.30, seed 5252, step 465: the tap on a PLC point, numbering by
         address turned off)."""
-        root = TAP_END.sub("", n)
+        root = TAP_TAIL.sub("", n)
         if not any(w.num == root and w.num_lock for sh in p.sheets for w in sh.wires()):
             return False
         mine = {(sh.id, w.id) for sh, w in gs[g]}
@@ -5534,7 +5553,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     # digits, 0.31)
                     full = any(BC.wire_page_full(p, p.sheet_number(sh)) for sh, _w in gs[g])
                     assert not nums & addrs and all(
-                        (n and (wirenums.split(TAP_END.sub("", n), wirenums.digits(p)) or
+                        (n and (wirenums.split(TAP_TAIL.sub("", n), wirenums.digits(p)) or
                                 off_typed_number(g, n, gs))) or (n is None and full)
                         for n in nums), \
                         "with I/O numbering off, a wire on PLC point %s is %s" % (
@@ -6446,6 +6465,65 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if p.sheet_by_id(back) is not None:
                 v.show_sheet(back)
 
+    def op_panel_roman():
+        # (the owner, Dec 1 2026) panel pages numbered i, ii, iii... apart from the others,
+        # turned on or off as Project properties does; sometimes then a panel sheet added at
+        # a random place. Worked out here from the sheets' kinds and places, not from the
+        # model: every sheet without a number of its own is its place among the sheets of its
+        # numbering (panel: Roman; the rest: digits), or its place among all of them with the
+        # setting off; a panel sheet added changes no other kind of sheet's page, wire numbers
+        # or tags
+        def roman(n):
+            out = ""
+            for v_, t in ((1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"),
+                          (90, "xc"), (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"),
+                          (4, "iv"), (1, "i")):
+                while n >= v_:
+                    out += t
+                    n -= v_
+            return out
+
+        def want(sh):
+            # (table of contents pages are always Roman, counted with Roman panel pages)
+            on = bool(p.settings.get("panel_roman"))
+
+            def rom(x):
+                return x.report == "contents" or on and x.kind == "panel"
+            i = p.sheets.index(sh)
+            k = 1 + sum(1 for x in p.sheets[:i] if rom(x) == rom(sh))
+            return roman(k) if rom(sh) else str(k)
+        with p.edit("Project properties") as ed:
+            ed.project_settings({"panel_roman": not p.settings.get("panel_roman")})
+        for sh in p.sheets:
+            if sh.number in (None, ""):
+                assert p.sheet_number(sh) == want(sh), "sheet %s (%s) is page %s, not %s" % (
+                    sh.title, sh.kind, p.sheet_number(sh), want(sh))
+        BC.CHECKED["panel pages: each sheet's page as its numbering says"] += 1
+        if p.settings.get("panel_roman") and len(p.sheets) < 40 and rnd.random() < 0.6:
+            def nums():
+                # (the 1, 2, 3 sheets' own: Roman pages after the new one, panel or contents,
+                # do move up, ii to iii (the build's seed 604: a contents page with wires);
+                # and a contact shows its device's tag, a device on a panel page moving up with
+                # it, the build's seed 592: Kiii03 on page 2 became Kiv03 with its relay)
+                from kanzonascad import tags as T
+                return {sh.id: (p.sheet_number(sh), sorted(str(w.num) for w in sh.wires()),
+                                sorted(str(e.attrs.get("TAG")) for e in sh.inserts()
+                                       if T.is_device(e)))
+                        for sh in p.sheets if not p.roman_page(sh)}
+            before = nums()
+            new = p.make_sheet("Panel %d" % rnd.randint(1, 99))
+            new.kind = "panel"
+            with p.edit("New sheet") as ed:
+                ed.add_sheet(new, rnd.randint(0, len(p.sheets)))
+            after = nums()
+            for sid, got in before.items():
+                assert after[sid] == got, "a panel page added changed sheet %s: %r -> %r" % (
+                    sid, got, after[sid])
+            for sh in p.sheets:
+                if sh.number in (None, ""):
+                    assert p.sheet_number(sh) == want(sh), "after a panel page added, %s" % (
+                        sh.title)
+            BC.CHECKED["panel pages: a panel page added shifts no other page's numbers"] += 1
     def op_tag_side():
         # (the owner, Dec 2026) Tag side on a few symbols as a user does it: selected, the
         # command, a side or J and a justification. Worked out here from each symbol's drawing
@@ -6495,6 +6573,63 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     abs(x1 - b0[2]) <= 1e-6 * max(1.0, abs(b0[2])), \
                     "justified, a tag moved: %r -> %r" % (b0, (x0, y0, x1, y1))
                 BC.CHECKED["tag side: justified where it was"] += 1
+
+    def op_contents():
+        # (the owner, Dec 1 2026) a table of contents page made through Report sheet (first
+        # in the set, a Roman page), or one there already left alone; then a sheet added,
+        # renamed or moved as a user does. Worked out here from the sheets themselves: its
+        # rows are every sheet's page and title in order, its pages Roman, and no other
+        # sheet's page or numbers moved by it
+        if not any(x.report == "contents" for x in p.sheets):
+            if len(p.sheets) >= 30:
+                return
+            before = {x.id: (p.sheet_number(x), sorted(str(w.num) for w in x.wires()))
+                      for x in p.sheets if x.number in (None, "") and x.kind != "panel"}
+            win.report_sheet("contents")
+            for x in p.sheets:
+                if x.id in before:
+                    got = (p.sheet_number(x), sorted(str(w.num) for w in x.wires()))
+                    assert got == before[x.id], "a table of contents moved sheet %s: %r -> %r" % (
+                        x.title, before[x.id], got)
+            BC.CHECKED["table of contents: no other page renumbered"] += 1
+        x = rnd.choice(p.sheets)
+        what = rnd.choice(["rename", "move", "add"])
+        if what == "rename":
+            with p.edit("Sheet properties") as ed:
+                ed.sheet_meta(x, title="Sheet %d" % rnd.randint(1, 999))
+        elif what == "move" and len(p.sheets) > 1:
+            i = p.sheets.index(x)
+            j = rnd.choice([k for k in range(len(p.sheets)) if k != i])
+            with p.edit("Move sheet") as ed:
+                ed.move_sheet(i, j)
+        elif len(p.sheets) < 30:
+            win.add_sheet()
+        tocs = [y for y in p.sheets if y.report == "contents"]
+        # (its table's rows, top to bottom, page by page; whatever else is drawn on its pages,
+        # even copies of its texts (an array made there, seed 91218), may sit among them: each
+        # sheet's page and title found in order, in rows of their own)
+        rows = []
+        for y in tocs:
+            by_y = {}
+            for e in y.entities.values():
+                if isinstance(e, M.Text) and e.layer == "REPORT":
+                    by_y.setdefault(round(e.pos[1], 6), []).append(e.text)
+            rows += [cells for _y, cells in sorted(by_y.items(), key=lambda t: -t[0])]
+        want = [(p.sheet_number(y), y.title) for y in p.sheets]
+
+        def holds(cells, w):
+            return w[0] in cells and any(c == w[1] or c.endswith("\u2026") and
+                                         w[1].startswith(c[:-1]) for c in cells)
+        k = 0
+        for cells in rows:
+            if k < len(want) and holds(cells, want[k]):
+                k += 1
+        assert k == len(want), "the table of contents lists no row %r in order: %r" % (
+            want[k], rows[:8])
+        for y in tocs:
+            assert all(ch in "ivxlcdm" for ch in p.sheet_number(y)) or y.number, \
+                "a table of contents page numbered %s" % p.sheet_number(y)
+        BC.CHECKED["table of contents: every sheet's page and title, in order"] += 1
 
     def op_new_sheet():
         if len(p.sheets) >= 6:
@@ -7750,7 +7885,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_scoot, 4), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
-             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_tag_side, 2),
+             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),

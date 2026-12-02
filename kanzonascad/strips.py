@@ -27,7 +27,7 @@ import re
 from . import pull
 from . import tags
 from . import wirenums
-from .wires import terminal_middle
+from .wires import on_junction, terminal_middle
 
 SETTING = "strips"
 PLAN_HEAD = ["Strip", "Terminal", "Internal wire", "Internal to", "External wire",
@@ -39,8 +39,11 @@ _DIGITS = re.compile(r"(\d+)")
 
 
 def natural(t):
-    """A number's sort key, its digits by value (TB2 before TB10), as pull._natural."""
-    return [int(x) if x.isdigit() else x for x in _DIGITS.split(t or "")]
+    """A number's sort key, its digits by value (TB2 before TB10), as pull._natural; two that
+    read alike by value (a contact's pins 3 and 03) then by their text, so their order never
+    depends on the order they came in (the build's battery, seed 599: the wiring list and its
+    check put K1301:3 and K1301:03 each its own way)."""
+    return ([int(x) if x.isdigit() else x for x in _DIGITS.split(t or "")], t or "")
 
 
 def natural_order(t):
@@ -137,7 +140,8 @@ class Side:
 class Row:
     """A terminal of a strip: its number ("" while it has none), spare (on the strip, not
     drawn), where it is drawn [(sheet, terminal)], its internal and external sides (Side, or
-    None) and its jumper's index (or None)."""
+    None), its jumper's index (or None) and whether the drawing jumpers it (on a junction of a
+    wire another terminal of the strip is on too: no Remove jumper takes it off)."""
 
     def __init__(self, num, spare=False):
         self.num = num
@@ -146,6 +150,7 @@ class Row:
         self.inside = None
         self.outside = None
         self.jumper = None
+        self.drawn_jumper = False
 
 
 class Strip:
@@ -159,7 +164,6 @@ class Strip:
         self.loc = ""
         self.rows = []
         self.jumpers = []
-        self.wired = []             # (the jumpers the drawing makes: terminals on one wire)
 
 
 def unassigned(strip):
@@ -483,18 +487,23 @@ def find(project, wires=True, jumpers=True):
         bus = {}
         for r in (st.rows if jumpers else ()):
             for s, e in (r.places if r.num else ()):
-                if terminal_middle(e) is None:
+                # (only a terminal on a junction: the nets, a walk of the whole project, are
+                # worked out once one is; Insert UDT finds the strips again and again: its
+                # speed budget, 0.31.7's build)
+                if terminal_middle(e) is None or on_junction(s, e) is None:
                     continue
                 if ctx is None:
                     ctx = context(project)      # (for the nets only: no sides unless asked)
                 n = junction_net(ctx, s, e)
                 if n is not None and r.num not in bus.setdefault(n, []):
                     bus[n].append(r.num)
-        st.wired = [g for g in bus.values() if len(g) > 1]
-        st.jumpers = clean_jumpers(list(kept.get("jumpers") or ()) + st.wired, set(order))
+        by_drawing = {n for g in bus.values() if len(g) > 1 for n in g}
+        st.jumpers = clean_jumpers(list(kept.get("jumpers") or ()) +
+                                   [g for g in bus.values() if len(g) > 1], set(order))
         at = {n: i for i, g in enumerate(st.jumpers) for n in g}
         for r in st.rows:
             r.jumper = at.get(r.num) if r.num else None
+            r.drawn_jumper = bool(r.num) and r.num in by_drawing
             if ctx is not None and wires:
                 sides(ctx, st, r)
         out.append(st)
@@ -617,14 +626,11 @@ class Layout:
         self.tag = strip.tag
         self.rows = []
         self._next_jumper = len(strip.jumpers)
-        on_wire = {n for g in getattr(strip, "wired", ()) for n in g}
         for r in strip.rows:
-            # ("wired": on a jumper the drawing makes, its terminals on one wire: it stays,
-            # remove_jumper)
             self.rows.append({"num": r.num, "orig": r.num if not r.spare else None,
                               "spare": r.spare, "places": [(s.id, e.id) for s, e in r.places],
                               "jumper": r.jumper, "row": r,
-                              "wired": r.jumper is not None and r.num in on_wire})
+                              "drawn": getattr(r, "drawn_jumper", False)})
         self.start = self.state()
 
     def state(self):
@@ -726,18 +732,19 @@ class Layout:
         return True
 
     def wired(self, picked):
-        """The numbers of the picked terminals on a jumper the drawing makes (one wire)."""
+        """The numbers of the picked terminals on a jumper the drawing makes (Row.drawn_jumper:
+        on junctions of one wire), which remove_jumper leaves."""
         return [self.rows[i]["num"] for i in sorted(set(picked))
-                if 0 <= i < len(self.rows) and self.rows[i].get("wired")]
+                if 0 <= i < len(self.rows) and self.rows[i].get("drawn")]
 
     def remove_jumper(self, picked):
         """The picked terminals taken off their jumpers (one left alone bridges nothing), but
-        those on a jumper the drawing makes (wired: on one wire, they are jumpered whatever is
-        kept; the owner, Dec 2026: "refuse because it's needed"). Returns how many."""
+        those the drawing jumpers (terminals on junctions of one wire: Row.drawn_jumper),
+        which it would only jumper again. Returns how many."""
         n = 0
         for i in set(picked):
             if 0 <= i < len(self.rows) and self.rows[i]["jumper"] is not None and \
-                    not self.rows[i].get("wired"):
+                    not self.rows[i].get("drawn"):
                 self.rows[i]["jumper"] = None
                 n += 1
         self._tidy()

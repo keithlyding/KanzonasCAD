@@ -5498,9 +5498,15 @@ class ScootCmd(_TwoPoint):
             self.ctx.message(self.why)
             self.finish()
             return
+        olds = {e.id: sheet.entities[e.id] for e in got
+                if isinstance(e, M.Wire) and e.id in sheet.entities}
         with self.ctx.edit(self.title) as ed:
             # (a wire squeezed to nothing between what moves and what stays goes)
             put_changed(ed, sheet, got)
+            # (a wire stretched by the branch moving, its end and the run beside it slid,
+            # keeps clear of the pins it would cross, as with Move and Stretch: the battery,
+            # seed 603, step 864, a run slid through a terminal block's pins)
+            _stretched_clear(ed, sheet, olds)
         self.ctx.message("Scooted %s%s" % (M.fmt_inches(abs(d)), "" if self.only else
                                            " with everything attached (%d objects)"
                                            % len(got)))

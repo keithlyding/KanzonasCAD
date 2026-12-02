@@ -112,5 +112,39 @@ class MovedWholePulledEndTest(unittest.TestCase):
                                                                  (6.0, 4.0)]))
         self.assertRaises(AssertionError, BC.stretched_clear_of_pins, self.p, ed)
 
+
+class UdtOthersCircuitTest(unittest.TestCase):
+    """BC.udt_others_alone: another UDT's wire whose number alone changed, to the number the
+    rebuild gave the wires it changed on the same circuit, is left as numbering leaves any
+    circuit (the battery, seed 603, step 249: 139 to 136-2 with the rebuilt UDT's wire it is
+    joined to); to another number it is still caught."""
+
+    def setUp(self):
+        self.win, self.v = window()
+        self.p = self.v.project
+        self.s = self.v.sheet()
+
+    def tearDown(self):
+        self.p.saved_at = len(self.p.undo_stack)
+        self.win.close()
+        self.assertTrue(APP)
+
+    def test_numbered_with_its_circuit(self):
+        from types import SimpleNamespace
+        from tests import battery_checks as BC
+        with self.p.edit("wires") as ed:
+            mine = ed.add(self.s, M.Wire([(1.0, 1.0), (3.0, 1.0)], num="136-2"))
+            other = ed.add(self.s, M.Wire([(3.0, 1.0), (3.0, 4.0)], num="136-2"))
+            ed.add(self.s, M.Wire([(6.0, 1.0), (8.0, 1.0)], num="150"))
+        was = {other.id: dict(self.s.entities[other.id].to_dict(), num="139")}
+        now = {other.id: self.s.entities[other.id].to_dict()}
+        ed = SimpleNamespace(ops=[("ent", self.s.id, mine.id,
+                                   dict(self.s.entities[mine.id].to_dict(), num="139"),
+                                   self.s.entities[mine.id].to_dict())])
+        self.assertEqual(BC.udt_others_alone(self.s, ed, was, now), 0)
+        now[other.id] = dict(now[other.id], num="150")
+        self.assertRaises(AssertionError, BC.udt_others_alone, self.s, ed, was, now)
+
+
 if __name__ == "__main__":
     unittest.main()
