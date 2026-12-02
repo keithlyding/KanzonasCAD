@@ -210,10 +210,15 @@ def _placed(project, sheet, defn, q, attrs):
     if k is not None:
         base = math.degrees(math.atan2(fb[1] - fa[1], fb[0] - fa[0]))
         angle = round((math.degrees(math.atan2(k[1], k[0])) - base) % 180.0, 9) % 180.0
-    w = M.Insert(defn.name, (0.0, 0.0), angle, 1.0, False, {}, defn).to_world(mid)
     tag_h = project.settings.get("tag_height") * sheet.k()
-    return M.Insert(defn.name, (q[0] - w[0], q[1] - w[1]), angle, 1.0, False, attrs, defn,
-                    tag_h, layer="SYMBOLS")
+    cands = []
+    # (either way along the run: the one whose tag and number lie on fewer wires)
+    for turn in (angle, (angle + 180.0) % 360.0):
+        w = M.Insert(defn.name, (0.0, 0.0), turn, 1.0, False, {}, defn).to_world(mid)
+        cands.append((M.Insert(defn.name, (q[0] - w[0], q[1] - w[1]), turn, 1.0, False, attrs,
+                               defn, tag_h, layer="SYMBOLS"), turn))
+    from .tagside import clearest, placed_clear
+    return placed_clear(sheet, clearest(sheet, cands)[0], q)
 
 
 def place(ed, project, defn, items, tag, start=None):

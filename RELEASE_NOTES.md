@@ -6,6 +6,17 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.9
+
+**New**
+- Tag side (Library menu): select symbols and put all their tags on one side at once (Left,
+  Right, Above or Below), back as the block has them (Default), or change just their
+  justification (Left, Center, Right). A terminal's number moves with its tag.
+
+**Fixed**
+- A terminal placed on a junction now keeps its tag and number off the wires: on the
+  right-hand rail of a ladder they go on the right, where there is room.
+
 ## 0.31.8
 
 0.31.7 was not released; its changes are in this version.
