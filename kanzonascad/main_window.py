@@ -3751,8 +3751,12 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         self._fill_sheets()
         if made:
             v.show_sheet(made[0].id)
-        self._say("%s on %d sheet(s): Update report sheets draws them again after changes"
-                  % (RS.kinds()[key], len(made)))
+        if key == "contents":
+            self._say("Table of contents on %d sheet(s), page %s on: kept up to date by itself "
+                      "as sheets change" % (len(made), p.sheet_number(made[0]) if made else "?"))
+        else:
+            self._say("%s on %d sheet(s): Update report sheets draws them again after changes"
+                      % (RS.kinds()[key], len(made)))
         return made
 
     def update_report_sheets(self):

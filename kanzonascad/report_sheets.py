@@ -24,7 +24,21 @@ def kinds():
     return {"bom": "Bill of materials", "wires": "Wire list", "terminals": "Terminal strip list",
             "terminal_plan": "Terminal plan", "wiring": "Device wiring list",
             "pull": "Pull list", "materials": "Panel materials",
-            "missing_fp": "Devices without a footprint"}
+            "missing_fp": "Devices without a footprint", "contents": "Table of contents"}
+
+
+CONTENTS_HEAD = ["Page", "Title", "Revision"]
+
+
+def contents_rows(project):
+    """[[page, title, revision]] of every sheet, in the Sheets panel's order (a table of
+    contents page too): the page and revision as its title block shows them."""
+    from .sheetframe import field_values
+    out = []
+    for s in project.sheets:
+        v = field_values(project, s)
+        out.append([project.sheet_number(s), s.title, v.get("Revision", "")])
+    return out
 
 
 def table(project, key):
@@ -46,6 +60,8 @@ def table(project, key):
         return materials.table(project)
     if key == "missing_fp":
         return missing_fp.table(project)
+    if key == "contents":
+        return CONTENTS_HEAD, contents_rows(project)
     raise KeyError(key)
 
 
@@ -149,20 +165,61 @@ def _layout(shape):
     return {k: d[k] for k in LAYOUT if k in d}
 
 
+def _sig(project, sheet, rows):
+    """A short fingerprint of a table's rows and the room its page leaves it (Sheet.report_sig:
+    a page made bigger or smaller, or its title block moved, draws it again too; the battery,
+    seed 91218: a contents page's scale changed left its table past the border)."""
+    import hashlib
+    import json
+    from .scalefit import room
+    area, tb = room(project, sheet)
+    box = [round(c, 6) for c in free_box(area, tb)] + [round(sheet.k(), 9)]
+    return hashlib.sha1(json.dumps([box] + [[str(c) for c in r] for r in rows]).encode(
+        "utf-8")).hexdigest()[:16]
+
+
+def contents_stale(project):
+    """Does the table of contents list other rows than the sheets now give it (its first
+    page's report_sig against them; what else is drawn on its pages doesn't count: an array of
+    its texts made there was taken for rows, the battery, seed 91218)? False when there is
+    none."""
+    pages = [s for s in project.sheets if s.report == "contents"]
+    return bool(pages) and pages[0].report_sig != _sig(project, pages[0],
+                                                       contents_rows(project))
+
+
 def update(ed, project, key, after=None):
     """A report's sheets drawn again from the drawing (made when it has none, after the sheet
-    after or at the end): its old report sheets replaced by as many as it takes now. Returns
-    its sheets."""
+    after or at the end; a table of contents at the front, the owner: "either first or
+    second": moved, it stays where it was put): its old report sheets replaced by as many as
+    it takes now. Returns its sheets. A table of contents is drawn again once more when its
+    own pages came or went (its rows hold their page numbers)."""
+    made, rows = _update(ed, project, key, after)
+    for _i in range(2):
+        # (a table of contents lists its own pages' numbers and titles: drawn again when
+        # drawing it changed them, a page more or a title put back)
+        if key != "contents" or table(project, key)[1] == rows:
+            break
+        made, rows = _update(ed, project, key, after)
+    return made
+
+
+def _update(ed, project, key, after):
     title = kinds()[key]
     old = [s for s in project.sheets if s.report == key]
     if old:
         at = project.sheets.index(old[0])
+    elif key == "contents":
+        at = 0
     elif after is not None and after in project.sheets:
         at = project.sheets.index(after) + 1
     else:
         at = len(project.sheets)
     shape = old[0] if old else project.make_sheet(title, "report")
     head, rows = table(project, key)
+    # (a table of contents, drawn again at every change of the sheets, takes away only its
+    # table: what was drawn on its page stays)
+    own = (lambda e: e.layer == LAYER) if key == "contents" else (lambda e: True)
     got = pages(project, shape, head, rows)
     if LAYER not in project.layers:
         ed.layer(LAYER, None, M.Layer(LAYER).to_dict())
@@ -174,8 +231,9 @@ def update(ed, project, key, after=None):
         # seed 409)
         if i < len(old):
             s = old[i]
-            for eid in list(s.entities):
-                ed.remove(s, eid)
+            for eid, e in list(s.entities.items()):
+                if own(e):
+                    ed.remove(s, eid)
             ed.sheet_meta(s, title=name, **_layout(shape))
         else:
             s = project.make_sheet(name, "report")
@@ -189,7 +247,9 @@ def update(ed, project, key, after=None):
         made.append(s)
     for s in old[len(got):]:
         ed.remove_sheet(s)
-    return made
+    if made:
+        ed.sheet_meta(made[0], report_sig=_sig(project, made[0], rows))
+    return made, rows
 
 
 def update_all(ed, project):
