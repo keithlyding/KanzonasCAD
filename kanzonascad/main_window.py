@@ -1389,6 +1389,26 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                    for s, got in near.items()},
                                   {n: g for n, g in srcs.items() if ("src", n) in new})
             self._say(text + " (marked red on the drawing)", 10000)
+        self._say_slotless(d)
+
+    def _say_slotless(self, d):
+        """A PLC module whose I/O wires can't take its addresses (no SLOT: wirenums.slotless)
+        that wasn't so before the change, said on the command line (the owner, Dec 2 2026:
+        "We'll add the slot warning to the next fix")."""
+        from . import wirenums
+        got = wirenums.slotless(d.project)
+        now = {e.id for _s, e in got}
+        before = getattr(d, "_slotless_seen", None)
+        d._slotless_seen = now
+        new = [(s, e) for s, e in got if e.id not in (before or set())]
+        if not new:
+            return
+        names = ", ".join("%s (page %s)" % ((e.attrs.get("TAG") or "").strip() or e.block_name,
+                                            d.project.sheet_number(s)) for s, e in new)
+        self._say("%s %s no SLOT: the wires on %s I/O points take page numbers, not "
+                  "their addresses. Type the slot in its attributes (double-click it)."
+                  % (names, "has" if len(new) == 1 else "have",
+                     "its" if len(new) == 1 else "their"), 10000)
 
     def _tab_changed(self, _i):
         v = self.view()

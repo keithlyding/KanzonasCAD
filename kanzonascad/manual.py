@@ -1989,7 +1989,10 @@ point, as the list writes it (Local:3:O.Data.0); otherwise it is made from the m
 <b>SLOT</b> and the point: <b>O:3/0</b> for output 0 of slot 3, <b>I:2/7</b> for input 7 of
 slot 2 (a continued piece uses its module's SLOT). A <b>PLC input</b> or <b>PLC output</b>
 point's wire takes the point's <b>address</b> (ADDR). A module with no SLOT and no address
-kept leaves its wires numbered as usual, and a locked number (typed by hand) stays. A wire on
+kept leaves its wires numbered as usual (by page), and the command line says so when it starts:
+<b>PLC1503 (page 15) has no SLOT: the wires on its I/O points take page numbers, not their
+addresses</b>; double-click the module and type its SLOT, and its wires take their
+addresses. A locked number (typed by hand) stays. A wire on
 two points takes the first of their addresses in order that no other wire has: beside a wire
 on I:2/7 alone, a wire on I:2/6 and I:2/7 is I:2/6, and a wire on I:2/7 and I:2/8 is I:2/8.
 Two separate wires with no other address to take (two modules both slot 3, two wires on one

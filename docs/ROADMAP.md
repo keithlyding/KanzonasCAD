@@ -577,6 +577,17 @@ nobody understands).
   into one (erase it and place the lamp at the same point: the pins line up); the bill of
   materials leaves it out, as it leaves out contact blocks (the pushbutton's part covers it).
 
+||||||| 7ffc372
+- 0.31.x (owner, Dec 2 2026): **A PLC module with no SLOT is said on the command line** when
+  I/O wire numbering is on and a wire lands on one of its points with no address
+  (`wirenums.slotless`, `MainWindow._say_slotless`): his PLC1503 and PLC1504 had none, and a
+  new wire there took a page number. Said once when it starts, as duplicates are; not marked
+  on the drawing. Next, his order (Dec 2 2026): **Fan in/out** (a cable's conductors fanned
+  out at each end, one wire number through, as AutoCAD Electrical's fan-in/out markers),
+  then **jumpered terminal groups with holes** (0.32: a jumpered group is one point, holes
+  per terminal set on the block, the source in the first hole: "We can default to the first
+  hole").
+
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).
 2. Auto wire layer (0.22.1, above).
