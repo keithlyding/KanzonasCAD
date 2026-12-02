@@ -71,7 +71,10 @@ list; see <b>Devices without a footprint</b>).</li>
 <p>A project (a <code>.kzcad</code> file) holds all its sheets. Each sheet is drawn on an
 ANSI sheet (A, B, C or D) with a border, a <b>grid of zones</b> (columns 1, 2, 3 ... along
 the top, rows A, B, C ... down the left side; nothing on the right or bottom, so the drawing
-gets that room) and a <b>title block</b> in the lower right corner.</p>
+gets that room) and a <b>title block</b> in the lower right corner. A place on a sheet (in
+cross-references, reports and the status bar) is given by that grid, 6-D1, or, when the
+project or the sheet goes by <b>Ladder</b> (References, in Project properties or Sheet
+properties), by the number of the ladder rung it is on, 6-01: see Ladders.</p>
 <p>The <b>page number</b> of a sheet is its position in the project unless you type one in
 <b>Sheet properties...</b>. It is the first part of every grid reference (6-D1) and, later,
 of every wire number (601, 602 ... on page 6; 6001 once the project has three-digit wire
@@ -3124,7 +3127,10 @@ ones before it (Shift+` back)</td></tr>
 </table>
 
 <h2>Help</h2>
-<p><b>User manual</b> (F1) opens this page: its <b>chapters</b> on the left (click one to go
+<p><b>User manual</b> (F1) opens this page in a window of its own: keep it open beside your
+drawing, or on another screen, while you work (F1 again brings it to the front). <b>Save as
+PDF...</b>, at its foot, saves the whole manual as a PDF to read or print away from the
+program. Its <b>chapters</b> are on the left (click one to go
 there; a chapter's sections under it) and a <b>search</b> box over it. Type in it: the chapters
 narrow to those that mention it, with how many times, every match lights up, and
 <b>Next</b> and <b>Previous</b> (Enter and Shift+Enter) go from one to the next ("3 of 17").
