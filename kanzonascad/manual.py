@@ -769,10 +769,17 @@ location, rating...) show on this copy; a hidden one keeps its value, and report
 it. Beside each is its <b>Angle</b>, the angle its text is drawn at on the drawing (the arrows
 turn it 90 degrees at a time): turned, it turns with the symbol when the symbol is turned
 afterward, as in AutoCAD; set back to the symbol's own angle, it is drawn as the symbol draws
-it again (the tag read across). <b>Show or hide attributes...</b> (Modify menu; Schematic tab: Symbols, Panel tab:
+it again (the tag read across). <b>Show or hide attributes...</b> (Library menu; Schematic tab: Symbols, Panel tab:
 Footprints) does the same for every selected symbol and block at once: each attribute any of
 them shows is ticked when shown on all of them, unticked when hidden on all, partly ticked when
-it differs (left so); one undoable step. <b>Explode</b> (X) turns placed
+it differs (left so); one undoable step. <b>Tag side</b> (TAGSIDE, TSD; Library menu next to
+it; Schematic tab: Symbols) moves the tags of every selected symbol at once: <b>Left</b>,
+<b>Right</b>, <b>Above</b> or <b>Below</b> puts each tag (and a strip terminal's number, under
+its tag) just past that side of the symbol's drawing, read across and justified away from it
+(on the right: left-justified); <b>Default</b> puts them back as the block has them; <b>J</b>
+then <b>Left</b>, <b>Center</b> or <b>Right</b> changes only their justification, the text
+staying where it is. One undoable step; each copy keeps its own, and it is saved with the
+project. <b>Explode</b> (X) turns placed
 blocks back into plain lines and texts. Delete in the Library panel removes your own symbols,
 footprints and parts (the built-in symbols and footprints stay).</p>
 
@@ -1664,7 +1671,9 @@ renumbers them and adds spares and jumpers (Terminal strips, below). <b>A termin
 junction</b> (a tee, a wire running on with a drop off it, as a 24 VDC distribution rail; or
 a + joined with a dot): click the terminal on the junction, or near it (within the terminal's
 length), and its circle goes exactly on the junction, in place of the dot, turned along the
-run. No wire is cut: every wire at the junction lands on the terminal, the run on its
+run, the way that keeps its tag and number off the wires: on a ladder's right-hand rail, with
+the rungs coming in from the left, they go on the right; when neither way is clear, they go
+to whichever side of it is (as Tag side puts them). No wire is cut: every wire at the junction lands on the terminal, the run on its
 internal side and the branch on its external side (in the terminal plan and Terminal strips),
 and the branch keeps its tap number (10004-1). At a + the straight pair with the lower wire
 number is the run. Terminals of one strip on junctions of one wire are jumpered (a jumper
