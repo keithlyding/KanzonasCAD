@@ -6,6 +6,24 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.16
+
+**New**
+- The light of an illuminated pushbutton or emergency stop: **Pushbutton lamp** and
+  **Pushbutton lamp with color letter** (Library, JIC/Pushbuttons and switches). It belongs to
+  the pushbutton as a contact block does: it takes its tag, uses its footprint, and is listed
+  under it as LAMP 10-D3.
+- A lamp block of your own can be one too: in Block properties, make it a contact of another
+  device with contact type **Lamp**.
+- A pilot light already placed can't be turned into one: erase it and place a Pushbutton lamp
+  at the same point (its wires land on it again), then pick the pushbutton.
+
+**Fixed**
+- With wire numbers taken from PLC I/O addresses, a PLC module with no SLOT left its wires
+  numbered by page with no word why. The command line now says so ("PLC1503 has no SLOT:
+  the wires on its I/O points take page numbers") as soon as a wire lands on one of its
+  points. Double-click the module and type its SLOT.
+
 ## 0.31.15
 
 **New**
