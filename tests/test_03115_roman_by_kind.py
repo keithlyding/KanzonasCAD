@@ -67,6 +67,16 @@ class RomanByKindTest(unittest.TestCase):
             q = M.Project.load(path)
             self.assertEqual([q.sheet_number(s) for s in q.sheets], self.pages())
 
+    def test_a_contents_page_roman_unless_it_says_digits(self):
+        # (a table of contents is Roman whatever its kind's tick; its own 1, 2, 3 comes first,
+        # as for any sheet: the battery, seed 615, met one and its check hadn't heard of it)
+        with self.p.edit("contents") as ed:
+            ed.sheet_meta(self.bom, report="contents")
+        self.assertEqual(self.pages(), ["1", "2", "i", "3", "4"])
+        with self.p.edit("Sheet properties") as ed:
+            ed.sheet_meta(self.bom, roman=False)
+        self.assertEqual(self.pages(), ["1", "2", "3", "4", "5"])
+
     def test_project_and_sheet_windows(self):
         from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog
         from kanzonascad import dialogs

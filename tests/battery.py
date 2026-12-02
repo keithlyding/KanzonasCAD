@@ -6638,8 +6638,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert k == len(want), "the table of contents lists no row %r in order: %r" % (
             want[k], rows[:8])
         for y in tocs:
-            assert all(ch in "ivxlcdm" for ch in p.sheet_number(y)) or y.number, \
-                "a table of contents page numbered %s" % p.sheet_number(y)
+            # (Roman unless its page number is typed, or its Sheet properties say 1, 2, 3:
+            # a sheet's own choice comes first, 0.31.15)
+            assert all(ch in "ivxlcdm" for ch in p.sheet_number(y)) or y.number or \
+                y.roman is False, "a table of contents page numbered %s (its own choice %r)" % (
+                    p.sheet_number(y), y.roman)
         BC.CHECKED["table of contents: every sheet's page and title, in order"] += 1
 
     def op_new_sheet():

@@ -85,7 +85,7 @@ ii, iii...</b>, a tick for <b>Panel sheets</b>, <b>Report sheets</b> (bill of ma
 wire list...) and <b>Other sheets</b> (cover, title page, notes...); all off to start, so a
 project opens numbered as it was): the sheets of the kinds ticked take lowercase Roman page
 numbers, i, ii, iii..., counted together in their order in the list (with the table of
-contents, always Roman), and every other sheet 1, 2, 3..., counting only those. A sheet can
+contents, always Roman unless its own Page numbers say 1, 2, 3...), and every other sheet 1, 2, 3..., counting only those. A sheet can
 choose for itself: <b>Page numbers</b> in its Sheet properties is <b>As the project</b> (what
 its kind's tick says), <b>i, ii, iii...</b> or <b>1, 2, 3...</b>. A sheet's kind is set in
 its Sheet properties too. So adding,
