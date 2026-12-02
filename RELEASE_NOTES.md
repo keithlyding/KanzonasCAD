@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.9
+
+**New**
+- Table of contents: Sheets > Report sheet... > Table of contents adds a contents page at the
+  front of the set, listing every sheet's page, title and revision. Its pages are numbered
+  i, ii... so no schematic page renumbers, and it keeps itself up to date as you add,
+  remove, move or rename sheets.
+
 ## 0.31.8
 
 0.31.7 was not released; its changes are in this version.

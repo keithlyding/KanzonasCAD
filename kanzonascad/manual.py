@@ -75,7 +75,8 @@ gets that room) and a <b>title block</b> in the lower right corner.</p>
 <p>The <b>page number</b> of a sheet is its position in the project unless you type one in
 <b>Sheet properties...</b>. It is the first part of every grid reference (6-D1) and, later,
 of every wire number (601, 602 ... on page 6; 6001 once the project has three-digit wire
-numbers).</p>
+numbers). A table of contents page is numbered i, ii... apart from them (Table of
+contents, below).</p>
 <p><b>Panel pages numbered apart</b> (Project properties, Panel tab: <b>Number panel sheets
 i, ii, iii... apart from the others</b>; off to start, so a project opens numbered as it was):
 panel sheets take lowercase Roman page numbers, i, ii, iii..., counting only the panel sheets,
@@ -1981,13 +1982,24 @@ writes them for a label printer (CSV) or as an Excel workbook (pick "Excel workb
 file's type: its header bold and kept in sight, columns wide enough, counts as numbers).</p>
 <p><b>Report sheet...</b> (Sheets menu) draws a report on sheets of the project, so it prints
 and goes into the PDF with the drawings: pick the bill of materials, wire list, terminal strip
-list, terminal plan, device wiring list, pull list, panel materials or devices without a footprint, and it comes in as a table (lines and texts on layer
+list, terminal plan, device wiring list, pull list, panel materials, devices without a footprint or the table
+of contents (below), and it comes in as a table (lines and texts on layer
 REPORT) on report sheets just after the sheet shown, as many as it takes ("Bill of materials (1
 of 3)"), in the room the border and title block leave; a cell too long for its column ends in
 "…". A report sheet isn't kept up to date as you draw (that would slow every change on a big
 project): <b>Update report sheets</b> (Sheets menu) draws every report sheet again from the
 drawing as it is, and picking a report that has sheets already draws it again there. One Undo
 each.</p>
+<p><b>Table of contents</b> (Report sheet..., Table of contents) lists every sheet in the
+Sheets panel's order: its page, title and revision, as its title block shows them, the
+contents page itself too. It comes in at the front of the set (move it to second in the
+Sheets panel if a cover sheet goes first) and its pages are numbered in lowercase Roman
+numerals, i, ii..., counted apart from the others, so no schematic page, wire number or tag
+renumbers; with panel pages numbered apart, they and the contents pages are one Roman
+sequence (contents i, panel pages ii, iii...). It keeps itself up to date: a sheet added,
+removed, moved, renamed or renumbered, or a revision changed, and it is drawn again in that
+same step, taking as many pages as it needs. Only its table (layer REPORT) is redrawn:
+anything else you draw on its page stays.</p>
 
 <h2>Terminal strips</h2>
 <p>A terminal strip is the terminals that share its tag (TB1): the <b>Terminals</b> placed on a

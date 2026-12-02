@@ -4321,34 +4321,41 @@ class Project:
         return None
 
     def sheet_number(self, sheet):
-        """The sheet's page number: its own if set, else its position (1, 2, ...); with panel
-        pages numbered apart (the panel_roman setting), a panel sheet's place among the panel
-        sheets in lowercase Roman numerals (i, ii, iii...) and any other sheet's place among
-        the others."""
+        """The sheet's page number: its own if set, else its place among the sheets of its
+        numbering (auto_number): table of contents pages, and panel sheets when panel pages are
+        numbered apart (the panel_roman setting), in lowercase Roman numerals (i, ii, iii...);
+        the others 1, 2, 3...; all by their place when there are none of the first."""
         if sheet is self.title_block:
             return ""
         if sheet.number not in (None, ""):
             return str(sheet.number)
         return self.auto_number(sheet)
 
+    def roman_page(self, sheet):
+        """Is sheet numbered in lowercase Roman numerals, i, ii, iii..., counted apart from the
+        others: a table of contents page always (the owner, Dec 1 2026: "a lowercase Roman
+        numeral page number"), and a panel sheet with panel pages numbered apart (the
+        panel_roman setting)? Those count together, in sheet order."""
+        return sheet.kind == "report" and sheet.report == "contents" or \
+            sheet.kind == "panel" and bool(self.settings.get("panel_roman"))
+
     def sheet_count(self, sheet):
-        """How many sheets the title block's {Sheets} counts for sheet: all of them; with panel
-        pages numbered apart, those of its own numbering (the panel sheets, in Roman
-        numerals, for a panel sheet: ii OF iii; the others for any other: 2 OF 10)."""
-        if not self.settings.get("panel_roman") or sheet is self.title_block:
+        """How many sheets the title block's {Sheets} counts for sheet: all of them, or, with
+        sheets numbered in Roman numerals (roman_page), those of its own numbering (ii OF iii
+        for those, 2 OF 10 for the others)."""
+        if sheet is self.title_block or not any(self.roman_page(s) for s in self.sheets):
             return str(len(self.sheets))
-        panel = sheet.kind == "panel"
-        n = sum(1 for s in self.sheets if (s.kind == "panel") == panel)
-        return roman(n) if panel else str(n)
+        mine = self.roman_page(sheet)
+        n = sum(1 for s in self.sheets if self.roman_page(s) == mine)
+        return roman(n) if mine else str(n)
 
     def auto_number(self, sheet):
-        """The page number a sheet takes when it has none of its own (sheet_number)."""
+        """The page number a sheet takes when it has none of its own (sheet_number): its place
+        among the sheets of its numbering (roman_page: i, ii, iii...; else 1, 2, 3...)."""
         i = self.sheets.index(sheet)
-        if not self.settings.get("panel_roman"):
-            return str(i + 1)
-        panel = sheet.kind == "panel"
-        n = 1 + sum(1 for s in self.sheets[:i] if (s.kind == "panel") == panel)
-        return roman(n) if panel else str(n)
+        mine = self.roman_page(sheet)
+        n = 1 + sum(1 for s in self.sheets[:i] if self.roman_page(s) == mine)
+        return roman(n) if mine else str(n)
 
     def tap_style(self, sheet=None, wire=None):
         """A tap's suffix style (TAP_STYLES): the wire's own, else its sheet's, else the
@@ -4732,6 +4739,15 @@ class _EditContext:
             if self.ed.pin_moves:
                 from .wires import follow_pins
                 follow_pins(self.ed)
+            if any(op[0] in ("sheet", "order", "fields", "revisions") or
+                   op[0] == "meta" and not _only_udts(op) or op[0] == "settings"
+                   for op in self.ed.ops) and \
+                    any(s.report == "contents" for s in self.ed.project.sheets):
+                # sheets added, removed, moved, renamed or renumbered, revisions or the
+                # numbering changed: the table of contents drawn again (the owner, Dec 1 2026:
+                # kept up to date by itself; a row a sheet, so cheap)
+                from .report_sheets import update as draw_report
+                draw_report(self.ed, self.ed.project, "contents")
             sheets = any(op[0] in ("sheet", "order") or op[0] == "meta" and
                          not _only_udts(op) or op[0] == "settings" and
                          bool(op[1].get("panel_roman")) != bool(op[2].get("panel_roman"))
