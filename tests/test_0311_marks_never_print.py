@@ -92,13 +92,17 @@ class MarksNeverPrintTest(Base):
             self.assertEqual(count(self.screen(), MISSING_COLOR), 0)
 
     def test_never_printed(self):
-        for mono in (False, True):
-            img = self.printed(mono)
-            self.assertEqual(count(img, MISSING_COLOR), 0, mono)
-            # (exactly the page with no marks at all: the red ones neither)
-            a, b = no_marks()
-            with a, b:
-                self.assertEqual(img, self.printed(mono), mono)
+        # (the print stamp held at one minute: two prints either side of a minute's turn
+        # differ in it, a failure of the clock, not the marks; the unit suite, Dec 2026)
+        from unittest import mock
+        with mock.patch("kanzonascad.sheetframe.stamp_now", lambda: "12/02/2026 3:14 AM"):
+            for mono in (False, True):
+                img = self.printed(mono)
+                self.assertEqual(count(img, MISSING_COLOR), 0, mono)
+                # (exactly the page with no marks at all: the red ones neither)
+                a, b = no_marks()
+                with a, b:
+                    self.assertEqual(img, self.printed(mono), mono)
 
     def test_never_in_a_pdf(self):
         for mono in (False, True):

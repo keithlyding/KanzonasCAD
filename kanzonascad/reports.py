@@ -58,21 +58,60 @@ def wire_rows(project):
 
 
 def _numbers_at(sheet, ins, roots, num_of):
-    """{pin: [wire numbers]} of the wires ending on each pin of a placed symbol."""
+    """{pin: [wire numbers]} of the wires ending on each pin of a placed symbol: each wire's
+    own number (a tap's, 10004-1, not the first of the wires it is joined to: the owner, Dec 2
+    2026, "Show the wire on each pin"), its group's for one with none."""
     out = {}
     for name, q in ins.pin_points():
         for o in sheet.query_point(q, wirenums.TOL):
             if getattr(o, "kind", "") == "wire" and o.id in roots and o.touches(q, wirenums.TOL):
-                n = num_of.get(roots[o.id], "") or o.num or "?"
+                n = o.num or num_of.get(roots[o.id], "") or "?"
                 got = out.setdefault(name, [])
                 if n not in got:
                     got.append(n)
     return out
 
 
+def terminal_poles(ins):
+    """[(left pin name or None, right pin name or None)] of a terminal, a pole each, as its
+    block is drawn: a two-pin terminal one pole; a terminal block of several poles ("Terminal
+    3 phase w PE": the owner, Dec 2 2026, "List each pole as its own terminal row") its pins
+    paired by how they line up: in two columns, the pins of a row, else in two rows, those of a
+    column; the poles in the block's own pin order (1-2, 3-4, 5-6, PE: the owner's TB201, its
+    1 at the bottom of the block, turned on the sheet). A pin alone on its row is on the side
+    it is nearer."""
+    d = ins.defn
+    pins = [(p["name"], p["pos"]) for p in (d.pins or ())] if d is not None else []
+    if not pins:
+        return []
+    if len(pins) <= 2:
+        names = [n for n, _q in sorted(pins, key=lambda t: (t[1][0], -t[1][1]))]
+        return [(names[0], names[-1] if len(names) > 1 else None)]
+    xs = {round(q[0], 4) for _n, q in pins}
+    ys = {round(q[1], 4) for _n, q in pins}
+    across = len(xs) <= len(ys)          # (two columns: a pole is a row)
+    a, b = (0, 1) if across else (1, 0)
+    mid = (min(q[a] for _n, q in pins) + max(q[a] for _n, q in pins)) / 2.0
+    rows = {}
+    for i, (n, q) in enumerate(pins):
+        rows.setdefault(round(q[b], 4), []).append((q[a], i, n))
+    out = []
+    for k in sorted(rows, key=lambda k: min(i for _x, i, _n in rows[k])):
+        got = [(x, n) for x, _i, n in sorted(rows[k])]
+        if len(got) == 1:
+            out.append((got[0][1], None) if got[0][0] <= mid else (None, got[0][1]))
+        else:
+            out.append((got[0][1], got[-1][1]))
+    return out
+
+
 def terminal_rows(project):
     """[[strip, terminal, wires on its left pin, wires on its right pin, where]] for every
-    terminal, by strip then terminal number; a terminal with no number yet as "?"."""
+    terminal (a row per pole of a terminal block of several: its number and the pole's pins,
+    1 (L1-T1)), by strip then terminal number; a terminal with no number yet as "?". A
+    terminal on a junction: the run's wires on its left pin, the branch's on its right (as
+    strips.junction_sides)."""
+    from . import strips
     out = []
     for s in project.sheets:
         roots = wirenums._sheet_groups(s)
@@ -84,23 +123,25 @@ def terminal_rows(project):
         for ins in s.inserts():
             if not pull.is_terminal(ins):
                 continue
-            pins = ins.pin_points()
-            if not pins:
+            poles = terminal_poles(ins)
+            if not poles:
                 continue
             at = _numbers_at(s, ins, roots, num_of)
-            # (left and right as drawn: the pin nearer the symbol's left in its own drawing)
-            names = [n for n, _q in sorted(
-                ins.defn.pins and [(p["name"], p["pos"]) for p in ins.defn.pins] or [],
-                key=lambda t: (t[1][0], -t[1][1]))]
-            left = names[0] if names else None
-            right = names[-1] if len(names) > 1 else None
+            on = strips.junction_sides(s, ins) if len(poles) == 1 else None
+            if on is not None:
+                at = {n: list(dict.fromkeys(w.num or num_of.get(roots.get(w.id), "") or "?"
+                                            for w in ws)) for n, ws in on}
             tag = (ins.attrs.get("TAG", "") or "").strip() or pull.no_strip(ins)
             term = (ins.attrs.get("TERM", "") or "").strip() or "?"
-            out.append([tag, term, ", ".join(at.get(left, [])) if left else "",
-                        ", ".join(at.get(right, [])) if right else "",
-                        _where(project, s, ins)])
-    out.sort(key=lambda r: (pull._natural(r[0]), pull._natural(r[1])))
-    return out
+            for i, (left, right) in enumerate(poles):
+                what = term if len(poles) == 1 else "%s (%s-%s)" % (
+                    term, left or "", right or "")
+                out.append(((pull._natural(tag), pull._natural(term), i),
+                            [tag, what, ", ".join(at.get(left, [])) if left else "",
+                             ", ".join(at.get(right, [])) if right else "",
+                             _where(project, s, ins)]))
+    out.sort(key=lambda t: t[0])
+    return [r for _k, r in out]
 
 
 def terminal_count_rows(project):

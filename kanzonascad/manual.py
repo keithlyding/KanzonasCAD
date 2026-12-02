@@ -1986,7 +1986,10 @@ order: its size and color (its layer's, or its own), what it lands on, each with
 (<b>CR1:A1 (6-B3), TB1-4 (6-C1)</b>: terminals by strip and number, anything else by tag and
 pin), and the sheets it is on. Off-sheet connectors and source and destination arrows carry a
 wire on, so they are not landings. <b>Terminal strip list...</b> lists every terminal, strip
-by strip in number order, with the wire numbers on its left and right pins and where it is.
+by strip in number order, with the wire numbers on its left and right pins (each wire's own:
+a terminal on a junction shows the run's number on one pin and the branch's, 10004-1, on the
+other) and where it is. A terminal block of several poles (a 3-phase terminal with PE) is a
+row per pole, its number with the pole's pins: <b>7 (L1-T1)</b>, <b>7 (L2-T2)</b>...
 <b>Terminal count...</b> (the same places; on the ribbon, the Terminals button's menu) says
 how many terminals and jumpers the tapped wires need: every wire number tapped off (6001 with
 6001-1, 6001-2... and a tap off a tap, 6001-1a), its taps, and one terminal for the number and

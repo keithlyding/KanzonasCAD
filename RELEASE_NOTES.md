@@ -6,6 +6,15 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.13
+
+**Fixed**
+- Terminal strip list: each pin now shows its own wire's number. Terminals on wire junctions
+  show the run's number on one pin and the branch's tap number (10004-1) on the other, not
+  10004 twice.
+- Terminal strip list: a terminal block of several poles (a 3-phase terminal with PE) is
+  listed a row per pole, in the block's own pin order: 7 (1-2), 7 (3-4)...
+
 ## 0.31.12
 
 **New**
