@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QScrollArea,
                                QVBoxLayout, QWidget)
 
+from . import panelwiring
 from . import model as M
 
 NAME = "Properties"
@@ -296,6 +297,11 @@ def block_fields(win, project, sheet, ents):
             if a["attr"] not in seen:
                 seen.add(a["attr"])
                 attr_names.append(a["attr"])
+    if fp and "TERM" not in seen and all(panelwiring.terminal_block(e.defn) for e in ents):
+        # (a terminal footprint keeps its number whether or not its drawing shows it: the
+        # owner, Dec 2 2026, "I thought terminal number was in the properties panel")
+        seen.add("TERM")
+        attr_names.append("TERM")
     if fp:
         # (a linked footprint: its device's ratings, edited here or on the device: the same)
         for e in ents:
@@ -310,7 +316,8 @@ def block_fields(win, project, sheet, ents):
                     attr_names.append(k)
     for k in attr_names:
         def get(e, k=k):
-            if any(a["attr"] == k for a in e.defn.attr_texts):
+            if any(a["attr"] == k for a in e.defn.attr_texts) or \
+                    k == "TERM" and panelwiring.terminal_block(e.defn):
                 return e.attrs.get(k, "")
             if fp:
                 got = tags.parent_of(project, e)
@@ -688,7 +695,9 @@ class _Text(QLineEdit):
 
 
 class _Number(QDoubleSpinBox):
-    """A number: committed on Enter or when it loses focus (never at every key)."""
+    """A number: typed, committed on Enter or when it loses focus (never at every key); stepped
+    by its arrows, the arrow keys or the wheel, committed at each step (the owner, Dec 2 2026:
+    "If I use the arrows, I'd like the change to take effect immediately")."""
     committed = Signal(object)
 
     def __init__(self, f):
@@ -702,6 +711,8 @@ class _Number(QDoubleSpinBox):
         self.varies = False
         self._shown = None
         self.editingFinished.connect(self._done)
+        # (with keyboard tracking off, valueChanged comes at a step, not at a key typed)
+        self.valueChanged.connect(lambda _x: self._done())
 
     def set_value(self, value, varies, _blank):
         if self.hasFocus() and self.lineEdit().isModified():

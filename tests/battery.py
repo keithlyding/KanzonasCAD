@@ -6484,16 +6484,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return out
 
         def want(sh):
-            # (table of contents pages are always Roman, counted with Roman panel pages)
-            on = bool(p.settings.get("panel_roman"))
+            # (table of contents pages are Roman, counted with the Roman pages: panel, report
+            # and other sheets when their kind is ticked; a sheet's own choice comes first)
+            ticked = {k for k, key in (("panel", "panel_roman"), ("report", "report_roman"),
+                                       ("other", "other_roman")) if p.settings.get(key)}
 
             def rom(x):
-                return x.report == "contents" or on and x.kind == "panel"
+                if x.roman is not None:
+                    return x.roman
+                return x.report == "contents" or x.kind in ticked
             i = p.sheets.index(sh)
             k = 1 + sum(1 for x in p.sheets[:i] if rom(x) == rom(sh))
             return roman(k) if rom(sh) else str(k)
+        key = rnd.choice(("panel_roman", "panel_roman", "report_roman", "other_roman"))
         with p.edit("Project properties") as ed:
-            ed.project_settings({"panel_roman": not p.settings.get("panel_roman")})
+            ed.project_settings({key: not p.settings.get(key)})
+        if rnd.random() < 0.3:
+            # (a sheet's own choice in Sheet properties: as the project, Roman or digits)
+            sh = rnd.choice(p.sheets)
+            with p.edit("Sheet properties") as ed:
+                ed.sheet_meta(sh, roman=rnd.choice((None, True, False)))
+            BC.CHECKED["panel pages: a sheet's own Roman or digits"] += 1
         for sh in p.sheets:
             if sh.number in (None, ""):
                 assert p.sheet_number(sh) == want(sh), "sheet %s (%s) is page %s, not %s" % (

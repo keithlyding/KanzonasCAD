@@ -70,6 +70,8 @@ DEFAULT_SETTINGS = {
     # added never shifts a schematic page's number, nor its wire numbers and tags (the owner,
     # Dec 1 2026; Project properties, Panel); off: every sheet by its place, as before
     "panel_roman": False,
+    "report_roman": False,
+    "other_roman": False,
     "fp_label_height": 0.08,    # what footprints show on them, paper inches (0.1 before 0.18.1)
     "fp_label_color": "",       # their color ("": the footprint's; the owner, 0.18.7: a
                                 # footprint on layer 0 is white, "I want the tagname to be
@@ -3627,6 +3629,8 @@ def page_of(text):
 
 
 SHEET_KINDS = {"schematic": "Schematic", "panel": "Panel", "report": "Report", "other": "Other"}
+# the project setting that numbers a kind of sheet i, ii, iii... (Project properties, General)
+ROMAN_SETTING = {"panel": "panel_roman", "report": "report_roman", "other": "other_roman"}
 TITLE_BLOCK_ID = 0          # the project's title block is kept as a sheet with this id
 
 
@@ -3661,6 +3665,8 @@ class Sheet:
         self.wire_layer = None              # the layer new wires go on here: None = the
                                             # project's (Project properties, Schematic)
         self.referencing = None             # "grid" or "ladder": None = as the project
+        self.roman = None                   # page number i, ii... (True) or 1, 2... (False):
+        #                                    None = as the project says for its kind
         self.tap_style = None               # a tap's suffix here (TAP_STYLES): None = as the
                                             # project
         self.xref_device = None             # arrows show the device at the far end: None =
@@ -3927,6 +3933,7 @@ class Sheet:
              "show_title_block": self.show_title_block,
              "xref_device": self.xref_device,
              "referencing": self.referencing,
+             "roman": self.roman,
              "tap_style": self.tap_style,
              "wire_layer": self.wire_layer,
              "number": self.number, "fields": dict(self.fields),
@@ -4002,6 +4009,7 @@ class Sheet:
         self.xref_device = d.get("xref_device")
         self.referencing = d.get("referencing") if d.get("referencing") in ("grid",
                                                                               "ladder") else None
+        self.roman = d.get("roman") if d.get("roman") in (True, False) else None
         self.tap_style = d.get("tap_style") if d.get("tap_style") in TAP_STYLES else None
         self.wire_layer = str(d.get("wire_layer") or "").strip() or None
         self.number = d.get("number")
@@ -4355,9 +4363,16 @@ class Project:
         """Is sheet numbered in lowercase Roman numerals, i, ii, iii..., counted apart from the
         others: a table of contents page always, whatever kind it is given (the owner, Dec 1
         2026: "a lowercase Roman numeral page number"), and a panel sheet with panel pages numbered apart (the
-        panel_roman setting)? Those count together, in sheet order."""
+        panel_roman setting), and a report or other sheet when its kind is ticked too
+        (report_roman, other_roman: the owner, Dec 2 2026, "Some stuff may want roman numerals
+        as well, like report pages, title pages, BOM")? A sheet's own choice (Sheet
+        properties, Page numbers: the owner, "overridable on individual sheet properties")
+        comes first. Those count together, in sheet order."""
+        own = getattr(sheet, "roman", None)
+        if own is not None:                       # (the sheet's own choice: Sheet properties)
+            return own
         return sheet.report == "contents" or \
-            sheet.kind == "panel" and bool(self.settings.get("panel_roman"))
+            bool(self.settings.get(ROMAN_SETTING.get(sheet.kind, "")))
 
     def auto_number(self, sheet):
         """The page number a sheet takes when it has none of its own (sheet_number): its place
@@ -4763,7 +4778,8 @@ class _EditContext:
                     draw_report(self.ed, self.ed.project, "contents")
             sheets = any(op[0] in ("sheet", "order") or op[0] == "meta" and
                          not _only_udts(op) or op[0] == "settings" and
-                         bool(op[1].get("panel_roman")) != bool(op[2].get("panel_roman"))
+                         any(bool(op[1].get(k)) != bool(op[2].get(k))
+                             for k in ROMAN_SETTING.values())
                          for op in self.ed.ops)
             if sheets:
                 # sheets added, removed, moved or renumbered: device tags follow their pages

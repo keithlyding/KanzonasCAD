@@ -56,10 +56,14 @@ def label_height(project):
 
 
 def terminal_block(defn):
-    """Whether a footprint block is a terminal's (its name or category says Terminal): placed,
-    it is asked which terminal of a strip it is (TB1-4)."""
+    """Whether a footprint block is a terminal's: its name or category says Terminal, its tag
+    prefix is TB, or it has a terminal number attribute (TERM; the owner, Dec 2 2026: a
+    footprint named TB_Medium got no terminal number, a name mustn't decide what a part is).
+    Placed, it is asked which terminal of a strip it is (TB1-4)."""
     return defn is not None and defn.kind == "footprint" and (
-        "terminal" in defn.name.lower() or "terminal" in (defn.category or "").lower())
+        "terminal" in defn.name.lower() or "terminal" in (defn.category or "").lower() or
+        (defn.prefix or "").strip().upper() == "TB" or
+        any(a.get("attr") == "TERM" for a in defn.attr_texts))
 
 
 def labels_on(sheet):
