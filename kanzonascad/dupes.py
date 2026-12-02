@@ -146,11 +146,44 @@ def sources(project):
     return got
 
 
+def terminals(project):
+    """{"TB901-3": [(sheet, terminal)]}: a strip's terminal number used twice (the owner, Dec 2
+    2026: "I can duplicate terminal numbers on a TB in a schematic and I don't get any kind of
+    warning"): among the schematic terminals of a strip (each pole of a terminal block of
+    several counted), and apart from them among its footprints ("TB901-3 (panel)"), a strip
+    being its tag."""
+    sig = tuple((s.id, s.version) for s in project.sheets)
+    if _cache.get("term_sig") == sig:
+        return _cache["term"]
+    from . import strips
+    from .panelwiring import block_poles, terminal_block
+    by = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            d = e.defn
+            if d is None:
+                continue
+            fp = d.kind == "footprint"
+            if fp and not terminal_block(d) or not fp and not strips.is_terminal(e):
+                continue
+            tag = (e.attrs.get("TAG") or "").strip().upper()
+            if not tag or "?" in tag:
+                continue
+            nums = [] if fp else [n for n, _p in block_poles(e)]
+            for n in {x.strip().upper() for x in nums or [e.attrs.get("TERM") or ""]
+                      if x.strip() and "?" not in x}:
+                by.setdefault((tag, n, fp), []).append((s, e))
+    got = {"%s-%s%s" % (t, n, " (panel)" if fp else ""): v
+           for (t, n, fp), v in by.items() if len(v) > 1}
+    _cache["term_sig"], _cache["term"] = sig, got
+    return got
+
+
 def _inches(d):
     return ("%.4f" % d).rstrip("0").rstrip(".") + '"'
 
 
-def describe(project, dup_tags, dup_nums, over=None, near=None, srcs=None):
+def describe(project, dup_tags, dup_nums, over=None, near=None, srcs=None, terms=None):
     """A line for the command line naming them: "Duplicate tag CR201 (sheets 2, 5); duplicate
     wire number 2004 (sheet 2)"; near: {sheet: [(point, what, how far, what does)]}
     (nearmiss.found)."""
@@ -163,6 +196,8 @@ def describe(project, dup_tags, dup_nums, over=None, near=None, srcs=None):
             for n, gs in sorted(dup_nums.items())]
     out += ["two sources named %s (%s)" % (n, where(s for s, _e in got))
             for n, got in sorted((srcs or {}).items())]
+    out += ["duplicate terminal %s (%s)" % (n, where(s for s, _e in got))
+            for n, got in sorted((terms or {}).items())]
     out += ["%s has %d outlet(s) a phase, but outlet %s is drawn (%s)"
             % (t, n, ", ".join(sorted({e.attrs["OUTLET"] for _s, e in past}, key=int)),
                where(s for s, _e in past))
@@ -196,6 +231,8 @@ def marks(project, sheet):
             if s is sheet:
                 t = e.tag_text()
                 out.append(t.bbox() if t is not None else e.bbox())
+    for got in terminals(project).values():
+        out += [e.bbox() for s, e in got if s is sheet]
     for _n, past in over_outlets(project).values():
         for s, e in past:
             if s is sheet:

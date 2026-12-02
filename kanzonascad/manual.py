@@ -1849,7 +1849,11 @@ that aren't joined have, anywhere in the project, gets a <b>red frame</b> round 
 drawing, on every sheet it is on, until you fix it (on the screen only: it doesn't print). When
 one appears (a tag typed, something pasted, a number locked), the command line says which and
 on what sheets. Two source arrows of one name on two wires are a duplicate too ("two sources
-named 9003": a wire has one source and its destinations), marked red at each. Not
+named 9003": a wire has one source and its destinations), marked red at each. So is a
+strip's <b>terminal number used twice</b> ("duplicate terminal TB901-3"): among its schematic
+terminals (each terminal of a terminal block of several counted), and apart from them among
+its terminal footprints ("TB901-3 (panel)"); a schematic terminal and its footprint sharing a
+number is how they are matched, not a duplicate. Not
 duplicates: a contact or footprint showing its device's tag, wires joined by off-sheet
 connectors or one source and its destination arrows (one wire, on any sheets; a source beside
 a destination of its name carries the wire on), a number kept with "No: just the same number",
