@@ -459,9 +459,10 @@ def project_properties(parent, project, tab=0):
             edits.pop(k)
         form.addRow(k, e)
     form.addRow(_gray("These fill the title block's {Field} texts on every sheet. {Sheet}, "
-                      "{Sheets} and {Sheet title} come from each sheet, and a sheet can have "
-                      "its own revision (Sheet properties). Sheets > Edit title block changes "
-                      "the title block's layout and adds fields of your own."))
+                      "{Sheets}, {Sheet title}, {Next sheet}, {Prev sheet}, {First sheet} and "
+                      "{Last sheet} come from each sheet, and a sheet can have its own "
+                      "revision (Sheet properties). Sheets > Edit title block changes the "
+                      "title block's layout and adds fields of your own."))
     zf = QLineEdit(project.zone_format)
     zf.setToolTip("{sheet}, {row} and {col} are replaced: {sheet}-{row}{col} gives 6-D1")
     form.addRow("Grid reference format", zf)

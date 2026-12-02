@@ -28,7 +28,8 @@ TB_VALUE_H = 0.09               # (the corner block's values and title, in its s
 TB_TITLE_H = 0.125
 
 # fields every title block can use besides the project's own (Project properties)
-SHEET_FIELDS = ["Sheet", "Sheets", "Sheet title", "Print date"]
+SHEET_FIELDS = ["Sheet", "Sheets", "Sheet title", "Print date", "Next sheet", "Prev sheet",
+                "Previous sheet", "First sheet", "Last sheet"]
 _FIELD = re.compile(r"\{([^{}]+)\}")
 # the revision history's fields: the latest revision's, and "Rev 1" (the latest), "Rev 2"
 # (the one before)... for a revision table in the title block
@@ -175,10 +176,33 @@ def strip_title_block(sheet, side):
     return out
 
 
+def sheet_nav(project, sheet):
+    """{Next sheet, Prev sheet, Previous sheet, First sheet, Last sheet}: the page numbers of
+    the sheets after and before this one in the project's order, and of its first and last
+    (the owner, Dec 2026: "next page and previous page" in the title block, and the first and
+    last sheets; the number only, whatever it is: a panel sheet numbered ii counts like any
+    other). Empty where there is none (no sheet before the first), and all empty on the title
+    block's own sheet."""
+    out = dict.fromkeys(("Next sheet", "Prev sheet", "Previous sheet", "First sheet",
+                         "Last sheet"), "")
+    sheets = project.sheets
+    if sheet not in sheets:
+        return out
+    i = sheets.index(sheet)
+    out["First sheet"] = project.sheet_number(sheets[0])
+    out["Last sheet"] = project.sheet_number(sheets[-1])
+    if i + 1 < len(sheets):
+        out["Next sheet"] = project.sheet_number(sheets[i + 1])
+    if i > 0:
+        out["Prev sheet"] = out["Previous sheet"] = project.sheet_number(sheets[i - 1])
+    return out
+
+
 def field_values(project, sheet):
     v = dict(project.fields)
     v["Sheet"] = project.sheet_number(sheet)
-    v["Sheets"] = project.sheet_count(sheet)
+    v["Sheets"] = str(len(project.sheets))
+    v.update(sheet_nav(project, sheet))
     v["Sheet title"] = sheet.title
     v["Scale"] = sheet.scale_text()
     v["Print date"] = print_date()
@@ -243,6 +267,11 @@ TB_FIELDS = {
     "DWGNAM": "Drawing number", "DWGNO": "Drawing number", "DWG_NO": "Drawing number",
     "DRAWING_NO": "Drawing number", "DRAWINGNO": "Drawing number", "DWG": "Drawing number",
     "SHEET": "Sheet", "SHT": "Sheet", "SHEETMAX": "Sheets", "SHEETS": "Sheets",
+    "NEXTSHEET": "Next sheet", "NEXT_SHEET": "Next sheet", "NEXTSHT": "Next sheet",
+    "PREVSHEET": "Prev sheet", "PREV_SHEET": "Prev sheet", "PREVSHT": "Prev sheet",
+    "PREVIOUSSHEET": "Prev sheet", "PREVIOUS_SHEET": "Prev sheet",
+    "FIRSTSHEET": "First sheet", "FIRST_SHEET": "First sheet",
+    "LASTSHEET": "Last sheet", "LAST_SHEET": "Last sheet",
     "TOTAL_SHEETS": "Sheets", "DWGDESC": "Sheet title", "TITLE": "Sheet title",
     "TITLE1": "Sheet title", "SHEET_TITLE": "Sheet title", "DATE": "Date", "REV": "Revision",
     "REVISION": "Revision", "SCALE": "Scale", "DRAWN": "Drawn by", "DRAWNBY": "Drawn by",
@@ -428,8 +457,11 @@ def shows(project, sheet, what):
 
 
 def frame_sig(project, sheet):
-    """What of shows() a cached frame depends on."""
-    return (shows(project, sheet, "border"), shows(project, sheet, "title_block"))
+    """What of shows() a cached frame depends on, and the neighboring sheets' numbers its
+    title block may show (sheet_nav: sheets put in another order change them, this sheet's
+    own number not)."""
+    return (shows(project, sheet, "border"), shows(project, sheet, "title_block"),
+            tuple(sorted(sheet_nav(project, sheet).items())))
 
 
 def frame_entities(project, sheet):

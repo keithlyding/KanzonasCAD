@@ -536,7 +536,7 @@ def strip_tags(project):
     """[(tag, terminals)] of the project's terminal strips (strips.find; TB?, X?, left out)."""
     from . import strips
     return [(st.tag, len([r for r in st.rows if r.num or r.places]))
-            for st in strips.find(project, wires=False, drawn=False)
+            for st in strips.find(project, wires=False, jumpers=False)
             if not strips.unassigned(st)]
 
 
@@ -570,7 +570,8 @@ def _onto_strip(ed, project, sheet, tag, terms):
     key = tag.strip().upper()
     # (every strip of that tag: a Terminal strip's, and terminals of the tag on none yet,
     # which link themselves to it)
-    used = {r.num for st in strips.find(project, wires=False, drawn=False) if st.tag.upper() == key
+    used = {r.num for st in strips.find(project, wires=False, jumpers=False)
+            if st.tag.upper() == key
             for r in st.rows if r.num}
     out, n = [], 1
     for e in terms:

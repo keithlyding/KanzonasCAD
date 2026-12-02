@@ -83,8 +83,8 @@ and every other sheet (schematic, report, other) 1, 2, 3..., counting only those
 removing or moving a panel page never changes a schematic page's number, nor its wire numbers
 and tags. The Roman page is everywhere a page number is: grid references and cross-references
 (ii-D1), the title block, the Sheets panel, reports and the wire numbers and tags numbering
-gives on a panel page (ii01, CRii01). The title block's {{Sheets}} then counts the sheet's own
-kind: "2 OF 10" on a schematic page, "ii OF iii" on a panel page. A page number typed in Sheet
+gives on a panel page (ii01, CRii01). The title block's {{Sheets}} still counts every sheet;
+<code>{{Sheet}} OF {{Last sheet}}</code> gives the last page's number instead. A page number typed in Sheet
 properties stays as typed. Turning it on or off renumbers the pages it changes, and their
 unlocked wire numbers and tags follow, in one step (Undo takes it back). The printed set and
 the PDF keep the order of the Sheets panel: put the panel pages where you want them there.</p>
@@ -304,8 +304,16 @@ blocks show it small, as PRINTED ..., so anyone holding a print can tell how old
 <li><code>{{Sheet}}</code> (the page number), <code>{{Sheets}}</code> (how many sheets) and
 <code>{{Sheet title}}</code> and <code>{{Scale}}</code> (1:4, 3" = 1'-0"...) - from each
 sheet. <code>{{Sheet}} OF {{Sheets}}</code> gives
-"6 OF 12" (with panel pages numbered apart, {{Sheets}} counts the sheet's own kind: "ii OF
-iii" on a panel page).</li>
+"6 OF 12".</li>
+<li><code>{{Next sheet}}</code> and <code>{{Prev sheet}}</code> (or <code>{{Previous sheet}}</code>)
+- the page numbers of the sheets after and before this one, in the project's sheet order;
+<code>{{First sheet}}</code> and <code>{{Last sheet}}</code> - the page numbers of its first and
+last sheets. The number only, whatever it is (a panel sheet numbered ii in its Sheet properties
+gives ii); empty where there is none (no sheet before the first, none after the last). With
+panel sheets numbered i, ii, iii and schematic sheets 1 to 40, <code>{{Sheets}}</code> is 43 (it
+counts every sheet), so <code>{{Sheet}} OF {{Last sheet}}</code> gives "12 OF 40" where you
+want the last page's number. They follow the sheets when you add, delete, move or renumber
+them.</li>
 <li><code>{{Revision date}}</code>, <code>{{Revision description}}</code> and
 <code>{{Revision by}}</code> - the latest revision's (see <b>Revisions</b> below); and for a
 revision table, <code>{{Rev 1}}</code>, <code>{{Rev 1 date}}</code>,
@@ -344,7 +352,8 @@ block, shown on every sheet in the same place, and leaves the sheet; the old tit
 (Undo brings it back). It must be on the sheet's paper: objects reaching past its edge are
 refused (move the title block onto the sheet, where it goes, first). A block's attributes become fields: AutoCAD Electrical's (through its
 WD_TB attribute, or by name: DWGNO and DWGNAM the drawing number, SHEET and SHEETMAX the sheet
-and how many, DWGDESC and TITLE the sheet title, DATE, REV, SCALE, DRAWN, CHECKED, CUSTOMER,
+and how many, NEXTSHEET, PREVSHEET, FIRSTSHEET and LASTSHEET the next, previous, first and last
+sheets' numbers, DWGDESC and TITLE the sheet title, DATE, REV, SCALE, DRAWN, CHECKED, CUSTOMER,
 PROJECT), revision rows (REV1, REV1DET, BY1, RD1: <code>{{Rev 1}}</code>, its description, by and
 date; KanzonasCAD's Rev 1 is the latest revision), any other its own name, a field of the
 project to fill in Project properties. Their values come along into Project properties when the

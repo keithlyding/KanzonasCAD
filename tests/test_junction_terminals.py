@@ -83,6 +83,13 @@ class TerminalsOnJunctionsTest(unittest.TestCase):
         got = {st.tag: st.jumpers for st in strips.find(self.p)}
         self.assertEqual(got["TB5"], [["1", "2", "3"]])
         self.assertEqual(got["TB6"], [["1", "2"]])
+        # (without the jumpers worked out, for the strips' tags and numbers alone: the same
+        # strips and numbers, faster; the self-test's "speed budget (UDTs)", 0.31.8)
+        fast = {st.tag: ([r.num for r in st.rows], st.jumpers)
+                for st in strips.find(self.p, wires=False, jumpers=False)}
+        self.assertEqual({t: rows for t, (rows, _j) in fast.items()},
+                         {st.tag: [r.num for r in st.rows] for st in strips.find(self.p)})
+        self.assertEqual(fast["TB5"][1], [])
         self.assertTrue(any("3 terminal(s) of TB5" in m for m in self.msgs), self.msgs)
         # one Undo step each
         self.p.undo()

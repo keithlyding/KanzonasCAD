@@ -553,11 +553,11 @@ nobody understands).
   - **Belongs to** shows its default as AutoCAD does, `Belongs to <on its own>`, with an On
     its own button first (the nearest device first in the brackets read as the default).
 
-- 0.31.8 (owner, Dec 1 2026): **Panel pages numbered apart** (Project properties, Panel:
+- 0.31.9 (owner, Dec 1 2026): **Panel pages numbered apart** (Project properties, Panel:
   `panel_roman`, off by default). Decided here: the panel sheets count among themselves in
   lowercase Roman numerals, every other kind (schematic, report, other) among themselves in
-  digits; a typed page number wins; the title block's {Sheets} counts the sheet's own kind
-  (ii OF iii, 2 OF 10); wire numbers and tags on a panel page carry its Roman page (ii01,
+  digits; a typed page number wins; the title block's {Sheets} counts every sheet (0.31.8's
+  {Last sheet} gives "12 OF 40"); wire numbers and tags on a panel page carry its Roman page (ii01,
   CRii01), read back in either case. The owner asked to be asked where the panel pages go in
   the printed set if it mattered: it doesn't for the numbers (each kind counts only itself),
   so printing and the PDF keep the Sheets panel's order, wherever he puts them.

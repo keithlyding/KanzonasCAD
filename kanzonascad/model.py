@@ -4331,16 +4331,6 @@ class Project:
             return str(sheet.number)
         return self.auto_number(sheet)
 
-    def sheet_count(self, sheet):
-        """How many sheets the title block's {Sheets} counts for sheet: all of them; with panel
-        pages numbered apart, those of its own numbering (the panel sheets, in Roman
-        numerals, for a panel sheet: ii OF iii; the others for any other: 2 OF 10)."""
-        if not self.settings.get("panel_roman") or sheet is self.title_block:
-            return str(len(self.sheets))
-        panel = sheet.kind == "panel"
-        n = sum(1 for s in self.sheets if (s.kind == "panel") == panel)
-        return roman(n) if panel else str(n)
-
     def auto_number(self, sheet):
         """The page number a sheet takes when it has none of its own (sheet_number)."""
         i = self.sheets.index(sheet)

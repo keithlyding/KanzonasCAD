@@ -6,11 +6,28 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.9
+
+**New**
+- Panel pages can be numbered apart from the schematic pages: tick "Number panel sheets i,
+  ii, iii... apart from the others" in Project properties (Panel tab). Panel sheets then
+  number i, ii, iii and the schematic sheets 1, 2, 3, so adding a panel page never changes a
+  schematic page's number, wire numbers or tags. Grid references, cross-references, title
+  blocks and reports show the Roman page (ii-D1).
+
+**Fixed**
+- Terminal strips: Remove jumper no longer seems to take off a jumper that terminals on one
+  wire's junctions always have (the button now stays grayed for them).
+
 ## 0.31.8
 
 0.31.7 was not released; its changes are in this version.
 
 **New**
+- Title blocks can show the sheets around each sheet: {Next sheet}, {Prev sheet} (or
+  {Previous sheet}), {First sheet} and {Last sheet} give those sheets' page numbers, and are
+  empty where there is none. With panel sheets numbered i, ii in front, {Sheet} OF
+  {Last sheet} gives "12 OF 40" while {Sheets} still counts every sheet.
 - A terminal dropped on a wire junction (a tee, or a cross with a dot) now sits right on
   the junction in place of the dot. No wire is cut: every wire there lands on it, the run
   on one side and the branch on the other, and the branch keeps its tap number (10004-1).
@@ -19,11 +36,6 @@ build fails without them.
 - Terminals on junctions (Sheets menu): puts a strip's terminals on many junctions at once,
   the ones your selected wires branch off from, or on sheets you pick, every junction on
   the wire numbers you type. They are numbered in order along the bus.
-- Panel pages can be numbered apart from the schematic pages: tick "Number panel sheets i,
-  ii, iii... apart from the others" in Project properties (Panel tab). Panel sheets then
-  number i, ii, iii and the schematic sheets 1, 2, 3, so adding a panel page never changes a
-  schematic page's number, wire numbers or tags. Grid references, cross-references, title
-  blocks and reports show the Roman page (ii-D1).
 
 **Fixed**
 - Trimming a wire where it only crossed another wire no longer leaves its end on that wire
@@ -34,8 +46,6 @@ build fails without them.
   description, also when you set them with Block properties in the project. If it is
   linked to a device with a different catalog number, the device's is kept and you are
   told.
-- Terminal strips: Remove jumper no longer seems to take off a jumper that terminals on one
-  wire's junctions always have (the button now stays grayed for them).
 
 ## 0.31.7
 

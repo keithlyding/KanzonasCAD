@@ -5775,7 +5775,8 @@ class TerminalsOnJunctionsCmd(Command):
     def _found(self, items):
         from . import junction_terms as JT, strips
         self.items = JT.ordered(self.ctx.project, items)
-        tags_ = sorted({st.tag for st in strips.find(self.ctx.project, wires=False)
+        tags_ = sorted({st.tag for st in strips.find(self.ctx.project, wires=False,
+                                                     jumpers=False)
                         if not strips.unassigned(st)}, key=strips.natural)
         self.step = "tag"
         self.ctx.prompt("%d junction(s) on %d sheet(s): the strip's tag (as TB901)" % (
