@@ -6,6 +6,17 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.14
+
+**New**
+- The user manual (F1) opens in a window of its own: keep it open beside your drawing, or on
+  another screen, while you work. F1 again brings it to the front.
+- **Save as PDF...** at the foot of the manual saves the whole manual as a PDF.
+
+**Fixed**
+- The manual's description of the sheet grid now says that places can go by ladder rung
+  (6-01) instead of grid zone (6-D1).
+
 ## 0.31.13
 
 **Fixed**

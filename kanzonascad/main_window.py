@@ -1634,6 +1634,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             hand_over_clipboard()
         if self in self.family:
             self.family.remove(self)
+        if getattr(self, "_manual_window", None) is not None:
+            self._manual_window.close()
         e.accept()
 
     # ---- opening and saving ----------------------------------------------------------------
@@ -5451,10 +5453,54 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
 
     # ---- help ------------------------------------------------------------------------------
     def show_manual(self, anchor=None):
-        """Help > User manual; anchor: open it at that section (the "?" buttons)."""
-        self.manual_dialog(anchor).exec()
+        """Help > User manual; anchor: open it at that section (the "?" buttons). A window of
+        its own, kept open beside the drawing while you work (the owner, Dec 2 2026: "I can't
+        keep it open and still work on my project"); asked again, the same window comes to the
+        front. From a window that waits for an answer (Block properties' "?") it waits with
+        it: a window of its own couldn't be clicked there."""
+        if QApplication.activeModalWidget() is not None:
+            self.manual_dialog(anchor).exec()
+            return
+        win = getattr(self, "_manual_window", None)
+        if win is None:
+            win = self._manual_window = self.manual_dialog(anchor, own_window=True)
+        elif anchor:
+            win.browser.scrollToAnchor(anchor)
+        win.show()
+        win.raise_()
+        win.activateWindow()
 
-    def manual_dialog(self, anchor=None):
+    def save_manual_pdf(self, parent=None, path=None):
+        """Save as PDF... in the manual's window: the whole manual as a PDF, to read or print
+        away from the program. Returns the path saved, or None."""
+        from PySide6.QtGui import QPdfWriter, QPageSize, QPageLayout, QTextDocument
+        from PySide6.QtCore import QMarginsF
+        from . import manual
+        if path is None:
+            path, _f = QFileDialog.getSaveFileName(
+                parent or self, "Save the user manual as PDF",
+                os.path.join(self._last_dir(), "KanzonasCAD user manual.pdf"), "PDF (*.pdf)")
+            if not path:
+                return None
+        try:
+            with open(path, "ab"):
+                pass
+        except OSError as err:
+            QMessageBox.warning(parent or self, "Save as PDF",
+                                "Couldn't write %s (open in another program?):\n%s"
+                                % (path, err.strerror or err))
+            return None
+        pdf = QPdfWriter(path)
+        pdf.setPageSize(QPageSize(QPageSize.Letter))
+        pdf.setPageMargins(QMarginsF(15, 15, 15, 15), QPageLayout.Millimeter)
+        pdf.setTitle("KanzonasCAD user manual")
+        doc = QTextDocument()
+        doc.setHtml(manual.html())
+        doc.print_(pdf)
+        del pdf                                  # (finishes the file)
+        return path
+
+    def manual_dialog(self, anchor=None, own_window=False):
         """Help > User manual: its chapters (and their sections) on the left, a search box
         over it (the owner, 0.16: "Can you add chapters and search function to help
         manual?"): typing narrows the chapters to those that mention it, with how often,
@@ -5463,7 +5509,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                        QLineEdit, QPushButton, QHBoxLayout)
         from PySide6.QtGui import QTextCursor, QTextCharFormat, QColor
         from . import manual
-        dlg = QDialog(self)
+        # (own_window: no parent, so it can go behind the drawing or onto another screen)
+        dlg = QDialog(None if own_window else self)
         dlg.setWindowTitle("KanzonasCAD user manual")
         dlg.resize(1000, 720)
         lay = QVBoxLayout(dlg)
@@ -5558,6 +5605,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         prev_b.clicked.connect(lambda: go(-1))
         b = QDialogButtonBox(QDialogButtonBox.Close)
         b.rejected.connect(dlg.accept)
+        pdf_b = dlg.pdf_button = b.addButton("Save as PDF...", QDialogButtonBox.ActionRole)
+        pdf_b.clicked.connect(lambda: self.save_manual_pdf(dlg))
         lay.addWidget(b)
         if anchor:
             # (once it is laid out: before that there is nowhere to scroll)
