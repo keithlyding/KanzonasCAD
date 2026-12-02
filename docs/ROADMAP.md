@@ -553,6 +553,11 @@ nobody understands).
   - **Belongs to** shows its default as AutoCAD does, `Belongs to <on its own>`, with an On
     its own button first (the nearest device first in the brackets read as the default).
 
+- Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
+  iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the
+  Panel tab), all one Roman sequence with the table of contents; each sheet can override in Sheet
+  properties (As the project / i, ii, iii / 1, 2, 3). The owner chose ticks per kind, then asked
+  for the per-sheet override.
 - 0.31.10 (owner, Dec 1 2026): **Panel pages numbered apart** (Project properties, Panel:
   `panel_roman`, off by default). Decided here: the panel sheets count among themselves in
   lowercase Roman numerals, every other kind (schematic, report, other) among themselves in

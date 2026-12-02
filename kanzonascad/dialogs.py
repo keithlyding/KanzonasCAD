@@ -213,6 +213,18 @@ def sheet_properties(parent, project, sheet):
     srefs.setToolTip("How places on this sheet are given in cross-references and reports: as "
                      "Project properties says, or by grid or by ladder on this sheet")
     form.addRow("References", srefs)
+    sroman = QComboBox()
+    sroman.setObjectName("sheet_roman")
+    as_kind = bool(project.settings.get(M.ROMAN_SETTING.get(sheet.kind, ""))) or \
+        sheet.report == "contents"
+    sroman.addItem("As the project (%s)" % ("i, ii, iii" if as_kind else "1, 2, 3"), None)
+    sroman.addItem("i, ii, iii... (counted with the Roman pages)", True)
+    sroman.addItem("1, 2, 3... (counted with the numbered pages)", False)
+    sroman.setCurrentIndex(max(sroman.findData(sheet.roman), 0))
+    sroman.setToolTip("This sheet's page number: as Project properties says for its kind "
+                      "(Page numbers i, ii, iii...), or Roman or digits on this sheet alone. A "
+                      "page number typed above stays as typed.")
+    form.addRow("Page numbers", sroman)
     stap = QComboBox()
     stap.setObjectName("sheet_tap_style")
     stap.addItem("As the project (%s)" % _tap_style_name(project.tap_style()), None)
@@ -302,6 +314,7 @@ def sheet_properties(parent, project, sheet):
                    number_order=order.currentData(), location=loc.text().strip(),
                    wire_order_tags=worder.currentData(),
                    referencing=srefs.currentData(),
+                   roman=sroman.currentData(),
                    tap_style=stap.currentData(),
                    wire_layer=wlay.currentData() if wlay.currentData() != own_wl
                    else sheet.wire_layer,
@@ -525,6 +538,26 @@ def project_properties(parent, project, tab=0):
                      "printed and exported, or left off")
     form.addRow("Show on sheets", show_border)
     form.addRow("", show_tb)
+    # (the owner, Dec 1 2026: a panel page added mustn't shift the schematic pages' numbers;
+    # Dec 2: report pages, title pages, the BOM may want Roman numerals too, ticked by kind)
+    roman_pages = QCheckBox("Panel sheets")
+    roman_pages.setObjectName("panel_roman")
+    roman_report = QCheckBox("Report sheets (bill of materials, wire list...)")
+    roman_report.setObjectName("report_roman")
+    roman_other = QCheckBox("Other sheets (cover, title page, notes...)")
+    roman_other.setObjectName("other_roman")
+    for b, key in ((roman_pages, "panel_roman"), (roman_report, "report_roman"),
+                   (roman_other, "other_roman")):
+        b.setChecked(bool(st.get(key, False)))
+        b.setToolTip("Sheets of the kinds ticked take lowercase Roman page numbers, i, ii, "
+                     "iii..., counted together (with the table of contents, always Roman) in "
+                     "their order in the list; the other sheets 1, 2, 3..., counting only "
+                     "themselves, so adding a Roman page never changes a schematic page's "
+                     "number, wire numbers or tags. A sheet's own number (Sheet properties) "
+                     "stays as typed. A sheet's kind: Sheet properties.")
+    form.addRow("Page numbers i, ii, iii...", roman_pages)
+    form.addRow("", roman_report)
+    form.addRow("", roman_other)
     tabs.addTab(page, "General")
 
     # ---- Schematic -------------------------------------------------------------------------
@@ -780,17 +813,6 @@ def project_properties(parent, project, tab=0):
                          "sets how big it prints); each sheet's own afterward (Sheet scale, "
                          "Sheet properties). Sheets already made keep theirs.")
     form.addRow("New panel sheets' scale", pnl_scale)
-    # (the owner, Dec 1 2026: a panel page added mustn't shift the schematic pages' numbers)
-    roman_pages = QCheckBox("Number panel sheets i, ii, iii... apart from the others")
-    roman_pages.setObjectName("panel_roman")
-    roman_pages.setChecked(bool(st.get("panel_roman", False)))
-    roman_pages.setToolTip("Panel sheets take lowercase Roman page numbers in their own order "
-                           "(ii-D1 in grid references), and the schematic sheets 1, 2, 3... "
-                           "counting only themselves, so adding a panel page never changes "
-                           "a schematic page's number, wire numbers or tags. A sheet's own "
-                           "number (Sheet properties) stays as typed. Unticked: every sheet "
-                           "by its place in the list.")
-    form.addRow("", roman_pages)
     fp_color = _color_button(project.layer_color("PANEL"))
     form.addRow("Footprint color (layer PANEL)", fp_color)
     dim_color = _color_button(project.layer_color("DIMENSIONS"))
@@ -1020,6 +1042,8 @@ def project_properties(parent, project, tab=0):
     settings["footprint_label"] = fp_show.currentData()
     settings["duct_hatch"] = hatch.isChecked()
     settings["panel_roman"] = roman_pages.isChecked()
+    settings["report_roman"] = roman_report.isChecked()
+    settings["other_roman"] = roman_other.isChecked()
     settings["xref_height"] = xref_h.value()
     settings["xref_device"] = xdev.isChecked()
     settings["fp_label_height"] = fp_h.value()
