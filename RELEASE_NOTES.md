@@ -6,6 +6,40 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.15
+
+**New**
+- Roman page numbers for more kinds of sheets: Project properties, General tab, **Page
+  numbers i, ii, iii...** has a tick each for Panel, Report (bill of materials, wire list...)
+  and Other sheets (cover, title page, notes). The panel tick moved here from the Panel tab.
+- Each sheet can choose for itself in its Sheet properties: **Page numbers** as the project
+  says, i, ii, iii..., or 1, 2, 3...
+- In the Properties panel, a number stepped with its arrows, the Up and Down keys or the mouse
+  wheel takes effect at once. A typed number still waits for Enter.
+- The user manual (F1) opens in a window of its own: keep it open beside your drawing, or on
+  another screen, while you work. F1 again brings it to the front. (From 0.31.14, which was
+  built but not published: it comes to you in this release.)
+- **Save as PDF...** at the foot of the manual saves the whole manual as a PDF.
+
+**Fixed**
+- The manual's description of the sheet grid now says that places can go by ladder rung
+  (6-01) instead of grid zone (6-D1).
+- A terminal block of several terminals on the schematic (a 3-phase terminal with PE) now
+  matches the separate terminal footprints on the panel: each of its terminals has its own
+  number (1, 2, 3, 4 to start), and the footprint with the same number is that terminal's.
+  The wiring list finds them, and the panel's terminal wire labels show their wires.
+- To number a block's terminals otherwise (5, 6, 7, 8 on a strip, say), select it and type
+  them in the Properties panel's **Terminal numbers**.
+- A terminal tagged with a strip's tag alone (TB901) now gets that strip's next number
+  (11 when 1 to 10 are used). Before, it got no number at all.
+- A terminal number used twice on one strip is now marked red on the drawing and named on
+  the command line, as a duplicate tag is.
+- Project properties was taller than some screens, hiding settings at the bottom of a tab.
+  Each tab now scrolls.
+- A terminal block footprint got no terminal number unless its name said "Terminal". A
+  footprint with the tag prefix TB, or a TERM attribute, is now a terminal whatever its name,
+  and its Terminal number shows in the Properties panel.
+
 ## 0.31.14
 
 **New**

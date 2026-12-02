@@ -546,7 +546,9 @@ jobs:
 
   publish:
     needs: [build, linux, battery-long]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # (a run started by hand on main publishes too: GitHub sometimes sends no push event for
+    # a merge, and v0.31.14 was built green from Actions but never released)
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
