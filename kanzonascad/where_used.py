@@ -293,6 +293,8 @@ def role(e):
             return "Terminal"
         if attr == "OUTLET":
             return "Outlet"
+        if d.contact == "LAMP":
+            return "Lamp"
         if d.contact:
             mark = MARK.get(d.contact, "")
             nums = pinnumbers.text(e) if pinnumbers.numberable(e) else ""

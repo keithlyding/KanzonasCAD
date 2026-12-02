@@ -26,7 +26,8 @@ import math
 from .model import Insert, Text, text_width
 from . import pinnumbers, tags
 
-MARK = {"NO": "NO", "NC": "NC", "NOTC": "NO", "NOTO": "NO", "NCTO": "NC", "NCTC": "NC"}
+MARK = {"NO": "NO", "NC": "NC", "NOTC": "NO", "NOTO": "NO", "NCTO": "NC", "NCTC": "NC",
+        "LAMP": "LAMP"}
 GAP = 0.05                      # between a symbol's box and its first line
 LINE = 1.35                     # line spacing, as a share of the text height
 

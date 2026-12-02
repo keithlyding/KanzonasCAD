@@ -146,6 +146,15 @@ def _contact_pole():
     return o
 
 
+def _lamp():
+    """An indicator lamp (IEC 60617): a circle with a cross, its leads to the pins."""
+    r = 0.1
+    o = []
+    _leads(r, o)
+    d = r * 0.7071
+    return o + [Circle((0.0, 0.0), r), Line((-d, -d), (d, d)), Line((-d, d), (d, -d))]
+
+
 def _iec(jic, name, category, ents, role="device", contact="", prefix="", pins=None, tag=TAG,
          description="", attr_texts=(), no_fp=False):
     full = name + SUFFIX
@@ -227,6 +236,10 @@ def iec_symbols():
     S.append(_iec("Pushbutton contact NC", "Pushbutton contact NC", "Pushbuttons and switches",
                   o, "child", "NC", "PB",
                   description="A pushbutton's (or emergency stop's) contact block, break"))
+    S.append(_iec("Pushbutton lamp", "Pushbutton lamp", "Pushbuttons and switches", _lamp(),
+                  "child", "LAMP", "PB", pins=_pins("X1", "X2"),
+                  description="An illuminated pushbutton's (or emergency stop's) lamp, belonging "
+                              "to it"))
     # ---- protection --------------------------------------------------------------------------
     S.append(_iec("Fuse", "Fuse", "Protection", _fuse_pole(), "device", "", "FU",
                   description="Fuse", attr_texts=_rating(fields=("VOLTS",))))
@@ -247,12 +260,7 @@ def iec_symbols():
     S.append(_iec("Overload contact NC", "Overload contact NC", "Motor control", o, "child",
                   "NC", "OL", description="Thermal overload relay's break contact"))
     # ---- loads and indicators ----------------------------------------------------------------
-    r = 0.1
-    o = []
-    _leads(r, o)
-    d = r * 0.7071
-    o += [Circle((0.0, 0.0), r), Line((-d, -d), (d, d)), Line((-d, d), (d, -d))]
-    S.append(_iec("Pilot light", "Indicator lamp", "Indicators and loads", o, "device", "",
+    S.append(_iec("Pilot light", "Indicator lamp", "Indicators and loads", _lamp(), "device", "",
                   "LT", description="Indicator lamp (signal lamp)"))
     o = []
     _leads(0.1875, o)

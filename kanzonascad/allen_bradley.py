@@ -29,7 +29,7 @@ import math
 
 from .model import Arc, Circle, Line, Text
 from .symbols_jic import (PIN, POLES, RATING3_Y, TAG, TAG3_Y, _contact, _heater, _heater_link,
-                          _link, _pb_terminals, _rating, _sym, _three, _three_pins, io_module,
+                          _lamp, _link, _pb_terminals, _pins, _rating, _sym, _three, _three_pins, io_module,
                           _io_terminals, show_contact_pins)
 
 AB = "Allen-Bradley"
@@ -107,17 +107,18 @@ def ab_symbols():
                   "JIC/Pushbuttons and switches", _selector3({2}), "child", "NO", "SS",
                   description="A three-position selector switch's contact block, closed in its "
                               "right position"))
-    # a pilot light with its lens color's letter in it (R, G, A...: COLOR)
-    o = [Line((-PIN, 0), (-0.125, 0)), Line((0.125, 0), (PIN, 0)), Circle((0, 0), 0.125)]
-    for a in (45, 135, 225, 315):
-        r = math.radians(a)
-        o.append(Line((0.16 * math.cos(r), 0.16 * math.sin(r)),
-                      (0.22 * math.cos(r), 0.22 * math.sin(r))))
-    S.append(_sym("Pilot light with color letter", "JIC/Indicators and loads", o, "device",
+    # a pilot light with its lens color's letter in it (R, G, A...: COLOR), and the same light
+    # in an illuminated pushbutton, belonging to it (Pushbutton lamp)
+    color = [{"attr": "COLOR", "pos": (0.0, -0.035), "height": 0.08}]
+    S.append(_sym("Pilot light with color letter", "JIC/Indicators and loads", _lamp(), "device",
                   "", "LT", tag=TAG,
                   description="Pilot light, its lens color's letter in it (COLOR: R red, "
-                              "G green, A amber, W white, B blue)",
-                  attr_texts=[{"attr": "COLOR", "pos": (0.0, -0.035), "height": 0.08}]))
+                              "G green, A amber, W white, B blue)", attr_texts=color))
+    S.append(_sym("Pushbutton lamp with color letter", "JIC/Pushbuttons and switches", _lamp(),
+                  "child", "LAMP", "PB", pins=_pins("X1", "X2"),
+                  description="An illuminated pushbutton's (or emergency stop's) light, belonging "
+                              "to it, its lens color's letter in it (COLOR: R red, G green, "
+                              "A amber, W white, B blue)", attr_texts=color))
     show_contact_pins(S)
     S += ab_io_modules()
     return S

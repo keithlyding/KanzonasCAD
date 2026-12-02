@@ -21,7 +21,8 @@ ROLE_LABELS = [("device", "Device on its own (fuse, light, motor...)"),
                ("child", "A contact of another device")]
 CONTACT_LABELS = [("", "-"), ("NO", "Normally open (NO)"), ("NC", "Normally closed (NC)"),
                   ("NOTC", "NO, timed close"), ("NCTO", "NC, timed open"),
-                  ("NOTO", "NO, timed open"), ("NCTC", "NC, timed close")]
+                  ("NOTO", "NO, timed open"), ("NCTC", "NC, timed close"),
+                  ("LAMP", "Lamp (an illuminated pushbutton's light)")]
 
 
 def _buttons(dlg):

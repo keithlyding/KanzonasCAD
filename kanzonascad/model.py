@@ -2292,7 +2292,9 @@ BLOCK_KINDS = ("symbol", "footprint")
 #   parent - has contacts elsewhere (relay/contactor coil, pushbutton or switch operator)
 #   child  - a contact of a parent (takes the parent's tag)
 ROLES = ("device", "parent", "child")
-CONTACTS = ("", "NO", "NC", "NOTC", "NCTO", "NOTO", "NCTC")
+# a child's kind: a contact (NO, NC, timed...) or "LAMP", the light of an illuminated
+# pushbutton (the owner, Dec 2 2026: LT1001, the E-stop's light, couldn't belong to it)
+CONTACTS = ("", "NO", "NC", "NOTC", "NCTO", "NOTO", "NCTC", "LAMP")
 # what wires do through a symbol (wirenums.py): "" nothing (each side its own number),
 # "distribution" (a distribution block: its first pin's number goes on, with A, B, C... added,
 # to the wires on its other pins), "link" (an off-sheet connector: wires at connectors with

@@ -569,6 +569,14 @@ nobody understands).
   edit that changes sheets, fields, revisions or settings (a row a sheet: cheap), taking only
   its own table away.
 
+- 0.31.16 (owner, Dec 2 2026): **The light of an illuminated pushbutton** ("how do I link LT1001
+  to the E-Stop PB?", then "add the illuminated pushbutton lamp as its own release"). A child
+  kind of its own, contact type Lamp (`LAMP`), so it is listed under its pushbutton as LAMP
+  10-D3 rather than as a contact; built in as Pushbutton lamp (JIC and IEC) and Pushbutton lamp
+  with color letter, terminals X1 and X2. Decided here: no command to turn a placed pilot light
+  into one (erase it and place the lamp at the same point: the pins line up); the bill of
+  materials leaves it out, as it leaves out contact blocks (the pushbutton's part covers it).
+
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).
 2. Auto wire layer (0.22.1, above).

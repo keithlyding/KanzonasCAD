@@ -191,11 +191,14 @@ class BlockWorkflowTest(unittest.TestCase):
         self.assertTrue(any(n.startswith("Pushbutton NO") for n in names))
         panel.search.setText("e-stop")
         panel.search.setText("emergency")
-        # (the emergency stop, and since 0.19.10 the contact blocks made for it)
+        # (the emergency stop, and since 0.19.10 the contact blocks made for it, and since
+        # 0.31.16 the lamps of an illuminated one)
         found = sorted(tree.topLevelItem(i).child(j).text(0).split("  (")[0]
                        for i in range(tree.topLevelItemCount())
                        for j in range(tree.topLevelItem(i).childCount()))
-        self.assertEqual(len(found), 3, found)
+        self.assertEqual(len(found), 5, found)
+        self.assertEqual([n for n in found if n.startswith("Pushbutton lamp")],
+                         ["Pushbutton lamp", "Pushbutton lamp with color letter"])
         self.assertEqual([n for n in found if n.startswith("Emergency stop")], ["Emergency stop NC"])
         self.assertEqual([n for n in found if n.startswith("Pushbutton contact")],
                          ["Pushbutton contact NC", "Pushbutton contact NO"])
