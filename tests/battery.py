@@ -6516,8 +6516,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # do move up, ii to iii (the build's seed 604: a contents page with wires);
                 # and a contact shows its device's tag, a device on a panel page moving up with
                 # it, the build's seed 592: Kiii03 on page 2 became Kiv03 with its relay)
+                # (nor a wire carrying a Roman page's number in, from a source arrow there to a
+                # destination here: the build's seed 616, vi02 on page 5 became vii02 with its
+                # source on contents page vi, as a destination takes its source's number)
                 from kanzonascad import tags as T
-                return {sh.id: (p.sheet_number(sh), sorted(str(w.num) for w in sh.wires()),
+                return {sh.id: (p.sheet_number(sh),
+                                sorted(str(w.num) for w in sh.wires()
+                                       if not re.match(r"[ivxlcdm]+\d", str(w.num))),
                                 sorted(str(e.attrs.get("TAG")) for e in sh.inserts()
                                        if T.is_device(e)))
                         for sh in p.sheets if not p.roman_page(sh)}
@@ -6594,12 +6599,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if not any(x.report == "contents" for x in p.sheets):
             if len(p.sheets) >= 30:
                 return
-            before = {x.id: (p.sheet_number(x), sorted(str(w.num) for w in x.wires()))
-                      for x in p.sheets if x.number in (None, "") and x.kind != "panel"}
+            # (the 1, 2, 3 pages: a Roman page, panel or, since 0.31.15, a report or other
+            # sheet ticked or set Roman, counts on with the contents page, the build's seed
+            # 618: a Roman Terminal plan i -> ii; nor a wire carrying a Roman page's number in
+            # through an arrow, as in op_panel_roman)
+            def mine(x):
+                return (p.sheet_number(x), sorted(str(w.num) for w in x.wires()
+                                                  if not re.match(r"[ivxlcdm]+\d", str(w.num))))
+            before = {x.id: mine(x) for x in p.sheets
+                      if x.number in (None, "") and not p.roman_page(x)}
             win.report_sheet("contents")
             for x in p.sheets:
                 if x.id in before:
-                    got = (p.sheet_number(x), sorted(str(w.num) for w in x.wires()))
+                    got = mine(x)
                     assert got == before[x.id], "a table of contents moved sheet %s: %r -> %r" % (
                         x.title, before[x.id], got)
             BC.CHECKED["table of contents: no other page renumbered"] += 1
