@@ -62,6 +62,9 @@ from kanzonascad import geometry as G  # noqa: E402
 # a tap's ending on the number it taps: -1, a or -a, and off a tap more of the other kind
 # (2007-1a, 2007a1, 2007-a1a; 0.22.4), lowercase (a distribution outlet's 1006A isn't one)
 TAP_END = re.compile(r"(?:-\d+|-?[a-z]+)[a-z0-9]*$")
+# (the tap ending of a whole wire number, stripped to its base: only after the base's own digit
+# or letter, so a panel page's Roman numerals, iii71, aren't taken for a tap ending, 0.31.8)
+TAP_TAIL = re.compile(r"(?<=[0-9A-Z])(?:-\d+|-?[a-z]+)[a-z0-9]*$")
 from kanzonascad import wires, crossings, wirenums, wirelayers, fileio, templates  # noqa: E402
 from kanzonascad import nearmiss  # noqa: E402
 from kanzonascad import tags as tags_mod  # noqa: E402
@@ -3602,7 +3605,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # (a wire of its own: a number of its page. A tap is numbered from the wire it taps,
         # 1006-1, 1006-1a, 1006a..., and that wire may be carried from another page by arrows,
         # page 1's 1001 tapped on page 2 is 1001-1 there: the long battery's seed 4793)
-        base = TAP_END.sub("", now[0].num)
+        base = TAP_TAIL.sub("", now[0].num)
         got = WN.split(base, WN.digits(p))
         if got is None and WN.by_io_address(p):
             return                          # (numbered by a PLC point's address, O:3/0)
@@ -5465,7 +5468,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         a source arrow's wire, renumbered CR995 by the name typed for the arrow, is CR995-1
         (the long battery, 0.30, seed 5252, step 465: the tap on a PLC point, numbering by
         address turned off)."""
-        root = TAP_END.sub("", n)
+        root = TAP_TAIL.sub("", n)
         if not any(w.num == root and w.num_lock for sh in p.sheets for w in sh.wires()):
             return False
         mine = {(sh.id, w.id) for sh, w in gs[g]}
@@ -5534,7 +5537,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     # digits, 0.31)
                     full = any(BC.wire_page_full(p, p.sheet_number(sh)) for sh, _w in gs[g])
                     assert not nums & addrs and all(
-                        (n and (wirenums.split(TAP_END.sub("", n), wirenums.digits(p)) or
+                        (n and (wirenums.split(TAP_TAIL.sub("", n), wirenums.digits(p)) or
                                 off_typed_number(g, n, gs))) or (n is None and full)
                         for n in nums), \
                         "with I/O numbering off, a wire on PLC point %s is %s" % (
