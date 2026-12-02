@@ -3827,7 +3827,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                               "terminal strip list.csv",
                               "No terminals yet: place Terminal symbols on a Terminal strip.",
                               "Each terminal with the wire numbers on its left and right pins, "
-                              "as drawn; a terminal with no number yet shows ?.")
+                              "as drawn (a block of several poles: a row per pole); a terminal "
+                              "with no number yet shows ?.")
 
     def terminal_strips(self, key=None):
         """Terminal strips... (Panel tab, Sheets menu): the strip editor, on the strip of the
