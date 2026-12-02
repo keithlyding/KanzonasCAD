@@ -5341,9 +5341,25 @@ def _random_editing(log, out, ops, seed, drawing=None):
         made = win.report_sheet(key)
         assert made and all(m.report == key for m in made), "Report sheet made no sheet"
         texts = set()
+        from kanzonascad.scalefit import room
         for m in made:
-            why = outside(p, m)
-            assert why is None, "a %s sheet is drawn %s" % (key, why)
+            if key == "contents":
+                # (a contents page keeps what else is drawn on it: its table within the room
+                # its frame and title block leave, seed 91220)
+                area, _tb = room(p, m)
+                k = m.k()
+                for e in m.entities.values():
+                    if e.layer == "REPORT":
+                        bb = e.bbox()
+                        tol = 1e-6 * max(1.0, *(abs(c) for c in bb))
+                        assert area[0] * k - tol <= bb[0] and bb[2] <= area[2] * k + tol and \
+                            area[1] * k - tol <= bb[1] and bb[3] <= area[3] * k + tol, \
+                            "the contents table drawn past its frame: %r, room %r" % (
+                                bb, [c * k for c in area])
+                BC.CHECKED["table of contents: its table in its frame"] += 1
+            else:
+                why = outside(p, m)
+                assert why is None, "a %s sheet is drawn %s" % (key, why)
             texts |= {e.text.rstrip("\u2026") for e in m.entities.values()
                       if isinstance(e, M.Text)}
         for r in rows:
@@ -6472,7 +6488,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             on = bool(p.settings.get("panel_roman"))
 
             def rom(x):
-                return x.kind == "report" and x.report == "contents" or on and x.kind == "panel"
+                return x.report == "contents" or on and x.kind == "panel"
             i = p.sheets.index(sh)
             k = 1 + sum(1 for x in p.sheets[:i] if rom(x) == rom(sh))
             return roman(k) if rom(sh) else str(k)
@@ -6588,21 +6604,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
         elif len(p.sheets) < 30:
             win.add_sheet()
         tocs = [y for y in p.sheets if y.report == "contents"]
-        got = []
+        # (its table's rows, top to bottom, page by page; whatever else is drawn on its pages,
+        # even copies of its texts (an array made there, seed 91218), may sit among them: each
+        # sheet's page and title found in order, in rows of their own)
+        rows = []
         for y in tocs:
-            rows = {}
+            by_y = {}
             for e in y.entities.values():
-                if isinstance(e, M.Text):
-                    rows.setdefault(round(e.pos[1], 6), []).append(e)
-            for _y, cells in sorted(rows.items(), key=lambda t: -t[0]):
-                cells = [c.text for c in sorted(cells, key=lambda c: c.pos[0])]
-                if cells[:2] != ["Page", "Title"]:
-                    got.append(tuple(cells[:2]))
+                if isinstance(e, M.Text) and e.layer == "REPORT":
+                    by_y.setdefault(round(e.pos[1], 6), []).append(e.text)
+            rows += [cells for _y, cells in sorted(by_y.items(), key=lambda t: -t[0])]
         want = [(p.sheet_number(y), y.title) for y in p.sheets]
-        assert len(got) == len(want) and all(
-            g == w or g[0] == w[0] and g[1].endswith("\u2026") and w[1].startswith(g[1][:-1])
-            for g, w in zip(got, want)), "the table of contents lists %r, the sheets are %r" % (
-                got[:6], want[:6])
+
+        def holds(cells, w):
+            return w[0] in cells and any(c == w[1] or c.endswith("\u2026") and
+                                         w[1].startswith(c[:-1]) for c in cells)
+        k = 0
+        for cells in rows:
+            if k < len(want) and holds(cells, want[k]):
+                k += 1
+        assert k == len(want), "the table of contents lists no row %r in order: %r" % (
+            want[k], rows[:8])
         for y in tocs:
             assert all(ch in "ivxlcdm" for ch in p.sheet_number(y)) or y.number, \
                 "a table of contents page numbered %s" % p.sheet_number(y)

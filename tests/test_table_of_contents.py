@@ -103,6 +103,30 @@ class TableOfContentsTest(unittest.TestCase):
         self.assertIn(note.id, made[0].entities)
         self.assertEqual(self.rows()[-1][:2], ["4", "Three"])
 
+    def test_not_redrawn_for_nothing(self):
+        # (the battery, seed 91218: any settings kept, an array's, drew it anew, new objects)
+        made = self.win.report_sheet("contents")
+        ids = set(made[0].entities)
+        with self.p.edit("Array") as ed:
+            ed.project_settings({"text_height": 0.15})
+        self.assertEqual(set(made[0].entities), ids)
+
+    def test_still_roman_when_its_kind_is_changed(self):
+        # (the battery, seed 91218: made a schematic sheet in Sheet properties, it was page 2)
+        made = self.win.report_sheet("contents")
+        with self.p.edit("Sheet properties") as ed:
+            ed.sheet_meta(made[0], kind="schematic")
+        self.assertEqual(self.p.sheet_number(made[0]), "i")
+
+    def test_redrawn_when_its_page_changes_size(self):
+        # (the battery, seed 91218: its page's scale changed left its table past the border)
+        made = self.win.report_sheet("contents")
+        before = sorted(e.bbox() for e in made[0].entities.values() if e.layer == "REPORT")
+        with self.p.edit("Sheet scale") as ed:
+            ed.sheet_scale(made[0], 0.5)
+        after = sorted(e.bbox() for e in made[0].entities.values() if e.layer == "REPORT")
+        self.assertNotEqual(before, after)
+
     def test_many_sheets_take_more_pages(self):
         for i in range(60):
             s = self.p.make_sheet("Extra %d" % i)

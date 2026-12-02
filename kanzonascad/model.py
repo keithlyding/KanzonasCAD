@@ -3694,6 +3694,8 @@ class Sheet:
         self.udts = {}
         self.udt_types = {}
         self.report = ""                    # (a report sheet: which report, report_sheets.py)
+        self.report_sig = ""                # (and what its table was drawn from: a table of
+                                            # contents drawn again only when that changed)
         self.pin_order = []                 # a block editor's sheet: its pin markers' ids in
                                             # the order set in Pins... (block_editor.to_block)
         self.pin_layers = {}                # a block editor's sheet: {pin marker id: the wire
@@ -3950,6 +3952,8 @@ class Sheet:
             d["udt_types"] = dict(self.udt_types)
         if self.report:
             d["report"] = self.report
+        if self.report_sig:
+            d["report_sig"] = self.report_sig
         if self.terminal_labels:
             d["terminal_labels"] = True
         if self.pin_order:
@@ -4026,6 +4030,7 @@ class Sheet:
         self.udts = dict(d.get("udts") or {})
         self.udt_types = dict(d.get("udt_types") or {})
         self.report = str(d.get("report", "") or "")
+        self.report_sig = str(d.get("report_sig", "") or "")
         self.terminal_labels = bool(d.get("terminal_labels", False))
         self.version += 1
 
@@ -4348,10 +4353,10 @@ class Project:
 
     def roman_page(self, sheet):
         """Is sheet numbered in lowercase Roman numerals, i, ii, iii..., counted apart from the
-        others: a table of contents page always (the owner, Dec 1 2026: "a lowercase Roman
-        numeral page number"), and a panel sheet with panel pages numbered apart (the
+        others: a table of contents page always, whatever kind it is given (the owner, Dec 1
+        2026: "a lowercase Roman numeral page number"), and a panel sheet with panel pages numbered apart (the
         panel_roman setting)? Those count together, in sheet order."""
-        return sheet.kind == "report" and sheet.report == "contents" or \
+        return sheet.report == "contents" or \
             sheet.kind == "panel" and bool(self.settings.get("panel_roman"))
 
     def auto_number(self, sheet):
@@ -4749,10 +4754,13 @@ class _EditContext:
                    for op in self.ed.ops) and \
                     any(s.report == "contents" for s in self.ed.project.sheets):
                 # sheets added, removed, moved, renamed or renumbered, revisions or the
-                # numbering changed: the table of contents drawn again (the owner, Dec 1 2026:
-                # kept up to date by itself; a row a sheet, so cheap)
-                from .report_sheets import update as draw_report
-                draw_report(self.ed, self.ed.project, "contents")
+                # numbering changed: the table of contents drawn again when what it lists
+                # changed (the owner, Dec 1 2026: kept up to date by itself; a row a sheet, so
+                # cheap; not redrawn for nothing: an array's settings kept made its table new
+                # objects, the battery, seed 91218)
+                from .report_sheets import contents_stale, update as draw_report
+                if contents_stale(self.ed.project):
+                    draw_report(self.ed, self.ed.project, "contents")
             sheets = any(op[0] in ("sheet", "order") or op[0] == "meta" and
                          not _only_udts(op) or op[0] == "settings" and
                          bool(op[1].get("panel_roman")) != bool(op[2].get("panel_roman"))
