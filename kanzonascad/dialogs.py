@@ -436,6 +436,17 @@ def ask_retag(parent, project, standard):
     return False if r == QMessageBox.No else None
 
 
+def _scrolled(page):
+    """A tab's page in a scroll area, so a window taller than the screen scrolls instead of
+    running off it (the owner, Dec 2 2026: "Project properties is too long for my screen")."""
+    from PySide6.QtWidgets import QFrame, QScrollArea
+    area = QScrollArea()
+    area.setWidget(page)
+    area.setWidgetResizable(True)
+    area.setFrameShape(QFrame.NoFrame)
+    return area
+
+
 def project_properties(parent, project, tab=0):
     """What belongs to the whole project, in four tabs: General (title block fields,
     revision, grid references, text size), Schematic (sheet size and zones, tags, wires),
@@ -558,7 +569,7 @@ def project_properties(parent, project, tab=0):
     form.addRow("Page numbers i, ii, iii...", roman_pages)
     form.addRow("", roman_report)
     form.addRow("", roman_other)
-    tabs.addTab(page, "General")
+    tabs.addTab(_scrolled(page), "General")
 
     # ---- Schematic -------------------------------------------------------------------------
     page = QWidget()
@@ -802,7 +813,7 @@ def project_properties(parent, project, tab=0):
     form.addRow("New sheets' scale", sch_scale)
     sym_color = _color_button(project.layer_color("SYMBOLS"))
     form.addRow("Symbol color (layer SYMBOLS)", sym_color)
-    tabs.addTab(page, "Schematic")
+    tabs.addTab(_scrolled(page), "Schematic")
 
     # ---- Panel -----------------------------------------------------------------------------
     page = QWidget()
@@ -919,7 +930,7 @@ def project_properties(parent, project, tab=0):
     form.addRow("", hatch)
     form.addRow(_gray("Objects take their layer's color (ByLayer), as in AutoCAD, unless you "
                       "give them their own (Modify > Color...)."))
-    tabs.addTab(page, "Panel")
+    tabs.addTab(_scrolled(page), "Panel")
 
     # ---- Wire layers -------------------------------------------------------------------------
     # (the owner, 0.21: "I still don't love that for the project properties, there is only one
@@ -955,7 +966,7 @@ def project_properties(parent, project, tab=0):
                           "tab's layer box picks another for the sheet you're on until you pick "
                           "a layer that isn't a wire layer (0). Wires drawn on or off another "
                           "wire take that wire's layer."))
-    tabs.addTab(page, "Wire layers")
+    tabs.addTab(_scrolled(page), "Wire layers")
     tabs.setCurrentIndex(tab)
     outer.addWidget(_buttons(dlg))
 
