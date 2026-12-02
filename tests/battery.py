@@ -6501,14 +6501,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
         BC.CHECKED["panel pages: each sheet's page as its numbering says"] += 1
         if p.settings.get("panel_roman") and len(p.sheets) < 40 and rnd.random() < 0.6:
             def nums():
-                # (the other sheets' own: panel pages after the new one do move up, ii to iii;
+                # (the 1, 2, 3 sheets' own: Roman pages after the new one, panel or contents,
+                # do move up, ii to iii (the build's seed 604: a contents page with wires);
                 # and a contact shows its device's tag, a device on a panel page moving up with
                 # it, the build's seed 592: Kiii03 on page 2 became Kiv03 with its relay)
                 from kanzonascad import tags as T
                 return {sh.id: (p.sheet_number(sh), sorted(str(w.num) for w in sh.wires()),
                                 sorted(str(e.attrs.get("TAG")) for e in sh.inserts()
                                        if T.is_device(e)))
-                        for sh in p.sheets if sh.kind != "panel"}
+                        for sh in p.sheets if not p.roman_page(sh)}
             before = nums()
             new = p.make_sheet("Panel %d" % rnd.randint(1, 99))
             new.kind = "panel"
