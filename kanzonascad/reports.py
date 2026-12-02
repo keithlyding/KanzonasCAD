@@ -76,8 +76,10 @@ def terminal_poles(ins):
     """[(left pin name or None, right pin name or None)] of a terminal, a pole each, as its
     block is drawn: a two-pin terminal one pole; a terminal block of several poles ("Terminal
     3 phase w PE": the owner, Dec 2 2026, "List each pole as its own terminal row") its pins
-    paired by how they line up: in two columns, the pins of a row (top first), else in two
-    rows, those of a column (left first). A pin alone on its row is on the side it is nearer."""
+    paired by how they line up: in two columns, the pins of a row, else in two rows, those of a
+    column; the poles in the block's own pin order (1-2, 3-4, 5-6, PE: the owner's TB201, its
+    1 at the bottom of the block, turned on the sheet). A pin alone on its row is on the side
+    it is nearer."""
     d = ins.defn
     pins = [(p["name"], p["pos"]) for p in (d.pins or ())] if d is not None else []
     if not pins:
@@ -91,11 +93,11 @@ def terminal_poles(ins):
     a, b = (0, 1) if across else (1, 0)
     mid = (min(q[a] for _n, q in pins) + max(q[a] for _n, q in pins)) / 2.0
     rows = {}
-    for n, q in pins:
-        rows.setdefault(round(q[b], 4), []).append((q[a], n))
+    for i, (n, q) in enumerate(pins):
+        rows.setdefault(round(q[b], 4), []).append((q[a], i, n))
     out = []
-    for k in sorted(rows, reverse=across):
-        got = sorted(rows[k])
+    for k in sorted(rows, key=lambda k: min(i for _x, i, _n in rows[k])):
+        got = [(x, n) for x, _i, n in sorted(rows[k])]
         if len(got) == 1:
             out.append((got[0][1], None) if got[0][0] <= mid else (None, got[0][1]))
         else:

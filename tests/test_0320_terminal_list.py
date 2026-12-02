@@ -71,6 +71,23 @@ class TerminalListTest(unittest.TestCase):
             q = lambda i: (10.0 + pins[i][1][0], 5.0 + pins[i][1][1])
             self.assertEqual((r[2], r[3]), (num[q(left)], num[q(right)]), r)
 
+    def test_poles_in_the_blocks_pin_order(self):
+        # (as the owner's "Terminal 3 phase w PE": 1 and 2 at the bottom of the block, PE at
+        # the top, turned 270 on the sheet: listed 1-2 first, as its maker numbered them)
+        pins = [("1", (-0.03125, 0.0)), ("2", (0.03125, 0.0)), ("3", (-0.03125, 0.5)),
+                ("4", (0.03125, 0.5)), ("5", (-0.03125, 1.0)), ("6", (0.03125, 1.0)),
+                ("PE1", (-0.03125, 1.5)), ("PE2", (0.03125, 1.5))]
+        d = M.BlockDef("Terminal 3 phase w PE", "symbol",
+                       [M.Polyline([(-0.1, -0.1), (0.1, -0.1), (0.1, 1.6), (-0.1, 1.6)], True)],
+                       pins=[{"name": n, "pos": q} for n, q in pins],
+                       attr_texts=[{"attr": "TERM", "pos": (0.0, -0.2), "height": 0.07}])
+        with self.p.edit("block") as ed:
+            ed.block(d)
+            ed.add(self.s, M.Insert(d.name, (10.0, 5.0), 270.0, 1.0, False,
+                                    {"TAG": "TB201", "TERM": "1"}, self.p.blocks[d.name], 0.1))
+        self.assertEqual([r[1] for r in reports.terminal_rows(self.p)],
+                         ["1 (1-2)", "1 (3-4)", "1 (5-6)", "1 (PE1-PE2)"])
+
     def test_two_pin_terminal_as_before(self):
         d = self.win.library.get("symbol", "Terminal")
         with self.p.edit("t") as ed:
