@@ -25,12 +25,10 @@ from. No Qt here.
 
 from .footprints_generic import MM, _fp, _rect, _screws
 from .library import Part
-import math
-
 from .model import Arc, Circle, Line, Text
 from .symbols_jic import (PIN, POLES, RATING3_Y, TAG, TAG3_Y, _contact, _heater, _heater_link,
-                          _lamp, _link, _pb_terminals, _pins, _rating, _sym, _three, _three_pins, io_module,
-                          _io_terminals, show_contact_pins)
+                          _lamp, _link, _pb_terminals, _pins, _rating, _sym, _three, _three_pins,
+                          io_module, _io_terminals, show_contact_pins)
 
 AB = "Allen-Bradley"
 CHECK = "Check Rockwell's selection guide before ordering"
