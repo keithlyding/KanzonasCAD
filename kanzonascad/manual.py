@@ -3191,7 +3191,10 @@ KanzonasCAD for you (no administrator rights needed) or, if you pick it on the f
 for everyone on the PC (Windows asks for administrator rights), with a Start menu entry, an optional
 desktop shortcut, and <b>.kzcad</b> projects opening in KanzonasCAD with a double-click (DXF
 drawings get KanzonasCAD under <i>Open with</i>). It uninstalls from Windows Settings &gt;
-Apps; your projects and library are kept.</p>
+Apps; your projects and library are kept. From 0.31.17 the setup and KanzonasCAD.exe are
+code-signed (Properties, Digital Signatures on either shows it), so Windows names their
+publisher; while the signature is new, SmartScreen may still warn: <b>More info</b>, <b>Run
+anyway</b>.</p>
 <ul>
 <li><b>Without installing</b> (<b>KanzonasCAD-v&lt;version&gt;-windows.zip</b>): unzip it anywhere
 and run KanzonasCAD\\KanzonasCAD.exe. It keeps its settings on the computer, like the installed

@@ -67,8 +67,10 @@ Press **F1** in the app for the user manual (chapters on the left, and a search 
 1. Open the **[Releases page](https://github.com/keithlyding/KanzonasCAD/releases)** and, under
    the newest version, download **`KanzonasCAD-v<version>-setup.exe`**.
 2. Run it. It asks whether to install for you only (no administrator rights needed) or for
-   everyone on the PC (Windows asks for administrator rights). Windows may warn
-   about an unknown publisher (the app isn't code-signed yet): **More info** > **Run anyway**.
+   everyone on the PC (Windows asks for administrator rights). From 0.31.17 the setup and
+   the program are code-signed, so Windows names their publisher; while a new signature builds
+   its reputation, SmartScreen may still warn: **More info** > **Run anyway**. (Before 0.31.17
+   they weren't signed, and Windows warned about an unknown publisher.)
 3. Start KanzonasCAD from the Start menu. Double-clicking a `.kzcad` project opens it too.
 
 **Updates:** KanzonasCAD tells you when a new version is out (or use **Help > Check for
@@ -128,7 +130,9 @@ file with:
 
 It says the file passed and names the workflow and commit it came from; a changed or foreign
 file fails. The records are also listed on the repository's Actions > Attestations page. This
-checks that a download is genuine; it doesn't stop Windows warning about an unknown publisher.
+checks that a download is genuine. From 0.31.17 the Windows setup and program are also
+code-signed (Azure Artifact Signing, timestamped): right-click the file, Properties, Digital
+Signatures shows the signature.
 
 The rest of this page runs KanzonasCAD from its source code instead: for trying changes before
 they're released, or on a PC where you can't run a setup.
@@ -258,8 +262,9 @@ constraints.txt`.
 
 Each version on the **[Releases page](https://github.com/keithlyding/KanzonasCAD/releases)**
 also has `KanzonasCAD-v<version>-windows.zip`: unzip it anywhere (a USB stick, a shared
-drive) and run `KanzonasCAD\KanzonasCAD.exe`. Windows may warn about an unknown publisher (the app isn't
-code-signed): **More info** > **Run anyway**. KanzonasCAD then tells you about new versions and updates
+drive) and run `KanzonasCAD\KanzonasCAD.exe`. From 0.31.17 the program is code-signed;
+SmartScreen may still warn while its signature builds a reputation: **More info** > **Run
+anyway**. KanzonasCAD then tells you about new versions and updates
 itself (Help > Check for updates...).
 
 ---
