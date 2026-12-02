@@ -5569,7 +5569,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
     def op_contact_blocks():
         # (0.19.10: an emergency stop with contact blocks in its column: joined by a dashed
         # line from it through the farthest, worked out from where they are; none of them
-        # listed under it nor showing a reference of their own)
+        # listed under it nor showing a reference of their own; 0.31.16: an illuminated one's
+        # lamp among them, taking its tag as they do)
         k = s.k()
         o = clear_of_drawing(k)
         if o is None:
@@ -5585,7 +5586,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
         first_pin = es.pin_points()[0][1]
         blocks = []
         for i in range(rnd.randint(1, 3)):
-            name = rnd.choice(["Pushbutton contact NO", "Pushbutton contact NC"])
+            name = rnd.choice(["Pushbutton contact NO", "Pushbutton contact NC",
+                               "Pushbutton lamp", "Pushbutton lamp with color letter"])
             got = set(s.entities)
             v.run(C.InsertCmd, lib.get("symbol", name), {})
             v.input_text(fmt((first_pin[0], first_pin[1] - (i + 1) * k)))
@@ -5599,6 +5601,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                                      s.entities[es.id])))
             blocks.append(made[0].id)
         es = s.entities[es.id]
+        for b in blocks:
+            got = s.entities[b]
+            assert got.attrs.get("TAG") == es.attrs.get("TAG") and \
+                got.attrs.get("PARENT") == es.attrs.get("DEV"), \
+                "%s under %s doesn't carry its tag: %r" % (got.block, es.attrs.get("TAG"),
+                                                         got.attrs.get("TAG"))
+            if got.defn.contact == "LAMP":
+                BC.CHECKED["a pushbutton's lamp takes its tag"] += 1
         ys = [s.entities[b].pos[1] for b in blocks] + [es.pos[1]]
         tol = 1e-6 * max(1.0, k)
         mine = [(a, b) for a, b in XR.links(p, s) if abs(a[0] - es.pos[0]) <= tol and

@@ -56,6 +56,16 @@ def _pins(a="1", b="2"):
     return [{"name": a, "pos": (-PIN, 0)}, {"name": b, "pos": (PIN, 0)}]
 
 
+def _lamp():
+    """A pilot light's drawing: a circle with four rays, its leads to the pins."""
+    o = [Line((-PIN, 0), (-0.125, 0)), Line((0.125, 0), (PIN, 0)), Circle((0, 0), 0.125)]
+    for a in (45, 135, 225, 315):
+        r = math.radians(a)
+        o.append(Line((0.16 * math.cos(r), 0.16 * math.sin(r)),
+                      (0.22 * math.cos(r), 0.22 * math.sin(r))))
+    return o
+
+
 def _sym(name, category, ents, role="device", contact="", prefix="", pins=None, tag=TAG,
          description="", wiring="", attr_texts=(), no_fp=False):
     return BlockDef(name, "symbol", ents, pins if pins is not None else _pins(), tag, 0.1,
@@ -441,6 +451,13 @@ def builtin_symbols():
     o.append(Line((-0.125, -0.03125), (0.15625, -0.0625)))
     S.append(_sym("Selector switch contact NC", "JIC/Pushbuttons and switches", o, "child", "NC",
                   "SS", description="A selector switch's contact block, normally closed"))
+    # an illuminated pushbutton's light: drawn as a pilot light, belonging to the pushbutton
+    # (its tag, listed under it as LAMP 10-D3, its footprint the pushbutton's), its terminals
+    # X1 and X2 as a lamp's are marked
+    S.append(_sym("Pushbutton lamp", "JIC/Pushbuttons and switches", _lamp(), "child", "LAMP",
+                  "PB", pins=_pins("X1", "X2"),
+                  description="An illuminated pushbutton's (or emergency stop's) light, "
+                              "belonging to it"))
 
     def sensor(name, prefix, actuator, nc, desc):
         o = []
@@ -498,14 +515,7 @@ def builtin_symbols():
     S.append(_sym("Overload contact NC", "JIC/Motor control", o, "child", "NC", "OL",
                   description="Overload relay contact, normally closed"))
     # ---- loads and indicators -------------------------------------------------------------
-    o = []
-    _leads(0.125, o)
-    o.append(Circle((0, 0), 0.125))
-    for a in (45, 135, 225, 315):
-        r = math.radians(a)
-        o.append(Line((0.16 * math.cos(r), 0.16 * math.sin(r)),
-                      (0.22 * math.cos(r), 0.22 * math.sin(r))))
-    S.append(_sym("Pilot light", "JIC/Indicators and loads", o, "device", "", "LT",
+    S.append(_sym("Pilot light", "JIC/Indicators and loads", _lamp(), "device", "", "LT",
                   tag=TAG, description="Pilot light"))
     o = []
     _leads(0.1875, o)

@@ -119,6 +119,40 @@ def io_address(kind, n, attrs, module=None):
     return ""
 
 
+def slotless(project):
+    """The PLC modules [(sheet, module)] with a wire on an input or output point that has no
+    address: no ADDRn on it and no SLOT on the module (nor on its module, a continued piece),
+    so with wire_numbers_io its wires take page numbers (the owner, Dec 2 2026: PLC1503 and
+    PLC1504 had no SLOT, and a new wire on one "took on the page number instead of the plc
+    point"). Empty with wire_numbers_io off; kept until a sheet or the setting changes."""
+    if not by_io_address(project):
+        return []
+    sig = tuple((s.id, s.version) for s in project.sheets)
+    got = getattr(project, "_slotless", None)
+    if got is not None and got[0] == sig:
+        return got[1]
+    from . import tags
+    devs = tags.devices(project)
+    out = []
+    for s in project.sheets:
+        roots = None
+        for ins in s.inserts():
+            pts = io_points(ins.defn)
+            if not pts:
+                continue
+            par = ins.attrs.get("PARENT", "") if ins.defn.role == "child" else ""
+            module = devs[par][1].attrs if par in devs else None
+            if roots is None:
+                roots = _sheet_groups(s)
+            wired = _pin_groups(s, ins, roots)
+            if any(name in pts and rs and not io_address(pts[name][0], pts[name][1], ins.attrs,
+                                                        module)
+                   for name, rs in wired.items()):
+                out.append((s, ins))
+    project._slotless = (sig, out)
+    return out
+
+
 @lru_cache(maxsize=65536)
 def split(num, width):
     """(page, count, suffix) of a wire number made as numbering makes them with width digits

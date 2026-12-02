@@ -443,7 +443,8 @@ new <b>Overload contact NO</b>, 97-98 alarm, belong to it), a <b>Selector switch
 3-position</b> (Hand-Off-Auto: an X over the position each contact is closed in; its contact
 blocks <b>Selector switch 3-position contact, closed left</b> and <b>closed right</b> belong to
 it), a <b>Pilot light with color letter</b> (its COLOR attribute, R, G, A..., shown in the
-lamp), and PLC I/O modules drawn whole by catalog number (ControlLogix 1756-IB16, 1756-OB16E,
+lamp; since 0.31.16 also as <b>Pushbutton lamp with color letter</b>, the light of an
+illuminated pushbutton: Contacts and cross-references, below), and PLC I/O modules drawn whole by catalog number (ControlLogix 1756-IB16, 1756-OB16E,
 1756-IF8, 1756-OF8; CompactLogix 1769-IQ16, 1769-OB16, 1769-OW8, 1769-IF4, 1769-OF2; Compact
 5000 5069-IB16, 5069-OB16; POINT I/O 1734-IB4, 1734-OB4E, beside the 1734 ones from before).
 A module's pins are named by its terminal (screw) numbers as Rockwell's own wiring diagram for
@@ -744,7 +745,8 @@ the two ends of a dimension you know (the part's width say) and type its real le
 by), then fill in the name, kind (schematic symbol or panel footprint: it starts on panel
 footprint on a panel sheet, on schematic symbol otherwise), category and description, and,
 if you like, its manufacturer, family, series and catalog number (see below). For a symbol also: its part in cross-references (a device on its own, a coil or
-operator with contacts elsewhere, or a contact), the contact type, the tag prefix (CR, M, PB...),
+operator with contacts elsewhere, or a contact), the contact type (or <b>Lamp</b>, an
+illuminated pushbutton's light: Contacts and cross-references), the tag prefix (CR, M, PB...),
 what wire numbers do through it (nothing; a distribution block; an off-sheet connector: see
 Wire numbers) and the pin names, and whether the <b>pin names show on the drawing</b>
 (ticked to start for a symbol you make: its terminal numbers, 13, 14, A1, written just inside
@@ -1160,6 +1162,19 @@ its tag and reference and is listed as usual. A block's tag you hide yourself (d
 Shown on the drawing) stays hidden either way, and one you show yourself on the line (Shown on
 the drawing, or Tag ticked in the Properties panel) stays shown. Relay
 contacts are never joined this way.</li>
+<li><b>The light of an illuminated pushbutton</b> (or emergency stop): <b>Pushbutton lamp</b>
+(Library, JIC/Pushbuttons and switches; drawn as a pilot light, its terminals X1 and X2) or
+<b>Pushbutton lamp with color letter</b> (its COLOR, R, G, A..., in the lamp), and <b>Pushbutton
+lamp (IEC)</b> in a project of IEC symbols. It belongs to the pushbutton as a contact block
+does: placed, it offers the nearest pushbutton (or type its tag, L, P), takes its tag, follows
+it, and is joined by the dashed line when in its column. It is listed under the pushbutton as
+<b>LAMP 10-D3</b>, not as a contact; Where used calls it a Lamp. It needs no footprint of its
+own: the pushbutton's footprint is its footprint, so it isn't in the missing footprints check,
+and panel wiring lists its X1 and X2 wires on the pushbutton. A pilot light placed before
+(LT1001) can't be turned into one: erase it and place a Pushbutton lamp at the same point
+(its pins are where the pilot light's were, so its wires land on them again), then give it the
+pushbutton. A lamp block of your own is one when its Block properties say it is <b>A contact of
+another device</b> with contact type <b>Lamp</b> and its prefix is the pushbutton's (PB).</li>
 <li><b>Changing it later</b>: double-click the contact. "Belongs to" lists the project's
 devices; pick one or type a tag. Deleting a coil leaves its contacts unlinked (showing
 <b>?</b>), still tagged with its tag, until you type that tag on a device (the coil put back,
@@ -1221,7 +1236,8 @@ and exports like any object.</li>
 <li><b>Cross-references</b> are worked out from the drawing, never typed: under a coil or
 operator, one line per contact, <b>NO 13-14 6-D3</b> or <b>NC 21-22 7-B2</b>, with its pin
 numbers (<b>NO 6-D3</b> for a contact of before 0.28 still showing 1-2; in sheet order, then zone
-order); under each contact, where its device is (<b>6-D1</b>). They use the project's grid
+order; an illuminated pushbutton's lamp as <b>LAMP 6-D3</b>); under each contact, where its
+device is (<b>6-D1</b>). They use the project's grid
 reference format and each sheet's zones (or, by ladder, the rung: <b>NC 605</b>, <b>603</b>;
 see Ladders), and go into PDF and DXF exports as text.</li>
 <li><b>Ladders</b> (LADDER, LAD; Draw menu, and the Schematic tab: Draw, the Dashed box button's menu, with Dashed polygon): a ladder's two rails,
@@ -1987,7 +2003,10 @@ point, as the list writes it (Local:3:O.Data.0); otherwise it is made from the m
 <b>SLOT</b> and the point: <b>O:3/0</b> for output 0 of slot 3, <b>I:2/7</b> for input 7 of
 slot 2 (a continued piece uses its module's SLOT). A <b>PLC input</b> or <b>PLC output</b>
 point's wire takes the point's <b>address</b> (ADDR). A module with no SLOT and no address
-kept leaves its wires numbered as usual, and a locked number (typed by hand) stays. A wire on
+kept leaves its wires numbered as usual (by page), and the command line says so when it starts:
+<b>PLC1503 (page 15) has no SLOT: the wires on its I/O points take page numbers, not their
+addresses</b>; double-click the module and type its SLOT, and its wires take their
+addresses. A locked number (typed by hand) stays. A wire on
 two points takes the first of their addresses in order that no other wire has: beside a wire
 on I:2/7 alone, a wire on I:2/6 and I:2/7 is I:2/6, and a wire on I:2/7 and I:2/8 is I:2/8.
 Two separate wires with no other address to take (two modules both slot 3, two wires on one
