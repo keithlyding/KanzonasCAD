@@ -578,7 +578,7 @@ nobody understands).
   materials leaves it out, as it leaves out contact blocks (the pushbutton's part covers it).
 
 ||||||| 7ffc372
-- 0.31.x (owner, Dec 2 2026): **A PLC module with no SLOT is said on the command line** when
+- 0.31.16, with the lamp (owner, Dec 2 2026): **A PLC module with no SLOT is said on the command line** when
   I/O wire numbering is on and a wire lands on one of its points with no address
   (`wirenums.slotless`, `MainWindow._say_slotless`): his PLC1503 and PLC1504 had none, and a
   new wire there took a page number. Said once when it starts, as duplicates are; not marked
