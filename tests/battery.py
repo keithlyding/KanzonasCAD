@@ -6506,6 +6506,55 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     assert p.sheet_number(sh) == want(sh), "after a panel page added, %s" % (
                         sh.title)
             BC.CHECKED["panel pages: a panel page added shifts no other page's numbers"] += 1
+    def op_tag_side():
+        # (the owner, Dec 2026) Tag side on a few symbols as a user does it: selected, the
+        # command, a side or J and a justification. Worked out here from each symbol's drawing
+        # and its texts, not from tagside: on a side, the tag (and a terminal's number) lie
+        # wholly past the symbol's drawing that way, read across; justified, the tag's text
+        # covers the same span as before; Default: as a fresh copy of its block shows it
+        syms = [e for e in s.inserts() if e.defn is not None and e.defn.kind == "symbol" and
+                e.tag_text() is not None and not v.layer_locked(e.layer)]
+        if not syms:
+            return
+        pick = rnd.sample(syms, min(len(syms), rnd.randint(1, 4)))
+        before = {e.id: e for e in pick}
+        key = rnd.choice(["L", "R", "A", "B", "D", "JL", "JC", "JR"])
+        v.set_selection({e.id for e in pick})
+        v.run(C.TagSideCmd)
+        for k in key:
+            if v.cmd is not None:
+                v.input_text(k)
+        finish()
+        for old in before.values():
+            e = s.entities.get(old.id)
+            if e is None:
+                continue
+            tag = e.tag_text()
+            body = wires.body_box(e)
+            if body is None or tag is None:
+                continue
+            x0, y0, x1, y1 = tag.bbox()
+            eps = 1e-6 * max(1.0, abs(x0), abs(y0))
+            if key in ("L", "R", "A", "B"):
+                assert abs(tag.angle % 360.0) < 1e-9, "a tag put on a side isn't read across"
+                ok = {"L": x1 <= body[0] + eps, "R": x0 >= body[2] - eps,
+                      "A": y0 >= body[3] - eps, "B": y1 <= body[1] + eps}[key]
+                assert ok, "Tag side %s: %r's tag at %r, its drawing %r" % (
+                    key, e.attrs.get("TAG"), (x0, y0, x1, y1), body)
+                BC.CHECKED["tag side: the tag past the symbol that way"] += 1
+            elif key == "D":
+                plain = e.copy(attr_at={k: v_ for k, v_ in e.attr_at.items()
+                                        if k not in ("TAG", "TERM")},
+                               attr_align={}, attr_rot={k: v_ for k, v_ in e.attr_rot.items()
+                                                        if k not in ("TAG", "TERM")})
+                assert tag.pos == plain.tag_text().pos, "Tag side Default left a tag moved"
+                BC.CHECKED["tag side: default as the block has it"] += 1
+            else:
+                b0 = old.tag_text().bbox()
+                assert abs(x0 - b0[0]) <= 1e-6 * max(1.0, abs(b0[0])) and \
+                    abs(x1 - b0[2]) <= 1e-6 * max(1.0, abs(b0[2])), \
+                    "justified, a tag moved: %r -> %r" % (b0, (x0, y0, x1, y1))
+                BC.CHECKED["tag side: justified where it was"] += 1
 
     def op_new_sheet():
         if len(p.sheets) >= 6:
@@ -7761,7 +7810,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_scoot, 4), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
-             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1),
+             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),

@@ -2714,11 +2714,11 @@ class Insert(Entity):
     kind = "insert"
     __slots__ = ("block", "pos", "angle", "scale", "mirror", "attrs", "defn", "tag_h", "label",
                  "hidden", "attr_at", "attr_rot", "label_color", "label_sizes", "label_k",
-                 "label_as_set", "_world", "_body")
+                 "label_as_set", "attr_align", "_world", "_body")
 
     def __init__(self, block, pos, angle=0.0, scale=1.0, mirror=False, attrs=None, defn=None,
                  tag_h=None, label="", hidden=(), attr_at=None, attr_rot=None, label_color=None,
-                 label_sizes=None, label_k=None, label_as_set=(), **kw):
+                 label_sizes=None, label_k=None, label_as_set=(), attr_align=None, **kw):
         super().__init__(**kw)
         self.block = str(block)
         self.pos = _pt(pos)
@@ -2754,6 +2754,12 @@ class Insert(Entity):
         # owner, 0.24.1, "Option 2, but overridable"); the others read from the bottom or the
         # right: {key (label_size_key)}
         self.label_as_set = frozenset(label_size_key(k) for k in (label_as_set or ()))
+        # its tag's or an attribute's own justification on this copy (Tag side: the owner, Dec
+        # 2026, "there's no way to bulk change the justification"): {name: (align, valign)}
+        # on the drawing, over the automatic one; one not listed is justified as before
+        self.attr_align = {str(k): (str(v[0]), str(v[1]))
+                           for k, v in (attr_align or {}).items()
+                           if v and v[0] in ALIGNS and v[1] in VALIGNS}
         self._world = None
         self._body = None                   # (its drawing's box: wires.body_box)
 
@@ -2783,6 +2789,8 @@ class Insert(Entity):
             d["label_k"] = self.label_k
         if self.label_as_set:
             d["label_as_set"] = sorted(self.label_as_set)
+        if self.attr_align:
+            d["attr_align"] = {k: list(v) for k, v in self.attr_align.items()}
         return d
 
     @classmethod
@@ -2791,7 +2799,8 @@ class Insert(Entity):
                    d.get("mirror", False), d.get("attrs", {}), blocks.get(d["block"]),
                    d.get("tag_h"), d.get("label", ""), d.get("hidden", ()), d.get("attr_at"),
                    d.get("attr_rot"), d.get("label_color"), d.get("label_sizes"),
-                   d.get("label_k"), d.get("label_as_set", ()), layer=d.get("layer", "0"),
+                   d.get("label_k"), d.get("label_as_set", ()), d.get("attr_align"),
+                   layer=d.get("layer", "0"),
                    color=d.get("color"), id=d.get("id"))
 
     def copy(self, **changes):
@@ -2898,8 +2907,12 @@ class Insert(Entity):
         if d.wiring == "pdb" and d.role == "child":
             # (an outlet of a power distribution block: its block's tag and its own number)
             text = "%s-%s" % (text, self.attrs.get("OUTLET") or "?")
+        own = self.attr_align.get("TAG")
         if "TAG" in self.attr_rot:
+            align, valign = own or (align, valign)
             return Text(self.to_world(spot), text, h, self._turned("TAG"), align, valign)
+        if own:
+            return Text(self.to_world(spot), text, h, 0.0, *own)
         if 45.0 <= a < 135.0:
             # turned sideways: the tag (still read across) beside the symbol, starting at its
             # spot and running away from it, not centered over the outer pole (the owner, 0.16:
@@ -2970,6 +2983,8 @@ class Insert(Entity):
                 q = (across[0][0], across[0][1] - across[1] * (k - 1))
             else:
                 q = self.to_world(pos)
+            if name in self.attr_align:
+                a = dict(a, align=self.attr_align[name][0], valign=self.attr_align[name][1])
             out.append((name, q, ang, a))
         return out
 
