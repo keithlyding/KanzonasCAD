@@ -76,6 +76,18 @@ gets that room) and a <b>title block</b> in the lower right corner.</p>
 <b>Sheet properties...</b>. It is the first part of every grid reference (6-D1) and, later,
 of every wire number (601, 602 ... on page 6; 6001 once the project has three-digit wire
 numbers).</p>
+<p><b>Panel pages numbered apart</b> (Project properties, Panel tab: <b>Number panel sheets
+i, ii, iii... apart from the others</b>; off to start, so a project opens numbered as it was):
+panel sheets take lowercase Roman page numbers, i, ii, iii..., counting only the panel sheets,
+and every other sheet (schematic, report, other) 1, 2, 3..., counting only those. So adding,
+removing or moving a panel page never changes a schematic page's number, nor its wire numbers
+and tags. The Roman page is everywhere a page number is: grid references and cross-references
+(ii-D1), the title block, the Sheets panel, reports and the wire numbers and tags numbering
+gives on a panel page (ii01, CRii01). The title block's {{Sheets}} still counts every sheet;
+<code>{{Sheet}} OF {{Last sheet}}</code> gives the last page's number instead. A page number typed in Sheet
+properties stays as typed. Turning it on or off renumbers the pages it changes, and their
+unlocked wire numbers and tags follow, in one step (Undo takes it back). The printed set and
+the PDF keep the order of the Sheets panel: put the panel pages where you want them there.</p>
 <ul>
 <li><b>New sheet</b> adds a sheet after the one shown, the same size and zones.</li>
 <li><b>Ctrl+Tab</b> shows the next sheet in page order and <b>Ctrl+Shift+Tab</b> the one
@@ -2035,8 +2047,8 @@ free one) is that terminal from then on.</li>
 jumper with them join it). <b>Remove jumper</b> takes the terminals picked off their jumper (a
 jumper left with one terminal is gone). Jumpers are listed in the editor and on the terminal
 plan, not drawn on the schematic. Terminals of one strip sitting on junctions of one wire
-are always jumpered: that jumper comes from the drawing, so it comes back while they sit
-there.</li>
+are always jumpered: that jumper comes from the drawing, so Remove jumper leaves them on it
+(its button stays grayed for them) while they sit there.</li>
 </ul>
 <p><b>OK</b> puts the new numbers on the terminals on the drawing (every place each is drawn) and
 keeps each strip's order, spares and jumpers with the project, all the strips changed in one

@@ -96,6 +96,29 @@ class TerminalsOnJunctionsTest(unittest.TestCase):
         self.assertEqual(self.terminals("TB6"), [])
         self.assertEqual(len(self.terminals("TB5")), 3)
 
+    def test_the_drawings_jumper_isnt_removed_in_the_window(self):
+        # (the battery, seed 91212: Remove jumper on them changed the window, OK made no
+        # step, the drawing jumpering them again)
+        d = self.bus()
+        self.run_on(d["S1"], "TB5")
+        st = next(x for x in strips.find(self.p) if x.tag == "TB5")
+        lay = strips.Layout(st)
+        self.assertEqual(lay.remove_jumper(range(len(lay.rows))), 0)
+        self.assertEqual(lay.state(), lay.start)
+
+    def test_a_strip_before_it_with_none_jumpered(self):
+        # (a strip earlier in the list with no terminal on a junction: the later one's
+        # jumper still found; 0.31.8's draft lost it, main's battery seed 582, step 62)
+        d = self.bus()
+        self.v.run(C.InsertCmd, self.win.library.get("symbol", "Terminal"),
+                   {"TAG": "TB1", "TERM": "1"})
+        type_in(self.v, "20,20")
+        self.assertIsNone(self.v.cmd)
+        self.run_on(d["S1"], "TB5")
+        got = {st.tag: st.jumpers for st in strips.find(self.p)}
+        self.assertEqual(got["TB1"], [])
+        self.assertEqual(got["TB5"], [["1", "2", "3"]])
+
     def test_numbered_from_the_source_end(self):
         d = self.bus(source_right=True)
         self.run_on(d["S1"], "TB5")

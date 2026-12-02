@@ -62,6 +62,9 @@ from kanzonascad import geometry as G  # noqa: E402
 # a tap's ending on the number it taps: -1, a or -a, and off a tap more of the other kind
 # (2007-1a, 2007a1, 2007-a1a; 0.22.4), lowercase (a distribution outlet's 1006A isn't one)
 TAP_END = re.compile(r"(?:-\d+|-?[a-z]+)[a-z0-9]*$")
+# (the tap ending of a whole wire number, stripped to its base: only after the base's own digit
+# or letter, so a panel page's Roman numerals, iii71, aren't taken for a tap ending, 0.31.8)
+TAP_TAIL = re.compile(r"(?<=[0-9A-Z])(?:-\d+|-?[a-z]+)[a-z0-9]*$")
 from kanzonascad import wires, crossings, wirenums, wirelayers, fileio, templates  # noqa: E402
 from kanzonascad import nearmiss  # noqa: E402
 from kanzonascad import tags as tags_mod  # noqa: E402
@@ -3602,7 +3605,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # (a wire of its own: a number of its page. A tap is numbered from the wire it taps,
         # 1006-1, 1006-1a, 1006a..., and that wire may be carried from another page by arrows,
         # page 1's 1001 tapped on page 2 is 1001-1 there: the long battery's seed 4793)
-        base = TAP_END.sub("", now[0].num)
+        base = TAP_TAIL.sub("", now[0].num)
         got = WN.split(base, WN.digits(p))
         if got is None and WN.by_io_address(p):
             return                          # (numbered by a PLC point's address, O:3/0)
@@ -5465,7 +5468,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         a source arrow's wire, renumbered CR995 by the name typed for the arrow, is CR995-1
         (the long battery, 0.30, seed 5252, step 465: the tap on a PLC point, numbering by
         address turned off)."""
-        root = TAP_END.sub("", n)
+        root = TAP_TAIL.sub("", n)
         if not any(w.num == root and w.num_lock for sh in p.sheets for w in sh.wires()):
             return False
         mine = {(sh.id, w.id) for sh, w in gs[g]}
@@ -5534,7 +5537,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     # digits, 0.31)
                     full = any(BC.wire_page_full(p, p.sheet_number(sh)) for sh, _w in gs[g])
                     assert not nums & addrs and all(
-                        (n and (wirenums.split(TAP_END.sub("", n), wirenums.digits(p)) or
+                        (n and (wirenums.split(TAP_TAIL.sub("", n), wirenums.digits(p)) or
                                 off_typed_number(g, n, gs))) or (n is None and full)
                         for n in nums), \
                         "with I/O numbering off, a wire on PLC point %s is %s" % (
@@ -6446,6 +6449,63 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if p.sheet_by_id(back) is not None:
                 v.show_sheet(back)
 
+    def op_panel_roman():
+        # (the owner, Dec 1 2026) panel pages numbered i, ii, iii... apart from the others,
+        # turned on or off as Project properties does; sometimes then a panel sheet added at
+        # a random place. Worked out here from the sheets' kinds and places, not from the
+        # model: every sheet without a number of its own is its place among the sheets of its
+        # numbering (panel: Roman; the rest: digits), or its place among all of them with the
+        # setting off; a panel sheet added changes no other kind of sheet's page, wire numbers
+        # or tags
+        def roman(n):
+            out = ""
+            for v_, t in ((1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"),
+                          (90, "xc"), (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"),
+                          (4, "iv"), (1, "i")):
+                while n >= v_:
+                    out += t
+                    n -= v_
+            return out
+
+        def want(sh):
+            on = bool(p.settings.get("panel_roman"))
+            i = p.sheets.index(sh)
+            if not on:
+                return str(i + 1)
+            panel = sh.kind == "panel"
+            k = 1 + sum(1 for x in p.sheets[:i] if (x.kind == "panel") == panel)
+            return roman(k) if panel else str(k)
+        with p.edit("Project properties") as ed:
+            ed.project_settings({"panel_roman": not p.settings.get("panel_roman")})
+        for sh in p.sheets:
+            if sh.number in (None, ""):
+                assert p.sheet_number(sh) == want(sh), "sheet %s (%s) is page %s, not %s" % (
+                    sh.title, sh.kind, p.sheet_number(sh), want(sh))
+        BC.CHECKED["panel pages: each sheet's page as its numbering says"] += 1
+        if p.settings.get("panel_roman") and len(p.sheets) < 40 and rnd.random() < 0.6:
+            def nums():
+                # (the other sheets' own: panel pages after the new one do move up, ii to iii;
+                # and a contact shows its device's tag, a device on a panel page moving up with
+                # it, the build's seed 592: Kiii03 on page 2 became Kiv03 with its relay)
+                from kanzonascad import tags as T
+                return {sh.id: (p.sheet_number(sh), sorted(str(w.num) for w in sh.wires()),
+                                sorted(str(e.attrs.get("TAG")) for e in sh.inserts()
+                                       if T.is_device(e)))
+                        for sh in p.sheets if sh.kind != "panel"}
+            before = nums()
+            new = p.make_sheet("Panel %d" % rnd.randint(1, 99))
+            new.kind = "panel"
+            with p.edit("New sheet") as ed:
+                ed.add_sheet(new, rnd.randint(0, len(p.sheets)))
+            after = nums()
+            for sid, got in before.items():
+                assert after[sid] == got, "a panel page added changed sheet %s: %r -> %r" % (
+                    sid, got, after[sid])
+            for sh in p.sheets:
+                if sh.number in (None, ""):
+                    assert p.sheet_number(sh) == want(sh), "after a panel page added, %s" % (
+                        sh.title)
+            BC.CHECKED["panel pages: a panel page added shifts no other page's numbers"] += 1
     def op_tag_side():
         # (the owner, Dec 2026) Tag side on a few symbols as a user does it: selected, the
         # command, a side or J and a justification. Worked out here from each symbol's drawing
@@ -7750,7 +7810,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_scoot, 4), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
-             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_tag_side, 2),
+             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
