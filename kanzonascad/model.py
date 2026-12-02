@@ -66,6 +66,10 @@ DEFAULT_SETTINGS = {
     # switched (past 99, then 999, wires on a page; wirenums.set_digits; the owner, Nov 30
     # 2026, "Start at 2, ask for 3, then 4"); a project from before 0.31 has 3 (from_dict)
     "wire_digits": 2,
+    # panel sheets numbered i, ii, iii... apart from the others (1, 2, 3...), so a panel page
+    # added never shifts a schematic page's number, nor its wire numbers and tags (the owner,
+    # Dec 1 2026; Project properties, Panel); off: every sheet by its place, as before
+    "panel_roman": False,
     "fp_label_height": 0.08,    # what footprints show on them, paper inches (0.1 before 0.18.1)
     "fp_label_color": "",       # their color ("": the footprint's; the owner, 0.18.7: a
                                 # footprint on layer 0 is white, "I want the tagname to be
@@ -3600,6 +3604,28 @@ def _cabinet(v):
 # a sheet's numbering orders (Sheet.number_order, Project.number_order; tags.ORDERS names them)
 NUMBER_ORDERS = ("across", "down", "wires")
 
+def roman(n):
+    """n (1 or more) in lowercase Roman numerals: i, ii, iii, iv... (panel pages)."""
+    out = []
+    for v, t in ((1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"),
+                 (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")):
+        while n >= v:
+            out.append(t)
+            n -= v
+    return "".join(out)
+
+
+# a page as numbering writes it into wire numbers and tags: digits, or a panel page's lowercase
+# Roman numerals (ii: wire ii01, tag CRii01); read back in either case (a tag uppercased to
+# compare, OLII01, is page ii's: page_of)
+PAGE_RE = r"(?:\d+?|[ivxlcdmIVXLCDM]+)"
+
+
+def page_of(text):
+    """A page read out of a wire number or tag (PAGE_RE's match) as numbering writes it."""
+    return text if text[:1].isdigit() else text.lower()
+
+
 SHEET_KINDS = {"schematic": "Schematic", "panel": "Panel", "report": "Report", "other": "Other"}
 TITLE_BLOCK_ID = 0          # the project's title block is kept as a sheet with this id
 
@@ -4310,12 +4336,24 @@ class Project:
         return None
 
     def sheet_number(self, sheet):
-        """The sheet's page number: its own if set, else its position (1, 2, ...)."""
+        """The sheet's page number: its own if set, else its position (1, 2, ...); with panel
+        pages numbered apart (the panel_roman setting), a panel sheet's place among the panel
+        sheets in lowercase Roman numerals (i, ii, iii...) and any other sheet's place among
+        the others."""
         if sheet is self.title_block:
             return ""
         if sheet.number not in (None, ""):
             return str(sheet.number)
-        return str(self.sheets.index(sheet) + 1)
+        return self.auto_number(sheet)
+
+    def auto_number(self, sheet):
+        """The page number a sheet takes when it has none of its own (sheet_number)."""
+        i = self.sheets.index(sheet)
+        if not self.settings.get("panel_roman"):
+            return str(i + 1)
+        panel = sheet.kind == "panel"
+        n = 1 + sum(1 for s in self.sheets[:i] if (s.kind == "panel") == panel)
+        return roman(n) if panel else str(n)
 
     def tap_style(self, sheet=None, wire=None):
         """A tap's suffix style (TAP_STYLES): the wire's own, else its sheet's, else the
@@ -4700,7 +4738,9 @@ class _EditContext:
                 from .wires import follow_pins
                 follow_pins(self.ed)
             sheets = any(op[0] in ("sheet", "order") or op[0] == "meta" and
-                         not _only_udts(op) for op in self.ed.ops)
+                         not _only_udts(op) or op[0] == "settings" and
+                         bool(op[1].get("panel_roman")) != bool(op[2].get("panel_roman"))
+                         for op in self.ed.ops)
             if sheets:
                 # sheets added, removed, moved or renumbered: device tags follow their pages
                 from .tags import sync_pages

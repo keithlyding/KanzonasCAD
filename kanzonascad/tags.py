@@ -37,7 +37,7 @@ makes them CR6001, CR6002; on page 12, CR12001; to four (past 999), CR60001 (set
 import re
 import uuid
 
-from .model import DashBox, Insert, RATING_FIELDS, Wire
+from .model import PAGE_RE, page_of, DashBox, Insert, RATING_FIELDS, Wire
 from .symbols_iec import standard_of
 
 ORDERS = {"across": "Across, then down", "down": "Down, then across",
@@ -161,10 +161,10 @@ def digits(project):
 
 def split(tag, prefix, width=2):
     """(page, count) of a tag made as prefix + page + width digits, else None."""
-    m = re.fullmatch(re.escape(prefix) + r"(\d+?)(\d{%d})" % width, tag or "")
+    m = re.fullmatch(re.escape(prefix) + r"(%s)(\d{%d})" % (PAGE_RE, width), tag or "")
     if not m:
         return None
-    return m.group(1), int(m.group(2))
+    return page_of(m.group(1)), int(m.group(2))
 
 
 def make(prefix, page, count, width=2):
