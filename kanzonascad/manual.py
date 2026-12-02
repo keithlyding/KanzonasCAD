@@ -80,10 +80,15 @@ properties), by the number of the ladder rung it is on, 6-01: see Ladders.</p>
 of every wire number (601, 602 ... on page 6; 6001 once the project has three-digit wire
 numbers). A table of contents page is numbered i, ii... apart from them (Table of
 contents, below).</p>
-<p><b>Panel pages numbered apart</b> (Project properties, Panel tab: <b>Number panel sheets
-i, ii, iii... apart from the others</b>; off to start, so a project opens numbered as it was):
-panel sheets take lowercase Roman page numbers, i, ii, iii..., counting only the panel sheets,
-and every other sheet (schematic, report, other) 1, 2, 3..., counting only those. So adding,
+<p><b>Pages numbered i, ii, iii...</b> (Project properties, General tab: <b>Page numbers i,
+ii, iii...</b>, a tick for <b>Panel sheets</b>, <b>Report sheets</b> (bill of materials,
+wire list...) and <b>Other sheets</b> (cover, title page, notes...); all off to start, so a
+project opens numbered as it was): the sheets of the kinds ticked take lowercase Roman page
+numbers, i, ii, iii..., counted together in their order in the list (with the table of
+contents, always Roman unless its own Page numbers say 1, 2, 3...), and every other sheet 1, 2, 3..., counting only those. A sheet can
+choose for itself: <b>Page numbers</b> in its Sheet properties is <b>As the project</b> (what
+its kind's tick says), <b>i, ii, iii...</b> or <b>1, 2, 3...</b>. A sheet's kind is set in
+its Sheet properties too. So adding,
 removing or moving a panel page never changes a schematic page's number, nor its wire numbers
 and tags. The Roman page is everywhere a page number is: grid references and cross-references
 (ii-D1), the title block, the Sheets panel, reports and the wire numbers and tags numbering
@@ -1376,8 +1381,9 @@ for their own windows.</li>
 <li><b>Several selected</b>: a field they all have shows their one value, or <b>*varies*</b>
 when they differ (a tick half ticked, a list's first item); set it and it is set on all of
 them. Objects of different kinds show General only.</li>
-<li>A change applies at once: a text or number when you press Enter or leave the field (not
-at every key), a tick or a list when you click it. Each is one step: Undo takes it back, and
+<li>A change applies at once: a text or number typed when you press Enter or leave the field
+(not at every key), a number stepped with its arrows, the Up and Down keys or the mouse wheel
+at each step, a tick or a list when you click it. Each is one step: Undo takes it back, and
 the panel shows the drawing as it is after Undo, Redo or a change made anywhere else. A value
 that can't be taken (a gauge that isn't one, one name for several selected with a source arrow
 on a numbered wire among them: select that arrow alone) is said on the command line and changes
@@ -1733,7 +1739,11 @@ window, the Properties panel or when Insert asks which strip), makes it terminal
 TB901: its Tag TB901 and its Terminal number 1, linked to the Terminal strip TB901 when
 there is one. The same goes for a terminal block's footprint (TB901-24). Only when what
 follows the last dash is a number, and no device is tagged with the whole of it; anything
-else stays the tag as typed. Terminals tagged so before 0.31.1: <b>Update numbers and
+else stays the tag as typed. <b>The strip's tag alone</b>, TB901, on a terminal with no
+Terminal number of its own, gives it the strip's next number: after the highest it has (1 to
+10 used: 11; gaps are left for spares), counted among the schematic terminals for a symbol
+and among the footprints for a footprint; a tag no strip has yet stays as typed. Terminals
+tagged so before 0.31.1: <b>Update numbers and
 cross-references...</b> offers to convert them all (below); double-click one and OK converts
 that one.</li>
 <li><b>PLC input</b> and <b>PLC output</b> points belong to a <b>PLC I/O card</b> the same
@@ -1864,7 +1874,11 @@ that aren't joined have, anywhere in the project, gets a <b>red frame</b> round 
 drawing, on every sheet it is on, until you fix it (on the screen only: it doesn't print). When
 one appears (a tag typed, something pasted, a number locked), the command line says which and
 on what sheets. Two source arrows of one name on two wires are a duplicate too ("two sources
-named 9003": a wire has one source and its destinations), marked red at each. Not
+named 9003": a wire has one source and its destinations), marked red at each. So is a
+strip's <b>terminal number used twice</b> ("duplicate terminal TB901-3"): among its schematic
+terminals (each terminal of a terminal block of several counted), and apart from them among
+its terminal footprints ("TB901-3 (panel)"); a schematic terminal and its footprint sharing a
+number is how they are matched, not a duplicate. Not
 duplicates: a contact or footprint showing its device's tag, wires joined by off-sheet
 connectors or one source and its destination arrows (one wire, on any sheets; a source beside
 a destination of its name carries the wire on), a number kept with "No: just the same number",
@@ -2011,7 +2025,17 @@ wire on, so they are not landings. <b>Terminal strip list...</b> lists every ter
 by strip in number order, with the wire numbers on its left and right pins (each wire's own:
 a terminal on a junction shows the run's number on one pin and the branch's, 10004-1, on the
 other) and where it is. A terminal block of several poles (a 3-phase terminal with PE) is a
-row per pole, its number with the pole's pins: <b>7 (L1-T1)</b>, <b>7 (L2-T2)</b>...
+row per pole, its number with the pole's pins: <b>1 (L1-T1)</b>, <b>2 (L2-T2)</b>...</p>
+<p><b>A terminal block of several poles</b> (one schematic symbol, "Terminal 3 phase w PE",
+for terminals that are separate pieces on the panel): each pole has a terminal number of its
+own, in the block's own pin order, counting on from its Terminal number (1, 2, 3, 4 when it has
+none; 7, 8, 9, 10 from 7). To number them otherwise, select the block and type them in the
+Properties panel's <b>Terminal numbers</b>, one for each pole: <b>5, 6, 7, 8</b>. A terminal
+footprint linked to the block (or carrying its tag) with the same Terminal number is that
+pole's footprint: the wiring list (TB201-2: its pins and wires, and where its footprint is)
+and the terminal wire labels go by it, the footprint's left pin being the pole's left pin.
+Four separate terminal symbols in a row are numbered and matched each on its own, as
+before.
 <b>Terminal count...</b> (the same places; on the ribbon, the Terminals button's menu) says
 how many terminals and jumpers the tapped wires need: every wire number tapped off (6001 with
 6001-1, 6001-2... and a tap off a tap, 6001-1a), its taps, and one terminal for the number and
@@ -2039,7 +2063,7 @@ Sheets panel's order: its page, title and revision, as its title block shows the
 contents page itself too. It comes in at the front of the set (move it to second in the
 Sheets panel if a cover sheet goes first) and its pages are numbered in lowercase Roman
 numerals, i, ii..., counted apart from the others, so no schematic page, wire number or tag
-renumbers; with panel pages numbered apart, they and the contents pages are one Roman
+renumbers; with other kinds numbered i, ii, iii... too, they and the contents pages are one Roman
 sequence (contents i, panel pages ii, iii...). It keeps itself up to date: a sheet added,
 removed, moved, renamed or renumbered, or a revision changed, and it is drawn again in that
 same step, taking as many pages as it needs. Only its table (layer REPORT) is redrawn:
@@ -2149,7 +2173,10 @@ poles are numbered for timed contacts (n5/n7 the common, n6 NC, n8 NO: 15/17, 16
 supplies, the PLC and the others have none yet. A terminal's footprint is a
 Terminal block footprint for that terminal: when you place one, type the terminal as
 <b>TB1-4</b> when asked which device it is (its strip's tag, a dash and its number), or
-double-click it and type its <b>Terminal number</b> (it then shows TB1-4).</p>
+double-click it and type its <b>Terminal number</b> (it then shows TB1-4; the Properties
+panel has it too). A footprint is a terminal's when its block's name or category says
+Terminal, its tag prefix is <b>TB</b> (Block properties), or it has a <b>TERM</b> attribute: a
+footprint named TB_Medium with the prefix TB is one.</p>
 <p><b>Number terminal footprints</b> (TERMNUM, NTF; Panel tab: Terminals; Sheets menu) numbers a
 strip's terminal block footprints in one go, in order along their DIN rail: select the
 footprints (a window across the rail; anything else selected is left alone), then the
