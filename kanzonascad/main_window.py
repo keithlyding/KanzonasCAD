@@ -689,6 +689,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         self._cmd_act("make_block", "&Make block", C.MakeBlockCmd, "Make block")
         self.acts["make_block"].setProperty("icon_key", "make_block")
         self._cmd_act("explode", "E&xplode", C.ExplodeCmd, "Explode")
+        self._cmd_act("tag_side", "Ta&g side", C.TagSideCmd, "Tag side")
         A("attr_vis", "Show or hide a&ttributes...", self.attribute_visibility, icon="attr_vis",
           label="Attributes",
           tip="Choose which attributes the selected symbols and blocks show on the drawing "
@@ -899,7 +900,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         for k in ("insert_symbol", "insert_footprint", "library_panel", None,
                   "insert_circuit", "save_circuit", None, "insert_udt", "make_udt",
                   "udt_props", "update_udt", "detach_udt", None, "make_block",
-                  "explode", "attr_vis", None, "block_props", "edit_block", "dup_block", "save_block",
+                  "explode", "attr_vis", "tag_side", None, "block_props", "edit_block", "dup_block", "save_block",
                   "save_block_as", "add_pin", "pins", "add_attr", "update_blocks", None,
                   "new_part", "assign_part", "save_as_part", None, "import_blocks",
                   "library_folder",
@@ -989,7 +990,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                                 a["make_udt"], a["udt_props"],
                                                 a["update_udt"], a["detach_udt"]]),
                                   a["make_block"], a["edit_block"],
-                                  a["block_props"], a["explode"], a["attr_vis"], a["del_comp"],
+                                  a["block_props"], a["explode"], a["attr_vis"], a["tag_side"],
+                                  a["del_comp"],
                                   a["new_part"]]),
             # (the owner: "Copy is not included in schematic and needs to be")
             # (Align objects and Distribute objects too: the owner, 0.21.2, "I need alignment

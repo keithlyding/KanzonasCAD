@@ -97,10 +97,11 @@ class PanelPagesTest(unittest.TestCase):
         self.add("panel", "Panel B")
         self.assertTrue(self.p.zone_text(self.pn, 3.0, 5.0).startswith("i-"))
         self.assertTrue(self.p.zone_text(self.s2, 3.0, 5.0).startswith("2-"))
+        # ({Sheets} counts every sheet; {Last sheet} gives the last page's number: 0.31.8)
         f = sheetframe.field_values(self.p, self.pn)
-        self.assertEqual((f["Sheet"], f["Sheets"]), ("i", "ii"))
+        self.assertEqual((f["Sheet"], f["Sheets"], f["Last sheet"]), ("i", "4", "ii"))
         f = sheetframe.field_values(self.p, self.s2)
-        self.assertEqual((f["Sheet"], f["Sheets"]), ("2", "2"))
+        self.assertEqual((f["Sheet"], f["Sheets"]), ("2", "4"))
 
     def test_own_number_kept(self):
         with self.p.edit("number") as ed:

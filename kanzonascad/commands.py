@@ -3572,8 +3572,20 @@ class InsertCmd(Command):
                      round((want + 180.0 - base) % 360.0, 9) % 360.0]
             turn = min(turns, key=lambda t: (min(abs(t - self.angle), 360 - abs(t - self.angle)),
                                              t))
-        w = M.Insert(d.name, (0.0, 0.0), turn, 1.0, self.mirror, {}, d).to_world(mid)
-        return (j[0] - w[0], j[1] - w[1]), turn
+        if self.by_hand:
+            w = M.Insert(d.name, (0.0, 0.0), turn, 1.0, self.mirror, {}, d).to_world(mid)
+            return (j[0] - w[0], j[1] - w[1]), turn
+        # (either way along the run, the one whose tag and number lie on fewer wires: the
+        # owner, Dec 2026, a terminal on the right of the ladder had its tag over the rungs)
+        from .tagside import clearest
+        tag_h = self.ctx.project.settings.get("tag_height") * sheet.k()
+        cands = []
+        for t in (turn, (turn + 180.0) % 360.0):
+            w = M.Insert(d.name, (0.0, 0.0), t, 1.0, self.mirror, {}, d).to_world(mid)
+            at = (j[0] - w[0], j[1] - w[1])
+            cands.append((M.Insert(d.name, at, t, 1.0, self.mirror, self._ghost_attrs() or
+                                   self.attrs, d, tag_h), (at, t)))
+        return clearest(sheet, cands)[1]
 
     def _landed(self, sheet, q, tol=1e-6):
         """A pin at q would join something: a wire through or ending at q, or a pin there."""
@@ -3998,6 +4010,13 @@ class InsertCmd(Command):
                         "fp_label_height", 0.08)) * sheet.k())
             if ins.layer not in project.layers:
                 ed.layer(ins.layer, None, M.Layer(ins.layer, M.ADAPTIVE).to_dict())
+            from .wires import on_junction
+            j = on_junction(sheet, ins) if defn.kind == "symbol" else None
+            if j is not None and not self.by_hand:
+                # (on a junction, with its tag and number as they now are: the way and the
+                # side that put them on the fewest wires, tagside.placed_clear)
+                from .tagside import placed_clear
+                ins = placed_clear(sheet, ins, j)
             ed.add(sheet, ins)
             if defn.wiring == "link" and ins.attrs.get("TAG"):
                 # (a destination arrow's wire takes its source's layer, 0.18.4)
@@ -5775,7 +5794,8 @@ class TerminalsOnJunctionsCmd(Command):
     def _found(self, items):
         from . import junction_terms as JT, strips
         self.items = JT.ordered(self.ctx.project, items)
-        tags_ = sorted({st.tag for st in strips.find(self.ctx.project, wires=False)
+        tags_ = sorted({st.tag for st in strips.find(self.ctx.project, wires=False,
+                                                     jumpers=False)
                         if not strips.unassigned(st)}, key=strips.natural)
         self.step = "tag"
         self.ctx.prompt("%d junction(s) on %d sheet(s): the strip's tag (as TB901)" % (
@@ -5832,6 +5852,67 @@ class TerminalsOnJunctionsCmd(Command):
                              len(got), self.tag, ", ".join(nums),
                              len({s.id for s, _e in got})))
         self.ctx.set_selection(set())
+        self.finish()
+
+
+class TagSideCmd(Command):
+    """TAGSIDE (Tag side; the owner, Dec 2026: a terminal's tag written over the wires, "and
+    there's no way to bulk change the justification either"; asked, both): the selected
+    symbols' tags, and a strip terminal's number with its tag, put on one side of each symbol
+    (Left, Right, Above, Below), read across and justified away from it, or back where their
+    block puts them (Default); or J: their justification alone (Left, Center, Right), where
+    they are. One Undo step."""
+    name, title = "TAGSIDE", "Tag side"
+    selects = True
+    SIDES = {"L": "left", "R": "right", "A": "above", "B": "below", "D": "default"}
+
+    def begin(self):
+        self.ents = [e for e in _selected(self.ctx) if isinstance(e, M.Insert) and
+                     e.defn is not None and e.defn.kind == "symbol" and e.tag_text() is not None]
+        self.justify = False
+        if not self.ents:
+            self.ctx.message("Select symbols that show a tag")
+            self.finish()
+            return
+        self.ctx.prompt("Tag side for %d symbol(s): Left, Right, Above, Below, Default, or J to "
+                        "justify them where they are" % len(self.ents),
+                        [("Left", "L"), ("Right", "R"), ("Above", "A"), ("Below", "B"),
+                         ("Default", "D"), ("Justify...", "J")])
+
+    def text(self, s):
+        from . import tagside as TS
+        t = s.strip().upper()[:1]
+        if self.selecting() or not t:
+            return False
+        if self.justify:
+            got = {"L": "left", "C": "center", "R": "right"}.get(t)
+            if got is None:
+                return False
+            self._apply(lambda e: TS.tag_justified(e, got), "justified %s" % got)
+            return True
+        if t == "J":
+            self.justify = True
+            self.ctx.prompt("Justify the tags: Left, Center or Right",
+                            [("Left", "L"), ("Center", "C"), ("Right", "R")])
+            return True
+        side = self.SIDES.get(t)
+        if side is None:
+            return False
+        self._apply(lambda e: TS.tag_on_side(e, side), "on the %s" % side if side in
+                    ("left", "right") else side if side != "default" else
+                    "where their blocks put them")
+        return True
+
+    def _apply(self, change, said):
+        sheet = self.ctx.sheet()
+        n = 0
+        with self.ctx.edit(self.title) as ed:
+            for e in self.ents:
+                new = change(e)
+                if new is not e:
+                    ed.change(sheet, new)
+                    n += 1
+        self.ctx.message("Tags of %d symbol(s) %s" % (n, said))
         self.finish()
 
 
@@ -6806,6 +6887,7 @@ COMMANDS = {
     "DELDOT": (DeleteDotCmd, ["DD"]),
     "ALIGNOBJ": (AlignObjectsCmd, ["ALO"]),
     "TERMNUM": (NumberFootprintsCmd, ["NTF"]),
+    "TAGSIDE": (TagSideCmd, ["TSD"]),
     "TERMJ": (TerminalsOnJunctionsCmd, ["TJ"]),
     "LAYOFF": (LayerOffCmd, []),
     "LAYISO": (LayerIsoCmd, []),

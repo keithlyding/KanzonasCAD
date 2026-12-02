@@ -84,8 +84,8 @@ and every other sheet (schematic, report, other) 1, 2, 3..., counting only those
 removing or moving a panel page never changes a schematic page's number, nor its wire numbers
 and tags. The Roman page is everywhere a page number is: grid references and cross-references
 (ii-D1), the title block, the Sheets panel, reports and the wire numbers and tags numbering
-gives on a panel page (ii01, CRii01). The title block's {{Sheets}} then counts the sheet's own
-kind: "2 OF 10" on a schematic page, "ii OF iii" on a panel page. A page number typed in Sheet
+gives on a panel page (ii01, CRii01). The title block's {{Sheets}} still counts every sheet;
+<code>{{Sheet}} OF {{Last sheet}}</code> gives the last page's number instead. A page number typed in Sheet
 properties stays as typed. Turning it on or off renumbers the pages it changes, and their
 unlocked wire numbers and tags follow, in one step (Undo takes it back). The printed set and
 the PDF keep the order of the Sheets panel: put the panel pages where you want them there.</p>
@@ -305,8 +305,16 @@ blocks show it small, as PRINTED ..., so anyone holding a print can tell how old
 <li><code>{{Sheet}}</code> (the page number), <code>{{Sheets}}</code> (how many sheets) and
 <code>{{Sheet title}}</code> and <code>{{Scale}}</code> (1:4, 3" = 1'-0"...) - from each
 sheet. <code>{{Sheet}} OF {{Sheets}}</code> gives
-"6 OF 12" (with panel pages numbered apart, {{Sheets}} counts the sheet's own kind: "ii OF
-iii" on a panel page).</li>
+"6 OF 12".</li>
+<li><code>{{Next sheet}}</code> and <code>{{Prev sheet}}</code> (or <code>{{Previous sheet}}</code>)
+- the page numbers of the sheets after and before this one, in the project's sheet order;
+<code>{{First sheet}}</code> and <code>{{Last sheet}}</code> - the page numbers of its first and
+last sheets. The number only, whatever it is (a panel sheet numbered ii in its Sheet properties
+gives ii); empty where there is none (no sheet before the first, none after the last). With
+panel sheets numbered i, ii, iii and schematic sheets 1 to 40, <code>{{Sheets}}</code> is 43 (it
+counts every sheet), so <code>{{Sheet}} OF {{Last sheet}}</code> gives "12 OF 40" where you
+want the last page's number. They follow the sheets when you add, delete, move or renumber
+them.</li>
 <li><code>{{Revision date}}</code>, <code>{{Revision description}}</code> and
 <code>{{Revision by}}</code> - the latest revision's (see <b>Revisions</b> below); and for a
 revision table, <code>{{Rev 1}}</code>, <code>{{Rev 1 date}}</code>,
@@ -345,7 +353,8 @@ block, shown on every sheet in the same place, and leaves the sheet; the old tit
 (Undo brings it back). It must be on the sheet's paper: objects reaching past its edge are
 refused (move the title block onto the sheet, where it goes, first). A block's attributes become fields: AutoCAD Electrical's (through its
 WD_TB attribute, or by name: DWGNO and DWGNAM the drawing number, SHEET and SHEETMAX the sheet
-and how many, DWGDESC and TITLE the sheet title, DATE, REV, SCALE, DRAWN, CHECKED, CUSTOMER,
+and how many, NEXTSHEET, PREVSHEET, FIRSTSHEET and LASTSHEET the next, previous, first and last
+sheets' numbers, DWGDESC and TITLE the sheet title, DATE, REV, SCALE, DRAWN, CHECKED, CUSTOMER,
 PROJECT), revision rows (REV1, REV1DET, BY1, RD1: <code>{{Rev 1}}</code>, its description, by and
 date; KanzonasCAD's Rev 1 is the latest revision), any other its own name, a field of the
 project to fill in Project properties. Their values come along into Project properties when the
@@ -772,10 +781,17 @@ location, rating...) show on this copy; a hidden one keeps its value, and report
 it. Beside each is its <b>Angle</b>, the angle its text is drawn at on the drawing (the arrows
 turn it 90 degrees at a time): turned, it turns with the symbol when the symbol is turned
 afterward, as in AutoCAD; set back to the symbol's own angle, it is drawn as the symbol draws
-it again (the tag read across). <b>Show or hide attributes...</b> (Modify menu; Schematic tab: Symbols, Panel tab:
+it again (the tag read across). <b>Show or hide attributes...</b> (Library menu; Schematic tab: Symbols, Panel tab:
 Footprints) does the same for every selected symbol and block at once: each attribute any of
 them shows is ticked when shown on all of them, unticked when hidden on all, partly ticked when
-it differs (left so); one undoable step. <b>Explode</b> (X) turns placed
+it differs (left so); one undoable step. <b>Tag side</b> (TAGSIDE, TSD; Library menu next to
+it; Schematic tab: Symbols) moves the tags of every selected symbol at once: <b>Left</b>,
+<b>Right</b>, <b>Above</b> or <b>Below</b> puts each tag (and a strip terminal's number, under
+its tag) just past that side of the symbol's drawing, read across and justified away from it
+(on the right: left-justified); <b>Default</b> puts them back as the block has them; <b>J</b>
+then <b>Left</b>, <b>Center</b> or <b>Right</b> changes only their justification, the text
+staying where it is. One undoable step; each copy keeps its own, and it is saved with the
+project. <b>Explode</b> (X) turns placed
 blocks back into plain lines and texts. Delete in the Library panel removes your own symbols,
 footprints and parts (the built-in symbols and footprints stay).</p>
 
@@ -1667,7 +1683,9 @@ renumbers them and adds spares and jumpers (Terminal strips, below). <b>A termin
 junction</b> (a tee, a wire running on with a drop off it, as a 24 VDC distribution rail; or
 a + joined with a dot): click the terminal on the junction, or near it (within the terminal's
 length), and its circle goes exactly on the junction, in place of the dot, turned along the
-run. No wire is cut: every wire at the junction lands on the terminal, the run on its
+run, the way that keeps its tag and number off the wires: on a ladder's right-hand rail, with
+the rungs coming in from the left, they go on the right; when neither way is clear, they go
+to whichever side of it is (as Tag side puts them). No wire is cut: every wire at the junction lands on the terminal, the run on its
 internal side and the branch on its external side (in the terminal plan and Terminal strips),
 and the branch keeps its tap number (10004-1). At a + the straight pair with the lower wire
 number is the run. Terminals of one strip on junctions of one wire are jumpered (a jumper
