@@ -84,9 +84,35 @@ def strip_named(project, tag):
     return got[1] if got is not None and is_strip_device(got[1]) else None
 
 
+def next_number(project, ins, tag):
+    """The number after the highest of strip tag's terminals of ins's kind (schematic ones for
+    a symbol, footprints for a footprint; a terminal block of several poles counts each pole;
+    the owner, Dec 2 2026: "I inserted a terminal manually and
+    labeled it TB901. But even though 1-10 was already used, it didn't automatically give it
+    11"); "1" when it has none yet."""
+    from .panelwiring import block_poles, terminal_block
+    fp = ins.defn is not None and ins.defn.kind == "footprint"
+    tag = tag.strip().upper()
+    top = 0
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.id == ins.id or (e.attrs.get("TAG") or "").strip().upper() != tag:
+                continue
+            if fp != (e.defn is not None and e.defn.kind == "footprint"):
+                continue
+            if fp and not terminal_block(e.defn) or not fp and not is_terminal(e):
+                continue
+            nums = [n for n, _p in block_poles(e)] if not fp else []
+            for n in nums or [(e.attrs.get("TERM") or "").strip()]:
+                if n.isdigit():
+                    top = max(top, int(n))
+    return str(top + 1)
+
+
 def typed_terminal(project, ins, attrs):
     """attrs of a terminal (a schematic one, or a terminal block's footprint) whose Tag was
-    typed as its strip's tag and number, TB901-1: its tag TB901 and its Terminal number 1,
+    typed as its strip's tag and number, TB901-1: its tag TB901 and its Terminal number 1 (the
+    strip's tag alone, TB901, with no number: the strip's next, next_number),
     linked to the Terminal strip TB901 when there is one (the owner, Nov 30 2026: "TB901-1"
     typed as a terminal's tag made a strip of its own); any other attrs as they are."""
     from .panelwiring import terminal_block
@@ -97,7 +123,20 @@ def typed_terminal(project, ins, attrs):
         return attrs
     got = split_typed(project, typed)
     if got is None:
-        return attrs
+        # (a strip's tag typed alone, TB901, on a terminal with no number of its own: the
+        # strip's next number; a terminal block of several poles numbers its poles itself)
+        from .panelwiring import block_poles
+        if not typed or (attrs.get("TERM") or "").strip() or \
+                typed.upper() == (ins.attrs.get("TAG") or "").strip().upper() or \
+                (not fp and block_poles(ins)):
+            return attrs
+        dev = tags.find_tag(project, typed)
+        if dev is not None and not is_strip_device(dev[1]):
+            return attrs                # (another device's tag: not a strip's)
+        num = next_number(project, ins, typed)
+        if dev is None and num == "1":
+            return attrs                # (no such strip yet: a tag as typed, TB901-A)
+        got = (typed.upper(), num)
     out = dict(attrs, TAG=got[0], TERM=got[1])
     dev = strip_named(project, got[0])
     if fp:

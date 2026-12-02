@@ -1714,7 +1714,11 @@ window, the Properties panel or when Insert asks which strip), makes it terminal
 TB901: its Tag TB901 and its Terminal number 1, linked to the Terminal strip TB901 when
 there is one. The same goes for a terminal block's footprint (TB901-24). Only when what
 follows the last dash is a number, and no device is tagged with the whole of it; anything
-else stays the tag as typed. Terminals tagged so before 0.31.1: <b>Update numbers and
+else stays the tag as typed. <b>The strip's tag alone</b>, TB901, on a terminal with no
+Terminal number of its own, gives it the strip's next number: after the highest it has (1 to
+10 used: 11; gaps are left for spares), counted among the schematic terminals for a symbol
+and among the footprints for a footprint; a tag no strip has yet stays as typed. Terminals
+tagged so before 0.31.1: <b>Update numbers and
 cross-references...</b> offers to convert them all (below); double-click one and OK converts
 that one.</li>
 <li><b>PLC input</b> and <b>PLC output</b> points belong to a <b>PLC I/O card</b> the same
