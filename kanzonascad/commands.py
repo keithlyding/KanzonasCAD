@@ -5498,9 +5498,15 @@ class ScootCmd(_TwoPoint):
             self.ctx.message(self.why)
             self.finish()
             return
+        olds = {e.id: sheet.entities[e.id] for e in got
+                if isinstance(e, M.Wire) and e.id in sheet.entities}
         with self.ctx.edit(self.title) as ed:
             # (a wire squeezed to nothing between what moves and what stays goes)
             put_changed(ed, sheet, got)
+            # (a wire stretched by the branch moving, its end and the run beside it slid,
+            # keeps clear of the pins it would cross, as with Move and Stretch: the battery,
+            # seed 603, step 864, a run slid through a terminal block's pins)
+            _stretched_clear(ed, sheet, olds)
         self.ctx.message("Scooted %s%s" % (M.fmt_inches(abs(d)), "" if self.only else
                                            " with everything attached (%d objects)"
                                            % len(got)))
@@ -5796,7 +5802,7 @@ class TerminalsOnJunctionsCmd(Command):
         self.items = JT.ordered(self.ctx.project, items)
         tags_ = sorted({st.tag for st in strips.find(self.ctx.project, wires=False,
                                                      jumpers=False)
-                        if not strips.unassigned(st)}, key=strips.natural)
+                        if not strips.unassigned(st)}, key=strips.natural_order)
         self.step = "tag"
         self.ctx.prompt("%d junction(s) on %d sheet(s): the strip's tag (as TB901)" % (
             len(self.items), len({s.id for s, _q in self.items})),
@@ -5942,7 +5948,7 @@ class NumberFootprintsCmd(Command):
                              "are" % (len(ents) - len(self.ents)))
         devs = tags.devices(self.ctx.project)
         found = sorted({t for t in (fpnumber.strip_tag(e, devs) for e in self.ents) if t},
-                       key=strips.natural)
+                       key=strips.natural_order)
         if len(found) > 1:
             self.ctx.message("These footprints are of %d strips (%s): select one strip's "
                              "footprints" % (len(found), ", ".join(found)))

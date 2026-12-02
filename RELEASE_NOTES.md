@@ -6,6 +6,27 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.12
+
+**New**
+- Color... is on the Home tab's Layers group too, as on the Schematic and Panel tabs.
+
+**Fixed**
+- Moving the mouse over a hatch was very slow. A hatch under the cursor now glows along its
+  outline with its pattern lines lit thin, and moving over it is quick again.
+- Terminal strips: picking terminals on a jumper the drawing makes together with others,
+  Remove jumper now says which ones stay jumpered and why; take a terminal off the wire to
+  part them.
+- UDT properties applied to all is about twice as fast again.
+- A tap off a wire whose number you typed could get another wire's number (1051) when that
+  wire itself became a tap. It now counts from the typed number (105-a).
+- The wiring list now always lists pins that read alike (PLC201:04 and PLC201:4) in the
+  same order.
+- Properties: typing a tag with several objects selected, a source arrow among them, now
+  always says to select the arrow alone.
+- Scoot with everything attached no longer slides a wire through another symbol's pins: the
+  wire takes a way around them, as with Move and Stretch.
+
 ## 0.31.11
 
 0.31.10 was not released; its changes are in this version.

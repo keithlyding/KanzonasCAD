@@ -1093,12 +1093,18 @@ def _sync_pass(ed, project, renumber):
         _note_full(ed, project, gs, page, full)
     # distribution outputs: the input's number with a letter (chains follow, in order)
     def depth(o):
-        # (1 for a tap off a wire, 2 for a tap off that tap...: a distribution outlet starts again)
+        # (1 for a tap off a wire, 2 for a tap off that tap...: a distribution outlet starts
+        # again, and so does a wire with a typed number, a tap of it 105-a whatever that wire
+        # taps: counted through it, a tap of a typed 105 that a bus made a tap took 105 and a
+        # bare 1 for its second level, 1051, another wire's number on page 1; the long
+        # battery, 0.31.3, seed 4602, step 857)
         d, seen = 0, set()
         while o in outputs and len(outputs[o]) == 3 and o not in seen:
             seen.add(o)
             d += 1
             o = outputs[o][0]
+            if o in fixed:
+                break
         return d
 
     def style(o):

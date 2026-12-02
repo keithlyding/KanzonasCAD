@@ -56,6 +56,37 @@ def _bends(path, a, b, limit=LASSO_BEND):
 GLOW_LIMIT = 6000           # path elements past which the hover glow is drawn plainly
 
 
+def glow_paths(e):
+    """(strokes, fills, thin) of an entity lit by the hover glow: what entities_path gives,
+    but a pattern hatch's lines (its own, or a block's hatch's) in thin, lit with a plain
+    one-pixel line, its outline glowing (the halo and bright line, smoothed and up to 9 pixels
+    wide, took 0.2 s a mouse move over one hatch's 96 lines across a sheet)."""
+    hatches = [e] if isinstance(e, M.Hatch) else \
+        [w for w in e.world_entities() if isinstance(w, M.Hatch)] if isinstance(e, M.Insert) \
+        else []
+    if not any(not h.solid() for h in hatches):
+        strokes, fills = entities_path([e])
+        return strokes, fills, QPainterPath()
+    if isinstance(e, M.Hatch):
+        rest = [M.Polyline(lp, True) for lp in e.loops]
+        pats = [e]
+    else:
+        rest, pats = [], []
+        for w in e.world_entities():
+            if isinstance(w, M.Hatch) and not w.solid():
+                rest += [M.Polyline(lp, True) for lp in w.loops]
+                pats.append(w)
+            else:
+                rest.append(w)
+    strokes, fills = entities_path(rest)
+    thin = QPainterPath()
+    for h in pats:
+        for a, b in h.pattern_lines():
+            thin.moveTo(a[0], a[1])
+            thin.lineTo(b[0], b[1])
+    return strokes, fills, thin
+
+
 def _local_parts(e, rect):
     """The plain entities of e whose box touches rect: e itself, or, for a block reference,
     the lines, arcs and texts of its drawing that come into rect (its drawing in sheet
@@ -1739,23 +1770,24 @@ class CadView(QWidget):
             if got is None or got[0] is not e:
                 if len(self._glow_paths) > 4000:
                     self._glow_paths.clear()
-                got = self._glow_paths[id(e)] = (e, entities_path([e]))
+                got = self._glow_paths[id(e)] = (e, glow_paths(e))
             return got[1]
         if len(ents) == 1:
-            strokes, fills = one(ents[0])
+            strokes, fills, thin = one(ents[0])
         else:
             key = tuple(sorted(id(e) for e in ents))
             got = getattr(self, "_glow_many", None)
             if got is not None and got[0] == key and all(
                     a is b for a, b in zip(got[1], sorted(ents, key=id))):
-                strokes, fills = got[2]
+                strokes, fills, thin = got[2]
             else:
-                strokes, fills = QPainterPath(), QPainterPath()
+                strokes, fills, thin = QPainterPath(), QPainterPath(), QPainterPath()
                 for e in ents:
-                    s_, f_ = one(e)
+                    s_, f_, t_ = one(e)
                     strokes.addPath(s_)
                     fills.addPath(f_)
-                self._glow_many = (key, sorted(ents, key=id), (strokes, fills))
+                    thin.addPath(t_)
+                self._glow_many = (key, sorted(ents, key=id), (strokes, fills, thin))
         # a big block (a footprint from a maker's drawing) gets the bright line only, not
         # smoothed: its soft halo took seconds to draw, just from the mouse passing over it
         big = strokes.elementCount() + fills.elementCount() > GLOW_LIMIT
@@ -1781,6 +1813,16 @@ class CadView(QWidget):
         p.setPen(Qt.NoPen)
         p.setBrush(bright)
         p.drawPath(fills)
+        if not thin.isEmpty():
+            # (a hatch's pattern lines lit thin, one pixel, not smoothed: the halo and bright
+            # line over them took a tenth of a second for one hatch, the owner, Dec 2026:
+            # "When I browse the mouse over, it's really laggy")
+            p.setRenderHint(QPainter.Antialiasing, False)
+            pen = QPen(bright, 1)
+            pen.setCosmetic(True)
+            p.setPen(pen)
+            p.setBrush(Qt.NoBrush)
+            p.drawPath(thin)
         p.setRenderHint(QPainter.Antialiasing, smooth)
 
     def _paint_grips(self, p, pal):

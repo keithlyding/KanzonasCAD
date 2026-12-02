@@ -316,6 +316,45 @@ class ArrowNameTypedTest(unittest.TestCase):
             self.assertEqual(self.s1.entities[other.id].num, "1077")
             self.assertEqual(len(self.p.undo_stack), n)
 
+    def test_panel_several_with_a_source_says_why_whatever_comes_first(self):
+        # (the reason given before anything is tried, not another arrow's when it came
+        # first: a destination on a wire with a typed number, whose name numbering puts back,
+        # picked before a source on a numbered wire; the long battery, seed 202611270, step
+        # 669)
+        with self.p.edit("w") as ed:
+            typed = ed.add(self.s1, M.Wire([(2.0, 8.0), (8.0, 8.0)]))
+        with self.p.edit("n") as ed:
+            wirenums.set_number(ed, self.p, self.s1, self.s1.entities[typed.id], "101-1")
+        with self.p.edit("destination") as ed:
+            dest = ed.add(self.s1, M.Insert(DST, (8.0, 8.0), 0.0, 1.0, False,
+                                              {"TAG": "122"}, self.lib.get("symbol", DST), 0.1))
+        with self.p.edit("w") as ed:
+            ed.add(self.s1, M.Wire([(2.0, 3.0), (6.0, 3.0)]))
+        other = self.place(self.s1, SRC, (6.0, 3.0))
+        self.assertLess(dest.id, other.id)
+        before = {i: self.s1.entities[i].to_dict() for i in (dest.id, other.id)}
+        n = len(self.p.undo_stack)
+        self.v.show_sheet(self.s1.id)
+        if self.win.props_dock.isHidden():
+            self.win.properties()
+        self.v.set_selection({dest.id, other.id})
+        self.win._props_wait.stop()
+        self.win.props_fill()
+        w = self.win.props_panel.widgets["TAG"]
+        w.setText("401")
+        w.setModified(True)
+        # (the destination's name put back by numbering, as on the battery's drawing: its
+        # reason came first when it was tried first)
+        real = wirenums.name_refused
+        wirenums.name_refused = lambda *a: "numbering names it 101-1"
+        try:
+            w.editingFinished.emit()
+        finally:
+            wirenums.name_refused = real
+        self.assertIn("select it alone", self.win.statusBar().currentMessage())
+        self.assertEqual({i: self.s1.entities[i].to_dict() for i in before}, before)
+        self.assertEqual(len(self.p.undo_stack), n)
+
     def test_panel_several_selected_with_a_source_says_why(self):
         # (its name is its wire's number: one at a time, as a wire's number is typed)
         src, dst = self.linked()

@@ -19,6 +19,7 @@ BUDGET = {
     "edit_add": 2.0,            # 1,000 lines added one edit each, on that sheet
     "edit_move": 2.0,           # 1,000 lines moved in one edit, then drawn
     "hover": 0.01,              # one mouse move over the dense sheet (per move)
+    "hatch_hover": 0.03,        # a mouse move in and out of a sheet-wide pattern hatch, drawn
     "snap_move": 0.03,          # one mouse move in a command, snaps on, and the screen drawn
     "view_step": 0.016,         # a pan or wheel zoom step shown (60 a second): the last picture
                                 # moved and scaled, no object drawn again until it stops
@@ -1036,6 +1037,43 @@ def run(log_path):
                 "DXF of 1,000 blocks imported %.2f s (%d objects), BOM %.3f s"
                 % (do, dz, dl * 1000, caught, dp, dm, du, di, got["count"], db))
     log.check("speed budget (notes, hatches, leaders, imports)", notes_sheet)
+
+    def hatch_hover():
+        # (the owner, Dec 2026, one or two hatches on a sheet: "When I browse the mouse over,
+        # it's really laggy": the hover glow drew its halo over every pattern line, 0.2 s a
+        # move; now its outline glows and its lines are lit thin)
+        from PySide6.QtCore import QEvent, Qt
+        from PySide6.QtGui import QMouseEvent
+        w = state["win"]
+        d = w.new_project()
+        v = d.view
+        p, s = v.project, v.sheet()
+        x0, y0, x1, y1 = s.layout_frame()
+        with p.edit("Hatch") as ed:
+            ed.add(s, M.Hatch([[(x0 + 1, y0 + 1), (x1 - 1, y0 + 1), (x1 - 1, y1 - 1),
+                                (x0 + 1, y1 - 1)]], "ANSI31"))
+        v.zoom("sheet")
+        app.processEvents()
+        v.repaint()
+        worst, lit = 0.0, 0
+        for i in range(40):
+            # (along its left edge, on and off it: the hover lit and unlit in turn)
+            q = (x0 + (1.002 if i % 2 else 0.4), y0 + 2 + i * 0.1)
+            pos = v.to_screen(q)
+            t = time.perf_counter()
+            app.sendEvent(v, QMouseEvent(QEvent.MouseMove, pos, v.mapToGlobal(pos),
+                                         Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+            v.repaint()
+            worst = max(worst, time.perf_counter() - t)
+            lit += v._hover is not None
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        assert lit, "the hatch was never lit"
+        assert worst < BUDGET["hatch_hover"], "a mouse move over a hatch took %.1f ms" % (
+            worst * 1000)
+        return "a mouse move in and out of a sheet-wide hatch, drawn: the slowest %.1f ms " \
+            "(lit %d of 40)" % (worst * 1000, lit)
+    log.check("speed budget (hatch hover)", hatch_hover)
 
     def ladder_sheet():
         w = state["win"]

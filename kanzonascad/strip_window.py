@@ -62,6 +62,9 @@ class StripEditorDialog(QDialog):
                                    QAbstractItemView.EditKeyPressed)
         self.table.itemChanged.connect(self._typed)
         row.addWidget(self.table, 1)
+        self.note = QLabel()
+        self.note.setObjectName("strip_note")
+        self.note.setWordWrap(True)
         side = QVBoxLayout()
         self.buttons = {}
         for key, text, tip, fn in (
@@ -96,6 +99,7 @@ class StripEditorDialog(QDialog):
         side.addStretch(1)
         row.addLayout(side)
         rv.addLayout(row, 1)
+        rv.addWidget(self.note)
         split.addWidget(right)
         split.setSizes([220, 880])
         lay.addWidget(split, 1)
@@ -138,6 +142,7 @@ class StripEditorDialog(QDialog):
         return got
 
     def show_strip(self, i):
+        self.note.setText("")
         if not 0 <= i < len(self.found):
             self.cur = None
             return
@@ -245,8 +250,15 @@ class StripEditorDialog(QDialog):
         if self.cur is None:
             return
         got = self.picked()
-        self.layout_of(self.cur).remove_jumper(got)
+        lay = self.layout_of(self.cur)
+        kept = lay.wired(got)
+        lay.remove_jumper(got)
         self.fill(got)
+        # (said in the window, not in a box over it: a jumper the drawing makes stays)
+        self.note.setText("" if not kept else
+                          "%s: on one wire in the drawing, so they are jumpered; that jumper "
+                          "can't be removed here. Take a terminal off the wire to part them."
+                          % ", ".join("%s-%s" % (lay.tag, n) for n in kept))
 
     def _typed(self, it):
         if self._filling or self.cur is None or it.column() != 0:

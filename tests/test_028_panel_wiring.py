@@ -19,6 +19,20 @@ from kanzonascad import report_sheets as RS
 from kanzonascad import tags
 
 
+class NaturalOrderTest(unittest.TestCase):
+    def test_alike_in_one_order(self):
+        """Two that read alike by number (PLC201:04, PLC201:4) in one order whatever order
+        they come in: the wiring list's "goes to" changed between runs (the long battery,
+        seed 202611308, step 449: sorted from a set)."""
+        from kanzonascad import strips
+        a = ["PLC201:4", "PLC201:04", "PLC201:10", "PLC201:2"]
+        want = ["PLC201:2", "PLC201:04", "PLC201:4", "PLC201:10"]
+        self.assertEqual(sorted(a, key=strips.natural_order), want)
+        self.assertEqual(sorted(reversed(a), key=strips.natural_order), want)
+        self.assertEqual(strips.ordered(["4", "04", "2"], None),
+                         strips.ordered(["04", "4", "2"], None))
+
+
 class PanelWiringTest(unittest.TestCase):
     def setUp(self):
         self.win, self.v = window()

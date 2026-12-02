@@ -46,6 +46,13 @@ def natural(t):
     return ([int(x) if x.isdigit() else x for x in _DIGITS.split(t or "")], t or "")
 
 
+def natural_order(t):
+    """natural(t), two that read alike (PLC201:04 and PLC201:4) then by their text: one order
+    whatever order they came in (sorted from a set, it changed from one run to the next; the
+    long battery, seed 202611308, step 449: the wiring list's "goes to")."""
+    return (natural(t), t or "")
+
+
 def is_terminal(e):
     """A placed schematic symbol numbered on a strip (its TERM attribute)."""
     d = getattr(e, "defn", None)
@@ -184,7 +191,7 @@ def ordered(nums, stored):
         if n in have and n not in seen:
             out.append(n)
             seen.add(n)
-    new = sorted((n for n in nums if n not in seen), key=natural)
+    new = sorted((n for n in nums if n not in seen), key=natural_order)
     if not out:
         return new
     keys = [natural(m) for m in out]
@@ -561,7 +568,7 @@ def landings_text(landings, loc, most=None):
             n += " (%s)" % there
         if n not in names:
             names.append(n)
-    names = sorted(names, key=natural) if len(names) > 1 else names
+    names = sorted(names, key=natural_order) if len(names) > 1 else names
     if most is not None and len(names) > most:
         return "%s +%d" % (", ".join(names[:most - 1]), len(names) - most + 1)
     return ", ".join(names)
@@ -724,6 +731,12 @@ class Layout:
             self.rows[i]["jumper"] = jid
         return True
 
+    def wired(self, picked):
+        """The numbers of the picked terminals on a jumper the drawing makes (Row.drawn_jumper:
+        on junctions of one wire), which remove_jumper leaves."""
+        return [self.rows[i]["num"] for i in sorted(set(picked))
+                if 0 <= i < len(self.rows) and self.rows[i].get("drawn")]
+
     def remove_jumper(self, picked):
         """The picked terminals taken off their jumpers (one left alone bridges nothing), but
         those the drawing jumpers (terminals on junctions of one wire: Row.drawn_jumper),
@@ -791,7 +804,7 @@ class Layout:
         """What the settings keep of the strip ({} when it is all as the drawing says)."""
         nums = [r["num"] for r in self.rows if r["num"]]
         out = {}
-        if nums != sorted(nums, key=natural):
+        if nums != sorted(nums, key=natural_order):
             out["order"] = nums
         spares = [r["num"] for r in self.rows if r["spare"] and r["num"]]
         if spares:
