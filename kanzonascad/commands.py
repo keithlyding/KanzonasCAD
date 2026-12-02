@@ -5777,7 +5777,7 @@ class TerminalsOnJunctionsCmd(Command):
         self.items = JT.ordered(self.ctx.project, items)
         tags_ = sorted({st.tag for st in strips.find(self.ctx.project, wires=False,
                                                      jumpers=False)
-                        if not strips.unassigned(st)}, key=strips.natural)
+                        if not strips.unassigned(st)}, key=strips.natural_order)
         self.step = "tag"
         self.ctx.prompt("%d junction(s) on %d sheet(s): the strip's tag (as TB901)" % (
             len(self.items), len({s.id for s, _q in self.items})),
@@ -5862,7 +5862,7 @@ class NumberFootprintsCmd(Command):
                              "are" % (len(ents) - len(self.ents)))
         devs = tags.devices(self.ctx.project)
         found = sorted({t for t in (fpnumber.strip_tag(e, devs) for e in self.ents) if t},
-                       key=strips.natural)
+                       key=strips.natural_order)
         if len(found) > 1:
             self.ctx.message("These footprints are of %d strips (%s): select one strip's "
                              "footprints" % (len(found), ", ".join(found)))

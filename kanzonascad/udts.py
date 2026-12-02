@@ -637,7 +637,10 @@ def tag_of(e):
 
 
 def _names(project, udt):
-    return CI._block_names(project, udt.circuit(members=udt.members))
+    """{UDT block name: the name it goes by in project}, as CI._block_names gives for its
+    circuit (the same blocks: no circuit made for it, a copy of every member each time, the
+    self-test's "speed budget (UDTs)")."""
+    return {n: M.project_block_name(project, n, d.kind) for n, d in udt.defs().items()}
 
 
 def expected(project, udt, m, at, angle, scale, names=None):
@@ -1013,8 +1016,9 @@ def _keep(ed, sheet, gid, inst, udt):
         inst["id"] = gid
         udts[gid] = inst
     types = dict(sheet.udt_types)
-    if udt is not None and inst is not None:
-        types.setdefault(inst["type"], udt.to_dict())
+    if udt is not None and inst is not None and inst["type"] not in types:
+        # (copied only when the sheet hasn't one: setdefault copied it every time)
+        types[inst["type"]] = udt.to_dict()
     used = {v["type"] for v in udts.values()}
     types = {k: v for k, v in types.items() if k in used}
     ed.sheet_meta(sheet, udts=udts, udt_types=types)

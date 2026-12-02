@@ -151,8 +151,8 @@ with objects selected, picking a layer moves them to it. The Schematic tab's box
 
 <h2>Colors and layers</h2>
 <p>As in AutoCAD, every object takes its <b>layer's color</b> (ByLayer) unless you give it its
-own: select it and use <b>Color...</b> (Modify menu, or the Schematic and Panel tabs) to pick a
-color, or to set it back to ByLayer. A symbol or footprint's lines follow the color of the
+own: select it and use <b>Color...</b> (Modify menu, or the Layers group of the Home,
+Schematic and Panel tabs) to pick a color, or to set it back to ByLayer. A symbol or footprint's lines follow the color of the
 layer it sits on, or its own color if you gave it one.</p>
 <p><b>Wire layers</b> are WIRES, a layer named WIRE..., one with a gauge or wire color, one Add
 wire layers made, and one made in Project properties, Wire layers. Each sheet has a <b>default
@@ -239,9 +239,10 @@ are on one layer with one size.</p>
 it (the box shows their layer, empty when they are on several); with nothing selected it
 becomes the current layer. A hidden layer isn't drawn, printed or picked; a locked one
 is drawn but its objects can't be selected or changed. <b>Layers...</b> lists them all (On,
-Locked, color, current layer). Quicker, on the Home tab's Layers group (the Panel tab has the
-layer box, the layer list, Layers..., Color, Hide layer and Show all too; the Schematic tab the
-same with the wire layer box in place of the layer box) and the Modify menu:</p>
+Locked, color, current layer). Quicker, on the Home tab's Layers group (the layer box, the
+layer list, Layers..., Color and the buttons below; the Panel tab has the layer box, the layer
+list, Layers..., Color, Hide layer and Show all too; the Schematic tab the same with the wire
+layer box in place of the layer box) and the Modify menu:</p>
 <ul>
 <li>The <b>layer list</b> button next to the current layer: every layer with its light bulb
 (click to hide or show it) and lock (click to lock or unlock it).</li>
@@ -2026,8 +2027,8 @@ free one) is that terminal from then on.</li>
 jumper with them join it). <b>Remove jumper</b> takes the terminals picked off their jumper (a
 jumper left with one terminal is gone). Jumpers are listed in the editor and on the terminal
 plan, not drawn on the schematic. Terminals of one strip sitting on junctions of one wire
-are always jumpered: that jumper comes from the drawing, so it comes back while they sit
-there.</li>
+are always jumpered: that jumper comes from the drawing, so Remove jumper leaves it (the
+window says which terminals, under the list); take a terminal off the wire to part them.</li>
 </ul>
 <p><b>OK</b> puts the new numbers on the terminals on the drawing (every place each is drawn) and
 keeps each strip's order, spares and jumpers with the project, all the strips changed in one
@@ -2649,7 +2650,8 @@ number with it; a DWG's multileaders aren't readable yet).</li>
 <h2>Selecting and grips</h2>
 <ul>
 <li>The object under the cursor <b>lights up</b> (a bright line with a blue glow) and the
-cursor's square fills in: that is what a click selects.</li>
+cursor's square fills in: that is what a click selects. A hatch with a pattern glows along its
+outline, its pattern lines lit with a thin bright line.</li>
 <li>Over an object that is <b>already selected</b>, a four-way arrow shows beside the square:
 press there and <b>drag</b> to move the selection, and let go where it goes (on the snap grid,
 and straight with Ortho). Hold <b>Ctrl</b> when you let go to leave the originals and drop a

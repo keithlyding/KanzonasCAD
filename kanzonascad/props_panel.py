@@ -58,13 +58,14 @@ class Field:
     object (get: its value, or NA when it hasn't one) and how it is set (put(ed, s, cur, value),
     inside the panel's one step; or alone(cur, value), a step of its own: a wire's number, or
     a source arrow's name renumbering its wire, with it selected alone: one that also has a
-    put returns False when it leaves the value to put)."""
+    put returns False when it leaves the value to put); refuse(ents, value): why the value
+    can't be set on these objects together, or None, asked before any is changed."""
 
     def __init__(self, key, label, kind, get, put=None, alone=None, choices=(), lo=-1e9,
                  hi=1e9, step=0.125, decimals=4, suffix="", tip="", blank="", row=None,
-                 single=False):
+                 single=False, refuse=None):
         self.key, self.label, self.kind = key, label, kind
-        self.get, self.put, self.alone = get, put, alone
+        self.get, self.put, self.alone, self.refuse = get, put, alone, refuse
         self.choices = tuple(choices)
         self.lo, self.hi, self.step, self.decimals = lo, hi, step, decimals
         self.suffix, self.tip, self.blank = suffix, tip, blank
@@ -256,8 +257,18 @@ def block_fields(win, project, sheet, ents):
             return False
         win.arrow_renumbers(win.view(), cur, value)
         return True
+
+    def tag_refuse(ents_, value):
+        # (several with a source arrow on a numbered wire: that one reason, whichever object
+        # comes first, not another arrow's "numbering names it" when that one came first; the
+        # long battery, seed 202611270, step 669)
+        if len(ents_) > 1 and any(wirenums.renumbers(project, sheet, e, (value or "").strip())
+                                  is not None for e in ents_):
+            return "a source arrow's name is its wire's number: select it alone to renumber " \
+                "the wire"
+        return None
     out.append(Field("TAG", "Tag", "text", tag_get, _attr_put(win, project, "TAG"),
-                     alone=tag_alone,
+                     alone=tag_alone, refuse=tag_refuse,
                      tip="Its device tag; typed, it is locked (numbering leaves it alone)"
                      if not fp else "The device it is: typed, the device with that tag"))
     out.append(Field("parent", "Belongs to", "info",
@@ -1015,6 +1026,9 @@ class Properties:
         try:
             if isinstance(value, ValueError):
                 raise value
+            why = f.refuse(ents, value) if f.refuse is not None else None
+            if why:
+                raise ValueError(why)
             taken = f.alone is not None and (f.put is None or len(ents) == 1) and \
                 f.alone(ents[0], value) is not False
             if not taken:

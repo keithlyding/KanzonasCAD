@@ -96,6 +96,37 @@ class TerminalsOnJunctionsTest(unittest.TestCase):
         self.assertEqual(self.terminals("TB6"), [])
         self.assertEqual(len(self.terminals("TB5")), 3)
 
+    def test_a_jumper_the_drawing_makes_stays(self):
+        """Terminal strips: Remove jumper leaves a jumper the drawing makes (its terminals on
+        one wire), saying why in the window; one added by hand still comes off (the owner, Dec
+        2026: "refuse because it's needed"; the battery, seed 582, step 97: the window showed
+        none, and the strip had it back from the drawing)."""
+        from kanzonascad import strip_window
+        d = self.bus()
+        self.run_on(d["S1"], "TB5")
+        self.run_on(d["S2"], "TB6")
+        dlg = strip_window.StripEditorDialog(self.win, self.p)
+        try:
+            tags = [st.tag for st in dlg.found]
+            dlg.list.setCurrentRow(tags.index("TB5"))
+            lay = dlg.layout_of(dlg.cur)
+            dlg.pick([0, 1])
+            dlg.remove_jumper()
+            self.assertEqual(lay.jumpers(), [["1", "2", "3"]])
+            self.assertIn("TB5-1, TB5-2", dlg.note.text())
+            self.assertFalse(dlg.changed())
+            # (a spare jumpered to them by hand: that one comes off)
+            dlg.fill([lay.add_spare(2)])
+            dlg.pick([2, 3])
+            dlg.add_jumper()
+            self.assertEqual(lay.jumpers(), [["1", "2", "3", "4"]])
+            dlg.pick([3])
+            dlg.remove_jumper()
+            self.assertEqual(lay.jumpers(), [["1", "2", "3"]])
+            self.assertEqual(dlg.note.text(), "")
+        finally:
+            dlg.reject()
+
     def test_numbered_from_the_source_end(self):
         d = self.bus(source_right=True)
         self.run_on(d["S1"], "TB5")

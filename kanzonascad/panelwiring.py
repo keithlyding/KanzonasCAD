@@ -453,7 +453,7 @@ def describe_missing(found):
     by_block = {}
     for _s, f in found:
         by_block.setdefault(f.block_name, []).append((f.attrs.get("TAG") or "?").strip())
-    parts = ["%s: %s" % (b, ", ".join(sorted(set(t), key=strips.natural)))
+    parts = ["%s: %s" % (b, ", ".join(sorted(set(t), key=strips.natural_order)))
              for b, t in sorted(by_block.items())]
     n = len(found)
     return ("%d footprint%s ha%s no terminal positions, so no labels (%s); give %s block "

@@ -2497,7 +2497,7 @@ def strips_right(project):
         nums = [r.num for r in st.rows if r.num]
         assert len(nums) == len(set(nums)), "strip %s has a number twice: %r" % (st.tag, nums)
         if st.key not in kept and "tag:" + st.tag.upper() not in kept:
-            assert nums == sorted(nums, key=strips.natural), \
+            assert nums == sorted(nums, key=strips.natural_order), \
                 "strip %s out of number order with nothing kept: %r" % (st.tag, nums)
             CHECKED["terminal strip in number order"] += 1
         for r in st.rows:
@@ -2750,8 +2750,9 @@ def panel_wiring_right(project):
             n = pull.landing_name(x, pin)
             there = pull.location_of(s, x)
             out.add(n + (" (%s)" % there if there and there != loc else ""))
-        # (as written: a block's name may hold a comma, "PLC ... module, points 8-15")
-        return sorted(out, key=strips.natural)
+        # (as written: a block's name may hold a comma, "PLC ... module, points 8-15"; two
+        # that read alike in their text's order, as the list writes them)
+        return sorted(out, key=strips.natural_order)
 
     def pin_ends(s, e, name, q, loc):
         """[(numbers, landings)] of the groups on a pin, or None when one is left out."""

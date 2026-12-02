@@ -960,8 +960,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             # schematic tabs")
             ("Dimensions", "small", [a["dim_linear"], a["dim_aligned"], a["leader"],
                                       a["dim_units"]]),
-            ("Layers", "small", [self.layer_box, self.layer_states, a["layers"], a["lay_off"],
-                                 a["lay_iso"], a["lay_on"], a["lay_lock"], a["lay_unlock"]]),
+            # (Color as on the Schematic and Panel tabs: the owner, Dec 2026, "Layer color not
+            # in the home tab (needs to be), just like how it is in panel tab")
+            ("Layers", "small", [self.layer_box, self.layer_states, a["layers"],
+                                 a["object_color"], a["lay_off"], a["lay_iso"], a["lay_on"],
+                                 a["lay_lock"], a["lay_unlock"]]),
             ("Zoom", "small", [a["zoom_ext"], a["zoom_sheet"], a["zoom_in"], a["zoom_out"]]),
         ])
         # schematic and panel work, both always there (any sheet can hold either)

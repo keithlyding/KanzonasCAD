@@ -6,6 +6,25 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.9
+
+**New**
+- Color... is on the Home tab's Layers group too, as on the Schematic and Panel tabs.
+
+**Fixed**
+- Moving the mouse over a hatch was very slow. A hatch under the cursor now glows along its
+  outline with its pattern lines lit thin, and moving over it is quick again.
+- Terminal strips: Remove jumper no longer takes off a jumper the drawing makes (terminals of
+  one strip on the same wire). The window says which terminals and why; take a terminal off
+  the wire to part them.
+- UDT properties applied to all is about twice as fast again.
+- A tap off a wire whose number you typed could get another wire's number (1051) when that
+  wire itself became a tap. It now counts from the typed number (105-a).
+- The wiring list now always lists pins that read alike (PLC201:04 and PLC201:4) in the
+  same order.
+- Properties: typing a tag with several objects selected, a source arrow among them, now
+  always says to select the arrow alone.
+
 ## 0.31.8
 
 0.31.7 was not released; its changes are in this version.

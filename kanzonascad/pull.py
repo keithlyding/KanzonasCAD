@@ -57,7 +57,21 @@ def landing_name(ins, pin):
 
 def is_terminal(ins):
     d = ins.defn
-    return d is not None and any(a.get("attr") == "TERM" for a in d.attr_texts)
+    if d is None:
+        return False
+    # (worked out once per block: a strip's numbers looked through every symbol, 2,800 on
+    # the self-test's sheet, for each UDT put on it; a block is changed by a new BlockDef, and
+    # its attribute list is kept with it)
+    got = _TERM_BLOCKS.get(id(d))
+    if got is None or got[0] is not d or got[1] is not d.attr_texts:
+        if len(_TERM_BLOCKS) > 20000:
+            _TERM_BLOCKS.clear()
+        got = _TERM_BLOCKS[id(d)] = (d, d.attr_texts,
+                                     any(a.get("attr") == "TERM" for a in d.attr_texts))
+    return got[2]
+
+
+_TERM_BLOCKS = {}   # id(BlockDef) -> (it, its attr_texts list, has a TERM attribute)
 
 
 def _sheet_landings(sheet):

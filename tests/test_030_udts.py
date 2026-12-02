@@ -73,6 +73,21 @@ class UdtTest(unittest.TestCase):
     def udt(self, name=VFD):
         return self.lib.udts()[0][name]
 
+    def test_block_names_as_the_circuit_gives_them(self):
+        # (udts._names reads the UDT's blocks, no circuit made: the same names, a footprint
+        # whose name a symbol of the project has kept apart too; 0.31.9, the self-test's
+        # "speed budget (UDTs)")
+        from kanzonascad import circuits as CI
+        u = self.udt()
+        want = CI._block_names(self.p, u.circuit(members=u.members))
+        self.assertEqual(U._names(self.p, u), want)
+        name, d = next(iter(u.defs().items()))
+        with self.p.edit("clash") as ed:
+            other = M.BlockDef(name, "footprint" if d.kind == "symbol" else "symbol", [])
+            ed.block(other)
+        self.assertEqual(U._names(self.p, u),
+                         CI._block_names(self.p, u.circuit(members=u.members)))
+
     def insert(self, udt, at, choices=None, values=None, *typed):
         self.win.ask_udt = lambda: (udt, choices or {}, values or {})
         try:

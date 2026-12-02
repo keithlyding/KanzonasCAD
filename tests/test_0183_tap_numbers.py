@@ -40,6 +40,25 @@ class TapNumberTest(unittest.TestCase):
                 for i, y in enumerate((8.0, 7.5, 7.0)):
                     ed.add(self.s, M.Wire([(x + 0.25 * i, y), (x + 0.25 * i, 4.0)]))
 
+    def test_a_tap_off_a_typed_number_counts_from_it(self):
+        """A wire with a typed number starts its taps again, whatever it taps itself: its tap
+        is 2105-a, not a tap's tap (the battery, seed 4602, step 857: a bus made the typed
+        105 a tap, and the tap off it, tap style -a, took 105 and a bare 1 at the second
+        level, 1051, another wire's number)."""
+        with self.p.edit("tap style") as ed:
+            ed.project_settings({"tap_style": "-a"})
+        with self.p.edit("wires") as ed:
+            typed = ed.add(self.s, M.Wire([(2.0, 6.0), (8.0, 6.0)]))
+            ed.add(self.s, M.Wire([(5.0, 6.0), (5.0, 3.0)]))         # (its tap)
+        with self.p.edit("n") as ed:
+            wirenums.set_number(ed, self.p, self.s, self.s.entities[typed.id], "2105")
+        self.assertEqual(self.num((5.0, 3.0)), "2105-a")
+        # (a wire put under the typed one's end: it is now a tap off that wire)
+        with self.p.edit("feed") as ed:
+            ed.add(self.s, M.Wire([(2.0, 9.0), (2.0, 4.0)]))
+        self.assertEqual(self.num((2.0, 6.0)), "2105")
+        self.assertEqual(self.num((5.0, 3.0)), "2105-a")
+
     def drops(self, x):
         return [self.num((x + 0.25 * i, 4.0)) for i in range(3)]
 

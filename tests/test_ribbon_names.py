@@ -45,6 +45,22 @@ class RibbonNamesTest(unittest.TestCase):
             v.project.saved_at = len(v.project.undo_stack)
             win.close()
 
+    def test_color_on_every_layers_group(self):
+        """Color... on the Home tab's Layers group, as on the Schematic and Panel tabs' (the
+        owner, Dec 2026: "Layer color not in the home tab (needs to be), just like how it is
+        in panel tab")."""
+        from PySide6.QtWidgets import QToolButton
+        win, v = window()
+        try:
+            r = win.ribbon
+            for tab in ("Home", "Schematic", "Panel"):
+                page = r.widget(r.tab_index(tab))
+                acts = {b.defaultAction() for b in page.findChildren(QToolButton)}
+                self.assertIn(win.acts["object_color"], acts, tab)
+        finally:
+            v.project.saved_at = len(v.project.undo_stack)
+            win.close()
+
     def test_panduit_starts_wire_duct(self):
         self.assertIn("PANDUIT", C.COMMANDS["DUCT"][1])
         win, v = window()

@@ -43,6 +43,13 @@ def natural(t):
     return [int(x) if x.isdigit() else x for x in _DIGITS.split(t or "")]
 
 
+def natural_order(t):
+    """natural(t), two that read alike (PLC201:04 and PLC201:4) then by their text: one order
+    whatever order they came in (sorted from a set, it changed from one run to the next; the
+    long battery, seed 202611308, step 449: the wiring list's "goes to")."""
+    return (natural(t), t or "")
+
+
 def is_terminal(e):
     """A placed schematic symbol numbered on a strip (its TERM attribute)."""
     d = getattr(e, "defn", None)
@@ -152,6 +159,7 @@ class Strip:
         self.loc = ""
         self.rows = []
         self.jumpers = []
+        self.wired = []             # (the jumpers the drawing makes: terminals on one wire)
 
 
 def unassigned(strip):
@@ -179,7 +187,7 @@ def ordered(nums, stored):
         if n in have and n not in seen:
             out.append(n)
             seen.add(n)
-    new = sorted((n for n in nums if n not in seen), key=natural)
+    new = sorted((n for n in nums if n not in seen), key=natural_order)
     if not out:
         return new
     keys = [natural(m) for m in out]
@@ -482,8 +490,8 @@ def find(project, wires=True, jumpers=True):
                 n = junction_net(ctx, s, e)
                 if n is not None and r.num not in bus.setdefault(n, []):
                     bus[n].append(r.num)
-        st.jumpers = clean_jumpers(list(kept.get("jumpers") or ()) +
-                                   [g for g in bus.values() if len(g) > 1], set(order))
+        st.wired = [g for g in bus.values() if len(g) > 1]
+        st.jumpers = clean_jumpers(list(kept.get("jumpers") or ()) + st.wired, set(order))
         at = {n: i for i, g in enumerate(st.jumpers) for n in g}
         for r in st.rows:
             r.jumper = at.get(r.num) if r.num else None
@@ -551,7 +559,7 @@ def landings_text(landings, loc, most=None):
             n += " (%s)" % there
         if n not in names:
             names.append(n)
-    names = sorted(names, key=natural) if len(names) > 1 else names
+    names = sorted(names, key=natural_order) if len(names) > 1 else names
     if most is not None and len(names) > most:
         return "%s +%d" % (", ".join(names[:most - 1]), len(names) - most + 1)
     return ", ".join(names)
@@ -609,10 +617,14 @@ class Layout:
         self.tag = strip.tag
         self.rows = []
         self._next_jumper = len(strip.jumpers)
+        on_wire = {n for g in getattr(strip, "wired", ()) for n in g}
         for r in strip.rows:
+            # ("wired": on a jumper the drawing makes, its terminals on one wire: it stays,
+            # remove_jumper)
             self.rows.append({"num": r.num, "orig": r.num if not r.spare else None,
                               "spare": r.spare, "places": [(s.id, e.id) for s, e in r.places],
-                              "jumper": r.jumper, "row": r})
+                              "jumper": r.jumper, "row": r,
+                              "wired": r.jumper is not None and r.num in on_wire})
         self.start = self.state()
 
     def state(self):
@@ -713,12 +725,19 @@ class Layout:
             self.rows[i]["jumper"] = jid
         return True
 
+    def wired(self, picked):
+        """The numbers of the picked terminals on a jumper the drawing makes (one wire)."""
+        return [self.rows[i]["num"] for i in sorted(set(picked))
+                if 0 <= i < len(self.rows) and self.rows[i].get("wired")]
+
     def remove_jumper(self, picked):
-        """The picked terminals taken off their jumpers (one left alone bridges nothing).
-        Returns how many."""
+        """The picked terminals taken off their jumpers (one left alone bridges nothing), but
+        those on a jumper the drawing makes (wired: on one wire, they are jumpered whatever is
+        kept; the owner, Dec 2026: "refuse because it's needed"). Returns how many."""
         n = 0
         for i in set(picked):
-            if 0 <= i < len(self.rows) and self.rows[i]["jumper"] is not None:
+            if 0 <= i < len(self.rows) and self.rows[i]["jumper"] is not None and \
+                    not self.rows[i].get("wired"):
                 self.rows[i]["jumper"] = None
                 n += 1
         self._tidy()
@@ -778,7 +797,7 @@ class Layout:
         """What the settings keep of the strip ({} when it is all as the drawing says)."""
         nums = [r["num"] for r in self.rows if r["num"]]
         out = {}
-        if nums != sorted(nums, key=natural):
+        if nums != sorted(nums, key=natural_order):
             out["order"] = nums
         spares = [r["num"] for r in self.rows if r["spare"] and r["num"]]
         if spares:
