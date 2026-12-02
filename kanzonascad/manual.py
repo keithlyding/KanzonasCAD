@@ -1989,7 +1989,17 @@ wire on, so they are not landings. <b>Terminal strip list...</b> lists every ter
 by strip in number order, with the wire numbers on its left and right pins (each wire's own:
 a terminal on a junction shows the run's number on one pin and the branch's, 10004-1, on the
 other) and where it is. A terminal block of several poles (a 3-phase terminal with PE) is a
-row per pole, its number with the pole's pins: <b>7 (L1-T1)</b>, <b>7 (L2-T2)</b>...
+row per pole, its number with the pole's pins: <b>1 (L1-T1)</b>, <b>2 (L2-T2)</b>...</p>
+<p><b>A terminal block of several poles</b> (one schematic symbol, "Terminal 3 phase w PE",
+for terminals that are separate pieces on the panel): each pole has a terminal number of its
+own, in the block's own pin order, counting on from its Terminal number (1, 2, 3, 4 when it has
+none; 7, 8, 9, 10 from 7). To number them otherwise, select the block and type them in the
+Properties panel's <b>Terminal numbers</b>, one for each pole: <b>5, 6, 7, 8</b>. A terminal
+footprint linked to the block (or carrying its tag) with the same Terminal number is that
+pole's footprint: the wiring list (TB201-2: its pins and wires, and where its footprint is)
+and the terminal wire labels go by it, the footprint's left pin being the pole's left pin.
+Four separate terminal symbols in a row are numbered and matched each on its own, as
+before.
 <b>Terminal count...</b> (the same places; on the ribbon, the Terminals button's menu) says
 how many terminals and jumpers the tapped wires need: every wire number tapped off (6001 with
 6001-1, 6001-2... and a tap off a tap, 6001-1a), its taps, and one terminal for the number and

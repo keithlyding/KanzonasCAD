@@ -95,6 +95,7 @@ class Unit:
     def __init__(self, key, name):
         self.key = key
         self.name = name
+        self.pole = None        # (left pin, right pin): a pole of a terminal block of several
         self.loc = ""
         self.symbols = []
         self.footprints = []
@@ -131,12 +132,36 @@ def _unit_key(s, e, devs, strip_tags):
     return None
 
 
+def block_poles(e):
+    """[(number, (left pin, right pin))] of a terminal block of several poles (the owner's
+    TB201, "Terminal 3 phase w PE"), each pole a unit of its own that its numbered footprint
+    stands for; [] for anything else."""
+    if not strips.is_terminal(e):
+        return []
+    from .reports import pole_numbers, terminal_poles
+    poles = terminal_poles(e)
+    if len(poles) < 2:
+        return []
+    return list(zip(pole_numbers(e), poles))
+
+
+def _block_base(s, e):
+    """What a terminal block's poles are keyed by: its device, else the symbol itself."""
+    dev = e.attrs.get("DEV")
+    return ("dev", dev) if dev else ("one", s.id, e.id)
+
+
 def _footprint_key(e, devs, dev_tags, strip_tags):
     """The key of the unit a footprint stands for (as _unit_key), or None."""
     par = e.attrs.get("PARENT") or ""
     tag = (e.attrs.get("TAG") or "").strip().upper()
     term = (e.attrs.get("TERM") or "").strip()
     if term:
+        # (a pole of a terminal block of several: the footprint of the same number, linked to
+        # the block or carrying its tag; the owner, Dec 2 2026)
+        dev = par if par in devs else dev_tags.get(tag) if not par else None
+        if dev is not None and block_poles(devs[dev][1]):
+            return ("pole", ("dev", dev), term)
         if par and par in devs and strips.is_strip_device(devs[par][1]):
             return ("term", par, term)
         if not par and tag:
@@ -175,10 +200,24 @@ class Wiring:
                 dev_tags.setdefault(t, dev)
         by_key = {}
         order = {}
+        pole_tags = {}          # a terminal block of several poles' tag: what its poles go by
         for i, s in enumerate(project.sheets):
             for e in s.inserts():
                 d = e.defn
                 if d is None or d.kind != "symbol":
+                    continue
+                poles = block_poles(e)
+                if poles:
+                    tag = (e.attrs.get("TAG") or "").strip() or pull.no_strip(e)
+                    pole_tags.setdefault(tag.upper(), _block_base(s, e))
+                    for num, pins in poles:
+                        key = ("pole", _block_base(s, e), num)
+                        u = by_key.get(key)
+                        if u is None:
+                            u = by_key[key] = Unit(key, "%s-%s" % (tag, num))
+                            u.pole = pins
+                        u.symbols.append((s, e))
+                        order[id(e)] = (0, i, -e.pos[1], e.pos[0])
                     continue
                 got = _unit_key(s, e, devs, strip_tags)
                 if got is None:
@@ -192,8 +231,10 @@ class Wiring:
                 order[id(e)] = (0 if main else 1, i, -e.pos[1], e.pos[0])
         for u in by_key.values():
             u.symbols.sort(key=lambda t: order[id(t[1])])
-            if u.key[0] == "dev" and u.key[1] in devs:
-                u.loc = pull.location_of(*devs[u.key[1]])
+            dev = u.key[1] if u.key[0] == "dev" else u.key[1][1] if u.key[0] == "pole" and \
+                u.key[1][0] == "dev" else None
+            if dev in devs:
+                u.loc = pull.location_of(*devs[dev])
             else:
                 u.loc = pull.location_of(*u.symbols[0])
         for s in project.sheets:
@@ -203,6 +244,11 @@ class Wiring:
                 if not tags.is_footprint(e):
                     continue
                 key = _footprint_key(e, devs, dev_tags, strip_tags)
+                term = (e.attrs.get("TERM") or "").strip()
+                tag = (e.attrs.get("TAG") or "").strip().upper()
+                if key not in by_key and term and not e.attrs.get("PARENT") and \
+                        tag in pole_tags:
+                    key = ("pole", pole_tags[tag], term)    # (by its tag alone)
                 if key in by_key:
                     by_key[key].footprints.append((s, e))
         self.by_key = by_key
@@ -224,6 +270,8 @@ class Wiring:
             on = strips.junction_sides(s, e)
             on = dict(on) if on is not None else None
             for name, q in e.pin_points():
+                if u.pole is not None and name not in u.pole:
+                    continue                # (another pole's pin)
                 # (named as people read it, a contact by its own number, 13: as its
                 # footprint's terminals are)
                 pin = Pin(s, e, e.pin_number(name))
@@ -251,6 +299,20 @@ class Wiring:
         u._pins = out
         return out
 
+    @staticmethod
+    def footprint_pins(u, fp):
+        """{footprint pin: the unit's pin} for a pole of a terminal block of several: the
+        footprint's left pin is the pole's left one, its right the right (as the Terminal strip
+        list pairs them); {} for any other unit (the same names)."""
+        if u.pole is None:
+            return {}
+        from .reports import terminal_poles
+        got = terminal_poles(fp)
+        if not got:
+            return {}
+        left, right = got[0]
+        return {k: v for k, v in ((left, u.pole[0]), (right, u.pole[1])) if k and v}
+
     def ends_at(self, u, name):
         """Every wire group on the unit's pins named name (its symbols' pins of that name)."""
         return [end for p in self.pins(u) if p.name == name for end in p.ends]
@@ -267,8 +329,10 @@ class Wiring:
                 u = self.fp_unit.get((sheet.id, e.id))
                 if u is None:
                     continue
+                fp_pins = self.footprint_pins(u, e)
                 for name, q in e.pin_points():
-                    lines = [label_text(end, u.loc) for end in self.ends_at(u, name)]
+                    lines = [label_text(end, u.loc)
+                             for end in self.ends_at(u, fp_pins.get(name, name))]
                     lines = [t for t in lines if t]
                     if lines:
                         out += place_lines(e, name, q, lines, h)
@@ -361,11 +425,17 @@ def footprint_status(project, u, name):
     no pins; no terminal of that name on it)."""
     if not u.footprints:
         return NO_FOOTPRINT
-    have = [(s, f) for s, f in u.footprints if any(p["name"] == name for p in f.defn.pins)]
+    def on_fp(f):
+        # (a pole of a terminal block of several: the footprint's own name for the pin)
+        if u.pole is None:
+            return name
+        return {v: k for k, v in Wiring.footprint_pins(u, f).items()}.get(name, name)
+    have = [(s, f) for s, f in u.footprints
+            if any(p["name"] == on_fp(f) for p in f.defn.pins)]
     if have:
         out = []
         for s, f in have:
-            q = dict(f.pin_points())[name]
+            q = dict(f.pin_points())[on_fp(f)]
             t = project.zone_text(s, q[0], q[1]) or project.sheet_number(s)
             if t not in out:
                 out.append(t)
@@ -439,8 +509,9 @@ def labeled_count(project, sheet):
         u = w.fp_unit.get((sheet.id, e.id))
         if u is None:
             continue
+        fp_pins = w.footprint_pins(u, e)
         for name, _q in e.pin_points():
-            if any(label_text(end, u.loc) for end in w.ends_at(u, name)):
+            if any(label_text(end, u.loc) for end in w.ends_at(u, fp_pins.get(name, name))):
                 n += 1
     return n
 

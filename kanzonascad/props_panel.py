@@ -325,6 +325,19 @@ def block_fields(win, project, sheet, ents):
         out.append(Field("attr_" + k, label, "text", get, _attr_put(win, project, k),
                          blank=("a number shows as %s" % M.attr_display(k, "5"))
                          if unit else ""))
+    if not fp and all(panelwiring.block_poles(e) for e in ents):
+        # (a terminal block of several poles: a number for each, its footprints matched by
+        # them; the owner, Dec 2 2026, TB201 and its four footprints)
+        from .reports import parse_pole_numbers, pole_numbers
+        terms_put = _attr_put(win, project, "TERMS")
+
+        def poles_put(ed, s, cur, value):
+            terms_put(ed, s, cur, parse_pole_numbers(cur, value))
+        out.append(Field("terms", "Terminal numbers", "text",
+                         lambda e: ", ".join(pole_numbers(e)), poles_put, single=True,
+                         tip="A number for each terminal of this block, in its own pin order "
+                             "(1, 2, 3, 4 to start; 5, 6, 7, 8 on a strip, say): each matches "
+                             "the terminal footprint of the same number linked to the block"))
     from . import pinnumbers
 
     def pins_put(ed, s, cur, value):
