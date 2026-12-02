@@ -24,6 +24,8 @@ build fails without them.
   same order.
 - Properties: typing a tag with several objects selected, a source arrow among them, now
   always says to select the arrow alone.
+- Scoot with everything attached no longer slides a wire through another symbol's pins: the
+  wire takes a way around them, as with Move and Stretch.
 
 ## 0.31.10
 

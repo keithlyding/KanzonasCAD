@@ -2117,6 +2117,17 @@ def udt_others_alone(sheet, ed, was, now):
     freed = {op[3]["num"] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and
              op[3] and op[3].get("kind") == "wire" and op[3].get("num")} - \
         {w.num for w in sheet.wires() if w.id not in touched and w.num}
+    groups = {}
+
+    def circuit_nums(i):
+        """The numbers the edit gave the wires it changed on wire i's circuit."""
+        if not groups:
+            from kanzonascad import wirenums
+            groups.update(wirenums._sheet_groups(sheet))
+        root = groups.get(i)
+        return {sheet.entities[j].num for j in touched
+                if j in sheet.entities and isinstance(sheet.entities[j], M.Wire) and
+                groups.get(j) == root and j != i}
     for i, d in was.items():
         if now.get(i) == d:
             continue
@@ -2132,6 +2143,15 @@ def udt_others_alone(sheet, ed, was, now):
                 tap_end.search(d["num"]) and tap_end.search(now[i]["num"]) and \
                 tap_end.sub("", d["num"]) == tap_end.sub("", now[i]["num"]) in roots:
             CHECKED["UDT: another's tap renumbered among the taps off its wire"] += 1
+            continue
+        if d.get("kind") == "wire" and now.get(i) is not None and \
+                {k: x for k, x in d.items() if k != "num"} == \
+                {k: x for k, x in now[i].items() if k != "num"} and now[i].get("num") and \
+                now[i]["num"] in circuit_nums(i):
+            # (joined to wires the rebuild renumbered: one circuit, one number; the battery,
+            # seed 603, step 249: another UDT's wire on the rebuilt one's circuit, 139 to
+            # 136-2 with it)
+            CHECKED["UDT: another's wire numbered with the circuit the rebuild renumbered"] += 1
             continue
         assert d.get("kind") == "wire" and i not in now and i in gone, \
             "UDT properties changed another placed UDT's %s %s" % (d.get("kind"), i)
