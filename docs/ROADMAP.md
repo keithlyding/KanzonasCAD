@@ -562,6 +562,13 @@ nobody understands).
   the printed set if it mattered: it doesn't for the numbers (each kind counts only itself),
   so printing and the PDF keep the Sheets panel's order, wherever he puts them.
 
+- 0.31.11 (owner, Dec 1 2026): **Table of contents** (Report sheet...). His answers: a lowercase
+  Roman page number, first or second in the set; page, title, revision; kept up to date by
+  itself. Decided here: contents pages and Roman panel pages are one Roman sequence (two
+  pages can't both be i); made at the front, staying where it is moved; drawn again in every
+  edit that changes sheets, fields, revisions or settings (a row a sheet: cheap), taking only
+  its own table away.
+
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).
 2. Auto wire layer (0.22.1, above).

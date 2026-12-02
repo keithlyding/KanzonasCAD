@@ -6,7 +6,7 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
-## 0.31.11
+## 0.31.12
 
 **New**
 - Color... is on the Home tab's Layers group too, as on the Schematic and Panel tabs.
@@ -27,8 +27,28 @@ build fails without them.
 - Scoot with everything attached no longer slides a wire through another symbol's pins: the
   wire takes a way around them, as with Move and Stretch.
 
+## 0.31.11
+
+0.31.10 was not released; its changes are in this version.
+
+**New**
+- Table of contents: Sheets > Report sheet... > Table of contents adds a contents page at the
+  front of the set, listing every sheet's page, title and revision. Its pages are numbered
+  i, ii... so no schematic page renumbers, and it keeps itself up to date as you add,
+  remove, move or rename sheets.
+- Panel pages can be numbered apart from the schematic pages: tick "Number panel sheets i,
+  ii, iii... apart from the others" in Project properties (Panel tab). Panel sheets then
+  number i, ii, iii and the schematic sheets 1, 2, 3, so adding a panel page never changes a
+  schematic page's number, wire numbers or tags. Grid references, cross-references, title
+  blocks and reports show the Roman page (ii-D1).
+
+**Fixed**
+- Terminal strips: Remove jumper no longer seems to take off a jumper that terminals on one
+  wire's junctions always have (the button now stays grayed for them).
+
 ## 0.31.10
 
+**New**
 - Panel pages can be numbered apart from the schematic pages: tick "Number panel sheets i,
   ii, iii... apart from the others" in Project properties (Panel tab). Panel sheets then
   number i, ii, iii and the schematic sheets 1, 2, 3, so adding a panel page never changes a

@@ -39,8 +39,11 @@ _DIGITS = re.compile(r"(\d+)")
 
 
 def natural(t):
-    """A number's sort key, its digits by value (TB2 before TB10), as pull._natural."""
-    return [int(x) if x.isdigit() else x for x in _DIGITS.split(t or "")]
+    """A number's sort key, its digits by value (TB2 before TB10), as pull._natural; two that
+    read alike by value (a contact's pins 3 and 03) then by their text, so their order never
+    depends on the order they came in (the build's battery, seed 599: the wiring list and its
+    check put K1301:3 and K1301:03 each its own way)."""
+    return ([int(x) if x.isdigit() else x for x in _DIGITS.split(t or "")], t or "")
 
 
 def natural_order(t):

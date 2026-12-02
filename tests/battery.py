@@ -5341,9 +5341,25 @@ def _random_editing(log, out, ops, seed, drawing=None):
         made = win.report_sheet(key)
         assert made and all(m.report == key for m in made), "Report sheet made no sheet"
         texts = set()
+        from kanzonascad.scalefit import room
         for m in made:
-            why = outside(p, m)
-            assert why is None, "a %s sheet is drawn %s" % (key, why)
+            if key == "contents":
+                # (a contents page keeps what else is drawn on it: its table within the room
+                # its frame and title block leave, seed 91220)
+                area, _tb = room(p, m)
+                k = m.k()
+                for e in m.entities.values():
+                    if e.layer == "REPORT":
+                        bb = e.bbox()
+                        tol = 1e-6 * max(1.0, *(abs(c) for c in bb))
+                        assert area[0] * k - tol <= bb[0] and bb[2] <= area[2] * k + tol and \
+                            area[1] * k - tol <= bb[1] and bb[3] <= area[3] * k + tol, \
+                            "the contents table drawn past its frame: %r, room %r" % (
+                                bb, [c * k for c in area])
+                BC.CHECKED["table of contents: its table in its frame"] += 1
+            else:
+                why = outside(p, m)
+                assert why is None, "a %s sheet is drawn %s" % (key, why)
             texts |= {e.text.rstrip("\u2026") for e in m.entities.values()
                       if isinstance(e, M.Text)}
         for r in rows:
@@ -6468,13 +6484,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return out
 
         def want(sh):
+            # (table of contents pages are always Roman, counted with Roman panel pages)
             on = bool(p.settings.get("panel_roman"))
+
+            def rom(x):
+                return x.report == "contents" or on and x.kind == "panel"
             i = p.sheets.index(sh)
-            if not on:
-                return str(i + 1)
-            panel = sh.kind == "panel"
-            k = 1 + sum(1 for x in p.sheets[:i] if (x.kind == "panel") == panel)
-            return roman(k) if panel else str(k)
+            k = 1 + sum(1 for x in p.sheets[:i] if rom(x) == rom(sh))
+            return roman(k) if rom(sh) else str(k)
         with p.edit("Project properties") as ed:
             ed.project_settings({"panel_roman": not p.settings.get("panel_roman")})
         for sh in p.sheets:
@@ -6484,14 +6501,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
         BC.CHECKED["panel pages: each sheet's page as its numbering says"] += 1
         if p.settings.get("panel_roman") and len(p.sheets) < 40 and rnd.random() < 0.6:
             def nums():
-                # (the other sheets' own: panel pages after the new one do move up, ii to iii;
+                # (the 1, 2, 3 sheets' own: Roman pages after the new one, panel or contents,
+                # do move up, ii to iii (the build's seed 604: a contents page with wires);
                 # and a contact shows its device's tag, a device on a panel page moving up with
                 # it, the build's seed 592: Kiii03 on page 2 became Kiv03 with its relay)
                 from kanzonascad import tags as T
                 return {sh.id: (p.sheet_number(sh), sorted(str(w.num) for w in sh.wires()),
                                 sorted(str(e.attrs.get("TAG")) for e in sh.inserts()
                                        if T.is_device(e)))
-                        for sh in p.sheets if sh.kind != "panel"}
+                        for sh in p.sheets if not p.roman_page(sh)}
             before = nums()
             new = p.make_sheet("Panel %d" % rnd.randint(1, 99))
             new.kind = "panel"
@@ -6555,6 +6573,63 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     abs(x1 - b0[2]) <= 1e-6 * max(1.0, abs(b0[2])), \
                     "justified, a tag moved: %r -> %r" % (b0, (x0, y0, x1, y1))
                 BC.CHECKED["tag side: justified where it was"] += 1
+
+    def op_contents():
+        # (the owner, Dec 1 2026) a table of contents page made through Report sheet (first
+        # in the set, a Roman page), or one there already left alone; then a sheet added,
+        # renamed or moved as a user does. Worked out here from the sheets themselves: its
+        # rows are every sheet's page and title in order, its pages Roman, and no other
+        # sheet's page or numbers moved by it
+        if not any(x.report == "contents" for x in p.sheets):
+            if len(p.sheets) >= 30:
+                return
+            before = {x.id: (p.sheet_number(x), sorted(str(w.num) for w in x.wires()))
+                      for x in p.sheets if x.number in (None, "") and x.kind != "panel"}
+            win.report_sheet("contents")
+            for x in p.sheets:
+                if x.id in before:
+                    got = (p.sheet_number(x), sorted(str(w.num) for w in x.wires()))
+                    assert got == before[x.id], "a table of contents moved sheet %s: %r -> %r" % (
+                        x.title, before[x.id], got)
+            BC.CHECKED["table of contents: no other page renumbered"] += 1
+        x = rnd.choice(p.sheets)
+        what = rnd.choice(["rename", "move", "add"])
+        if what == "rename":
+            with p.edit("Sheet properties") as ed:
+                ed.sheet_meta(x, title="Sheet %d" % rnd.randint(1, 999))
+        elif what == "move" and len(p.sheets) > 1:
+            i = p.sheets.index(x)
+            j = rnd.choice([k for k in range(len(p.sheets)) if k != i])
+            with p.edit("Move sheet") as ed:
+                ed.move_sheet(i, j)
+        elif len(p.sheets) < 30:
+            win.add_sheet()
+        tocs = [y for y in p.sheets if y.report == "contents"]
+        # (its table's rows, top to bottom, page by page; whatever else is drawn on its pages,
+        # even copies of its texts (an array made there, seed 91218), may sit among them: each
+        # sheet's page and title found in order, in rows of their own)
+        rows = []
+        for y in tocs:
+            by_y = {}
+            for e in y.entities.values():
+                if isinstance(e, M.Text) and e.layer == "REPORT":
+                    by_y.setdefault(round(e.pos[1], 6), []).append(e.text)
+            rows += [cells for _y, cells in sorted(by_y.items(), key=lambda t: -t[0])]
+        want = [(p.sheet_number(y), y.title) for y in p.sheets]
+
+        def holds(cells, w):
+            return w[0] in cells and any(c == w[1] or c.endswith("\u2026") and
+                                         w[1].startswith(c[:-1]) for c in cells)
+        k = 0
+        for cells in rows:
+            if k < len(want) and holds(cells, want[k]):
+                k += 1
+        assert k == len(want), "the table of contents lists no row %r in order: %r" % (
+            want[k], rows[:8])
+        for y in tocs:
+            assert all(ch in "ivxlcdm" for ch in p.sheet_number(y)) or y.number, \
+                "a table of contents page numbered %s" % p.sheet_number(y)
+        BC.CHECKED["table of contents: every sheet's page and title, in order"] += 1
 
     def op_new_sheet():
         if len(p.sheets) >= 6:
@@ -7810,7 +7885,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_scoot, 4), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
-             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_tag_side, 2),
+             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
