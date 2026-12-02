@@ -293,6 +293,15 @@ blocks show it small, as PRINTED ..., so anyone holding a print can tell how old
 <code>{{Sheet title}}</code> and <code>{{Scale}}</code> (1:4, 3" = 1'-0"...) - from each
 sheet. <code>{{Sheet}} OF {{Sheets}}</code> gives
 "6 OF 12".</li>
+<li><code>{{Next sheet}}</code> and <code>{{Prev sheet}}</code> (or <code>{{Previous sheet}}</code>)
+- the page numbers of the sheets after and before this one, in the project's sheet order;
+<code>{{First sheet}}</code> and <code>{{Last sheet}}</code> - the page numbers of its first and
+last sheets. The number only, whatever it is (a panel sheet numbered ii in its Sheet properties
+gives ii); empty where there is none (no sheet before the first, none after the last). With
+panel sheets numbered i, ii, iii and schematic sheets 1 to 40, <code>{{Sheets}}</code> is 43 (it
+counts every sheet), so <code>{{Sheet}} OF {{Last sheet}}</code> gives "12 OF 40" where you
+want the last page's number. They follow the sheets when you add, delete, move or renumber
+them.</li>
 <li><code>{{Revision date}}</code>, <code>{{Revision description}}</code> and
 <code>{{Revision by}}</code> - the latest revision's (see <b>Revisions</b> below); and for a
 revision table, <code>{{Rev 1}}</code>, <code>{{Rev 1 date}}</code>,
@@ -331,7 +340,8 @@ block, shown on every sheet in the same place, and leaves the sheet; the old tit
 (Undo brings it back). It must be on the sheet's paper: objects reaching past its edge are
 refused (move the title block onto the sheet, where it goes, first). A block's attributes become fields: AutoCAD Electrical's (through its
 WD_TB attribute, or by name: DWGNO and DWGNAM the drawing number, SHEET and SHEETMAX the sheet
-and how many, DWGDESC and TITLE the sheet title, DATE, REV, SCALE, DRAWN, CHECKED, CUSTOMER,
+and how many, NEXTSHEET, PREVSHEET, FIRSTSHEET and LASTSHEET the next, previous, first and last
+sheets' numbers, DWGDESC and TITLE the sheet title, DATE, REV, SCALE, DRAWN, CHECKED, CUSTOMER,
 PROJECT), revision rows (REV1, REV1DET, BY1, RD1: <code>{{Rev 1}}</code>, its description, by and
 date; KanzonasCAD's Rev 1 is the latest revision), any other its own name, a field of the
 project to fill in Project properties. Their values come along into Project properties when the
