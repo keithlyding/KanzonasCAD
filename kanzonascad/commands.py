@@ -125,6 +125,10 @@ class Command:
         it (Scoot: a wire's gauge label, which can't be selected)."""
         return False
 
+    def select_marks(self):
+        """Entities drawn as a rubber band while selecting: what select_click took."""
+        return []
+
 
 def _cleanup_on(ctx):
     """Wires cleaned up as they're drawn (Project properties, Schematic)?"""
@@ -5876,25 +5880,64 @@ class FanCmd(Command):
     cable's point, with a line from each to that point; then the cable's name (Enter: the one
     offered, a cable waiting for its other end on another sheet, else the next free W<page>01).
     At the cable's other end, the same name: markers of the same numbers are one wire. One
-    Undo step."""
+    Undo step. A connector's pins can be the conductors too (0.32.1; the owner, Dec 3 2026: an
+    IO-Link master's M12 ports, "a prime candidate for fan in/fan out"): a click on a pin
+    while selecting picks its connector's pins (a click on a picked pin drops it); each gets a
+    short wire out from the connector and its marker there, numbered by the pin."""
     name, title = "FAN", "Fan in/out"
 
     def start(self):
-        self.ws, self.items, self.q, self.step = [], [], None, None
+        self.ws, self.items, self.q, self.step, self.pins = [], [], None, None, []
         if self._from_selection():
             return
         self.phase = "select"
-        self.ctx.prompt("Select the wires of the cable's conductors (Enter when done)")
+        self.ctx.prompt("Select the wires of the cable's conductors, or click a connector's "
+                        "pins (Enter when done)")
 
     def _from_selection(self):
         ws = [e for e in _selected(self.ctx) if isinstance(e, M.Wire)]
-        if not ws:
+        if not ws and not self.pins:
             return False
         self.phase = None
         self.ws = ws
         self.step = "point"
-        self.ctx.prompt("%d wire(s): the cable's point, where they meet" % len(ws))
+        what = ["%d wire(s)" % len(ws)] if ws else []
+        what += ["%d pin(s)" % len(self.pins)] if self.pins else []
+        self.ctx.prompt("%s: the cable's point, where they meet" % " and ".join(what))
         return True
+
+    def _pin_at(self, p):
+        """(insert, pin index) of the pin under p, or None."""
+        r = 5.0 / max(getattr(self.ctx, "scale", 1.0), 1e-9)
+        best = None
+        for e in self.ctx.sheet().query_point(p, r):
+            if not isinstance(e, M.Insert):
+                continue
+            for k, (_n, q) in enumerate(e.pin_points()):
+                d = math.hypot(q[0] - p[0], q[1] - p[1])
+                if d <= r and (best is None or d < best[0]):
+                    best = (d, e, k)
+        return best[1:] if best is not None else None
+
+    def select_click(self, p):
+        got = self._pin_at(p)
+        if got is None:
+            return False
+        from . import fans
+        e, k = got
+        if (e.id, k) in self.pins:
+            self.pins.remove((e.id, k))
+        else:
+            self.pins += [(e.id, x) for x in fans.connector(e, k) if (e.id, x) not in self.pins]
+        self.ctx.message("%d pin(s) picked: Enter when done (a click on a picked pin drops it)"
+                         % len(self.pins))
+        return True
+
+    def _items(self, p):
+        from . import fans
+        sheet = self.ctx.sheet()
+        return fans.ends(sheet, self.ws, p) + \
+            fans.stubs(sheet, self.pins, p, wire_layer(self.ctx))
 
     def enter(self):
         if self.selecting():
@@ -5909,11 +5952,10 @@ class FanCmd(Command):
     def point(self, p):
         if self.step != "point":
             return
-        from . import fans
-        self.items = fans.ends(self.ctx.sheet(), self.ws, p)
+        self.items = self._items(p)
         if not self.items:
-            self.ctx.message("Each selected wire has a fan in/out marker on that end already: "
-                             "nothing to fan in")
+            self.ctx.message("Each selected wire has a fan in/out marker on that end already, "
+                             "and each pin a wire: nothing to fan in")
             self.finish()
             return
         self.q = p
@@ -5940,11 +5982,29 @@ class FanCmd(Command):
             return True
         return False
 
+    def select_marks(self):
+        # (the pins picked so far: a ring round each)
+        r = 4.0 / max(getattr(self.ctx, "scale", 1.0), 1e-9)
+        sheet = self.ctx.sheet()
+        out = []
+        for eid, k in self.pins:
+            e = sheet.entities.get(eid)
+            pins = e.pin_points() if isinstance(e, M.Insert) else []
+            if 0 <= k < len(pins):
+                out.append(M.Circle(pins[k][1], r))
+        return out
+
     def preview(self, p):
+        from . import fans
         if self.step != "point":
             return []
-        from . import fans
-        return [M.Line(e, p) for _w, e in fans.ends(self.ctx.sheet(), self.ws, p)]
+        out = []
+        for x in self._items(p):
+            if isinstance(x, fans.Stub):
+                out += [M.Line(x.start, x.end), M.Line(x.end, p)]
+            else:
+                out.append(M.Line(x[1], p))
+        return out
 
     def _apply(self, cable):
         from . import fans

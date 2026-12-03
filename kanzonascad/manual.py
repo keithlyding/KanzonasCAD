@@ -2050,7 +2050,16 @@ end on another sheet, else the next free <b>W</b> with the page and two digits (
 and number are one wire, with one wire number through, as off-sheet connectors are. The
 markers show their number, not a cross-reference. The command line says how many conductors
 matched the other end, which are still waiting for it, and any number with more than two
-ends. A wire whose end has a marker already is passed over. One step to undo.</li>
+ends. A wire whose end has a marker already is passed over. One step to undo.
+<br>A connector's pins can be the conductors too, such as an IO-Link master's M12 port with
+its pins drawn in a square: while Fan in/out asks you to select, click one of the port's pins.
+It picks every pin of that port (the pins close together round it, not the next port's) and
+rings them; click a picked pin to leave it out, or pins of another port to add them, then
+press Enter and click the cable's point. Each pin gets a short wire (a quarter inch on paper)
+out from the middle of its port, with its marker on the end, numbered by the pin (pin 3 is
+conductor 3); a pin in the middle of the port goes out between the others, on the side of the
+cable's point. A pin that already has a wire is left out: select that wire instead. Pins and
+wires can be mixed; then the conductors are numbered 1, 2, 3... in order.</li>
 <li>Project properties, Schematic: <b>Number wires</b> (on to start) and the height of wire
 numbers and cross-references.</li>
 <li><b>Number wires on PLC I/O points by their address</b> (Project properties, Schematic, or

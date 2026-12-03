@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.32.1
+
+**New**
+- Fan in/out works from a connector's pins, such as an IO-Link master's M12 port: while it
+  asks you to select, click one of the port's pins. Every pin of that port is picked (click a
+  picked pin to leave it out). Each pin gets a short wire out from the port with its marker on
+  the end, numbered by the pin, and a line to the cable's point.
+
 ## 0.32
 
 **New**
