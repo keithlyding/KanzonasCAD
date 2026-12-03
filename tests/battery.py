@@ -3489,26 +3489,56 @@ def _random_editing(log, out, ops, seed, drawing=None):
         ws = [s.entities[i] for r in runs for i in r if i in s.entities]
         w = rnd.choice(ws)
         q, _i = w.at_length(rnd.uniform(0.0, w.length()))
+        held_before = {x.id: list(x.gauge_at) for x in s.wires()}
         v.set_selection(set())
         v.run(C.ScootCmd)
         assert v.cmd is not None and v.cmd.select_click(at), "Scoot didn't take its label"
         v.input_text(fmt(q))
         finish()
+        if len(runs) > 1 and {x.id: list(x.gauge_at) for x in s.wires()} == held_before:
+            # (a label shared by several runs, put where they don't run side by side: refused,
+            # nothing changed, still one label)
+            assert any(sorted(map(sorted, r2)) == sorted(map(sorted, runs))
+                       for _t, _m, r2 in wirenums.gauge_owners(p, s)), \
+                "a shared label refused and gone"
+            BC.CHECKED["gauge label scooted: refused off its bundle"] += 1
+            return
+        nearest = min(ws, key=lambda x: x.distance(q))
+        a0, b0 = min(zip(nearest.points, nearest.points[1:]),
+                     key=lambda ab: G.dist_to_segment(q, *ab))
+        q0, _t = G.closest_on_segment(q, a0, b0)
+        up0 = abs(a0[1] - b0[1]) > abs(a0[0] - b0[0])
         for r in runs:
             got = [s.entities[i] for i in r if i in s.entities]
-            near = min(got, key=lambda x: x.distance(q))
             held = [x for x in got if x.gauge_at]
-            assert [x.id for x in held] == [near.id], "the label held by %s, not %s" % (
-                [x.id for x in held], near.id)
-            want = near.length_at(q)
-            assert abs(near.gauge_at[0] - round(want, 6)) < 1e-6, (near.gauge_at, want)
+            assert len(held) == 1, "the label held by %s in a run" % [x.id for x in held]
+            if nearest in got or len(runs) == 1:
+                near = min(got, key=lambda x: x.distance(q))
+                assert [x.id for x in held] == [near.id], "the label held by %s, not %s" % (
+                    [x.id for x in held], near.id)
+                want = near.length_at(q)
+                assert abs(near.gauge_at[0] - round(want, 6)) < 1e-6, (near.gauge_at, want)
+            else:
+                # (another run of the bundle: beside it, level with the spot, close by)
+                h0 = held[0]
+                spot, kk = h0.at_length(h0.gauge_at[0])
+                c, d = h0.points[kk], h0.points[kk + 1]
+                assert (abs(c[1] - d[1]) > abs(c[0] - d[0])) == up0, \
+                    "a bundle's run held on a piece across the others"
+                i_along = 1 if up0 else 0
+                assert abs(spot[i_along] - q0[i_along]) < 1e-5, \
+                    "a bundle's run held at %r, not level with %r" % (spot, q0)
+                assert abs(spot[1 - i_along] - q0[1 - i_along]) <= \
+                    wirenums.BUNDLE_GAP * s.k() * len(runs) + 1e-9, "a bundle's run far off"
         # (a label of one run alone, no oval: its middle level with that spot along the wire)
         mid = s.entities[next(i for r in runs for i in r if s.entities[i].gauge_at)]
         spot, k = mid.at_length(mid.gauge_at[0])
         a, b = mid.points[k], mid.points[k + 1]
         found = False
+        # (the runs of a label in any order: an oval lists them across from its new spot)
+        same = lambda r2: sorted(map(sorted, r2)) == sorted(map(sorted, runs))
         for t2, m2, runs2 in wirenums.gauge_owners(p, s):
-            if runs2 != runs:
+            if not same(runs2):
                 continue
             found = True
             if m2 is None and len(runs) == 1 and t2.bbox():
@@ -4678,13 +4708,23 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 k.setCurrentIndex(k.findData(kind))
                 dlg.findChild(QLineEdit, "location").setText(loc)
                 return QDialog.Accepted
+            # (0.32: several sheets picked in the Sheets panel, the shown one among them, are
+            # all changed; a location they differ in shows *varies*, and left blank each
+            # keeps its own)
+            picked = win.picked_sheets(v)
+            locs = {sh.id: sh.location for sh in picked}
+            keep = len(set(locs.values())) > 1 and not loc
             dialogs.QDialog.exec = answer
             try:
                 win.sheet_properties()
             finally:
                 dialogs.QDialog.exec = real
-            assert (s.kind, s.location) == (kind, loc), "Sheet properties: %r" % (
-                (s.kind, s.location),)
+            for sh in picked:
+                want = (kind, locs[sh.id] if keep else loc)
+                assert (sh.kind, sh.location) == want, "Sheet properties: %r, not %r (%d sheets)" \
+                    % ((sh.kind, sh.location), want, len(picked))
+            if len(picked) > 1:
+                BC.CHECKED["Sheet properties of several sheets"] += 1
         elif r < 0.45 and devs:
             d = rnd.choice(devs)
             on = rnd.random() < 0.5
@@ -6667,9 +6707,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert tag.pos == plain.tag_text().pos, "Tag side Default left a tag moved"
                 BC.CHECKED["tag side: default as the block has it"] += 1
             else:
+                # (the whole box, either way: an upright tag too, battery seed 6311)
                 b0 = old.tag_text().bbox()
-                assert abs(x0 - b0[0]) <= 1e-6 * max(1.0, abs(b0[0])) and \
-                    abs(x1 - b0[2]) <= 1e-6 * max(1.0, abs(b0[2])), \
+                assert all(abs(c - c0) <= 1e-6 * max(1.0, abs(c0))
+                           for c, c0 in zip((x0, y0, x1, y1), b0)), \
                     "justified, a tag moved: %r -> %r" % (b0, (x0, y0, x1, y1))
                 BC.CHECKED["tag side: justified where it was"] += 1
 
@@ -7860,7 +7901,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             nums.append(int(e.attrs["TERM"]))
         # (0.32: as many drops a terminal as its holes, the source in the first hole of the
         # first: the j-th drop along this new bus in terminal (j + 1) // holes)
+        # (1 hole reads as 2: a terminal has a wire on each side at least)
         h = (new[0].defn.holes or 2) if new[0].defn is not None else 2
+        assert h != 1, "a terminal block of 1 hole"
         ranks = sorted(set(nums))
         assert nums == sorted(nums) and \
             [ranks.index(x) for x in nums] == [(j + 1) // h for j in range(len(nums))], \

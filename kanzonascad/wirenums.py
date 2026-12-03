@@ -1970,6 +1970,49 @@ def _text_boxes(texts, cell):
 BUNDLE_GAP = 0.75      # wires side by side this close (paper inches) share one gauge label
 
 
+def bundle_spot(sheet, runs, p):
+    """Where Scoot puts a label shared by the runs of a bundle (their oval) when p is clicked:
+    {wire id: distance along it} of one wire of each run, the run nearest p at the point of
+    its piece nearest p and every other run at that point across, on its piece side by side
+    with it (so they stay one bundle, _one_per_bundle); None when they don't all run side by
+    side there (battery seed 631: each run's own nearest spot split the oval in two)."""
+    wires_of = [[sheet.entities[i] for i in ids
+                 if getattr(sheet.entities.get(i), "kind", "") == "wire"] for ids in runs]
+    if not all(wires_of):
+        return None
+    ref = min((w for ws in wires_of for w in ws), key=lambda w: w.distance(p))
+    a, b = min(zip(ref.points, ref.points[1:]), key=lambda ab: _seg_dist(p, *ab))
+    up = abs(a[1] - b[1]) > abs(a[0] - b[0])
+    if up and abs(a[0] - b[0]) > 1e-6 or not up and abs(a[1] - b[1]) > 1e-6:
+        return None                     # (slanted: never in a bundle)
+    q = _closest_on(p, a, b)
+    along, across = (q[1], q[0]) if up else (q[0], q[1])
+    reach = BUNDLE_GAP * sheet.k() * len(runs)
+    out, pieces = {}, []
+    for ws in wires_of:
+        best = None
+        for w in ws:
+            for c, d in zip(w.points, w.points[1:]):
+                if (abs(c[1] - d[1]) > abs(c[0] - d[0])) != up:
+                    continue
+                x = c[0] if up else c[1]
+                if abs((d[0] if up else d[1]) - x) > 1e-6 or abs(x - across) > reach:
+                    continue
+                lo, hi = sorted((c[1], d[1]) if up else (c[0], d[0]))
+                if not lo - 1e-9 <= along <= hi + 1e-9:
+                    continue
+                if best is None or abs(x - across) < best[0]:
+                    best = (abs(x - across), w, c, d, (x, along) if up else (along, x))
+        if best is None:
+            return None
+        _d, w, c, d, at = best
+        out[w.id] = round(w.length_at(at), 6)
+        pieces.append(("", [""], c, d))
+    if len(_one_per_bundle(pieces, BUNDLE_GAP * sheet.k())) != 1:
+        return None
+    return out
+
+
 def _one_per_bundle(bests, gap):
     """Of the runs' labeled pieces [(gauge, [color], a, b)], one for each bundle: runs of one
     gauge whose pieces run side by side, the same way, no farther apart than gap and along

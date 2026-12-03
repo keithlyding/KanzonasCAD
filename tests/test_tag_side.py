@@ -110,6 +110,19 @@ class TagSideTest(unittest.TestCase):
         self.assertAlmostEqual(tag.bbox()[0], before[0], 6)      # (the text stays put)
         self.assertAlmostEqual(tag.bbox()[2], before[2], 6)
 
+    def test_an_upright_tag_justified_stays_put(self):
+        # (battery seed 6311: an upright tag was slid across by its height and along by half
+        # its length, the justification worked out as if it read across)
+        t = self.insert((6.0, 6.0), {"TAG": "TB902", "TERM": "1"})
+        with self.p.edit("upright") as ed:
+            t = ed.change(self.s, t.copy(attr_rot=dict(t.attr_rot, TAG=90.0)))
+        self.assertEqual(t.tag_text().angle % 360.0, 90.0)
+        for how in ("JL", "JR", "JC"):
+            before = t.tag_text().bbox()
+            t, = self.side([t], how)
+            for got, want in zip(t.tag_text().bbox(), before):
+                self.assertAlmostEqual(got, want, 6)
+
     def test_saved_and_opened(self):
         t = self.insert((6.0, 6.0), {"TAG": "TB902", "TERM": "1"})
         self.side([t], "R")

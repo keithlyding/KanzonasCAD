@@ -2410,6 +2410,9 @@ class BlockDef:
         # ones with 3 or 4 holes for wires"): 0 for the usual 2 (holes.DEFAULT)
         try:
             self.holes = max(0, min(int(holes or 0), 99))
+            # (a feed-through terminal has a wire on each side at least: 1 reads as the usual 2)
+            if self.holes == 1:
+                self.holes = 0
         except (TypeError, ValueError):     # (a hand-edited file: as unset)
             self.holes = 0
         # what a copy of it with no tag yet shows before its "?": "" its prefix (CR?), or the

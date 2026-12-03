@@ -2924,8 +2924,14 @@ def panel_wiring_right(project):
         theirs = {}
         for f, uname in jumpered_fps:
             pts = [q for _n, q in f.pin_points()]
+            # (its holes' wire numbers: footprints drawn overlapping on a rail put another
+            # terminal's label as near its pins, battery seed 5711)
+            nums = {", ".join(x.numbers) for g, r in holes.by_terminal(project).values()
+                    if "%s-%s" % (g.strip.tag, r.num) == uname
+                    for x in g.at.get(r.num, {}).values()}
             mine = [t for t in got if any(G.dist(t.pos, q) <= 0.4 * h + 1e-6 * (1 + h)
-                                          for q in pts)]
+                                          for q in pts)
+                    and t.text.partition(panelwiring.ARROW)[0].strip() in nums]
             filled = sum(1 for g, r in holes.by_terminal(project).values()
                          if "%s-%s" % (g.strip.tag, r.num) == uname
                          for k in range(1, len(pts) + 1) if k in g.at.get(r.num, {}))

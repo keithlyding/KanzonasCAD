@@ -90,6 +90,26 @@ class GaugeLabelScootTest(unittest.TestCase):
         # (each wire of the group holds it, at the same height)
         self.assertEqual({tuple(self.s.entities[w.id].gauge_at) for w in ws}, {(2.0,)})
 
+    def test_an_oval_stays_where_its_wires_run_side_by_side(self):
+        # (battery seed 631: a click past where one run turns away put that run's label on its
+        # own, nearest spot, and the oval split in two)
+        with self.p.edit("w") as ed:
+            a = ed.add(self.s, M.Wire([(2.0, 1.0), (2.0, 9.0)], layer="480V BLK"))
+            b = ed.add(self.s, M.Wire([(2.25, 1.0), (2.25, 6.0), (6.0, 6.0)], layer="480V BLK"))
+        (cx, cy), *_r = wirenums.gauge_marks(self.p, self.s)[0]
+        self.v.run(C.ScootCmd)
+        self.assertTrue(self.v.cmd.select_click((cx, cy)))
+        type_in(self.v, "2,8")                          # (only a goes up there)
+        self.assertIsNotNone(self.v.cmd)                # (still asking for the spot)
+        self.assertEqual([self.s.entities[w.id].gauge_at for w in (a, b)], [[], []])
+        self.assertEqual(len(wirenums.gauge_marks(self.p, self.s)), 1)
+        type_in(self.v, "2,3")
+        self.assertIsNone(self.v.cmd)
+        self.assertEqual([self.s.entities[w.id].gauge_at for w in (a, b)], [[2.0], [2.0]])
+        marks = wirenums.gauge_marks(self.p, self.s)
+        self.assertEqual(len(marks), 1)
+        self.assertAlmostEqual(marks[0][0][1], 3.0, places=6)
+
     def test_a_cut_wire_keeps_its_label_on_its_piece(self):
         from kanzonascad import wires
         with self.p.edit("w") as ed:
