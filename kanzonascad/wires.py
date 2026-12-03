@@ -1917,7 +1917,17 @@ def pull_on(ed, sheet, ends, hi=PULL):
             continue
         if best is None:
             continue
-        got = w.end_moved(i, best[1])
+        k = w.points[1] if i == 0 else w.points[-2]
+        if abs(p[0] - k[0]) > TOL and abs(p[1] - k[1]) > TOL:
+            # (a slanted run keeps its slant: only its end goes onto the point. end_moved
+            # keeps a run square, so a slanted one became a square way with corners halfway:
+            # the sweep, 0.32, seed 6001, a nearly flat wire 11,280" long pulled 0.0008",
+            # its new legs 5,640" long, one through a pin)
+            pts = [list(q) for q in w.points]
+            pts[i] = list(best[1])
+            got = w.copy(points=pts)
+        else:
+            got = w.end_moved(i, best[1])
         if not _keeps_joined(sheet, w, got, i):
             # (the end put on the nearest point slides its run sideways with it: when that
             # takes the run off a wire teed into it or a pin on it, the run stays and a piece

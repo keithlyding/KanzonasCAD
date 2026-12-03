@@ -43,6 +43,9 @@ build fails without them.
 - Dragging a run of wire a long way could leave one of its new legs running through a
   symbol's pin (wiring it in) when no way around the pin was found. That drag is now refused,
   and the command line names the pin.
+- A slanted wire whose moved end was pulled the last few thousandths onto a wire or pin (after
+  Move, Stretch or a grip) was redrawn square, with corners halfway along, which on a long wire
+  could run through another pin. It now stays slanted: only its end moves.
 
 ## 0.31.18
 

@@ -3567,6 +3567,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         w = rnd.choice(ws)
         q, _i = w.at_length(rnd.uniform(0.0, w.length()))
         held_before = {x.id: list(x.gauge_at) for x in s.wires()}
+        # (the point as typed, to 12 digits, is the one Scoot is given: the sweep, 0.32,
+        # seed 6343, 4.7e-9 off, its distance along rounded to the next millionth)
+        q = tuple(float(c) for c in fmt(q).split(","))
         v.set_selection(set())
         v.run(C.ScootCmd)
         assert v.cmd is not None and v.cmd.select_click(at), "Scoot didn't take its label"
@@ -6062,7 +6065,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["UDT placed: Yes to more digits a step of its own"] += 1
         gid = new.pop()
         inst = sh.udts[gid]
-        assert (inst["angle"], inst["scale"]) == ((90.0 * turns) % 360.0, scale), inst
+        # (the scale as typed, to 12 digits: a sheet's 49.00000000000001 is typed 49; the
+        # sweep, 0.32, seed 6005)
+        assert (inst["angle"], inst["scale"]) == ((90.0 * turns) % 360.0,
+                                                   float("%.12g" % scale)), inst
         if udt_intact(sh, gid):
             BC.udt_motor_circuit(p, sh, UDT.type_of(sh, inst), inst)
         if strip is not None:
