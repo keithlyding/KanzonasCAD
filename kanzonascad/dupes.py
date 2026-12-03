@@ -174,16 +174,37 @@ def terminals(project):
                       if x.strip() and "?" not in x}:
                 by.setdefault((tag, n, fp), []).append((s, e))
     got = {"%s-%s%s" % (t, n, " (panel)" if fp else ""): v
-           for (t, n, fp), v in by.items() if len(v) > 1}
+           for (t, n, fp), v in by.items() if len(v) > 1 and (fp or not _holes_of_one(v))}
     _cache["term_sig"], _cache["term"] = sig, got
     return got
+
+
+def _holes_of_one(places):
+    """Is a terminal number drawn on several junctions of one wire on one sheet, no more times
+    than its holes? Then it is one terminal taking a drop in each of its holes (holes.py, 0.32:
+    a 3-hole terminal with two drops), not a number used twice."""
+    from . import holes, wires
+    s0 = places[0][0]
+    if any(s is not s0 for s, _e in places) or \
+            len(places) > holes.per_terminal(places[0][1].defn):
+        return False
+    roots = wirenums._sheet_groups(s0)
+    runs = set()
+    for s, e in places:
+        j = wires.on_junction(s, e)
+        if j is None:
+            return False
+        run, _branch = wires.run_and_branch(s, j)
+        runs.add(next((roots[w.id] for w in run if w.id in roots), None))
+    return len(runs) == 1 and None not in runs
 
 
 def _inches(d):
     return ("%.4f" % d).rstrip("0").rstrip(".") + '"'
 
 
-def describe(project, dup_tags, dup_nums, over=None, near=None, srcs=None, terms=None):
+def describe(project, dup_tags, dup_nums, over=None, near=None, srcs=None, terms=None,
+             holes_over=None):
     """A line for the command line naming them: "Duplicate tag CR201 (sheets 2, 5); duplicate
     wire number 2004 (sheet 2)"; near: {sheet: [(point, what, how far, what does)]}
     (nearmiss.found)."""
@@ -202,6 +223,8 @@ def describe(project, dup_tags, dup_nums, over=None, near=None, srcs=None, terms
             % (t, n, ", ".join(sorted({e.attrs["OUTLET"] for _s, e in past}, key=int)),
                where(s for s, _e in past))
             for t, (n, past) in sorted((over or {}).items())]
+    out += ["jumpered terminals %s have %d hole(s) for %d wires" % (n, h, w)
+            for n, (h, w) in sorted((holes_over or {}).items())]
     for s, got in (near or {}).items():
         out += ["%s at %.4g, %.4g is %s from %s without joining it (sheet %s)"
                 % (who, p[0], p[1], _inches(d), what, project.sheet_number(s))
@@ -238,6 +261,9 @@ def marks(project, sheet):
             if s is sheet:
                 t = e.tag_text()
                 out.append(t.bbox() if t is not None else e.bbox())
+    # (a wire past the last hole of a jumpered group: the terminal it is drawn on, 0.32)
+    from . import holes
+    out += [e.bbox() for s, e in holes.over_places(project) if s is sheet]
     r = NEAR_MARK * sheet.k()
     out += [(p[0] - r, p[1] - r, p[0] + r, p[1] + r) for p, _w, _d, _who in nearmiss.found(sheet)]
     return out

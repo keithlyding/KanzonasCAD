@@ -31,7 +31,7 @@ from .wires import on_junction
 
 SETTING = "strips"
 PLAN_HEAD = ["Strip", "Terminal", "Internal wire", "Internal to", "External wire",
-             "External to", "Jumper", "Where"]
+             "External to", "Jumper", "Where", "Holes"]
 TAG_KEY = "tag:"                # (a strip with no strip device: kept by its tag)
 
 
@@ -190,6 +190,7 @@ class Row:
         self.outside = None
         self.jumper = None
         self.drawn_jumper = False
+        self.drawn_group = None         # the drawing's jumper it is on (numbered or not yet)
 
 
 class Strip:
@@ -523,9 +524,13 @@ def find(project, wires=True, jumpers=True):
                     break
         # (terminals of the strip on junctions of one net are bridged: a jumper worked out
         # from the drawing, with those kept; the owner, Dec 1 2026)
-        bus = {}
+        # (a terminal with no number yet is on its net's jumper too: numbered in the Terminal
+        # strips window, it shows the jumper saving gives it; the long battery, 0.32, seed
+        # 6391: 10 and an unnumbered terminal on one net, renumbered 4 and 5, kept a jumper
+        # [4, 5] the window never showed)
+        bus, rows_on = {}, {}
         for r in (st.rows if jumpers else ()):
-            for s, e in (r.places if r.num else ()):
+            for s, e in r.places:
                 # (only a terminal on a junction: the nets, a walk of the whole project, are
                 # worked out once one is; Insert UDT finds the strips again and again: its
                 # speed budget, 0.31.7's build)
@@ -534,15 +539,25 @@ def find(project, wires=True, jumpers=True):
                 if ctx is None:
                     ctx = context(project)      # (for the nets only: no sides unless asked)
                 n = junction_net(ctx, s, e)
-                if n is not None and r.num not in bus.setdefault(n, []):
+                if n is None:
+                    continue
+                if r not in rows_on.setdefault(n, []):
+                    rows_on[n].append(r)
+                if r.num and r.num not in bus.setdefault(n, []):
                     bus[n].append(r.num)
         by_drawing = {n for g in bus.values() if len(g) > 1 for n in g}
         st.jumpers = clean_jumpers(list(kept.get("jumpers") or ()) +
                                    [g for g in bus.values() if len(g) > 1], set(order))
         at = {n: i for i, g in enumerate(st.jumpers) for n in g}
+        group = {}
+        for k, (_n, rs) in enumerate(sorted(rows_on.items(), key=lambda t: str(t[0]))):
+            if len(rs) > 1:
+                for r in rs:
+                    group.setdefault(id(r), k)
         for r in st.rows:
             r.jumper = at.get(r.num) if r.num else None
-            r.drawn_jumper = bool(r.num) and r.num in by_drawing
+            r.drawn_jumper = bool(r.num) and r.num in by_drawing or id(r) in group
+            r.drawn_group = group.get(id(r))
             if ctx is not None and wires:
                 sides(ctx, st, r)
         out.append(st)
@@ -638,14 +653,21 @@ def where_text(project, row):
 
 def plan_rows(project, strips=None):
     """The terminal plan: a row per terminal of every strip, in each strip's order: strip,
-    terminal, internal side (wires, what they land on), external side, jumper, where."""
+    terminal, internal side (wires, what they land on), external side, jumper, where, and
+    for a jumpered terminal its holes (holes.row_text: which wire is in each)."""
+    from . import holes
+    found = strips if strips is not None else find(project)
+    of = {}
+    for g in holes.groups(project, found):
+        for r in g.rows:
+            of[(g.strip.key, r.num)] = holes.row_text(g, r)
     rows = []
-    for st in strips if strips is not None else find(project):
+    for st in found:
         for r in st.rows:
             rows.append([st.tag, r.num or "?", wires_text(r.inside),
                          to_text(project, st, r.inside), wires_text(r.outside),
                          to_text(project, st, r.outside), jumper_text(st, r),
-                         where_text(project, r)])
+                         where_text(project, r), of.get((st.key, r.num), "")])
     return rows
 
 
@@ -670,6 +692,21 @@ class Layout:
                               "spare": r.spare, "places": [(s.id, e.id) for s, e in r.places],
                               "jumper": r.jumper, "row": r,
                               "drawn": getattr(r, "drawn_jumper", False)})
+        # (the terminals one jumper of the drawing bridges, numbered or not yet: one jumper
+        # here, the one a numbered one is on, else a new one)
+        groups = {}
+        for row in self.rows:
+            g = getattr(row["row"], "drawn_group", None)
+            if g is not None:
+                groups.setdefault(g, []).append(row)
+        for rows in groups.values():
+            j = next((row["jumper"] for row in rows if row["jumper"] is not None), None)
+            if j is None:
+                j = self._next_jumper
+                self._next_jumper += 1
+            for row in rows:
+                if row["jumper"] is None:
+                    row["jumper"] = j
         self.start = self.state()
 
     def state(self):

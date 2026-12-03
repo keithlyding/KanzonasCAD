@@ -45,9 +45,12 @@ class TerminalCountTest(unittest.TestCase):
         taps = by[a][1].split(", ")
         self.assertEqual(len(taps), 4)                          # (-1, -2, -2a, -3)
         self.assertIn(a + "-2a", taps)
-        self.assertEqual(by[a][2:4], ["5", "4"])
-        self.assertEqual(by[b][1:4], [b + "-1", "2", "1"])
-        self.assertEqual((terms, jumpers), (7, 5))
+        # (2-hole terminals, the source in the first, 0.32: the owner, "However many holes are
+        # available is how many connections can be made total")
+        self.assertEqual(by[a][2:4], ["3", "2"])                # (5 wires)
+        self.assertEqual(by[b][1:4], [b + "-1", "1", "0"])      # (2 wires: one terminal)
+        self.assertEqual(by[a][5], "2")
+        self.assertEqual((terms, jumpers), (4, 2))
         self.assertEqual(by[a][4], "2")
 
     def test_two_wires_tapping_each_other(self):
@@ -60,7 +63,7 @@ class TerminalCountTest(unittest.TestCase):
         base = self.num((2.0, 12.0))
         rows, _t = reports.terminal_count_rows(self.p)
         by = {r[0]: r for r in rows}
-        self.assertEqual(by[base][1:4], [base + "-1", "2", "1"])
+        self.assertEqual(by[base][1:4], [base + "-1", "1", "0"])    # (two wires, two holes)
 
     def test_taps_keeping_the_wires_number_not_counted(self):
         with self.p.edit("same") as ed:
@@ -79,7 +82,7 @@ class TerminalCountTest(unittest.TestCase):
         title, head, rows, _a = seen[0]
         self.assertEqual(title, "Terminal count")
         self.assertEqual(head, reports.COUNT_HEAD)
-        self.assertEqual(rows[-1][:4], ["Total", "", "7", "5"])
+        self.assertEqual(rows[-1][:4], ["Total", "", "4", "2"])  # (2-hole terminals, 0.32)
 
 
 if __name__ == "__main__":

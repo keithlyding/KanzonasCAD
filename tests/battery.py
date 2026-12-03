@@ -60,11 +60,14 @@ from kanzonascad import model as M  # noqa: E402
 from kanzonascad import geometry as G  # noqa: E402
 
 # a tap's ending on the number it taps: -1, a or -a, and off a tap more of the other kind
-# (2007-1a, 2007a1, 2007-a1a; 0.22.4), lowercase (a distribution outlet's 1006A isn't one)
+# (2007-1a, 2007a1, 2007-a1a; 0.22.4), lowercase (a distribution outlet's 1006A isn't one, nor
+# an outlet fed from a tap, 102-1A: a family of its own in Terminal count)
 TAP_END = re.compile(r"(?:-\d+|-?[a-z]+)[a-z0-9]*$")
 # (the tap ending of a whole wire number, stripped to its base: only after the base's own digit
-# or letter, so a panel page's Roman numerals, iii71, aren't taken for a tap ending, 0.31.8)
-TAP_TAIL = re.compile(r"(?<=[0-9A-Z])(?:-\d+|-?[a-z]+)[a-z0-9]*$")
+# or letter, so a panel page's Roman numerals, iii71, aren't taken for a tap ending, 0.31.8;
+# with a distribution outlet's letter after it, the outlet fed from a tap, 21008aA: its root is
+# 21008, the long battery, 0.32, seed 6409)
+TAP_TAIL = re.compile(r"(?<=[0-9A-Z])(?:-\d+|-?[a-z]+)[A-Za-z0-9]*$")
 from kanzonascad import wires, crossings, wirenums, wirelayers, fileio, templates  # noqa: E402
 from kanzonascad import nearmiss  # noqa: E402
 from kanzonascad import tags as tags_mod  # noqa: E402
@@ -1272,6 +1275,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 if across:
                     BC.CHECKED["wire run across a pin refused"] += 1
                     return
+                # (refused, as it may be, when a leg the drag makes (a jog, a run beside it
+                # stretched) would pass a pin its wire didn't touch before and no way round
+                # it was found: the sweep, 0.32, seeds 5903 and 5909, runs dragged far, a leg
+                # through a terminal's other pin; worked out here from every pin)
+                legs = [q for x in s.wires() if x.id in got
+                        for u, v_ in zip(got[x.id], got[x.id][1:]) for q in pins_all
+                        if G.dist_to_segment(q, u, v_) <= 1e-6 and
+                        G.dist(q, got[x.id][0]) > 1e-6 and G.dist(q, got[x.id][-1]) > 1e-6
+                        and not x.touches(q)]
+                if legs:
+                    BC.CHECKED["wire run whose legs would cross a pin refused"] += 1
+                    return
         horiz = abs(a[1] - b[1]) < 1e-9
         moved = any((abs(p[1] - to[1]) < 1e-9 and abs(q[1] - to[1]) < 1e-9) if horiz else
                     (abs(p[0] - to[0]) < 1e-9 and abs(q[0] - to[0]) < 1e-9)
@@ -1297,6 +1312,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     sides.append(got)
                     break
         ends, taps = [], []
+
+        def end_or_pin_near(m, r=0.02):
+            # (nor a click a hair from a wire's end or a pin, in the middle of a piece 1/64"
+            # long: the tap 1/128" from that end, a near miss no user makes; seed 5808)
+            box = (m[0] - r, m[1] - r, m[0] + r, m[1] + r)
+            for e in s.query(box):
+                qs = [e.points[0], e.points[-1]] if isinstance(e, M.Wire) else \
+                    [q for _n, q in e.pin_points()] if isinstance(e, M.Insert) else []
+                if any(G.dist(q, m) <= r for q in qs):
+                    return True
+            return False
         for w in s.wires():
             for q in (w.points[0], w.points[-1]):
                 got = C.end_side(s, q)
@@ -1307,7 +1333,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 got = C.tap_lines(s, m)
                 # (a symbol's pin or a bus's end there too is what a click takes first: seed
                 # 2793, a pin on the middle of a wire)
-                if got is not None and C.pin_side(s, m) is None and C.end_side(s, m) is None:
+                if got is not None and C.pin_side(s, m) is None and C.end_side(s, m) is None \
+                        and not end_or_pin_near(m):
                     taps.append((m, got))
             if len(ends) > 8 and len(taps) > 8:
                 break
@@ -1606,13 +1633,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
             base = int(page) * 100
         except ValueError:
             base = (p.sheets.index(s) + 1) * 100
-        nxt = 1 if how == "prefix" else base
+        # (a lowercase Roman page, ii, numbers its rungs as its wires: the page, then the rung
+        # from 00, ii00, ii01...; 0.32)
+        roman = how != "prefix" and p.roman_page(s)
+        nxt = 1 if how == "prefix" else 0 if roman else base
         out = {}
         for lad in sorted((e for e in s.entities.values() if isinstance(e, M.Ladder)),
                           key=lambda e: (round(e.a[0], 6), -e.a[1])):
             start = lad.first if lad.first is not None else nxt
             if how == "prefix":
                 out[lad.id] = ["%s-%02d" % (page, start + i) for i in range(lad.rungs)]
+            elif roman:
+                out[lad.id] = ["%s%02d" % (page, start + i) for i in range(lad.rungs)]
             else:
                 out[lad.id] = [str(start + i) for i in range(lad.rungs)]
             nxt = start + lad.rungs
@@ -2182,7 +2214,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["bus swap joined by cleanup: skipped"] += 1
             return
         if swapped is None:
-            assert any("Swap 1 and 3" in m or "Not landed" in m or "can't" in m
+            # (a refusal that says why counts: the swapped wires cross on the way, and one
+            # would run through a pin or pass one without joining it; the long battery,
+            # 0.32, seed 6603, step 240: "The bus would run through M102's pin T1")
+            assert any("Swap 1 and 3" in m or "Not landed" in m or "can't" in m or
+                       "would run through" in m or "without joining it" in m
                        for m in msgs), "a swapped bus didn't land and said nothing: %r" % msgs
             BC.CHECKED["bus swap: no room, said"] += 1
             return
@@ -2679,6 +2715,20 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # (by sheet and id: ids are a sheet's own, seed 4103)
         links = {(sh.id, e.id) for sh in p.sheets for e in sh.inserts()
                  if e.defn is not None and e.defn.wiring == "link"}
+        # (a wire has one source arrow: worked out here from the arrows on each wire's group)
+        def sources_on(nodes):
+            ids = {(sh.id, w.id) for sh, w in nodes}
+            return [(sh, e) for sh in p.sheets for e in sh.inserts()
+                    if e.block == wirenums.ARROWS[0] and any(
+                        (sh.id, w.id) in ids for _n, q in e.pin_points()
+                        for w in sh.query_point(q, W.TOL)
+                        if isinstance(w, M.Wire) and w.touches(q, W.TOL))]
+        gs0, _d = wirenums.groups(p)
+        ka = wirenums.group_of(p, s, a)
+        src_a = sources_on(ka[1]) if ka else []
+        theirs = [ws for k, ws in gs0.items() if (ka is None or k != ka[0])
+                  and any(w.num == num for _sh, w in ws)]
+        src_b = sources_on(theirs[0]) if len(theirs) == 1 else None
         win.ask_wire_number = lambda n, tap_of=None, own=False, locked=False: (num, own, lock)
         asked = []
         win.ask_cross_reference = lambda n, where: asked.append(n) or how
@@ -2694,7 +2744,36 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert not new, "connectors placed for a number no other wire had"
             return
         assert asked == [num], "a number another wire has wasn't asked about: %r" % asked
+        if how in ("source", "destination") and src_b is None and not new and \
+                got.num == a.num and (src_a or any(sources_on(ws) for ws in theirs)):
+            # (several wires with that number already, one with a source arrow: the one the
+            # program joins to is its choice; refused, nothing changed)
+            BC.CHECKED["cross-reference refused: a wire has one source"] += 1
+            return
+        if how in ("source", "destination") and src_b is not None and \
+                (src_a or how == "source" and src_b):
+            # (a second source arrow on a wire: refused, nothing placed or changed)
+            assert not new and got.num == a.num, "a second source arrow on wire %s: %r" % (
+                num, [(e.block, e.attrs.get("TAG")) for e in new])
+            BC.CHECKED["cross-reference refused: a wire has one source"] += 1
+            return
         if how in ("source", "destination"):
+            ka2 = wirenums.group_of(p, s, got)
+            assert ka2 is None or len(sources_on(ka2[1])) <= 1, \
+                "wire %s has %d source arrows" % (num, len(sources_on(ka2[1])))
+        if how == "destination" and src_b:
+            # (the other wire leaves through its source already: one destination of its name)
+            assert len(new) == 1 and new[0].block == wirenums.ARROWS[1] and \
+                new[0].attrs["TAG"] == src_b[0][1].attrs["TAG"] and \
+                any(G.dist(q, r) < 1e-9 for _n, q in new[0].pin_points()
+                    for r in (got.points[0], got.points[-1])), \
+                "a destination of %s's source: %r" % (num, [(e.block, e.attrs.get("TAG"))
+                                                          for e in new])
+            other = s.entities.get(b.id)
+            assert other is not None and got.num == other.num == num, \
+                "a destination left two numbers: %s, %s" % (got.num, other and other.num)
+            BC.CHECKED["cross-reference: a destination of a source there already"] += 1
+        elif how in ("source", "destination"):
             assert len(new) == 2 and new[0].attrs["TAG"] == new[1].attrs["TAG"], \
                 "a cross-reference didn't place one pair of connectors: %r" % (
                     [(e.block, e.attrs.get("TAG")) for e in new])
@@ -3456,9 +3535,124 @@ def _random_editing(log, out, ops, seed, drawing=None):
             gone = [q for q in wired if q not in after and not any(
                 (abs(q[0] + d[0] - r[0]) < 1e-9 and abs(q[1] + d[1] - r[1]) < 1e-9)
                 for r in after)]
+            if gone:
+                import sys as _s
+                _s.stderr.write("SDBG e=%s pos=%r d=%r moved=%r only=%r\n" % (e.id, e.pos, d, sorted(moved), only))
+                for x in s.inserts():
+                    for _n, q in x.pin_points():
+                        if any(abs(q[0]-g[0]) < 1 and abs(q[1]-g[1]) < 1 for g in gone):
+                            _s.stderr.write("SDBG ins %s %s pin %s %r\n" % (x.id, x.block, _n, q))
+                for w in s.wires():
+                    if any(any(abs(pt[0]-g[0]) < 1 and abs(pt[1]-g[1]) < 1 for pt in w.points) for g in gone):
+                        _s.stderr.write("SDBG wire %s %r\n" % (w.id, w.points))
             assert not gone, "scooting %s with what's attached left pins %s without a wire" % (
                 e.block, gone[:3])
             BC.CHECKED["scoot with everything attached"] += 1
+
+    def op_gauge_scoot():
+        # (0.32, the owner: Scoot slides a wire's gauge and color label along its own wire)
+        # as a user does it: nothing selected, Scoot, a click on the label (or its oval), a
+        # click where it goes; worked out here: a wire of that label's run now holds the label
+        # at the distance along it nearest the click, the label is drawn by that point, and
+        # every wire of the run that doesn't hold it holds nothing; or R puts them all back
+        owned = [(t, m, runs) for t, m, runs in wirenums.gauge_owners(p, s) if any(runs)]
+        if rnd.random() < 0.15:
+            v.set_selection(set())
+            v.run(C.ScootCmd)
+            if v.cmd is not None:
+                v.input_text("R")
+            finish()
+            assert not any(w.gauge_at for w in s.wires()), "R left gauge labels moved"
+            BC.CHECKED["gauge labels put back"] += 1
+            return
+        if not owned:
+            return
+        t, m, runs = rnd.choice(owned)
+        if m is not None:
+            at = m[0]
+        else:
+            b = t.bbox()
+            at = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+        if C.ScootCmd(v)._gauge_at(at) != runs:
+            return                      # (another label there first: not this one)
+        ws = [s.entities[i] for r in runs for i in r if i in s.entities]
+        w = rnd.choice(ws)
+        q, _i = w.at_length(rnd.uniform(0.0, w.length()))
+        held_before = {x.id: list(x.gauge_at) for x in s.wires()}
+        # (the point as typed, to 12 digits, is the one Scoot is given: the sweep, 0.32,
+        # seed 6343, 4.7e-9 off, its distance along rounded to the next millionth)
+        q = tuple(float(c) for c in fmt(q).split(","))
+        v.set_selection(set())
+        v.run(C.ScootCmd)
+        assert v.cmd is not None and v.cmd.select_click(at), "Scoot didn't take its label"
+        v.input_text(fmt(q))
+        finish()
+        if len(runs) > 1 and {x.id: list(x.gauge_at) for x in s.wires()} == held_before:
+            # (a label shared by several runs, put where they don't run side by side: refused,
+            # nothing changed, still one label)
+            assert any(sorted(map(sorted, r2)) == sorted(map(sorted, runs))
+                       for _t, _m, r2 in wirenums.gauge_owners(p, s)), \
+                "a shared label refused and gone"
+            BC.CHECKED["gauge label scooted: refused off its bundle"] += 1
+            return
+        nearest = min(ws, key=lambda x: x.distance(q))
+        a0, b0 = min(zip(nearest.points, nearest.points[1:]),
+                     key=lambda ab: G.dist_to_segment(q, *ab))
+        q0, _t = G.closest_on_segment(q, a0, b0)
+        up0 = abs(a0[1] - b0[1]) > abs(a0[0] - b0[0])
+        for r in runs:
+            got = [s.entities[i] for i in r if i in s.entities]
+            held = [x for x in got if x.gauge_at]
+            assert len(held) == 1, "the label held by %s in a run" % [x.id for x in held]
+            if nearest in got or len(runs) == 1:
+                d0 = min(x.distance(q) for x in got)
+                # (wires of a run lying over each other there: any of them may hold it; 5802)
+                tied = [x for x in got if x.distance(q) <= d0 + 1e-9]
+                assert held[0] in tied, "the label held by %s, not %s" % (
+                    [x.id for x in held], [x.id for x in tied])
+                near = held[0]
+                if len(tied) > 1:
+                    BC.CHECKED["gauge label scooted: onto wires lying over each other"] += 1
+                want = near.length_at(q)
+                assert abs(near.gauge_at[0] - round(want, 6)) < 1e-6, (near.gauge_at, want)
+            else:
+                # (another run of the bundle: beside it, level with the spot, close by)
+                h0 = held[0]
+                spot, kk = h0.at_length(h0.gauge_at[0])
+                c, d = h0.points[kk], h0.points[kk + 1]
+                assert (abs(c[1] - d[1]) > abs(c[0] - d[0])) == up0, \
+                    "a bundle's run held on a piece across the others"
+                i_along = 1 if up0 else 0
+                assert abs(spot[i_along] - q0[i_along]) < 1e-5, \
+                    "a bundle's run held at %r, not level with %r" % (spot, q0)
+                assert abs(spot[1 - i_along] - q0[1 - i_along]) <= \
+                    wirenums.BUNDLE_GAP * s.k() * len(runs) + 1e-9, "a bundle's run far off"
+        # (a label of one run alone, no oval: its middle level with that spot along the wire)
+        mid = s.entities[next(i for r in runs for i in r if s.entities[i].gauge_at)]
+        spot, k = mid.at_length(mid.gauge_at[0])
+        a, b = mid.points[k], mid.points[k + 1]
+        found = False
+        # (the runs of a label in any order: an oval lists them across from its new spot)
+        same = lambda r2: sorted(map(sorted, r2)) == sorted(map(sorted, runs))
+        for t2, m2, runs2 in wirenums.gauge_owners(p, s):
+            if not same(runs2):
+                if all(sorted(r) in map(sorted, runs2) for r in runs):
+                    # (put level with a side-by-side run's own label of the same text: the
+                    # two now drawn as one oval; 6321)
+                    found = True
+                    BC.CHECKED["gauge label scooted: joined a bundle's label"] += 1
+                continue
+            found = True
+            if m2 is None and len(runs) == 1 and t2.bbox():
+                bb = t2.bbox()
+                up = abs(a[1] - b[1]) > abs(a[0] - b[0])
+                c = (bb[1] + bb[3]) / 2 if up else (bb[0] + bb[2]) / 2
+                assert abs(c - (spot[1] if up else spot[0])) < 1e-6, (
+                    "the label %r at %s along, not by %s (its wire's piece %s-%s, angle %g)"
+                    % (t2.text, c, spot, a, b, t2.angle))
+                BC.CHECKED["a scooted label is level with its spot"] += 1
+        assert found, "the label went missing after Scoot"
+        BC.CHECKED["gauge label scooted"] += 1
 
     def op_align():
         ins = [e for e in s.inserts() if len(e.pin_points()) >= 2]
@@ -4491,10 +4685,21 @@ def _random_editing(log, out, ops, seed, drawing=None):
             back = said[len("Tag: numbering names it "):].strip()
             assert all(s.entities[e.id].to_dict() == before[e.id] for e in pick) and \
                 len(p.undo_stack) == n, "Properties: %r refused, but something changed" % value
-            assert any(isinstance(e, M.Insert) and e.block in wirenums.ARROWS and
-                       (wirenums.number_at(s, e) or "").upper() == back.upper()
-                       for e in pick), "Properties: %r refused as %r, no arrow's wire" % (
-                           value, back)
+            # (or a number numbering would give afresh on the arrow's page: the name typed
+            # pairs it with a source on another wire, the two wires made one with two
+            # sources, numbered anew; seed 5809, 2202 to IX59 named 2204B)
+            mine = any(isinstance(e, M.Insert) and e.block in wirenums.ARROWS and
+                       (wirenums.number_at(s, e) or "").upper() == back.upper() for e in pick)
+            got = wirenums.split(back, wirenums.digits(p))
+            fresh = got is not None and \
+                got[0] == wirenums.page_of(p.sheet_number(s)) and any(
+                    (x.attrs.get("TAG") or "").strip().upper() == value.strip().upper()
+                    for sh in p.sheets for x in sh.inserts()
+                    if x.block == wirenums.ARROWS[0] and x.id not in {e.id for e in pick})
+            assert mine or fresh, "Properties: %r refused as %r, no arrow's wire" % (
+                value, back)
+            if not mine:
+                BC.CHECKED["properties: an arrow's name refused, two wires numbered anew"] += 1
             BC.CHECKED["properties: an arrow's name numbering puts back, refused, said"] += 1
             return
         now = [s.entities.get(e.id) for e in pick]
@@ -4616,13 +4821,23 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 k.setCurrentIndex(k.findData(kind))
                 dlg.findChild(QLineEdit, "location").setText(loc)
                 return QDialog.Accepted
+            # (0.32: several sheets picked in the Sheets panel, the shown one among them, are
+            # all changed; a location they differ in shows *varies*, and left blank each
+            # keeps its own)
+            picked = win.picked_sheets(v)
+            locs = {sh.id: sh.location for sh in picked}
+            keep = len(set(locs.values())) > 1 and not loc
             dialogs.QDialog.exec = answer
             try:
                 win.sheet_properties()
             finally:
                 dialogs.QDialog.exec = real
-            assert (s.kind, s.location) == (kind, loc), "Sheet properties: %r" % (
-                (s.kind, s.location),)
+            for sh in picked:
+                want = (kind, locs[sh.id] if keep else loc)
+                assert (sh.kind, sh.location) == want, "Sheet properties: %r, not %r (%d sheets)" \
+                    % ((sh.kind, sh.location), want, len(picked))
+            if len(picked) > 1:
+                BC.CHECKED["Sheet properties of several sheets"] += 1
         elif r < 0.45 and devs:
             d = rnd.choice(devs)
             on = rnd.random() < 0.5
@@ -5862,7 +6077,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["UDT placed: Yes to more digits a step of its own"] += 1
         gid = new.pop()
         inst = sh.udts[gid]
-        assert (inst["angle"], inst["scale"]) == ((90.0 * turns) % 360.0, scale), inst
+        # (the scale as typed, to 12 digits: a sheet's 49.00000000000001 is typed 49; the
+        # sweep, 0.32, seed 6005)
+        assert (inst["angle"], inst["scale"]) == ((90.0 * turns) % 360.0,
+                                                   float("%.12g" % scale)), inst
         if udt_intact(sh, gid):
             BC.udt_motor_circuit(p, sh, UDT.type_of(sh, inst), inst)
         if strip is not None:
@@ -5917,6 +6135,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 QTest.keyClick(v, Qt.Key_Return)
             finish()
         new = [g for g in to.udts if g not in was["gids"]]
+        if not any(isinstance(sh.entities.get(i), M.Insert) for i in ids):
+            # (its symbols all erased by hand, wires left: those copy as plain wires, as a
+            # copy of part of its symbols does; seed 5807)
+            assert not new, "%s of a placed UDT with no symbol made a placed UDT" % how
+            BC.CHECKED["UDT copied: with no symbol left, plain wires"] += 1
+            return
         assert len(new) == 1, "%s of a placed UDT made %d placed UDTs" % (how, len(new))
         BC.udt_copied(p, sh, was, to, new[0], intact)
         if intact and udt_intact(to, new[0]):
@@ -6187,7 +6411,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         what = rnd.random()
         if what < 0.4:
             with p.edit("Sheet size") as ed:
-                ed.sheet_meta(s, size=rnd.choice(sorted(M.SHEET_SIZES)))
+                # (as Sheet properties does: a size of its own marks the sheet as not
+                # following the project's)
+                ed.sheet_meta(s, size=rnd.choice(sorted(M.SHEET_SIZES)), own_layout=True)
         elif what < 0.7:
             scalefit.rotate(p, s, rnd.random() < 0.5)
         else:
@@ -6376,21 +6602,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # the first sheet in order with a source arrow on it; one locked on a destination's
             # page is numbered as the source's (the owner, 0.19.11; the long battery, 0.31,
             # seed 5512, step 1071: 6035 locked on page 13, its source on page 6, became 60035)
+            # and never one on a destination arrow's wire, on the source's page too (the owner,
+            # 0.30.9: "Destination arrows and wire numbers need to always get their numbers
+            # from their sources"; the long battery, 0.32, seed 6382: 101 locked on a
+            # destination's wire beside its source on page 1)
             order = {sh.id: k for k, sh in enumerate(p.sheets)}
 
-            at_source = set()           # ((sheet id, wire id) of wires on a source arrow)
+            at_source, at_dest = set(), set()   # ((sheet id, wire id) of wires on an arrow)
             for sh in p.sheets:
                 for c in sh.inserts():
-                    if c.block == wirenums.ARROWS[0]:
+                    if c.block in wirenums.ARROWS[:2]:
+                        into = at_source if c.block == wirenums.ARROWS[0] else at_dest
                         for _n, q in c.pin_points():
-                            at_source |= {(sh.id, x.id) for x in sh.query_point(q, 1e-6)
-                                          if isinstance(x, M.Wire) and x.touches(q, 1e-6)}
+                            into |= {(sh.id, x.id) for x in sh.query_point(q, 1e-6)
+                                     if isinstance(x, M.Wire) and x.touches(q, 1e-6)}
 
             def holding(members):
                 srcs = [sh for sh, x in members if (sh.id, x.id) in at_source]
                 home = min(srcs, key=lambda sh: order[sh.id]) if srcs else None
                 return {(sh.id, y.id) for sh, y in members
-                        if y.num_lock and (home is None or sh is home)}
+                        if y.num_lock and (home is None or sh is home and (
+                            (sh.id, y.id) in at_source or (sh.id, y.id) not in at_dest))}
             locked_group, held_lock = set(), set()
             for members in wirenums.groups(p)[0].values():
                 hold = holding(members)
@@ -6595,9 +6827,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert tag.pos == plain.tag_text().pos, "Tag side Default left a tag moved"
                 BC.CHECKED["tag side: default as the block has it"] += 1
             else:
+                # (the whole box, either way: an upright tag too, battery seed 6311)
                 b0 = old.tag_text().bbox()
-                assert abs(x0 - b0[0]) <= 1e-6 * max(1.0, abs(b0[0])) and \
-                    abs(x1 - b0[2]) <= 1e-6 * max(1.0, abs(b0[2])), \
+                assert all(abs(c - c0) <= 1e-6 * max(1.0, abs(c0))
+                           for c, c0 in zip((x0, y0, x1, y1), b0)), \
                     "justified, a tag moved: %r -> %r" % (b0, (x0, y0, x1, y1))
                 BC.CHECKED["tag side: justified where it was"] += 1
 
@@ -6628,6 +6861,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["table of contents: no other page renumbered"] += 1
         x = rnd.choice(p.sheets)
         what = rnd.choice(["rename", "move", "add"])
+        if what == "move" and len(p.sheets) < 2 or what == "add" and len(p.sheets) >= 30:
+            # (a change of the sheets every time: with none, the table isn't drawn again,
+            # and what earlier steps erased or moved of its texts by hand is still there to
+            # be read; the sweep, 0.32, seed 5911: 43 sheets, nothing added)
+            what = "rename"
         if what == "rename":
             with p.edit("Sheet properties") as ed:
                 ed.sheet_meta(x, title="Sheet %d" % rnd.randint(1, 999))
@@ -7054,6 +7292,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     tapped.setdefault(n[:k], set()).add(n)
                     break
         rows, (got_t, got_j) = reports.terminal_count_rows(p)
+        # (0.32: a row's terminals hold its wires two (its holes) to a terminal, the source in
+        # the first: worked out here from its wires and holes; the checks below go by its
+        # wires, one a terminal as they went before holes)
+        for r in rows:
+            n_w, n_h = int(r[6]), int(r[5])
+            assert (r[2], r[3]) == (str(-(-n_w // n_h)), str(-(-n_w // n_h) - 1)), \
+                "Terminal count: %s, %d wires in %d-hole terminals, reads %s, %s" % (
+                    r[0], n_w, n_h, r[2], r[3])
+            BC.CHECKED["terminal count: wires in the holes"] += 1
+        rows = [r[:2] + [r[6], str(int(r[6]) - 1)] + r[4:] for r in rows]
+        got_t = sum(int(r[2]) for r in rows)
+        got_j = sum(int(r[3]) for r in rows)
         # (0.31: a page full at its digits, answered No to more, leaves its new wires without a
         # number: a family with one of them in it shows "?" for it, which the numbers can't
         # place. Only then; those families are left out of both sides, the rest checked as
@@ -7089,6 +7339,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             fam = {r[0]} | {t.strip() for t in r[1].split(",") if t.strip()}
             n = sum(1 for at in on_j if at & fam)
             if n:
+                # (0.32: its wires the source and a drop at each)
+                r[2], r[3] = str(int(r[2]) - 1), str(int(r[2]) - 2)
+                got_t -= 1
+                got_j -= 1
                 assert (r[2], r[3]) == (str(n), str(n - 1)), \
                     "Terminal count: %s with %d terminals on its junctions reads %s, %s" % (
                         r[0], n, r[2], r[3])
@@ -7733,6 +7987,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 drops.append(ed.add(s, M.Wire([at((i + 1) * k), at((i + 1) * k, k)])))
         picked = sorted(rnd.sample(range(n), rnd.randint(1, n)))
         tag = "TB" + str(rnd.randint(10, 19))
+        # (0.32: the terminal block's holes, set now and then as Block properties sets them)
+        from kanzonascad import junction_terms as JT
+        tb = JT.terminal_block(p, lib)
+        if tb is not None and rnd.random() < 0.4:
+            with p.edit("holes") as ed:
+                d = M.ensure_block(ed, p, tb)
+                ed.block(M.BlockDef.from_dict(dict(d.to_dict(), holes=rnd.choice([0, 1, 3, 4]))))
         had = {(e.attrs.get("TERM") or "").strip() for sh in p.sheets for e in sh.inserts()
                if (e.attrs.get("TAG") or "").upper() == tag and e.attrs.get("TERM")}
         before_wires = sorted((w.id, tuple(map(tuple, w.points)), w.num) for w in s.wires())
@@ -7763,19 +8024,40 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert (e.attrs.get("TAG") or "").upper() == tag or e.attrs.get("PARENT"), \
                 "a terminal of %r, not %s" % (e.attrs.get("TAG"), tag)
             nums.append(int(e.attrs["TERM"]))
-        assert nums == sorted(nums) and len(set(nums)) == len(nums), \
-            "numbered %r along the bus" % nums
+        # (0.32: as many drops a terminal as its holes, the source in the first hole of the
+        # first: the j-th drop along this new bus in terminal (j + 1) // holes)
+        # (1 hole reads as 2: a terminal has a wire on each side at least)
+        h = (new[0].defn.holes or 2) if new[0].defn is not None else 2
+        assert h != 1, "a terminal block of 1 hole"
+        ranks = sorted(set(nums))
+        assert nums == sorted(nums) and \
+            [ranks.index(x) for x in nums] == [(j + 1) // h for j in range(len(nums))], \
+            "numbered %r along the bus, %d holes a terminal" % (nums, h)
+        if h != 2:
+            BC.CHECKED["terminals on junctions: %s holes a terminal" % (
+                "1" if h == 1 else "3 or 4")] += 1
         assert not ({str(x) for x in nums} & had), "a number %s had: %r" % (tag, nums)
         if start is not None:
             assert nums[0] >= start, "numbered from %d, not %d" % (nums[0], start)
         after_wires = sorted((w.id, tuple(map(tuple, w.points)), w.num) for w in s.wires())
         assert after_wires == before_wires, "Terminals on junctions changed wires"
-        if len(nums) > 1:
+        if len(set(nums)) > 1:
             st = next((x for x in strips.find(p) if x.tag.upper() == tag), None)
             assert st is not None and any({str(x) for x in nums} <= set(g)
                                           for g in st.jumpers), \
                 "%s's terminals on one bus not jumpered: %r" % (
                     tag, st.jumpers if st is not None else None)
+            # (its holes: the bus in the first, once, then each drop in turn, none past the
+            # last: worked out here from the drops and the holes)
+            from kanzonascad import holes as HO
+            g = next(x for x in HO.groups(p) if x.strip.tag.upper() == tag and
+                     {str(y) for y in nums} <= {r.num for r in x.rows})
+            mine = [x for x in g.entries if x.place[1].id in {e.id for e in new}]
+            want = [(str(ranks[0]), 1)] + [(str(nums[j]), (j + 1) % h + 1)
+                                           for j in range(len(nums))]
+            assert [x.hole for x in mine] == want and mine[0].source, \
+                "holes of %s: %r, worked out %r" % (tag, [x.hole for x in mine], want)
+            BC.CHECKED["jumpered terminals: the source and each drop in its hole"] += 1
         BC.CHECKED["terminals on junctions: centered, numbered along the bus, jumpered"] += 1
 
     def op_fan():
@@ -8004,7 +8286,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
     table = [(op_wire, 18), (op_bus, 3), (op_symbol, 14), (op_line, 4), (op_text, 3),
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
-             (op_scoot, 4), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
+             (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_tag_side, 2),
@@ -8044,6 +8326,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.stretched_clear_of_pins(p, p.undo_stack[-1],
                                            drag=name in ("wire_run", "grips", "stretch"))
             BC.arrows_follow_sources(p)
+            BC.sheets_follow_project(p)
             check_sheet(s)
             blocks_known(p, s)
             BC.check_index(s, crnd)

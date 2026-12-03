@@ -56,6 +56,21 @@ class PullOnTest(unittest.TestCase):
         self.assertEqual(got[3], (2.005, 1.0))             # (a piece on to the wire)
         self.assertEqual(wires.near_misses(s, [(2.0, 0.25), got[-1]]), [])
 
+    def test_a_slanted_run_keeps_its_slant(self):
+        # (the sweep, 0.32, seed 6001: a nearly flat slanted wire 11,280" long, moved, its end
+        # stopped 0.0008" from a wire; pulled on, it became a square way with corners halfway
+        # along, legs 5,640" long, one through a pin. Now only its end goes onto the point)
+        p, s, (slant, beside) = sheet_of(
+            [(0.0, 0.0), (10.0, 1.0)],
+            [(9.0, 1.004), (9.999, 1.004)])
+        with p.edit("pull") as ed:
+            self.assertEqual(wires.pull_on(ed, s, [(slant.id, -1)]), 1)
+        got = s.entities[slant.id].points
+        self.assertEqual(len(got), 2, got)                 # (still one slanted run)
+        self.assertEqual(got[0], (0.0, 0.0))
+        self.assertEqual(got[1], (9.999, 1.004))           # (on the wire's end)
+        self.assertEqual(wires.near_misses(s, [got[1]]), [])
+
     def test_still_pulled_onto_the_nearest_point_when_nothing_is_on_its_run(self):
         p, s, (run, beside) = sheet_of(
             [(0.0, 0.0), (2.0, 0.0), (2.0, 1.0)],

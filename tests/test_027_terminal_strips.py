@@ -388,7 +388,7 @@ class StripTest(unittest.TestCase):
         self.assertEqual(rows[0][3], c.attrs["TAG"] + ":A2")
         self.assertEqual(rows[0][5], lt.attrs["TAG"] + ":1 (FIELD)")
         self.assertEqual(rows[0][6], "J1: 1, 2")
-        self.assertEqual(rows[3][2:], ["", "", "", "", "", "spare"])
+        self.assertEqual(rows[3][2:], ["", "", "", "", "", "spare", ""])   # (no holes: no jumper)
         self.assertEqual(rows[0][7], self.p.zone_text(self.s, *got[0][0].pos))
         # the report window, its file, and a report sheet
         seen = {}

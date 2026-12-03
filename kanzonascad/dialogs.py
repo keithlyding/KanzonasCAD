@@ -125,28 +125,68 @@ def _gray(text):
     return lab
 
 
+_VARY = "\u0000varies"          # (a box's item for sheets that differ: left as each has it)
+VARIES = "*varies*"
+
+
+def _combo_for(box, values):
+    """A box showing the sheets' value, or *varies* (picked) when they differ. True: varies."""
+    if all(v == values[0] for v in values):
+        box.setCurrentIndex(max(box.findData(values[0]), 0))
+        return False
+    box.insertItem(0, VARIES, _VARY)
+    box.setCurrentIndex(0)
+    return True
+
+
+def _line_for(edit, values, placeholder=""):
+    """A text box showing the sheets' text, or empty with *varies* in gray when they differ.
+    True: varies."""
+    if all(v == values[0] for v in values):
+        edit.setText(values[0])
+        if placeholder:
+            edit.setPlaceholderText(placeholder)
+        return False
+    edit.setPlaceholderText(VARIES)
+    return True
+
+
+def _kept(box):
+    """A box's choice, or None when it shows *varies* (each sheet keeps its own)."""
+    return None if box.currentData() == _VARY else (box.currentData(),)
+
+
 def sheet_properties(parent, project, sheet):
-    """What belongs to one sheet: title, page number, its own revision, and its size and
-    zones (the project's unless it has its own). True when changed."""
+    """What belongs to one sheet, or to several at once (sheet: a list of them, the Sheets
+    panel's selection; the owner, Dec 3 2026: "select multiple sheets in the sheets side panel
+    and do certain things like change them from manual sheet numbers to automatic"): title,
+    page number, its own revision, and its size and zones (the project's unless it has its
+    own). A field the sheets differ in shows *varies* and each keeps its own unless it is
+    changed; several sheets' page numbers are left as they are, made automatic, or typed,
+    numbered on from a number in sheet order. One Undo step. True when changed."""
+    sheets = list(sheet) if isinstance(sheet, (list, tuple)) else [sheet]
+    sheet = sheets[0]
+    many = len(sheets) > 1
     dlg = QDialog(parent)
-    dlg.setWindowTitle("Sheet properties")
+    dlg.setWindowTitle("Sheet properties (%d sheets)" % len(sheets) if many
+                       else "Sheet properties")
     form = QFormLayout(dlg)
-    title = QLineEdit(sheet.title)
-    number = QLineEdit("" if sheet.number in (None, "") else str(sheet.number))
-    number.setPlaceholderText("automatic: %s" % project.auto_number(sheet))
-    rev = QLineEdit(sheet.fields.get("Revision", ""))
+    title = QLineEdit()
+    title_varies = _line_for(title, [s.title for s in sheets])
+    rev = QLineEdit()
     rev.setObjectName("revision")
-    rev.setPlaceholderText("the project's: %s" % (project.fields.get("Revision") or "(none)"))
+    rev_varies = _line_for(rev, [s.fields.get("Revision", "") for s in sheets],
+                           "the project's: %s" % (project.fields.get("Revision") or "(none)"))
     kind = QComboBox()
     kind.setObjectName("kind")
     for key, label in M.SHEET_KINDS.items():
         kind.addItem(label, key)
-    kind.setCurrentIndex(kind.findData(sheet.kind))
-    loc = QLineEdit(sheet.location)
+    _combo_for(kind, [s.kind for s in sheets])
+    loc = QLineEdit()
     loc.setObjectName("location")
-    loc.setPlaceholderText("MCP, JB-1, FIELD...")
+    loc_varies = _line_for(loc, [s.location for s in sheets], "MCP, JB-1, FIELD...")
     loc.setToolTip("Where what's drawn on this sheet is: a panel or box. Wires that land in two "
-                   "locations are listed in Cables between locations (Sheets menu). A device "
+                   "locations are listed in Cables between locations (Reports menu). A device "
                    "elsewhere gets its own (double-click it: Location).")
     order = QComboBox()
     order.setObjectName("number_order")
@@ -154,11 +194,13 @@ def sheet_properties(parent, project, sheet):
     order.addItem("As the project (%s)" % _order_name(project.number_order(None)), None)
     for key, label in ORDERS.items():
         order.addItem(label, key)
-    order.setCurrentIndex(max(order.findData(sheet.number_order), 0))
+    _combo_for(order, [s.number_order for s in sheets])
     order.setToolTip("The order Renumber sheet and Update numbers number this sheet's devices "
                      "and wires in: as Project properties says, or this sheet's own")
     scale = _scale_box(sheet.scale, sheet.scale_name)
     scale.setObjectName("scale")
+    if any((s.scale_name, s.scale) != (sheet.scale_name, sheet.scale) for s in sheets):
+        scale.setEditText(VARIES)
 
     def kind_changed(_i):
         # (nothing on the sheet yet: it takes the project's scale for its new kind; the owner,
@@ -174,7 +216,8 @@ def sheet_properties(parent, project, sheet):
                 tmp = M.Sheet()
                 tmp.scale, tmp.scale_name = k, n
                 scale.setEditText(tmp.scale_text())
-    kind.currentIndexChanged.connect(kind_changed)
+    if not many:
+        kind.currentIndexChanged.connect(kind_changed)
     scale.setToolTip("Panel sheets: draw everything at real size; the scale only sets how big "
                      "it prints. Type 1:6 for a scale that isn't listed.")
     from .scalefit import ROTATIONS
@@ -182,7 +225,7 @@ def sheet_properties(parent, project, sheet):
     orient.setObjectName("rotation")
     for r, label in ROTATIONS:
         orient.addItem(label, r)
-    orient.setCurrentIndex(max(orient.findData(sheet.rotation), 0))
+    _combo_for(orient, [s.rotation for s in sheets])
     orient.setToolTip("Turn this sheet (a tall cabinet on a tall sheet): its border, zones and "
                       "title block turn with it, the drawing stays upright. Ctrl+Shift+Plus / "
                       "Ctrl+Shift+Minus turn it a quarter turn")
@@ -199,7 +242,7 @@ def sheet_properties(parent, project, sheet):
                                             "across, then down"), None)
     worder.addItem("The tags' order (above)", True)
     worder.addItem("Across, then down", False)
-    worder.setCurrentIndex(max(worder.findData(sheet.wire_order_tags), 0))
+    _combo_for(worder, [s.wire_order_tags for s in sheets])
     worder.setToolTip("The order wire numbers go in on this sheet: the tags' numbering order "
                       "(along the wires too), or across and down")
     form.addRow("Wire numbers in", worder)
@@ -209,7 +252,7 @@ def sheet_properties(parent, project, sheet):
                                           "ladder" else "grid"), None)
     srefs.addItem("Grid (6-D1)", "grid")
     srefs.addItem("Ladder (the rung: 603)", "ladder")
-    srefs.setCurrentIndex(max(srefs.findData(sheet.referencing), 0))
+    _combo_for(srefs, [s.referencing for s in sheets])
     srefs.setToolTip("How places on this sheet are given in cross-references and reports: as "
                      "Project properties says, or by grid or by ladder on this sheet")
     form.addRow("References", srefs)
@@ -217,10 +260,11 @@ def sheet_properties(parent, project, sheet):
     sroman.setObjectName("sheet_roman")
     as_kind = bool(project.settings.get(M.ROMAN_SETTING.get(sheet.kind, ""))) or \
         sheet.report == "contents"
-    sroman.addItem("As the project (%s)" % ("i, ii, iii" if as_kind else "1, 2, 3"), None)
+    sroman.addItem("As the project (%s)" % ("i, ii, iii" if as_kind else "1, 2, 3")
+                   if not many else "As the project (for each sheet's kind)", None)
     sroman.addItem("i, ii, iii... (counted with the Roman pages)", True)
     sroman.addItem("1, 2, 3... (counted with the numbered pages)", False)
-    sroman.setCurrentIndex(max(sroman.findData(sheet.roman), 0))
+    _combo_for(sroman, [s.roman for s in sheets])
     sroman.setToolTip("This sheet's page number: as Project properties says for its kind "
                       "(Page numbers i, ii, iii...), or Roman or digits on this sheet alone. A "
                       "page number typed above stays as typed.")
@@ -230,7 +274,7 @@ def sheet_properties(parent, project, sheet):
     stap.addItem("As the project (%s)" % _tap_style_name(project.tap_style()), None)
     for key, label in TAP_STYLE_LABELS:
         stap.addItem(label, key)
-    stap.setCurrentIndex(max(stap.findData(sheet.tap_style), 0))
+    _combo_for(stap, [s.tap_style for s in sheets])
     stap.setToolTip("How the numbers of taps on this sheet end: as Project properties says, or "
                     "2007-1, 2007a or 2007-a here (a wire's Wire number window can choose "
                     "otherwise)")
@@ -241,9 +285,11 @@ def sheet_properties(parent, project, sheet):
     wlay.addItem("As the project (%s)" % wirelayers.project_wire_layer(project), None)
     for name in wirelayers.wire_layers(project):
         wlay.addItem(_swatch(project.layers[name].color), name, name)
-    own_wl = sheet.wire_layer if sheet.wire_layer and wirelayers.is_wire_layer(
-        project, sheet.wire_layer) else None
-    wlay.setCurrentIndex(max(wlay.findData(own_wl), 0))
+
+    def own_wl(s):
+        return s.wire_layer if s.wire_layer and wirelayers.is_wire_layer(
+            project, s.wire_layer) else None
+    _combo_for(wlay, [own_wl(s) for s in sheets])
     wlay.setToolTip("The layer new wires on this sheet go on unless another is picked on the "
                     "Schematic tab (picking 0 goes back to it): the project's (Project "
                     "properties, Wire layers) or this sheet's own")
@@ -257,7 +303,7 @@ def sheet_properties(parent, project, sheet):
                                              else "off"), None)
         box.addItem("Shown", True)
         box.addItem("Off", False)
-        box.setCurrentIndex(max(box.findData(getattr(sheet, key)), 0))
+        _combo_for(box, [getattr(s, key) for s in sheets])
         box.setToolTip("This sheet's %s: as Project properties says, or shown or off on this "
                        "sheet alone (drawn, printed and exported as shown here)" % what)
         form.addRow(label, box)
@@ -268,20 +314,51 @@ def sheet_properties(parent, project, sheet):
                                           else "off"), None)
     xdev.addItem("Shown", True)
     xdev.addItem("Off", False)
-    xdev.setCurrentIndex(max(xdev.findData(sheet.xref_device), 0))
+    _combo_for(xdev, [s.xref_device for s in sheets])
     xdev.setToolTip("Whether this sheet's source and destination arrows show the device at "
                     "the other end under their reference: as Project properties says, or "
                     "shown or off on this sheet; an arrow's attributes can say otherwise")
     form.addRow("Arrows show the far device", xdev)
-    form.addRow("Page number", number)
+    number = QLineEdit("" if sheet.number in (None, "") else str(sheet.number))
+    number.setPlaceholderText("automatic: %s" % project.auto_number(sheet))
+    pages = QComboBox()
+    pages.setObjectName("page_numbers")
+    start = QSpinBox()
+    start.setObjectName("page_from")
+    start.setRange(1, 99999)
+    if many:
+        pages.addItem("Automatic (each sheet's place)", "auto")
+        pages.addItem("Typed: numbered from", "from")
+        first = project.sheet_number(sheet)
+        start.setValue(int(first) if str(first).isdigit() else 1)
+        if not all(s.number in (None, "") for s in sheets):
+            pages.insertItem(0, "As each sheet has it", _VARY)
+        pages.setCurrentIndex(0)
+        start.setEnabled(pages.currentData() == "from")
+        pages.currentIndexChanged.connect(
+            lambda _i: start.setEnabled(pages.currentData() == "from"))
+        row = QHBoxLayout()
+        row.addWidget(pages, 1)
+        row.addWidget(start)
+        form.addRow("Page number", row)
+    else:
+        form.addRow("Page number", number)
     form.addRow("Revision", rev)
     from .wirenums import digits as _wd, make as _wm
     form.addRow(_gray("The page number starts each wire number (page 6: %s, %s ...) and "
                       % (_wm("6", 1, "", _wd(project)), _wm("6", 2, "", _wd(project))) +
                       "each grid reference (6-D1). Leave it, or the revision, empty to use "
-                      "the automatic number or the project's revision."))
-    own = QCheckBox("This sheet has its own size and zones (not the project's)")
-    own.setChecked(sheet.own_layout)
+                      "the automatic number or the project's revision." +
+                      (" A field showing *varies* is left as each sheet has it unless you "
+                       "change it." if many else "")))
+    own = QCheckBox("This sheet has its own size and zones (not the project's)" if not many
+                    else "These sheets have their own size and zones (not the project's)")
+    own_before = [s.own_layout for s in sheets]
+    if all(v == own_before[0] for v in own_before):
+        own.setChecked(own_before[0])
+    else:
+        own.setTristate(True)
+        own.setCheckState(Qt.PartiallyChecked)
     form.addRow(own)
     layout = _LayoutBoxes(form, sheet.meta_dict())
     project_layout = {k: project.settings[k] for k in M.LAYOUT_KEYS}
@@ -291,7 +368,8 @@ def sheet_properties(parent, project, sheet):
         if not on:
             layout.set_values(project_layout)
     own.toggled.connect(own_changed)
-    own_changed(own.isChecked())
+    own_changed(own.checkState() == Qt.Checked)
+    layout_before = layout.values()
     form.addRow(_gray("Grid references (6-D1), and the cross-references to come, follow the "
                       "zones as they are set: change them and every reference updates. The "
                       "project's size and zones are set in Project properties."))
@@ -299,48 +377,75 @@ def sheet_properties(parent, project, sheet):
     while True:
         if dlg.exec() != QDialog.Accepted:
             return False
-        picked = _scale_of(scale)
-        if picked is not None:
+        picked = None if many and scale.currentText().strip() == VARIES else _scale_of(scale)
+        if picked is not None or (many and scale.currentText().strip() == VARIES):
             break
         QMessageBox.warning(parent, "Sheet properties", "Type the scale as 1:4 (or pick one "
                                                         "from the list).")
-    fields = dict(sheet.fields)
-    if rev.text().strip():
-        fields["Revision"] = rev.text().strip()
-    else:
-        fields.pop("Revision", None)
-    changes = dict(title=title.text().strip(), number=number.text().strip() or None,
-                   own_layout=own.isChecked(), fields=fields, kind=kind.currentData(),
-                   number_order=order.currentData(), location=loc.text().strip(),
-                   wire_order_tags=worder.currentData(),
-                   referencing=srefs.currentData(),
-                   roman=sroman.currentData(),
-                   tap_style=stap.currentData(),
-                   wire_layer=wlay.currentData() if wlay.currentData() != own_wl
-                   else sheet.wire_layer,
-                   show_border=shows["show_border"].currentData(),
-                   show_title_block=shows["show_title_block"].currentData(),
-                   xref_device=xdev.currentData())
-    changes.update(layout.values() if own.isChecked() else project_layout)
-    before = sheet.meta_dict()
-    new_scale = picked != (sheet.scale_name, sheet.scale)
-    if all(before.get(k) == v for k, v in changes.items()) and not new_scale and \
-            orient.currentData() == sheet.rotation:
-        return False
-    rot = orient.currentData()
-    turn = rot != sheet.rotation
-    if turn:
-        from . import scalefit
-        moved = scalefit.turned_offset(project, sheet, rot)
-    with project.edit("Sheet properties") as ed:
-        ed.sheet_meta(sheet, **changes)
-        if new_scale:
-            ed.sheet_scale(sheet, picked[1], picked[0])
+    common = {}
+    if not (title_varies and not title.text().strip()):
+        common["title"] = title.text().strip()
+    if not (loc_varies and not loc.text().strip()):
+        common["location"] = loc.text().strip()
+    for key, box in (("kind", kind), ("number_order", order), ("wire_order_tags", worder),
+                     ("referencing", srefs), ("roman", sroman), ("tap_style", stap),
+                     ("show_border", shows["show_border"]),
+                     ("show_title_block", shows["show_title_block"]), ("xref_device", xdev)):
+        got = _kept(box)
+        if got is not None:
+            common[key] = got[0]
+    # (the size and zones: one sheet's as the window says; several sheets' only when the box
+    # or the fields were changed, each keeping its own otherwise)
+    own_state = own.checkState()
+    layout_new = layout.values()
+    if not many or (own_state != Qt.PartiallyChecked and
+                    ([own_state == Qt.Checked] * len(sheets) != own_before or
+                     layout_new != layout_before)):
+        on = own_state == Qt.Checked
+        common["own_layout"] = on
+        common.update(layout_new if on else project_layout)
+    rot = _kept(orient)
+    wl = _kept(wlay)
+    plans = []
+    for i, s in enumerate(sheets):
+        changes = dict(common)
+        if not many:
+            changes["number"] = number.text().strip() or None
+        elif pages.currentData() == "auto":
+            changes["number"] = None
+        elif pages.currentData() == "from":
+            changes["number"] = str(start.value() + i)
+        if not (rev_varies and not rev.text().strip()):
+            fields = dict(s.fields)
+            if rev.text().strip():
+                fields["Revision"] = rev.text().strip()
+            else:
+                fields.pop("Revision", None)
+            changes["fields"] = fields
+        if wl is not None:
+            changes["wire_layer"] = wl[0] if wl[0] != own_wl(s) else s.wire_layer
+        before = s.meta_dict()
+        new_scale = picked is not None and picked != (s.scale_name, s.scale)
+        turn = rot is not None and rot[0] != s.rotation
+        if all(before.get(k) == v for k, v in changes.items()) and not new_scale and not turn:
+            continue
+        moved = None
         if turn:
-            ed.sheet_meta(sheet, rotation=rot)
-            if moved:
-                for e in list(sheet.entities.values()):
-                    ed.change(sheet, e.moved(*moved))
+            from . import scalefit
+            moved = scalefit.turned_offset(project, s, rot[0])
+        plans.append((s, changes, new_scale, turn, moved))
+    if not plans:
+        return False
+    with project.edit("Sheet properties") as ed:
+        for s, changes, new_scale, turn, moved in plans:
+            ed.sheet_meta(s, **changes)
+            if new_scale:
+                ed.sheet_scale(s, picked[1], picked[0])
+            if turn:
+                ed.sheet_meta(s, rotation=rot[0])
+                if moved:
+                    for e in list(s.entities.values()):
+                        ed.change(s, e.moved(*moved))
     return True
 
 
@@ -445,6 +550,21 @@ def _scrolled(page):
     area.setWidgetResizable(True)
     area.setFrameShape(QFrame.NoFrame)
     return area
+
+
+def _size_project_properties(dlg, table):
+    """Project properties opened 75% of the screen's height and wide enough to show every
+    column of the wire layers (the owner, Dec 3 2026: "it needs to be wide enough to be able
+    to see all the rows and columns of the wire layers... maybe 70-75% of the height of the
+    screen"), within the screen."""
+    from PySide6.QtGui import QGuiApplication
+    scr = dlg.screen() or QGuiApplication.primaryScreen()
+    if scr is None:
+        return
+    g = scr.availableGeometry()
+    need = table.horizontalHeader().length() + table.frameWidth() * 2 + \
+        table.verticalScrollBar().sizeHint().width() + 80
+    dlg.resize(min(max(520, need), int(g.width() * 0.95)), int(g.height() * 0.75))
 
 
 def project_properties(parent, project, tab=0):
@@ -945,6 +1065,16 @@ def project_properties(parent, project, tab=0):
                         "its own (Sheet properties), unless another is picked on the Schematic "
                         "tab")
     form.addRow("New wires go on", wdefault)
+    wstart = QComboBox()
+    wstart.setObjectName("wire_layer_start")
+    for key, text in wirelayers.START.items():
+        wstart.addItem(text, key)
+    wstart.setCurrentIndex(max(0, wstart.findData(wirelayers.start_mode(project))))
+    wstart.setToolTip("The layer a sheet's new wires go on when you open the project or go to "
+                      "the sheet, until you pick one there on the Schematic tab: the sheet's "
+                      "default (its own, else the one above), the layer most of its wires are "
+                      "on, or the wire layer you last picked, on every sheet")
+    form.addRow("A sheet starts on", wstart)
     lay_v.addLayout(form)
 
     def fill_default():
@@ -968,6 +1098,7 @@ def project_properties(parent, project, tab=0):
                           "wire take that wire's layer."))
     tabs.addTab(_scrolled(page), "Wire layers")
     tabs.setCurrentIndex(tab)
+    _size_project_properties(dlg, wtable.table)
     outer.addWidget(_buttons(dlg))
 
     while True:
@@ -1067,6 +1198,7 @@ def project_properties(parent, project, tab=0):
     settings["dim_units"] = dim_u.currentData()
     if wdefault.currentText():
         settings["wire_layer"] = wdefault.currentText()
+    settings["wire_layer_start"] = wstart.currentData()
     for key, b in stocks.items():
         # (a length the box can only show rounded, 1 m = 39.3700787 in, stays as it was
         # unless changed: OK alone changed it and marked the project modified)
@@ -1194,7 +1326,11 @@ class LayersDialog(QDialog):
         v = QVBoxLayout(self)
         self.table = QTableWidget(0, len(self.COLS))
         self.table.setHorizontalHeaderLabels(self.COLS)
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        # (every column resized by dragging its divider, or double-clicking it to fit its
+        # longest text, as in Excel; each fitted to its text when the window opens: the owner,
+        # Dec 3 2026)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self.table.horizontalHeader().setStretchLastSection(False)
         self.table.verticalHeader().hide()
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         # (several at once, Ctrl+click or Shift+click: Delete takes them all)
@@ -1238,6 +1374,7 @@ class LayersDialog(QDialog):
             close.rejected.connect(self.accept)
             v.addWidget(close)
         self._fill()
+        self.table.resizeColumnsToContents()
 
     def _fill(self):
         from . import wirelayers

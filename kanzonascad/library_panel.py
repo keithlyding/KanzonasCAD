@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QT
                                QMessageBox, QListWidget, QListWidgetItem, QPlainTextEdit,
                                QToolButton, QMenu, QGroupBox, QGridLayout,
                                QDoubleSpinBox, QTableWidget, QTableWidgetItem, QHeaderView,
-                               QAbstractItemView)
+                               QAbstractItemView, QSpinBox)
 
 from . import model as M
 from .library import Library, Part
@@ -610,9 +610,20 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     no_fp.setToolTip("Every device placed from it is left out of Devices without a footprint, "
                      "as if ticked No footprint needed (a motor, a local disconnect: devices "
                      "in the field); a device can be unticked on its own")
+    # (the owner, 0.32: "use ones with 3 or 4 holes for wires": a jumpered group of them
+    # takes as many wires as its terminals have holes, holes.py)
+    from . import holes as _holes
+    hole_box = QSpinBox()
+    hole_box.setObjectName("block_holes")
+    hole_box.setRange(2, 8)
+    hole_box.setValue((defn.holes or _holes.DEFAULT) if defn is not None else _holes.DEFAULT)
+    hole_box.setToolTip("A terminal's wire holes (2 on most; 3 or 4 on multi-hole blocks): a "
+                        "jumpered group of its terminals takes that many wires a terminal, the "
+                        "source in the first hole")
     sym_rows = [("Part in cross-references", role), ("Contact", contact),
                 ("Tag prefix", prefix), ("Wire numbers through it", wiring),
-                (pin_label, pins), ("", show_pins), ("Phases", phases), ("", no_fp)]
+                (pin_label, pins), ("", show_pins), ("Phases", phases), ("", no_fp),
+                ("Holes per terminal", hole_box)]
     for label, w in sym_rows:
         form.addRow(label, w)
     sym_note = _hint("Part in cross-references, Contact, Tag prefix, Wire numbers and Pin names "
@@ -694,7 +705,8 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
            "role": role.currentData(), "contact": contact.currentData(),
            "prefix": prefix.text().strip().upper(), "wiring": wiring.currentData(),
            "pin_names": pin_list(), "show_pins": show_pins.isChecked(),
-           "phases": phases.currentData(), "no_fp": no_fp.isChecked()}
+           "phases": phases.currentData(), "no_fp": no_fp.isChecked(),
+           "holes": 0 if hole_box.value() == _holes.DEFAULT else hole_box.value()}
     out.update({k: _text_of(box).strip() for k, box in makers.items()})
     if defn is None:
         out["replace"] = replace.isChecked()
@@ -812,6 +824,7 @@ def block_with_details(defn, details):
         d["show_pins"] = bool(details.get("show_pins", d.get("show_pins", False)))
         d["phases"] = details.get("phases", d.get("phases", ""))
         d["no_fp"] = bool(details.get("no_fp", d.get("no_fp", False)))
+        d["holes"] = int(details.get("holes", d.get("holes", 0)) or 0)
         for k in ("label_sizes", "label_rot", "label_as_set"):
             d.pop(k, None)                  # (a footprint's)
         if d.get("tag_pos") is None and defn.kind != "symbol" and defn.entities:
@@ -821,6 +834,7 @@ def block_with_details(defn, details):
             d["tag_pos"] = [(x0 + x1) / 2, max(b[3] for b in boxes) + 0.1]
     else:
         d.pop("no_fp", None)                # (a symbol's)
+        d.pop("holes", None)
         if "label_sizes" in details:
             d["label_sizes"] = dict(details["label_sizes"])
         if "label_rot" in details:

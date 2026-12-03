@@ -32,6 +32,14 @@ again. When the window is too narrow for a tab, its groups shrink from the right
 buttons become small ones with their names beside them, then icons alone (the name shows
 when you hold the mouse over one); widen the window and they grow back. Only a tab that
 still doesn't fit as icons scrolls sideways (the mouse wheel over it).</li>
+<li><b>The menus</b>: File, Edit, View, Draw, Modify, then <b>Sheets</b> (adding, moving,
+turning and deleting sheets, Sheet properties, title blocks, revisions), <b>Project</b>
+(Project properties, the Schematic and Panel settings, layers and wire layers, numbering and
+locking numbers, {trace} and cross-references, Import I/O list), <b>Terminals</b> (Terminal
+strips, numbering terminal footprints, Terminals on junctions, the terminal plan, count, list
+and wire labels), <b>Reports</b> (Bill of materials, materials, devices without a footprint,
+cables, the wire and device wiring lists, report sheets), then Library, Window and Help. Up to
+0.31 the Sheets menu held all four.</li>
 <li><b>The Block tab</b> holds a block's own tools: <b>Save block</b>, <b>Save block as...</b>,
 <b>Block properties...</b> (in a block's tab, that block's: nothing to select), <b>Duplicate
 block...</b>, <b>Add pin</b>, <b>Pins...</b>, <b>Add attribute</b>, <b>Linear dimension</b> and
@@ -51,7 +59,12 @@ let go to give it a window of its own (see <b>Windows and two screens</b>).</li>
 <li><b>Sheets panel</b> on the left: the project's sheets with their page numbers. Click one to
 show it, double-click to open its properties, right-click for more (<b>Open in a new window</b>,
 <b>Print...</b>). Ctrl+click and Shift+click select several sheets without changing the one
-shown, for printing them.</li>
+shown: to print them, to delete them (<b>Delete sheet</b>), or to change them together in
+<b>Sheet properties...</b> (see below). To put sheets in order, click the <b>lock</b> above the
+list to unlock it (it says <b>Unlocked</b>) and drag a sheet, or several selected, to where
+it goes: one step, so Undo puts the order back. The lock is on to start, so a sheet isn't
+moved by a slip of the mouse, and it stays as you leave it. Move sheet up and Move sheet down
+work either way.</li>
 <li><b>Command line</b> along the bottom (Ctrl+9 shows or hides it).</li>
 <li><b>{trace}</b> panel (Ctrl+E opens it; the {trace} button shows or hides it): every place
 the device, wire or PLC point you select is in the project (see <b>{trace}: where a device or
@@ -115,9 +128,11 @@ numbers, and its off-sheet connectors and arrows no name (so it isn't joined to 
 wires): a source arrow then takes its new wire's number, the others show ? until you name
 them. What was typed (a locked tag or wire number) is left blank for you to type, as any copy
 does (see Device tags). One step, so Undo takes it back.</li>
-<li><b>Delete sheet</b> removes the sheet shown (Undo brings it back).</li>
+<li><b>Delete sheet</b> removes the sheet shown, or, with several selected in the Sheets panel
+(the one shown among them), all of them in one step (Undo brings them back). A project keeps at
+least one sheet.</li>
 <li><b>Move sheet up</b> and <b>Move sheet down</b> change the order (and so the automatic
-page numbers).</li>
+page numbers); dragging in the Sheets panel, unlocked, moves a sheet any distance at once.</li>
 <li><b>Sheet properties...</b> (or double-click the sheet in the Sheets panel): what belongs to
 one sheet: its title, its <b>type</b> (Schematic, Panel, Report or Other: every tool works on
 every sheet; the type brings up the matching ribbon tab and shows in the Sheets panel), its
@@ -130,9 +145,18 @@ how its <b>Tap numbers end in</b> (as the project, -1, a or -a: see Wire numbers
 Its size and zones are the project's unless you tick "This sheet has its own size and zones";
 then set how many columns run along the top and the first one's number (11 makes a sheet
 continue 11 to 20), and how many rows run down the left and the first one's letter. Grid
-references follow the zones as they are set: change them and every reference updates.</li>
+references follow the zones as they are set: change them and every reference updates.
+<b>Several sheets at once</b>: select them in the Sheets panel (Ctrl+click, Shift+click; the
+one shown among them) and open Sheet properties: its title says how many. A field the sheets
+already share shows it; one they differ in shows <b>*varies*</b>, and each sheet keeps its own
+unless you change it. <b>Page number</b> then offers <b>As each sheet has it</b> (when some are
+typed), <b>Automatic</b> (each sheet's place: the way to undo typed numbers on many sheets) or
+<b>Typed: numbered from</b> a number, going up in the sheets' order. The size and zones change
+on all of them only when you change the check box or a field. OK changes them all in one
+step.</li>
 <li><b>Project properties...</b> (or double-click the title block): what belongs to the whole
-project, in four tabs:
+project, in four tabs, in a window three quarters of the screen tall and wide enough for every
+column of the wire layers (each tab scrolls when it is taller than that):
 <ul>
 <li><b>General</b>: the title block fields (customer, project, drawing number, drawn by, drawn
 date (today's when the project is made), checked by, date, revision, and any field of your own
@@ -153,11 +177,14 @@ letters device tags are made of: changing it can ask to retag the unlocked devic
 <b>Mark devices without a footprint on the drawing</b> (on to start: see Devices without a
 footprint), and <b>Terminal wire label height</b> (see Panel wiring).</li>
 <li><b>Wire layers</b>: <b>New wires go on</b>, the wire layer new wires go on on every sheet
-that hasn't one of its own (WIRES to start), and the project's wire layers in a list, as in
+that hasn't one of its own (WIRES to start); <b>A sheet starts on</b>, the wire layer a sheet
+starts on (see Colors and layers); and the project's wire layers in a list, as in
 Layers...: <b>New</b> makes a wire layer of any name (CONTROL, say), <b>Add preset...</b> adds
 the 480 V, 120 V, 24 VDC and Ethernet ones, and Rename, Color..., Delete, the gauge (AWG), wire
 color and Gauge shown work as in Layers.... Changes in the list are made at once (Undo takes
-them back), even if you then click Cancel.</li>
+them back), even if you then click Cancel. Drag a divider between the column titles to widen
+or narrow a column, or double-click it to fit the column to its longest text (as in Excel;
+Layers... too).</li>
 </ul></li>
 <li><b>Edit title block</b>: see below.</li>
 <li><b>Layers...</b>: add, rename, recolor, switch off, lock and delete layers, and choose the
@@ -184,9 +211,15 @@ the wire layers only and shows the one wires go on. Pick another and the wires y
 sheet go on it, while lines and text stay on the current layer; picking a wire layer in the
 Home tab's layer box, or making one current in Layers..., picks it too. Pick a layer that isn't
 a wire layer (0, to draw lines) and wires go back on the sheet's default. Each sheet keeps its
-own pick while the project is open (another sheet shows its own); a pick isn't saved, so on
-opening the project each sheet starts at its default, and changing a default (Sheet properties,
-or Project properties) drops the picks it covers so it is used at once. With wires selected,
+own pick while the project is open (another sheet shows its own); a pick isn't saved. What a
+sheet starts on, when you open the project or go to a sheet with no pick of its own, is
+Project properties, Wire layers: <b>A sheet starts on</b>: <b>The sheet's default wire
+layer</b> (to start); <b>The layer most of the sheet's wires are on</b> (by count, not length:
+the one used most; a sheet with no wires on a wire layer starts on its default); or <b>The wire
+layer last picked, on every sheet</b> (a pick on one sheet is every sheet's, until you pick
+another or a layer that isn't a wire layer; each sheet's default until the first pick after
+opening). Changing a default (Sheet properties, or Project properties) or this choice drops the
+picks it covers so it is used at once. With wires selected,
 picking in the wire layer box moves them to it (other objects stay where they are). A wire (or a bus wire, with the Bus layers left at Wires)
 that starts or ends on another wire, a tap off it or carrying it on, takes that wire's layer
 instead: it is the same conductor, so the same voltage, color and gauge (a size typed on the
@@ -230,7 +263,9 @@ starter's conductors to its drive, a bus) show it <b>once</b>: a thin oval drawn
 where they run side by side, with a leader out at 45 degrees to the label, level; where there
 is no clear spot for that, beside the outside one (the rightmost of upright wires, the lowest
 of those across). The colors shown of them are listed once each in order across them (<b>12
-AWG BRN, ORG, YEL</b>). <b>Gauge and color shown</b>, On
+AWG BRN, ORG, YEL</b>). The labels and ovals can't be selected; to put one somewhere else,
+run <b>Scoot</b> and click it (see Scoot): it slides along its own wire and stays there.
+<b>Gauge and color shown</b>, On
 every wire, puts it back on each. The layers a bus adds (WIRE BROWN,
 WIRE ORANGE...) come with their color's name; give them a gauge once and every wire on them
 shows it. A wire color of two names, <b>BLU/WHT</b> say, draws the layer's wires striped: the
@@ -1074,7 +1109,7 @@ around), its tags follow: CR601 becomes CR701.</li>
 changes it. Untick "Lock this tag" there to give it back. The same window's <b>No footprint
 needed</b> leaves a device out of Devices without a footprint (one that goes on no
 panel).</li>
-<li><b>Renumber sheet</b> (Schematic tab, Sheets menu) numbers the sheet's unlocked devices
+<li><b>Renumber sheet</b> (Schematic tab, Project menu) numbers the sheet's unlocked devices
 01, 02... per prefix in the sheet's <b>numbering order</b>: across then down, or down then
 across, or <b>along the wires</b>. The project sets it (Project properties, Schematic:
 <b>Numbering order</b>, Across, then down to start) for every sheet that doesn't choose its own
@@ -1087,7 +1122,7 @@ theirs as their own. Locked tags stay and their numbers are skipped. Only device
 tag takes the device's new tag, and never makes it skip one.</li>
 <li><b>Along the wires</b> follows a bus however it winds round the sheet (right along the top
 row, down the side and back left along the next, say). <b>Numbering source</b> (NUMSOURCE;
-Schematic tab: Numbering, Sheets menu): click the symbol the wires start from (the disconnect)
+Schematic tab: Numbering, Project menu): click the symbol the wires start from (the disconnect)
 and the sheet is numbered along the wires from it (its numbering order set to Along the wires,
 or left as the project when the project's is), as you would trace them: each branch off the
 bus in the order its drop leaves the bus, and everything down that branch (its contactor, drive
@@ -1102,7 +1137,7 @@ order or go across and down is a project setting (Project properties, Schematic:
 numbers follow the tags' numbering order</b>, on to start) that a sheet can override (Sheet
 properties: <b>Wire numbers in</b>: as the project, the tags' order, or across, then
 down).</li>
-<li><b>Update numbers and cross-references...</b> (Schematic tab: Numbering, Sheets menu) does
+<li><b>Update numbers and cross-references...</b> (Schematic tab: Numbering, Project menu) does
 it for more at once. Tick what to update: <b>Device tags</b>, <b>Wire numbers</b>,
 <b>Cross-references</b> (any of them, or all). Choose how: <b>Renumber in order</b> (01, 02...
 for tags and 001, 002... for wires, in each sheet's order; locked ones stay) or <b>Keep the
@@ -1117,11 +1152,12 @@ Terminal strip TB901 when there is one; footprints then link to the schematic te
 same strip and number), in the same Undo step; one whose number is on its strip already for
 another terminal (another footprint, for a footprint) is left as it is, and the command line
 names it. <b>No</b> leaves them all. Renumber sheet doesn't ask.</li>
-<li><b>Lock numbers...</b> (Schematic tab: Numbering, Sheets menu) locks wire numbers and/or
+<li><b>Lock numbers...</b> (Schematic tab: Numbering, Project menu) locks wire numbers and/or
 device tags as they are, so numbering, Renumber sheet and Update numbers leave them alone:
 <b>The selected objects</b> (select the wires and devices first), <b>This sheet</b>, <b>The
 whole project</b> or <b>These sheets</b>. <b>Unlock</b> in the same window gives them back to
-numbering. It is the same lock as a device's <b>Lock this tag</b> and a wire's <b>Lock this
+numbering: a tag locked on another page's number (its sheet moved since) takes its sheet's page
+then, its count kept when free. It is the same lock as a device's <b>Lock this tag</b> and a wire's <b>Lock this
 number</b> (double-click it), which lock one at a time; new wires and devices still get
 numbers. (Freeze cross-references, below, is for a sheet's cross-reference text only.)</li>
 <li>Contacts take their device's tag (next section); symbols without a tag prefix get no
@@ -1248,7 +1284,8 @@ first number of its own and <b>S</b> the rungs' spacing (1/2 inch to start: Proj
 properties, General, <b>Rung spacing</b>). Rungs are numbered from the page: page 6 gives 600,
 601, 602... (or, with Project properties, General, <b>Rung numbers</b> set to the page, a dash,
 the rung: 6-01, 6-02...), and a second ladder on the sheet carries on from the first (left to
-right, then top down). Renumbering pages renumbers them. Its rails' ends and every rung's ends
+right, then top down). On a page numbered in Roman numerals the rungs are the page, then the
+rung from 00 (ii00, ii01...; a first rung typed keeps the page too: ii649), as its wire numbers are, so they never repeat page 2's. Renumbering pages renumbers them. Its rails' ends and every rung's ends
 are snap points, for wires. Its grips: the left rail's top (moves it), the right rail's top
 (its width) and the left rail's bottom (how many rungs). Double-click it for its first number
 (blank: from the page), its rungs and their spacing. It goes on layer LADDER and moves, copies,
@@ -1267,9 +1304,9 @@ when it is opened, and its cross-references the new size unless it was changed.<
 <li>Double-click a coil and untick <b>List its contacts under it</b> to hide its list; untick
 <b>List this contact under its device</b> on a contact to leave it out of the list.</li>
 <li>They follow every change. <b>Update cross-references automatically</b> (Schematic tab,
-Sheets menu) turns that off for the project: every sheet then keeps what it shows until
+Project menu) turns that off for the project: every sheet then keeps what it shows until
 <b>Update cross-references</b>.</li>
-<li><b>Freeze cross-references</b> (<b>Freeze xrefs</b> on the Schematic tab, Sheets menu) holds the current sheet's
+<li><b>Freeze cross-references</b> (<b>Freeze xrefs</b> on the Schematic tab, Project menu) holds the current sheet's
 references as they are, for a sheet that has been issued; Update cross-references leaves it
 alone until you untick Freeze. It freezes only the cross-references: to keep a sheet's wire
 numbers and device tags as they are, use <b>Lock numbers...</b>.</li>
@@ -1278,7 +1315,7 @@ numbers and device tags as they are, use <b>Lock numbers...</b>.</li>
 </ul>
 
 <h3>{trace}: where a device or wire is used</h3>
-<p><b>{trace}</b> (Ctrl+E; Sheets menu) lists every place in the project, on every sheet, that
+<p><b>{trace}</b> (Ctrl+E; Project menu) lists every place in the project, on every sheet, that
 a thing appears, as Studio 5000's Cross Reference tab does. Select a device, a wire or a PLC
 point (or just hold the mouse over one) and press <b>Ctrl+E</b>.</p>
 <ul>
@@ -1399,7 +1436,7 @@ after, from what is selected only; while it is closed it does nothing.</li>
 one doesn't, KanzonasCAD marks it on the drawing with an <b>orange frame</b> and a dot at its
 corner (on the screen only: never printed), and the status bar says how many there are, in
 orange: <b>12 devices without a footprint</b>. Click it (or <b>Devices without a
-footprint...</b>, Sheets menu, and the Output and Panel tabs' Reports) for the list: tag,
+footprint...</b>, Reports menu, and the Output and Panel tabs' Reports) for the list: tag,
 description, block, sheet, where and location, in page order. Double-click a row, or press
 Enter on it, to go to the device: its sheet shown, it selected and centered. The list stays
 open while you work and follows the drawing. <b>Save as CSV or Excel...</b> writes it; it is
@@ -1475,8 +1512,9 @@ perhaps shorter on its line, the leg coming in from the pin's outer side), else 
 symbols, else any square way through the gaps between the pins, else a straight slanted piece.
 The way it takes still runs past every pin the wire
 stays on (a pin on a neighbour the drag made longer keeps its wire: the leg comes back in at
-the neighbour's old corner). The preview shows the plain drag; the clear way is worked out
-when you click.</p>
+the neighbour's old corner). If no way clear of a pin is found for a leg, the run isn't
+moved and the command line names the pin (drag it less far, or to one side of the pin). The
+preview shows the plain drag; the clear way is worked out when you click.</p>
 <p>Drawing a wire or a bus, <b>pins and wire ends always pull the point onto them</b> (the
 green snap marker shows it), even with Object snap (F3) off, so a wire lands exactly on the
 pin you click near; a symbol's insertion point (its middle, which is not a pin) is never a
@@ -1489,7 +1527,12 @@ goes with the next change. Move the end onto the pin (its grip, with the snap) t
 phases say. A bus never runs through a symbol's pin on the way (that would wire the pin to it):
 a click that would take one of its wires through a pin (leaving its pins back through the same
 symbol's other pins, or across another symbol) isn't taken, and the command line says which
-pin is in the way; click somewhere else, or U takes the last point back. <b>Start it on a symbol's pin</b> (a disconnect's L1, L2 or L3, a breaker's T1...)
+pin is in the way; click somewhere else, or U takes the last point back. Nor are its wires
+ever joined to each other: a click that would turn the bus back into its own width (one of its
+wires ending on another) isn't taken either, nor one where a wire of it would pass a hair
+(under 1/32" on paper, never more than a quarter of the bus's own spacing, and for a pin
+under 1/32" at its symbol's own size) beside a pin or another wire's end without joining it:
+it would look joined and isn't. <b>Start it on a symbol's pin</b> (a disconnect's L1, L2 or L3, a breaker's T1...)
 and it takes that side of the symbol: as many wires as it has pins there, as far apart as they
 are, the first from its first pin and the others from the others, whichever way you head off
 (the first leg leaves the pins square); whichever pin you start on, the next clicks are where
@@ -1619,7 +1662,14 @@ pins stretch on one side and shorten on the other, staying straight, and they st
 wire's far end or corner (<b>A</b> goes back to everything attached). A scoot that would
 pull a wire off a pin is refused and says why: a wire running uncut through a pin of what
 moves, across the way it goes, or a wire of the branch running on through a pin of a device
-that stays (cut it at that pin first with Trim wire, or select that device too).</li>
+that stays (cut it at that pin first with Trim wire, or select that device too).
+<b>A wire's gauge and color label</b> (or the oval of a group): with nothing selected, run
+Scoot and click the label or its oval, then where it goes: it slides along its own wire to the
+point nearest the click, the same distance from the wire, and stays there through moves, cuts,
+joins, saving and opening (one step; Undo puts it back). A group's oval stays within the stretch
+where its wires run side by side: a click where they don't is refused ("Those wires don't run
+side by side there"), and Scoot waits for another point. Type <b>R</b> at Scoot's first prompt to put every label on the
+sheet back where the program places them. The labels can't be selected otherwise.</li>
 <li><b>Align devices</b> (AEALIGN; Modify menu, Schematic tab), as AutoCAD Electrical's
 Align: click the device to line up with, then the devices to line up, and press Enter. Each
 slides along its own wire (as Scoot) into line: the same column on rungs across, the same row
@@ -1715,13 +1765,14 @@ to whichever side of it is (as Tag side puts them). No wire is cut: every wire a
 internal side and the branch on its external side (in the terminal plan and Terminal strips),
 and the branch keeps its tap number (10004-1). At a + the straight pair with the lower wire
 number is the run. Terminals of one strip on junctions of one wire are jumpered (a jumper
-worked out from the drawing, shown in Terminal strips and the terminal plan), and Terminal
+worked out from the drawing, shown in Terminal strips and the terminal plan; one not numbered
+yet is on it too, and shows it in Terminal strips once you number it there), and Terminal
 count counts the terminals placed on a tapped wire's junctions (with one jumper fewer)
 instead of one per tap. A wire only passing over the point, or crossing another with no dot,
 is no junction: a terminal dropped on a plain wire goes in line as before, cutting it.
 Typed R, F or V before you click turns it on the junction as you turned it. Move, Copy and
 Paste onto a junction keep its angle, and cut no wire there either.
-<b>Terminals on junctions</b> (TERMJ, TJ; Sheets menu, and the Schematic tab's On the wire
+<b>Terminals on junctions</b> (TERMJ, TJ; Terminals menu, and the Schematic tab's On the wire
 group) puts a strip's terminals on many junctions at once, each as above. On the sheet shown,
 select the wires that branch off where terminals go (the drops to each drive's S1, say) and
 run it, or run it and select them, Enter when done: a terminal goes on each junction they
@@ -1733,7 +1784,12 @@ Then type the strip's tag (TB5; its button when the project has strips) and the 
 (Enter: the lowest free on the strip). They are numbered in order along each bus from its
 start (its end on a symbol's pin, the source; else its first end top to bottom, left to
 right), sheets in order, passing over numbers the strip has, and those on one wire are
-jumpered. One Undo step.
+jumpered. Each terminal takes as many wires as its block has holes (<b>Holes per terminal</b>,
+below; 2 on the Terminal symbol): the wire's source goes in the first hole of its first
+terminal and the drops fill the rest, so with 2-hole terminals the first drop shares TB5-1 with
+the source and the next two are both TB5-2 (one number drawn on two junctions); with 3-hole
+ones TB5-1 takes the source and two drops. A wire that has terminals of the strip already starts
+its new drops on terminals of their own. One Undo step.
 <b>Typing a terminal's strip and number as its Tag</b>, <b>TB901-1</b> (in its attributes
 window, the Properties panel or when Insert asks which strip), makes it terminal 1 of strip
 TB901: its Tag TB901 and its Terminal number 1, linked to the Terminal strip TB901 when
@@ -1765,7 +1821,7 @@ points: <b>Edit block...</b> renames their terminals to match the module, and Sa
 keeps it in your library under its own name. Each carries its manufacturer and catalog
 number, so the Bill of materials lists it; PLC input and output points can belong to it as to
 a PLC I/O card. To put the terminals on the right, Mirror it.</li>
-<li><b>Import I/O list...</b> (Sheets menu) brings in an I/O list as its modules: a CSV file or
+<li><b>Import I/O list...</b> (Project menu) brings in an I/O list as its modules: a CSV file or
 an Excel workbook (its first sheet) whose first row names the columns, in any order:
 <b>Slot</b> (or Rack), <b>Catalog</b> (or Catalog number, Module, Part), <b>Point</b> (or
 Channel), <b>Address</b>, <b>Tag</b> and <b>Description</b>. The rows of one slot are one
@@ -1868,7 +1924,11 @@ the other's place under it (7-A2). One step: Undo takes it all back. <b>No: just
 number</b> gives this wire the number as typed, without connectors, and locks it (numbering
 would give an unlocked one a free number again), and that number is then kept on purpose: it
 isn't marked as a duplicate. A wire with no open end
-(both ends on pins or wires) says so: draw it out to where it leaves the sheet first.</li>
+(both ends on pins or wires) says so: draw it out to where it leaves the sheet first.
+A wire has one source arrow: when the other wire leaves through one already, Destination puts
+just a Destination arrow of its name on this wire (it arrives from there), and Source is
+refused with a message; when this wire has a source arrow already, both are refused (type its
+number on the other wire instead, and answer Destination).</li>
 <li><b>Duplicates are marked.</b> A device tag two devices have, or a wire number two wires
 that aren't joined have, anywhere in the project, gets a <b>red frame</b> round it on the
 drawing, on every sheet it is on, until you fix it (on the screen only: it doesn't print). When
@@ -2030,7 +2090,7 @@ page numbers again.</li>
 </ul>
 
 <h2>Wire list and terminal strip list</h2>
-<p><b>Wire list...</b> (Sheets menu, Output tab: Reports) lists every numbered wire in number
+<p><b>Wire list...</b> (Reports menu, Output tab: Reports) lists every numbered wire in number
 order: its size and color (its layer's, or its own), what it lands on, each with where
 (<b>CR1:A1 (6-B3), TB1-4 (6-C1)</b>: terminals by strip and number, anything else by tag and
 pin), and the sheets it is on. Off-sheet connectors and source and destination arrows carry a
@@ -2051,27 +2111,29 @@ Four separate terminal symbols in a row are numbered and matched each on its own
 before.
 <b>Terminal count...</b> (the same places; on the ribbon, the Terminals button's menu) says
 how many terminals and jumpers the tapped wires need: every wire number tapped off (6001 with
-6001-1, 6001-2... and a tap off a tap, 6001-1a), its taps, and one terminal for the number and
-one for each tap, bridged by one jumper fewer than terminals (6001 tapped three times: 4
-terminals, 3 jumpers), with the sheets they are on and the totals at the bottom. It counts one
-wire on each terminal side, the most you can need: multi-level terminals, or two wires on a
-side, need fewer. A tapped wire with strips' terminals placed on its junctions counts those
-terminals instead, bridged by one jumper fewer. It counts taps numbered -1, -2..., a, b... or -a, -b... (or with numbers of
+6001-1, 6001-2... and a tap off a tap, 6001-1a), its taps, the holes of its terminals, its wires
+(<b>Wires on it</b>: the number and one for each tap) and the terminals they fill, a wire in
+each hole, bridged by one jumper fewer than terminals (6001 tapped three times: 4 wires, in
+2-hole terminals 2 terminals and 1 jumper; 30 drops and the source: 16), with the sheets they
+are on and the totals at the bottom. A tapped wire with strips' terminals placed on its
+junctions counts the source and a drop at each of them instead, in the holes of their block
+(else of the project's Terminal symbol, 2 when it doesn't say). Up to 0.31 it counted a
+terminal a wire. It counts taps numbered -1, -2..., a, b... or -a, -b... (or with numbers of
 their own: Project properties, Schematic, <b>Wires tapped off a wire are numbered</b>); taps
 that keep the wire's number aren't told apart, and it says so. All three are worked out from the drawing each time they open; <b>Save as CSV or Excel...</b>
 writes them for a label printer (CSV) or as an Excel workbook (pick "Excel workbook" as the
 file's type: its header bold and kept in sight, columns wide enough, counts as numbers).</p>
-<p><b>Report sheet...</b> (Sheets menu) draws a report on sheets of the project, so it prints
+<p><b>Report sheet...</b> (Reports menu; Output tab: Reports, Update report sheets on its menu) draws a report on sheets of the project, so it prints
 and goes into the PDF with the drawings: pick the bill of materials, wire list, terminal strip
 list, terminal plan, device wiring list, pull list, panel materials, devices without a footprint or the table
 of contents (below), and it comes in as a table (lines and texts on layer
 REPORT) on report sheets just after the sheet shown, as many as it takes ("Bill of materials (1
 of 3)"), in the room the border and title block leave; a cell too long for its column ends in
 "…". A report sheet isn't kept up to date as you draw (that would slow every change on a big
-project): <b>Update report sheets</b> (Sheets menu) draws every report sheet again from the
+project): <b>Update report sheets</b> (Reports menu) draws every report sheet again from the
 drawing as it is, and picking a report that has sheets already draws it again there. One Undo
 each.</p>
-<p><b>Table of contents</b> (Report sheet..., Table of contents) lists every sheet in the
+<p><b>Table of contents</b> (Reports menu or the Output tab: Report sheet..., then Table of contents) lists every sheet in the
 Sheets panel's order: its page, title and revision, as its title block shows them, the
 contents page itself too. It comes in at the front of the set (move it to second in the
 Sheets panel if a cover sheet goes first) and its pages are numbered in lowercase Roman
@@ -2086,7 +2148,7 @@ anything else you draw on its page stays.</p>
 <p>A terminal strip is the terminals that share its tag (TB1): the <b>Terminals</b> placed on a
 <b>Terminal strip</b> symbol, or given its tag. Its terminals can be on any sheets; the same
 number drawn twice (on two sheets, say) is one terminal, with the wires of both places.</p>
-<p><b>Terminal strips...</b> (Panel tab: Terminals; Sheets menu) opens the strip editor, on the
+<p><b>Terminal strips...</b> (Panel tab: Terminals; Terminals menu) opens the strip editor, on the
 strip of the terminal or strip selected (else the first). The strips are listed on the left,
 with how many terminals each has; on the right the one picked, terminal by terminal in its
 order:</p>
@@ -2129,11 +2191,28 @@ while they sit there: take a terminal off the wire to part them.</li>
 <p><b>OK</b> puts the new numbers on the terminals on the drawing (every place each is drawn) and
 keeps each strip's order, spares and jumpers with the project, all the strips changed in one
 step (Edit, Undo takes it back). <b>Cancel</b> keeps nothing.</p>
-<p><b>Terminal plan...</b> (Sheets menu; Output tab, on the Terminals button's menu) lists every
+<p><b>Terminal plan...</b> (Terminals menu; Output tab, on the Terminals button's menu) lists every
 strip, terminal by terminal in its order: its number, the wire and what it goes to on its
 internal side and on its external side, its jumper (<b>J1: 1, 2, 3</b>: the terminals it
-bridges) and where it is drawn, spares included. <b>Save as CSV or Excel...</b> writes it, and
+bridges), where it is drawn, spares included, and for a jumpered terminal its <b>Holes</b>:
+the wire in each (<b>1: 6001 → LT0:1 (source), 2: 6001-1 → LT1:1, 3: spare</b>). <b>Save as CSV or Excel...</b> writes it, and
 <b>Report sheet...</b> draws it on sheets of the project (Terminal plan).</p>
+<p><b>Jumpered terminals and their holes</b> (0.32). Terminals of a strip bridged by one jumper
+(on junctions of one wire, or jumpered in Terminal strips...) are one point: its wires go in
+their holes, as many a terminal as its block has (<b>Holes per terminal</b> in the symbol's
+<b>Block properties...</b> in the Library: 2 to 8; 2 on most terminals, a wire on each side;
+3 or 4 on multi-hole blocks).
+The source (the wire the terminals sit on) goes in the first hole of the first terminal, once:
+between the terminals the jumper carries it, so it takes no other hole. Then each terminal's
+other wires (on a junction, its drop) fill the holes in order, terminal by terminal in the
+strip's order. One terminal number may be drawn on several junctions of its wire, up to its
+holes: each place is a wire in its holes, not a duplicate terminal. More wires than the group's
+holes is said on the command line and the terminal holding the extra wire is marked red
+(<b>Jumpered terminals TB5 (1, 2) have 4 hole(s) for 5 wires</b>); renumber a drop onto
+another terminal, or add one. The terminal plan, the device wiring list (its Pin column,
+<b>1 (hole 2)</b>, or <b>1 (jumper)</b> where the jumper carries the run) and the terminal wire
+labels on the panel (a footprint's terminals are its holes, in the block's order, each labeled
+with its wire) show the holes. A terminal on no jumper is as before: a wire on each side.</p>
 <p>Not yet: multi-level terminals (each level is a terminal of its own number for now) and
 jumpers drawn on the schematic. A strip on a panel sheet is its terminals' footprints on the
 rail, one Terminal block footprint for each terminal (Panel wiring, below).</p>
@@ -2142,14 +2221,16 @@ rail, one Terminal block footprint for each terminal (Panel wiring, below).</p>
 <p>What the panel builder needs to land every wire, worked out from the schematic each time
 (never kept, so it is never out of date): the <b>device wiring list</b>, and the <b>terminal
 wire labels</b> on the footprints of a panel sheet.</p>
-<p><b>Device wiring list...</b> (Sheets menu; Panel tab: Reports; Output tab, on the Wire list
+<p><b>Device wiring list...</b> (Reports menu; Panel tab: Reports; Output tab, on the Wire list
 button's menu) lists every device and every terminal, pin by pin. A device is its own symbol
 and the symbols that belong to it (a contactor's coil, its power contacts and auxiliary
 contacts; a PLC card's points), its pins in that order; a terminal (<b>TB1-4</b>) is one unit
 however many places it is drawn. Each row is a pin and a wire on it (two wires landed on one
 pin: two rows; a pin with none: one row, its wire columns empty):</p>
 <ul>
-<li><b>Device</b>, <b>Pin</b>: the tag (or the terminal, TB1-4) and the pin's name.</li>
+<li><b>Device</b>, <b>Pin</b>: the tag (or the terminal, TB1-4) and the pin's name; on a
+jumpered terminal, the hole its wire is in (<b>2 (hole 1)</b>), or <b>jumper</b> where the
+jumper carries the run between terminals.</li>
 <li><b>Wire</b>, <b>Size</b>, <b>Color</b>, <b>Layer</b>: the wire's number, its size (its own,
 Wire size, else its layer's), its layer's insulation color, and its layer.</li>
 <li><b>Goes to</b>: the other pins the wire lands on (<b>CR101:A1</b>; a terminal as
@@ -2190,7 +2271,7 @@ double-click it and type its <b>Terminal number</b> (it then shows TB1-4; the Pr
 panel has it too). A footprint is a terminal's when its block's name or category says
 Terminal, its tag prefix is <b>TB</b> (Block properties), or it has a <b>TERM</b> attribute: a
 footprint named TB_Medium with the prefix TB is one.</p>
-<p><b>Number terminal footprints</b> (TERMNUM, NTF; Panel tab: Terminals; Sheets menu) numbers a
+<p><b>Number terminal footprints</b> (TERMNUM, NTF; Panel tab: Terminals; Terminals menu) numbers a
 strip's terminal block footprints in one go, in order along their DIN rail: select the
 footprints (a window across the rail; anything else selected is left alone), then the
 command. They must be one strip's: each tagged TB901, say, or linked to the Terminal strip
@@ -2235,7 +2316,9 @@ terminal of each footprint is labeled with its wire number and where the wire go
 CR101:A1</b> (another location shown with it, <b>6001 → LT1:1 (FIELD)</b>; a wire landing
 nowhere else shows its number alone; one landing on more than three pins, a common or a
 neutral, names the first two and how many more, <b>6010 → CR201:A2, CR202:A2 +4</b>, the
-wiring list naming them all), a line for each wire on it. A label starts just off its
+wiring list naming them all), a line for each wire on it. The footprint of a jumpered
+terminal (above: Jumpered terminals and their holes) is labeled hole by hole instead: its
+terminals in the block's order are its holes, each with the wire in it. A label starts just off its
 pin and runs out of the footprint on the side the pin is on, read across or upward however
 the footprint is turned or flipped. They are <b>0.05"</b> tall on paper to start: Panel
 settings, <b>Terminal wire label height</b>, sets it for the project (on a 1:8 panel sheet they
@@ -2246,7 +2329,7 @@ on says on the command line how many terminals got a label and which footprints 
 terminal positions.</p>
 
 <h2>Cables between panels</h2>
-<p><b>Cables between locations...</b> (Sheets menu, Output tab: Reports) lists what has to be
+<p><b>Cables between locations...</b> (Reports menu, Output tab: Reports) lists what has to be
 pulled between panels and boxes, and where every wire lands on both sides: the pull list.</p>
 <ul>
 <li>Give each sheet its <b>location</b> in Sheet properties: MCP, JB-1, FIELD (any name). A
@@ -2385,7 +2468,9 @@ polylines, circles and the rest are left out too.</td></tr>
 back to the nearest crossing objects on either side (every object is a cutting edge, as in
 AutoCAD's quick mode). An object nothing crosses is erased. As the cursor goes over an
 object, only the piece a click there would cut away lights up. A wire trimmed where it only
-crossed another wire stops 1/16" on paper short of it, unconnected (as Trim wire). U undoes the
+crossed another wire stops 1/16" on paper short of it, unconnected (as Trim wire). A cut that
+would leave a wire's two pieces less than 1/32" apart on paper (between two cutting edges a hair
+apart, a symbol's arcs say) isn't made: they would look like one wire. U undoes the
 last trim.</td></tr>
 <tr><td>Zoom</td><td>ZOOM, Z</td><td>Extents (E), Sheet (S), In (I), Out (O).</td></tr>
 <tr><td>Linear dimension</td><td>DIMLINEAR, DLI, DIM</td><td>Pick the two points to measure,
@@ -2688,7 +2773,7 @@ parts whose clip isn't halfway up (many breakers, contactors, power supplies) ge
 move the copies already on a rail so they stay on it. The rail's own snaps still work
 for anything else: a mounting slot's center (Center, for an end stop or a screw), the middle
 of a long edge (Midpoint), its centerline (Nearest, Perpendicular), and Align objects.</li>
-<li><b>Bill of materials...</b> (Sheets menu, Output tab: Reports) lists every part the project
+<li><b>Bill of materials...</b> (Reports menu, Output tab: Reports) lists every part the project
 uses, once, with how many: one line per manufacturer and catalog number, with the
 description, the tags (CR1, CR2...) and the sheets they are on. A device and its panel
 footprint share a tag, so they are one part (the manufacturer, catalog number and description
@@ -2823,7 +2908,7 @@ light and Dark stays dark whatever Windows is set to; Same as system follows Win
 it switches while KanzonasCAD is open.</li>
 <li><b>Command line</b>, <b>Sheets panel</b>, <b>{trace} panel</b> and <b>Properties
 panel</b> show or hide those panels (each shows a check while its panel is open; the View tab's
-Panels group has them too). Ctrl+E (the Sheets menu's <b>{trace}</b>) only ever opens the
+Panels group has them too). Ctrl+E (the Project menu's <b>{trace}</b>) only ever opens the
 {trace} panel, and Ctrl+1 (the Modify menu's <b>Properties</b>) only ever opens the Properties
 panel.</li>
 </ul>

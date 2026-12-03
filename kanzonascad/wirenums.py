@@ -554,13 +554,25 @@ def _pin_wires(sheet, ins, roots):
     return {name: rs[0] for name, rs in _pin_groups(sheet, ins, roots).items()}
 
 
+def wires_on(sheet, p):
+    """The wires touching point p (a pin), in one order whatever order the sheet's index
+    keeps them in: those ending at p first, then by id. (A connector's pin on one wire's end
+    and another's middle: the numbering and the cross-references take the same wire, the one
+    ending there; the battery, 0.32, seed 6104: the source's number on one, the
+    cross-reference read from the other.)"""
+    got = [o for o in _touching(sheet, p)
+           if getattr(o, "kind", "") == "wire" and o.touches(p, TOL)]
+    got.sort(key=lambda o: (not (_same_pt(o.points[0], p) or _same_pt(o.points[-1], p)), o.id))
+    return got
+
+
 def _pin_groups(sheet, ins, roots):
     """{pin name: [sheet-local group roots]} of the wires on each of the symbol's pins, every
     group once (a pin doesn't join wires: two wires on one terminal are two groups)."""
     out = {}
     for name, p in ins.pin_points():
-        for o in _touching(sheet, p):
-            if o.kind == "wire" and o.id in roots and o.touches(p, TOL):
+        for o in wires_on(sheet, p):
+            if o.id in roots:
                 got = out.setdefault(name, [])
                 if roots[o.id] not in got:
                     got.append(roots[o.id])
@@ -1447,8 +1459,8 @@ def number_at(sheet, ins):
 def numbered_wire(sheet, ins):
     """The numbered wire on a connector's pin, or None."""
     for _n, q in ins.pin_points():
-        for w in sheet.query_point(q, TOL):
-            if getattr(w, "kind", "") == "wire" and w.num and w.touches(q, TOL):
+        for w in wires_on(sheet, q):
+            if w.num:
                 return w
     return None
 
@@ -1462,8 +1474,7 @@ def match_arrow_layers(ed, project, name):
     src = None
     for s, c in ends:
         if c.block == ARROWS[0]:
-            src = next((w for _n, q in c.pin_points() for w in s.query_point(q, TOL)
-                        if getattr(w, "kind", "") == "wire" and w.touches(q, TOL)), None)
+            src = next((w for _n, q in c.pin_points() for w in wires_on(s, q)), None)
             if src is not None:
                 break
     if src is None:
@@ -1502,24 +1513,53 @@ def new_link_name(project):
     return letters(i)
 
 
+def sources_of(nodes):
+    """[(sheet, Source arrow)] on the wires of nodes ([(sheet, wire)]): a wire has one."""
+    from .wires import TOL
+    by = {}
+    for s, w in nodes:
+        by.setdefault(s.id, (s, set()))[1].add(w.id)
+    out = []
+    for s, ids in by.values():
+        for e in s.inserts():
+            if e.block == ARROWS[0] and any(
+                    w.id in ids and getattr(w, "kind", "") == "wire" and w.touches(q, TOL)
+                    for _n, q in e.pin_points() for w in s.query_point(q, TOL)):
+                out.append((s, e))
+    return out
+
+
+def _arrow(ed, project, at, defn, name):
+    """A connector of block defn named name on the wire end at (sheet, point, direction
+    out), turned to point along the wire."""
+    from .model import Insert, Layer, ADAPTIVE, ensure_block
+    s, q, d = at
+    d2 = ensure_block(ed, project, defn)
+    tag_h = project.settings.get("tag_height", 0.1) * s.k()
+    ins = Insert(d2.name, q, math.degrees(math.atan2(d[1], d[0])) % 360.0, 1.0, False,
+                 {"TAG": name}, d2, tag_h, layer="SYMBOLS")
+    if ins.layer not in project.layers:
+        ed.layer(ins.layer, None, Layer(ins.layer, ADAPTIVE).to_dict())
+    ed.add(s, ins)
+
+
 def cross_reference(ed, project, here, there, out_def, in_def, source):
     """Join two wire ends by a pair of off-sheet connectors of a new name: here and there are
     (sheet, point, direction out) (open_end); source: here is where the wire leaves (an
     Source arrow, pointing out) and there where it arrives (Destination arrow);
     else the other way round. Each sits on its end, turned to point along the wire. Returns
     the name."""
-    from .model import Insert, Layer, ADAPTIVE
     name = new_link_name(project)
-    for (s, q, d), defn in ((here, out_def if source else in_def),
-                            (there, in_def if source else out_def)):
-        from .model import ensure_block
-        d2 = ensure_block(ed, project, defn)
-        tag_h = project.settings.get("tag_height", 0.1) * s.k()
-        ins = Insert(d2.name, q, math.degrees(math.atan2(d[1], d[0])) % 360.0, 1.0, False,
-                     {"TAG": name}, d2, tag_h, layer="SYMBOLS")
-        if ins.layer not in project.layers:
-            ed.layer(ins.layer, None, Layer(ins.layer, ADAPTIVE).to_dict())
-        ed.add(s, ins)
+    for at, defn in ((here, out_def if source else in_def),
+                     (there, in_def if source else out_def)):
+        _arrow(ed, project, at, defn, name)
+    return name
+
+
+def destination_of(ed, project, here, in_def, name):
+    """A Destination arrow named name on the wire end here: the wire arrives from the source
+    arrow of that name a wire has already (a wire has one source)."""
+    _arrow(ed, project, here, in_def, name)
     return name
 
 
@@ -1687,6 +1727,7 @@ def gauge_labels(project, sheet):
     0.18.4: "Maybe text size needs to be smaller. And I don't think we need to include the
     wire color")."""
     if not project.settings.get("wire_gauge_shown", True) or sheet is project.title_block:
+        sheet._gauge_labels = sheet._gauge_marks = sheet._gauge_owners = (None, [])
         return []
     shown = {n: lay.wire_label() for n, lay in project.layers.items()
              if lay.wire_label() and lay.gauge_shown}
@@ -1713,7 +1754,8 @@ def gauge_labels(project, sheet):
         if g or color:
             labeled.append((w, gauge_text(g) if g else "", color or ""))
     if not labeled:
-        sheet._gauge_labels = (sig, [])
+        # (the ovals and owners too: what Scoot and the drawing read must not outlive them)
+        sheet._gauge_labels = sheet._gauge_marks = sheet._gauge_owners = (sig, [])
         return []
     roots = _sheet_groups(sheet)
     parts = {}
@@ -1722,39 +1764,66 @@ def gauge_labels(project, sheet):
     busy = _busy_points(sheet)
     out = []
     bests = []
+    at_of = {}              # (the piece a label was put on by Scoot: the point, Wire.gauge_at)
+    owners_of = {}          # (each piece's run: [wire ids], for Scoot to pick the label by)
     for (_r, _layer, g, color), ws in parts.items():
         best = None
         for w in ws:
+            # (as the sheet has it now: the runs are kept until the wiring changes, and moving
+            # a label alone changes no wiring)
+            w = sheet.entities.get(w.id, w)
+            if w.gauge_at:
+                q, i = w.at_length(w.gauge_at[0])
+                best = (None, w.points[i], w.points[i + 1])
+                at_of[(best[1], best[2])] = q
+                break
             for a, b in zip(w.points, w.points[1:]):
                 d = abs(a[0] - b[0]) + abs(a[1] - b[1])
                 if best is None or d > best[0]:
                     best = (d, a, b)
         if best is not None:
             bests.append((g, [color], best[1], best[2]))
+            owners_of[(best[1], best[2])] = [w.id for w in ws]
     bests = _one_per_bundle(bests, BUNDLE_GAP * sheet.k()) if not every else \
         [(g, c, a, b, [(a, b)]) for g, c, a, b in bests]
     beside = _beside_numbers(project, sheet, h)
     marks = []
+    owners = []
     for g, colors, a, b, members in bests:
         text = " ".join(t for t in (g, ", ".join(c for c in colors if c)) if t)
+        runs = [owners_of.get(tuple(m), []) for m in members]
+        at = next((at_of[tuple(m)] for m in members if tuple(m) in at_of), None)
+        if at is not None:
+            # (on the piece of the wire that holds it, not another of the bundle's)
+            a, b = next(tuple(m) for m in members if tuple(m) in at_of)
         if len(members) > 1:
-            got = _ring(sheet, members, text, gh, beside.taken, out)
+            got = _ring(sheet, members, text, gh, beside.taken, out, at)
             if got is not None:
                 out.append(got[0])
                 marks.append(got[1])
+                owners.append((got[0], got[1], runs))
                 continue
         got = beside(text, gh, a, b)
+        if got is not None and at is not None:
+            # (where Scoot put it: as far from the wire as the program puts it, slid along)
+            up = abs(a[1] - b[1]) > abs(a[0] - b[0])
+            q = _closest_on(at, a, b)
+            bb = got.bbox()
+            d = q[1] - (bb[1] + bb[3]) / 2 if up else q[0] - (bb[0] + bb[2]) / 2
+            got = got.copy(pos=(got.pos[0], got.pos[1] + d) if up else
+                           (got.pos[0] + d, got.pos[1]))
         if got is not None:
             out.append(got)
+            owners.append((got, None, runs))
             continue
-        mx, my = _clear_spot(a, b, busy)
+        mx, my = _clear_spot(a, b, busy) if at is None else _closest_on(at, a, b)
         up = abs(a[1] - b[1]) > abs(a[0] - b[0])
         first = None
         # (across the wire from its number; slid along the piece, a little at a time, off
         # another wire's number or label: the owner, 0.18.4, "the wire number is on top of the
         # wire labels from the other wires")
         lo, hi = sorted((a[1], b[1]) if up else (a[0], b[0]))
-        for k in range(0, 13):
+        for k in range(0, 13 if at is None else 1):     # (where Scoot put it: there)
             step = (k + 1) // 2 * (1 if k % 2 else -1) * gh * 2.0
             cx, cy = (mx, my + step) if up else (mx + step, my)
             if not lo <= (cy if up else cx) <= hi:
@@ -1771,9 +1840,19 @@ def gauge_labels(project, sheet):
                 first = q
                 break
         out.append(first)
+        owners.append((first, None, runs))
     sheet._gauge_labels = (sig, out)
     sheet._gauge_marks = (sig, marks)
+    sheet._gauge_owners = (sig, owners)
     return out
+
+
+def gauge_owners(project, sheet):
+    """[(label Text, its oval or None, [[wire ids of each run it labels]])] of the sheet's
+    gauge labels (gauge_labels): what Scoot slides along when one is clicked."""
+    gauge_labels(project, sheet)
+    got = getattr(sheet, "_gauge_owners", None)
+    return got[1] if got is not None else []
 
 
 def gauge_marks(project, sheet):
@@ -1786,10 +1865,12 @@ def gauge_marks(project, sheet):
     return got[1] if got is not None else []
 
 
-def _ring(sheet, members, text, gh, taken, placed):
+def _ring(sheet, members, text, gh, taken, placed, at=None):
     """(label Text, mark) for a group of wires side by side: an oval across them where they
     run along each other, clear of crossings, a leader from its outside end out at 45 degrees
-    and a short tail, the label level after it; or None when there's no clear spot."""
+    and a short tail, the label level after it; or None when there's no clear spot. at: the
+    point Scoot put it at (Wire.gauge_at): the oval there (within the stretch side by side),
+    the leader whichever way is clear, else up or right."""
     from .geometry import segment_hits_rect
     from .model import text_width
     up = abs(members[0][0][1] - members[0][1][1]) > abs(members[0][0][0] - members[0][1][0])
@@ -1812,7 +1893,11 @@ def _ring(sheet, members, text, gh, taken, placed):
         return any(segment_hits_rect(p0, p1, box) for o in sheet.query(box)
                    if getattr(o, "kind", "") == "wire"
                    for p0, p1 in zip(o.points, o.points[1:]))
-    for f in (0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9):
+    fs = (0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9)
+    if at is not None:
+        fs = (min(1.0, max(0.0, ((at[1] if up else at[0]) - lo) / (hi - lo))),)
+    first = None
+    for f in fs:
         along = lo + (hi - lo) * f
         for sgn in (1.0, -1.0):         # (the leader up / right first, then the other way)
             if up:
@@ -1829,6 +1914,10 @@ def _ring(sheet, members, text, gh, taken, placed):
                 t = Text(((end[0] + sgn * (0.4 * gh + w / 2.0)), end[1] - gh / 2.0), text, gh,
                          0.0, "center")
                 ring_box = (along - thin, c_across - half, along + thin, c_across + half)
+            mark = ((c_across, along) if up else (along, c_across), half, thin, up,
+                    [start, bend, end])
+            if first is None:
+                first = (t, mark)
             box = t.bbox()
             if hits(box):
                 continue
@@ -1836,10 +1925,8 @@ def _ring(sheet, members, text, gh, taken, placed):
             # only, which it is drawn round)
             if taken(ring_box):
                 continue
-            mark = ((c_across, along) if up else (along, c_across), half, thin, up,
-                    [start, bend, end])
             return t, mark
-    return None
+    return first if at is not None else None
 
 
 def _beside_numbers(project, sheet, h):
@@ -1921,6 +2008,49 @@ def _text_boxes(texts, cell):
 
 
 BUNDLE_GAP = 0.75      # wires side by side this close (paper inches) share one gauge label
+
+
+def bundle_spot(sheet, runs, p):
+    """Where Scoot puts a label shared by the runs of a bundle (their oval) when p is clicked:
+    {wire id: distance along it} of one wire of each run, the run nearest p at the point of
+    its piece nearest p and every other run at that point across, on its piece side by side
+    with it (so they stay one bundle, _one_per_bundle); None when they don't all run side by
+    side there (battery seed 631: each run's own nearest spot split the oval in two)."""
+    wires_of = [[sheet.entities[i] for i in ids
+                 if getattr(sheet.entities.get(i), "kind", "") == "wire"] for ids in runs]
+    if not all(wires_of):
+        return None
+    ref = min((w for ws in wires_of for w in ws), key=lambda w: w.distance(p))
+    a, b = min(zip(ref.points, ref.points[1:]), key=lambda ab: _seg_dist(p, *ab))
+    up = abs(a[1] - b[1]) > abs(a[0] - b[0])
+    if up and abs(a[0] - b[0]) > 1e-6 or not up and abs(a[1] - b[1]) > 1e-6:
+        return None                     # (slanted: never in a bundle)
+    q = _closest_on(p, a, b)
+    along, across = (q[1], q[0]) if up else (q[0], q[1])
+    reach = BUNDLE_GAP * sheet.k() * len(runs)
+    out, pieces = {}, []
+    for ws in wires_of:
+        best = None
+        for w in ws:
+            for c, d in zip(w.points, w.points[1:]):
+                if (abs(c[1] - d[1]) > abs(c[0] - d[0])) != up:
+                    continue
+                x = c[0] if up else c[1]
+                if abs((d[0] if up else d[1]) - x) > 1e-6 or abs(x - across) > reach:
+                    continue
+                lo, hi = sorted((c[1], d[1]) if up else (c[0], d[0]))
+                if not lo - 1e-9 <= along <= hi + 1e-9:
+                    continue
+                if best is None or abs(x - across) < best[0]:
+                    best = (abs(x - across), w, c, d, (x, along) if up else (along, x))
+        if best is None:
+            return None
+        _d, w, c, d, at = best
+        out[w.id] = round(w.length_at(at), 6)
+        pieces.append(("", [""], c, d))
+    if len(_one_per_bundle(pieces, BUNDLE_GAP * sheet.k())) != 1:
+        return None
+    return out
 
 
 def _one_per_bundle(bests, gap):
