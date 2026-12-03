@@ -1091,7 +1091,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                   split_button([a["wire_list"], a["wiring_list"]]),
                                   split_button([a["terminal_list"], a["terminal_plan"],
                                                 a["terminal_count"]]),
-                                  a["materials"], a["missing_fp"]]),
+                                  a["materials"], a["missing_fp"],
+                                  # (the owner, Dec 3 2026: looked for the table of contents
+                                  # on the ribbon and didn't find it; Update report sheets on
+                                  # its menu)
+                                  split_button([a["report_sheet"], a["report_update"]])]),
             ("Project", "large", [a["save"], a["save_as"]]),
         ])
         r.add_tab("View", [

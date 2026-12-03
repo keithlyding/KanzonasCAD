@@ -26,6 +26,9 @@ build fails without them.
 - Project properties, Wire layers: choose the wire layer a sheet starts on: the project's
   wire layer, the layer most of that sheet's wires are on, or the last one you picked.
 - The Sheets menu is split into four: Sheets, Project, Terminals and Reports.
+- Report sheet... (which adds a table of contents, bill of materials and other reports as
+  sheets) now has a button on the Output tab, in the Reports group, with Update report sheets
+  on its menu.
 
 **Fixed**
 - Project properties opens taller (three quarters of the screen) and wide enough for the wire
@@ -49,6 +52,15 @@ build fails without them.
 - A destination arrow whose pin sat on the end of one wire and the middle of another could
   give the source's wire number to one of them while its cross-reference read the other's. Both
   now take the wire that ends on the arrow.
+- Carrying a bus on from its open ends and clicking its corner within its own width could end
+  one of its wires on another, joining two circuits with a dot. That click is now refused.
+- Trim between two cutting edges a hair apart (a wire drawn across a symbol's arcs) left the
+  wire's two pieces 0.01" apart: cut, but looking whole. Such a cut is now refused, and the
+  command line says why.
+- Ladder rungs on a page numbered in Roman numerals were numbered as if it were a numbered page
+  (page ii's rungs 200, 201..., the same as page 2's), so a cross-reference to rung 201 could
+  point to the wrong page and its PDF link go nowhere. A Roman page's rungs are now the page
+  and the rung from 00 (ii00, ii01...), as its wire numbers are.
 
 ## 0.31.18
 

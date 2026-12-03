@@ -1630,13 +1630,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
             base = int(page) * 100
         except ValueError:
             base = (p.sheets.index(s) + 1) * 100
-        nxt = 1 if how == "prefix" else base
+        # (a lowercase Roman page, ii, numbers its rungs as its wires: the page, then the rung
+        # from 00, ii00, ii01...; 0.32)
+        roman = how != "prefix" and p.roman_page(s)
+        nxt = 1 if how == "prefix" else 0 if roman else base
         out = {}
         for lad in sorted((e for e in s.entities.values() if isinstance(e, M.Ladder)),
                           key=lambda e: (round(e.a[0], 6), -e.a[1])):
             start = lad.first if lad.first is not None else nxt
             if how == "prefix":
                 out[lad.id] = ["%s-%02d" % (page, start + i) for i in range(lad.rungs)]
+            elif roman:
+                out[lad.id] = ["%s%02d" % (page, start + i) for i in range(lad.rungs)]
             else:
                 out[lad.id] = [str(start + i) for i in range(lad.rungs)]
             nxt = start + lad.rungs

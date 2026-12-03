@@ -1013,6 +1013,36 @@ class EraseCmd(Command):
         self.finish()
 
 
+TRIM_GAP = ("That cut leaves the wire's two pieces only %s apart: they would look joined and "
+            "aren't. Pick a piece between cutting edges farther apart")
+
+
+def _trim_gap(sheet, ent, pieces):
+    """For a wire trimmed into pieces: how far apart two of the new ends would be when that is
+    too little to see on paper (under wires.MISS: one wire to the eye, two circuits), else
+    None. (A jumper drawn across an overload heater, trimmed between the heater's two arcs,
+    whose ends are 0.01" apart; the battery, 0.32, seed 6205.)"""
+    from .wires import MISS, TOL
+    if not isinstance(ent, M.Wire):
+        return None
+    old = [tuple(ent.points[0]), tuple(ent.points[-1])]
+    ends = []
+    for k, w in enumerate(pieces):
+        if isinstance(w, M.Wire):
+            for q in (w.points[0], w.points[-1]):
+                if all(G.dist(q, o) > TOL for o in old):
+                    ends.append((k, tuple(q)))
+    hi = MISS * sheet.k()
+    best = None
+    for i in range(len(ends)):
+        for j in range(i + 1, len(ends)):
+            if ends[i][0] != ends[j][0]:
+                d = G.dist(ends[i][1], ends[j][1])
+                if TOL < d < hi and (best is None or d < best):
+                    best = d
+    return best
+
+
 class TrimCmd(Command):
     name, title = "TRIM", "Trim"
 
@@ -1051,6 +1081,10 @@ class TrimCmd(Command):
         res = trim_entity(ent, p, cutters, self._short(ent))
         if res is None:
             self.ctx.message("That object can't be trimmed.")
+            return
+        gap = _trim_gap(sheet, ent, res)
+        if gap is not None:
+            self.ctx.message(TRIM_GAP % _fmt(gap))
             return
         with self.ctx.edit("Trim") as ed:
             ed.remove(sheet, ent.id)
@@ -1541,6 +1575,8 @@ BACK_OVER = ("That goes straight back over the wire just drawn: click on past it
 
 BACK_OVER_OWN = ("That takes the bus's wires straight back over the wires they carry on: click "
                  "on past their ends, or off to the side")
+BUS_INTO_ITSELF = ("There the bus's wires would run into each other (joined, each its own "
+                   "circuit): click farther off, or U takes the last point back")
 
 
 class WireCmd(Command):
@@ -1935,6 +1971,17 @@ def _paths_cross(paths):
             if G.dist_to_segment(c, a, b) <= 1e-9 and G.dist_to_segment(d, a, b) <= 1e-9 or \
                     G.dist_to_segment(a, c, d) <= 1e-9 and G.dist_to_segment(b, c, d) <= 1e-9:
                 return True
+    return False
+
+
+def _ends_on_each_other(paths):
+    """Does one of a bus's wires end on another of its wires (a joint there, two circuits made
+    one)? A plain crossing isn't one: phases swapped (W) cross on purpose."""
+    for i, q in enumerate(paths):
+        for e in (q[0], q[-1]):
+            for j, r in enumerate(paths):
+                if i != j and any(G.dist_to_segment(e, a, b) <= 1e-9 for a, b in zip(r, r[1:])):
+                    return True
     return False
 
 
@@ -3097,10 +3144,14 @@ class BusCmd(Command):
                                  "pins: these wires are in order")
             hit = _through_pins(sheet, paths)
             back = hit is None and self._back_over_own(paths)
-            if hit is not None or back:
+            # (turned into its own band, one wire ending on the next: a carried-on bus of four
+            # whose corner was clicked two wires in, the battery, 0.32, seed 6204)
+            into = hit is None and not back and _ends_on_each_other(paths)
+            if hit is not None or back or into:
                 # (back over the wires it carries on, whichever way it was drawn: onto wires
                 # side by side too; the battery, 0.22.4, seed 468)
-                self.ctx.message(_through_message(hit) if hit is not None else BACK_OVER_OWN)
+                self.ctx.message(_through_message(hit) if hit is not None else
+                                 BACK_OVER_OWN if back else BUS_INTO_ITSELF)
                 if closing:
                     self.finish()               # (Esc: nothing drawn)
                     return
