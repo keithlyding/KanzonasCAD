@@ -1915,7 +1915,11 @@ the other's place under it (7-A2). One step: Undo takes it all back. <b>No: just
 number</b> gives this wire the number as typed, without connectors, and locks it (numbering
 would give an unlocked one a free number again), and that number is then kept on purpose: it
 isn't marked as a duplicate. A wire with no open end
-(both ends on pins or wires) says so: draw it out to where it leaves the sheet first.</li>
+(both ends on pins or wires) says so: draw it out to where it leaves the sheet first.
+A wire has one source arrow: when the other wire leaves through one already, Destination puts
+just a Destination arrow of its name on this wire (it arrives from there), and Source is
+refused with a message; when this wire has a source arrow already, both are refused (type its
+number on the other wire instead, and answer Destination).</li>
 <li><b>Duplicates are marked.</b> A device tag two devices have, or a wire number two wires
 that aren't joined have, anywhere in the project, gets a <b>red frame</b> round it on the
 drawing, on every sheet it is on, until you fix it (on the screen only: it doesn't print). When

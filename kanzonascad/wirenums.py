@@ -1502,24 +1502,53 @@ def new_link_name(project):
     return letters(i)
 
 
+def sources_of(nodes):
+    """[(sheet, Source arrow)] on the wires of nodes ([(sheet, wire)]): a wire has one."""
+    from .wires import TOL
+    by = {}
+    for s, w in nodes:
+        by.setdefault(s.id, (s, set()))[1].add(w.id)
+    out = []
+    for s, ids in by.values():
+        for e in s.inserts():
+            if e.block == ARROWS[0] and any(
+                    w.id in ids and getattr(w, "kind", "") == "wire" and w.touches(q, TOL)
+                    for _n, q in e.pin_points() for w in s.query_point(q, TOL)):
+                out.append((s, e))
+    return out
+
+
+def _arrow(ed, project, at, defn, name):
+    """A connector of block defn named name on the wire end at (sheet, point, direction
+    out), turned to point along the wire."""
+    from .model import Insert, Layer, ADAPTIVE, ensure_block
+    s, q, d = at
+    d2 = ensure_block(ed, project, defn)
+    tag_h = project.settings.get("tag_height", 0.1) * s.k()
+    ins = Insert(d2.name, q, math.degrees(math.atan2(d[1], d[0])) % 360.0, 1.0, False,
+                 {"TAG": name}, d2, tag_h, layer="SYMBOLS")
+    if ins.layer not in project.layers:
+        ed.layer(ins.layer, None, Layer(ins.layer, ADAPTIVE).to_dict())
+    ed.add(s, ins)
+
+
 def cross_reference(ed, project, here, there, out_def, in_def, source):
     """Join two wire ends by a pair of off-sheet connectors of a new name: here and there are
     (sheet, point, direction out) (open_end); source: here is where the wire leaves (an
     Source arrow, pointing out) and there where it arrives (Destination arrow);
     else the other way round. Each sits on its end, turned to point along the wire. Returns
     the name."""
-    from .model import Insert, Layer, ADAPTIVE
     name = new_link_name(project)
-    for (s, q, d), defn in ((here, out_def if source else in_def),
-                            (there, in_def if source else out_def)):
-        from .model import ensure_block
-        d2 = ensure_block(ed, project, defn)
-        tag_h = project.settings.get("tag_height", 0.1) * s.k()
-        ins = Insert(d2.name, q, math.degrees(math.atan2(d[1], d[0])) % 360.0, 1.0, False,
-                     {"TAG": name}, d2, tag_h, layer="SYMBOLS")
-        if ins.layer not in project.layers:
-            ed.layer(ins.layer, None, Layer(ins.layer, ADAPTIVE).to_dict())
-        ed.add(s, ins)
+    for at, defn in ((here, out_def if source else in_def),
+                     (there, in_def if source else out_def)):
+        _arrow(ed, project, at, defn, name)
+    return name
+
+
+def destination_of(ed, project, here, in_def, name):
+    """A Destination arrow named name on the wire end here: the wire arrives from the source
+    arrow of that name a wire has already (a wire has one source)."""
+    _arrow(ed, project, here, in_def, name)
     return name
 
 

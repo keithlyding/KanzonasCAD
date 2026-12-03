@@ -33,6 +33,13 @@ build fails without them.
 - With wire gauge labels turned off, or every labeled wire on a sheet erased, the ovals round
   bundles of wires stayed on the drawing (and in its DXF and PDF). They go with the labels now.
 - Tag side's J (justify) moved an upright tag across and along. It now stays where it is.
+- Typing a wire's number on another wire as a Source cross-reference, when that wire already
+  had its source arrow, gave it a second one and split the wire. A wire keeps one source:
+  Destination now adds just a destination arrow of its name, and a second source is refused
+  with a message saying where the first one is.
+- Scoot with everything attached could move a terminal sitting on the middle of a wire off
+  that wire, leaving its pin with no wire (and the circuit through it open). Such a scoot is
+  now refused with a message, as Scoot does when a wire would come off any other pin.
 
 ## 0.31.18
 

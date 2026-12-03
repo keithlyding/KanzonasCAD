@@ -4889,9 +4889,29 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         if how == "same":
             return "lock"
         mine = wirenums.group_of(project, sheet, cur)
+        # (a wire has one source arrow, 0.30.8: one already there is the source; a second
+        # would split the wire, battery seed 5805. A source arrow's own name typed, arrow, is
+        # its wire's number renamed: that arrow is the source, as before)
+        src_here = src_there = []
+        if arrow is None:
+            src_here = wirenums.sources_of(mine[1] if mine else [(sheet, cur)])
+            src_there = wirenums.sources_of(others[0][1])
+        said = None
+        if src_here:
+            said = "This wire leaves through its source arrow already (%s): a wire has one " \
+                "source, so it can't be given another. Type this wire's number on the other " \
+                "wire instead, and answer Destination." % self._arrow_at(project, src_here)
+        elif how == "source" and src_there:
+            said = "Wire %s leaves through its source arrow already (%s): a wire has one " \
+                "source. Answer Destination to have this wire arrive from it." % (
+                    num, self._arrow_at(project, src_there))
+        if said is not None:
+            QMessageBox.information(self, "Cross-reference", said)
+            return False
         here = wirenums.open_end(mine[1] if mine else [(sheet, cur)], first=cur)
-        there = wirenums.open_end(others[0][1])
-        if here is None or there is None:
+        # (a destination of a source there already needs no end there)
+        there = None if src_there else wirenums.open_end(others[0][1])
+        if here is None or there is None and not src_there:
             QMessageBox.information(
                 self, "Cross-reference", "%s has no open end for the connector: draw it out to "
                 "where it leaves the sheet (an end on nothing), then type the number again."
@@ -4902,8 +4922,14 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         with project.edit("Cross-reference") as ed:
             for sh, e in before:
                 ed.change(sh, e)
-            name = wirenums.cross_reference(ed, project, here, there, out_def, in_def,
-                                            how == "source")
+            if src_there:
+                # (Destination, the other wire leaving through a source arrow already: this
+                # wire arrives from it, a destination of its name alone)
+                name = wirenums.destination_of(ed, project, here, in_def,
+                                               src_there[0][1].attrs.get("TAG") or num)
+            else:
+                name = wirenums.cross_reference(ed, project, here, there, out_def, in_def,
+                                                how == "source")
             wirenums.set_number(ed, project, sheet, sheet.entities[cur.id], num, lock)
             if not lock:
                 wirenums.sync(ed, project)
@@ -4915,9 +4941,22 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             if arrow is not None and wirenums.name_refused(ed, project, sheet, arrow.id, num):
                 raise wirenums.NameRefused(wirenums.name_taken_text(project, sheet, arrow, num,
                                                                     crossref=True))
-        self._say("Wire %s%s: connectors %s here and at %s (Undo takes them back)"
-                  % (num, " (locked: numbering would change it)" if lock else "", name, where))
+        locked = " (locked: numbering would change it)" if lock else ""
+        if src_there:
+            self._say("Wire %s%s: a destination arrow %s here, from its source (%s; Undo takes "
+                      "it back)" % (num, locked, name, self._arrow_at(project, src_there)))
+        else:
+            self._say("Wire %s%s: connectors %s here and at %s (Undo takes them back)"
+                      % (num, locked, name, where))
         return "done"
+
+    @staticmethod
+    def _arrow_at(project, got):
+        """"9011 at 7-B3": the first of [(sheet, arrow)], its name and where it is."""
+        sh, e = got[0]
+        q = e.pin_points()[0][1]
+        return "%s at %s" % (e.attrs.get("TAG") or "unnamed", project.zone_text(
+            sh, q[0], q[1]) or "sheet %s" % project.sheet_number(sh))
 
     def ask_cross_reference(self, num, where):
         """A number already used: "source", "destination", "same" or None (a test replaces
