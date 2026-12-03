@@ -1988,13 +1988,19 @@ def _ends_on_each_other(paths):
     return False
 
 
-def _bus_near_miss(sheet, paths):
+def _bus_near_miss(sheet, paths, spacing=None):
     """What a bus's wires would pass or stop just short of without joining it, nearer than
     wires.MISS on paper (a pin, or another wire's end, beside one of its runs; one of its ends
     beside another wire): (what, how far), or None. (A bus carried up from a tap on a wire off
-    the grid ran 1/128" beside a terminal's pin; the long battery, 0.32, seed 6372.)"""
+    the grid ran 1/128" beside a terminal's pin; the long battery, 0.32, seed 6372.) Never
+    farther than a quarter of the bus's own spacing (its wires that far apart look apart: a
+    drawing at full size on a sheet of 1:16 has its bus wires 1/4" apart, under 1/32" on paper
+    there, and a wire's end 1/4" off was taken for a near miss; the long battery, 0.32, seed
+    6409), nor, for a pin, than wires.MISS at its symbol's own size."""
     from .wires import MISS, TOL, near_misses
     hi = MISS * sheet.k()
+    if spacing:
+        hi = min(hi, spacing / 4.0)
     best = None
     for pts in paths:
         for a, b in zip(pts, pts[1:]):
@@ -3186,7 +3192,8 @@ class BusCmd(Command):
             # (turned into its own band, one wire ending on the next: a carried-on bus of four
             # whose corner was clicked two wires in, the battery, 0.32, seed 6204)
             into = hit is None and not back and _ends_on_each_other(paths)
-            near = None if hit is not None or back or into else _bus_near_miss(sheet, paths)
+            near = None if hit is not None or back or into else \
+                _bus_near_miss(sheet, paths, self.spacing if len(paths) > 1 else None)
             if hit is not None or back or into or near is not None:
                 # (back over the wires it carries on, whichever way it was drawn: onto wires
                 # side by side too; the battery, 0.22.4, seed 468)

@@ -3433,3 +3433,19 @@ def _junction_under(wires, pins):
                     ways.add((round((r[0] - m[0]) / G.dist(m, r), 6),
                               round((r[1] - m[1]) / G.dist(m, r), 6)))
     return m if ends and len(ways) >= 3 else None
+
+
+def sheets_follow_project(project):
+    """(0.32) A sheet that follows the project's size and zones has them: one that doesn't
+    is marked as having its own (else the next change of the project's settings puts the
+    project's back: a table of contents on two pages of ANSI A went to one of ANSI B, and every
+    Roman page after it, and its tags, one down; the long battery, seed 6411)."""
+    from kanzonascad import model as M
+    want = {k: project.settings[k] for k in M.LAYOUT_KEYS}
+    for s in project.sheets:
+        if s.own_layout:
+            continue
+        d = s.meta_dict()
+        off = [(k, d.get(k), v) for k, v in want.items() if d.get(k) != v]
+        assert not off, "sheet %r follows the project's layout but has %r" % (s.title, off)
+    CHECKED["sheets that follow the project have its size and zones"] += 1

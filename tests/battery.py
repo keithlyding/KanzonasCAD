@@ -60,11 +60,13 @@ from kanzonascad import model as M  # noqa: E402
 from kanzonascad import geometry as G  # noqa: E402
 
 # a tap's ending on the number it taps: -1, a or -a, and off a tap more of the other kind
-# (2007-1a, 2007a1, 2007-a1a; 0.22.4), lowercase (a distribution outlet's 1006A isn't one)
-TAP_END = re.compile(r"(?:-\d+|-?[a-z]+)[a-z0-9]*$")
+# (2007-1a, 2007a1, 2007-a1a; 0.22.4), lowercase (a distribution outlet's 1006A isn't one), and
+# after it a distribution outlet's letter fed from the tap (21008aA; the long battery, 0.32,
+# seed 6409)
+TAP_END = re.compile(r"(?:-\d+|-?[a-z]+)[A-Za-z0-9]*$")
 # (the tap ending of a whole wire number, stripped to its base: only after the base's own digit
 # or letter, so a panel page's Roman numerals, iii71, aren't taken for a tap ending, 0.31.8)
-TAP_TAIL = re.compile(r"(?<=[0-9A-Z])(?:-\d+|-?[a-z]+)[a-z0-9]*$")
+TAP_TAIL = re.compile(r"(?<=[0-9A-Z])(?:-\d+|-?[a-z]+)[A-Za-z0-9]*$")
 from kanzonascad import wires, crossings, wirenums, wirelayers, fileio, templates  # noqa: E402
 from kanzonascad import nearmiss  # noqa: E402
 from kanzonascad import tags as tags_mod  # noqa: E402
@@ -6404,7 +6406,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         what = rnd.random()
         if what < 0.4:
             with p.edit("Sheet size") as ed:
-                ed.sheet_meta(s, size=rnd.choice(sorted(M.SHEET_SIZES)))
+                # (as Sheet properties does: a size of its own marks the sheet as not
+                # following the project's)
+                ed.sheet_meta(s, size=rnd.choice(sorted(M.SHEET_SIZES)), own_layout=True)
         elif what < 0.7:
             scalefit.rotate(p, s, rnd.random() < 0.5)
         else:
@@ -6593,21 +6597,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # the first sheet in order with a source arrow on it; one locked on a destination's
             # page is numbered as the source's (the owner, 0.19.11; the long battery, 0.31,
             # seed 5512, step 1071: 6035 locked on page 13, its source on page 6, became 60035)
+            # and never one on a destination arrow's wire, on the source's page too (the owner,
+            # 0.30.9: "Destination arrows and wire numbers need to always get their numbers
+            # from their sources"; the long battery, 0.32, seed 6382: 101 locked on a
+            # destination's wire beside its source on page 1)
             order = {sh.id: k for k, sh in enumerate(p.sheets)}
 
-            at_source = set()           # ((sheet id, wire id) of wires on a source arrow)
+            at_source, at_dest = set(), set()   # ((sheet id, wire id) of wires on an arrow)
             for sh in p.sheets:
                 for c in sh.inserts():
-                    if c.block == wirenums.ARROWS[0]:
+                    if c.block in wirenums.ARROWS[:2]:
+                        into = at_source if c.block == wirenums.ARROWS[0] else at_dest
                         for _n, q in c.pin_points():
-                            at_source |= {(sh.id, x.id) for x in sh.query_point(q, 1e-6)
-                                          if isinstance(x, M.Wire) and x.touches(q, 1e-6)}
+                            into |= {(sh.id, x.id) for x in sh.query_point(q, 1e-6)
+                                     if isinstance(x, M.Wire) and x.touches(q, 1e-6)}
 
             def holding(members):
                 srcs = [sh for sh, x in members if (sh.id, x.id) in at_source]
                 home = min(srcs, key=lambda sh: order[sh.id]) if srcs else None
                 return {(sh.id, y.id) for sh, y in members
-                        if y.num_lock and (home is None or sh is home)}
+                        if y.num_lock and (home is None or sh is home and (
+                            (sh.id, y.id) in at_source or (sh.id, y.id) not in at_dest))}
             locked_group, held_lock = set(), set()
             for members in wirenums.groups(p)[0].values():
                 hold = holding(members)
@@ -8311,6 +8321,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.stretched_clear_of_pins(p, p.undo_stack[-1],
                                            drag=name in ("wire_run", "grips", "stretch"))
             BC.arrows_follow_sources(p)
+            BC.sheets_follow_project(p)
             check_sheet(s)
             blocks_known(p, s)
             BC.check_index(s, crnd)

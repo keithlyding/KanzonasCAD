@@ -1156,7 +1156,8 @@ names it. <b>No</b> leaves them all. Renumber sheet doesn't ask.</li>
 device tags as they are, so numbering, Renumber sheet and Update numbers leave them alone:
 <b>The selected objects</b> (select the wires and devices first), <b>This sheet</b>, <b>The
 whole project</b> or <b>These sheets</b>. <b>Unlock</b> in the same window gives them back to
-numbering. It is the same lock as a device's <b>Lock this tag</b> and a wire's <b>Lock this
+numbering: a tag locked on another page's number (its sheet moved since) takes its sheet's page
+then, its count kept when free. It is the same lock as a device's <b>Lock this tag</b> and a wire's <b>Lock this
 number</b> (double-click it), which lock one at a time; new wires and devices still get
 numbers. (Freeze cross-references, below, is for a sheet's cross-reference text only.)</li>
 <li>Contacts take their device's tag (next section); symbols without a tag prefix get no
@@ -1529,8 +1530,9 @@ symbol's other pins, or across another symbol) isn't taken, and the command line
 pin is in the way; click somewhere else, or U takes the last point back. Nor are its wires
 ever joined to each other: a click that would turn the bus back into its own width (one of its
 wires ending on another) isn't taken either, nor one where a wire of it would pass a hair
-(under 1/32" on paper, and for a pin under 1/32" at its symbol's own size) beside a pin or
-another wire's end without joining it: it would look joined and isn't. <b>Start it on a symbol's pin</b> (a disconnect's L1, L2 or L3, a breaker's T1...)
+(under 1/32" on paper, never more than a quarter of the bus's own spacing, and for a pin
+under 1/32" at its symbol's own size) beside a pin or another wire's end without joining it:
+it would look joined and isn't. <b>Start it on a symbol's pin</b> (a disconnect's L1, L2 or L3, a breaker's T1...)
 and it takes that side of the symbol: as many wires as it has pins there, as far apart as they
 are, the first from its first pin and the others from the others, whichever way you head off
 (the first leg leaves the pins square); whichever pin you start on, the next clicks are where

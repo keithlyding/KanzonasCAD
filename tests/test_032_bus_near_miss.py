@@ -97,5 +97,37 @@ class BusFromPickedPinsAtScaleTest(unittest.TestCase):
         self.assertEqual(got[0], "pin S52 of Column")
 
 
+class BusNearMissBySpacingTest(unittest.TestCase):
+    """A drawing at full size on a sheet of 1:16: its bus wires 1/4" apart, under 1/32" on
+    paper there. A wire's end 1/4" beside a bus wire isn't a near miss at that drawing's size
+    (the long battery, 0.32, seed 6409: a bus landing on a symbol's pins refused); one a hair
+    off still is."""
+
+    def setUp(self):
+        self.win, self.v = window()
+        self.p, self.s = self.v.project, self.v.sheet()
+        with self.p.edit("x") as ed:
+            ed.sheet_meta(self.s, scale=1 / 16.0, scale_name="1:16")
+            ed.add(self.s, M.Wire([(100.0, 99.75), (100.0, 90.0)]))
+            ed.add(self.s, M.Wire([(110.0, 99.99), (110.0, 90.0)]))
+
+    def tearDown(self):
+        self.p.saved_at = len(self.p.undo_stack)
+        self.win.close()
+        self.assertTrue(APP)
+
+    def test_a_quarter_inch_off_isnt_one_at_that_spacing(self):
+        paths = [[(95.0, 100.0), (105.0, 100.0)], [(95.0, 100.25), (105.0, 100.25)]]
+        self.assertEqual(self.s.k(), 16.0)
+        self.assertIsNone(C._bus_near_miss(self.s, paths, 0.25))
+        self.assertEqual(C._bus_near_miss(self.s, paths)[0], "a wire's end")
+
+    def test_a_hair_off_still_is(self):
+        paths = [[(105.0, 100.0), (115.0, 100.0)], [(105.0, 100.25), (115.0, 100.25)]]
+        got = C._bus_near_miss(self.s, paths, 0.25)
+        self.assertEqual(got[0], "a wire's end")
+        self.assertAlmostEqual(got[1], 0.01)
+
+
 if __name__ == "__main__":
     unittest.main()

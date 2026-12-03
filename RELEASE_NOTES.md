@@ -64,6 +64,13 @@ build fails without them.
   (page ii's rungs 200, 201..., the same as page 2's), so a cross-reference to rung 201 could
   point to the wrong page and its PDF link go nowhere. A Roman page's rungs are now the page
   and the rung from 00 (ii00, ii01...), as its wire numbers are.
+- A report of several pages whose first page has a size of its own gave the other pages that
+  size but left them marked as following the project's, so the next change in Project
+  properties resized them: the report could lose a page and renumber every sheet after it,
+  with its device tags. Every page of a report now has its first page's own size, marked so.
+- Unlock (Lock numbers...) on device tags locked while their sheet was another page left them
+  with the old page's number until some later change to the sheets. They now take their
+  sheet's page when unlocked.
 
 ## 0.31.18
 
