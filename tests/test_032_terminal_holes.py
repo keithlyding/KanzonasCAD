@@ -129,6 +129,8 @@ class TerminalHolesTest(unittest.TestCase):
         self.assertEqual(M.BlockDef.from_dict(d.to_dict()).holes, 4)
         self.assertNotIn("holes", M.BlockDef("U").to_dict())
         self.assertEqual(holes.per_terminal(M.BlockDef("U")), 2)
+        # (a terminal has a wire on each side at least: 1 hole reads as 2, battery seed 5703)
+        self.assertEqual(holes.per_terminal(M.BlockDef("V", holes=1)), 2)
 
 
 if __name__ == "__main__":

@@ -615,7 +615,7 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     from . import holes as _holes
     hole_box = QSpinBox()
     hole_box.setObjectName("block_holes")
-    hole_box.setRange(1, 8)
+    hole_box.setRange(2, 8)
     hole_box.setValue((defn.holes or _holes.DEFAULT) if defn is not None else _holes.DEFAULT)
     hole_box.setToolTip("A terminal's wire holes (2 on most; 3 or 4 on multi-hole blocks): a "
                         "jumpered group of its terminals takes that many wires a terminal, the "

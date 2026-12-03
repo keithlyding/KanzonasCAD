@@ -1659,7 +1659,8 @@ that stays (cut it at that pin first with Trim wire, or select that device too).
 Scoot and click the label or its oval, then where it goes: it slides along its own wire to the
 point nearest the click, the same distance from the wire, and stays there through moves, cuts,
 joins, saving and opening (one step; Undo puts it back). A group's oval stays within the stretch
-where its wires run side by side. Type <b>R</b> at Scoot's first prompt to put every label on the
+where its wires run side by side: a click where they don't is refused ("Those wires don't run
+side by side there"), and Scoot waits for another point. Type <b>R</b> at Scoot's first prompt to put every label on the
 sheet back where the program places them. The labels can't be selected otherwise.</li>
 <li><b>Align devices</b> (AEALIGN; Modify menu, Schematic tab), as AutoCAD Electrical's
 Align: click the device to line up with, then the devices to line up, and press Enter. Each
@@ -2186,7 +2187,8 @@ the wire in each (<b>1: 6001 → LT0:1 (source), 2: 6001-1 → LT1:1, 3: spare</
 <p><b>Jumpered terminals and their holes</b> (0.32). Terminals of a strip bridged by one jumper
 (on junctions of one wire, or jumpered in Terminal strips...) are one point: its wires go in
 their holes, as many a terminal as its block has (<b>Holes per terminal</b> in the symbol's
-<b>Block properties...</b> in the Library: 2 on most terminals; 3 or 4 on multi-hole blocks).
+<b>Block properties...</b> in the Library: 2 to 8; 2 on most terminals, a wire on each side;
+3 or 4 on multi-hole blocks).
 The source (the wire the terminals sit on) goes in the first hole of the first terminal, once:
 between the terminals the jumper carries it, so it takes no other hole. Then each terminal's
 other wires (on a junction, its drop) fill the holes in order, terminal by terminal in the

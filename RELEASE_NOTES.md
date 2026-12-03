@@ -11,7 +11,7 @@ build fails without them.
 **New**
 - Jumpered terminals with holes: a group of jumpered terminals is one connection point, and
   each terminal has as many wire holes as its block says (Block properties, Holes per terminal:
-  2 unless you change it). The source wire takes the first hole and the drops fill the rest, so
+  2 to 8, 2 unless you change it). The source wire takes the first hole and the drops fill the rest, so
   24 two-hole terminals take 47 drops. Terminals on junctions numbers the drops that way
   (two drops can share a terminal number). The terminal plan, the device wiring list and the
   panel's terminal wire labels show which hole each wire is in, and Terminal count works out
@@ -20,8 +20,9 @@ build fails without them.
   select several sheets to change their Sheet properties together (for example, set their
   page numbers to automatic) or delete them in one step.
 - Scoot can move a wire's gauge and color label: with nothing selected, run Scoot, click the
-  label (or its oval), then click where it goes along its wire. It stays there. R puts the
-  sheet's labels back where the program places them.
+  label (or its oval), then click where it goes along its wire. It stays there. An oval goes
+  only where its wires run side by side. R puts the sheet's labels back where the program
+  places them.
 - Project properties, Wire layers: choose the wire layer a sheet starts on: the project's
   wire layer, the layer most of that sheet's wires are on, or the last one you picked.
 - The Sheets menu is split into four: Sheets, Project, Terminals and Reports.
@@ -31,6 +32,7 @@ build fails without them.
   layers table, whose columns can now be resized (double-click a divider to fit a column).
 - With wire gauge labels turned off, or every labeled wire on a sheet erased, the ovals round
   bundles of wires stayed on the drawing (and in its DXF and PDF). They go with the labels now.
+- Tag side's J (justify) moved an upright tag across and along. It now stays where it is.
 
 ## 0.31.18
 

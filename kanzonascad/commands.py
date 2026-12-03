@@ -5577,17 +5577,28 @@ class ScootCmd(_TwoPoint):
         return best[1] if best else None
 
     def _gauge_put(self, p, runs, reset=False):
-        """The wires of each run with the label at p (on the run's wire nearest it), the
-        run's other wires cleared: [(old, new)] of the wires that change."""
+        """The wires of each run with the label at p (on the run's wire nearest it; a label
+        shared by several runs, side by side with it: wirenums.bundle_spot), the run's other
+        wires cleared: [(old, new)] of the wires that change; None when the runs of a shared
+        label don't run side by side at p."""
+        from . import wirenums
         sheet = self.ctx.sheet()
+        spot = None
+        if not reset and len(runs) > 1:
+            spot = wirenums.bundle_spot(sheet, runs, p)
+            if spot is None:
+                return None
         out = []
         for ids in runs:
             ws = [sheet.entities[i] for i in ids if isinstance(sheet.entities.get(i), M.Wire)]
             if not ws:
                 continue
-            near = None if reset else min(ws, key=lambda w: w.distance(p))
+            near = None if reset or spot is not None else min(ws, key=lambda w: w.distance(p))
             for w in ws:
-                want = [round(w.length_at(p), 6)] if w is near else []
+                if spot is not None:
+                    want = [spot[w.id]] if w.id in spot else []
+                else:
+                    want = [round(w.length_at(p), 6)] if w is near else []
                 if list(w.gauge_at) != want:
                     out.append((w, w.copy(gauge_at=want)))
         return out
@@ -5648,6 +5659,10 @@ class ScootCmd(_TwoPoint):
     def point(self, p):
         if getattr(self, "gauge", None) is not None:
             got = self._gauge_put(p, self.gauge[0])
+            if got is None:
+                self.ctx.message("Those wires don't run side by side there: pick a point where "
+                                 "they do, or Esc")
+                return
             if got:
                 sheet = self.ctx.sheet()
                 with self.ctx.edit("Scoot label") as ed:

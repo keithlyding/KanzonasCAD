@@ -4,6 +4,8 @@ space. And there's no way to bulk change the justification either"): its tag and
 terminal's number moved to one side of it (Tag side), justified, and the way a terminal on a
 junction is placed that puts them on the fewest wires. No Qt."""
 
+import math
+
 from . import geometry as G
 from . import model as M
 
@@ -127,9 +129,12 @@ def tag_justified(e, how):
         t = texts.get(n)
         if t is None:
             continue
-        x0, _y0, x1, _y1 = t.bbox()
-        x = {"left": x0, "center": (x0 + x1) / 2.0, "right": x1}[how]
-        lx, ly = e.to_local((x, t.pos[1]))
+        # (along the text's own way: an upright tag slides up or down, not across; battery
+        # seed 6311 moved one across by its height and along by half its length)
+        w = t.width()
+        d = t.offset()[0] + {"left": 0.0, "center": w / 2.0, "right": w}[how]
+        a = math.radians(t.angle)
+        lx, ly = e.to_local((t.pos[0] + d * math.cos(a), t.pos[1] + d * math.sin(a)))
         old = at.get(n)
         at[n] = (lx, ly, old[2] if old else ((-e.angle) % 360.0 if n != "TAG" else 0.0))
         align[n] = (how, t.valign)
