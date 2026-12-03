@@ -2489,27 +2489,30 @@ def _random_editing(log, out, ops, seed, drawing=None):
             fields["Job"] = job
             with p.edit("Project properties") as ed:
                 ed.project_fields(fields)
-        typed = rnd.choice(["{Job} PAGE {Sheet} OF {Sheets}", "{sheet title} {job}",
-                            "{Job} {Nope} {Sheet}"])
+        # (one name, no space: the command line takes a space as Enter)
+        typed = rnd.choice(["{Job}", "{JOB}", "{Scale}", "{Nope}", "{Sheet}", "{Sheets}"])
+        before = set(s.entities)
         v.run(C.TextCmd)
         type_in(v, fmt(pt()))
         if v.cmd is not None:
             v.input_text(typed)
         finish()
-        mine = [e for e in s.entities.values() if isinstance(e, M.Text) and e.text == typed]
+        mine = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Text)]
         if not mine:
             return
-        vals = {"job": p.fields["Job"], "sheet": p.sheet_number(s),
-                "sheets": str(len(p.sheets)), "sheet title": s.title}
-        want = typed
-        for name in ("Job", "job", "Sheet", "Sheets", "sheet title"):
-            want = want.replace("{%s}" % name, vals[name.lower()])
+        assert [e.text for e in mine] == [typed], "the text command made %r, not %r" % (
+            [e.text for e in mine], typed)
+        vals = {k.lower(): str(val) for k, val in p.fields.items()}
+        vals.update({"sheet": p.sheet_number(s), "sheets": str(len(p.sheets)),
+                     "scale": s.scale_text()})
+        vals.update({k.lower(): str(val) for k, val in s.fields.items() if str(val).strip()})
+        want = vals.get(typed[1:-1].lower(), typed)
         ren = v.renderer()
         ren._refresh()
-        for e in mine:
-            assert ren.shown(e).text == want, "a text typed %r shows %r, not %r" % (
-                typed, ren.shown(e).text, want)
-            assert s.entities[e.id].text == typed, "a text with fields lost its braces"
+        e = mine[0]
+        assert ren.shown(e).text == want, "a text typed %r shows %r, not %r" % (
+            typed, ren.shown(e).text, want)
+        assert s.entities[e.id].text == typed, "a text with fields lost its braces"
         BC.CHECKED["fields in a sheet's text filled as they are now"] += 1
 
     def op_move(cls=C.MoveCmd):
