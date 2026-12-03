@@ -538,6 +538,18 @@ def fit_oracle(project, sheet):
     CHECKED["fit"] += 1
 
 
+def fit_objects(sheet):
+    """What Fit measures on a sheet, worked out here: every object, but on a page of the bill
+    of materials or the table of contents (lists drawn again by themselves, at their place on
+    the paper, at any scale) the objects off its REPORT layer when there are any (0.32.2: the
+    battery, seed 7201, step 165)."""
+    objs = list(sheet.entities.values())
+    if sheet.report in ("bom", "contents"):
+        own = [e for e in objs if e.layer != "REPORT"]
+        return own or objs
+    return objs
+
+
 def fits_in_place(project, sheet, scale):
     """At `scale` (each object as it will be there: paper-sized ones grown as Edit.sheet_scale
     grows them), where it is, is every object inside the zone frame and off the title block
@@ -552,7 +564,7 @@ def fits_in_place(project, sheet, scale):
         r = title_block_rect(project, sheet)
         t = None if r is None else tuple(c / k0 for c in r)
     tol = 0.01
-    for e in sheet.entities.values():
+    for e in fit_objects(sheet):
         c = M.paper_scaled(e, f) if abs(f - 1.0) > 1e-12 else None
         b = tuple(v / k for v in (c or e).bbox())
         if b[0] < x0 - tol or b[1] < y0 - tol or b[2] > x1 + tol or b[3] > y1 + tol:
@@ -614,7 +626,7 @@ def box_scaled(sheet, scale):
     Edit.sheet_scale makes them), not by scalefit."""
     f = (1.0 / scale) / sheet.k()
     bb = None
-    for e in sheet.entities.values():
+    for e in fit_objects(sheet):
         c = M.paper_scaled(e, f) if hasattr(M, "paper_scaled") else None
         bb = G.bbox_union(bb, (c or e).bbox())
     return bb
@@ -649,7 +661,7 @@ def misfit_agrees(project, sheet):
         b = tuple(c / k for c in b)
         return b[0] < t[2] - tol and b[2] > t[0] + tol and b[1] < t[3] - tol and \
             b[3] > t[1] + tol
-    on = any(over(e.bbox()) for e in sheet.entities.values())
+    on = any(over(e.bbox()) for e in fit_objects(sheet))
     assert (why == "over the title block") == on, \
         "the status bar says %s, but %s on the title block" % (why, "something is" if on
                                                               else "nothing is")

@@ -115,12 +115,47 @@ def cabinet_box(cabinet):
     return (w + GAP + d, h) if d > 0 else (w, h)
 
 
+# the lists whose pages keep themselves up to date (model.Edit: drawn again in the step that
+# changes what they list, a scale change too), and the layer their tables are drawn on
+# (report_sheets.LAYER)
+SELF_UPDATING = ("bom", "contents")
+REPORT_LAYER = "REPORT"
+
+
+def fit_entities(sheet):
+    """What Fit and the status bar's "doesn't fit" measure on a sheet (kept per sheet
+    version): everything drawn, but on a page of a list that keeps itself up to date
+    (SELF_UPDATING) only what else is drawn there when something is: its table is drawn again
+    at its place on the paper at whatever scale the sheet is given, so it always fits, and
+    measured with the rest it made Fit pick a smaller scale than the drawing needed (the
+    battery, 0.32.2, seed 7201, step 165: 1:6 for wires on a table of contents that fit at
+    1:5)."""
+    got = getattr(sheet, "_fit_ents", None)
+    if got is None or got[0] != sheet.version:
+        ents = list(sheet.entities.values())
+        if getattr(sheet, "report", None) in SELF_UPDATING:
+            own = [e for e in ents if getattr(e, "layer", None) != REPORT_LAYER]
+            if own:
+                ents = own
+        got = sheet._fit_ents = (sheet.version, ents, len(ents) != len(sheet.entities))
+    return got[1]
+
+
+def _table_left_out(sheet):
+    """Does fit_entities leave a self-updating list's table out on this sheet?"""
+    fit_entities(sheet)
+    return sheet._fit_ents[2]
+
+
 def drawing_box(sheet):
-    """The box (real inches) of what is drawn on the sheet, or None (kept per sheet version:
-    the status bar asks on every change)."""
+    """The box (real inches) of what is drawn on the sheet (fit_entities), or None (kept per
+    sheet version: the status bar asks on every change)."""
     got = getattr(sheet, "_fit_box", None)
     if got is None or got[0] != sheet.version:
-        got = sheet._fit_box = (sheet.version, sheet.extents())
+        bb = None
+        for e in fit_entities(sheet):
+            bb = G.bbox_union(bb, e.bbox())
+        got = sheet._fit_box = (sheet.version, bb)
     return got[1]
 
 
@@ -148,7 +183,7 @@ def _fit_parts(sheet):
     got = getattr(sheet, "_fit_parts", None)
     if got is None or got[0] != sheet.version:
         rigid, paper = None, []
-        for e in sheet.entities.values():
+        for e in fit_entities(sheet):
             if M.paper_sized(e):
                 paper.append(e)
             else:
@@ -323,8 +358,10 @@ def _on_title_block(sheet, t, k, shift=(0.0, 0.0), f=1.0):
     def over(bb):
         return _over(((bb[0] + dx) / k, (bb[1] + dy) / k, (bb[2] + dx) / k,
                       (bb[3] + dy) / k), t)
+    skip = _table_left_out(sheet)
     hit = any(over(e.bbox()) for e in sheet.query(rect)
-              if not (grown and M.paper_sized(e)))
+              if not (grown and M.paper_sized(e)) and
+              not (skip and getattr(e, "layer", None) == REPORT_LAYER))
     if not hit and grown:
         hit = any(over(bb) for bb in _paper_boxes(sheet, f))
     sheet._tb_hit = (key, hit)
@@ -339,7 +376,7 @@ def culprits(project, sheet):
     area, tb = room(project, sheet)
     out = []
     t = _block(tb) if tb else None
-    for e in sheet.entities.values():
+    for e in fit_entities(sheet):
         b = tuple(c / k for c in e.bbox())
         if _past(b, area):
             out.append((e, "past the border"))

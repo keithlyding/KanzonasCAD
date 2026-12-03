@@ -2622,7 +2622,10 @@ It moves the drawing by whole inches (by 1/2", 1/4" or 1/8" when the room is tig
 on the snap grid stays on it and new wires still meet the old ones; turning a sheet and opening a
 DXF or DWG move it the same way.
 It measures the drawing as it will be at each scale it tries: text, dimensions and tags keep
-their size on paper, so they take more of the drawing at a smaller scale. With nothing drawn yet, give the <b>Cabinet size</b> (width, height and,
+their size on paper, so they take more of the drawing at a smaller scale. On a page of the
+bill of materials or the table of contents, which keep themselves up to date, Fit (and the
+status bar's "doesn't fit") measures only what else you drew there: the table is drawn again
+at its place on the paper at whatever scale the page gets. With nothing drawn yet, give the <b>Cabinet size</b> (width, height and,
 optionally, depth, in inches): Fit then makes room for the cabinet's front and, with a depth,
 its side beside it, so you can draw the outside of the cabinet as well as the backplate. The
 size is kept with the sheet, and the next panel sheet offers the one you used last.</li>
