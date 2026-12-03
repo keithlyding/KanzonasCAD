@@ -87,6 +87,7 @@ def ends(sheet, wires, q):
 
 
 STUB = 0.25        # paper inches: the wire out from a connector's pin to its marker
+APART = 0.25       # paper inches at least between two markers of one connector
 NEAR = 1.5         # a connector's pins: each within this many times the closest spacing
 
 
@@ -170,9 +171,30 @@ def stubs(sheet, picks, q, layer):
             else:
                 dx, dy = p[0] - cx, p[1] - cy
             d = math.hypot(dx, dy)
-            end = (p[0] + dx / d * L, p[1] + dy / d * L)
+            ux, uy = dx / d, dy / d
+            end = (p[0] + ux * L, p[1] + uy * L)
+            if middle(p):
+                # (out far enough to clear the others' markers: on a sheet at a smaller scale
+                # than its symbols, the port is small beside a stub, and the middle pin's
+                # marker came 0.19" from a corner pin's, its tag over theirs; the long
+                # battery, 0.32.1, seed 7203, step 427, 1:9)
+                ends = [_end(pins[j][1], cx, cy, L) for j in ks
+                        if j != k and not middle(pins[j][1])]
+                gap = APART * sheet.k()
+                t = L
+                while t < 4 * L and any(math.hypot(end[0] - x, end[1] - y) < gap - 1e-9
+                                        for x, y in ends):
+                    t += L / 4
+                    end = (p[0] + ux * t, p[1] + uy * t)
             out.append(Stub(e, n, p, end, layer))
     return out
+
+
+def _end(p, cx, cy, L):
+    """Where a pin's stub away from the connector's middle (cx, cy) ends, L long."""
+    dx, dy = p[0] - cx, p[1] - cy
+    d = math.hypot(dx, dy)
+    return (p[0] + dx / d * L, p[1] + dy / d * L)
 
 
 def _between(angles, toward):
