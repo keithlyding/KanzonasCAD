@@ -1577,6 +1577,9 @@ BACK_OVER_OWN = ("That takes the bus's wires straight back over the wires they c
                  "on past their ends, or off to the side")
 BUS_INTO_ITSELF = ("There the bus's wires would run into each other (joined, each its own "
                    "circuit): click farther off, or U takes the last point back")
+BUS_NEAR_MISS = ("There a bus wire would pass %s %s off without joining it (it would look "
+                 "joined): click so it lands on it or clears it, or U takes the last point "
+                 "back")
 
 
 class WireCmd(Command):
@@ -1983,6 +1986,42 @@ def _ends_on_each_other(paths):
                 if i != j and any(G.dist_to_segment(e, a, b) <= 1e-9 for a, b in zip(r, r[1:])):
                     return True
     return False
+
+
+def _bus_near_miss(sheet, paths):
+    """What a bus's wires would pass or stop just short of without joining it, nearer than
+    wires.MISS on paper (a pin, or another wire's end, beside one of its runs; one of its ends
+    beside another wire): (what, how far), or None. (A bus carried up from a tap on a wire off
+    the grid ran 1/128" beside a terminal's pin; the long battery, 0.32, seed 6372.)"""
+    from .wires import MISS, TOL, near_misses
+    hi = MISS * sheet.k()
+    best = None
+    for pts in paths:
+        for a, b in zip(pts, pts[1:]):
+            box = (min(a[0], b[0]) - hi, min(a[1], b[1]) - hi,
+                   max(a[0], b[0]) + hi, max(a[1], b[1]) + hi)
+            for e in sheet.query(box):
+                # (a pin near by the symbol's own size: a symbol placed full size on a sheet
+                # of 1:20 has its pins 1/2" apart, nearer than 1/32" on paper at 1:20, and a
+                # bus from two of them passed the one between; the long battery, 0.32, seed
+                # 6372, Bus from picked pins)
+                if isinstance(e, M.Insert) and e.defn is not None and e.defn.pins:
+                    qs = [("pin %s of %s" % (n, e.attrs.get("TAG") or e.block_name), q)
+                          for n, q in e.pin_points()]
+                    near = min(hi, MISS * abs(e.scale))
+                elif isinstance(e, M.Wire):
+                    qs = [("a wire's end", e.points[0]), ("a wire's end", e.points[-1])]
+                    near = hi
+                else:
+                    continue
+                for what, q in qs:
+                    d = G.dist_to_segment(q, a, b)
+                    if TOL < d < near and (best is None or d < best[1]):
+                        best = (what, d)
+        for _p, what, d in near_misses(sheet, [pts[0], pts[-1]], hi):
+            if best is None or d < best[1]:
+                best = (what, d)
+    return best
 
 
 def _through_pins(sheet, paths):
@@ -3147,11 +3186,13 @@ class BusCmd(Command):
             # (turned into its own band, one wire ending on the next: a carried-on bus of four
             # whose corner was clicked two wires in, the battery, 0.32, seed 6204)
             into = hit is None and not back and _ends_on_each_other(paths)
-            if hit is not None or back or into:
+            near = None if hit is not None or back or into else _bus_near_miss(sheet, paths)
+            if hit is not None or back or into or near is not None:
                 # (back over the wires it carries on, whichever way it was drawn: onto wires
                 # side by side too; the battery, 0.22.4, seed 468)
                 self.ctx.message(_through_message(hit) if hit is not None else
-                                 BACK_OVER_OWN if back else BUS_INTO_ITSELF)
+                                 BACK_OVER_OWN if back else BUS_INTO_ITSELF if into else
+                                 BUS_NEAR_MISS % (near[0], _fmt(near[1])))
                 if closing:
                     self.finish()               # (Esc: nothing drawn)
                     return

@@ -54,6 +54,9 @@ build fails without them.
   now take the wire that ends on the arrow.
 - Carrying a bus on from its open ends and clicking its corner within its own width could end
   one of its wires on another, joining two circuits with a dot. That click is now refused.
+- A bus tapped off wires drawn slightly off the grid could run its wire 1/128" beside a
+  terminal's pin: it looked joined and wasn't. A bus wire that would pass that close to a pin
+  or another wire's end without joining it is now refused, and the command line says which.
 - Trim between two cutting edges a hair apart (a wire drawn across a symbol's arcs) left the
   wire's two pieces 0.01" apart: cut, but looking whole. Such a cut is now refused, and the
   command line says why.
