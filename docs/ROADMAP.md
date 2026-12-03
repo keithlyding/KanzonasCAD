@@ -582,16 +582,23 @@ nobody understands).
   into one (erase it and place the lamp at the same point: the pins line up); the bill of
   materials leaves it out, as it leaves out contact blocks (the pushbutton's part covers it).
 
-||||||| 7ffc372
 - 0.31.16, with the lamp (owner, Dec 2 2026): **A PLC module with no SLOT is said on the command line** when
   I/O wire numbering is on and a wire lands on one of its points with no address
   (`wirenums.slotless`, `MainWindow._say_slotless`): his PLC1503 and PLC1504 had none, and a
   new wire there took a page number. Said once when it starts, as duplicates are; not marked
-  on the drawing. Next, his order (Dec 2 2026): **Fan in/out** (a cable's conductors fanned
-  out at each end, one wire number through, as AutoCAD Electrical's fan-in/out markers),
-  then **jumpered terminal groups with holes** (0.32: a jumpered group is one point, holes
+  on the drawing. Next, his order (Dec 2 2026): **Fan in/out** (0.31.18, below), then
+  **jumpered terminal groups with holes** (0.32: a jumpered group is one point, holes
   per terminal set on the block, the source in the first hole: "We can default to the first
   hole").
+
+- 0.31.18 (owner, Dec 2 2026): **Fan in/out** (FAN, fans.py): a cable's conductors fanned in at
+  each end, one wire number through, as AutoCAD Electrical's fan-in/out markers. Decided here
+  (defaults he was told, not asked one by one): a numbered marker on each wire's end (a
+  connector named cable-number, so the two ends join as off-sheet connectors do), lines
+  converging on the cable's point, the cable's name typed (a cable waiting for its other end
+  offered, else the next free W<page>01), conductors matched by number across the two ends, no
+  cross-reference text on the markers, and the cable's name as the pull list's cable for its
+  conductors (over the run's typed one).
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).

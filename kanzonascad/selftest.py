@@ -67,6 +67,11 @@ BUDGET = {
     "join_undo": 1.0,           # that undone, then drawn
     "pull": 1.0,                # cables between locations: 2,000 wires from terminals to
                                 # 2,000 devices, half of them in the field
+    # (0.31.18: Fan in/out, a new command and kind of object) two sheets, MCP and FIELD, of
+    # 1,000 wires each from a pilot light, fanned into one cable at each end:
+    "fan_place": 1.0,           # the markers and lines of one end placed (one edit)
+    "fan_undo": 1.0,            # that undone, then placed again
+    "fan_pull": 1.0,            # the pull list of the 1,000 conductors through the cable
     # (0.27: terminal strips) 50 sheets, a strip of 100 terminals each (5,000 terminals, a
     # device wired to each side, 10,000 wires, half the far ends in the field):
     "strips_open": 0.5,         # Terminal strips... opened: every strip listed, the first shown
@@ -1228,6 +1233,54 @@ def run(log_path):
         assert dt < BUDGET["pull"], "the pull list took %.2f s" % dt
         return "1,000 conductors to pull of 2,000 wires: %.3f s" % dt
     log.check("speed budget (cables between locations)", pull_list)
+
+    def fan_in_out():
+        from . import fans, pull
+        w = state["win"]
+        lt, marker = (w.library.get("symbol", n) for n in ("Pilot light", fans.MARKER))
+        p = M.Project.new()
+        while len(p.sheets) < 2:
+            p.sheets.append(p.make_sheet("Sheet %d" % (len(p.sheets) + 1)))
+        p.blocks[lt.name] = lt
+        ends = []
+        for s, loc in zip(p.sheets, ("MCP", "FIELD")):
+            s.location = loc
+            ws = []
+            for i in range(1000):
+                x, y = 1 + (i % 20) * 0.8, 1 + (i // 20) * 0.18
+                d = M.Insert(lt.name, (x, y), defn=lt, attrs={"TAG": "LT%s%d" % (loc, i)})
+                s._put(d)
+                q = max((pp for _n, pp in d.pin_points()), key=lambda pp: pp[0])
+                wire = M.Wire([q, (q[0] + 0.3, q[1])])
+                s._put(wire)
+                ws.append(wire)
+            ends.append((s, ws))
+        p.undo_stack.clear()
+        times = {}
+        for s, ws in ends:
+            items = fans.ends(s, ws, (25.0, 5.0))
+            t0 = time.perf_counter()
+            with p.edit("Fan in/out") as ed:
+                fans.place(ed, p, s, marker, items, (25.0, 5.0), "W101")
+            times.setdefault("place", []).append(time.perf_counter() - t0)
+        t0 = time.perf_counter()
+        p.undo()
+        p.redo()
+        du = time.perf_counter() - t0
+        assert fans.unmatched(p, "W101") == ([], []), fans.unmatched(p, "W101")
+        t0 = time.perf_counter()
+        runs, _u = pull.runs(p)
+        dp = time.perf_counter() - t0
+        assert len(runs) == 1 and len(runs[0]["conductors"]) == 1000 and \
+            all(c["cables"] == ["W101"] for c in runs[0]["conductors"]), \
+            [(r["name"], len(r["conductors"])) for r in runs]
+        dpl = max(times["place"])
+        assert dpl < BUDGET["fan_place"], "1,000 conductors fanned in in %.2f s" % dpl
+        assert du < BUDGET["fan_undo"], "a fan in/out undone and redone in %.2f s" % du
+        assert dp < BUDGET["fan_pull"], "the pull list of a fanned cable in %.2f s" % dp
+        return ("1,000 conductors fanned in at each end of a cable: placed %.3f s (the slower "
+                "end), undone and redone %.3f s, the pull list %.3f s" % (dpl, du, dp))
+    log.check("speed budget (fan in/out)", fan_in_out)
 
     def terminal_strips():
         from . import strip_window, strips

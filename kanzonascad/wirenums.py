@@ -41,6 +41,7 @@ from functools import lru_cache
 
 from . import geometry as G
 from . import tags
+from .fans import MARKER as FAN_MARKER
 from .model import PAGE_RE, page_of, Text
 
 TOL = 1e-6
@@ -2039,7 +2040,8 @@ def next_name(project, sheet):
     got = connectors(project)
     for name in sorted(got, key=lambda n: (len(n), n)):
         ends = got[name]
-        if len(ends) == 1 and ends[0][0] is not sheet:
+        # (a fan in/out marker waiting for its other end is the FAN command's: fans.py)
+        if len(ends) == 1 and ends[0][0] is not sheet and ends[0][1].block != FAN_MARKER:
             return name
     i = 0
     while letters(i) in got:

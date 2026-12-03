@@ -1992,6 +1992,19 @@ source's number and the destination's wire takes the source wire's layer, and ea
 that number and the other's place. It goes on with the
 next pair; Enter or Esc ends it. An end connected to something, or the same wire twice, is
 refused with a message.</li>
+<li><b>Fan in/out</b> (FAN, FANINOUT, FIO; Draw menu, Schematic tab: On the wire): a cable's
+conductors fanned in at each end, as AutoCAD Electrical's fan-in/out markers. Select the
+wires of the conductors (or start it with them selected), then click the cable's point, where
+they meet. Each wire's end nearer that point gets a <b>Fan in/out marker</b> showing its
+conductor number, 1, 2, 3... from the left-hand side as seen going toward the point (top to
+bottom for wires coming in from the left), and a line is drawn from each marker to the point.
+Then type the cable's name, or press Enter for the one offered: a cable waiting for its other
+end on another sheet, else the next free <b>W</b> with the page and two digits (W2101 on page
+21). At the cable's other end, do the same with the same name: the two markers of one cable
+and number are one wire, with one wire number through, as off-sheet connectors are. The
+markers show their number, not a cross-reference. The command line says how many conductors
+matched the other end, which are still waiting for it, and any number with more than two
+ends. A wire whose end has a marker already is passed over. One step to undo.</li>
 <li>Project properties, Schematic: <b>Number wires</b> (on to start) and the height of wire
 numbers and cross-references.</li>
 <li><b>Number wires on PLC I/O points by their address</b> (Project properties, Schematic, or
@@ -2243,6 +2256,8 @@ gets its own: double-click it, <b>Location</b>. Its own wins; leave it empty for
 Wires joined by off-sheet connectors are one wire (one number), so a wire that goes from the
 MCP's sheet to the junction box's sheet is listed once. A terminal's two sides are two wires:
 the field wire lands on one side, the panel wiring on the other.</li>
+<li>A conductor that goes through <b>Fan in/out</b> markers is listed with their cable's name
+(W2101) as its cable, whatever is typed for its run; the others take the run's cable.</li>
 <li>The conductors are grouped by the locations they run between (<b>MCP &#8596; JB-1</b>), in
 wire number order. For each location: the terminal it lands on (<b>TB1-12</b>: the strip's tag
 and the terminal's number); where it lands on no terminal there, the devices' pins
