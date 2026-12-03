@@ -276,10 +276,33 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         self.sheet_list.itemDoubleClicked.connect(lambda _i: self.sheet_properties())
         self.sheet_list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.sheet_list.customContextMenuRequested.connect(self._sheet_menu)
+        # (drag sheets to put them in order, as KanzonasPDF's pages, while the lock above the
+        # list is open; locked to start, remembered: the owner, Dec 3 2026, "Moving sheets up
+        # is kind of a pain... I'd like to be able to click and drag it, like the way
+        # KanzonasPDF's works, where it can be locked and unlocked")
+        self.sheet_list.setDefaultDropAction(Qt.MoveAction)
+        self.sheet_list.setDropIndicatorShown(True)
+        self.sheet_list.model().rowsMoved.connect(self._sheets_dragged)
+        self._sheet_order_due = False
+        self.sheet_lock = QToolButton()
+        self.sheet_lock.setObjectName("sheet_lock")
+        self.sheet_lock.setCheckable(True)
+        self.sheet_lock.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.sheet_lock.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.sheet_lock.toggled.connect(self._set_sheets_locked)
+        side = QWidget()
+        sl = QVBoxLayout(side)
+        sl.setContentsMargins(0, 0, 0, 0)
+        sl.setSpacing(2)
+        sl.addWidget(self.sheet_lock)
+        sl.addWidget(self.sheet_list)
         sd = self.sheet_dock = QDockWidget("Sheets", self)
         sd.setObjectName("sheets")
-        sd.setWidget(self.sheet_list)
+        sd.setWidget(side)
         self.addDockWidget(Qt.LeftDockWidgetArea, sd)
+        locked = self.settings.value("sheets_locked", "true") != "false"
+        self.sheet_lock.setChecked(locked)
+        self._set_sheets_locked(locked)
         self.resizeDocks([sd], [200], Qt.Horizontal)
         self._build_trace()             # (Trace, Ctrl+E: docked, hidden to start)
         self._build_props()             # (Properties, Ctrl+1: docked at the right, hidden)
@@ -2969,6 +2992,54 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                         it.setSelected(True)
         lst.blockSignals(False)
 
+    def _set_sheets_locked(self, locked):
+        """The sheets' order locked (dragging them does nothing) or open to drag; Move sheet
+        up and down, adding and deleting sheets work either way."""
+        self.sheet_list.setDragDropMode(QAbstractItemView.NoDragDrop if locked
+                                        else QAbstractItemView.InternalMove)
+        self.sheet_lock.setText("Locked" if locked else "Unlocked")
+        self.sheet_lock.setIcon(theme.icon_named("lock-outline" if locked
+                                                 else "lock-open-variant-outline"))
+        self.sheet_lock.setToolTip("Sheet order locked: sheets can't be dragged (click to "
+                                   "unlock)" if locked else "Unlocked: drag sheets to put them "
+                                   "in order (click to lock)")
+        self.sheet_list.setToolTip("Unlock (button above) to drag sheets" if locked
+                                   else "Drag sheets to put them in order")
+        self.settings.setValue("sheets_locked", "true" if locked else "false")
+
+    def _sheets_dragged(self, *_args):
+        # (a drag of several sheets moves the rows block by block: the order is taken once
+        # they have all moved, on the event loop's next turn)
+        if not self._sheet_order_due:
+            self._sheet_order_due = True
+            QTimer.singleShot(0, self._apply_sheet_order)
+
+    def _apply_sheet_order(self):
+        """The order the sheets were dragged into, made the project's in one step (Undo puts
+        it back); the sheets dragged stay selected."""
+        self._sheet_order_due = False
+        v = self.view()
+        if v is None:
+            return
+        lst = self.sheet_list
+        ids = [lst.item(i).data(Qt.UserRole) for i in range(lst.count())]
+        picked = self.selected_sheet_ids()
+        p = v.project
+        now = [x.id for x in p.sheets]
+        if ids != now and sorted(ids) == sorted(now):
+            with p.edit("Move sheets") as ed:
+                for i, sid in enumerate(ids):
+                    j = [x.id for x in p.sheets].index(sid)
+                    if j != i:
+                        ed.move_sheet(j, i)
+        self._fill_sheets()
+        if len(picked) > 1:
+            lst.blockSignals(True)
+            for i in range(lst.count()):
+                lst.item(i).setSelected(lst.item(i).data(Qt.UserRole) in picked)
+            lst.blockSignals(False)
+        self._update_ui()
+
     def selected_sheet_ids(self):
         """The ids of the sheets selected in the Sheets list (Ctrl+click, Shift+click)."""
         return [it.data(Qt.UserRole) for it in self.sheet_list.selectedItems()]
@@ -3090,18 +3161,25 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         if v is None:
             return
         p = v.project
-        if len(p.sheets) < 2:
+        sheets = self.picked_sheets(v)          # (several selected: all of them, one step)
+        if len(p.sheets) - len(sheets) < 1:
             QMessageBox.information(self, APP, "A project keeps at least one sheet.")
             return
-        s = v.sheet()
-        if s.entities and QMessageBox.question(
-                self, APP, "Delete sheet %s (%s) and its %d object(s)? Undo brings it back." %
-                (p.sheet_number(s), s.title, len(s.entities))) != QMessageBox.Yes:
+        s = sheets[0]
+        n = sum(len(x.entities) for x in sheets)
+        if len(sheets) > 1:
+            ask = "Delete the %d selected sheets (%s) and their %d object(s)? Undo brings them " \
+                  "back." % (len(sheets), ", ".join(p.sheet_number(x) for x in sheets), n)
+        else:
+            ask = "Delete sheet %s (%s) and its %d object(s)? Undo brings it back." % (
+                p.sheet_number(s), s.title, n)
+        if n and QMessageBox.question(self, APP, ask) != QMessageBox.Yes:
             return
         i = p.sheets.index(s)
-        with p.edit("Delete sheet") as ed:
-            ed.remove_sheet(s)
-        v.show_sheet(p.sheets[max(0, i - 1)].id)
+        with p.edit("Delete sheet" if len(sheets) == 1 else "Delete sheets") as ed:
+            for x in sheets:
+                ed.remove_sheet(x)
+        v.show_sheet(p.sheets[max(0, min(i - 1, len(p.sheets) - 1))].id)
         self._fill_sheets()
 
     def move_sheet(self, step):
@@ -3218,14 +3296,25 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             else ""))
         self._update_ui()
 
+    def picked_sheets(self, v):
+        """The sheets selected in the Sheets panel, in the project's order, when the one shown
+        is among several selected; else the one shown alone."""
+        ids = set(self.selected_sheet_ids())
+        p = v.project
+        if len(ids) > 1 and v.sheet().id in ids:
+            return [s for s in p.sheets if s.id in ids]
+        return [v.sheet()]
+
     def sheet_properties(self):
         v = self.view()
         if v is None:
             return
-        own = v.sheet().wire_layer
-        if dialogs.sheet_properties(self, v.project, v.sheet()):
-            if v.sheet().wire_layer != own:
-                C.clear_wire_picks(v, v.sheet())    # (its new default: used at once)
+        sheets = self.picked_sheets(v)
+        own = {s.id: s.wire_layer for s in sheets}
+        if dialogs.sheet_properties(self, v.project, sheets if len(sheets) > 1 else sheets[0]):
+            for s in sheets:
+                if s.wire_layer != own[s.id]:
+                    C.clear_wire_picks(v, s)        # (its new default: used at once)
             self._fill_sheets()
             self._fill_layers()
 
@@ -4954,6 +5043,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             a.setIcon(theme.icon(a.property("icon_key")))
         if getattr(self, "circle_menu", None) is not None:
             self.circle_menu.menuAction().setIcon(theme.icon("circle"))
+        if getattr(self, "sheet_lock", None) is not None:
+            self._set_sheets_locked(self.sheet_lock.isChecked())   # (its icon in the theme)
         for i in range(self.tabs.count()):
             d = self.tabs.widget(i)
         if save:

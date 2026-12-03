@@ -51,7 +51,12 @@ let go to give it a window of its own (see <b>Windows and two screens</b>).</li>
 <li><b>Sheets panel</b> on the left: the project's sheets with their page numbers. Click one to
 show it, double-click to open its properties, right-click for more (<b>Open in a new window</b>,
 <b>Print...</b>). Ctrl+click and Shift+click select several sheets without changing the one
-shown, for printing them.</li>
+shown: to print them, to delete them (<b>Delete sheet</b>), or to change them together in
+<b>Sheet properties...</b> (see below). To put sheets in order, click the <b>lock</b> above the
+list to unlock it (it says <b>Unlocked</b>) and drag a sheet, or several selected, to where
+it goes: one step, so Undo puts the order back. The lock is on to start, so a sheet isn't
+moved by a slip of the mouse, and it stays as you leave it. Move sheet up and Move sheet down
+work either way.</li>
 <li><b>Command line</b> along the bottom (Ctrl+9 shows or hides it).</li>
 <li><b>{trace}</b> panel (Ctrl+E opens it; the {trace} button shows or hides it): every place
 the device, wire or PLC point you select is in the project (see <b>{trace}: where a device or
@@ -115,9 +120,11 @@ numbers, and its off-sheet connectors and arrows no name (so it isn't joined to 
 wires): a source arrow then takes its new wire's number, the others show ? until you name
 them. What was typed (a locked tag or wire number) is left blank for you to type, as any copy
 does (see Device tags). One step, so Undo takes it back.</li>
-<li><b>Delete sheet</b> removes the sheet shown (Undo brings it back).</li>
+<li><b>Delete sheet</b> removes the sheet shown, or, with several selected in the Sheets panel
+(the one shown among them), all of them in one step (Undo brings them back). A project keeps at
+least one sheet.</li>
 <li><b>Move sheet up</b> and <b>Move sheet down</b> change the order (and so the automatic
-page numbers).</li>
+page numbers); dragging in the Sheets panel, unlocked, moves a sheet any distance at once.</li>
 <li><b>Sheet properties...</b> (or double-click the sheet in the Sheets panel): what belongs to
 one sheet: its title, its <b>type</b> (Schematic, Panel, Report or Other: every tool works on
 every sheet; the type brings up the matching ribbon tab and shows in the Sheets panel), its
@@ -130,7 +137,15 @@ how its <b>Tap numbers end in</b> (as the project, -1, a or -a: see Wire numbers
 Its size and zones are the project's unless you tick "This sheet has its own size and zones";
 then set how many columns run along the top and the first one's number (11 makes a sheet
 continue 11 to 20), and how many rows run down the left and the first one's letter. Grid
-references follow the zones as they are set: change them and every reference updates.</li>
+references follow the zones as they are set: change them and every reference updates.
+<b>Several sheets at once</b>: select them in the Sheets panel (Ctrl+click, Shift+click; the
+one shown among them) and open Sheet properties: its title says how many. A field the sheets
+already share shows it; one they differ in shows <b>*varies*</b>, and each sheet keeps its own
+unless you change it. <b>Page number</b> then offers <b>As each sheet has it</b> (when some are
+typed), <b>Automatic</b> (each sheet's place: the way to undo typed numbers on many sheets) or
+<b>Typed: numbered from</b> a number, going up in the sheets' order. The size and zones change
+on all of them only when you change the check box or a field. OK changes them all in one
+step.</li>
 <li><b>Project properties...</b> (or double-click the title block): what belongs to the whole
 project, in four tabs, in a window three quarters of the screen tall and wide enough for every
 column of the wire layers (each tab scrolls when it is taller than that):
