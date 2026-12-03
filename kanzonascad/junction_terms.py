@@ -235,9 +235,40 @@ def place(ed, project, defn, items, tag, start=None):
     used = free_numbers(project, tag)
     n = lowest_free(used, start or 1)
     out = []
+    # (each terminal takes as many wires as its block has holes, the source in the first hole
+    # of a wire's first terminal: two drops to a 3-hole terminal, its number drawn on both
+    # junctions; the owner, 0.32, "However many holes are available is how many connections
+    # can be made total")
+    from . import holes, wirenums
+    h = holes.per_terminal(defn)
+    bus, slot, num = None, 0, None
     for s, q in items:
-        n = lowest_free(used, n)
-        used.add(str(n))
-        ins = _placed(project, s, defn, q, dict(base, TERM=str(n)))
+        run, _branch = W.run_and_branch(s, q)
+        roots = wirenums._sheet_groups(s)
+        key = (s.id, next((roots[w.id] for w in run if w.id in roots), None))
+        if key != bus:
+            bus = key
+            # (the source's hole, unless the wire has this strip's terminals already: the
+            # new ones start on terminals of their own)
+            slot = 0 if _strip_on(s, run, tag) else 1
+            num = None
+        if num is None or slot % h == 0:
+            n = lowest_free(used, n)
+            used.add(str(n))
+            num = str(n)
+        slot += 1
+        ins = _placed(project, s, defn, q, dict(base, TERM=num))
         out.append((s, ed.add(s, ins)))
     return out
+
+
+def _strip_on(sheet, run, tag):
+    """Is a terminal of strip tag on a junction of the wires run already?"""
+    ids = {w.id for w in run}
+    for e in sheet.inserts():
+        if (e.attrs.get("TAG") or "").strip().upper() != tag or W.terminal_middle(e) is None:
+            continue
+        j = W.on_junction(sheet, e)
+        if j is not None and any(w.id in ids for w in W.run_and_branch(sheet, j)[0]):
+            return True
+    return False

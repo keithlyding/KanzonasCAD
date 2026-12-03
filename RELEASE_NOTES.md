@@ -6,6 +6,32 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.32
+
+**New**
+- Jumpered terminals with holes: a group of jumpered terminals is one connection point, and
+  each terminal has as many wire holes as its block says (Block properties, Holes per terminal:
+  2 unless you change it). The source wire takes the first hole and the drops fill the rest, so
+  24 two-hole terminals take 47 drops. Terminals on junctions numbers the drops that way
+  (two drops can share a terminal number). The terminal plan, the device wiring list and the
+  panel's terminal wire labels show which hole each wire is in, and Terminal count works out
+  terminals from the holes. A group with more wires than holes is warned about and marked red.
+- Sheets panel: drag sheets into a new order (click the lock button to unlock it first), and
+  select several sheets to change their Sheet properties together (for example, set their
+  page numbers to automatic) or delete them in one step.
+- Scoot can move a wire's gauge and color label: with nothing selected, run Scoot, click the
+  label (or its oval), then click where it goes along its wire. It stays there. R puts the
+  sheet's labels back where the program places them.
+- Project properties, Wire layers: choose the wire layer a sheet starts on: the project's
+  wire layer, the layer most of that sheet's wires are on, or the last one you picked.
+- The Sheets menu is split into four: Sheets, Project, Terminals and Reports.
+
+**Fixed**
+- Project properties opens taller (three quarters of the screen) and wide enough for the wire
+  layers table, whose columns can now be resized (double-click a divider to fit a column).
+- With wire gauge labels turned off, or every labeled wire on a sheet erased, the ovals round
+  bundles of wires stayed on the drawing (and in its DXF and PDF). They go with the labels now.
+
 ## 0.31.18
 
 **New**

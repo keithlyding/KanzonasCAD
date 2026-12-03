@@ -99,6 +99,28 @@ class GaugeLabelScootTest(unittest.TestCase):
         self.assertEqual(keep["gauge_at"], [2.5])
         self.assertEqual(wires._cut_keeps(w, 0.0, 4.0)["gauge_at"], [])
 
+    def test_no_label_left_to_scoot_once_the_labels_are_gone(self):
+        # (battery seed 32002: the labels turned off, or their wires erased, the ovals and the
+        # runs Scoot picks by were still the old ones, so Scoot slid a label not drawn)
+        with self.p.edit("w") as ed:
+            ed.add(self.s, M.Wire([(2.0, 1.0), (2.0, 9.0)], layer="480V BLK"))
+            ed.add(self.s, M.Wire([(3.0, 1.0), (3.0, 9.0)], layer="480V BLK"))
+            ed.add(self.s, M.Wire([(3.1, 1.0), (3.1, 9.0)], layer="480V BLK"))
+        self.assertTrue(wirenums.gauge_owners(self.p, self.s))
+        self.assertTrue(wirenums.gauge_marks(self.p, self.s))
+        with self.p.edit("off") as ed:
+            ed.project_settings({"wire_gauge_shown": False})
+        self.assertEqual(wirenums.gauge_labels(self.p, self.s), [])
+        self.assertEqual(wirenums.gauge_owners(self.p, self.s), [])
+        self.assertEqual(wirenums.gauge_marks(self.p, self.s), [])
+        self.p.undo()
+        self.assertTrue(wirenums.gauge_owners(self.p, self.s))
+        with self.p.edit("erase") as ed:
+            for x in list(self.s.wires()):
+                ed.remove(self.s, x.id)
+        self.assertEqual(wirenums.gauge_owners(self.p, self.s), [])
+        self.assertEqual(wirenums.gauge_marks(self.p, self.s), [])
+
 
 if __name__ == "__main__":
     unittest.main()

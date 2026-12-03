@@ -34,7 +34,7 @@ class TerminalCountFamilyTest(unittest.TestCase):
                                return_value=(gs, info, [], taps, {})):
             rows, (terms, jumpers) = reports.terminal_count_rows(self.p)
         self.assertEqual([r[:2] for r in rows], [["1001", "1001-1, 1001-2"]])
-        self.assertEqual((terms, jumpers), (3, 2))
+        self.assertEqual((terms, jumpers), (2, 1))  # (2-hole terminals, 0.32) three wires
 
 
 if __name__ == "__main__":

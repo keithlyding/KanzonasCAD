@@ -1774,7 +1774,12 @@ Then type the strip's tag (TB5; its button when the project has strips) and the 
 (Enter: the lowest free on the strip). They are numbered in order along each bus from its
 start (its end on a symbol's pin, the source; else its first end top to bottom, left to
 right), sheets in order, passing over numbers the strip has, and those on one wire are
-jumpered. One Undo step.
+jumpered. Each terminal takes as many wires as its block has holes (<b>Holes per terminal</b>,
+below; 2 on the Terminal symbol): the wire's source goes in the first hole of its first
+terminal and the drops fill the rest, so with 2-hole terminals the first drop shares TB5-1 with
+the source and the next two are both TB5-2 (one number drawn on two junctions); with 3-hole
+ones TB5-1 takes the source and two drops. A wire that has terminals of the strip already starts
+its new drops on terminals of their own. One Undo step.
 <b>Typing a terminal's strip and number as its Tag</b>, <b>TB901-1</b> (in its attributes
 window, the Properties panel or when Insert asks which strip), makes it terminal 1 of strip
 TB901: its Tag TB901 and its Terminal number 1, linked to the Terminal strip TB901 when
@@ -2092,12 +2097,14 @@ Four separate terminal symbols in a row are numbered and matched each on its own
 before.
 <b>Terminal count...</b> (the same places; on the ribbon, the Terminals button's menu) says
 how many terminals and jumpers the tapped wires need: every wire number tapped off (6001 with
-6001-1, 6001-2... and a tap off a tap, 6001-1a), its taps, and one terminal for the number and
-one for each tap, bridged by one jumper fewer than terminals (6001 tapped three times: 4
-terminals, 3 jumpers), with the sheets they are on and the totals at the bottom. It counts one
-wire on each terminal side, the most you can need: multi-level terminals, or two wires on a
-side, need fewer. A tapped wire with strips' terminals placed on its junctions counts those
-terminals instead, bridged by one jumper fewer. It counts taps numbered -1, -2..., a, b... or -a, -b... (or with numbers of
+6001-1, 6001-2... and a tap off a tap, 6001-1a), its taps, the holes of its terminals, its wires
+(<b>Wires on it</b>: the number and one for each tap) and the terminals they fill, a wire in
+each hole, bridged by one jumper fewer than terminals (6001 tapped three times: 4 wires, in
+2-hole terminals 2 terminals and 1 jumper; 30 drops and the source: 16), with the sheets they
+are on and the totals at the bottom. A tapped wire with strips' terminals placed on its
+junctions counts the source and a drop at each of them instead, in the holes of their block
+(else of the project's Terminal symbol, 2 when it doesn't say). Up to 0.31 it counted a
+terminal a wire. It counts taps numbered -1, -2..., a, b... or -a, -b... (or with numbers of
 their own: Project properties, Schematic, <b>Wires tapped off a wire are numbered</b>); taps
 that keep the wire's number aren't told apart, and it says so. All three are worked out from the drawing each time they open; <b>Save as CSV or Excel...</b>
 writes them for a label printer (CSV) or as an Excel workbook (pick "Excel workbook" as the
@@ -2173,8 +2180,24 @@ step (Edit, Undo takes it back). <b>Cancel</b> keeps nothing.</p>
 <p><b>Terminal plan...</b> (Terminals menu; Output tab, on the Terminals button's menu) lists every
 strip, terminal by terminal in its order: its number, the wire and what it goes to on its
 internal side and on its external side, its jumper (<b>J1: 1, 2, 3</b>: the terminals it
-bridges) and where it is drawn, spares included. <b>Save as CSV or Excel...</b> writes it, and
+bridges), where it is drawn, spares included, and for a jumpered terminal its <b>Holes</b>:
+the wire in each (<b>1: 6001 → LT0:1 (source), 2: 6001-1 → LT1:1, 3: spare</b>). <b>Save as CSV or Excel...</b> writes it, and
 <b>Report sheet...</b> draws it on sheets of the project (Terminal plan).</p>
+<p><b>Jumpered terminals and their holes</b> (0.32). Terminals of a strip bridged by one jumper
+(on junctions of one wire, or jumpered in Terminal strips...) are one point: its wires go in
+their holes, as many a terminal as its block has (<b>Holes per terminal</b> in the symbol's
+<b>Block properties...</b> in the Library: 2 on most terminals; 3 or 4 on multi-hole blocks).
+The source (the wire the terminals sit on) goes in the first hole of the first terminal, once:
+between the terminals the jumper carries it, so it takes no other hole. Then each terminal's
+other wires (on a junction, its drop) fill the holes in order, terminal by terminal in the
+strip's order. One terminal number may be drawn on several junctions of its wire, up to its
+holes: each place is a wire in its holes, not a duplicate terminal. More wires than the group's
+holes is said on the command line and the terminal holding the extra wire is marked red
+(<b>Jumpered terminals TB5 (1, 2) have 4 hole(s) for 5 wires</b>); renumber a drop onto
+another terminal, or add one. The terminal plan, the device wiring list (its Pin column,
+<b>1 (hole 2)</b>, or <b>1 (jumper)</b> where the jumper carries the run) and the terminal wire
+labels on the panel (a footprint's terminals are its holes, in the block's order, each labeled
+with its wire) show the holes. A terminal on no jumper is as before: a wire on each side.</p>
 <p>Not yet: multi-level terminals (each level is a terminal of its own number for now) and
 jumpers drawn on the schematic. A strip on a panel sheet is its terminals' footprints on the
 rail, one Terminal block footprint for each terminal (Panel wiring, below).</p>
@@ -2190,7 +2213,9 @@ contacts; a PLC card's points), its pins in that order; a terminal (<b>TB1-4</b>
 however many places it is drawn. Each row is a pin and a wire on it (two wires landed on one
 pin: two rows; a pin with none: one row, its wire columns empty):</p>
 <ul>
-<li><b>Device</b>, <b>Pin</b>: the tag (or the terminal, TB1-4) and the pin's name.</li>
+<li><b>Device</b>, <b>Pin</b>: the tag (or the terminal, TB1-4) and the pin's name; on a
+jumpered terminal, the hole its wire is in (<b>2 (hole 1)</b>), or <b>jumper</b> where the
+jumper carries the run between terminals.</li>
 <li><b>Wire</b>, <b>Size</b>, <b>Color</b>, <b>Layer</b>: the wire's number, its size (its own,
 Wire size, else its layer's), its layer's insulation color, and its layer.</li>
 <li><b>Goes to</b>: the other pins the wire lands on (<b>CR101:A1</b>; a terminal as
@@ -2276,7 +2301,9 @@ terminal of each footprint is labeled with its wire number and where the wire go
 CR101:A1</b> (another location shown with it, <b>6001 → LT1:1 (FIELD)</b>; a wire landing
 nowhere else shows its number alone; one landing on more than three pins, a common or a
 neutral, names the first two and how many more, <b>6010 → CR201:A2, CR202:A2 +4</b>, the
-wiring list naming them all), a line for each wire on it. A label starts just off its
+wiring list naming them all), a line for each wire on it. The footprint of a jumpered
+terminal (above: Jumpered terminals and their holes) is labeled hole by hole instead: its
+terminals in the block's order are its holes, each with the wire in it. A label starts just off its
 pin and runs out of the footprint on the side the pin is on, read across or upward however
 the footprint is turned or flipped. They are <b>0.05"</b> tall on paper to start: Panel
 settings, <b>Terminal wire label height</b>, sets it for the project (on a 1:8 panel sheet they

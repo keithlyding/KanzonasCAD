@@ -149,7 +149,7 @@ class TapLetterTest(unittest.TestCase):
         rows, totals = reports.terminal_count_rows(self.p)
         self.assertEqual([r[:2] for r in rows], [[b, ", ".join(
             sorted([b + "a", b + "b", b + "c", b + "a1", b + "a1a"]))]])
-        self.assertEqual(totals, (6, 5))
+        self.assertEqual(totals, (3, 2))  # (2-hole terminals, 0.32) six wires
 
     def answer_with(self, name, data):
         seen = {}

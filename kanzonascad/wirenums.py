@@ -1687,6 +1687,7 @@ def gauge_labels(project, sheet):
     0.18.4: "Maybe text size needs to be smaller. And I don't think we need to include the
     wire color")."""
     if not project.settings.get("wire_gauge_shown", True) or sheet is project.title_block:
+        sheet._gauge_labels = sheet._gauge_marks = sheet._gauge_owners = (None, [])
         return []
     shown = {n: lay.wire_label() for n, lay in project.layers.items()
              if lay.wire_label() and lay.gauge_shown}
@@ -1713,7 +1714,8 @@ def gauge_labels(project, sheet):
         if g or color:
             labeled.append((w, gauge_text(g) if g else "", color or ""))
     if not labeled:
-        sheet._gauge_labels = (sig, [])
+        # (the ovals and owners too: what Scoot and the drawing read must not outlive them)
+        sheet._gauge_labels = sheet._gauge_marks = sheet._gauge_owners = (sig, [])
         return []
     roots = _sheet_groups(sheet)
     parts = {}
@@ -1727,6 +1729,9 @@ def gauge_labels(project, sheet):
     for (_r, _layer, g, color), ws in parts.items():
         best = None
         for w in ws:
+            # (as the sheet has it now: the runs are kept until the wiring changes, and moving
+            # a label alone changes no wiring)
+            w = sheet.entities.get(w.id, w)
             if w.gauge_at:
                 q, i = w.at_length(w.gauge_at[0])
                 best = (None, w.points[i], w.points[i + 1])
@@ -1748,6 +1753,9 @@ def gauge_labels(project, sheet):
         text = " ".join(t for t in (g, ", ".join(c for c in colors if c)) if t)
         runs = [owners_of.get(tuple(m), []) for m in members]
         at = next((at_of[tuple(m)] for m in members if tuple(m) in at_of), None)
+        if at is not None:
+            # (on the piece of the wire that holds it, not another of the bundle's)
+            a, b = next(tuple(m) for m in members if tuple(m) in at_of)
         if len(members) > 1:
             got = _ring(sheet, members, text, gh, beside.taken, out, at)
             if got is not None:

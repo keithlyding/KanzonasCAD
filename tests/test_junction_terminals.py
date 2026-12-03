@@ -71,7 +71,9 @@ class TerminalsOnJunctionsTest(unittest.TestCase):
         t5, t6 = self.terminals("TB5"), self.terminals("TB6")
         # numbered along the bus from its source (the left end)
         self.assertEqual([self.middle(e) for e in t5], [(3.0, 8.0), (7.0, 8.0), (11.0, 8.0)])
-        self.assertEqual([e.attrs["TERM"] for e in t5], ["1", "2", "3"])
+        # (two holes a terminal, 0.32: the source and the first drop in TB5-1, the next two
+        # drops in TB5-2's holes)
+        self.assertEqual([e.attrs["TERM"] for e in t5], ["1", "2", "2"])
         self.assertEqual([self.middle(e) for e in t6], [(5.0, 8.0), (9.0, 8.0)])
         for e in t5 + t6:
             self.assertIsNotNone(wires.on_junction(self.s, e))
@@ -81,7 +83,7 @@ class TerminalsOnJunctionsTest(unittest.TestCase):
         self.assertEqual(wires.junctions(self.s), [])
         # each strip's terminals jumpered
         got = {st.tag: st.jumpers for st in strips.find(self.p)}
-        self.assertEqual(got["TB5"], [["1", "2", "3"]])
+        self.assertEqual(got["TB5"], [["1", "2"]])
         self.assertEqual(got["TB6"], [["1", "2"]])
         # (without the jumpers worked out, for the strips' tags and numbers alone: the same
         # strips and numbers, faster; the self-test's "speed budget (UDTs)", 0.31.8)
@@ -90,7 +92,8 @@ class TerminalsOnJunctionsTest(unittest.TestCase):
         self.assertEqual({t: rows for t, (rows, _j) in fast.items()},
                          {st.tag: [r.num for r in st.rows] for st in strips.find(self.p)})
         self.assertEqual(fast["TB5"][1], [])
-        self.assertTrue(any("3 terminal(s) of TB5" in m for m in self.msgs), self.msgs)
+        self.assertTrue(any("2 terminal(s) of TB5 on 3 junction(s)" in m for m in self.msgs),
+                        self.msgs)
         # one Undo step each
         self.p.undo()
         self.assertEqual(self.terminals("TB6"), [])
@@ -112,17 +115,18 @@ class TerminalsOnJunctionsTest(unittest.TestCase):
             lay = dlg.layout_of(dlg.cur)
             dlg.pick([0, 1])
             dlg.remove_jumper()
-            self.assertEqual(lay.jumpers(), [["1", "2", "3"]])
+            # (TB5-1 and TB5-2: three drops in two 2-hole terminals, 0.32)
+            self.assertEqual(lay.jumpers(), [["1", "2"]])
             self.assertIn("TB5-1, TB5-2", dlg.note.text())
             self.assertFalse(dlg.changed())
             # (a spare jumpered to them by hand: that one comes off)
-            dlg.fill([lay.add_spare(2)])
-            dlg.pick([2, 3])
+            dlg.fill([lay.add_spare(1)])
+            dlg.pick([1, 2])
             dlg.add_jumper()
-            self.assertEqual(lay.jumpers(), [["1", "2", "3", "4"]])
-            dlg.pick([3])
-            dlg.remove_jumper()
             self.assertEqual(lay.jumpers(), [["1", "2", "3"]])
+            dlg.pick([2])
+            dlg.remove_jumper()
+            self.assertEqual(lay.jumpers(), [["1", "2"]])
             self.assertEqual(dlg.note.text(), "")
         finally:
             dlg.reject()
@@ -148,7 +152,7 @@ class TerminalsOnJunctionsTest(unittest.TestCase):
         self.run_on(d["S1"], "TB5")
         got = {st.tag: st.jumpers for st in strips.find(self.p)}
         self.assertEqual(got["TB1"], [])
-        self.assertEqual(got["TB5"], [["1", "2", "3"]])
+        self.assertEqual(got["TB5"], [["1", "2"]])
 
     def test_numbered_from_the_source_end(self):
         d = self.bus(source_right=True)
@@ -160,9 +164,11 @@ class TerminalsOnJunctionsTest(unittest.TestCase):
         d = self.bus()
         self.run_on(d["S1"][:1], "TB5", start=4)
         self.run_on(d["S1"][1:] + d["S2"], "TB5", start=3)
+        # (the wire has TB5-4 already: the new drops start on terminals of their own, two to
+        # a terminal, 0.32)
         self.assertEqual([(e.attrs["TERM"], self.middle(e)) for e in self.terminals("TB5")],
-                         [("3", (5.0, 8.0)), ("4", (3.0, 8.0)), ("5", (7.0, 8.0)),
-                          ("6", (9.0, 8.0)), ("7", (11.0, 8.0))])
+                         [("3", (5.0, 8.0)), ("3", (7.0, 8.0)), ("4", (3.0, 8.0)),
+                          ("5", (9.0, 8.0)), ("5", (11.0, 8.0))])
 
     def test_junction_with_a_terminal_left_alone(self):
         d = self.bus()
@@ -210,8 +216,13 @@ class TerminalsOnJunctionsTest(unittest.TestCase):
         first = [e for e in self.s.inserts() if wires.terminal_middle(e) is not None]
         own = {w.num for w in self.s.wires()}
         self.assertEqual(len(first), 5 if num.split("-")[0] in own else 0)
-        nums = sorted(int(e.attrs["TERM"]) for e in first + on_other)
+        # (numbered on from one sheet to the next, two holes a terminal: the source and a drop
+        # in the first of each wire's, then two drops a terminal, 0.32)
+        nums = sorted({int(e.attrs["TERM"]) for e in first + on_other})
         self.assertEqual(nums, list(range(1, len(nums) + 1)))
+        for e in first + on_other:
+            same = [x for x in first + on_other if x.attrs["TERM"] == e.attrs["TERM"]]
+            self.assertLessEqual(len(same), 2)
 
 
 if __name__ == "__main__":

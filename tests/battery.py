@@ -3516,7 +3516,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 up = abs(a[1] - b[1]) > abs(a[0] - b[0])
                 c = (bb[1] + bb[3]) / 2 if up else (bb[0] + bb[2]) / 2
                 assert abs(c - (spot[1] if up else spot[0])) < 1e-6, (
-                    "the label at %s along, not by %s" % (c, spot))
+                    "the label %r at %s along, not by %s (its wire's piece %s-%s, angle %g)"
+                    % (t2.text, c, spot, a, b, t2.angle))
                 BC.CHECKED["a scooted label is level with its spot"] += 1
         assert found, "the label went missing after Scoot"
         BC.CHECKED["gauge label scooted"] += 1
@@ -7115,6 +7116,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     tapped.setdefault(n[:k], set()).add(n)
                     break
         rows, (got_t, got_j) = reports.terminal_count_rows(p)
+        # (0.32: a row's terminals hold its wires two (its holes) to a terminal, the source in
+        # the first: worked out here from its wires and holes; the checks below go by its
+        # wires, one a terminal as they went before holes)
+        for r in rows:
+            n_w, n_h = int(r[6]), int(r[5])
+            assert (r[2], r[3]) == (str(-(-n_w // n_h)), str(-(-n_w // n_h) - 1)), \
+                "Terminal count: %s, %d wires in %d-hole terminals, reads %s, %s" % (
+                    r[0], n_w, n_h, r[2], r[3])
+            BC.CHECKED["terminal count: wires in the holes"] += 1
+        rows = [r[:2] + [r[6], str(int(r[6]) - 1)] + r[4:] for r in rows]
+        got_t = sum(int(r[2]) for r in rows)
+        got_j = sum(int(r[3]) for r in rows)
         # (0.31: a page full at its digits, answered No to more, leaves its new wires without a
         # number: a family with one of them in it shows "?" for it, which the numbers can't
         # place. Only then; those families are left out of both sides, the rest checked as
@@ -7150,6 +7163,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             fam = {r[0]} | {t.strip() for t in r[1].split(",") if t.strip()}
             n = sum(1 for at in on_j if at & fam)
             if n:
+                # (0.32: its wires the source and a drop at each)
+                r[2], r[3] = str(int(r[2]) - 1), str(int(r[2]) - 2)
+                got_t -= 1
+                got_j -= 1
                 assert (r[2], r[3]) == (str(n), str(n - 1)), \
                     "Terminal count: %s with %d terminals on its junctions reads %s, %s" % (
                         r[0], n, r[2], r[3])
@@ -7794,6 +7811,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 drops.append(ed.add(s, M.Wire([at((i + 1) * k), at((i + 1) * k, k)])))
         picked = sorted(rnd.sample(range(n), rnd.randint(1, n)))
         tag = "TB" + str(rnd.randint(10, 19))
+        # (0.32: the terminal block's holes, set now and then as Block properties sets them)
+        from kanzonascad import junction_terms as JT
+        tb = JT.terminal_block(p, lib)
+        if tb is not None and rnd.random() < 0.4:
+            with p.edit("holes") as ed:
+                d = M.ensure_block(ed, p, tb)
+                ed.block(M.BlockDef.from_dict(dict(d.to_dict(), holes=rnd.choice([0, 1, 3, 4]))))
         had = {(e.attrs.get("TERM") or "").strip() for sh in p.sheets for e in sh.inserts()
                if (e.attrs.get("TAG") or "").upper() == tag and e.attrs.get("TERM")}
         before_wires = sorted((w.id, tuple(map(tuple, w.points)), w.num) for w in s.wires())
@@ -7824,19 +7848,38 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert (e.attrs.get("TAG") or "").upper() == tag or e.attrs.get("PARENT"), \
                 "a terminal of %r, not %s" % (e.attrs.get("TAG"), tag)
             nums.append(int(e.attrs["TERM"]))
-        assert nums == sorted(nums) and len(set(nums)) == len(nums), \
-            "numbered %r along the bus" % nums
+        # (0.32: as many drops a terminal as its holes, the source in the first hole of the
+        # first: the j-th drop along this new bus in terminal (j + 1) // holes)
+        h = (new[0].defn.holes or 2) if new[0].defn is not None else 2
+        ranks = sorted(set(nums))
+        assert nums == sorted(nums) and \
+            [ranks.index(x) for x in nums] == [(j + 1) // h for j in range(len(nums))], \
+            "numbered %r along the bus, %d holes a terminal" % (nums, h)
+        if h != 2:
+            BC.CHECKED["terminals on junctions: %s holes a terminal" % (
+                "1" if h == 1 else "3 or 4")] += 1
         assert not ({str(x) for x in nums} & had), "a number %s had: %r" % (tag, nums)
         if start is not None:
             assert nums[0] >= start, "numbered from %d, not %d" % (nums[0], start)
         after_wires = sorted((w.id, tuple(map(tuple, w.points)), w.num) for w in s.wires())
         assert after_wires == before_wires, "Terminals on junctions changed wires"
-        if len(nums) > 1:
+        if len(set(nums)) > 1:
             st = next((x for x in strips.find(p) if x.tag.upper() == tag), None)
             assert st is not None and any({str(x) for x in nums} <= set(g)
                                           for g in st.jumpers), \
                 "%s's terminals on one bus not jumpered: %r" % (
                     tag, st.jumpers if st is not None else None)
+            # (its holes: the bus in the first, once, then each drop in turn, none past the
+            # last: worked out here from the drops and the holes)
+            from kanzonascad import holes as HO
+            g = next(x for x in HO.groups(p) if x.strip.tag.upper() == tag and
+                     {str(y) for y in nums} <= {r.num for r in x.rows})
+            mine = [x for x in g.entries if x.place[1].id in {e.id for e in new}]
+            want = [(str(ranks[0]), 1)] + [(str(nums[j]), (j + 1) % h + 1)
+                                           for j in range(len(nums))]
+            assert [x.hole for x in mine] == want and mine[0].source, \
+                "holes of %s: %r, worked out %r" % (tag, [x.hole for x in mine], want)
+            BC.CHECKED["jumpered terminals: the source and each drop in its hole"] += 1
         BC.CHECKED["terminals on junctions: centered, numbered along the bus, jumpered"] += 1
 
     def op_fan():

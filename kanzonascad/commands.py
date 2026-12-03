@@ -6069,6 +6069,7 @@ class TerminalsOnJunctionsCmd(Command):
 
     def _apply(self, start):
         from . import junction_terms as JT
+        from . import holes
         project = self.ctx.project
         host = getattr(self.ctx, "host", None)
         lib = getattr(host, "library", None)
@@ -6080,11 +6081,12 @@ class TerminalsOnJunctionsCmd(Command):
             return
         with self.ctx.edit(self.title) as ed:
             got = JT.place(ed, project, defn, self.items, self.tag, start)
-        nums = [e.attrs.get("TERM", "") for _s, e in got]
-        self.ctx.message("%d terminal(s) of %s placed on junctions (%s), on %d sheet(s); those "
-                         "on one wire are jumpered" % (
-                             len(got), self.tag, ", ".join(nums),
-                             len({s.id for s, _e in got})))
+        nums = list(dict.fromkeys(e.attrs.get("TERM", "") for _s, e in got))
+        self.ctx.message("%d terminal(s) of %s on %d junction(s) (%s, %d hole(s) each, the "
+                         "source in the first), on %d sheet(s); those on one wire are "
+                         "jumpered" % (len(nums), self.tag, len(got), ", ".join(nums),
+                                       holes.per_terminal(defn),
+                                       len({s.id for s, _e in got})))
         self.ctx.set_selection(set())
         self.finish()
 

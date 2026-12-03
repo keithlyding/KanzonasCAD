@@ -31,7 +31,7 @@ from .wires import on_junction
 
 SETTING = "strips"
 PLAN_HEAD = ["Strip", "Terminal", "Internal wire", "Internal to", "External wire",
-             "External to", "Jumper", "Where"]
+             "External to", "Jumper", "Where", "Holes"]
 TAG_KEY = "tag:"                # (a strip with no strip device: kept by its tag)
 
 
@@ -638,14 +638,21 @@ def where_text(project, row):
 
 def plan_rows(project, strips=None):
     """The terminal plan: a row per terminal of every strip, in each strip's order: strip,
-    terminal, internal side (wires, what they land on), external side, jumper, where."""
+    terminal, internal side (wires, what they land on), external side, jumper, where, and
+    for a jumpered terminal its holes (holes.row_text: which wire is in each)."""
+    from . import holes
+    found = strips if strips is not None else find(project)
+    of = {}
+    for g in holes.groups(project, found):
+        for r in g.rows:
+            of[(g.strip.key, r.num)] = holes.row_text(g, r)
     rows = []
-    for st in strips if strips is not None else find(project):
+    for st in found:
         for r in st.rows:
             rows.append([st.tag, r.num or "?", wires_text(r.inside),
                          to_text(project, st, r.inside), wires_text(r.outside),
                          to_text(project, st, r.outside), jumper_text(st, r),
-                         where_text(project, r)])
+                         where_text(project, r), of.get((st.key, r.num), "")])
     return rows
 
 

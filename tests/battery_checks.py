@@ -2824,6 +2824,17 @@ def panel_wiring_right(project):
         return frozenset(x for x in t.split(", ") if x) if t else frozenset()
     have = collections.Counter()
     rows = panelwiring.rows(project)
+    # (0.32: a jumpered terminal's pin says the hole its wire is in, "1 (hole 2)", or that the
+    # jumper carries the run, "1 (jumper)": a pin's name as before, with that after it)
+    from kanzonascad import holes
+    hole_names = re.compile(r" \((hole \d+|jumper|no hole)\)$")
+    jumpered = {"%s-%s" % (g.strip.tag, r.num) for g, r in holes.by_terminal(project).values()}
+    for r in rows:
+        m = hole_names.search(r[1])
+        if m:
+            assert r[0] in jumpered, "%s's pin %r says a hole, on no jumper" % (r[0], r[1])
+            r[1] = r[1][:m.start()]
+            CHECKED["wiring list: a jumpered terminal's hole"] += 1
     for uname, names, nums in on_junctions:
         got = set()
         for r in rows:
@@ -2860,6 +2871,7 @@ def panel_wiring_right(project):
         want_l = collections.Counter()
         spots = []
         unsure_here = False
+        jumpered_fps = []
         for f in s.inserts():
             d = f.defn
             if d is None or d.kind != "footprint" or not d.pins:
@@ -2884,6 +2896,11 @@ def panel_wiring_right(project):
             if key not in units:
                 continue
             u = units[key]
+            if u["name"] in jumpered:
+                # (0.32: labeled hole by hole, a label a filled hole of the footprint's
+                # terminals: those near its pins left out of the comparison below, counted)
+                jumpered_fps.append((f, u["name"]))
+                continue
             for name, q in f.pin_points():
                 if (u["name"], name) in skip:
                     unsure_here = True
@@ -2904,6 +2921,23 @@ def panel_wiring_right(project):
             continue
 
         have_l = collections.Counter()
+        theirs = {}
+        for f, uname in jumpered_fps:
+            pts = [q for _n, q in f.pin_points()]
+            mine = [t for t in got if any(G.dist(t.pos, q) <= 0.4 * h + 1e-6 * (1 + h)
+                                          for q in pts)]
+            filled = sum(1 for g, r in holes.by_terminal(project).values()
+                         if "%s-%s" % (g.strip.tag, r.num) == uname
+                         for k in range(1, len(pts) + 1) if k in g.at.get(r.num, {}))
+            n_places = sum(1 for g, r in holes.by_terminal(project).values()
+                           if "%s-%s" % (g.strip.tag, r.num) == uname)
+            assert len(mine) == filled // max(n_places, 1), \
+                "%s's footprint: %d labels for %d filled holes" % (
+                    uname, len(mine), filled // max(n_places, 1))
+            for t in mine:
+                theirs[id(t)] = t
+            CHECKED["terminal wire labels: a jumpered terminal's holes"] += 1
+        got = [t for t in got if id(t) not in theirs]
         for t in got:
             assert t.angle in (0.0, 90.0), "a terminal label at %g degrees" % t.angle
             assert abs(t.height - h) < 1e-9, "a terminal label %g tall, not %g" % (t.height, h)

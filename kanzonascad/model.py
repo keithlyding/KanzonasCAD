@@ -2329,7 +2329,8 @@ class BlockDef:
                  category="", description="", role="device", contact="", prefix="",
                  builtin=False, wiring="", attr_texts=(), manufacturer="", family="",
                  series="", catalog="", rail_pos=None, own_colors=False, show_pins=False,
-                 phases="", label_sizes=None, label_rot=None, label_as_set=(), no_fp=False):
+                 phases="", label_sizes=None, label_rot=None, label_as_set=(), no_fp=False,
+                 holes=0):
         self.name = str(name)
         self.kind = kind if kind in BLOCK_KINDS else "symbol"
         self.entities = list(entities)
@@ -2405,6 +2406,12 @@ class BlockDef:
         # owner, 0.31.1; a motor, a local disconnect): each copy is ticked unless unticked on
         # its own (its attribute NO_FP "0"; missing_fp.not_needed)
         self.no_fp = bool(no_fp)
+        # a terminal's wire holes (Block properties, Holes per terminal: the owner, 0.32, "use
+        # ones with 3 or 4 holes for wires"): 0 for the usual 2 (holes.DEFAULT)
+        try:
+            self.holes = max(0, min(int(holes or 0), 99))
+        except (TypeError, ValueError):     # (a hand-edited file: as unset)
+            self.holes = 0
         # what a copy of it with no tag yet shows before its "?": "" its prefix (CR?), or the
         # letter its project's tags are made of (K? in a project of IEC 60617 symbols). Not
         # kept in the file: set by the project it is in (Project.sync_tag_letters)
@@ -2430,7 +2437,8 @@ class BlockDef:
                     {"label_sizes": dict(self.label_sizes)} if self.label_sizes else {}) | (
                     {"label_rot": dict(self.label_rot)} if self.label_rot else {}) | (
                     {"label_as_set": sorted(self.label_as_set)} if self.label_as_set else {}) | (
-                    {"no_fp": True} if self.no_fp else {})
+                    {"no_fp": True} if self.no_fp else {}) | (
+                    {"holes": self.holes} if self.holes else {})
 
     @classmethod
     def from_dict(cls, d, builtin=False):
@@ -2443,7 +2451,7 @@ class BlockDef:
                    d.get("series", ""), d.get("catalog", ""), d.get("rail_pos"),
                    d.get("own_colors", False), d.get("show_pins", False),
                    d.get("phases", ""), d.get("label_sizes"), d.get("label_rot"),
-                   d.get("label_as_set", ()), d.get("no_fp", False))
+                   d.get("label_as_set", ()), d.get("no_fp", False), d.get("holes", 0))
 
     @property
     def shown_name(self):

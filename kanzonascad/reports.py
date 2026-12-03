@@ -13,7 +13,7 @@ from . import wirenums
 
 WIRE_HEAD = ["Wire", "Size and color", "Lands on", "Sheets"]
 TERM_HEAD = ["Strip", "Terminal", "Wires (left)", "Wires (right)", "Where"]
-COUNT_HEAD = ["Wire", "Taps", "Terminals", "Jumpers", "Sheets"]
+COUNT_HEAD = ["Wire", "Taps", "Terminals", "Jumpers", "Sheets", "Holes", "Wires on it"]
 
 
 def _where(project, sheet, ins):
@@ -206,6 +206,10 @@ def terminal_count_rows(project):
         if b != g:
             fam.setdefault(b, []).append(g)
     placed = _placed_on_junctions(project, gs, base)
+    from . import holes
+    from . import model as M
+    tb = M.project_block(project, "Terminal", "symbol")
+    default_holes = holes.per_terminal(tb)
     rows = []
     t_all = j_all = 0
     for b, tapped in fam.items():
@@ -219,11 +223,17 @@ def terminal_count_rows(project):
                 page = project.sheet_number(s)
                 if page not in sheets:
                     sheets.append(page)
-        # (the strips' terminals placed on its junctions, when there are any: those, bridged
-        # by one jumper fewer; the owner, Dec 1 2026: not every tap is a terminal)
-        terms = placed.get(b) or 1 + len(tapped)
+        # (the wires: the source and a drop for each of the strips' terminals drawn on its
+        # junctions, when there are any (the owner, Dec 1 2026: not every tap is a terminal),
+        # else for each tap; in terminals of so many holes, bridged by one jumper fewer: the
+        # owner, 0.32, "However many holes are available is how many connections can be made
+        # total", the source in the first)
+        drops, h = placed.get(b, (0, None))
+        h = h or default_holes
+        wires = 1 + (drops or len(tapped))
+        terms = max(1, -(-wires // h))
         rows.append([num(b), ", ".join(names), str(terms), str(terms - 1),
-                     ", ".join(sorted(sheets, key=pull._natural))])
+                     ", ".join(sorted(sheets, key=pull._natural)), str(h), str(wires)])
         t_all += terms
         j_all += terms - 1
     rows.sort(key=lambda r: pull._natural(r[0]))
@@ -231,9 +241,9 @@ def terminal_count_rows(project):
 
 
 def _placed_on_junctions(project, gs, base):
-    """{family's base group: how many strips' terminals sit on junctions of its wires}
-    (wires.on_junction, by the run they sit on)."""
-    from . import wires
+    """{family's base group: (how many strips' terminals sit on junctions of its wires, the
+    holes of the first's block)} (wires.on_junction, by the run they sit on)."""
+    from . import wires, holes
     group_of = {}
     for g, places in gs.items():
         for s, ws in places:
@@ -250,7 +260,8 @@ def _placed_on_junctions(project, gs, base):
             run, _branch = wires.run_and_branch(s, j)
             g = next((group_of[(s.id, w.id)] for w in run if (s.id, w.id) in group_of), None)
             if g is not None:
-                out[base(g)] = out.get(base(g), 0) + 1
+                n, h = out.get(base(g), (0, None))
+                out[base(g)] = (n + 1, h or holes.per_terminal(e.defn))
     return out
 
 

@@ -1392,10 +1392,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         """A duplicate tag or wire number, or a near miss (nearmiss.py), that wasn't there
         before the change: said on the command line (they are marked red on the drawing until
         fixed: dupes.py)."""
-        from . import dupes, nearmiss
+        from . import dupes, nearmiss, holes
         if getattr(d, "block_session", None) is not None:
             return
         dup_tags, dup_nums = dupes.find(d.project)
+        full = holes.over(d.project)
         over = dupes.over_outlets(d.project)
         srcs = dupes.sources(d.project)
         terms = dupes.terminals(d.project)
@@ -1407,7 +1408,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             ("src", n) for n in srcs} | {("term", n) for n in terms} | {
             ("over", t, tuple(sorted(e.attrs["OUTLET"] for _s, e in g[1])))
             for t, g in over.items()} | {
-            spot(s, m) for s, got in near.items() for m in got}
+            spot(s, m) for s, got in near.items() for m in got} | {
+            ("holes", n, w) for n, (_h, w) in full.items()}
         before = getattr(d, "_dupes_seen", None)
         d._dupes_seen = now
         if before is None:
@@ -1422,7 +1424,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                   {s: [m for m in got if spot(s, m) in new]
                                    for s, got in near.items()},
                                   {n: g for n, g in srcs.items() if ("src", n) in new},
-                                  {n: g for n, g in terms.items() if ("term", n) in new})
+                                  {n: g for n, g in terms.items() if ("term", n) in new},
+                                  {n: g for n, g in full.items()
+                                   if ("holes", n, g[1]) in new})
             self._say(text + " (marked red on the drawing)", 10000)
         self._say_slotless(d)
 
@@ -3994,8 +3998,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                               "Each strip in its order (Terminal strips...): each terminal's "
                               "wire and what it goes to on its internal side (wired inside the "
                               "strip's location) and its external side (to another location; "
-                              "with no locations, its right pin), its jumper, and where it is "
-                              "drawn.")
+                              "with no locations, its right pin), its jumper, where it is "
+                              "drawn, and on a jumper the wire in each of its holes (the "
+                              "source in the first).")
 
     def show_wiring_list(self):
         v = self.view()
@@ -4050,16 +4055,17 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         from . import wirenums
         rows, (terms, jumpers) = reports.terminal_count_rows(v.project)
         if rows:
-            rows = rows + [["Total", "", str(terms), str(jumpers), ""]]
+            rows = rows + [["Total", "", str(terms), str(jumpers), "", "", ""]]
         empty = ("Taps are numbered with the wire they tap (Project properties, Schematic: Tap "
                  "numbers): choose -1, -2... (or numbers of their own) to count them."
                  if wirenums.tap_mode(v.project) == "same" else
                  "No tapped wires yet: a wire tapped off another (-1, -2...) is counted here.")
         dialogs.report_dialog(self, "Terminal count", reports.COUNT_HEAD, rows,
                               self._last_dir(), "terminal count.csv", empty,
-                              "One wire on each terminal side: a wire number and each of its "
-                              "taps a terminal, bridged by one jumper fewer. Multi-level "
-                              "terminals, or two wires on a side, need fewer.")
+                              "The wire and each of its drops (the terminals drawn on its "
+                              "junctions, else its taps) a hole, in jumpered terminals of so "
+                              "many holes (their block's Holes per terminal), bridged by one "
+                              "jumper fewer.")
 
     def _show_missing_fp(self):
         """The status bar's count of devices without a footprint (missing_fp.py: worked out
