@@ -1267,6 +1267,11 @@ def run(log_path):
         with p.edit("Wire numbers") as ed:          # (numbered, as a project opened is)
             wirenums.sync(ed, p)
         p.undo_stack.clear()
+        from . import gcpolicy
+        # (the project set aside, as opening one does (MainWindow): the window's opening timed,
+        # not the collector going through the 25,000 objects just made; 0.31.17's AppImage
+        # self-test: 0.58 s, against 0.11 to 0.36 s on the builds before)
+        gcpolicy.settle()
         t0 = time.perf_counter()
         dlg = strip_window.StripEditorDialog(w, p)
         do = time.perf_counter() - t0

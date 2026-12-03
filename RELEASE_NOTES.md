@@ -12,7 +12,9 @@ build fails without them.
 - The Windows setup and KanzonasCAD.exe are now code-signed, so Windows shows who published
   them instead of "Unknown publisher". While the signature is new, SmartScreen may still warn
   for a while: More info, then Run anyway.
-- Nothing else changed from 0.31.16.
+
+**Fixed**
+- Terminal strips... opens faster on projects with many terminals.
 
 ## 0.31.16
 

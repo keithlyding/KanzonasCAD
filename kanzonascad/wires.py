@@ -709,13 +709,46 @@ def terminal_middle(ins):
     return ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
 
 
+_CELL = 1e-4                                # (a wire end's cell: wider than 2 * TOL)
+
+
+def _end_cells(sheet):
+    """The cells of every wire end on sheet (kept per its net_version): a point no wire ends
+    near isn't a junction (junction_ways), found without asking the index."""
+    got = getattr(sheet, "_end_cells", None)
+    if got is None or got[0] != sheet.net_version:
+        cells = set()
+        for w in sheet.wires():
+            for p in (w.points[0], w.points[-1]):
+                cells.add((math.floor(p[0] / _CELL), math.floor(p[1] / _CELL)))
+        got = sheet._end_cells = (sheet.net_version, cells)
+    return got[1]
+
+
+def _cells_near(v):
+    """The cells within TOL of the coordinate v (its own; a neighbor's when v is that close)."""
+    c = math.floor(v / _CELL)
+    f = v / _CELL - c
+    edge = 2 * TOL / _CELL
+    return (c,) + ((c - 1,) if f < edge else ()) + ((c + 1,) if f > 1 - edge else ())
+
+
+def _near_an_end(sheet, p):
+    cells = _end_cells(sheet)
+    return any((i, j) in cells for i in _cells_near(p[0]) for j in _cells_near(p[1]))
+
+
 def on_junction(sheet, ins):
     """The junction a strip's terminal sits on, its middle exactly there (a tee, or a + joined
     with a dot), or None. Such a terminal takes the junction's dot's place and every wire
     there lands on it: the run on its first pin's side, the branch on the other (the owner,
-    Dec 1 2026)."""
+    Dec 1 2026). (A junction has a wire ending there: a terminal whose middle no wire ends
+    at is passed over at once; the self-test's "speed budget (terminal strips)", 0.31.17's
+    build: Terminal strips... opened in 0.58 s, every terminal's junction looked up.)"""
     m = terminal_middle(ins)
-    return m if m is not None and junction_ways(sheet, m) is not None else None
+    if m is None or not _near_an_end(sheet, m):
+        return None
+    return m if junction_ways(sheet, m) is not None else None
 
 
 def terminals_at(sheet, j, tol=TOL):
