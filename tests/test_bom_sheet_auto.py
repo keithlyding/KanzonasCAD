@@ -55,6 +55,27 @@ class BomSheetAutoTest(unittest.TestCase):
         self.assertNotIn("CR7", self.texts())
         self.assertFalse(report_sheets.stale(self.p, "bom"))
 
+    def test_the_title_block_made_bigger_draws_it_again(self):
+        # (the room the title block leaves its table changed: drawn again there, in the same
+        # step; the battery, 0.32.2, seed 7101: Save title block left it out of date)
+        tb = self.p.title_block
+        bb = tb.extents()
+        with self.p.edit("Edit title block") as ed:
+            ed.add(tb, M.Line((bb[0], bb[3]), (bb[0], bb[3] + 1.5)))
+        self.assertFalse(report_sheets.stale(self.p, "bom"))
+
+    def test_a_title_block_strip_put_in_draws_it_again(self):
+        # (the strip's room is kept on the sheets after an edit: the table was drawn for the
+        # room before it; the battery, 0.32.2, seed 7101)
+        from unittest import mock
+        from kanzonascad import titleblocks as TBL
+        names = [n for n, _b in TBL.names(self.win.library)]
+        for part in ("right-hand strip", "bottom strip", "lower right corner"):
+            name = next(n for n in names if part in n)
+            with mock.patch.object(self.win, "ask_title_block", return_value=name):
+                self.win.acts["title_blocks"].trigger()
+            self.assertFalse(report_sheets.stale(self.p, "bom"), name)
+
     def test_an_untagged_block_isnt_listed(self):
         before = self.texts()
         with self.p.edit("add") as ed:

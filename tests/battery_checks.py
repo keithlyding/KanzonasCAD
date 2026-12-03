@@ -3353,6 +3353,21 @@ def _junction_under(wires, pins):
     return m if ends and len(ways) >= 3 else None
 
 
+def sheets_follow_project(project):
+    """(0.32.2) A sheet that follows the project's size and zones has them: one that doesn't
+    is marked as having its own (else its next Sheet properties puts the project's back and
+    renumbers its tags; the battery, seed 7101: a bill of materials' second page)."""
+    from kanzonascad import model as M
+    want = {k: project.settings[k] for k in M.LAYOUT_KEYS}
+    for s in project.sheets:
+        if s.own_layout:
+            continue
+        d = s.meta_dict()
+        off = [(k, d.get(k), v) for k, v in want.items() if d.get(k) != v]
+        assert not off, "sheet %r follows the project's layout but has %r" % (s.title, off)
+    CHECKED["sheets that follow the project have its size and zones"] += 1
+
+
 def bom_sheets_current(project):
     """(0.32.2) The bill of materials' sheets, when the project has them, list what the drawing
     gives it after every step (they keep themselves up to date, as the table of contents: the

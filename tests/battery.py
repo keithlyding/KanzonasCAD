@@ -5251,8 +5251,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if c is not None and c.pending is not None:
                 v.input_text("%s-%d" % (tb.attrs["TAG"], rnd.randint(1, 40)))
             finish()
+            # (blocks only: on a bill of materials page, a part put down draws its table
+            # again there; the battery, 0.32.2, seed 7101)
             made += [e for k, e in s.entities.items() if k not in before and
-                     panelwiring.terminal_block(e.defn)]
+                     isinstance(e, M.Insert) and panelwiring.terminal_block(e.defn)]
         if len(made) == n and all(e.attrs.get("TERM") and "tag" in M.label_keys(e.label)
                                   for e in made) and p.settings.get(SETTING, True):
             BC.CHECKED["a row of terminals placed, grouped"] += 1
@@ -5384,12 +5386,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return                          # (a long report is many pages: kept quick)
         made = win.report_sheet(key)
         assert made and all(m.report == key for m in made), "Report sheet made no sheet"
+        # (what the report gives once its sheet is in: a sheet put in before others renumbers
+        # them, and their device tags with them; the battery, 0.32.2, seed 7101)
+        head, rows = RS.table(p, key)
         texts = set()
         from kanzonascad.scalefit import room
         for m in made:
-            if key == "contents":
-                # (a contents page keeps what else is drawn on it: its table within the room
-                # its frame and title block leave, seed 91220)
+            if key in ("contents", "bom"):
+                # (a contents or bill of materials page keeps what else is drawn on it: its
+                # table within the room its frame and title block leave, seed 91220; the bill
+                # of materials since 0.32.2, seed 7101)
                 area, _tb = room(p, m)
                 k = m.k()
                 for e in m.entities.values():
@@ -5398,9 +5404,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         tol = 1e-6 * max(1.0, *(abs(c) for c in bb))
                         assert area[0] * k - tol <= bb[0] and bb[2] <= area[2] * k + tol and \
                             area[1] * k - tol <= bb[1] and bb[3] <= area[3] * k + tol, \
-                            "the contents table drawn past its frame: %r, room %r" % (
-                                bb, [c * k for c in area])
-                BC.CHECKED["table of contents: its table in its frame"] += 1
+                            "the %s table drawn past its frame: %r, room %r" % (
+                                key, bb, [c * k for c in area])
+                BC.CHECKED["%s: its table in its frame" % (
+                    "table of contents" if key == "contents" else "bill of materials")] += 1
             else:
                 why = outside(p, m)
                 assert why is None, "a %s sheet is drawn %s" % (key, why)
@@ -6048,6 +6055,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         win.confirm_udt_changes = lambda title, intro, plans, *a, **kw: (plans, {})
         n_undo = len(p.undo_stack)
         mark = asked_mark()
+        page = p.sheet_number(sh)
         try:
             win.udt_properties()
         finally:
@@ -6067,6 +6075,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["UDT rebuilt in place"] += 1
         # (the owner's rule: values and ratings change the others only when asked)
         hp = answer["values"].get("HP")
+        if p.sheet_number(sh) != page:
+            # (the parts it put down grew the bill of materials, whose pages are before this
+            # sheet: the sheet renumbered, every tag and wire number on it follows its page;
+            # the battery, 0.32.2, seed 7101, step 1979)
+            BC.CHECKED["UDT: its sheet renumbered by a report grown, the others not compared"] += 1
+            return
         for g in others:
             if g not in sh.udts:
                 continue
@@ -6230,7 +6244,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         what = rnd.random()
         if what < 0.4:
             with p.edit("Sheet size") as ed:
-                ed.sheet_meta(s, size=rnd.choice(sorted(M.SHEET_SIZES)))
+                # (as Sheet properties does: a size of its own marks the sheet as not
+                # following the project's)
+                ed.sheet_meta(s, size=rnd.choice(sorted(M.SHEET_SIZES)), own_layout=True)
         elif what < 0.7:
             scalefit.rotate(p, s, rnd.random() < 0.5)
         else:
@@ -8125,6 +8141,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                            drag=name in ("wire_run", "grips", "stretch"))
             BC.arrows_follow_sources(p)
             BC.bom_sheets_current(p)
+            BC.sheets_follow_project(p)
             check_sheet(s)
             blocks_known(p, s)
             BC.check_index(s, crnd)

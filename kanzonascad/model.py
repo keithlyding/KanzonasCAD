@@ -4154,6 +4154,7 @@ class Edit:
         self.ops = []           # ("ent", sheet_id, eid, before, after) | ("sheet", ...)
         self._seen = {}
         self.pin_moves = []     # (sheet, {pin: old point}, {pin: new point}) of moved symbols
+        self.reports = set()    # the reports drawn in it (report_sheets.update)
 
     def _remember(self, sheet, eid):
         key = (sheet.id, eid)
@@ -4900,13 +4901,22 @@ class _EditContext:
                 op[0] in ("sheet", "order", "settings", "block") or
                 op[0] == "meta" and not _only_udts(op) or
                 op[0] == "ent" and _BOM_KINDS & {(op[3] or {}).get("kind"),
-                                                 (op[4] or {}).get("kind")}
+                                                 (op[4] or {}).get("kind")} or
+                op[0] == "ent" and op[1] == TITLE_BLOCK_ID
                 for op in self.ed.ops)
+            # (the title block changed: the room it leaves each list's table; the battery,
+            # 0.32.2, seed 7101)
             toc_now = any(op[0] in ("sheet", "order", "fields", "revisions") or
-                          op[0] == "meta" and not _only_udts(op) or op[0] == "settings"
+                          op[0] == "meta" and not _only_udts(op) or op[0] == "settings" or
+                          op[0] == "ent" and op[1] == TITLE_BLOCK_ID
                           for op in self.ed.ops) and \
                 any(s.report == "contents" for s in self.ed.project.sheets)
-            if bom_now or toc_now:
+            # (a report drawn in this edit, its sheet put in before others: they are
+            # renumbered after it was drawn, with their device tags, and it listed the old
+            # ones; the battery, 0.32.2, seed 7101: F10002 listed as F9002)
+            fresh = {k for k in self.ed.reports if k not in ("bom", "contents") and
+                     any(x.report == k for x in self.ed.project.sheets)}
+            if bom_now or toc_now or fresh:
                 # a device or footprint added, removed or changed, rail or duct, a block, the
                 # sheets or the settings: the bill of materials drawn again when what it lists
                 # changed (the owner, Dec 3 2026: "can the bom update automatically, like the
@@ -4918,6 +4928,10 @@ class _EditContext:
                 # is out of date (the battery, 0.32.2, seed 7101)
                 from .report_sheets import stale, contents_stale, update as draw_report
                 pj = self.ed.project
+                # (the room a title block strip leaves each sheet, kept on the sheets after
+                # an edit: brought up to date first, a table drawn for the strip as it was
+                # otherwise; the battery, 0.32.2, seed 7101: Title blocks... bottom strip)
+                pj.sync_reserve()
                 for _i in range(4):
                     again = False
                     numbers = [(x.id, pj.sheet_number(x)) for x in pj.sheets]
@@ -4927,6 +4941,10 @@ class _EditContext:
                     if contents_stale(pj):
                         draw_report(self.ed, pj, "contents")
                         again = True
+                    for key in sorted(fresh):
+                        if stale(pj, key):
+                            draw_report(self.ed, pj, key)
+                            again = True
                     if not again:
                         break
                     if numbers != [(x.id, pj.sheet_number(x)) for x in pj.sheets]:

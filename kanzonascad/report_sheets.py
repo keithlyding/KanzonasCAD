@@ -159,8 +159,11 @@ def pages(project, sheet, head, rows):
     return out
 
 
+# (own_layout too: a page given the first page's own size, but marked as following the
+# project, went back to the project's size at its next Sheet properties; the battery, 0.32.2,
+# seed 7101)
 LAYOUT = ("size", "cols", "rows", "col_start", "row_start", "rotation", "scale", "scale_name",
-          "show_border", "show_title_block")
+          "show_border", "show_title_block", "own_layout")
 
 
 def _layout(shape):
@@ -218,6 +221,7 @@ def update(ed, project, key, after=None):
 
 def _update(ed, project, key, after):
     title = kinds()[key]
+    ed.reports.add(key)
     old = [s for s in project.sheets if s.report == key]
     if old:
         at = project.sheets.index(old[0])
