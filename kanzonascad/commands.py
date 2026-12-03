@@ -120,6 +120,11 @@ class Command:
     def pick(self, p):
         """An object picked at p while self.picking."""
 
+    def select_click(self, p):
+        """A click at p while selecting objects, before it selects: True when the command took
+        it (Scoot: a wire's gauge label, which can't be selected)."""
+        return False
+
 
 def _cleanup_on(ctx):
     """Wires cleaned up as they're drawn (Project properties, Schematic)?"""
@@ -5449,8 +5454,9 @@ class ScootCmd(_TwoPoint):
             self.from_pt = None
             self.picking = True
             self.ctx.set_selection(set())
-            self.ctx.prompt("Scoot: click the run of wire to move (or select symbols on a "
-                            "wire first)")
+            self.gauge = None
+            self.ctx.prompt("Scoot: click the run of wire to move, or a wire's gauge and "
+                            "color label (or select symbols on a wire first)", [("Reset", "R")])
             return
         self.ax = scoot.axis(self.devs[0])
         self.ents = self.devs
@@ -5465,6 +5471,10 @@ class ScootCmd(_TwoPoint):
 
     def text(self, s):
         k = s.strip().upper()
+        if not getattr(self, "devs", None) and k == "R" and (self.picking or
+                                                             self.selecting()):
+            self._gauge_reset()
+            return True
         if self.devs and k in ("O", "A"):
             self.only = k == "O"
             if self.from_pt is None:
@@ -5527,8 +5537,90 @@ class ScootCmd(_TwoPoint):
                                            % len(got)))
         self.finish()
 
+    def start(self):
+        Command.start(self)
+        if self.selecting():
+            self.ctx.prompt("Select objects, or click a wire's gauge and color label to slide it "
+                            "(Enter when done)")
+
+    def select_click(self, p):
+        runs = self._gauge_at(p)
+        if runs is None:
+            return False
+        self.phase = None
+        self.devs, self.run, self.ents, self.from_pt = [], None, [], None
+        self._gauge_pick(p, runs)
+        return True
+
+    # ---- a gauge and color label ----------------------------------------------------------
+    # (the owner, 0.32: "I'd like to be able to reposition the loop thingy that says what
+    # gauge the wires are and color... normally they're stationary and I can't select them,
+    # but if I click scoot, then I can": it slides along its own wire, kept as
+    # Wire.gauge_at, the distance along the wire it sits at)
+    def _gauge_at(self, p):
+        """The runs ([[wire ids]]) of the gauge label or oval under p, or None."""
+        from . import wirenums
+        r = 5.0 / max(getattr(self.ctx, "scale", 1.0), 1e-9)
+        best = None
+        for t, mark, runs in wirenums.gauge_owners(self.ctx.project, self.ctx.sheet()):
+            boxes = [t.bbox()] if t is not None and t.bbox() else []
+            if mark is not None:
+                (cx, cy), half, thin, up, _leader = mark
+                w, h = (half, thin) if up else (thin, half)
+                boxes.append((cx - w, cy - h, cx + w, cy + h))
+            for b in boxes:
+                dx = max(b[0] - p[0], 0.0, p[0] - b[2])
+                dy = max(b[1] - p[1], 0.0, p[1] - b[3])
+                d = (dx * dx + dy * dy) ** 0.5
+                if d <= r and (best is None or d < best[0]) and any(runs):
+                    best = (d, runs)
+        return best[1] if best else None
+
+    def _gauge_put(self, p, runs, reset=False):
+        """The wires of each run with the label at p (on the run's wire nearest it), the
+        run's other wires cleared: [(old, new)] of the wires that change."""
+        sheet = self.ctx.sheet()
+        out = []
+        for ids in runs:
+            ws = [sheet.entities[i] for i in ids if isinstance(sheet.entities.get(i), M.Wire)]
+            if not ws:
+                continue
+            near = None if reset else min(ws, key=lambda w: w.distance(p))
+            for w in ws:
+                want = [round(w.length_at(p), 6)] if w is near else []
+                if list(w.gauge_at) != want:
+                    out.append((w, w.copy(gauge_at=want)))
+        return out
+
+    def _gauge_reset(self):
+        """R: every gauge label on the sheet back where the program puts it."""
+        sheet = self.ctx.sheet()
+        ws = [w for w in sheet.entities.values() if isinstance(w, M.Wire) and w.gauge_at]
+        if ws:
+            with self.ctx.edit("Scoot: labels back") as ed:
+                for w in ws:
+                    ed.change(sheet, w.copy(gauge_at=[]))
+        self.ctx.message("%d gauge label(s) put back where the program places them" % len(ws)
+                         if ws else "No gauge label on this sheet was moved")
+        self.finish()
+
+    def _gauge_pick(self, p, runs):
+        t = next((t for t, _m, rr in self._owners() if rr == runs), None)
+        self.gauge = (runs, t.text if t is not None else "", t.height if t else 0.1)
+        self.picking = False
+        self.base = self.last = p
+        self.ctx.prompt("Specify where the label goes along its wire")
+
+    def _gauge_preview(self, p):
+        from .model import Text as _T
+        return [_T(p, self.gauge[1], self.gauge[2], 0.0, "center")]
+
     # ---- a wire's run ----------------------------------------------------------------------
     def pick(self, p):
+        runs = self._gauge_at(p)
+        if runs is not None:
+            self._gauge_pick(p, runs)
+            return
         w = self.ctx.pick_entity(p, M.Wire)
         if w is None:
             self.ctx.message("Click a wire")
@@ -5549,7 +5641,21 @@ class ScootCmd(_TwoPoint):
         w, k = self.run
         return _run_drag(self.ctx, w, k, p)
 
+    def _owners(self):
+        from . import wirenums
+        return wirenums.gauge_owners(self.ctx.project, self.ctx.sheet())
+
     def point(self, p):
+        if getattr(self, "gauge", None) is not None:
+            got = self._gauge_put(p, self.gauge[0])
+            if got:
+                sheet = self.ctx.sheet()
+                with self.ctx.edit("Scoot label") as ed:
+                    for _old, new in got:
+                        ed.change(sheet, new)
+                self.ctx.message("Gauge label moved")
+            self.finish()
+            return
         if self.run is None:
             return _TwoPoint.point(self, p)
         got = self._run_moved(p)
@@ -5567,6 +5673,8 @@ class ScootCmd(_TwoPoint):
         self.finish()
 
     def preview(self, p):
+        if getattr(self, "gauge", None) is not None:
+            return self._gauge_preview(p)
         if self.run is None:
             if not self.devs or self.from_pt is None:
                 return []

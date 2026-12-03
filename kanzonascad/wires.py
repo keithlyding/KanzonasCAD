@@ -939,11 +939,11 @@ def break_under(ed, sheet, ins, skip=()):
                     show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style)
         ed.remove(sheet, w.id)
         if lo > TOL:
-            ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, lo),
-                               labels=_labels_between(w, 0.0, lo), **keep))
+            ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, lo), **_cut_keeps(w, 0.0, lo),
+                               **keep))
         if total - hi > TOL:
-            ed.add(sheet, Wire(_poly_piece(pts, cum, hi, total),
-                               labels=_labels_between(w, hi, total), **keep))
+            ed.add(sheet, Wire(_poly_piece(pts, cum, hi, total), **_cut_keeps(w, hi, total),
+                               **keep))
         cut += 1
     return cut
 
@@ -1487,13 +1487,13 @@ def trim_wire(sheet, w, click):
     out, ends = [], []
     if lo > TOL:
         piece = _poly_piece(pts, cum, 0.0, lo)
-        out.append(Wire(piece, labels=_labels_between(w, 0.0, lo), **keep))
+        out.append(Wire(piece, **_cut_keeps(w, 0.0, lo), **keep))
         ends.append(tuple(piece[-1]))
     else:
         ends.append(tuple(pts[0]))
     if total - hi > TOL:
         piece = _poly_piece(pts, cum, hi, total)
-        out.append(Wire(piece, labels=_labels_between(w, hi, total), **keep))
+        out.append(Wire(piece, **_cut_keeps(w, hi, total), **keep))
         ends.append(tuple(piece[0]))
     else:
         ends.append(tuple(pts[-1]))
@@ -1527,20 +1527,27 @@ def _order(eid):
     return eid if isinstance(eid, (int, float)) else 0
 
 
-def _labels_between(w, lo, hi):
+def _labels_between(w, lo, hi, attr="labels"):
     """The labels (Wire number label) of w between lo and hi along it, measured from lo: what
-    a piece of it cut from lo to hi keeps."""
-    return [t - lo for t in w.labels if lo - TOL <= t <= hi + TOL]
+    a piece of it cut from lo to hi keeps. attr "gauge_at": its gauge label's place (Scoot)."""
+    return [t - lo for t in getattr(w, attr) if lo - TOL <= t <= hi + TOL]
 
 
-def _joined_labels(a, a_reversed, b, b_reversed, gap=0.0):
+def _joined_labels(a, a_reversed, b, b_reversed, gap=0.0, attr="labels"):
     """The labels of a and b on the wire made of a then b (a reversed when its first point is
     where they meet, b reversed when its last is; gap: the piece between them, when they
-    don't meet), measured along it."""
+    don't meet), measured along it. attr "gauge_at": its gauge label's place, a's if it has
+    one (Wire keeps the first)."""
     la, lb = a.length(), b.length()
-    out = [(la - t) if a_reversed else t for t in a.labels]
-    out += [la + gap + ((lb - t) if b_reversed else t) for t in b.labels]
+    out = [(la - t) if a_reversed else t for t in getattr(a, attr)]
+    out += [la + gap + ((lb - t) if b_reversed else t) for t in getattr(b, attr)]
     return out
+
+
+def _cut_keeps(w, lo, hi):
+    """What a piece of w cut from lo to hi along it keeps of its placed labels."""
+    return dict(labels=_labels_between(w, lo, hi),
+                gauge_at=_labels_between(w, lo, hi, "gauge_at"))
 
 
 def join_at(ed, sheet, points):
@@ -1583,7 +1590,9 @@ def join_at(ed, sheet, points):
         ed.remove(sheet, b.id)
         ed.change(sheet, a.copy(points=merged, show_color=a.show_color if a.show_color is not
                                 None else b.show_color,
-                                labels=_joined_labels(a, ia != -1, b, ib != 0)))
+                                labels=_joined_labels(a, ia != -1, b, ib != 0),
+                                gauge_at=_joined_labels(a, ia != -1, b, ib != 0,
+                                                        attr="gauge_at")))
         n += 1
     return n
 
@@ -1679,10 +1688,10 @@ def split_corner_taps(ed, sheet, ws):
                         own_num=o.own_num, same_num=o.same_num, awg=o.awg,
                         show_color=o.show_color, pin_tap=o.pin_tap, tap_style=o.tap_style)
             ed.remove(sheet, o.id)
-            a = ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, at),
-                                   labels=_labels_between(o, 0.0, at), **keep))
+            a = ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, at), **_cut_keeps(o, 0.0, at),
+                                   **keep))
             b = ed.add(sheet, Wire(_poly_piece(pts, cum, at, cum[-1]),
-                                   labels=_labels_between(o, at, cum[-1]), **keep))
+                                   **_cut_keeps(o, at, cum[-1]), **keep))
             cut += 1
             todo += [a, b]
             if o.id == w.id:
@@ -1836,13 +1845,15 @@ def heal(ed, sheet, ins):
         if len(merged) < 2:
             continue
         labels = _joined_labels(wa, ia != -1, wb, ib != 0, G.dist(a, b))
+        gauge = _joined_labels(wa, ia != -1, wb, ib != 0, G.dist(a, b), "gauge_at")
         if wire_rank(wb) > wire_rank(wa):
             wa, wb = wb, wa
             merged = merged[::-1]
             total = sum(G.dist(x, y) for x, y in zip(merged, merged[1:]))
             labels = [total - t for t in labels]
+            gauge = [total - t for t in gauge]
         ed.remove(sheet, wb.id)
-        ed.change(sheet, wa.copy(points=merged, labels=labels))
+        ed.change(sheet, wa.copy(points=merged, labels=labels, gauge_at=gauge))
         used.update((a, b))
         n += 1
     return n

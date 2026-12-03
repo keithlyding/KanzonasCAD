@@ -1184,6 +1184,9 @@ class CadView(QWidget):
             self.update()
             return
         # idle, or a command selecting objects
+        if cmd is not None and self._window is None and cmd.select_click(p):
+            self.update()
+            return
         if self._window is not None:
             # (the second click of a click-click window)
             self._finish_window(p, bool(e.modifiers() & Qt.ShiftModifier))

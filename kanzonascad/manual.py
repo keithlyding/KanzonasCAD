@@ -255,7 +255,9 @@ starter's conductors to its drive, a bus) show it <b>once</b>: a thin oval drawn
 where they run side by side, with a leader out at 45 degrees to the label, level; where there
 is no clear spot for that, beside the outside one (the rightmost of upright wires, the lowest
 of those across). The colors shown of them are listed once each in order across them (<b>12
-AWG BRN, ORG, YEL</b>). <b>Gauge and color shown</b>, On
+AWG BRN, ORG, YEL</b>). The labels and ovals can't be selected; to put one somewhere else,
+run <b>Scoot</b> and click it (see Scoot): it slides along its own wire and stays there.
+<b>Gauge and color shown</b>, On
 every wire, puts it back on each. The layers a bus adds (WIRE BROWN,
 WIRE ORANGE...) come with their color's name; give them a gauge once and every wire on them
 shows it. A wire color of two names, <b>BLU/WHT</b> say, draws the layer's wires striped: the
@@ -1644,7 +1646,13 @@ pins stretch on one side and shorten on the other, staying straight, and they st
 wire's far end or corner (<b>A</b> goes back to everything attached). A scoot that would
 pull a wire off a pin is refused and says why: a wire running uncut through a pin of what
 moves, across the way it goes, or a wire of the branch running on through a pin of a device
-that stays (cut it at that pin first with Trim wire, or select that device too).</li>
+that stays (cut it at that pin first with Trim wire, or select that device too).
+<b>A wire's gauge and color label</b> (or the oval of a group): with nothing selected, run
+Scoot and click the label or its oval, then where it goes: it slides along its own wire to the
+point nearest the click, the same distance from the wire, and stays there through moves, cuts,
+joins, saving and opening (one step; Undo puts it back). A group's oval stays within the stretch
+where its wires run side by side. Type <b>R</b> at Scoot's first prompt to put every label on the
+sheet back where the program places them. The labels can't be selected otherwise.</li>
 <li><b>Align devices</b> (AEALIGN; Modify menu, Schematic tab), as AutoCAD Electrical's
 Align: click the device to line up with, then the devices to line up, and press Enter. Each
 slides along its own wire (as Scoot) into line: the same column on rungs across, the same row

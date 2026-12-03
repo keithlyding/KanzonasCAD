@@ -470,11 +470,11 @@ class Wire(Polyline):
     it can't go stale; moving a symbol drags the ends that sat on its pins."""
     kind = "wire"
     __slots__ = ("num", "num_lock", "own_num", "labels", "awg", "same_num", "show_color",
-                 "pin_tap", "tap_style")
+                 "pin_tap", "tap_style", "gauge_at")
 
     def __init__(self, points, closed=False, num=None, num_lock=False, own_num=False,
                  labels=(), awg="", same_num=False, show_color=None, pin_tap=False,
-                 tap_style="", **kw):
+                 tap_style="", gauge_at=(), **kw):
         kw.setdefault("layer", "WIRES")
         super().__init__(points, False, **kw)
         # its wire number (every wire of a connected group has the same: wirenums.py) and
@@ -507,6 +507,11 @@ class Wire(Polyline):
         self.pin_tap = bool(pin_tap)
         # as a tap, its suffix's style: "-1", "a" or "-a", or "" for its sheet's (TAP_STYLES)
         self.tap_style = tap_style if tap_style in TAP_STYLES else ""
+        # where its gauge label sits, a distance along it from its first point, when Scoot
+        # put it there (the owner, Dec 3 2026: "I want to be able to somehow be able to move
+        # them. Maybe a scoot function"); none: where wirenums.gauge_labels puts it. A list of
+        # one, carried through cuts and joins as labels are
+        self.gauge_at = [round(float(t), 6) for t in (gauge_at or ()) if float(t) >= 0][:1]
 
     def _data(self):
         d = super()._data()
@@ -528,6 +533,8 @@ class Wire(Polyline):
             d["pin_tap"] = True
         if self.tap_style:
             d["tap_style"] = self.tap_style
+        if self.gauge_at:
+            d["gauge_at"] = list(self.gauge_at)
         return d
 
     @classmethod
@@ -535,7 +542,7 @@ class Wire(Polyline):
         return cls(d["points"], False, d.get("num"), d.get("num_lock", False),
                    d.get("own_num", False), d.get("labels") or (), d.get("awg", ""),
                    d.get("same_num", False), d.get("show_color"),
-                   d.get("pin_tap", False), d.get("tap_style", ""),
+                   d.get("pin_tap", False), d.get("tap_style", ""), d.get("gauge_at") or (),
                    layer=d.get("layer", "WIRES"), color=d.get("color"), id=d.get("id"))
 
     def length(self):

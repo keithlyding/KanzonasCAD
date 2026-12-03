@@ -3460,6 +3460,67 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 e.block, gone[:3])
             BC.CHECKED["scoot with everything attached"] += 1
 
+    def op_gauge_scoot():
+        # (0.32, the owner: Scoot slides a wire's gauge and color label along its own wire)
+        # as a user does it: nothing selected, Scoot, a click on the label (or its oval), a
+        # click where it goes; worked out here: a wire of that label's run now holds the label
+        # at the distance along it nearest the click, the label is drawn by that point, and
+        # every wire of the run that doesn't hold it holds nothing; or R puts them all back
+        owned = [(t, m, runs) for t, m, runs in wirenums.gauge_owners(p, s) if any(runs)]
+        if rnd.random() < 0.15:
+            v.set_selection(set())
+            v.run(C.ScootCmd)
+            if v.cmd is not None:
+                v.input_text("R")
+            finish()
+            assert not any(w.gauge_at for w in s.wires()), "R left gauge labels moved"
+            BC.CHECKED["gauge labels put back"] += 1
+            return
+        if not owned:
+            return
+        t, m, runs = rnd.choice(owned)
+        if m is not None:
+            at = m[0]
+        else:
+            b = t.bbox()
+            at = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+        if C.ScootCmd(v)._gauge_at(at) != runs:
+            return                      # (another label there first: not this one)
+        ws = [s.entities[i] for r in runs for i in r if i in s.entities]
+        w = rnd.choice(ws)
+        q, _i = w.at_length(rnd.uniform(0.0, w.length()))
+        v.set_selection(set())
+        v.run(C.ScootCmd)
+        assert v.cmd is not None and v.cmd.select_click(at), "Scoot didn't take its label"
+        v.input_text(fmt(q))
+        finish()
+        for r in runs:
+            got = [s.entities[i] for i in r if i in s.entities]
+            near = min(got, key=lambda x: x.distance(q))
+            held = [x for x in got if x.gauge_at]
+            assert [x.id for x in held] == [near.id], "the label held by %s, not %s" % (
+                [x.id for x in held], near.id)
+            want = near.length_at(q)
+            assert abs(near.gauge_at[0] - round(want, 6)) < 1e-6, (near.gauge_at, want)
+        # (a label of one run alone, no oval: its middle level with that spot along the wire)
+        mid = s.entities[next(i for r in runs for i in r if s.entities[i].gauge_at)]
+        spot, k = mid.at_length(mid.gauge_at[0])
+        a, b = mid.points[k], mid.points[k + 1]
+        found = False
+        for t2, m2, runs2 in wirenums.gauge_owners(p, s):
+            if runs2 != runs:
+                continue
+            found = True
+            if m2 is None and len(runs) == 1 and t2.bbox():
+                bb = t2.bbox()
+                up = abs(a[1] - b[1]) > abs(a[0] - b[0])
+                c = (bb[1] + bb[3]) / 2 if up else (bb[0] + bb[2]) / 2
+                assert abs(c - (spot[1] if up else spot[0])) < 1e-6, (
+                    "the label at %s along, not by %s" % (c, spot))
+                BC.CHECKED["a scooted label is level with its spot"] += 1
+        assert found, "the label went missing after Scoot"
+        BC.CHECKED["gauge label scooted"] += 1
+
     def op_align():
         ins = [e for e in s.inserts() if len(e.pin_points()) >= 2]
         if len(ins) < 2:
@@ -8004,7 +8065,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
     table = [(op_wire, 18), (op_bus, 3), (op_symbol, 14), (op_line, 4), (op_text, 3),
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
-             (op_scoot, 4), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
+             (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_tag_side, 2),

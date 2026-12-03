@@ -1722,39 +1722,60 @@ def gauge_labels(project, sheet):
     busy = _busy_points(sheet)
     out = []
     bests = []
+    at_of = {}              # (the piece a label was put on by Scoot: the point, Wire.gauge_at)
+    owners_of = {}          # (each piece's run: [wire ids], for Scoot to pick the label by)
     for (_r, _layer, g, color), ws in parts.items():
         best = None
         for w in ws:
+            if w.gauge_at:
+                q, i = w.at_length(w.gauge_at[0])
+                best = (None, w.points[i], w.points[i + 1])
+                at_of[(best[1], best[2])] = q
+                break
             for a, b in zip(w.points, w.points[1:]):
                 d = abs(a[0] - b[0]) + abs(a[1] - b[1])
                 if best is None or d > best[0]:
                     best = (d, a, b)
         if best is not None:
             bests.append((g, [color], best[1], best[2]))
+            owners_of[(best[1], best[2])] = [w.id for w in ws]
     bests = _one_per_bundle(bests, BUNDLE_GAP * sheet.k()) if not every else \
         [(g, c, a, b, [(a, b)]) for g, c, a, b in bests]
     beside = _beside_numbers(project, sheet, h)
     marks = []
+    owners = []
     for g, colors, a, b, members in bests:
         text = " ".join(t for t in (g, ", ".join(c for c in colors if c)) if t)
+        runs = [owners_of.get(tuple(m), []) for m in members]
+        at = next((at_of[tuple(m)] for m in members if tuple(m) in at_of), None)
         if len(members) > 1:
-            got = _ring(sheet, members, text, gh, beside.taken, out)
+            got = _ring(sheet, members, text, gh, beside.taken, out, at)
             if got is not None:
                 out.append(got[0])
                 marks.append(got[1])
+                owners.append((got[0], got[1], runs))
                 continue
         got = beside(text, gh, a, b)
+        if got is not None and at is not None:
+            # (where Scoot put it: as far from the wire as the program puts it, slid along)
+            up = abs(a[1] - b[1]) > abs(a[0] - b[0])
+            q = _closest_on(at, a, b)
+            bb = got.bbox()
+            d = q[1] - (bb[1] + bb[3]) / 2 if up else q[0] - (bb[0] + bb[2]) / 2
+            got = got.copy(pos=(got.pos[0], got.pos[1] + d) if up else
+                           (got.pos[0] + d, got.pos[1]))
         if got is not None:
             out.append(got)
+            owners.append((got, None, runs))
             continue
-        mx, my = _clear_spot(a, b, busy)
+        mx, my = _clear_spot(a, b, busy) if at is None else _closest_on(at, a, b)
         up = abs(a[1] - b[1]) > abs(a[0] - b[0])
         first = None
         # (across the wire from its number; slid along the piece, a little at a time, off
         # another wire's number or label: the owner, 0.18.4, "the wire number is on top of the
         # wire labels from the other wires")
         lo, hi = sorted((a[1], b[1]) if up else (a[0], b[0]))
-        for k in range(0, 13):
+        for k in range(0, 13 if at is None else 1):     # (where Scoot put it: there)
             step = (k + 1) // 2 * (1 if k % 2 else -1) * gh * 2.0
             cx, cy = (mx, my + step) if up else (mx + step, my)
             if not lo <= (cy if up else cx) <= hi:
@@ -1771,9 +1792,19 @@ def gauge_labels(project, sheet):
                 first = q
                 break
         out.append(first)
+        owners.append((first, None, runs))
     sheet._gauge_labels = (sig, out)
     sheet._gauge_marks = (sig, marks)
+    sheet._gauge_owners = (sig, owners)
     return out
+
+
+def gauge_owners(project, sheet):
+    """[(label Text, its oval or None, [[wire ids of each run it labels]])] of the sheet's
+    gauge labels (gauge_labels): what Scoot slides along when one is clicked."""
+    gauge_labels(project, sheet)
+    got = getattr(sheet, "_gauge_owners", None)
+    return got[1] if got is not None else []
 
 
 def gauge_marks(project, sheet):
@@ -1786,10 +1817,12 @@ def gauge_marks(project, sheet):
     return got[1] if got is not None else []
 
 
-def _ring(sheet, members, text, gh, taken, placed):
+def _ring(sheet, members, text, gh, taken, placed, at=None):
     """(label Text, mark) for a group of wires side by side: an oval across them where they
     run along each other, clear of crossings, a leader from its outside end out at 45 degrees
-    and a short tail, the label level after it; or None when there's no clear spot."""
+    and a short tail, the label level after it; or None when there's no clear spot. at: the
+    point Scoot put it at (Wire.gauge_at): the oval there (within the stretch side by side),
+    the leader whichever way is clear, else up or right."""
     from .geometry import segment_hits_rect
     from .model import text_width
     up = abs(members[0][0][1] - members[0][1][1]) > abs(members[0][0][0] - members[0][1][0])
@@ -1812,7 +1845,11 @@ def _ring(sheet, members, text, gh, taken, placed):
         return any(segment_hits_rect(p0, p1, box) for o in sheet.query(box)
                    if getattr(o, "kind", "") == "wire"
                    for p0, p1 in zip(o.points, o.points[1:]))
-    for f in (0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9):
+    fs = (0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9)
+    if at is not None:
+        fs = (min(1.0, max(0.0, ((at[1] if up else at[0]) - lo) / (hi - lo))),)
+    first = None
+    for f in fs:
         along = lo + (hi - lo) * f
         for sgn in (1.0, -1.0):         # (the leader up / right first, then the other way)
             if up:
@@ -1829,6 +1866,10 @@ def _ring(sheet, members, text, gh, taken, placed):
                 t = Text(((end[0] + sgn * (0.4 * gh + w / 2.0)), end[1] - gh / 2.0), text, gh,
                          0.0, "center")
                 ring_box = (along - thin, c_across - half, along + thin, c_across + half)
+            mark = ((c_across, along) if up else (along, c_across), half, thin, up,
+                    [start, bend, end])
+            if first is None:
+                first = (t, mark)
             box = t.bbox()
             if hits(box):
                 continue
@@ -1836,10 +1877,8 @@ def _ring(sheet, members, text, gh, taken, placed):
             # only, which it is drawn round)
             if taken(ring_box):
                 continue
-            mark = ((c_across, along) if up else (along, c_across), half, thin, up,
-                    [start, bend, end])
             return t, mark
-    return None
+    return first if at is not None else None
 
 
 def _beside_numbers(project, sheet, h):
