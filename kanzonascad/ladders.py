@@ -9,7 +9,9 @@ Rung numbers are worked out here, after every change that could move them (sync)
 sheet, its ladders left to right, then top down; a ladder whose first number isn't typed
 (first None) carries on from the one before it. "hundreds" (project setting ladder_numbers):
 the page number times 100 on (page 6: 600, 601...); "prefix": the page, a dash, the rung from
-01 (6-01, 6-02...). A page that isn't a number (E6) counts by its place in the project.
+01 (6-01, 6-02...). A page that isn't a number (E6) counts by its place in the project; a
+lowercase Roman page (ii) numbers its rungs as its wires are, the page then the rung from 00
+(ii00, ii01...), so they never repeat a numbered page's (page 2's 200, 201...).
 
 No Qt here."""
 
@@ -33,6 +35,10 @@ def wanted(project, sheet):
     out = {}
     if how == "prefix":
         nxt, prefix, pad = 1, "%s-" % project.sheet_number(sheet), 2
+    elif project.roman_page(sheet):
+        # (counted by its place, page ii's rungs were 200, 201..., page 2's too: a reference to
+        # rung 201 named two; the long battery, 0.32, seed 6362)
+        nxt, prefix, pad = 0, str(project.sheet_number(sheet)), 2
     else:
         nxt, prefix, pad = _page(project, sheet) * 100, "", 0
     for lad in sheet.ladders():

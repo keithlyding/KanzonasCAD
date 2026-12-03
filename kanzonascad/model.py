@@ -150,6 +150,11 @@ DEFAULT_SETTINGS = {
     # or picked on the Schematic tab); the owner, 0.21: "every time I reopen the project, the
     # layer I had selected reverts", for the project and per sheet
     "wire_layer": "WIRES",
+    # the layer a sheet's new wires go on until one is picked there (the owner, Dec 3 2026):
+    # "default" its default (Sheet properties, else the one above), "most" the layer most of
+    # its wires are on (by count: "I think the most commonly used"), "stay" the wire layer last
+    # picked, on any sheet (wirelayers.START)
+    "wire_layer_start": "default",
     "wire_gauge_height": 0.06,  # gauge labels' text, paper inches (wire numbers: 0.08)
     "wire_gauge_each": "group",  # once for wires side by side alike ("group"), or "each" run
     "footprint_label": "tag",   # what a footprint placed shows to start (Footprint label)
@@ -465,11 +470,11 @@ class Wire(Polyline):
     it can't go stale; moving a symbol drags the ends that sat on its pins."""
     kind = "wire"
     __slots__ = ("num", "num_lock", "own_num", "labels", "awg", "same_num", "show_color",
-                 "pin_tap", "tap_style")
+                 "pin_tap", "tap_style", "gauge_at")
 
     def __init__(self, points, closed=False, num=None, num_lock=False, own_num=False,
                  labels=(), awg="", same_num=False, show_color=None, pin_tap=False,
-                 tap_style="", **kw):
+                 tap_style="", gauge_at=(), **kw):
         kw.setdefault("layer", "WIRES")
         super().__init__(points, False, **kw)
         # its wire number (every wire of a connected group has the same: wirenums.py) and
@@ -502,6 +507,11 @@ class Wire(Polyline):
         self.pin_tap = bool(pin_tap)
         # as a tap, its suffix's style: "-1", "a" or "-a", or "" for its sheet's (TAP_STYLES)
         self.tap_style = tap_style if tap_style in TAP_STYLES else ""
+        # where its gauge label sits, a distance along it from its first point, when Scoot
+        # put it there (the owner, Dec 3 2026: "I want to be able to somehow be able to move
+        # them. Maybe a scoot function"); none: where wirenums.gauge_labels puts it. A list of
+        # one, carried through cuts and joins as labels are
+        self.gauge_at = [round(float(t), 6) for t in (gauge_at or ()) if float(t) >= 0][:1]
 
     def _data(self):
         d = super()._data()
@@ -523,6 +533,8 @@ class Wire(Polyline):
             d["pin_tap"] = True
         if self.tap_style:
             d["tap_style"] = self.tap_style
+        if self.gauge_at:
+            d["gauge_at"] = list(self.gauge_at)
         return d
 
     @classmethod
@@ -530,7 +542,7 @@ class Wire(Polyline):
         return cls(d["points"], False, d.get("num"), d.get("num_lock", False),
                    d.get("own_num", False), d.get("labels") or (), d.get("awg", ""),
                    d.get("same_num", False), d.get("show_color"),
-                   d.get("pin_tap", False), d.get("tap_style", ""),
+                   d.get("pin_tap", False), d.get("tap_style", ""), d.get("gauge_at") or (),
                    layer=d.get("layer", "WIRES"), color=d.get("color"), id=d.get("id"))
 
     def length(self):
@@ -2350,7 +2362,8 @@ class BlockDef:
                  category="", description="", role="device", contact="", prefix="",
                  builtin=False, wiring="", attr_texts=(), manufacturer="", family="",
                  series="", catalog="", rail_pos=None, own_colors=False, show_pins=False,
-                 phases="", label_sizes=None, label_rot=None, label_as_set=(), no_fp=False):
+                 phases="", label_sizes=None, label_rot=None, label_as_set=(), no_fp=False,
+                 holes=0):
         self.name = str(name)
         self.kind = kind if kind in BLOCK_KINDS else "symbol"
         self.entities = list(entities)
@@ -2426,6 +2439,15 @@ class BlockDef:
         # owner, 0.31.1; a motor, a local disconnect): each copy is ticked unless unticked on
         # its own (its attribute NO_FP "0"; missing_fp.not_needed)
         self.no_fp = bool(no_fp)
+        # a terminal's wire holes (Block properties, Holes per terminal: the owner, 0.32, "use
+        # ones with 3 or 4 holes for wires"): 0 for the usual 2 (holes.DEFAULT)
+        try:
+            self.holes = max(0, min(int(holes or 0), 99))
+            # (a feed-through terminal has a wire on each side at least: 1 reads as the usual 2)
+            if self.holes == 1:
+                self.holes = 0
+        except (TypeError, ValueError):     # (a hand-edited file: as unset)
+            self.holes = 0
         # what a copy of it with no tag yet shows before its "?": "" its prefix (CR?), or the
         # letter its project's tags are made of (K? in a project of IEC 60617 symbols). Not
         # kept in the file: set by the project it is in (Project.sync_tag_letters)
@@ -2451,7 +2473,8 @@ class BlockDef:
                     {"label_sizes": dict(self.label_sizes)} if self.label_sizes else {}) | (
                     {"label_rot": dict(self.label_rot)} if self.label_rot else {}) | (
                     {"label_as_set": sorted(self.label_as_set)} if self.label_as_set else {}) | (
-                    {"no_fp": True} if self.no_fp else {})
+                    {"no_fp": True} if self.no_fp else {}) | (
+                    {"holes": self.holes} if self.holes else {})
 
     @classmethod
     def from_dict(cls, d, builtin=False):
@@ -2464,7 +2487,7 @@ class BlockDef:
                    d.get("series", ""), d.get("catalog", ""), d.get("rail_pos"),
                    d.get("own_colors", False), d.get("show_pins", False),
                    d.get("phases", ""), d.get("label_sizes"), d.get("label_rot"),
-                   d.get("label_as_set", ()), d.get("no_fp", False))
+                   d.get("label_as_set", ()), d.get("no_fp", False), d.get("holes", 0))
 
     @property
     def shown_name(self):
@@ -4891,6 +4914,17 @@ class _EditContext:
                          any(bool(op[1].get(k)) != bool(op[2].get(k))
                              for k in ROMAN_SETTING.values())
                          for op in self.ed.ops)
+            # (a device's tag unlocked: back to numbering, so one locked on another page's
+            # number takes its sheet's page now, not at the next change of the sheets; the
+            # long battery, 0.32, seed 6411: S701 unlocked on page 5 became S501 when a
+            # sheet's numbering order was set; with the sheets changed, _follow does it)
+            unlocked = any(op[0] == "ent" and op[3] and op[4] and
+                           (op[3].get("attrs") or {}).get("TAG_LOCK") and
+                           not (op[4].get("attrs") or {}).get("TAG_LOCK")
+                           for op in self.ed.ops)
+            if unlocked and not sheets:
+                from .tags import sync_pages
+                sync_pages(self.ed, self.ed.project)
             kinds = set()
             for op in self.ed.ops:
                 if op[0] == "ent":

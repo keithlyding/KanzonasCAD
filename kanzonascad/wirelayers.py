@@ -94,6 +94,49 @@ def sheet_wire_layer(project, sheet):
     return project_wire_layer(project)
 
 
+START = {"default": "The sheet's default wire layer",
+         "most": "The layer most of the sheet's wires are on",
+         "stay": "The wire layer last picked, on every sheet"}
+
+
+def start_mode(project):
+    got = project.settings.get("wire_layer_start")
+    return got if got in START else "default"
+
+
+def most_used(project, sheet):
+    """The wire layer most of the sheet's wires are on (by count; of two as many, the one
+    first in the layers' order), or None when none of its wires is on a wire layer. Kept per
+    sheet until its wires change."""
+    got = getattr(sheet, "_most_wire_layer", None)
+    if got is not None and got[0] == sheet.net_version:
+        return got[1] if is_wire_layer(project, got[1] or "") else None
+    count = {}
+    for w in sheet.wires():
+        count[w.layer] = count.get(w.layer, 0) + 1
+    order = {n: i for i, n in enumerate(project.layers)}
+    best = sorted((n for n in count if is_wire_layer(project, n)),
+                  key=lambda n: (-count[n], order.get(n, len(order)), n))
+    name = best[0] if best else None
+    sheet._most_wire_layer = (sheet.net_version, name)
+    return name
+
+
+def start_layer(project, sheet, last=None):
+    """The layer a sheet's new wires go on until one is picked on it, as the project's
+    setting says (wire_layer_start): its default (Sheet properties, else Project
+    properties); the layer most of its wires are on (its default when it has none); or last,
+    the wire layer last picked on any sheet (its default until one is)."""
+    mode = start_mode(project)
+    if mode == "most" and sheet is not None:
+        got = most_used(project, sheet)
+        if got:
+            return got
+    if mode == "stay" and last and is_wire_layer(project, last):
+        return last
+    return sheet_wire_layer(project, sheet)
+
+
 def stripe(wire_color):
     """The stripes' color of a two-color wire ("BLU/WHT": white), or None."""
     parts = [p.strip().upper() for p in str(wire_color or "").split("/")]

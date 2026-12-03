@@ -88,6 +88,7 @@ class Pin:
         self.sheet = sheet
         self.ins = ins
         self.name = name
+        self.raw = name         # (its name in the block, where people read another)
         self.ends = []
 
 
@@ -181,7 +182,10 @@ def _footprint_key(e, devs, dev_tags, strip_tags):
 def _signature(project):
     return (tuple((s.id, s.version) for s in project.sheets), wirenums.enabled(project),
             label_height(project),
-            tuple((n, lay.awg, lay.wire_color) for n, lay in project.layers.items()))
+            tuple((n, lay.awg, lay.wire_color) for n, lay in project.layers.items()),
+            # (a jumper kept or a block's holes changed: the labels of its holes, 0.32)
+            repr(project.settings.get(strips.SETTING)),
+            tuple(sorted((b.name, b.holes) for b in project.blocks.values() if b.holes)))
 
 
 class Wiring:
@@ -279,6 +283,7 @@ class Wiring:
                 # (named as people read it, a contact by its own number, 13: as its
                 # footprint's terminals are)
                 pin = Pin(s, e, e.pin_number(name))
+                pin.raw = name
                 by_net = {}
                 got = strips.pin_wires(ctx, s, q) if on is None else \
                     strips.with_nets(ctx, s, on.get(name, ()))
@@ -328,10 +333,24 @@ class Wiring:
             return got
         out = []
         if labels_on(sheet):
+            from . import holes
             h = label_height(self.project) * sheet.k()
+            in_group = holes.by_terminal(self.project)
             for e in sheet.inserts():
                 u = self.fp_unit.get((sheet.id, e.id))
                 if u is None:
+                    continue
+                got = next((in_group[(s.id, x.id)] for s, x in u.symbols
+                            if (s.id, x.id) in in_group), None)
+                if got is not None:
+                    # (a terminal of a jumpered group: its footprint's terminals are its holes,
+                    # in the block's order, each labeled with the wire in it: 0.32)
+                    g, r = got
+                    at = g.at.get(r.num, {})
+                    for k, (name, q) in enumerate(e.pin_points()):
+                        x = at.get(k + 1)
+                        if x is not None:
+                            out += place_lines(e, name, q, [x.text(u.loc)], h)
                     continue
                 fp_pins = self.footprint_pins(u, e)
                 for name, q in e.pin_points():
@@ -467,22 +486,27 @@ def rows(project, w=None):
     its wire columns empty), the units in tag order, each one's pins as its symbols have them
     (the device's own first): device, pin, wire, size, color, layer, goes to, location, where
     (its symbol's zone), footprint (footprint_status)."""
+    from . import holes
     w = w or wiring(project)
     layers = project.layers
+    hole_of = holes.by_place(project)
     out = []
     for u in w.units:
         for p in w.pins(u):
             fp = footprint_status(project, u, p.name)
+            # (a terminal of a jumpered group: the hole its wire is in, or the jumper: 0.32)
+            hole = hole_of.get((p.sheet.id, p.ins.id, p.raw))
+            name = "%s (%s)" % (p.name, hole) if hole else p.name
             where = _where(project, p.sheet, p.ins)
             for end in p.ends or [None]:
                 if end is None:
-                    out.append([u.name, p.name, "", "", "", "", "", u.loc, where, fp])
+                    out.append([u.name, name, "", "", "", "", "", u.loc, where, fp])
                     continue
                 lays = [layers.get(x.layer) for x in end.wires]
                 size = _join(gauge_text(x.awg or (lay.awg if lay is not None else ""))
                              for x, lay in zip(end.wires, lays))
                 color = _join(lay.wire_color if lay is not None else "" for lay in lays)
-                out.append([u.name, p.name, ", ".join(end.numbers), size, color,
+                out.append([u.name, name, ", ".join(end.numbers), size, color,
                             _join(x.layer for x in end.wires),
                             strips.landings_text(end.landings, u.loc), u.loc, where, fp])
     return out

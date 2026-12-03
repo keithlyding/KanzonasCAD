@@ -204,7 +204,7 @@ class PdbTest(unittest.TestCase):
         self.assertEqual(other, outlet + "-1")
         rows, totals = reports.terminal_count_rows(self.p)
         self.assertIn([outlet, other], [r[:2] for r in rows])
-        self.assertEqual(totals, (2, 1))
+        self.assertEqual(totals, (1, 0))  # (2-hole terminals, 0.32) two wires
 
 
 if __name__ == "__main__":

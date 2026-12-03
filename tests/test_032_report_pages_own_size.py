@@ -1,7 +1,7 @@
 """A report of several pages lays every page out as its first, its own size included: a page
 given the first page's own size but marked as following the project went back to the
 project's size at its next Sheet properties, and the pages after it were renumbered with
-their device tags (the battery, 0.32.2, seed 7101)."""
+their device tags (the long battery, 0.32, seed 6411; seed 7101)."""
 import unittest
 
 from PySide6.QtWidgets import QDialog
@@ -45,6 +45,8 @@ class ReportPagesOwnSizeTest(unittest.TestCase):
         first = self.bom()[0]
         with self.p.edit("Sheet properties") as ed:
             ed.sheet_meta(first, size=SMALL, own_layout=True)
+        with self.p.edit("Update report sheets") as ed:
+            report_sheets.update(ed, self.p, "bom")
         pages = self.bom()
         self.assertGreater(len(pages), 1)
         for s in pages:
@@ -54,6 +56,8 @@ class ReportPagesOwnSizeTest(unittest.TestCase):
         first = self.bom()[0]
         with self.p.edit("Sheet properties") as ed:
             ed.sheet_meta(first, size=SMALL, own_layout=True)
+        with self.p.edit("Update report sheets") as ed:
+            report_sheets.update(ed, self.p, "bom")
         second = self.bom()[1]
         count = len(self.bom())
         self.v.show_sheet(second.id)

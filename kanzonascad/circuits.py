@@ -146,8 +146,9 @@ def transformed(e, at, angle=0.0, scale=1.0):
     c = e
     if abs(scale - 1.0) > 1e-12:
         c = c.scaled((0.0, 0.0), scale)
-        if isinstance(c, M.Wire) and c.labels:
-            c = c.copy(labels=[t * scale for t in c.labels])
+        if isinstance(c, M.Wire) and (c.labels or c.gauge_at):
+            c = c.copy(labels=[t * scale for t in c.labels],
+                       gauge_at=[t * scale for t in c.gauge_at])
     if angle % 360.0:
         c = c.rotated((0.0, 0.0), angle)
     c = c.moved(at[0], at[1])

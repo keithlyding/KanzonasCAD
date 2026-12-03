@@ -31,8 +31,9 @@ people on AutoCAD.
 - Wire numbers (`6001`) that number themselves, with distribution blocks (`6001A`) and
   off-sheet connectors.
 - Wire tools: Trim wire, Delete wire, Clean up wires, double landing on a terminal, Delete
-  component that joins the wire back up, Scoot and Align devices on their wires, wire crossings
-  drawn plain, with a gap or a loop.
+  component that joins the wire back up, Scoot and Align devices on their wires (Scoot also
+  slides a wire's gauge and color label along it), wire crossings drawn plain, with a gap or a
+  loop.
 - Panel sheets at a scale (1:4, 3" = 1'-0"...) with dimensions, DIN rail and wire duct at real
   size, footprints that snap onto the rail, and a materials list of the rail and duct to cut.
 - Leaders with notes or numbered balloons, dashed boxes with a note (on their own or belonging
@@ -42,7 +43,9 @@ people on AutoCAD.
   with the cable, its type and the conductors' colors or numbers (CSV and PDF); a wire list, a
   terminal strip list and a terminal plan (CSV or Excel).
 - Terminal strips: a strip editor (terminals in order with the wires on each side, reorder,
-  renumber, spares and jumpers, one Undo).
+  renumber, spares and jumpers, one Undo), and jumpered terminals with holes: the source wire
+  in the first hole and the drops in the rest, as many as the terminal block has (a group with
+  more wires than holes is marked red).
 - Project templates, title block position (corner, right-hand or bottom strip), Options, and
   reopening the files you had open last.
 - DXF in and out, DWG in (AutoCAD R13-2018), PDF out, and the lines and text of a PDF in. Imported blocks stay blocks, AutoCAD

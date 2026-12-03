@@ -600,6 +600,25 @@ nobody understands).
   cross-reference text on the markers, and the cable's name as the pull list's cable for its
   conductors (over the run's typed one).
 
+- 0.32 (owner, Dec 2 2026: "Do them all together, including jumpered terminal groups with
+  holes... Just go with whatever you think is best"). **Jumpered terminal groups with holes**
+  (holes.py): Holes per terminal on the block (2 when unset); a jumper's terminals one point,
+  the source in the first hole of the first, once, the drops after it in strip order. Decided
+  here: Terminals on junctions numbers drops by holes (one number drawn on up to its holes'
+  junctions, not a duplicate); a wire that has the strip's terminals already starts its new
+  drops on new terminals (their free holes not filled); Terminal count counts wires in holes
+  (a change from one terminal a wire up to 0.31); holes shown only for jumpered terminals (a
+  lone terminal as before); the footprint's pins are its holes in the block's order for the
+  labels. With it: the Sheets panel's drag with a lock and several sheets at once, Scoot for
+  gauge labels (the owner's yes), Project properties' size and column widths, the wire layer a
+  sheet starts on (most wires by count: the owner's choice), and the Sheets menu split into
+  Sheets, Project, Terminals and Reports (decided here).
+- Asked after 0.32 (owner, Dec 3 2026): Bus off an IO-Link master's M12 pins (drawn in a
+  square: Bus takes a row of pins evenly spaced); suggested drawing each port's pins in a row,
+  or Bus and Fan in/out from pins in any arrangement as a release of its own: his choice
+  pending. The taskbar icon missing when Update now starts the app again (only then): a
+  fix of its own after 0.32.
+
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).
 2. Auto wire layer (0.22.1, above).

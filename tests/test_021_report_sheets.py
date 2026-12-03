@@ -1,4 +1,4 @@
-"""Report sheets (the roadmap's item 8: "report sheets drawn in the project"): Sheets > Report
+"""Report sheets (the roadmap's item 8: "report sheets drawn in the project"): Reports > Report
 sheet... draws a report as a table on sheets of kind Report, as many as it takes, in the room
 the frame and title block leave; Update report sheets draws them again from the drawing; one
 step each; saved with the project."""

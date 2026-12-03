@@ -160,8 +160,8 @@ def pages(project, sheet, head, rows):
 
 
 # (own_layout too: a page given the first page's own size, but marked as following the
-# project, went back to the project's size at its next Sheet properties; the battery, 0.32.2,
-# seed 7101)
+# project, went back to the project's size at its next change of the project's settings; the
+# long battery, 0.32, seed 6411, and the battery, 0.32.2, seed 7101)
 LAYOUT = ("size", "cols", "rows", "col_start", "row_start", "rotation", "scale", "scale_name",
           "show_border", "show_title_block", "own_layout")
 

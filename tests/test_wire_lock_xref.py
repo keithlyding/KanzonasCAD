@@ -144,6 +144,47 @@ class WireLockXrefTest(unittest.TestCase):
         self.assertTrue(said and "open end" in said[0], said)
         self.assertEqual([e for e in self.s1.inserts() if e.defn.wiring == "link"], [])
 
+    def test_a_wire_has_one_source_arrow(self):
+        # (battery seed 5805: a wire leaving through a source arrow already, its number typed
+        # on a third wire as a source, got a second source; one was taken for a stale name and
+        # the wire split, a piece keeping the number unlocked)
+        other = self.num(self.s2, self.b)
+        self.type_number(other, answer="source")                 # (a leaves for b)
+        num = self.num(self.s1, self.a)
+        with self.p.edit("c") as ed:
+            c = ed.add(self.s1, M.Wire([(1.0, 8.0), (6.0, 8.0)]))
+        from PySide6.QtWidgets import QMessageBox
+        said = []
+        real = QMessageBox.information
+        QMessageBox.information = staticmethod(lambda *a: said.append(a[2]))
+        try:
+            links = len([e for s in self.p.sheets for e in s.inserts()
+                         if e.defn.wiring == "link"])
+            for answer in ("source", "destination"):
+                self.win.ask_wire_number = lambda n, tap_of=None, own=False, locked=False: (
+                    num, own, True)
+                self.win.ask_cross_reference = lambda n, where: answer
+                self.win.edit_wire_number(self.s1.entities[c.id])
+                if answer == "source":
+                    # (refused: it would be a second source of that wire)
+                    self.assertTrue(said and "one source" in said[-1], said)
+                    self.assertNotEqual(self.num(self.s1, c), num)
+                    self.assertEqual(len([e for s in self.p.sheets for e in s.inserts()
+                                          if e.defn.wiring == "link"]), links)
+        finally:
+            QMessageBox.information = real
+        # (Destination: c arrives from that source, one destination arrow of its name)
+        new = [e for e in self.s1.inserts() if e.defn.wiring == "link" and
+               e.pin_points()[0][1] in [(1.0, 8.0), (6.0, 8.0)]]
+        src = [e for e in self.s1.inserts() if e.block == wirenums.ARROWS[0]]
+        self.assertEqual([e.block for e in new], [wirenums.ARROWS[1]])
+        self.assertEqual(new[0].attrs["TAG"], src[0].attrs["TAG"])
+        self.assertEqual(len(src), 1)
+        self.assertEqual({self.num(self.s1, self.a), self.num(self.s2, self.b),
+                          self.num(self.s1, c)}, {num})
+        g = wirenums.group_of(self.p, self.s1, self.s1.entities[c.id])
+        self.assertEqual({w.id for _s, w in g[1]}, {self.a.id, self.b.id, c.id})
+
 
 class ArrowsOnTheLineTest(unittest.TestCase):
     """The owner, 0.17.5: "Destination cross reference arrows need to be connected and pointing
