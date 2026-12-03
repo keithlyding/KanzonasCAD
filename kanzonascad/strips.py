@@ -27,7 +27,7 @@ import re
 from . import pull
 from . import tags
 from . import wirenums
-from .wires import on_junction, terminal_middle
+from .wires import on_junction
 
 SETTING = "strips"
 PLAN_HEAD = ["Strip", "Terminal", "Internal wire", "Internal to", "External wire",
@@ -529,7 +529,7 @@ def find(project, wires=True, jumpers=True):
                 # (only a terminal on a junction: the nets, a walk of the whole project, are
                 # worked out once one is; Insert UDT finds the strips again and again: its
                 # speed budget, 0.31.7's build)
-                if terminal_middle(e) is None or on_junction(s, e) is None:
+                if on_junction(s, e) is None:
                     continue
                 if ctx is None:
                     ctx = context(project)      # (for the nets only: no sides unless asked)
