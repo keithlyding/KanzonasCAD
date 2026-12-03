@@ -447,6 +447,21 @@ def _scrolled(page):
     return area
 
 
+def _size_project_properties(dlg, table):
+    """Project properties opened 75% of the screen's height and wide enough to show every
+    column of the wire layers (the owner, Dec 3 2026: "it needs to be wide enough to be able
+    to see all the rows and columns of the wire layers... maybe 70-75% of the height of the
+    screen"), within the screen."""
+    from PySide6.QtGui import QGuiApplication
+    scr = dlg.screen() or QGuiApplication.primaryScreen()
+    if scr is None:
+        return
+    g = scr.availableGeometry()
+    need = table.horizontalHeader().length() + table.frameWidth() * 2 + \
+        table.verticalScrollBar().sizeHint().width() + 80
+    dlg.resize(min(max(520, need), int(g.width() * 0.95)), int(g.height() * 0.75))
+
+
 def project_properties(parent, project, tab=0):
     """What belongs to the whole project, in four tabs: General (title block fields,
     revision, grid references, text size), Schematic (sheet size and zones, tags, wires),
@@ -968,6 +983,7 @@ def project_properties(parent, project, tab=0):
                           "wire take that wire's layer."))
     tabs.addTab(_scrolled(page), "Wire layers")
     tabs.setCurrentIndex(tab)
+    _size_project_properties(dlg, wtable.table)
     outer.addWidget(_buttons(dlg))
 
     while True:
@@ -1194,7 +1210,11 @@ class LayersDialog(QDialog):
         v = QVBoxLayout(self)
         self.table = QTableWidget(0, len(self.COLS))
         self.table.setHorizontalHeaderLabels(self.COLS)
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        # (every column resized by dragging its divider, or double-clicking it to fit its
+        # longest text, as in Excel; each fitted to its text when the window opens: the owner,
+        # Dec 3 2026)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self.table.horizontalHeader().setStretchLastSection(False)
         self.table.verticalHeader().hide()
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         # (several at once, Ctrl+click or Shift+click: Delete takes them all)
@@ -1238,6 +1258,7 @@ class LayersDialog(QDialog):
             close.rejected.connect(self.accept)
             v.addWidget(close)
         self._fill()
+        self.table.resizeColumnsToContents()
 
     def _fill(self):
         from . import wirelayers
