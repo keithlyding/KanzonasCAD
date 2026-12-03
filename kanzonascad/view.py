@@ -1614,15 +1614,12 @@ class CadView(QWidget):
                     p.setPen(pen)
                     p.drawLine(QPointF(*cmd.from_pt), QPointF(*pt))
                 if prev:
-                    strokes, fills = entities_path(prev)
-                    pen = QPen(pal.select, 0)
-                    pen.setCosmetic(True)
-                    p.setPen(pen)
-                    p.setBrush(Qt.NoBrush)
-                    p.drawPath(strokes)
-                    p.setPen(Qt.NoPen)
-                    p.setBrush(pal.select)
-                    p.drawPath(fills)
+                    self._paint_preview(p, pal, prev)
+            elif cmd is not None and cmd.selecting():
+                # (what the command took from clicks while selecting: Fan in/out's pins)
+                marks = cmd.select_marks()
+                if marks:
+                    self._paint_preview(p, pal, marks)
             d = self._drag
             if d is not None and d["moved"] and self.cursor is not None:
                 dx, dy = self._drag_delta(d, self.cursor)
@@ -1640,6 +1637,18 @@ class CadView(QWidget):
             # (an error while painting must not leave the painter open: the
             # picture would be destroyed while painted on, and Qt may crash)
             p.end()
+
+    def _paint_preview(self, p, pal, ents):
+        """A command's rubber band ents, in the selection color (in the sheet's transform)."""
+        strokes, fills = entities_path(ents)
+        pen = QPen(pal.select, 0)
+        pen.setCosmetic(True)
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(strokes)
+        p.setPen(Qt.NoPen)
+        p.setBrush(pal.select)
+        p.drawPath(fills)
 
     # ---- wire ends that stop just short (wires.near_misses) -----------------------------------
     def flag_near_misses(self, points):
