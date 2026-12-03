@@ -2065,13 +2065,19 @@ file's type: its header bold and kept in sight, columns wide enough, counts as n
 and goes into the PDF with the drawings: pick the bill of materials, wire list, terminal strip
 list, terminal plan, device wiring list, pull list, panel materials, devices without a footprint or the table
 of contents (below), and it comes in as a table (lines and texts on layer
-REPORT) on report sheets just after the sheet shown, as many as it takes ("Bill of materials (1
+REPORT) on report sheets just after the sheet shown, as many as it takes ("Bill of Materials (1
 of 3)"), in the room the border and title block leave; a cell too long for its column ends in
-"…". A report sheet isn't kept up to date as you draw (that would slow every change on a big
-project): <b>Update report sheets</b> (Sheets menu) draws every report sheet again from the
-drawing as it is, and picking a report that has sheets already draws it again there. One Undo
-each.</p>
-<p><b>Table of contents</b> (Report sheet..., Table of contents) lists every sheet in the
+"…". The bill of materials and the table of contents keep themselves up to date: an edit that
+changes what they list (a part added, erased, retagged or given a catalog number, a sheet
+added, moved or renumbered) draws them again in that same step, and one Undo puts both back;
+moving a part or drawing wires leaves them as they are. The other reports aren't kept up to
+date as you draw (that would slow every change on a big project): <b>Update report
+sheets</b> (Sheets menu) draws every report sheet again from the drawing as it is, and picking a
+report that has sheets already draws it again there. One Undo each. Report sheets are titled in title case
+(Bill of Materials, Table of Contents, Devices without a Footprint); report sheets made before
+0.32.2 take their new titles the next time they are drawn (<b>Update report sheets</b> does it
+for all of them).</p>
+<p><b>Table of contents</b> (Report sheet..., Table of Contents) lists every sheet in the
 Sheets panel's order: its page, title and revision, as its title block shows them, the
 contents page itself too. It comes in at the front of the set (move it to second in the
 Sheets panel if a cover sheet goes first) and its pages are numbered in lowercase Roman
@@ -2314,7 +2320,11 @@ it snaps and turns around).</td></tr>
 corner of its box, then the opposite corner (its lines wrap at the box's width), or press
 Enter after the first corner for no wrapping; type the text in the box that opens (Enter starts
 a new line) and click OK. Before the first click, <b>H</b> sets its height (paper inches). It
-is one object: it moves and copies whole. <b>Double-click</b> it to change its text where it
+is one object: it moves and copies whole. Selected, it has three grips: where it is placed
+(drag to move it), and the <b>left</b> and <b>right sides</b> of its box, halfway down: drag a
+side to make the box wider or narrower, and its lines wrap again to the new width while the
+other side stays where it was (a note that didn't wrap takes the width you give it; a side
+stops one text height from the other). <b>Double-click</b> it to change its text where it
 is (Enter starts a new line there, <b>Ctrl+Enter</b> keeps it, Esc drops it); right-click
 <b>Text properties...</b> changes its text, height, wrap width and the point it hangs from (top
 left ... bottom right). A DXF's or DWG's MTEXT
@@ -2690,14 +2700,16 @@ for anything else: a mounting slot's center (Center, for an end stop or a screw)
 of a long edge (Midpoint), its centerline (Nearest, Perpendicular), and Align objects.</li>
 <li><b>Bill of materials...</b> (Sheets menu, Output tab: Reports) lists every part the project
 uses, once, with how many: one line per manufacturer and catalog number, with the
-description, the tags (CR1, CR2...) and the sheets they are on. A device and its panel
+description, the tags (CR1, CR2...) and the sheets they are on, smallest first, Roman pages
+before numbered ones (i, ii, 1, 2, 10; Panel materials lists its sheets the same way). A device and its panel
 footprint share a tag, so they are one part (the manufacturer, catalog number and description
-come from whichever has them); a contact belongs to its device and has no line of its own;
-symbols without a tag (an off-sheet connector) are not parts. An AutoCAD Electrical schematic
-component brought in with a DXF or DWG (its TAG1: CR1, M1) is a part; its contacts (TAG2) are
-not. Parts without a catalog number
-are listed by their block's name (a drawing brought in from AutoCAD: its terminals, modules
-and drives, counted), or left out with the box unticked. DIN rail and wire duct come last, as
+come from whichever has them); a contact belongs to its device and has no line of its own.
+Only tagged parts are listed: a block without a tag (an off-sheet connector, a ground, a
+footprint placed with none) is not a part, while a device still waiting for its number (CR?)
+is. A strip's terminal footprints, tagged TB1 and numbered, are a part each (TB1-1,
+TB1-2...). An AutoCAD Electrical schematic component brought in with a DXF or DWG (its TAG1:
+CR1, M1) is a part; its contacts (TAG2) are not. Tagged parts without a catalog number are
+listed by their block's name, or left out with the box unticked. DIN rail and wire duct come last, as
 the stock lengths to buy (Panel materials has their cuts). The lines are numbered: a
 leader's balloon (Leader, B) can show a part's item number on the panel. <b>Save as
 CSV or Excel...</b> writes it for a spreadsheet or a purchase order. Give parts their manufacturer and
@@ -2782,7 +2794,7 @@ too).</li>
 <li><b>Select all</b> (Ctrl+A); Esc clears the selection.</li>
 <li>Selected objects show blue <b>grips</b>. Click a grip, then click where it goes, to stretch
 that end, corner, radius or text position (a symbol: its insertion point, its tag, an
-attribute shown). A polyline or rectangle also has a grip in the <b>middle of each side</b>:
+attribute shown; multi-line text: also its box's sides, for its width). A polyline or rectangle also has a grip in the <b>middle of each side</b>:
 drag it and that side moves straight out or in (a rectangle stays a rectangle, longer or
 shorter); a wire has its corners only. <b>Shift+click</b> grips to pick several (on any of
 the selected objects: the ends of a bus's wires, say): they turn red; click one of them and
@@ -2807,7 +2819,10 @@ drop-down list, in any window or on the ribbon: it scrolls the window or list th
 scrolling down a window can't change a setting by accident. Type the value, use the arrow
 keys, or click the arrows; open a list to pick from it (the wheel scrolls an open list).</li>
 <li><b>Zoom extents</b> (Ctrl+Shift+E), <b>Zoom to sheet</b> (Ctrl+0), <b>Zoom in</b> (Ctrl+=),
-<b>Zoom out</b> (Ctrl+-). Zooming out goes until the whole sheet and everything drawn take
+<b>Zoom out</b> (Ctrl+-). Zoom extents fits everything in the drawing window, between the panels
+docked around it: everything drawn and, when something is drawn on the sheet, the sheet's
+border and title block (a drawing opened away from the sheet, in its own coordinates, fits by
+itself). Zooming out goes until the whole sheet and everything drawn take
 about a quarter of the window, on a sheet with a scale too (at 1:24 the sheet is 24 times its
 paper size).</li>
 <li><b>Black drawing background</b> (on to start, as in AutoCAD): the sheet is drawn black with

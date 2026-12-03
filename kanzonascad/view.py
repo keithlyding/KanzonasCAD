@@ -483,14 +483,16 @@ class CadView(QWidget):
     def zoom(self, how):
         s = self.sheet()
         if how in ("sheet", "extents"):
-            if how == "extents":
-                bb = s.extents()
-                if bb is None:
-                    w, h = s.paper()
-                    bb = (0, 0, w, h)
-            else:
-                w, h = s.paper()
-                bb = (0, 0, w, h)
+            w, h = s.paper()
+            bb = (0, 0, w, h)
+            drawn = s.extents() if how == "extents" else None
+            if drawn is not None:
+                # everything drawn, and the sheet's border and title block when it's drawn on
+                # the sheet (the owner, Dec 3 2026: the title block ran off past the right
+                # panel; "Extents needs to show everything in the current displayable area");
+                # a drawing opened away from the sheet, in its own coordinates, by itself
+                on = drawn[0] <= w and drawn[2] >= 0 and drawn[1] <= h and drawn[3] >= 0
+                bb = G.bbox_union(bb, drawn) if on else drawn
             bw, bh = max(bb[2] - bb[0], 1e-3), max(bb[3] - bb[1], 1e-3)
             vw, vh = max(self.width(), 100), max(self.height(), 100)
             self.scale = max(1e-9, min(vw / bw, vh / bh) * 0.94)   # (any size shown)

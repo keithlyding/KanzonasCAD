@@ -33,11 +33,11 @@ class ReportSheetsTest(unittest.TestCase):
         return {e.text for e in sheet.entities.values() if isinstance(e, M.Text)}
 
     def test_drawn_inside_its_sheet(self):
-        self.win.ask_report = lambda titles: "Bill of materials"
+        self.win.ask_report = lambda titles: "Bill of Materials"
         made = self.win.report_sheet()
         self.assertEqual(len(made), 1)
         s = made[0]
-        self.assertEqual((s.kind, s.report, s.title), ("report", "bom", "Bill of materials"))
+        self.assertEqual((s.kind, s.report, s.title), ("report", "bom", "Bill of Materials"))
         self.assertTrue({"700-HC0", "700-HC1", "700-HC2"} <= self.texts(s))
         from kanzonascad.scalefit import outside
         self.assertIsNone(outside(self.p, s))       # (in the frame, clear of the title block)
@@ -57,7 +57,7 @@ class ReportSheetsTest(unittest.TestCase):
         self.assertEqual(self.win.update_report_sheets(), 1)
         mine = [s for s in self.p.sheets if s.report == "bom"]
         self.assertGreater(len(mine), 1)
-        self.assertTrue(mine[0].title.startswith("Bill of materials (1 of "))
+        self.assertTrue(mine[0].title.startswith("Bill of Materials (1 of "))
         got = set()
         for s in mine:
             got |= self.texts(s)

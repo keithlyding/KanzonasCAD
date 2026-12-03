@@ -758,6 +758,13 @@ def zoom_checks(view, rnd):
     if s.entities:
         bb = s.extents()
         assert view_shows(view, bb), "Zoom extents doesn't show %s" % (bb,)
+        # (with something drawn on the sheet, its border and title block too: the owner,
+        # 0.32.2, the title block ran off under the right panel)
+        w, h = s.paper()
+        if bb[0] <= w and bb[2] >= 0 and bb[1] <= h and bb[3] >= 0:
+            assert view_shows(view, G.bbox_union(bb, (0.0, 0.0, w, h))), \
+                "Zoom extents doesn't show the sheet %s with %s" % ((w, h), bb)
+            CHECKED["zoom extents: the sheet with the drawing on it"] += 1
     pos = QPointF(rnd.uniform(0, view.width()), rnd.uniform(0, view.height()))
     before = view.to_world(pos)
     lo, hi = view.zoom_limits()
@@ -3344,3 +3351,15 @@ def _junction_under(wires, pins):
                     ways.add((round((r[0] - m[0]) / G.dist(m, r), 6),
                               round((r[1] - m[1]) / G.dist(m, r), 6)))
     return m if ends and len(ways) >= 3 else None
+
+
+def bom_sheets_current(project):
+    """(0.32.2) The bill of materials' sheets, when the project has them, list what the drawing
+    gives it after every step (they keep themselves up to date, as the table of contents: the
+    owner, Dec 3 2026), undo and redo too."""
+    from kanzonascad import report_sheets
+    if not any(s.report == "bom" for s in project.sheets):
+        return
+    assert not report_sheets.stale(project, "bom"), \
+        "the bill of materials' sheets don't list what the drawing gives it now"
+    CHECKED["bill of materials sheets up to date"] += 1

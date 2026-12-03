@@ -3813,6 +3813,49 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 v.cmd.enter()
         finish()
 
+    def op_mtext_box():
+        # (0.32.2, the owner: "handles on multi line text, so I can reshape and resize its
+        # box") a note's side grip dragged, as a user would: the side goes to the point along
+        # the text's baseline (no nearer than its height to the other side), the other side
+        # stays, the text, its height, turn and attach as they were; worked out from the grips
+        # before, not from MText
+        notes = [e for e in s.entities.values() if isinstance(e, M.MText) and e.text.strip()]
+        if not notes:
+            op_mtext()                      # (one drawn first, through its command)
+            notes = [e for e in s.entities.values()
+                     if isinstance(e, M.MText) and e.text.strip()]
+            if not notes:
+                return
+        e = rnd.choice(notes)
+        side = rnd.choice([1, 2])
+        g = e.grips()
+        a = math.radians(e.angle)
+        along = lambda q: (q[0] - e.pos[0]) * math.cos(a) + (q[1] - e.pos[1]) * math.sin(a)
+        left, right = along(g[1]), along(g[2])
+        to = (g[side][0] + rnd.uniform(-2, 3) * s.k(), g[side][1] + rnd.uniform(-1, 1) * s.k())
+        v.set_selection({e.id})
+        v.run(C.GripCmd, e, side)
+        type_in(v, fmt(to))
+        finish()
+        got = s.entities.get(e.id)
+        assert got is not None, "a note's side dragged erased it"
+        assert (got.text, got.height, got.angle, got.attach) == (e.text, e.height, e.angle,
+                                                                 e.attach), \
+            "a note's side dragged changed more than its box"
+        # (the point as typed, to 12 digits)
+        u = along(tuple(float(c) for c in fmt(to).split(",")))
+        if side == 1:
+            want = (min(u, right - e.height), right)
+        else:
+            want = (left, max(u, left + e.height))
+        now = got.grips()
+        # (its sides along the baseline from the old pos: sides' places, to 1e-6 of the sheet)
+        tol = 1e-6 * max(1.0, abs(e.pos[0]) + abs(e.pos[1]), s.k())
+        assert abs(along(now[1]) - want[0]) < tol and abs(along(now[2]) - want[1]) < tol, \
+            "a note's side dragged: sides %s, not %s" % ((along(now[1]), along(now[2])), want)
+        assert abs(got.width - (want[1] - want[0])) < tol, (got.width, want)
+        BC.CHECKED["multi-line text: a side grip resizes its box"] += 1
+
     def op_hatch():
         a = pt()
         b = (a[0] + rnd.choice([0.5, 1, 2]), a[1] + rnd.choice([0.5, 1]))
@@ -6668,6 +6711,43 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     p.sheet_number(y), y.roman)
         BC.CHECKED["table of contents: every sheet's page and title, in order"] += 1
 
+    def op_bom_sheet():
+        # (0.32.2, the owner, Dec 3 2026: the bill of materials only tagged parts, its sheets
+        # kept up to date like the table of contents) its sheets made if there are none, then
+        # a part placed, retagged, untagged or erased as a user does; worked out here from the
+        # drawing: every tagged footprint's tag on the BOM's pages, and no part without a tag
+        from kanzonascad import report_sheets as RS
+        if not any(x.report == "bom" for x in p.sheets):
+            if len(p.sheets) >= 30 or len(RS.table(p, "bom")[1]) > 200:
+                return
+            win.report_sheet("bom")
+        fps = [e for e in s.inserts() if e.defn is not None and e.defn.kind == "footprint"]
+        what = rnd.choice(["retag", "untag", "erase", "copy"])
+        if fps:
+            e = rnd.choice(fps)
+            with p.edit("BOM part") as ed:
+                if what == "retag":
+                    ed.change(s, e.copy(attrs=dict(e.attrs, TAG="BP%d" % rnd.randint(1, 99))))
+                elif what == "untag":
+                    ed.change(s, e.copy(attrs={k: x for k, x in e.attrs.items() if k != "TAG"}))
+                elif what == "erase":
+                    ed.remove(s, e.id)
+                else:
+                    ed.add(s, e.copy(id=None, pos=(e.pos[0] + 1.0, e.pos[1])))
+        for r in bom.parts(p):
+            assert r["tag"], "the bill of materials lists a part without a tag: %r" % (r,)
+        listed = {r["tag"] for r in bom.parts(p)}
+        for x in p.sheets:
+            for e in x.inserts():
+                tag = (e.attrs.get("TAG") or "").strip()
+                if e.defn is None or e.defn.kind != "footprint" or not tag:
+                    continue
+                term = (e.attrs.get("TERM") or "").strip()
+                want = "%s-%s" % (tag, term) if term and not tag.endswith("?") else tag
+                assert want in listed, \
+                    "tagged footprint %s isn't on the bill of materials" % want
+        BC.CHECKED["bill of materials sheets: every tagged footprint, nothing untagged"] += 1
+
     def op_new_sheet():
         if len(p.sheets) >= 6:
             return
@@ -8005,9 +8085,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
-             (op_leader, 3), (op_mtext, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
+             (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
-             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_tag_side, 2),
+             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
@@ -8044,6 +8124,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.stretched_clear_of_pins(p, p.undo_stack[-1],
                                            drag=name in ("wire_run", "grips", "stretch"))
             BC.arrows_follow_sources(p)
+            BC.bom_sheets_current(p)
             check_sheet(s)
             blocks_known(p, s)
             BC.check_index(s, crnd)
