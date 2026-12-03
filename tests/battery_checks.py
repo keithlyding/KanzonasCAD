@@ -3282,6 +3282,12 @@ def copies_blank(project, ed):
                     held |= {(a.attrs.get("TAG") or "").strip() for a in s.inserts()
                              if a.id not in ids and a.block == wirenums.ARROWS[1] and
                              any(w.touches(q, TOL) for _n, q in a.pin_points() for w in group)}
+                    # (and a typed number a piece of a wire the copy cut keeps: the copy's
+                    # wire joined to that piece is its wire, number and all; the long battery,
+                    # 0.32, seed 6602, step 2610: a UDT copied half over itself, its overload
+                    # contact cut wire iii25, the copy's own wire joined the piece left)
+                    held |= {cut_from(sid, w) for w in group if w.id in ids and w.num_lock} - \
+                        {None}
                     if e.num not in held and cut_from(sid, e) is not None:
                         # (a piece: its group's number is one typed for a wire cut into it,
                         # this one's or, joined by the copy's pin to a piece of another, that

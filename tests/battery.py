@@ -2214,7 +2214,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["bus swap joined by cleanup: skipped"] += 1
             return
         if swapped is None:
-            assert any("Swap 1 and 3" in m or "Not landed" in m or "can't" in m
+            # (a refusal that says why counts: the swapped wires cross on the way, and one
+            # would run through a pin or pass one without joining it; the long battery,
+            # 0.32, seed 6603, step 240: "The bus would run through M102's pin T1")
+            assert any("Swap 1 and 3" in m or "Not landed" in m or "can't" in m or
+                       "would run through" in m or "without joining it" in m
                        for m in msgs), "a swapped bus didn't land and said nothing: %r" % msgs
             BC.CHECKED["bus swap: no room, said"] += 1
             return
