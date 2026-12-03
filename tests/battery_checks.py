@@ -2601,11 +2601,15 @@ def strips_right(project):
                     d = x.defn
                     if d is None or d.kind != "symbol" or not d.pins:
                         continue
-                    # (a terminal on a junction: landed by every wire there, both sides)
+                    # (a terminal on a junction: landed by the wires there, the run on its
+                    # first pin as drawn, the branch on the other)
                     xj = _junction_under(wires, dict(x.pin_points())) if _has_term(x) else None
+                    sides = _junction_pins(wires, x, xj, ws) if xj is not None else None
                     for pn, xq in x.pin_points():
                         if (x.id, pn) == (e.id, name) or not any(w.touches(xj or xq, TOL)
                                                                  for w in ws):
+                            continue
+                        if sides is not None and pn not in sides:
                             continue
                         if d.wiring == "link":
                             linked = True       # (on through a connector: maybe back here)
@@ -3283,10 +3287,14 @@ def arrows_follow_sources(project):
         return
 
     def wire_at(s, e):
+        # (the wire ending on its pin, else the lowest id: one choice whatever the index's order)
         for _n, q in e.pin_points():
-            for w in s.query_point(q, TOL):
-                if isinstance(w, M.Wire) and w.touches(q, TOL):
-                    return w
+            got = sorted((w for w in s.query_point(q, TOL)
+                          if isinstance(w, M.Wire) and w.touches(q, TOL)),
+                         key=lambda w: (G.dist(w.points[0], q) > TOL and
+                                        G.dist(w.points[-1], q) > TOL, w.id))
+            if got:
+                return got[0]
         return None
     srcs, dsts = {}, []
     for s in project.sheets:
@@ -3367,6 +3375,40 @@ def check_trim_left_no_join(sheet, crossed, what):
                 raise AssertionError("%s left a wire end on a wire it only crossed, at %r: %r"
                                      % (what, q, e.points))
     CHECKED["a trimmed wire doesn't join a wire it only crossed"] += 1
+
+
+def _junction_pins(wires, x, j, ws):
+    """The pins of terminal x, centered on the tee j, that the wires ws land on: its first
+    pin as drawn (left, then top) for the run (the two ways out opposite each other), the
+    other for the branch, a wire on the run not counted again as the branch (a wire turning
+    the corner there is the run's). None when j has no single straight way through (a +, or
+    no run): then every wire there lands on both. Worked out here from the wires."""
+    ways = {}
+    for w in wires:
+        for a, b in zip(w.points, w.points[1:]):
+            if G.dist(a, b) <= TOL or G.dist_to_segment(j, a, b) > TOL:
+                continue
+            for r in (a, b):
+                if G.dist(j, r) > TOL:
+                    k = (round((r[0] - j[0]) / G.dist(j, r), 6),
+                         round((r[1] - j[1]) / G.dist(j, r), 6))
+                    ways.setdefault(k, set()).add(w.id)
+    pairs = {frozenset((k, (round(-k[0], 6), round(-k[1], 6)))) for k in ways
+             if (round(-k[0], 6), round(-k[1], 6)) in ways}
+    if len(pairs) != 1:
+        return None
+    pair = next(iter(pairs))
+    run = set().union(*(ways[k] for k in pair))
+    branch = set().union(*(v for k, v in ways.items() if k not in pair)) - run
+    names = [p["name"] for p in sorted(x.defn.pins, key=lambda p: (p["pos"][0], -p["pos"][1]))]
+    ids = {w.id for w in ws}
+    out = set()
+    if ids & run:
+        out.add(names[0])
+    if ids & branch:
+        out.add(names[-1])
+    CHECKED["terminal on a tee: its sides worked out"] += 1
+    return out
 
 
 def _junction_under(wires, pins):

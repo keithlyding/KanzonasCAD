@@ -554,13 +554,25 @@ def _pin_wires(sheet, ins, roots):
     return {name: rs[0] for name, rs in _pin_groups(sheet, ins, roots).items()}
 
 
+def wires_on(sheet, p):
+    """The wires touching point p (a pin), in one order whatever order the sheet's index
+    keeps them in: those ending at p first, then by id. (A connector's pin on one wire's end
+    and another's middle: the numbering and the cross-references take the same wire, the one
+    ending there; the battery, 0.32, seed 6104: the source's number on one, the
+    cross-reference read from the other.)"""
+    got = [o for o in _touching(sheet, p)
+           if getattr(o, "kind", "") == "wire" and o.touches(p, TOL)]
+    got.sort(key=lambda o: (not (_same_pt(o.points[0], p) or _same_pt(o.points[-1], p)), o.id))
+    return got
+
+
 def _pin_groups(sheet, ins, roots):
     """{pin name: [sheet-local group roots]} of the wires on each of the symbol's pins, every
     group once (a pin doesn't join wires: two wires on one terminal are two groups)."""
     out = {}
     for name, p in ins.pin_points():
-        for o in _touching(sheet, p):
-            if o.kind == "wire" and o.id in roots and o.touches(p, TOL):
+        for o in wires_on(sheet, p):
+            if o.id in roots:
                 got = out.setdefault(name, [])
                 if roots[o.id] not in got:
                     got.append(roots[o.id])
@@ -1447,8 +1459,8 @@ def number_at(sheet, ins):
 def numbered_wire(sheet, ins):
     """The numbered wire on a connector's pin, or None."""
     for _n, q in ins.pin_points():
-        for w in sheet.query_point(q, TOL):
-            if getattr(w, "kind", "") == "wire" and w.num and w.touches(q, TOL):
+        for w in wires_on(sheet, q):
+            if w.num:
                 return w
     return None
 
@@ -1462,8 +1474,7 @@ def match_arrow_layers(ed, project, name):
     src = None
     for s, c in ends:
         if c.block == ARROWS[0]:
-            src = next((w for _n, q in c.pin_points() for w in s.query_point(q, TOL)
-                        if getattr(w, "kind", "") == "wire" and w.touches(q, TOL)), None)
+            src = next((w for _n, q in c.pin_points() for w in wires_on(s, q)), None)
             if src is not None:
                 break
     if src is None:

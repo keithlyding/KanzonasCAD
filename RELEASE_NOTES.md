@@ -46,6 +46,9 @@ build fails without them.
 - A slanted wire whose moved end was pulled the last few thousandths onto a wire or pin (after
   Move, Stretch or a grip) was redrawn square, with corners halfway along, which on a long wire
   could run through another pin. It now stays slanted: only its end moves.
+- A destination arrow whose pin sat on the end of one wire and the middle of another could
+  give the source's wire number to one of them while its cross-reference read the other's. Both
+  now take the wire that ends on the arrow.
 
 ## 0.31.18
 
