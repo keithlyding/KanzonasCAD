@@ -5039,6 +5039,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                {"name": "GND", "pos": (1.0, -0.5)}],
                          prefix="VFD", tag_pos=(0.5, 0.9), role="device")
 
+    # (0.32.1: an IO-Link master's two M12 ports, pins 1-4 at a square's corners and 5 in its
+    # middle, the same names on both ports, fanned out by clicking a pin)
+    m12 = M.BlockDef("Battery IO-Link master", "symbol",
+                     [M.Polyline([(0.0, 0.0), (2.0, 0.0), (2.0, 1.0), (0.0, 1.0)], True)],
+                     pins=[{"name": n, "pos": (cx + dx, 0.5 + dy)} for cx in (0.5, 1.5)
+                           for n, (dx, dy) in zip("12345", [(-0.1, 0.1), (0.1, 0.1),
+                                                            (0.1, -0.1), (-0.1, -0.1),
+                                                            (0.0, 0.0)])],
+                     prefix="IOL", tag_pos=(1.0, 1.2), role="device")
+
     # (0.19.8: a safety relay's column of pins, some of them picked one at a time for a bus)
     relay = M.BlockDef("Battery safety relay", "symbol",
                        [M.Polyline([(0.0, 1.0), (3.0, 1.0), (3.0, 4.5), (0.0, 4.5)], True)],
@@ -8239,6 +8249,98 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 c, cable, len(on))
         BC.CHECKED["fan in/out: one wire per conductor through the two ends"] += 1
 
+    def op_fan_pins():
+        # (0.32.1, the owner: Fan in/out from an M12 port's pins) as a user does it: the master
+        # inserted off on its own, maybe a wire on one of its pins, nothing selected, Fan in/out,
+        # a click on a pin, Enter, the cable's point anywhere round it, a name. Worked out here
+        # from the block's pins: one marker on each pin of that port without a wire (not the
+        # other port's), named by the pin, on a wire from its pin a stub long; the corner pins'
+        # out away from the port's middle, the middle pin's between them, no two markers on
+        # each other; a line from each to the point; the wires drawn before untouched
+        if s is p.title_block or s.kind != "schematic":
+            return
+        k = s.k()
+        o = clear_of_drawing(k)
+        if o is None:
+            return
+        before = set(s.entities)
+        v.run(C.InsertCmd, m12, {})
+        v.input_text(fmt(o))
+        finish()
+        new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        if len(new) != 1 or len(new[0].pin_points()) != 10:
+            return
+        e = new[0]
+        pins = e.pin_points()
+        port = rnd.choice([0, 5])
+        mid = (sum(pins[port + i][1][0] for i in range(5)) / 5,
+               sum(pins[port + i][1][1] for i in range(5)) / 5)
+        wired = set()
+        if rnd.random() < 0.3:
+            # (a corner pin's wire straight out from the port, clear of its other pins)
+            j = port + rnd.randrange(4)
+            a = pins[j][1]
+            with p.edit("a wire on a pin") as ed:
+                ed.add(s, M.Wire([a, (a[0] + 3 * (a[0] - mid[0]), a[1] + 3 * (a[1] - mid[1]))]))
+            wired.add(j)
+        ang = rnd.uniform(0, 2 * math.pi)
+        q = (mid[0] + 4 * k * math.cos(ang), mid[1] + 4 * k * math.sin(ang))
+        before_wires = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires())
+        before = set(s.entities)
+        cable = "WP%d" % rnd.randint(100, 999999)
+        if cable in fans.markers(p):
+            return
+        v.set_selection(set())
+        v.run(C.FanCmd)
+        assert v.cmd is not None and v.cmd.select_click(pins[port + rnd.randrange(5)][1]), \
+            "Fan in/out didn't take a click on a pin"
+        v.cmd.enter()
+        v.input_text(fmt(q))
+        v.input_text(cable)
+        finish()
+        new = [x for i, x in s.entities.items() if i not in before]
+        ms = {m.attrs["COND"]: m for m in new if fans.is_marker(m)}
+        want = {pins[port + i][0] for i in range(5) if port + i not in wired}
+        assert set(ms) == want, "markers %s for the port's free pins %s" % (
+            sorted(ms), sorted(want))
+        stubs = [w for w in new if isinstance(w, M.Wire)]
+        ends = {}
+        for i in range(5):
+            if port + i in wired:
+                continue
+            a = pins[port + i][1]
+            m = ms[pins[port + i][0]]
+            assert m.attrs["TAG"] == "%s-%s" % (cable, pins[port + i][0])
+            b = m.pin_points()[0][1]
+            assert abs(G.dist(a, b) - fans.STUB * k) < 1e-6, "pin %s's stub %g long" % (
+                pins[port + i][0], G.dist(a, b))
+            assert any(G.dist(w.points[0], a) < 1e-9 and G.dist(w.points[-1], b) < 1e-9
+                       for w in stubs), "no wire from pin %s to its marker" % pins[port + i][0]
+            ends[i] = (a, b)
+        for i, (a, b) in ends.items():
+            if i < 4:
+                assert G.dist(b, mid) > G.dist(a, mid) + 0.5 * fans.STUB * k, \
+                    "corner pin %d's marker not out from the port" % (i + 1)
+        if 4 in ends:
+            a, b = ends[4]
+            d5 = math.atan2(b[1] - a[1], b[0] - a[0])
+            for i in range(4):
+                c = pins[port + i][1]
+                dc = math.atan2(c[1] - mid[1], c[0] - mid[0])
+                off = abs((d5 - dc + math.pi) % (2 * math.pi) - math.pi)
+                assert off > math.radians(30), "the middle pin's wire toward pin %d" % (i + 1)
+        bs = [b for _a, b in ends.values()]
+        assert all(G.dist(x, y) > 0.2 * k for i, x in enumerate(bs) for y in bs[i + 1:]), \
+            "two markers on each other"
+        lines = [x for x in new if isinstance(x, M.Line)]
+        assert sorted((round(ln.p1[0], 6), round(ln.p1[1], 6)) for ln in lines) == \
+            sorted((round(b[0], 6), round(b[1], 6)) for b in bs) and \
+            all(G.dist(ln.p2, q) < 1e-9 for ln in lines), "the lines to the cable's point"
+        after = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires()
+                       if w.id not in {x.id for x in stubs})
+        assert after == before_wires, "Fan in/out changed wires drawn before"
+        BC.CHECKED["fan in/out from a connector's pins"] += 1
+
     def op_number_footprints():
         # (0.31.1) Number terminal footprints as a user does it: a DIN rail drawn (across or
         # up and down, from either end), terminal block footprints placed on it through
@@ -8397,6 +8499,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2),
              (op_terminals_on_junctions, 2),
              (op_fan, 2),
+             (op_fan_pins, 2),
              (op_number_footprints, 2)]
     fns = [f for f, w in table for _i in range(w)]
     roundtrips = 0

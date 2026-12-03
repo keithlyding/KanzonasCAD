@@ -7,6 +7,7 @@ their number, not a cross-reference. The pull list gives their conductors the ca
 No Qt."""
 
 import math
+import re
 
 from . import model as M
 
@@ -85,18 +86,134 @@ def ends(sheet, wires, q):
                                       t[1][0], t[1][1]))
 
 
+STUB = 0.25        # paper inches: the wire out from a connector's pin to its marker
+NEAR = 1.5         # a connector's pins: each within this many times the closest spacing
+
+
+class Stub:
+    """A conductor from a block's pin (the owner, Dec 3 2026: an IO-Link master's M12 port,
+    its pins drawn in a square): a short wire out from the pin, away from the connector's
+    middle, its marker on the far end and numbered by the pin's name. layer: the wire's."""
+
+    def __init__(self, insert, name, start, end, layer):
+        self.insert, self.name, self.start, self.end, self.layer = insert, name, start, end, layer
+
+
+def connector(insert, k):
+    """The indexes in insert.pin_points() of the connector that pin k is in: pins no farther
+    from one of them than NEAR times the spacing from pin k to the pin closest to it (an M12
+    port's four or five pins, not the next port's; by index, as each port's pins may have the
+    same names)."""
+    pts = [p for _n, p in insert.pin_points()]
+    if not 0 <= k < len(pts):
+        return []
+    p0 = pts[k]
+    others = [math.hypot(p[0] - p0[0], p[1] - p0[1]) for i, p in enumerate(pts) if i != k]
+    others = [d for d in others if d > 1e-9]
+    if not others:
+        return [k]
+    reach = NEAR * min(others)
+    got, todo = [k], [k]
+    while todo:
+        a = pts[todo.pop()]
+        for i, p in enumerate(pts):
+            if i not in got and math.hypot(p[0] - a[0], p[1] - a[1]) <= reach:
+                got.append(i)
+                todo.append(i)
+    return sorted(got)
+
+
+def pin_number(name):
+    """The number a pin's name ends in ("3", "X01-3", "Pin 3": 3), or None."""
+    m = re.search(r"(\d+)\s*$", str(name))
+    return int(m.group(1)) if m else None
+
+
+def _order(name):
+    n = pin_number(name)
+    return (n is None, n or 0, str(name))
+
+
+def stubs(sheet, picks, q, layer):
+    """[Stub] of the picked pins [(insert id, pin index)] of sheet, each out from its
+    connector's middle (the middle pin's toward q), STUB long on paper, on layer; in the order
+    of their numbers. Pins with a wire on them already are left out (their wire is the
+    conductor: select it)."""
+    from .wires import TOL
+    by = {}
+    for eid, k in picks:
+        e = sheet.entities.get(eid)
+        if isinstance(e, M.Insert):
+            by.setdefault(eid, (e, []))[1].append(k)
+    out = []
+    L = STUB * sheet.k()
+    for e, ks in by.values():
+        pins = e.pin_points()
+        ks = [k for k in ks if 0 <= k < len(pins)]
+        if not ks:
+            continue
+        cx = sum(pins[k][1][0] for k in ks) / len(ks)
+        cy = sum(pins[k][1][1] for k in ks) / len(ks)
+        far = max(math.hypot(pins[k][1][0] - cx, pins[k][1][1] - cy) for k in ks)
+        middle = lambda p: math.hypot(p[0] - cx, p[1] - cy) <= max(far * 0.25, 1e-9)
+        ring = [math.atan2(pins[k][1][1] - cy, pins[k][1][0] - cx) for k in ks
+                if not middle(pins[k][1])]
+        for k in sorted(ks, key=lambda k: (_order(pins[k][0]), k)):
+            n, p = pins[k]
+            if any(isinstance(w, M.Wire) and w.touches(p, TOL)
+                   for w in sheet.query_point(p, TOL)):
+                continue
+            if middle(p):
+                # (the middle pin: out between the others' wires, on the side of the cable)
+                a = _between(ring, math.atan2(q[1] - p[1], q[0] - p[0]))
+                dx, dy = math.cos(a), math.sin(a)
+            else:
+                dx, dy = p[0] - cx, p[1] - cy
+            d = math.hypot(dx, dy)
+            end = (p[0] + dx / d * L, p[1] + dy / d * L)
+            out.append(Stub(e, n, p, end, layer))
+    return out
+
+
+def _between(angles, toward):
+    """The direction halfway between two neighbors of angles (radians round a point) nearest
+    the direction toward; toward itself when there are none."""
+    if not angles:
+        return toward
+    a = sorted(x % (2 * math.pi) for x in angles)
+    mids = [(x + ((a[(i + 1) % len(a)] - x) % (2 * math.pi) or 2 * math.pi) / 2)
+            for i, x in enumerate(a)]
+    off = lambda m: abs((m - toward + math.pi) % (2 * math.pi) - math.pi)
+    return min(mids, key=off)
+
+
+def numbers(items):
+    """The conductor numbers of items ((wire, end) or Stub, in order): the pins' own numbers
+    when the conductors are all a connector's pins with numbers of their own, else 1, 2, 3...
+    """
+    got = [pin_number(x.name) if isinstance(x, Stub) else None for x in items]
+    if items and None not in got and len(set(got)) == len(got):
+        return [str(n) for n in got]
+    return [str(i) for i in range(1, len(items) + 1)]
+
+
 def place(ed, project, sheet, defn, items, q, cable, layer=None):
-    """In edit ed: a marker of cable on each (wire, end) of items, numbered 1, 2, 3... in that
-    order, and a line from each to q (the cable's point), on layer (else the wire's). Returns
-    [marker]."""
+    """In edit ed: a marker of cable on each (wire, end) or Stub of items, numbered as
+    numbers() says, and a line from each to q (the cable's point), on layer (else the
+    wire's); a Stub's wire drawn first, from its pin. Returns [marker]."""
     defn = M.ensure_block(ed, project, defn)
     if "SYMBOLS" not in project.layers:
         ed.layer("SYMBOLS", None, M.Layer("SYMBOLS", M.ADAPTIVE).to_dict())
     cable = cable.strip().upper()
     tag_h = project.settings.get("tag_height") * sheet.k()
     out = []
-    for i, (w, p) in enumerate(items, 1):
-        attrs = {"TAG": name_of(cable, i), "CABLE": cable, "COND": str(i)}
+    for x, n in zip(items, numbers(items)):
+        if isinstance(x, Stub):
+            w = ed.add(sheet, M.Wire([x.start, x.end], layer=x.layer))
+            p = x.end
+        else:
+            w, p = x
+        attrs = {"TAG": name_of(cable, n), "CABLE": cable, "COND": n}
         ins = M.Insert(defn.name, p, 0.0, 1.0, False, attrs, defn, tag_h,
                        layer="SYMBOLS")
         out.append(ed.add(sheet, ins))
