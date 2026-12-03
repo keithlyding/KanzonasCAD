@@ -14,7 +14,7 @@ and type (W101, 12C #14 TC), whether its conductors are numbered (black, with th
 on them) or color coded, and each conductor's color or marking. Lengths are left to the job.
 """
 
-from . import wirenums
+from . import fans, wirenums
 
 MARKINGS = {"numbered": "Numbered (black, wire numbers on them)",
             "colors": "Color coded"}
@@ -102,7 +102,8 @@ def runs(project):
     [{"num", "lands": {location: [landing...]}}]}], in the order the locations first come in
     the project; and how many wires land in one location and on a sheet or device with none
     (they may need a location to show)."""
-    gs, info, _dist, _taps, _conns = wirenums._assemble(project)
+    gs, info, _dist, _taps, conns = wirenums._assemble(project)
+    fan = fans.by_group(conns)          # (a conductor of a fan in/out cable: named by it)
     order = {}
     for s in project.sheets:
         if s.location and s.location not in order:
@@ -143,7 +144,8 @@ def runs(project):
             shown[loc] = sorted(names, key=_natural)
         nums = info[g][2]
         by_run.setdefault(tuple(locs), []).append(
-            {"num": nums[0] if nums else "", "lands": shown, "partial": blank})
+            {"num": nums[0] if nums else "", "lands": shown, "partial": blank,
+             "cables": sorted(fan.get(g, ()))})
     out = []
     for locs in sorted(by_run, key=lambda t: [(order.get(k, len(order)), k) for k in t]):
         conds = sorted(by_run[locs], key=lambda c: (c["num"] == "", _natural(c["num"]),
@@ -192,7 +194,9 @@ def table(project, cables=None):
             far = "; ".join("%s: %s" % (loc, ", ".join(cd["lands"][loc]))
                             for loc in r["locs"][1:]) if len(r["locs"]) > 2 else \
                 ", ".join(cd["lands"][r["locs"][1]])
-            rows.append([a, b, c["tag"], c["type"], cd["num"] or "(no number)",
+            # (a conductor of a fan in/out cable is named by it: fans.py)
+            tag = ", ".join(cd.get("cables") or ()) or c["tag"]
+            rows.append([a, b, tag, c["type"], cd["num"] or "(no number)",
                          marking_of(c, cd["num"]), ", ".join(cd["lands"][a]), far])
     return head, rows
 

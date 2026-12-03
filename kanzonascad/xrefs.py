@@ -294,9 +294,12 @@ def _worked_out(project):
             y -= hh * LINE
     # off-sheet connectors: where the same name's other ends are
     from .wirenums import connectors, ARROWS, number_at
+    from .fans import MARKER as FAN_MARKER
     for name, ends in connectors(project).items():
         pairs = arrow_pairs(project, ends) if any(c.block in ARROWS for _s, c in ends) else {}
         for s, c in ends:
+            if c.block == FAN_MARKER:
+                continue                # (a fan in/out marker shows its number only: fans.py)
             hh = hk[s.id]
             pair = [(os_, oc) for os_, oc in ends if oc is not c]
             if c.block in ARROWS:

@@ -6,6 +6,16 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.18
+
+**New**
+- Fan in/out (FAN; Draw menu, and the Schematic tab's On the wire group): select the wires of a
+  cable's conductors and click where they meet. Each wire gets a numbered marker, with a line
+  drawn to that point, and you give the cable a name (W2101 is offered). Do the same at the
+  cable's other end with the same name: markers with the same number become one wire, with one
+  wire number through.
+- The pull list gives those conductors the cable's name.
+
 ## 0.31.17
 
 **New**

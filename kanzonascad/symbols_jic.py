@@ -741,6 +741,13 @@ def builtin_symbols():
                   pins=[{"name": "1", "pos": (0, 0)}], tag=None,
                   description="Destination arrow: where a wire arrives from its source arrow "
                               "(the one of the same name)", wiring="link"))
+    # a fan in/out marker (fans.py): a conductor of a cable ends here, numbered; the marker of
+    # the same cable and number at the cable's other end carries the wire on (one wire number)
+    S.append(_sym("Fan in/out marker", "JIC/Wiring", [Circle((0, 0), 0.0625)], "device", "", "",
+                  pins=[{"name": "1", "pos": (0, 0)}], tag=None,
+                  description="Fan in/out marker: a cable's conductor, carried on at the "
+                              "marker of the same cable and number (FAN)", wiring="link",
+                  attr_texts=[{"attr": "COND", "pos": (0.0, 0.1), "height": 0.07}]))
     show_contact_pins(S)
     return S
 

@@ -5747,6 +5747,111 @@ class DistributeCmd(Command):
         self.finish()
 
 
+class FanCmd(Command):
+    """FAN (Fan in/out; the owner, Dec 2 2026): a cable's conductors fanned in at one end
+    (fans.py). The wires selected each end on a numbered marker at their end nearer the
+    cable's point, with a line from each to that point; then the cable's name (Enter: the one
+    offered, a cable waiting for its other end on another sheet, else the next free W<page>01).
+    At the cable's other end, the same name: markers of the same numbers are one wire. One
+    Undo step."""
+    name, title = "FAN", "Fan in/out"
+
+    def start(self):
+        self.ws, self.items, self.q, self.step = [], [], None, None
+        if self._from_selection():
+            return
+        self.phase = "select"
+        self.ctx.prompt("Select the wires of the cable's conductors (Enter when done)")
+
+    def _from_selection(self):
+        ws = [e for e in _selected(self.ctx) if isinstance(e, M.Wire)]
+        if not ws:
+            return False
+        self.phase = None
+        self.ws = ws
+        self.step = "point"
+        self.ctx.prompt("%d wire(s): the cable's point, where they meet" % len(ws))
+        return True
+
+    def enter(self):
+        if self.selecting():
+            if not self._from_selection():
+                self.finish()
+            return
+        if self.step == "cable":
+            self._apply(self.offer)
+            return
+        self.finish()
+
+    def point(self, p):
+        if self.step != "point":
+            return
+        from . import fans
+        self.items = fans.ends(self.ctx.sheet(), self.ws, p)
+        if not self.items:
+            self.ctx.message("Each selected wire has a fan in/out marker on that end already: "
+                             "nothing to fan in")
+            self.finish()
+            return
+        self.q = p
+        self._ask_cable()
+
+    def _ask_cable(self):
+        from . import fans
+        project, sheet = self.ctx.project, self.ctx.sheet()
+        got = fans.markers(project)
+        waiting = [c for c in sorted(got, key=lambda c: (len(c), c))
+                   if all(len(ms) == 1 for ms in got[c].values())]
+        elsewhere = [c for c in waiting if all(s is not sheet for ms in got[c].values()
+                                                for s, _m in ms)]
+        self.offer = elsewhere[0] if elsewhere else fans.next_cable(project, sheet)
+        opts = [self.offer] + [c for c in waiting if c != self.offer][:3]
+        self.step = "cable"
+        self.ctx.prompt("%d conductor(s): the cable's name <%s>, or type one" % (
+            len(self.items), self.offer), [(c, c) for c in opts])
+
+    def text(self, s):
+        t = s.strip().upper()
+        if self.step == "cable" and t and not t.startswith("-") and not t.endswith("-"):
+            self._apply(t)
+            return True
+        return False
+
+    def preview(self, p):
+        if self.step != "point":
+            return []
+        from . import fans
+        return [M.Line(e, p) for _w, e in fans.ends(self.ctx.sheet(), self.ws, p)]
+
+    def _apply(self, cable):
+        from . import fans
+        project, sheet = self.ctx.project, self.ctx.sheet()
+        host = getattr(self.ctx, "host", None)
+        lib = getattr(host, "library", None)
+        defn = M.project_block(project, fans.MARKER, "symbol")
+        if defn is None and lib is not None:
+            defn = lib.get("symbol", fans.MARKER)
+        if defn is None:
+            self.ctx.message("No Fan in/out marker in the library: nothing placed")
+            self.finish()
+            return
+        before = fans.markers(project).get(cable.upper(), {})
+        with self.ctx.edit(self.title) as ed:
+            got = fans.place(ed, project, sheet, defn, self.items, self.q, cable)
+        one, many = fans.unmatched(project, cable)
+        said = "%d conductor(s) of %s fanned in" % (len(got), cable.upper())
+        if before:
+            said += "; %d matched to its other end" % len(
+                [n for n in range(1, len(got) + 1) if str(n) in before])
+        if one:
+            said += "; waiting for the other end: %s" % ", ".join(one)
+        if many:
+            said += "; more than two ends: %s" % ", ".join(many)
+        self.ctx.message(said)
+        self.ctx.set_selection(set())
+        self.finish()
+
+
 class TerminalsOnJunctionsCmd(Command):
     """TERMJ (Terminals on junctions; the owner, Dec 1 2026): a strip's terminals put on many
     wire junctions at once (junction_terms.py), as Insert puts one on a junction, numbered in
@@ -6895,6 +7000,7 @@ COMMANDS = {
     "TERMNUM": (NumberFootprintsCmd, ["NTF"]),
     "TAGSIDE": (TagSideCmd, ["TSD"]),
     "TERMJ": (TerminalsOnJunctionsCmd, ["TJ"]),
+    "FAN": (FanCmd, ["FANINOUT", "FIO"]),
     "LAYOFF": (LayerOffCmd, []),
     "LAYISO": (LayerIsoCmd, []),
     "LAYON": (LayerOnCmd, []),

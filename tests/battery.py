@@ -71,6 +71,7 @@ from kanzonascad import tags as tags_mod  # noqa: E402
 from kanzonascad import strips as strips_mod  # noqa: E402
 from kanzonascad import xrefs as XR  # noqa: E402
 from kanzonascad import udts as UDT  # noqa: E402
+from kanzonascad import fans  # noqa: E402
 from kanzonascad.stripgroups import GROUP as STRIPGRP  # noqa: E402
 from tests import battery_checks as BC  # noqa: E402
 
@@ -7777,6 +7778,91 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     tag, st.jumpers if st is not None else None)
         BC.CHECKED["terminals on junctions: centered, numbered along the bus, jumpered"] += 1
 
+    def op_fan():
+        # (the owner, Dec 2 2026) Fan in/out as a user runs it: parallel wires at a spot of
+        # their own, selected, the command, the cable's point clicked past their ends, a cable
+        # name typed (or Enter for the one offered); then, half the time, the other end the same
+        # way with the same name. Worked out here, not from fans.py: a marker on each wire's
+        # end nearer the point, numbered 1, 2... from the left-hand side going toward it, a
+        # line from each to the point, no wire changed; the markers of one number at the two
+        # ends are one wire (one group across the project)
+        if s is p.title_block or s.kind != "schematic":
+            return
+        k = s.k()
+        u = rnd.choice([(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)])  # (toward the point)
+        n = rnd.randint(2, 5)
+        cable = "WF%d" % rnd.randint(100, 999999)
+        if cable in fans.markers(p):
+            return
+
+        def one_end():
+            a = clear_of_drawing(k)
+            if a is None:
+                return None
+            left = (-u[1], u[0])
+            ws = []
+            with p.edit("conductors") as ed:
+                for i in range(n):
+                    o = (a[0] + left[0] * i * k * 0.5, a[1] + left[1] * i * k * 0.5)
+                    end = (o[0] + u[0] * 2 * k, o[1] + u[1] * 2 * k)
+                    ws.append(ed.add(s, M.Wire([o, end])))
+            ends = [w.points[-1] for w in ws]
+            mid = ends[n // 2]
+            q = (mid[0] + u[0] * 2 * k + left[0] * 0.3 * k, mid[1] + u[1] * 2 * k + left[1] * 0.3 * k)
+            before_wires = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires())
+            before = set(s.entities)
+            v.set_selection({w.id for w in ws})
+            v.run(C.FanCmd)
+            if v.cmd is None:
+                raise AssertionError("Fan in/out took none of %d wires" % n)
+            v.input_text(fmt(q))
+            if v.cmd is not None and getattr(v.cmd, "offer", None) == cable and \
+                    rnd.random() < 0.5:
+                v.cmd.enter()                   # (offered: the cable waiting elsewhere)
+            else:
+                v.input_text(cable)
+            finish()
+            new = [e for i, e in s.entities.items() if i not in before]
+            ms = [e for e in new if fans.is_marker(e)]
+            assert len(ms) == n, "%d markers for %d wires" % (len(ms), n)
+            # (the wire last on the left-hand side going toward q is numbered first)
+            want = {i + 1: ends[n - 1 - i] for i in range(n)}
+            for m in ms:
+                assert m.attrs.get("CABLE") == cable, "a marker of %r" % m.attrs.get("CABLE")
+                c = int(m.attrs["COND"])
+                assert G.dist(m.pin_points()[0][1], want[c]) < 1e-6, \
+                    "conductor %d at %r, not %r" % (c, m.pin_points()[0][1], want[c])
+            lines = [e for e in new if isinstance(e, M.Line)]
+            assert sorted((round(l.p1[0], 6), round(l.p1[1], 6)) for l in lines) == \
+                sorted((round(e[0], 6), round(e[1], 6)) for e in ends) and \
+                all(G.dist(l.p2, q) < 1e-9 for l in lines), "the lines to the cable's point"
+            after = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires())
+            assert after == before_wires, "Fan in/out changed wires"
+            return ws
+        first = one_end()
+        if first is None:
+            return
+        BC.CHECKED["fan in/out: markers numbered from the left, lines to the cable's point"] += 1
+        if rnd.random() < 0.5:
+            return
+        second = one_end()
+        if second is None:
+            return
+        gs = wirenums._assemble(p)[0]
+        group = {(sh.id, w.id): g for g, nodes in gs.items() for sh, ws in nodes for w in ws}
+        got = fans.markers(p)[cable]
+        for c, ms in got.items():
+            assert len(ms) == 2, "conductor %s of %s has %d ends" % (c, cable, len(ms))
+            on = set()
+            for sh, m in ms:
+                q0 = m.pin_points()[0][1]
+                on |= {group.get((sh.id, w.id)) for w in sh.query_point(q0, 1e-6)
+                       if isinstance(w, M.Wire) and w.touches(q0, 1e-6)}
+            on.discard(None)
+            assert len(on) == 1, "conductor %s of %s: the two ends are %d wires" % (
+                c, cable, len(on))
+        BC.CHECKED["fan in/out: one wire per conductor through the two ends"] += 1
+
     def op_number_footprints():
         # (0.31.1) Number terminal footprints as a user does it: a DIN rail drawn (across or
         # up and down, from either end), terminal block footprints placed on it through
@@ -7934,6 +8020,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2),
              (op_terminals_on_junctions, 2),
+             (op_fan, 2),
              (op_number_footprints, 2)]
     fns = [f for f, w in table for _i in range(w)]
     roundtrips = 0
@@ -8475,6 +8562,23 @@ def mixed_project(win):
     assert sorted(e.attrs.get("TERM") for e in s.inserts() if e.attrs.get("TAG") == tb) == \
         ["1", "2", "3", "4", "5", "6"], "the UDTs' terminals not numbered on their strip"
     v.set_selection(set())
+    # (0.31.18) a cable fanned in at both ends (Fan in/out), two conductors through it, on a
+    # sheet of its own (the first one's wire numbers are full)
+    fs = p.make_sheet("Fan in/out")
+    with p.edit("sheet") as ed:
+        ed.add_sheet(fs, len(p.sheets))
+    v.show_sheet(fs.id)
+    for x0, x1, q in ((2.0, 5.0, "7,1"), (14.0, 11.0, "9,1")):
+        ws = []
+        with p.edit("conductors") as ed:
+            for y in (2.0, 2.5):
+                ws.append(ed.add(fs, M.Wire([(x0, y), (x1, y)])))
+        v.set_selection({w.id for w in ws})
+        v.run(C.FanCmd)
+        type_in(v, q, "W990")
+    v.show_sheet(s.id)
+    assert sorted(len(m) for m in fans.markers(p)["W990"].values()) == [2, 2], \
+        "the fan in/out cable's ends"
     # (0.21) a picture kept in the project (a logo), on the first sheet
     fileio.import_picture(p, p.sheets[0], picture_file(tempfile.mkdtemp()), (13.0, 8.0))
     # the project's numbering order down, then across, the first sheet across, then down of

@@ -518,6 +518,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                       "Number footprints")
         self._cmd_act("term_junctions", "Terminals on &junctions", C.TerminalsOnJunctionsCmd,
                       "Terminals on junctions")
+        self._cmd_act("fan", "&Fan in/out", C.FanCmd, "Fan in/out")
         self._cmd_act("distribute", "Dis&tribute objects", C.DistributeCmd, "Distribute")
         self._cmd_act("trim_wire", "Trim w&ire", C.TrimWireCmd, "Trim wire")
         self._cmd_act("wire_label", "Wire number &label", C.WireLabelCmd, "Wire label")
@@ -859,7 +860,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         m = mb.addMenu("&Draw")
         for k in ("line", "polyline", "rect", "CIRCLE", "arc", "text", "mtext", "hatch", None,
                   "wire", "bus", "ladder",
-                  "wire_cross", "sig_arrows", None,
+                  "wire_cross", "sig_arrows", "fan", None,
                   "dim_linear", "dim_aligned", "leader", "dash_box", "dash_poly", None, "rail",
                   "duct"):
             if k == "CIRCLE":
@@ -1006,7 +1007,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                       a["dim_units"]]),
             ("Edit wires", "large", [a["trim_wire"], a["wire_label"], a["wire_size"], a["wire_color"],
                                      a["del_wire"], a["del_dot"], a["clean_wires"]]),
-            ("On the wire", "large", [a["scoot"], a["align_dev"], a["term_junctions"]]),
+            ("On the wire", "large", [a["scoot"], a["align_dev"], a["term_junctions"],
+                                     a["fan"]]),
             ("Numbering", "large", [a["update_numbers"], a["renumber"], a["lock_numbers"],
                                     a["num_source"]]),
             ("Cross-references", "large", [a["trace_panel"], a["sig_arrows"], a["xref_update"],
@@ -4970,7 +4972,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                   "close", "select_all", "zoom_ext", "zoom_sheet", "zoom_in", "zoom_out",
                   "sheet_add", "sheet_dup", "sheet_props", "project_props", "layers", "drafting",
                   "schematic_settings", "panel_settings", "object_color", "renumber",
-                  "update_numbers", "lock_numbers", "num_source", "sig_arrows", "stretch",
+                  "update_numbers", "lock_numbers", "num_source", "sig_arrows", "fan", "stretch",
                   "xref_update", "xref_freeze", "xref_auto", "dim_linear", "dim_aligned", "dim_units", "leader", "hatch", "mtext", "use_tb",
                   "rail", "duct", "materials", "missing_fp", "bom", "cables", "wire_list", "terminal_list", "terminal_strips", "terminal_plan", "terminal_count", "wiring_list", "attr_vis", "wire_cross", "lay_off", "lay_iso", "lay_on",
                   "lay_lock", "lay_unlock",
