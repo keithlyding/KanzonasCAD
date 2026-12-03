@@ -1017,6 +1017,36 @@ class EraseCmd(Command):
         self.finish()
 
 
+TRIM_GAP = ("That cut leaves the wire's two pieces only %s apart: they would look joined and "
+            "aren't. Pick a piece between cutting edges farther apart")
+
+
+def _trim_gap(sheet, ent, pieces):
+    """For a wire trimmed into pieces: how far apart two of the new ends would be when that is
+    too little to see on paper (under wires.MISS: one wire to the eye, two circuits), else
+    None. (A jumper drawn across an overload heater, trimmed between the heater's two arcs,
+    whose ends are 0.01" apart; the battery, 0.32, seed 6205.)"""
+    from .wires import MISS, TOL
+    if not isinstance(ent, M.Wire):
+        return None
+    old = [tuple(ent.points[0]), tuple(ent.points[-1])]
+    ends = []
+    for k, w in enumerate(pieces):
+        if isinstance(w, M.Wire):
+            for q in (w.points[0], w.points[-1]):
+                if all(G.dist(q, o) > TOL for o in old):
+                    ends.append((k, tuple(q)))
+    hi = MISS * sheet.k()
+    best = None
+    for i in range(len(ends)):
+        for j in range(i + 1, len(ends)):
+            if ends[i][0] != ends[j][0]:
+                d = G.dist(ends[i][1], ends[j][1])
+                if TOL < d < hi and (best is None or d < best):
+                    best = d
+    return best
+
+
 class TrimCmd(Command):
     name, title = "TRIM", "Trim"
 
@@ -1055,6 +1085,10 @@ class TrimCmd(Command):
         res = trim_entity(ent, p, cutters, self._short(ent))
         if res is None:
             self.ctx.message("That object can't be trimmed.")
+            return
+        gap = _trim_gap(sheet, ent, res)
+        if gap is not None:
+            self.ctx.message(TRIM_GAP % _fmt(gap))
             return
         with self.ctx.edit("Trim") as ed:
             ed.remove(sheet, ent.id)
@@ -1123,10 +1157,8 @@ class GripCmd(Command):
             olds = {i: sheet.entities.get(i) for i in got}
             k = self._run()
             line = None if k is None or self.others else run_line(self.ent, k, p)
-            with self.ctx.edit("Stretch") as ed:
-                put_changed(ed, sheet, got.values())
-                _drags_clear(ed, sheet, olds, line)
-                pull_on(ed, sheet, ends)
+            _write_drag(self.ctx, "Stretch", sheet, got, olds, line,
+                        lambda ed: pull_on(ed, sheet, ends))
         self.finish()
 
     def preview(self, p):
@@ -1142,6 +1174,54 @@ def put_changed(ed, sheet, got):
             ed.remove(sheet, e.id)
         else:
             ed.change(sheet, e)
+
+
+class _CrossesPin(Exception):
+    """A grip drag's wires still pass through a pin they didn't touch before: (symbol, pin
+    name)."""
+
+
+def _pins_crossed(sheet, olds):
+    """[(symbol, pin name)] of the pins the wires a grip drag wrote (olds: {id: the wire
+    before}) now pass through, anywhere but their own two ends, that they didn't touch
+    before (an end put on a pin lands there)."""
+    from .wires import _met
+    out = []
+    for eid, old in olds.items():
+        new = sheet.entities.get(eid)
+        if not isinstance(old, M.Wire) or not isinstance(new, M.Wire):
+            continue
+        was = _met(sheet, [tuple(q) for q in old.points], eid, inner=False)
+        for key in _met(sheet, [tuple(q) for q in new.points], eid) - was:
+            if key[0] == "pin" and key[1] in sheet.entities:
+                out.append((sheet.entities[key[1]], key[2]))
+    return out
+
+
+def _write_drag(ctx, name, sheet, got, olds, line, then=None):
+    """A grip drag's wires (got: {id: new wire}; olds: {id: the wire before}) written in one
+    step called name, each kept clear of the pins it would cross (_drags_clear), then(ed)
+    after. A run dragged sideways (line: its new place) whose leg still passes through a pin
+    it didn't touch before, no way round found, is refused and the step undone, saying which
+    pin, rather than two circuits made one (the sweep, 0.32, seeds 5903 and 5909: runs
+    dragged far, a leg left through a terminal's other pin). Its symbols stay, so a pin newly
+    on its wires is one a leg passes through. True when written."""
+    try:
+        with ctx.edit(name) as ed:
+            put_changed(ed, sheet, got.values())
+            _drags_clear(ed, sheet, olds, line)
+            if then is not None:
+                then(ed)
+            hit = _pins_crossed(sheet, olds) if line is not None else []
+            if hit:
+                raise _CrossesPin(hit[0])
+    except _CrossesPin as why:
+        e, n = why.args[0]
+        ctx.message("Moved there, the wire would pass through pin %s of %s and join it to the "
+                    "wire: drag it less far, or to one side of the pin"
+                    % (n, e.attrs.get("TAG") or e.block))
+        return False
+    return True
 
 
 def _drags_clear(ed, sheet, olds, line=None):
@@ -1499,6 +1579,11 @@ BACK_OVER = ("That goes straight back over the wire just drawn: click on past it
 
 BACK_OVER_OWN = ("That takes the bus's wires straight back over the wires they carry on: click "
                  "on past their ends, or off to the side")
+BUS_INTO_ITSELF = ("There the bus's wires would run into each other (joined, each its own "
+                   "circuit): click farther off, or U takes the last point back")
+BUS_NEAR_MISS = ("There a bus wire would pass %s %s off without joining it (it would look "
+                 "joined): click so it lands on it or clears it, or U takes the last point "
+                 "back")
 
 
 class WireCmd(Command):
@@ -1894,6 +1979,59 @@ def _paths_cross(paths):
                     G.dist_to_segment(a, c, d) <= 1e-9 and G.dist_to_segment(b, c, d) <= 1e-9:
                 return True
     return False
+
+
+def _ends_on_each_other(paths):
+    """Does one of a bus's wires end on another of its wires (a joint there, two circuits made
+    one)? A plain crossing isn't one: phases swapped (W) cross on purpose."""
+    for i, q in enumerate(paths):
+        for e in (q[0], q[-1]):
+            for j, r in enumerate(paths):
+                if i != j and any(G.dist_to_segment(e, a, b) <= 1e-9 for a, b in zip(r, r[1:])):
+                    return True
+    return False
+
+
+def _bus_near_miss(sheet, paths, spacing=None):
+    """What a bus's wires would pass or stop just short of without joining it, nearer than
+    wires.MISS on paper (a pin, or another wire's end, beside one of its runs; one of its ends
+    beside another wire): (what, how far), or None. (A bus carried up from a tap on a wire off
+    the grid ran 1/128" beside a terminal's pin; the long battery, 0.32, seed 6372.) Never
+    farther than a quarter of the bus's own spacing (its wires that far apart look apart: a
+    drawing at full size on a sheet of 1:16 has its bus wires 1/4" apart, under 1/32" on paper
+    there, and a wire's end 1/4" off was taken for a near miss; the long battery, 0.32, seed
+    6409), nor, for a pin, than wires.MISS at its symbol's own size."""
+    from .wires import MISS, TOL, near_misses
+    hi = MISS * sheet.k()
+    if spacing:
+        hi = min(hi, spacing / 4.0)
+    best = None
+    for pts in paths:
+        for a, b in zip(pts, pts[1:]):
+            box = (min(a[0], b[0]) - hi, min(a[1], b[1]) - hi,
+                   max(a[0], b[0]) + hi, max(a[1], b[1]) + hi)
+            for e in sheet.query(box):
+                # (a pin near by the symbol's own size: a symbol placed full size on a sheet
+                # of 1:20 has its pins 1/2" apart, nearer than 1/32" on paper at 1:20, and a
+                # bus from two of them passed the one between; the long battery, 0.32, seed
+                # 6372, Bus from picked pins)
+                if isinstance(e, M.Insert) and e.defn is not None and e.defn.pins:
+                    qs = [("pin %s of %s" % (n, e.attrs.get("TAG") or e.block_name), q)
+                          for n, q in e.pin_points()]
+                    near = min(hi, MISS * abs(e.scale))
+                elif isinstance(e, M.Wire):
+                    qs = [("a wire's end", e.points[0]), ("a wire's end", e.points[-1])]
+                    near = hi
+                else:
+                    continue
+                for what, q in qs:
+                    d = G.dist_to_segment(q, a, b)
+                    if TOL < d < near and (best is None or d < best[1]):
+                        best = (what, d)
+        for _p, what, d in near_misses(sheet, [pts[0], pts[-1]], hi):
+            if best is None or d < best[1]:
+                best = (what, d)
+    return best
 
 
 def _through_pins(sheet, paths):
@@ -3055,10 +3193,17 @@ class BusCmd(Command):
                                  "pins: these wires are in order")
             hit = _through_pins(sheet, paths)
             back = hit is None and self._back_over_own(paths)
-            if hit is not None or back:
+            # (turned into its own band, one wire ending on the next: a carried-on bus of four
+            # whose corner was clicked two wires in, the battery, 0.32, seed 6204)
+            into = hit is None and not back and _ends_on_each_other(paths)
+            near = None if hit is not None or back or into else \
+                _bus_near_miss(sheet, paths, self.spacing if len(paths) > 1 else None)
+            if hit is not None or back or into or near is not None:
                 # (back over the wires it carries on, whichever way it was drawn: onto wires
                 # side by side too; the battery, 0.22.4, seed 468)
-                self.ctx.message(_through_message(hit) if hit is not None else BACK_OVER_OWN)
+                self.ctx.message(_through_message(hit) if hit is not None else
+                                 BACK_OVER_OWN if back else BUS_INTO_ITSELF if into else
+                                 BUS_NEAR_MISS % (near[0], _fmt(near[1])))
                 if closing:
                     self.finish()               # (Esc: nothing drawn)
                     return
@@ -5686,9 +5831,7 @@ class ScootCmd(_TwoPoint):
             sheet = self.ctx.sheet()
             w, k = self.run
             olds = {i: sheet.entities.get(i) for i in got}
-            with self.ctx.edit(self.title) as ed:
-                put_changed(ed, sheet, got.values())
-                _drags_clear(ed, sheet, olds, run_line(w, k, p))
+            _write_drag(self.ctx, self.title, sheet, got, olds, run_line(w, k, p))
         self.finish()
 
     def preview(self, p):

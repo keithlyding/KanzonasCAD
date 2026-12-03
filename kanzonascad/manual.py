@@ -1156,7 +1156,8 @@ names it. <b>No</b> leaves them all. Renumber sheet doesn't ask.</li>
 device tags as they are, so numbering, Renumber sheet and Update numbers leave them alone:
 <b>The selected objects</b> (select the wires and devices first), <b>This sheet</b>, <b>The
 whole project</b> or <b>These sheets</b>. <b>Unlock</b> in the same window gives them back to
-numbering. It is the same lock as a device's <b>Lock this tag</b> and a wire's <b>Lock this
+numbering: a tag locked on another page's number (its sheet moved since) takes its sheet's page
+then, its count kept when free. It is the same lock as a device's <b>Lock this tag</b> and a wire's <b>Lock this
 number</b> (double-click it), which lock one at a time; new wires and devices still get
 numbers. (Freeze cross-references, below, is for a sheet's cross-reference text only.)</li>
 <li>Contacts take their device's tag (next section); symbols without a tag prefix get no
@@ -1283,7 +1284,8 @@ first number of its own and <b>S</b> the rungs' spacing (1/2 inch to start: Proj
 properties, General, <b>Rung spacing</b>). Rungs are numbered from the page: page 6 gives 600,
 601, 602... (or, with Project properties, General, <b>Rung numbers</b> set to the page, a dash,
 the rung: 6-01, 6-02...), and a second ladder on the sheet carries on from the first (left to
-right, then top down). Renumbering pages renumbers them. Its rails' ends and every rung's ends
+right, then top down). On a page numbered in Roman numerals the rungs are the page, then the
+rung from 00 (ii00, ii01...; a first rung typed keeps the page too: ii649), as its wire numbers are, so they never repeat page 2's. Renumbering pages renumbers them. Its rails' ends and every rung's ends
 are snap points, for wires. Its grips: the left rail's top (moves it), the right rail's top
 (its width) and the left rail's bottom (how many rungs). Double-click it for its first number
 (blank: from the page), its rungs and their spacing. It goes on layer LADDER and moves, copies,
@@ -1510,8 +1512,9 @@ perhaps shorter on its line, the leg coming in from the pin's outer side), else 
 symbols, else any square way through the gaps between the pins, else a straight slanted piece.
 The way it takes still runs past every pin the wire
 stays on (a pin on a neighbour the drag made longer keeps its wire: the leg comes back in at
-the neighbour's old corner). The preview shows the plain drag; the clear way is worked out
-when you click.</p>
+the neighbour's old corner). If no way clear of a pin is found for a leg, the run isn't
+moved and the command line names the pin (drag it less far, or to one side of the pin). The
+preview shows the plain drag; the clear way is worked out when you click.</p>
 <p>Drawing a wire or a bus, <b>pins and wire ends always pull the point onto them</b> (the
 green snap marker shows it), even with Object snap (F3) off, so a wire lands exactly on the
 pin you click near; a symbol's insertion point (its middle, which is not a pin) is never a
@@ -1524,7 +1527,12 @@ goes with the next change. Move the end onto the pin (its grip, with the snap) t
 phases say. A bus never runs through a symbol's pin on the way (that would wire the pin to it):
 a click that would take one of its wires through a pin (leaving its pins back through the same
 symbol's other pins, or across another symbol) isn't taken, and the command line says which
-pin is in the way; click somewhere else, or U takes the last point back. <b>Start it on a symbol's pin</b> (a disconnect's L1, L2 or L3, a breaker's T1...)
+pin is in the way; click somewhere else, or U takes the last point back. Nor are its wires
+ever joined to each other: a click that would turn the bus back into its own width (one of its
+wires ending on another) isn't taken either, nor one where a wire of it would pass a hair
+(under 1/32" on paper, never more than a quarter of the bus's own spacing, and for a pin
+under 1/32" at its symbol's own size) beside a pin or another wire's end without joining it:
+it would look joined and isn't. <b>Start it on a symbol's pin</b> (a disconnect's L1, L2 or L3, a breaker's T1...)
 and it takes that side of the symbol: as many wires as it has pins there, as far apart as they
 are, the first from its first pin and the others from the others, whichever way you head off
 (the first leg leaves the pins square); whichever pin you start on, the next clicks are where
@@ -1757,7 +1765,8 @@ to whichever side of it is (as Tag side puts them). No wire is cut: every wire a
 internal side and the branch on its external side (in the terminal plan and Terminal strips),
 and the branch keeps its tap number (10004-1). At a + the straight pair with the lower wire
 number is the run. Terminals of one strip on junctions of one wire are jumpered (a jumper
-worked out from the drawing, shown in Terminal strips and the terminal plan), and Terminal
+worked out from the drawing, shown in Terminal strips and the terminal plan; one not numbered
+yet is on it too, and shows it in Terminal strips once you number it there), and Terminal
 count counts the terminals placed on a tapped wire's junctions (with one jumper fewer)
 instead of one per tap. A wire only passing over the point, or crossing another with no dot,
 is no junction: a terminal dropped on a plain wire goes in line as before, cutting it.
@@ -1915,7 +1924,11 @@ the other's place under it (7-A2). One step: Undo takes it all back. <b>No: just
 number</b> gives this wire the number as typed, without connectors, and locks it (numbering
 would give an unlocked one a free number again), and that number is then kept on purpose: it
 isn't marked as a duplicate. A wire with no open end
-(both ends on pins or wires) says so: draw it out to where it leaves the sheet first.</li>
+(both ends on pins or wires) says so: draw it out to where it leaves the sheet first.
+A wire has one source arrow: when the other wire leaves through one already, Destination puts
+just a Destination arrow of its name on this wire (it arrives from there), and Source is
+refused with a message; when this wire has a source arrow already, both are refused (type its
+number on the other wire instead, and answer Destination).</li>
 <li><b>Duplicates are marked.</b> A device tag two devices have, or a wire number two wires
 that aren't joined have, anywhere in the project, gets a <b>red frame</b> round it on the
 drawing, on every sheet it is on, until you fix it (on the screen only: it doesn't print). When
@@ -2119,7 +2132,7 @@ their own: Project properties, Schematic, <b>Wires tapped off a wire are numbere
 that keep the wire's number aren't told apart, and it says so. All three are worked out from the drawing each time they open; <b>Save as CSV or Excel...</b>
 writes them for a label printer (CSV) or as an Excel workbook (pick "Excel workbook" as the
 file's type: its header bold and kept in sight, columns wide enough, counts as numbers).</p>
-<p><b>Report sheet...</b> (Reports menu) draws a report on sheets of the project, so it prints
+<p><b>Report sheet...</b> (Reports menu; Output tab: Reports, Update report sheets on its menu) draws a report on sheets of the project, so it prints
 and goes into the PDF with the drawings: pick the bill of materials, wire list, terminal strip
 list, terminal plan, device wiring list, pull list, panel materials, devices without a footprint or the table
 of contents (below), and it comes in as a table (lines and texts on layer
@@ -2129,7 +2142,7 @@ of 3)"), in the room the border and title block leave; a cell too long for its c
 project): <b>Update report sheets</b> (Reports menu) draws every report sheet again from the
 drawing as it is, and picking a report that has sheets already draws it again there. One Undo
 each.</p>
-<p><b>Table of contents</b> (Report sheet..., Table of contents) lists every sheet in the
+<p><b>Table of contents</b> (Reports menu or the Output tab: Report sheet..., then Table of contents) lists every sheet in the
 Sheets panel's order: its page, title and revision, as its title block shows them, the
 contents page itself too. It comes in at the front of the set (move it to second in the
 Sheets panel if a cover sheet goes first) and its pages are numbered in lowercase Roman
@@ -2464,7 +2477,9 @@ polylines, circles and the rest are left out too.</td></tr>
 back to the nearest crossing objects on either side (every object is a cutting edge, as in
 AutoCAD's quick mode). An object nothing crosses is erased. As the cursor goes over an
 object, only the piece a click there would cut away lights up. A wire trimmed where it only
-crossed another wire stops 1/16" on paper short of it, unconnected (as Trim wire). U undoes the
+crossed another wire stops 1/16" on paper short of it, unconnected (as Trim wire). A cut that
+would leave a wire's two pieces less than 1/32" apart on paper (between two cutting edges a hair
+apart, a symbol's arcs say) isn't made: they would look like one wire. U undoes the
 last trim.</td></tr>
 <tr><td>Zoom</td><td>ZOOM, Z</td><td>Extents (E), Sheet (S), In (I), Out (O).</td></tr>
 <tr><td>Linear dimension</td><td>DIMLINEAR, DLI, DIM</td><td>Pick the two points to measure,

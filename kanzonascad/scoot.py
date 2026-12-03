@@ -198,12 +198,18 @@ def strands(sheet, got, d=(0.0, 0.0)):
     new = {e.id: e for e in got if isinstance(e, Wire)}
     old = [sheet.entities[i] for i in new if isinstance(sheet.entities.get(i), Wire)]
 
-    def wired_after(q):
-        if any(x.touches(q, TOL) for x in new.values()):
+    def wired_after(q, but=None):
+        if any(x.touches(q, TOL) for x in new.values() if x.id != but):
             return True
         box = (q[0] - TOL, q[1] - TOL, q[0] + TOL, q[1] + TOL)
         return any(isinstance(x, Wire) and x.id not in new and x.touches(q, TOL)
                    for x in sheet.query(box))
+
+    def stretched(w):
+        n = new[w.id]
+        return len(n.points) != len(w.points) or any(
+            abs(a[0] + d[0] - b[0]) > TOL or abs(a[1] + d[1] - b[1]) > TOL
+            for a, b in zip(w.points, n.points))
     for w in old:
         for e in sheet.query(w.bbox()):
             if not isinstance(e, Insert):
@@ -211,9 +217,16 @@ def strands(sheet, got, d=(0.0, 0.0)):
             for _n, q in e.pin_points():
                 if not w.touches(q, TOL):
                     continue
+                but = None
                 if e.id in moved:
+                    # (a pin that moves on the middle of a wire that only stretches, its end
+                    # on the branch moving: that wire's new run crossing where the pin goes
+                    # is no wire for it, as it is kept clear of the pins it crosses after;
+                    # the sweep, 0.32, seed 5810, a terminal on a wire's middle)
+                    if stretched(w) and not _is_end(w, q):
+                        but = w.id
                     q = (q[0] + d[0], q[1] + d[1])      # (where that pin goes)
-                if not wired_after(q):
+                if not wired_after(q, but):
                     return True
     return False
 

@@ -4806,7 +4806,15 @@ class _EditContext:
                          any(bool(op[1].get(k)) != bool(op[2].get(k))
                              for k in ROMAN_SETTING.values())
                          for op in self.ed.ops)
-            if sheets:
+            # (a device's tag unlocked: back to numbering, so one locked on another page's
+            # number takes its sheet's page now, not at the next change of the sheets; the
+            # long battery, 0.32, seed 6411: S701 unlocked on page 5 became S501 when a
+            # sheet's numbering order was set)
+            unlocked = any(op[0] == "ent" and op[3] and op[4] and
+                           (op[3].get("attrs") or {}).get("TAG_LOCK") and
+                           not (op[4].get("attrs") or {}).get("TAG_LOCK")
+                           for op in self.ed.ops)
+            if sheets or unlocked:
                 # sheets added, removed, moved or renumbered: device tags follow their pages
                 from .tags import sync_pages
                 sync_pages(self.ed, self.ed.project)

@@ -34,6 +34,9 @@ build fails without them.
 - Project properties, Wire layers: choose the wire layer a sheet starts on: the project's
   wire layer, the layer most of that sheet's wires are on, or the last one you picked.
 - The Sheets menu is split into four: Sheets, Project, Terminals and Reports.
+- Report sheet... (which adds a table of contents, bill of materials and other reports as
+  sheets) now has a button on the Output tab, in the Reports group, with Update report sheets
+  on its menu.
 
 **Fixed**
 - Project properties opens taller (three quarters of the screen) and wide enough for the wire
@@ -41,6 +44,44 @@ build fails without them.
 - With wire gauge labels turned off, or every labeled wire on a sheet erased, the ovals round
   bundles of wires stayed on the drawing (and in its DXF and PDF). They go with the labels now.
 - Tag side's J (justify) moved an upright tag across and along. It now stays where it is.
+- Typing a wire's number on another wire as a Source cross-reference, when that wire already
+  had its source arrow, gave it a second one and split the wire. A wire keeps one source:
+  Destination now adds just a destination arrow of its name, and a second source is refused
+  with a message saying where the first one is.
+- Scoot with everything attached could move a terminal sitting on the middle of a wire off
+  that wire, leaving its pin with no wire (and the circuit through it open). Such a scoot is
+  now refused with a message, as Scoot does when a wire would come off any other pin.
+- Dragging a run of wire a long way could leave one of its new legs running through a
+  symbol's pin (wiring it in) when no way around the pin was found. That drag is now refused,
+  and the command line names the pin.
+- A slanted wire whose moved end was pulled the last few thousandths onto a wire or pin (after
+  Move, Stretch or a grip) was redrawn square, with corners halfway along, which on a long wire
+  could run through another pin. It now stays slanted: only its end moves.
+- A destination arrow whose pin sat on the end of one wire and the middle of another could
+  give the source's wire number to one of them while its cross-reference read the other's. Both
+  now take the wire that ends on the arrow.
+- Carrying a bus on from its open ends and clicking its corner within its own width could end
+  one of its wires on another, joining two circuits with a dot. That click is now refused.
+- A bus tapped off wires drawn slightly off the grid could run its wire 1/128" beside a
+  terminal's pin: it looked joined and wasn't. A bus wire that would pass that close to a pin
+  or another wire's end without joining it is now refused, and the command line says which.
+- Trim between two cutting edges a hair apart (a wire drawn across a symbol's arcs) left the
+  wire's two pieces 0.01" apart: cut, but looking whole. Such a cut is now refused, and the
+  command line says why.
+- Ladder rungs on a page numbered in Roman numerals were numbered as if it were a numbered page
+  (page ii's rungs 200, 201..., the same as page 2's), so a cross-reference to rung 201 could
+  point to the wrong page and its PDF link go nowhere. A Roman page's rungs are now the page
+  and the rung from 00 (ii00, ii01...), as its wire numbers are.
+- A report of several pages whose first page has a size of its own gave the other pages that
+  size but left them marked as following the project's, so the next change in Project
+  properties resized them: the report could lose a page and renumber every sheet after it,
+  with its device tags. Every page of a report now has its first page's own size, marked so.
+- Unlock (Lock numbers...) on device tags locked while their sheet was another page left them
+  with the old page's number until some later change to the sheets. They now take their
+  sheet's page when unlocked.
+- Terminal strips: a terminal with no number yet, on a junction of the same wire as a
+  numbered terminal of its strip, showed no jumper once numbered in the window, yet OK saved
+  one. The window now shows that jumper (J1) as soon as both terminals have numbers.
 
 ## 0.31.18
 
