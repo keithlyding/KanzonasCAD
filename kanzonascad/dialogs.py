@@ -186,7 +186,7 @@ def sheet_properties(parent, project, sheet):
     loc.setObjectName("location")
     loc_varies = _line_for(loc, [s.location for s in sheets], "MCP, JB-1, FIELD...")
     loc.setToolTip("Where what's drawn on this sheet is: a panel or box. Wires that land in two "
-                   "locations are listed in Cables between locations (Sheets menu). A device "
+                   "locations are listed in Cables between locations (Reports menu). A device "
                    "elsewhere gets its own (double-click it: Location).")
     order = QComboBox()
     order.setObjectName("number_order")

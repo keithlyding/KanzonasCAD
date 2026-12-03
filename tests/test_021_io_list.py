@@ -1,4 +1,4 @@
-"""PLC I/O from a spreadsheet (the owner's list, #14; the owner chose it): Sheets > Import I/O
+"""PLC I/O from a spreadsheet (the owner's list, #14; the owner chose it): Project > Import I/O
 list... brings in an I/O list's modules, each on a sheet of its own, with every point's
 address, tag and description beside its terminal; a module or point the library hasn't got is
 left out and named; one step."""

@@ -907,19 +907,27 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                 lm.menuAction().setIcon(theme.icon("fp_label"))
             else:
                 m.addSeparator() if k is None else m.addAction(a[k])
-        m = mb.addMenu("&Sheets")
-        for k in ("sheet_add", "sheet_dup", "sheet_del", "sheet_up", "sheet_down", "sheet_cw",
-                  "sheet_ccw",
-                  None, "renumber", "update_numbers", "lock_numbers", "num_source",
-                  "trace", "xref_update", "xref_freeze", "xref_auto", None, "bom", "cables", "wire_list", "terminal_list", "terminal_strips",
-                  "term_fp_num", "term_junctions", "terminal_plan", "terminal_count", "wiring_list", "terminal_labels", "materials",
-                  "missing_fp", "report_sheet", "report_update", "io_list", None,
-                  "sheet_props",
-                  "project_props", "schematic_settings", "panel_settings", "edit_tb",
-                  "save_tb", "save_tb_as", "close_tb", "title_blocks", "use_tb",
-                  "layers", "wire_layers",
-                  None, "new_revision", "revisions"):
-            m.addSeparator() if k is None else m.addAction(a[k])
+        # (the owner, 0.32: "There are almost too many commands in the sheets file menu...
+        # maybe add one or two more menus that are categorically accurate": the sheets and
+        # their title blocks; the project's settings, numbers and cross-references; terminals;
+        # the reports)
+        for title, keys in (
+                ("&Sheets", ("sheet_add", "sheet_dup", "sheet_del", "sheet_up", "sheet_down",
+                             "sheet_cw", "sheet_ccw", None, "sheet_props", None, "edit_tb",
+                             "save_tb", "save_tb_as", "close_tb", "title_blocks", "use_tb",
+                             None, "new_revision", "revisions")),
+                ("&Project", ("project_props", "schematic_settings", "panel_settings",
+                              "layers", "wire_layers", None, "renumber", "update_numbers",
+                              "lock_numbers", "num_source", None, "trace", "xref_update",
+                              "xref_freeze", "xref_auto", None, "io_list")),
+                ("&Terminals", ("terminal_strips", "term_fp_num", "term_junctions", None,
+                                "terminal_plan", "terminal_count", "terminal_list",
+                                "terminal_labels")),
+                ("&Reports", ("bom", "materials", "missing_fp", None, "cables", "wire_list",
+                              "wiring_list", None, "report_sheet", "report_update"))):
+            m = mb.addMenu(title)
+            for k in keys:
+                m.addSeparator() if k is None else m.addAction(a[k])
         m = mb.addMenu("&Library")
         for k in ("insert_symbol", "insert_footprint", "library_panel", None,
                   "insert_circuit", "save_circuit", None, "insert_udt", "make_udt",
@@ -3886,7 +3894,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             return 0
         p = v.project
         if not any(s.report for s in p.sheets):
-            self._say("No report sheets yet (Sheets > Report sheet...)")
+            self._say("No report sheets yet (Reports > Report sheet...)")
             return 0
         with p.edit("Update report sheets") as ed:
             n = RS.update_all(ed, p)
@@ -3951,7 +3959,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                               "with no number yet shows ?.")
 
     def terminal_strips(self, key=None):
-        """Terminal strips... (Panel tab, Sheets menu): the strip editor, on the strip of the
+        """Terminal strips... (Panel tab, Terminals menu): the strip editor, on the strip of the
         terminal or strip selected (else the first). Returns whether it changed anything."""
         v = self.view()
         if v is None:
@@ -4070,7 +4078,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             dlg.fill()
 
     def show_missing_footprints(self):
-        """Devices without a footprint... (the status bar's count, Sheets > Devices without a
+        """Devices without a footprint... (the status bar's count, Reports > Devices without a
         footprint...): the list, double-click (or Enter on) a row to go to the device; Save as
         CSV or Excel. Returns the window."""
         v = self.view()
