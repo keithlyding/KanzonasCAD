@@ -59,9 +59,17 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
     from . import crossings
     jumps = crossings.jumps(project, sheet)
     r = crossings.size(sheet)
+    from .sheetframe import field_values, filled, has_fields
+    values = None
     for e in sheet.entities.values():
         if isinstance(e, M.WireCross):
             continue                    # (drawn through the jump it makes, below)
+        if sheet is not project.title_block and has_fields(e):
+            # (a text or note with fields goes out as it shows, filled in; {Print date}: now)
+            if values is None:
+                with printing():
+                    values = field_values(project, sheet)
+            e = filled(e, values)
         if isinstance(e, M.Wire) and jumps:
             # wires with gaps or loops: cut where they jump
             for pts in crossings.cut_wire(e, jumps, r):

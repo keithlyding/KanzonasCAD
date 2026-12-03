@@ -11,7 +11,7 @@ every sheet's drawing area, with every {Field} in its texts replaced by that fie
 import re
 from contextlib import contextmanager
 
-from .model import Line, Text
+from .model import Line, Text, MText
 
 FRAME_LAYER = "BORDER"
 
@@ -233,9 +233,38 @@ def field_values(project, sheet):
 
 
 def fill_fields(text, values):
-    """{Name} -> the value of field Name. A name that isn't a field stays as typed (so a typo
-    shows on the sheet instead of vanishing)."""
-    return _FIELD.sub(lambda m: values.get(m.group(1), m.group(0)), text)
+    """{Name} -> the value of field Name (its capitals as typed first, else any: {Project
+    Number} finds Project number). A name that isn't a field stays as typed (so a typo shows
+    on the sheet instead of vanishing)."""
+    folded = None
+
+    def one(m):
+        nonlocal folded
+        name = m.group(1)
+        if name in values:
+            return values[name]
+        if folded is None:
+            folded = {}
+            for k, val in values.items():
+                folded.setdefault(k.casefold(), val)
+        return folded.get(name.casefold(), m.group(0))
+    return _FIELD.sub(one, text)
+
+
+def has_fields(e):
+    """Is e a text or multi-line note of a sheet with a name in braces, to fill in when it is
+    shown (the owner, Dec 3 2026: fields outside the title block, in texts and notes, not in
+    block attributes)?"""
+    return isinstance(e, (Text, MText)) and "{" in e.text and _FIELD.search(e.text) is not None
+
+
+def filled(e, values):
+    """A sheet's text or note as shown: its fields filled in (fill_fields), the same id; e
+    itself when nothing changes."""
+    if not has_fields(e):
+        return e
+    t = fill_fields(e.text, values)
+    return e if t == e.text else e.copy(text=t)
 
 
 def fields_used(project):
