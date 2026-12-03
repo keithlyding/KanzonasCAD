@@ -618,7 +618,10 @@ nobody understands).
   or Bus and Fan in/out from pins in any arrangement as a release of its own. The owner: "can
   you not make the m12 connection work? It would be a prime candidate for fan in/fan out".
   Done in 0.32.1: Fan in/out takes a click on a pin as its port's pins, each a short wire out
-  from the port to its marker, numbered by the pin (fans.connector, fans.stubs). The taskbar
+  from the port to its marker, numbered by the pin (fans.connector, fans.stubs). The master
+  gets a tag prefix of its own (the owner: "Not pinned. Yes it needs a prefix", then "IOL is
+  good"): IOL, the symbol's tag prefix in Block properties, set there by the owner (nothing
+  in the program presets it). The taskbar
   icon missing when Update now starts the app again (only then): a fix of its own after
   0.32.1.
 
