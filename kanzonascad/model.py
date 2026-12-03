@@ -150,6 +150,11 @@ DEFAULT_SETTINGS = {
     # or picked on the Schematic tab); the owner, 0.21: "every time I reopen the project, the
     # layer I had selected reverts", for the project and per sheet
     "wire_layer": "WIRES",
+    # the layer a sheet's new wires go on until one is picked there (the owner, Dec 3 2026):
+    # "default" its default (Sheet properties, else the one above), "most" the layer most of
+    # its wires are on (by count: "I think the most commonly used"), "stay" the wire layer last
+    # picked, on any sheet (wirelayers.START)
+    "wire_layer_start": "default",
     "wire_gauge_height": 0.06,  # gauge labels' text, paper inches (wire numbers: 0.08)
     "wire_gauge_each": "group",  # once for wires side by side alike ("group"), or "each" run
     "footprint_label": "tag",   # what a footprint placed shows to start (Footprint label)

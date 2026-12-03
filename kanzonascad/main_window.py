@@ -3233,9 +3233,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         v = self.view()
         if v is not None:
             from . import wirelayers
-            before = wirelayers.project_wire_layer(v.project)
+            before = (wirelayers.project_wire_layer(v.project), wirelayers.start_mode(v.project))
             dialogs.project_properties(self, v.project, tab if isinstance(tab, int) else 0)
-            if wirelayers.project_wire_layer(v.project) != before:
+            if (wirelayers.project_wire_layer(v.project),
+                    wirelayers.start_mode(v.project)) != before:
                 for _w, d in self.documents():          # (the new default: used at once)
                     if d.project is v.project:
                         C.clear_wire_picks(d.view)

@@ -132,7 +132,8 @@ then set how many columns run along the top and the first one's number (11 makes
 continue 11 to 20), and how many rows run down the left and the first one's letter. Grid
 references follow the zones as they are set: change them and every reference updates.</li>
 <li><b>Project properties...</b> (or double-click the title block): what belongs to the whole
-project, in four tabs:
+project, in four tabs, in a window three quarters of the screen tall and wide enough for every
+column of the wire layers (each tab scrolls when it is taller than that):
 <ul>
 <li><b>General</b>: the title block fields (customer, project, drawing number, drawn by, drawn
 date (today's when the project is made), checked by, date, revision, and any field of your own
@@ -153,11 +154,14 @@ letters device tags are made of: changing it can ask to retag the unlocked devic
 <b>Mark devices without a footprint on the drawing</b> (on to start: see Devices without a
 footprint), and <b>Terminal wire label height</b> (see Panel wiring).</li>
 <li><b>Wire layers</b>: <b>New wires go on</b>, the wire layer new wires go on on every sheet
-that hasn't one of its own (WIRES to start), and the project's wire layers in a list, as in
+that hasn't one of its own (WIRES to start); <b>A sheet starts on</b>, the wire layer a sheet
+starts on (see Colors and layers); and the project's wire layers in a list, as in
 Layers...: <b>New</b> makes a wire layer of any name (CONTROL, say), <b>Add preset...</b> adds
 the 480 V, 120 V, 24 VDC and Ethernet ones, and Rename, Color..., Delete, the gauge (AWG), wire
 color and Gauge shown work as in Layers.... Changes in the list are made at once (Undo takes
-them back), even if you then click Cancel.</li>
+them back), even if you then click Cancel. Drag a divider between the column titles to widen
+or narrow a column, or double-click it to fit the column to its longest text (as in Excel;
+Layers... too).</li>
 </ul></li>
 <li><b>Edit title block</b>: see below.</li>
 <li><b>Layers...</b>: add, rename, recolor, switch off, lock and delete layers, and choose the
@@ -184,9 +188,15 @@ the wire layers only and shows the one wires go on. Pick another and the wires y
 sheet go on it, while lines and text stay on the current layer; picking a wire layer in the
 Home tab's layer box, or making one current in Layers..., picks it too. Pick a layer that isn't
 a wire layer (0, to draw lines) and wires go back on the sheet's default. Each sheet keeps its
-own pick while the project is open (another sheet shows its own); a pick isn't saved, so on
-opening the project each sheet starts at its default, and changing a default (Sheet properties,
-or Project properties) drops the picks it covers so it is used at once. With wires selected,
+own pick while the project is open (another sheet shows its own); a pick isn't saved. What a
+sheet starts on, when you open the project or go to a sheet with no pick of its own, is
+Project properties, Wire layers: <b>A sheet starts on</b>: <b>The sheet's default wire
+layer</b> (to start); <b>The layer most of the sheet's wires are on</b> (by count, not length:
+the one used most; a sheet with no wires on a wire layer starts on its default); or <b>The wire
+layer last picked, on every sheet</b> (a pick on one sheet is every sheet's, until you pick
+another or a layer that isn't a wire layer; each sheet's default until the first pick after
+opening). Changing a default (Sheet properties, or Project properties) or this choice drops the
+picks it covers so it is used at once. With wires selected,
 picking in the wire layer box moves them to it (other objects stay where they are). A wire (or a bus wire, with the Bus layers left at Wires)
 that starts or ends on another wire, a tap off it or carrying it on, takes that wire's layer
 instead: it is the same conductor, so the same voltage, color and gauge (a size typed on the

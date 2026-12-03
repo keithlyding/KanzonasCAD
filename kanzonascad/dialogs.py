@@ -960,6 +960,16 @@ def project_properties(parent, project, tab=0):
                         "its own (Sheet properties), unless another is picked on the Schematic "
                         "tab")
     form.addRow("New wires go on", wdefault)
+    wstart = QComboBox()
+    wstart.setObjectName("wire_layer_start")
+    for key, text in wirelayers.START.items():
+        wstart.addItem(text, key)
+    wstart.setCurrentIndex(max(0, wstart.findData(wirelayers.start_mode(project))))
+    wstart.setToolTip("The layer a sheet's new wires go on when you open the project or go to "
+                      "the sheet, until you pick one there on the Schematic tab: the sheet's "
+                      "default (its own, else the one above), the layer most of its wires are "
+                      "on, or the wire layer you last picked, on every sheet")
+    form.addRow("A sheet starts on", wstart)
     lay_v.addLayout(form)
 
     def fill_default():
@@ -1083,6 +1093,7 @@ def project_properties(parent, project, tab=0):
     settings["dim_units"] = dim_u.currentData()
     if wdefault.currentText():
         settings["wire_layer"] = wdefault.currentText()
+    settings["wire_layer_start"] = wstart.currentData()
     for key, b in stocks.items():
         # (a length the box can only show rounded, 1 m = 39.3700787 in, stays as it was
         # unless changed: OK alone changed it and marked the project modified)

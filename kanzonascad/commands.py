@@ -1382,7 +1382,18 @@ def wire_layer(ctx):
     pick = wire_picks(ctx).get(getattr(sheet, "id", None))
     if pick and wirelayers.is_wire_layer(ctx.project, pick):
         return pick
-    return wirelayers.sheet_wire_layer(ctx.project, sheet)
+    return _start_layer(ctx, sheet)
+
+
+def _start_layer(ctx, sheet):
+    """The layer the sheet's new wires go on with none picked on it: as the project's setting
+    says (wirelayers.start_layer; the owner, Dec 3 2026), the wire layer last picked on any
+    sheet kept under LAST in the picks."""
+    from . import wirelayers
+    return wirelayers.start_layer(ctx.project, sheet, wire_picks(ctx).get(LAST))
+
+
+LAST = "last"           # (wire_picks: the wire layer last picked on any sheet)
 
 
 def wire_picks(ctx):
@@ -1404,11 +1415,15 @@ def set_wire_layer(ctx, name):
         return False
     before = wire_layer(ctx)
     picks = wire_picks(ctx)
-    if wirelayers.is_wire_layer(ctx.project, name) and \
-            name != wirelayers.sheet_wire_layer(ctx.project, sheet):
-        picks[sheet.id] = name
+    if wirelayers.is_wire_layer(ctx.project, name):
+        picks[LAST] = name                  # (wire_layer_start "stay": every sheet's now)
+        if name != _start_layer(ctx, sheet):
+            picks[sheet.id] = name
+        else:
+            picks.pop(sheet.id, None)
     else:
         picks.pop(sheet.id, None)
+        picks.pop(LAST, None)
     return wire_layer(ctx) != before
 
 
