@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.31.17
+
+**New**
+- The Windows setup and KanzonasCAD.exe are now code-signed, so Windows shows who published
+  them instead of "Unknown publisher". While the signature is new, SmartScreen may still warn
+  for a while: More info, then Run anyway.
+- Nothing else changed from 0.31.16.
+
 ## 0.31.16
 
 **New**
