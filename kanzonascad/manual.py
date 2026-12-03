@@ -1765,7 +1765,8 @@ to whichever side of it is (as Tag side puts them). No wire is cut: every wire a
 internal side and the branch on its external side (in the terminal plan and Terminal strips),
 and the branch keeps its tap number (10004-1). At a + the straight pair with the lower wire
 number is the run. Terminals of one strip on junctions of one wire are jumpered (a jumper
-worked out from the drawing, shown in Terminal strips and the terminal plan), and Terminal
+worked out from the drawing, shown in Terminal strips and the terminal plan; one not numbered
+yet is on it too, and shows it in Terminal strips once you number it there), and Terminal
 count counts the terminals placed on a tapped wire's junctions (with one jumper fewer)
 instead of one per tap. A wire only passing over the point, or crossing another with no dot,
 is no junction: a terminal dropped on a plain wire goes in line as before, cutting it.

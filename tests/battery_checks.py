@@ -353,10 +353,27 @@ def _on_turned_pin(sheet, q, lo=1e-6):
                for o in sheet.query((q[0] - lo, q[1] - lo, q[0] + lo, q[1] + lo)))
 
 
+def _slant(a, b):
+    return abs(a[0] - b[0]) > 1e-9 and abs(a[1] - b[1]) > 1e-9
+
+
+def _on_slanted_wire(sheet, q, lo=1e-6):
+    """q on the slanted run of a wire (not at its ends): a point the grid can't hold."""
+    for o in sheet.query((q[0] - lo, q[1] - lo, q[0] + lo, q[1] + lo)):
+        if isinstance(o, M.Wire):
+            for a, b in zip(o.points, o.points[1:]):
+                if _slant(a, b) and G.dist_to_segment(q, a, b) <= lo and \
+                        G.dist(q, a) > lo and G.dist(q, b) > lo:
+                    return True
+    return False
+
+
 def _turned_side(sheet, o):
     """Why o (a symbol, or a wire), one side of a near miss, is off the grid by a turned
     symbol, or None: its pin; a wire starting or ending on such a pin (that end, or a run
-    routed from it)."""
+    routed from it); or a wire starting or ending on another's slanted run, a tap there off
+    the grid as a turned symbol's pin is (the long battery, 0.32, seed 6502: a tap on a
+    slanted wire, moved with it, its run 0.0057" beside a pin)."""
     if isinstance(o, M.Insert):
         if o.defn is not None and o.defn.kind == "footprint" and o.defn.pins:
             # (a footprint's terminals are at its part's real screw places, off the grid by
@@ -366,6 +383,9 @@ def _turned_side(sheet, o):
     if isinstance(o, M.Wire) and (_on_turned_pin(sheet, o.points[0]) or
                                   _on_turned_pin(sheet, o.points[-1])):
         return "a wire from a turned symbol's pin"
+    if isinstance(o, M.Wire) and (_on_slanted_wire(sheet, o.points[0]) or
+                                  _on_slanted_wire(sheet, o.points[-1])):
+        return "a wire tapped onto a slanted wire"
     return None
 
 
@@ -2124,7 +2144,20 @@ def udt_others_alone(sheet, ed, was, now):
     freed = {op[3]["num"] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and
              op[3] and op[3].get("kind") == "wire" and op[3].get("num")} - \
         {w.num for w in sheet.wires() if w.id not in touched and w.num}
+    # (the wires this edit renumbered, old number to new: a tap off one of them follows it;
+    # the long battery, 0.32, seed 6392, step 2868: the rebuilt UDT's tap 24068-1a numbered
+    # 24170, another UDT's tap off it 24068-1a1 became 24170-1)
+    moved = {(op[3]["num"], op[4]["num"]) for op in ed.ops
+             if op[0] == "ent" and op[1] == sheet.id and op[3] and op[4] and
+             op[3].get("kind") == "wire" and op[3].get("num") and op[4].get("num") and
+             op[3]["num"] != op[4]["num"]}
     groups = {}
+
+    def follows(old, new):
+        """A tap's number old became new because the wire it is tapped off was renumbered."""
+        return any(old.startswith(o) and len(old) > len(o) and new.startswith(n) and
+                   len(new) > len(n) and tap_end.fullmatch(new[len(n):])
+                   for o, n in moved)
 
     def circuit_nums(i):
         """The numbers the edit gave the wires it changed on wire i's circuit."""
@@ -2150,6 +2183,12 @@ def udt_others_alone(sheet, ed, was, now):
                 tap_end.search(d["num"]) and tap_end.search(now[i]["num"]) and \
                 tap_end.sub("", d["num"]) == tap_end.sub("", now[i]["num"]) in roots:
             CHECKED["UDT: another's tap renumbered among the taps off its wire"] += 1
+            continue
+        if d.get("kind") == "wire" and now.get(i) is not None and \
+                {k: x for k, x in d.items() if k != "num"} == \
+                {k: x for k, x in now[i].items() if k != "num"} and \
+                d.get("num") and now[i].get("num") and follows(d["num"], now[i]["num"]):
+            CHECKED["UDT: another's tap following the wire it is off, renumbered"] += 1
             continue
         if d.get("kind") == "wire" and now.get(i) is not None and \
                 {k: x for k, x in d.items() if k != "num"} == \

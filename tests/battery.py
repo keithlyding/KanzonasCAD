@@ -60,12 +60,13 @@ from kanzonascad import model as M  # noqa: E402
 from kanzonascad import geometry as G  # noqa: E402
 
 # a tap's ending on the number it taps: -1, a or -a, and off a tap more of the other kind
-# (2007-1a, 2007a1, 2007-a1a; 0.22.4), lowercase (a distribution outlet's 1006A isn't one), and
-# after it a distribution outlet's letter fed from the tap (21008aA; the long battery, 0.32,
-# seed 6409)
-TAP_END = re.compile(r"(?:-\d+|-?[a-z]+)[A-Za-z0-9]*$")
+# (2007-1a, 2007a1, 2007-a1a; 0.22.4), lowercase (a distribution outlet's 1006A isn't one, nor
+# an outlet fed from a tap, 102-1A: a family of its own in Terminal count)
+TAP_END = re.compile(r"(?:-\d+|-?[a-z]+)[a-z0-9]*$")
 # (the tap ending of a whole wire number, stripped to its base: only after the base's own digit
-# or letter, so a panel page's Roman numerals, iii71, aren't taken for a tap ending, 0.31.8)
+# or letter, so a panel page's Roman numerals, iii71, aren't taken for a tap ending, 0.31.8;
+# with a distribution outlet's letter after it, the outlet fed from a tap, 21008aA: its root is
+# 21008, the long battery, 0.32, seed 6409)
 TAP_TAIL = re.compile(r"(?<=[0-9A-Z])(?:-\d+|-?[a-z]+)[A-Za-z0-9]*$")
 from kanzonascad import wires, crossings, wirenums, wirelayers, fileio, templates  # noqa: E402
 from kanzonascad import nearmiss  # noqa: E402

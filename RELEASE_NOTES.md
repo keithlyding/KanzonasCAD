@@ -71,6 +71,9 @@ build fails without them.
 - Unlock (Lock numbers...) on device tags locked while their sheet was another page left them
   with the old page's number until some later change to the sheets. They now take their
   sheet's page when unlocked.
+- Terminal strips: a terminal with no number yet, on a junction of the same wire as a
+  numbered terminal of its strip, showed no jumper once numbered in the window, yet OK saved
+  one. The window now shows that jumper (J1) as soon as both terminals have numbers.
 
 ## 0.31.18
 
