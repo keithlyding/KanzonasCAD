@@ -1510,8 +1510,9 @@ perhaps shorter on its line, the leg coming in from the pin's outer side), else 
 symbols, else any square way through the gaps between the pins, else a straight slanted piece.
 The way it takes still runs past every pin the wire
 stays on (a pin on a neighbour the drag made longer keeps its wire: the leg comes back in at
-the neighbour's old corner). The preview shows the plain drag; the clear way is worked out
-when you click.</p>
+the neighbour's old corner). If no way clear of a pin is found for a leg, the run isn't
+moved and the command line names the pin (drag it less far, or to one side of the pin). The
+preview shows the plain drag; the clear way is worked out when you click.</p>
 <p>Drawing a wire or a bus, <b>pins and wire ends always pull the point onto them</b> (the
 green snap marker shows it), even with Object snap (F3) off, so a wire lands exactly on the
 pin you click near; a symbol's insertion point (its middle, which is not a pin) is never a

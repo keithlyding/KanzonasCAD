@@ -1272,6 +1272,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 if across:
                     BC.CHECKED["wire run across a pin refused"] += 1
                     return
+                # (refused, as it may be, when a leg the drag makes (a jog, a run beside it
+                # stretched) would pass a pin its wire didn't touch before and no way round
+                # it was found: the sweep, 0.32, seeds 5903 and 5909, runs dragged far, a leg
+                # through a terminal's other pin; worked out here from every pin)
+                legs = [q for x in s.wires() if x.id in got
+                        for u, v_ in zip(got[x.id], got[x.id][1:]) for q in pins_all
+                        if G.dist_to_segment(q, u, v_) <= 1e-6 and
+                        G.dist(q, got[x.id][0]) > 1e-6 and G.dist(q, got[x.id][-1]) > 1e-6
+                        and not x.touches(q)]
+                if legs:
+                    BC.CHECKED["wire run whose legs would cross a pin refused"] += 1
+                    return
         horiz = abs(a[1] - b[1]) < 1e-9
         moved = any((abs(p[1] - to[1]) < 1e-9 and abs(q[1] - to[1]) < 1e-9) if horiz else
                     (abs(p[0] - to[0]) < 1e-9 and abs(q[0] - to[0]) < 1e-9)
@@ -6823,6 +6835,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["table of contents: no other page renumbered"] += 1
         x = rnd.choice(p.sheets)
         what = rnd.choice(["rename", "move", "add"])
+        if what == "move" and len(p.sheets) < 2 or what == "add" and len(p.sheets) >= 30:
+            # (a change of the sheets every time: with none, the table isn't drawn again,
+            # and what earlier steps erased or moved of its texts by hand is still there to
+            # be read; the sweep, 0.32, seed 5911: 43 sheets, nothing added)
+            what = "rename"
         if what == "rename":
             with p.edit("Sheet properties") as ed:
                 ed.sheet_meta(x, title="Sheet %d" % rnd.randint(1, 999))

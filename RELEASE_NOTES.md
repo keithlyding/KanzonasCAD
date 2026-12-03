@@ -40,6 +40,9 @@ build fails without them.
 - Scoot with everything attached could move a terminal sitting on the middle of a wire off
   that wire, leaving its pin with no wire (and the circuit through it open). Such a scoot is
   now refused with a message, as Scoot does when a wire would come off any other pin.
+- Dragging a run of wire a long way could leave one of its new legs running through a
+  symbol's pin (wiring it in) when no way around the pin was found. That drag is now refused,
+  and the command line names the pin.
 
 ## 0.31.18
 

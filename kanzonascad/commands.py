@@ -1119,10 +1119,8 @@ class GripCmd(Command):
             olds = {i: sheet.entities.get(i) for i in got}
             k = self._run()
             line = None if k is None or self.others else run_line(self.ent, k, p)
-            with self.ctx.edit("Stretch") as ed:
-                put_changed(ed, sheet, got.values())
-                _drags_clear(ed, sheet, olds, line)
-                pull_on(ed, sheet, ends)
+            _write_drag(self.ctx, "Stretch", sheet, got, olds, line,
+                        lambda ed: pull_on(ed, sheet, ends))
         self.finish()
 
     def preview(self, p):
@@ -1138,6 +1136,54 @@ def put_changed(ed, sheet, got):
             ed.remove(sheet, e.id)
         else:
             ed.change(sheet, e)
+
+
+class _CrossesPin(Exception):
+    """A grip drag's wires still pass through a pin they didn't touch before: (symbol, pin
+    name)."""
+
+
+def _pins_crossed(sheet, olds):
+    """[(symbol, pin name)] of the pins the wires a grip drag wrote (olds: {id: the wire
+    before}) now pass through, anywhere but their own two ends, that they didn't touch
+    before (an end put on a pin lands there)."""
+    from .wires import _met
+    out = []
+    for eid, old in olds.items():
+        new = sheet.entities.get(eid)
+        if not isinstance(old, M.Wire) or not isinstance(new, M.Wire):
+            continue
+        was = _met(sheet, [tuple(q) for q in old.points], eid, inner=False)
+        for key in _met(sheet, [tuple(q) for q in new.points], eid) - was:
+            if key[0] == "pin" and key[1] in sheet.entities:
+                out.append((sheet.entities[key[1]], key[2]))
+    return out
+
+
+def _write_drag(ctx, name, sheet, got, olds, line, then=None):
+    """A grip drag's wires (got: {id: new wire}; olds: {id: the wire before}) written in one
+    step called name, each kept clear of the pins it would cross (_drags_clear), then(ed)
+    after. A run dragged sideways (line: its new place) whose leg still passes through a pin
+    it didn't touch before, no way round found, is refused and the step undone, saying which
+    pin, rather than two circuits made one (the sweep, 0.32, seeds 5903 and 5909: runs
+    dragged far, a leg left through a terminal's other pin). Its symbols stay, so a pin newly
+    on its wires is one a leg passes through. True when written."""
+    try:
+        with ctx.edit(name) as ed:
+            put_changed(ed, sheet, got.values())
+            _drags_clear(ed, sheet, olds, line)
+            if then is not None:
+                then(ed)
+            hit = _pins_crossed(sheet, olds) if line is not None else []
+            if hit:
+                raise _CrossesPin(hit[0])
+    except _CrossesPin as why:
+        e, n = why.args[0]
+        ctx.message("Moved there, the wire would pass through pin %s of %s and join it to the "
+                    "wire: drag it less far, or to one side of the pin"
+                    % (n, e.attrs.get("TAG") or e.block))
+        return False
+    return True
 
 
 def _drags_clear(ed, sheet, olds, line=None):
@@ -5682,9 +5728,7 @@ class ScootCmd(_TwoPoint):
             sheet = self.ctx.sheet()
             w, k = self.run
             olds = {i: sheet.entities.get(i) for i in got}
-            with self.ctx.edit(self.title) as ed:
-                put_changed(ed, sheet, got.values())
-                _drags_clear(ed, sheet, olds, run_line(w, k, p))
+            _write_drag(self.ctx, self.title, sheet, got, olds, run_line(w, k, p))
         self.finish()
 
     def preview(self, p):

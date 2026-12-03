@@ -1604,6 +1604,13 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
         old = d.get("attrs", {}).get("TAG", "").strip().upper()
         nw = e.attrs.get("TAG", "").strip().upper()
         if old:
+            from kanzonascad import wirenums
+            if e.block == wirenums.ARROWS[0] and nw and \
+                    nw == (wirenums.number_at(sheet, e) or "").strip().upper():
+                # (a source arrow put on a numbered wire there: named by that wire's number,
+                # as every source arrow is, 0.18.6; the long battery, 0.32, seed 6333)
+                CHECKED["circuit: a source arrow on a numbered wire named by it"] += 1
+                continue
             assert nw and nw not in before["links"], "connector %s placed as %s" % (old, nw)
             olds.setdefault(old, set()).add(nw)
             news.setdefault(nw, set()).add(old)
