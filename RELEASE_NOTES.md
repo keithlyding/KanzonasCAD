@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.32.2
+
+**Fixed**
+- Fan in/out from a connector's pins: on a sheet at a smaller scale than its symbols (an
+  IO-Link master drawn full size on a sheet at 1:9), the middle pin's marker came almost on
+  top of a corner pin's. Its wire now goes out as far as it needs to keep its marker a quarter
+  inch from the others.
+
 ## 0.32.1
 
 **New**
