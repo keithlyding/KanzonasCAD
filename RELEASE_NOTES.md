@@ -49,6 +49,8 @@ build fails without them.
 - Lines or texts copied from a bill of materials or table of contents and pasted on one of
   its pages were taken away the next time the list was drawn again (at once, when parts were
   pasted with them). The list now takes away only what it drew itself.
+- Scoot could lose track of a gauge label shared by wires of different colors lying exactly
+  over each other: clicking it afterward picked only one of them. Each one is kept now.
 
 ## 0.32.2
 

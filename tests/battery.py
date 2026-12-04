@@ -5700,11 +5700,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if key in ("contents", "bom"):
                 # (a contents or bill of materials page keeps what else is drawn on it: its
                 # table within the room its frame and title block leave, seed 91220; the bill
-                # of materials since 0.32.3, seed 7101)
+                # of materials since 0.32.3, seed 7101): the pieces it drew, by their ids (a copy
+                # of one pasted on its page is on its layer too, and stays where it was put,
+                # since 0.32.3, seed 32305, step 2614)
                 area, _tb = room(p, m)
                 k = m.k()
+                drew = set(m.report_ids)
+                assert drew and drew <= set(m.entities), \
+                    "the %s page keeps no ids of what it drew, or ids of what isn't there" % key
                 for e in m.entities.values():
-                    if e.layer == "REPORT":
+                    if e.id in drew:
+                        assert e.layer == "REPORT", "the %s table drawn off its layer" % key
                         bb = e.bbox()
                         tol = 1e-6 * max(1.0, *(abs(c) for c in bb))
                         assert area[0] * k - tol <= bb[0] and bb[2] <= area[2] * k + tol and \
