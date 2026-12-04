@@ -282,16 +282,26 @@ def routes(points, q, k, u=None):
     mid = sum(B(p) for p in points) / len(points)
     lanes = {}
     order = sorted(range(len(points)), key=lambda i: (-A(points[i]), abs(B(points[i]) - qb)))
+    # (in the way: the lanes taken, and the markers ahead, nearer the point; kept by g-wide
+    # bucket, so a thousand conductors don't each look at all the others)
+    taken = {}
+
+    def put(x):
+        taken.setdefault(math.floor(x / g), []).append(x)
+
+    def clear(x):
+        c = math.floor(x / g)
+        return not any(abs(x - y) < g - eps for d in (-1, 0, 1) for y in taken.get(c + d, ()))
     for i in order:
         b = B(points[i])
         side = b - mid if abs(b - mid) > eps else b - qb
         step = g if side >= 0 else -g
-        # (in the way: the lanes taken, and the markers ahead, nearer the point)
-        taken = list(lanes.values()) + [B(points[j]) for j in lanes]
         lane = b
-        while any(abs(lane - x) < g - eps for x in taken):
+        while not clear(lane):
             lane += step
         lanes[i] = lane
+        put(lane)
+        put(b)
     lo, hi = min(lanes.values()), max(lanes.values())
     tb = min(max(qb, lo), hi)                   # (the line they come together on)
     out_end = {i: A(points[i]) + abs(lanes[i] - B(points[i])) for i in lanes}
