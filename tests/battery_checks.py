@@ -2172,6 +2172,14 @@ def udt_others_alone(sheet, ed, was, now):
              op[3]["num"] != op[4]["num"]}
     groups = {}
 
+    def parent_retagged(dev, old, new):
+        """Did the edit retag device dev (by its hidden id) from old to new?"""
+        return bool(dev) and old != new and any(
+            op[0] == "ent" and op[3] and op[4] and op[3].get("kind") == "insert" and
+            (op[4].get("attrs") or {}).get("DEV") == dev and
+            (op[3].get("attrs") or {}).get("TAG") == old and
+            (op[4].get("attrs") or {}).get("TAG") == new for op in ed.ops)
+
     def follows(old, new):
         """A tap's number old became new because the wire it is tapped off was renumbered."""
         return any(old.startswith(o) and len(old) > len(o) and new.startswith(n) and
@@ -2217,6 +2225,19 @@ def udt_others_alone(sheet, ed, was, now):
             # seed 603, step 249: another UDT's wire on the rebuilt one's circuit, 139 to
             # 136-2 with it)
             CHECKED["UDT: another's wire numbered with the circuit the rebuild renumbered"] += 1
+            continue
+        if d.get("kind") == "insert" and now.get(i) is not None and \
+                {k: x for k, x in d.items() if k != "attrs"} == \
+                {k: x for k, x in now[i].items() if k != "attrs"} and \
+                {k: x for k, x in d.get("attrs", {}).items() if k != "TAG"} == \
+                {k: x for k, x in now[i].get("attrs", {}).items() if k != "TAG"} and \
+                parent_retagged(d.get("attrs", {}).get("PARENT"), d.get("attrs", {}).get("TAG"),
+                                now[i].get("attrs", {}).get("TAG")):
+            # (a terminal of it whose strip, on another sheet, this edit retagged: the strip's
+            # page moved as the bill of materials grew by the parts the rebuild put down, and
+            # the terminal shows its strip's tag; the long battery, 0.32.3, seed 32302, step
+            # 2670: TBvii01 became TBviii01 with its strip)
+            CHECKED["UDT: another's terminal following its strip, retagged with its page"] += 1
             continue
         assert d.get("kind") == "wire" and i not in now and i in gone, \
             "UDT properties changed another placed UDT's %s %s" % (d.get("kind"), i)

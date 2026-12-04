@@ -37,6 +37,9 @@ build fails without them.
 - A report whose later pages were added while the sheets were renumbered could list old device
   tags, and a bill of materials could keep the room of a title block strip that had changed.
   Both are drawn again with what is current.
+- A footprint with a device's tag typed on it but not linked to it kept the old tag when the
+  device's page moved (a bill of materials page added before it, for example), so it named a
+  device that no longer had that tag. It now follows the device's new tag.
 
 ## 0.32.2
 

@@ -1080,7 +1080,9 @@ which contacts are offered for it, a PLC module, a terminal strip. A tag made of
 letters, from before the project's standard was changed (No to "Retag the unlocked devices"),
 is kept and still follows its page (Update numbers keeping the numbers keeps it too);
 <b>Renumber sheet</b> (or Update numbers renumbering) gives it the project's letters, and copies
-take them.</p>
+take them. A panel footprint that has a device's tag typed on it without being
+linked to it (imported, or typed before the device had that tag) follows the device's tag too
+when its page changes (TB2402 becomes TB2502 with its strip, TB2402-4 becomes TB2502-4).</p>
 <ul>
 <li>A new device takes the <b>lowest free</b> number for its prefix on its page, so deleting
 CR602 frees 02 for the next relay, once nothing else holds CR602: a contact (or a panel

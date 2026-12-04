@@ -8461,6 +8461,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         made = [s.entities[e.id] for e in made]
         dev = next((e for e in tbs if e.attrs["TAG"].strip().upper() == tag), None)
         dev_id = dev.attrs.get("DEV") if dev is not None else None
+        if dev_id:
+            # (the strip as it is now: the edit above can move its page, the bill of
+            # materials growing by a page, and its tag with it, seed 32301, X2402 -> X2502;
+            # the footprints typed with its tag follow it, tags.sync_pages)
+            dev = tags_mod.devices(p)[dev_id][1]
+            tag = dev.attrs["TAG"].strip().upper()
         ids = {e.id for e in made}
 
         def of_strip(e):
