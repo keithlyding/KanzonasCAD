@@ -6,6 +6,34 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.32.2
+
+**New**
+- The bill of materials keeps itself up to date, as the table of contents does: adding,
+  erasing or retagging a part, giving it a catalog number, or adding, moving or renumbering
+  sheets draws its sheets again in the same step (one Undo puts it all back). Moving a part
+  or drawing wires leaves it as it is.
+- The bill of materials lists only tagged parts. A device still waiting for its number (CR?)
+  is listed; an off-sheet connector or ground is not. Each numbered terminal of a strip is a
+  part of its own (TB1-1, TB1-2...).
+- Its Sheets column lists pages smallest first, with Roman pages before numbered ones (i, ii,
+  1, 2, 10). Panel materials does the same.
+- Report sheets are titled in title case (Bill of Materials, Table of Contents). Older report
+  sheets take their new titles the next time they are drawn (Update report sheets does it for
+  all of them).
+- Multi-line text has grips on the left and right sides of its box: drag one to make the box
+  wider or narrower, and the text wraps again to fit.
+
+**Fixed**
+- Zoom extents now fits the drawing between the panels docked around it, with the sheet's
+  border and title block, instead of leaving part of it under a panel.
+- Fit on a bill of materials or table of contents page you had also drawn on picked a smaller
+  scale than your drawing needed. It now measures only your drawing: the list is drawn again
+  at its place on the paper at whatever scale the page gets.
+- A report whose later pages were added while the sheets were renumbered could list old device
+  tags, and a bill of materials could keep the room of a title block strip that had changed.
+  Both are drawn again with what is current.
+
 ## 0.32.1
 
 **New**

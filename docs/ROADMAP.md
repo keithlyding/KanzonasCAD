@@ -624,6 +624,15 @@ nobody understands).
   in the program presets it). The taskbar
   icon missing when Update now starts the app again (only then): a fix of its own after
   0.32.1.
+- 0.32.2 (owner, Dec 3 2026): the bill of materials kept up to date by itself ("can the bom
+  update automatically, like the toc?"), tagged parts only, its Sheets column Roman pages
+  first, report titles in title case, Zoom extents within the panels, grips on a multi-line
+  text's box. Where a bill of materials goes: "Bom is Roman numerals so it doesn't matter.
+  Let the user decide in project properties" (Report sheets, ticked under Page numbers i, ii, iii... in
+  Project properties: Roman pages are counted apart, so a list growing a page renumbers none
+  of the schematics; unticked by default). Fit on its pages (and the table of contents')
+  measures only what else is drawn there (the owner chose to fix it in 0.32.2). The taskbar
+  icon fix: KanzonasCAD only (the owner).
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).
