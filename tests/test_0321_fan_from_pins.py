@@ -177,6 +177,38 @@ class FanFromPinsTest(unittest.TestCase):
         self.assertAlmostEqual(merge[0] - max(m[0] for m in at.values()),
                                2 * fans.APART * self.s.k() + fans.RUN * self.s.k(), places=9)
 
+    def test_the_wire_numbers_stand_by_their_markers(self):
+        # (the owner, Dec 4 2026: a port's wire numbers printed over each other on its short
+        # wires, 21003 over 21004; asked whether to put each beside its marker: "Yes")
+        e = self.master(center_pin=True)
+        pins = e.pin_points()
+        self.fan([pins[0][1]], (16.0, 11.0), "W506")
+        with self.p.edit("numbers") as ed:
+            wirenums.sync(ed, self.p)
+        k = self.s.k()
+        h = float(self.p.settings.get("wire_number_height", 0.08)) * k
+        ms = {n: got[0][1].pin_points()[0][1]
+              for n, got in fans.markers(self.p)["W506"].items()}
+        texts = wirenums.labels(self.p, self.s)
+        mine = {}
+        for n, m in ms.items():
+            w = next(w for w in self.s.wires() if G.dist(w.points[-1], m) < 1e-9)
+            got = [t for t in texts if t.text == w.num]
+            self.assertEqual(len(got), 1, "conductor %s's number" % n)
+            t = got[0]
+            # (just past the marker toward the cable, over its line, reading away from it)
+            self.assertEqual((t.angle, t.align), (0.0, "left"))
+            self.assertAlmostEqual(t.pos[0], m[0] + 1.2 * h, places=9)
+            self.assertAlmostEqual(t.pos[1], m[1] + 0.4 * h, places=9)
+            mine[n] = t.bbox()
+        boxes = list(mine.values())
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1:]:
+                self.assertFalse(a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1],
+                                 "two numbers on each other")
+            # (clear of the fan lines' turns: on the straight run from the marker)
+            self.assertLess(a[2], max(m[0] for m in ms.values()) + fans.RUN * k)
+
     def test_a_click_on_a_picked_pin_drops_it(self):
         e = self.master()
         pins = e.pin_points()

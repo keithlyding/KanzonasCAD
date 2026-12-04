@@ -2061,7 +2061,8 @@ bottom for wires coming in from the left), and from each marker a line to the po
 cable fans in: straight on the way the wires run, in at 45 degrees onto the line they all come
 together on, and on from there as one line (turning square into the point when it is off to
 one side). When the wires are spread wider than they are from the point, the lines go straight
-to it instead.
+to it instead. Each conductor's wire number stands just past its marker, over its line toward
+the point, so a port's numbers never print over each other.
 Then type the cable's name, or press Enter for the one offered: a cable waiting for its other
 end on another sheet, else the next free <b>W</b> with the page and two digits (W2101 on page
 21). At the cable's other end, do the same with the same name: the two markers of one cable

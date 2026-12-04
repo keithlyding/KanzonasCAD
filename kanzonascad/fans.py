@@ -225,7 +225,8 @@ def numbers(items):
 
 
 LANE = 0.125       # paper inches between two conductors' lines running side by side
-RUN = 0.25         # paper inches the conductors run as one before turning to the point
+RUN = 0.5          # paper inches each conductor runs straight on from its marker at least
+                   # (room for its wire number there, wirenums.labels) before turning in
 
 
 def axis(points, q):

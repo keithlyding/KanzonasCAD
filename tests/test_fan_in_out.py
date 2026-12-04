@@ -80,8 +80,8 @@ class FanInOutTest(unittest.TestCase):
         paths = sorted([[tuple(x) for x in e.points] for e in s.entities.values()
                         if isinstance(e, M.Polyline) and not isinstance(e, M.Wire)],
                        key=lambda ps: -ps[0][1])
-        self.assertEqual(paths, [[(6.0, 8.0), (6.25, 8.0), (7.25, 7.0), (8.0, 7.0), (8.0, 5.0)],
-                                 [(6.0, 7.5), (6.75, 7.5), (7.25, 7.0), (8.0, 7.0), (8.0, 5.0)],
+        self.assertEqual(paths, [[(6.0, 8.0), (6.5, 8.0), (7.5, 7.0), (8.0, 7.0), (8.0, 5.0)],
+                                 [(6.0, 7.5), (7.0, 7.5), (7.5, 7.0), (8.0, 7.0), (8.0, 5.0)],
                                  [(6.0, 7.0), (8.0, 7.0), (8.0, 5.0)]])
         self.assertEqual(len(s.entities), n + 6)
         # (no cross-reference text on them: their number shows)

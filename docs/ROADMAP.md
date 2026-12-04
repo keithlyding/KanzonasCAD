@@ -632,8 +632,11 @@ nobody understands).
   the port or each other); the lines straight on, in at 45 degrees onto the line they come
   together on, then one line to the point (square into it when it is off to one side;
   straight lines only when there isn't room). fans.stubs, fans.routes. In the bundle after
-  0.33. Asked too, not answered yet: the wire numbers on a port's short wires print over each
-  other (21003 over 21004 in the photo).
+  0.33. Asked too, the wire numbers on a port's short wires printed over each other (21003
+  over 21004 in the photo), each put beside its marker instead: "Yes" (wirenums.labels: a wire
+  ending on a fan marker shows its number just past the marker, over its line; fans.RUN made
+  half an inch so the number fits before the lines turn). Same day, for 0.32.3: Move refuses
+  leaving a wire's run through a pin ("B").
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).
