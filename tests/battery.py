@@ -5316,6 +5316,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     symbol=block)
         win.library.save_part(part)
         before = {e.id: dict(e.attrs) for e in pick}
+        page = p.sheet_number(s)
         v.set_selection(set(before))
         win.ask_part = lambda parts, brand: (part.id, brand)
         try:
@@ -5324,6 +5325,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
             win.__dict__.pop("ask_part", None)
         want = [i for i in before if s.entities[i].block_name == block]
         assert n == len(want), "Assign part put the part on %d devices, not %d" % (n, len(want))
+        now = p.sheet_number(s)
+        if now != page:
+            # (a catalog number given draws the bill of materials again, and its pages coming
+            # in renumber the sheets after them: a tag of the sheet's page follows it, as
+            # every tag does, CRxxxv03 to CRxxxvi03; the long battery, 0.32.3, seed 32305,
+            # step 2586; nothing else about it changes)
+            for old in before.values():
+                m = re.match(r"^(.*)%s(\d+)$" % re.escape(page), old.get("TAG") or "")
+                if m and old.get("TAG_LOCK") != "1":
+                    old["TAG"] = m.group(1) + now + m.group(2)
+            BC.CHECKED["part assigned: tags follow their page renumbered"] += 1
         for i, old in before.items():
             a = s.entities[i].attrs
             if i in want:
