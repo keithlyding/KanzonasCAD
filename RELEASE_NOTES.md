@@ -43,6 +43,9 @@ build fails without them.
 - Move (and Ctrl+arrow) could leave a moved wire running straight through a pin of a symbol
   it wasn't moved with, joining the two without saying so. That move is now refused, and the
   command line says which pin.
+- Trim could cut a wire at a line a hair from another wire or a pin (a column line of a bill
+  of materials table, say), leaving its end so near it that it looked joined. It now stops
+  short of it, as it does at a wire it only crossed.
 
 ## 0.32.2
 

@@ -1389,11 +1389,12 @@ class CadView(QWidget):
         if not ents:
             return 0
         olds = {e.id: e for e in ents if isinstance(e, M.Wire)}
+        was = C.pins_met(sheet, olds)
         try:
             with self.edit("Move") as ed:
                 for ent in ents:
                     ed.change(sheet, ent.moved(dx, dy))
-                hit = C._pins_crossed(sheet, olds)
+                hit = C._pins_crossed(sheet, olds, was)
                 if hit:
                     raise C._CrossesPin(hit[0])
         except C._CrossesPin as why:

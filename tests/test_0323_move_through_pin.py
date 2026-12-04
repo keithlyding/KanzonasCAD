@@ -66,6 +66,20 @@ class MoveThroughPinTest(unittest.TestCase):
         self.assertEqual(self.v.nudge(0.0, 0.1), 0)
         self.assertEqual(self.s.entities[w.id].points, [(0.0, 4.9), (10.0, 4.9)])
 
+    def test_a_run_already_through_a_pin_moves_with_its_symbol(self):
+        # (the long battery, seed 32305, step 1456: a wire that already ran through a pin,
+        # moved with the symbol, was refused, the pins it touched before read where the
+        # symbol had gone; Move and a nudge keep the drawing as it was, moved)
+        with self.p.edit("through") as ed:
+            w = ed.change(self.s, self.s.entities[self.w.id].copy(
+                points=[(0.0, 5.0), (10.0, 5.0)]))
+        self.move([w.id, self.vfd.id], (1.0, 2.0))
+        self.assertEqual(self.s.entities[w.id].points, [(1.0, 7.0), (11.0, 7.0)])
+        self.assertEqual(self.s.entities[self.vfd.id].pos, (6.0, 7.0))
+        self.v.set_selection({w.id, self.vfd.id})
+        self.assertEqual(self.v.nudge(0.0, 0.5), 2)
+        self.assertEqual(self.s.entities[w.id].points, [(1.0, 7.5), (11.0, 7.5)])
+
 
 if __name__ == "__main__":
     unittest.main()

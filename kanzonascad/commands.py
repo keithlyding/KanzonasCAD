@@ -758,6 +758,7 @@ class MoveCmd(_TwoPoint):
         from .wires import moved_ends, pull_on
         moved = self.result(p)
         olds = {e.id: sheet.entities.get(e.id) for e in moved if isinstance(e, M.Wire)}
+        was = pins_met(sheet, olds)
         try:
             with self.ctx.edit("Move") as ed:
                 ends = moved_ends(sheet, moved)
@@ -767,7 +768,7 @@ class MoveCmd(_TwoPoint):
                 # (a wire end it leaves a hair from a pin or another wire is put on it, as
                 # Stretch does: the long battery, seed 5052)
                 pull_on(ed, sheet, ends)
-                hit = _pins_crossed(sheet, olds)
+                hit = _pins_crossed(sheet, olds, was)
                 if hit:
                     raise _CrossesPin(hit[0])
         except _CrossesPin as why:
@@ -1188,18 +1189,31 @@ class _CrossesPin(Exception):
     name)."""
 
 
-def _pins_crossed(sheet, olds):
+def pins_met(sheet, olds):
+    """{wire id: the pins it touches now} for the wires in olds ({id: wire}), taken before a
+    Move: its symbols move too, so after it a pin a wire already ran through stands
+    elsewhere and couldn't be told from one newly crossed (the long battery, seed 32305)."""
+    from .wires import _met
+    return {eid: _met(sheet, [tuple(q) for q in old.points], eid, inner=False)
+            for eid, old in olds.items() if isinstance(old, M.Wire)}
+
+
+def _pins_crossed(sheet, olds, was=None):
     """[(symbol, pin name)] of the pins the wires a grip drag wrote (olds: {id: the wire
     before}) now pass through, anywhere but their own two ends, that they didn't touch
-    before (an end put on a pin lands there)."""
+    before (an end put on a pin lands there). was: pins_met taken before the step, when its
+    symbols moved too; otherwise the pins the old wires touch where the symbols are now."""
     from .wires import _met
     out = []
     for eid, old in olds.items():
         new = sheet.entities.get(eid)
         if not isinstance(old, M.Wire) or not isinstance(new, M.Wire):
             continue
-        was = _met(sheet, [tuple(q) for q in old.points], eid, inner=False)
-        for key in _met(sheet, [tuple(q) for q in new.points], eid) - was:
+        if was is not None:
+            before = was.get(eid, set())
+        else:
+            before = _met(sheet, [tuple(q) for q in old.points], eid, inner=False)
+        for key in _met(sheet, [tuple(q) for q in new.points], eid) - before:
             if key[0] == "pin" and key[1] in sheet.entities:
                 out.append((sheet.entities[key[1]], key[2]))
     return out

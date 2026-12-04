@@ -2505,7 +2505,9 @@ polylines, circles and the rest are left out too.</td></tr>
 back to the nearest crossing objects on either side (every object is a cutting edge, as in
 AutoCAD's quick mode). An object nothing crosses is erased. As the cursor goes over an
 object, only the piece a click there would cut away lights up. A wire trimmed where it only
-crossed another wire stops 1/16" on paper short of it, unconnected (as Trim wire). A cut that
+crossed another wire stops 1/16" on paper short of it, unconnected (as Trim wire); so does
+one cut at an edge a hair from a wire or pin it doesn't join, rather than end so near it that
+it looks joined. A cut that
 would leave a wire's two pieces less than 1/32" apart on paper (between two cutting edges a hair
 apart, a symbol's arcs say) isn't made: they would look like one wire. U undoes the
 last trim.</td></tr>
