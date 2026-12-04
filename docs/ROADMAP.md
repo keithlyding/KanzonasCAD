@@ -624,6 +624,18 @@ nobody understands).
   in the program presets it). The taskbar
   icon missing when Update now starts the app again (only then): a fix of its own after
   0.32.1.
+- 0.33 detail views (owner, Dec 4 2026: "Is there a way to be able to show a blowup "window"
+  of a portion of a panel that will literally follow whatever its parent does?", then "Do all
+  of your recommendations"). Decided: a detail on another sheet (the usual use) or the same
+  one; a rectangle or a circle; a callout on the parent (its bubble: the letter over the
+  detail's page, a dash on the same sheet) and the detail's title (DETAIL A, SCALE 2:1, FROM
+  SHEET 4), both kept true by themselves, double-click one to go to the other; view-only (what
+  it shows is drawn from the parent as it is now, never selected or counted in the bill of
+  materials, tags or wire numbers); printed and in PDFs as drawn, in a DXF as plain lines.
+  Decided here: the scale written is to real size; letters skip I, O and Q (read as 1, 0, O);
+  erasing one half erases the other; copies of both are a new pair, one copied alone isn't
+  made; turned or mirrored, a detail stays upright. After it, as one release: what is left
+  unbuilt, with the taskbar icon fix.
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).

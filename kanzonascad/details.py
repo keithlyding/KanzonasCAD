@@ -13,7 +13,7 @@ import math
 from . import geometry as G
 from . import model as M
 
-# (ASME Y14.3: detail and section letters skip I, O and Q, read as 1, 0 and O)
+# (detail letters skip I, O and Q: read as 1, 0 and O, as drafting practice does)
 LETTERS = "ABCDEFGHJKLMNPRSTUVWXYZ"
 SAME_SHEET = "-"        # the bubble's page when the detail is on the callout's own sheet
 
