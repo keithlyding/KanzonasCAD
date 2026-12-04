@@ -2057,7 +2057,11 @@ conductors fanned in at each end, as AutoCAD Electrical's fan-in/out markers. Se
 wires of the conductors (or start it with them selected), then click the cable's point, where
 they meet. Each wire's end nearer that point gets a <b>Fan in/out marker</b> showing its
 conductor number, 1, 2, 3... from the left-hand side as seen going toward the point (top to
-bottom for wires coming in from the left), and a line is drawn from each marker to the point.
+bottom for wires coming in from the left), and from each marker a line to the point, drawn as a
+cable fans in: straight on the way the wires run, in at 45 degrees onto the line they all come
+together on, and on from there as one line (turning square into the point when it is off to
+one side). When the wires are spread wider than they are from the point, the lines go straight
+to it instead.
 Then type the cable's name, or press Enter for the one offered: a cable waiting for its other
 end on another sheet, else the next free <b>W</b> with the page and two digits (W2101 on page
 21). At the cable's other end, do the same with the same name: the two markers of one cable
@@ -2069,12 +2073,13 @@ ends. A wire whose end has a marker already is passed over. One step to undo.
 its pins drawn in a square: while Fan in/out asks you to select, click one of the port's pins.
 It picks every pin of that port (the pins close together round it, not the next port's) and
 rings them; click a picked pin to leave it out, or pins of another port to add them, then
-press Enter and click the cable's point. Each pin gets a short wire (a quarter inch on paper)
-out from the middle of its port, with its marker on the end, numbered by the pin (pin 3 is
-conductor 3); a pin in the middle of the port goes out between the others, on the side of the
-cable's point, and farther when its marker would come within a quarter inch of theirs (a
-port drawn small beside its wires, on a sheet at a smaller scale). A pin that already has a wire is left out: select that wire instead. Pins and
-wires can be mixed; then the conductors are numbered 1, 2, 3... in order.</li>
+press Enter and click the cable's point. The port's markers stand in a column on the cable's
+side of it, a quarter inch apart on paper and at least a quarter inch past its pins, numbered
+by the pin (pin 3 is conductor 3). Each pin gets a short wire to its marker, at 45 degrees and
+then straight, the pins farther from the cable passing outside the nearer ones, so the wires
+never cross the port or each other; from the column the lines go on to the point as above. A
+pin that already has a wire is left out: select that wire instead. Pins and wires can be
+mixed; then the conductors are numbered 1, 2, 3... in order.</li>
 <li>Project properties, Schematic: <b>Number wires</b> (on to start) and the height of wire
 numbers and cross-references.</li>
 <li><b>Number wires on PLC I/O points by their address</b> (Project properties, Schematic, or

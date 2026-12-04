@@ -821,6 +821,52 @@ UNREAD = object()       # (a Properties panel field the battery doesn't read fro
 MAX_K = 100.0
 
 
+def fan_lines(new, ms, q, u, k):
+    """Checks the lines Fan in/out drew from its markers ms ({number: point}) to the cable's
+    point q (u: the way toward it, along x or y), worked out from the markers and q, not from
+    fans.py (the owner, Dec 4 2026: "go at 45s and straights ... Once the wires come
+    together, then it looks like one wire after that"): one line from each marker to q, its
+    pieces along u or at 45 degrees and never back, the last one square into q when q is off
+    to the side; all coming together at one place and on from there as one. When there isn't
+    room for that (the markers spread wider than they are from q), straight lines. Returns
+    "routed" or "straight"."""
+    A = lambda p: p[0] * u[0] + p[1] * u[1]
+    B = lambda p: -p[0] * u[1] + p[1] * u[0]
+    paths = {}
+    for e in new:
+        if isinstance(e, M.Wire) or not isinstance(e, (M.Line, M.Polyline)):
+            continue
+        pts = [e.p1, e.p2] if isinstance(e, M.Line) else list(e.points)
+        n = next((n for n, m in ms.items() if G.dist(m, pts[0]) < 1e-9), None)
+        assert n is not None and n not in paths, "a line from no marker, or two from one"
+        assert G.dist(pts[-1], q) < 1e-6, "marker %s's line ends off the cable's point" % n
+        paths[n] = pts
+    assert set(paths) == set(ms), "markers without a line: %s" % sorted(set(ms) - set(paths))
+    bs = [B(m) for m in ms.values()]
+    tb = min(max(B(q), min(bs)), max(bs))
+    room = max(A(m) + abs(B(m) - tb) for m in ms.values()) <= A(q) + 1e-6 * k
+    if not room:
+        assert all(len(ps) == 2 for ps in paths.values()), \
+            "no room to fan in at 45 degrees, yet not straight lines"
+        return "straight"
+    for n, ps in paths.items():
+        for i, (a, b) in enumerate(zip(ps, ps[1:])):
+            da, db = A(b) - A(a), B(b) - B(a)
+            last = i == len(ps) - 2
+            assert da > -1e-9 * k, "marker %s's line goes back" % n
+            assert abs(db) < 1e-9 * k or abs(abs(db) - da) < 1e-9 * k or (
+                last and abs(da) < 1e-9 * k), \
+                "marker %s's line neither straight, at 45 degrees nor square into the point" % n
+    # (together at one place: where the one farthest out reaches the line they meet on)
+    far = max(ms, key=lambda n: abs(B(ms[n]) - tb))
+    meet = next((p for p in paths[far] if abs(B(p) - tb) < 1e-9 * k), None)
+    assert meet is not None, "the outermost line never reaches the others'"
+    for n, ps in paths.items():
+        assert any(G.dist_to_segment(meet, a, b) < 1e-9 * k for a, b in zip(ps, ps[1:])), \
+            "marker %s's line doesn't come together with the others" % n
+    return "routed"
+
+
 def random_editing(log, out, ops, seed, drawing=None):
     """drawing: a DXF, DWG or project to start from (the owner's own drawings, on their
     computer: they never go in the repository) instead of an empty project. The same seed
@@ -8124,10 +8170,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 c = int(m.attrs["COND"])
                 assert G.dist(m.pin_points()[0][1], want[c]) < 1e-6, \
                     "conductor %d at %r, not %r" % (c, m.pin_points()[0][1], want[c])
-            lines = [e for e in new if isinstance(e, M.Line)]
-            assert sorted((round(l.p1[0], 6), round(l.p1[1], 6)) for l in lines) == \
-                sorted((round(e[0], 6), round(e[1], 6)) for e in ends) and \
-                all(G.dist(l.p2, q) < 1e-9 for l in lines), "the lines to the cable's point"
+            typed = tuple(float(c) for c in fmt(q).split(","))
+            how = fan_lines(new, {int(m.attrs["COND"]): m.pin_points()[0][1] for m in ms},
+                            typed, u, k)
+            BC.CHECKED["fan in/out: lines in at 45 degrees, together as one (%s)" % how] += 1
             after = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires())
             assert after == before_wires, "Fan in/out changed wires"
             return ws
@@ -8210,59 +8256,54 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert set(ms) == want, "markers %s for the port's free pins %s" % (
             sorted(ms), sorted(want))
         stubs = [w for w in new if isinstance(w, M.Wire)]
-        ends = {}
+        # (the owner, Dec 4 2026: the markers in a column on the cable's side, each pin's wire
+        # at 45 degrees then straight to its marker, none crossing, then the lines together)
+        dx, dy = q[0] - mid[0], q[1] - mid[1]
+        u = (1.0 if dx >= 0 else -1.0, 0.0) if abs(dx) >= abs(dy) else \
+            (0.0, 1.0 if dy >= 0 else -1.0)
+        A = lambda x: x[0] * u[0] + x[1] * u[1]
+        B = lambda x: -x[0] * u[1] + x[1] * u[0]
+        front = max(A(pins[port + i][1]) for i in range(5))
+        at, segs = {}, {}
         for i in range(5):
             if port + i in wired:
                 continue
-            a = pins[port + i][1]
-            m = ms[pins[port + i][0]]
-            assert m.attrs["TAG"] == "%s-%s" % (cable, pins[port + i][0])
+            n, a = pins[port + i]
+            m = ms[n]
+            assert m.attrs["TAG"] == "%s-%s" % (cable, n)
             b = m.pin_points()[0][1]
-            if i < 4:
-                assert abs(G.dist(a, b) - fans.STUB * k) < 1e-6, "pin %s's stub %g long" % (
-                    pins[port + i][0], G.dist(a, b))
-            assert any(G.dist(w.points[0], a) < 1e-9 and G.dist(w.points[-1], b) < 1e-9
-                       for w in stubs), "no wire from pin %s to its marker" % pins[port + i][0]
-            ends[i] = (a, b)
-        for i, (a, b) in ends.items():
-            if i < 4:
-                assert G.dist(b, mid) > G.dist(a, mid) + 0.5 * fans.STUB * k, \
-                    "corner pin %d's marker not out from the port" % (i + 1)
-        if 4 in ends:
-            a, b = ends[4]
-            d5 = math.atan2(b[1] - a[1], b[0] - a[0])
-            for i in range(4):
-                c = pins[port + i][1]
-                dc = math.atan2(c[1] - mid[1], c[0] - mid[0])
-                off = abs((d5 - dc + math.pi) % (2 * math.pi) - math.pi)
-                assert off > math.radians(30), "the middle pin's wire toward pin %d" % (i + 1)
-        if 4 in ends:
-            # (the middle pin's stub: STUB long, or longer by quarters of it only as far as its
-            # marker needs to be 1/4" on paper from the others'; the long battery, 0.32.1,
-            # seed 7203, step 427: 0.19" from a corner pin's on a sheet at 1:9)
-            a, b = ends[4]
-            t = G.dist(a, b)
-            steps = (t - fans.STUB * k) / (fans.STUB * k / 4)
-            assert t >= fans.STUB * k - 1e-6 and abs(steps - round(steps)) < 1e-6, \
-                "the middle pin's stub %g long" % t
-            others = [y for j, (_x, y) in ends.items() if j != 4]
-            if round(steps) > 0:
-                u = ((b[0] - a[0]) / t, (b[1] - a[1]) / t)
-                s0 = t - fans.STUB * k / 4
-                b0 = (a[0] + u[0] * s0, a[1] + u[1] * s0)
-                assert any(G.dist(b0, y) < 0.25 * k for y in others), \
-                    "the middle pin's stub longer than it needs (%g)" % t
-                BC.CHECKED["fan in/out: the middle pin's stub made longer to clear the others"] += 1
-        bs = [b for _a, b in ends.values()]
-        assert all(G.dist(x, y) > 0.2 * k for i, x in enumerate(bs) for y in bs[i + 1:]), \
-            "two markers on each other"
-        lines = [x for x in new if isinstance(x, M.Line)]
+            got = [w for w in stubs if G.dist(w.points[0], a) < 1e-9 and
+                   G.dist(w.points[-1], b) < 1e-9]
+            assert len(got) == 1, "no wire from pin %s to its marker" % n
+            for x, y in zip(got[0].points, got[0].points[1:]):
+                da, db = A(y) - A(x), B(y) - B(x)
+                assert da > 1e-9 * k and (abs(db) < 1e-9 * k or abs(abs(db) - da) < 1e-9 * k), \
+                    "pin %s's wire not out at 45 degrees and straight" % n
+            at[n], segs[n] = b, list(zip(got[0].points, got[0].points[1:]))
+        cols = {round(A(b), 6) for b in at.values()}
+        assert len(cols) == 1, "the markers not in one column on the cable's side"
+        need = max([front + fans.STUB * k] + [A(pins[port + i][1]) + abs(
+            B(at[pins[port + i][0]]) - B(pins[port + i][1])) for i in range(5)
+            if port + i not in wired])
+        assert abs(min(A(b) for b in at.values()) - need) < 1e-6 * k, \
+            "the markers' column not just past the pins (%g, not %g)" % (
+                min(A(b) for b in at.values()), need)
+        bs = sorted(B(b) for b in at.values())
+        assert all(y - x > fans.APART * k - 1e-9 * k for x, y in zip(bs, bs[1:])), \
+            "two markers closer than 1/4 inch"
+        names = sorted(segs)
+        for i, x in enumerate(names):
+            for y in names[i + 1:]:
+                assert not any(G.dist_to_segment(c, a0, b0) < 1e-9 * k or
+                               G.dist_to_segment(d, a0, b0) < 1e-9 * k or
+                               bool(G.segment_intersections(a0, b0, c, d))
+                               for a0, b0 in segs[x] for c, d in segs[y]), \
+                    "the wires of pins %s and %s meet" % (x, y)
         # (to the point as typed: fmt keeps 12 digits, 1711.02575258 for 1711.0257525787613;
         # the long battery, 0.32.1, seed 7203, step 948)
         typed = tuple(float(c) for c in fmt(q).split(","))
-        assert sorted((round(ln.p1[0], 6), round(ln.p1[1], 6)) for ln in lines) == \
-            sorted((round(b[0], 6), round(b[1], 6)) for b in bs) and \
-            all(G.dist(ln.p2, typed) < 1e-9 for ln in lines), "the lines to the cable's point"
+        how = fan_lines(new, at, typed, u, k)
+        BC.CHECKED["fan in/out: lines in at 45 degrees, together as one (%s)" % how] += 1
         after = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires()
                        if w.id not in {x.id for x in stubs})
         assert after == before_wires, "Fan in/out changed wires drawn before"

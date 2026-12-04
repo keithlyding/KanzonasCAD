@@ -624,6 +624,16 @@ nobody understands).
   in the program presets it). The taskbar
   icon missing when Update now starts the app again (only then): a fix of its own after
   0.32.1.
+- Fan in/out's lines (owner, Dec 4 2026, from a photo of an M12 port fanned out: "This looks
+  cool but I don't get it", then "go at 45s and straights ... Once the wires come together,
+  then it looks like one wire after that", "towards the center not outside", and of the
+  options asked, B): the port's markers in a column on the cable's side, each pin's wire at
+  45 degrees then straight to its marker, the far pins outside the near ones (none crossing
+  the port or each other); the lines straight on, in at 45 degrees onto the line they come
+  together on, then one line to the point (square into it when it is off to one side;
+  straight lines only when there isn't room). fans.stubs, fans.routes. In the bundle after
+  0.33. Asked too, not answered yet: the wire numbers on a port's short wires print over each
+  other (21003 over 21004 in the photo).
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).

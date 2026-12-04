@@ -93,11 +93,13 @@ NEAR = 1.5         # a connector's pins: each within this many times the closest
 
 class Stub:
     """A conductor from a block's pin (the owner, Dec 3 2026: an IO-Link master's M12 port,
-    its pins drawn in a square): a short wire out from the pin, away from the connector's
-    middle, its marker on the far end and numbered by the pin's name. layer: the wire's."""
+    its pins drawn in a square): a short wire from the pin to its marker on the cable's side
+    of the connector, numbered by the pin's name. path: the wire's points, start to end;
+    layer: the wire's."""
 
-    def __init__(self, insert, name, start, end, layer):
-        self.insert, self.name, self.start, self.end, self.layer = insert, name, start, end, layer
+    def __init__(self, insert, name, path, layer):
+        self.insert, self.name, self.path, self.layer = insert, name, path, layer
+        self.start, self.end = path[0], path[-1]
 
 
 def connector(insert, k):
@@ -135,78 +137,81 @@ def _order(name):
     return (n is None, n or 0, str(name))
 
 
-def stubs(sheet, picks, q, layer):
-    """[Stub] of the picked pins [(insert id, pin index)] of sheet, each out from its
-    connector's middle (the middle pin's toward q), STUB long on paper, on layer; in the order
-    of their numbers. Pins with a wire on them already are left out (their wire is the
-    conductor: select it)."""
+def stubs(sheet, picks, q, layer, u=None):
+    """[Stub] of the picked pins [(insert id, pin index)] of sheet, on layer, in the order of
+    their numbers. Each connector's markers stand in a column on the cable's side of it (u:
+    the way toward q, else axis() of the pins), APART on paper and at least STUB past its
+    pins, in the order its pins come round to them, so no two wires cross; each pin's wire
+    goes at 45 degrees toward its marker's line, then straight to it (the owner, Dec 4 2026:
+    the wires out on the cable's side, not across the connector). Pins with a wire on them
+    already are left out (their wire is the conductor: select it)."""
     from .wires import TOL
     by = {}
     for eid, k in picks:
         e = sheet.entities.get(eid)
         if isinstance(e, M.Insert):
             by.setdefault(eid, (e, []))[1].append(k)
+    if u is None:
+        pts = [sheet.entities[eid].pin_points()[k][1] for eid, ks in
+               ((i, v[1]) for i, v in by.items()) for k in ks
+               if 0 <= k < len(sheet.entities[eid].pin_points())]
+        if not pts:
+            return []
+        u = axis(pts, q)
+    v = (-u[1], u[0])
+    A = lambda p: p[0] * u[0] + p[1] * u[1]
+    B = lambda p: p[0] * v[0] + p[1] * v[1]
+    at = lambda a, b: (a * u[0] + b * v[0], a * u[1] + b * v[1])
+    k_ = sheet.k()
+    gap, eps = APART * k_, 1e-9 * max(k_, 1.0)
     out = []
-    L = STUB * sheet.k()
     for e, ks in by.values():
         pins = e.pin_points()
         ks = [k for k in ks if 0 <= k < len(pins)]
         if not ks:
             continue
-        cx = sum(pins[k][1][0] for k in ks) / len(ks)
-        cy = sum(pins[k][1][1] for k in ks) / len(ks)
-        far = max(math.hypot(pins[k][1][0] - cx, pins[k][1][1] - cy) for k in ks)
-        middle = lambda p: math.hypot(p[0] - cx, p[1] - cy) <= max(far * 0.25, 1e-9)
-        ring = [math.atan2(pins[k][1][1] - cy, pins[k][1][0] - cx) for k in ks
-                if not middle(pins[k][1])]
-        for k in sorted(ks, key=lambda k: (_order(pins[k][0]), k)):
+        front = max(A(pins[k][1]) for k in ks)
+        mid = sum(B(pins[k][1]) for k in ks) / len(ks)
+        spread = max(abs(B(pins[k][1]) - mid) for k in ks)
+        free = [k for k in ks if not any(isinstance(w, M.Wire) and w.touches(pins[k][1], TOL)
+                                         for w in sheet.query_point(pins[k][1], TOL))]
+        if not free:
+            continue
+        near = max(spread * 0.25, eps)
+        up = [k for k in free if B(pins[k][1]) - mid > near]
+        down = [k for k in free if mid - B(pins[k][1]) > near]
+        middle = [k for k in free if k not in up and k not in down]
+        # (round to the column: those going up in the order of their 45-degree lines, the
+        # one nearer the column first; those going down the same way; so none cross)
+        up.sort(key=lambda k: B(pins[k][1]) - A(pins[k][1]))
+        down.sort(key=lambda k: -(B(pins[k][1]) + A(pins[k][1])))
+        middle.sort(key=lambda k: -B(pins[k][1]))
+        place = {}
+        if middle:
+            first = mid + gap * (len(middle) - 1) / 2
+            for j, k in enumerate(middle):
+                place[k] = first - j * gap
+            top, bottom = max(place.values()), min(place.values())
+        else:
+            top = bottom = None
+        last = top
+        for k in up:
+            b = B(pins[k][1])
+            want = mid + gap / 2 if last is None else last + gap
+            last = place[k] = max(want, b)
+        last = bottom
+        for k in down:
+            b = B(pins[k][1])
+            want = mid - gap / 2 if last is None else last - gap
+            last = place[k] = min(want, b)
+        col = max([front + STUB * k_] + [A(pins[k][1]) + abs(place[k] - B(pins[k][1]))
+                                          for k in free])
+        for k in sorted(free, key=lambda k: (_order(pins[k][0]), k)):
             n, p = pins[k]
-            if any(isinstance(w, M.Wire) and w.touches(p, TOL)
-                   for w in sheet.query_point(p, TOL)):
-                continue
-            if middle(p):
-                # (the middle pin: out between the others' wires, on the side of the cable)
-                a = _between(ring, math.atan2(q[1] - p[1], q[0] - p[0]))
-                dx, dy = math.cos(a), math.sin(a)
-            else:
-                dx, dy = p[0] - cx, p[1] - cy
-            d = math.hypot(dx, dy)
-            ux, uy = dx / d, dy / d
-            end = (p[0] + ux * L, p[1] + uy * L)
-            if middle(p):
-                # (out far enough to clear the others' markers: on a sheet at a smaller scale
-                # than its symbols, the port is small beside a stub, and the middle pin's
-                # marker came 0.19" from a corner pin's, its tag over theirs; the long
-                # battery, 0.32.1, seed 7203, step 427, 1:9)
-                ends = [_end(pins[j][1], cx, cy, L) for j in ks
-                        if j != k and not middle(pins[j][1])]
-                gap = APART * sheet.k()
-                t = L
-                while t < 4 * L and any(math.hypot(end[0] - x, end[1] - y) < gap - 1e-9
-                                        for x, y in ends):
-                    t += L / 4
-                    end = (p[0] + ux * t, p[1] + uy * t)
-            out.append(Stub(e, n, p, end, layer))
+            a0, b0 = A(p), B(p)
+            turn = at(a0 + abs(place[k] - b0), place[k])
+            out.append(Stub(e, n, _tidy([p, turn, at(col, place[k])], eps), layer))
     return out
-
-
-def _end(p, cx, cy, L):
-    """Where a pin's stub away from the connector's middle (cx, cy) ends, L long."""
-    dx, dy = p[0] - cx, p[1] - cy
-    d = math.hypot(dx, dy)
-    return (p[0] + dx / d * L, p[1] + dy / d * L)
-
-
-def _between(angles, toward):
-    """The direction halfway between two neighbors of angles (radians round a point) nearest
-    the direction toward; toward itself when there are none."""
-    if not angles:
-        return toward
-    a = sorted(x % (2 * math.pi) for x in angles)
-    mids = [(x + ((a[(i + 1) % len(a)] - x) % (2 * math.pi) or 2 * math.pi) / 2)
-            for i, x in enumerate(a)]
-    off = lambda m: abs((m - toward + math.pi) % (2 * math.pi) - math.pi)
-    return min(mids, key=off)
 
 
 def numbers(items):
@@ -219,19 +224,130 @@ def numbers(items):
     return [str(i) for i in range(1, len(items) + 1)]
 
 
+LANE = 0.125       # paper inches between two conductors' lines running side by side
+RUN = 0.25         # paper inches the conductors run as one before turning to the point
+
+
+def axis(points, q):
+    """The way toward q from the middle of points, as a unit vector along x or y (whichever
+    way q is farther off)."""
+    cx = sum(p[0] for p in points) / len(points)
+    cy = sum(p[1] for p in points) / len(points)
+    dx, dy = q[0] - cx, q[1] - cy
+    if abs(dx) >= abs(dy):
+        return (1.0 if dx >= 0 else -1.0, 0.0)
+    return (0.0, 1.0 if dy >= 0 else -1.0)
+
+
+def way(wire_ends, pins, q):
+    """The way the fan runs toward q: the way the wires run out at their ends (wire_ends:
+    [(wire, end)]) when they all run out one way, along x or y, and no pins are fanned with
+    them; else axis() of the ends and pins."""
+    if wire_ends and not pins:
+        dirs = set()
+        for w, p in wire_ends:
+            _p, inner = _near_end(w, p)
+            dx, dy = p[0] - inner[0], p[1] - inner[1]
+            if abs(dx) > 1e-9 and abs(dy) <= 1e-9:
+                dirs.add((1.0 if dx > 0 else -1.0, 0.0))
+            elif abs(dy) > 1e-9 and abs(dx) <= 1e-9:
+                dirs.add((0.0, 1.0 if dy > 0 else -1.0))
+            else:
+                dirs.add(None)
+        if len(dirs) == 1 and None not in dirs:
+            return dirs.pop()
+    pts = [p for _w, p in wire_ends] + list(pins)
+    return axis(pts, q) if pts else None
+
+
+def routes(points, q, k, u=None):
+    """[[point...]] a path from each of points (the markers) to q (the cable's point), drawn
+    as a cable fans in (the owner, Dec 4 2026: "go at 45s and straights ... Once the wires
+    come together, then it looks like one wire after that"; not across the connector, round
+    the outside of its pins): from its marker out sideways at 45 degrees to a lane of its own
+    (only when another marker or lane is in its way: one beside it nearer the point), straight
+    toward the point, then in at 45 degrees onto the line they all come together on, and on
+    from there as one, to q (in at 45 degrees, or square when q is too far to one side). Lanes are LANE apart on paper (k: the sheet's paper inch). None
+    when there isn't room for that between the markers and q: then straight lines are drawn.
+    u: the way toward q (else axis() of points)."""
+    if not points:
+        return []
+    u = u or axis(points, q)
+    v = (-u[1], u[0])
+    A = lambda p: p[0] * u[0] + p[1] * u[1]
+    B = lambda p: p[0] * v[0] + p[1] * v[1]
+    at = lambda a, b: (a * u[0] + b * v[0], a * u[1] + b * v[1])
+    g, eps = LANE * k, 1e-9 * max(k, 1.0)
+    qa, qb = A(q), B(q)
+    mid = sum(B(p) for p in points) / len(points)
+    lanes = {}
+    order = sorted(range(len(points)), key=lambda i: (-A(points[i]), abs(B(points[i]) - qb)))
+    for i in order:
+        b = B(points[i])
+        side = b - mid if abs(b - mid) > eps else b - qb
+        step = g if side >= 0 else -g
+        # (in the way: the lanes taken, and the markers ahead, nearer the point)
+        taken = list(lanes.values()) + [B(points[j]) for j in lanes]
+        lane = b
+        while any(abs(lane - x) < g - eps for x in taken):
+            lane += step
+        lanes[i] = lane
+    lo, hi = min(lanes.values()), max(lanes.values())
+    tb = min(max(qb, lo), hi)                   # (the line they come together on)
+    out_end = {i: A(points[i]) + abs(lanes[i] - B(points[i])) for i in lanes}
+    need = max(out_end[i] + abs(lanes[i] - tb) for i in lanes)
+    last = qa - abs(qb - tb)                    # (from here in to q at 45 degrees)
+    if need > last + eps:
+        # (no room for that: the one line runs on level with q, then turns square into it)
+        last = qa
+    if need > last + eps:
+        return None
+    m = min(need + RUN * k, last)              # (where they all are one)
+    out = []
+    for i, p in enumerate(points):
+        lane = lanes[i]
+        path = [p, at(out_end[i], lane), at(m - abs(lane - tb), lane), at(m, tb),
+                at(last, tb), q]
+        out.append(_tidy(path, eps))
+    return out
+
+
+def _tidy(path, eps):
+    """path without repeated points or points in the middle of a straight run."""
+    out = [path[0]]
+    for x in path[1:]:
+        if abs(x[0] - out[-1][0]) <= eps and abs(x[1] - out[-1][1]) <= eps:
+            continue
+        if len(out) >= 2:
+            a, b = out[-2], out[-1]
+            ab, bx = math.hypot(b[0] - a[0], b[1] - a[1]), math.hypot(x[0] - b[0], x[1] - b[1])
+            # (b off the line from a to x by less than eps, and between them)
+            if abs((b[0] - a[0]) * (x[1] - b[1]) - (b[1] - a[1]) * (x[0] - b[0])) <= \
+                    eps * (ab + bx) and \
+                    (b[0] - a[0]) * (x[0] - b[0]) + (b[1] - a[1]) * (x[1] - b[1]) > 0:
+                out[-1] = x
+                continue
+        out.append(x)
+    return out
+
+
 def place(ed, project, sheet, defn, items, q, cable, layer=None):
     """In edit ed: a marker of cable on each (wire, end) or Stub of items, numbered as
-    numbers() says, and a line from each to q (the cable's point), on layer (else the
-    wire's); a Stub's wire drawn first, from its pin. Returns [marker]."""
+    numbers() says, and from each a line to q (the cable's point), as routes() draws them (a
+    polyline each; straight lines when there isn't room), on layer (else the wire's); a
+    Stub's wire drawn first, from its pin. Returns [marker]."""
     defn = M.ensure_block(ed, project, defn)
     if "SYMBOLS" not in project.layers:
         ed.layer("SYMBOLS", None, M.Layer("SYMBOLS", M.ADAPTIVE).to_dict())
     cable = cable.strip().upper()
     tag_h = project.settings.get("tag_height") * sheet.k()
     out = []
-    for x, n in zip(items, numbers(items)):
+    u = way([x for x in items if not isinstance(x, Stub)],
+            [x.start for x in items if isinstance(x, Stub)], q)
+    paths = routes([x.end if isinstance(x, Stub) else x[1] for x in items], q, sheet.k(), u)
+    for j, (x, n) in enumerate(zip(items, numbers(items))):
         if isinstance(x, Stub):
-            w = ed.add(sheet, M.Wire([x.start, x.end], layer=x.layer))
+            w = ed.add(sheet, M.Wire(x.path, layer=x.layer))
             p = x.end
         else:
             w, p = x
@@ -239,7 +355,9 @@ def place(ed, project, sheet, defn, items, q, cable, layer=None):
         ins = M.Insert(defn.name, p, 0.0, 1.0, False, attrs, defn, tag_h,
                        layer="SYMBOLS")
         out.append(ed.add(sheet, ins))
-        if math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-9:
+        if paths is not None and len(paths[j]) > 2:
+            ed.add(sheet, M.Polyline(paths[j], layer=layer or w.layer))
+        elif math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-9:
             ed.add(sheet, M.Line(p, q, layer=layer or w.layer))
     return out
 

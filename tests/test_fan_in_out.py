@@ -75,8 +75,14 @@ class FanInOutTest(unittest.TestCase):
         cable = fans.next_cable(self.p, s)
         self.assertEqual({m.attrs["CABLE"] for m in ms}, {"W%s01" % self.p.sheet_number(s)})
         self.assertNotEqual(cable, ms[0].attrs["CABLE"])        # (the next one offered moves on)
-        lines = [e for e in s.entities.values() if isinstance(e, M.Line) and e.p2 == (8.0, 5.0)]
-        self.assertEqual(len(lines), 3)
+        # (the owner, Dec 4 2026: on the way the wires run, together at 45 degrees onto the
+        # nearest one's line, then as one, turning square into the point off to the side)
+        paths = sorted([[tuple(x) for x in e.points] for e in s.entities.values()
+                        if isinstance(e, M.Polyline) and not isinstance(e, M.Wire)],
+                       key=lambda ps: -ps[0][1])
+        self.assertEqual(paths, [[(6.0, 8.0), (6.25, 8.0), (7.25, 7.0), (8.0, 7.0), (8.0, 5.0)],
+                                 [(6.0, 7.5), (6.75, 7.5), (7.25, 7.0), (8.0, 7.0), (8.0, 5.0)],
+                                 [(6.0, 7.0), (8.0, 7.0), (8.0, 5.0)]])
         self.assertEqual(len(s.entities), n + 6)
         # (no cross-reference text on them: their number shows)
         texts = [t for _x, _y, t, *_r in xrefs.live(self.p, s)]
