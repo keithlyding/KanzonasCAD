@@ -235,8 +235,16 @@ def _update(ed, project, key, after):
     head, rows = table(project, key)
     # (a table of contents or bill of materials, drawn again by itself at every change, takes
     # away only its table: what was drawn on its page stays; the battery, 0.32.3, seed 8102: a
-    # symbol placed on a bill of materials page was erased by the list drawn again for it)
-    own = (lambda e: e.layer == LAYER) if key in ("contents", "bom") else (lambda e: True)
+    # symbol placed on a bill of materials page was erased by the list drawn again for it),
+    # the pieces it drew there by their ids (Sheet.report_ids): a copy of one of them pasted
+    # on its page is on its layer too, and stays (the long battery, 0.32.3, seed 32305, step
+    # 2614: the parts pasted with it drew the list again in the same step); a page drawn
+    # before 0.32.3, by its layer
+    def own(s):
+        if key not in ("contents", "bom"):
+            return lambda e: True
+        ids = set(s.report_ids)
+        return lambda e: e.layer == LAYER and (not ids or e.id in ids)
     got = pages(project, shape, head, rows)
     if LAYER not in project.layers:
         ed.layer(LAYER, None, M.Layer(LAYER).to_dict())
@@ -248,8 +256,9 @@ def _update(ed, project, key, after):
         # seed 409)
         if i < len(old):
             s = old[i]
+            mine = own(s)
             for eid, e in list(s.entities.items()):
-                if own(e):
+                if mine(e):
                     ed.remove(s, eid)
             ed.sheet_meta(s, title=name, **_layout(shape))
         else:
@@ -259,8 +268,7 @@ def _update(ed, project, key, after):
             s.set_meta(meta)
             s.report = key
             ed.add_sheet(s, at + i)
-        for e in ents:
-            ed.add(s, e)
+        ed.sheet_meta(s, report_ids=[ed.add(s, e).id for e in ents])
         made.append(s)
     for s in old[len(got):]:
         ed.remove_sheet(s)

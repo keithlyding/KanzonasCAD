@@ -46,6 +46,9 @@ build fails without them.
 - Trim could cut a wire at a line a hair from another wire or a pin (a column line of a bill
   of materials table, say), leaving its end so near it that it looked joined. It now stops
   short of it, as it does at a wire it only crossed.
+- Lines or texts copied from a bill of materials or table of contents and pasted on one of
+  its pages were taken away the next time the list was drawn again (at once, when parts were
+  pasted with them). The list now takes away only what it drew itself.
 
 ## 0.32.2
 

@@ -146,5 +146,31 @@ class BomSheetAutoTest(unittest.TestCase):
         self.assertIn("CR1, CR301", self.texts())
         self.assertFalse(report_sheets.stale(self.p, "bom"))
 
+    def test_a_copy_of_its_pieces_on_its_page_stays(self):
+        # (the long battery, seed 32305, step 2614: a table line copied with parts, pasted
+        # with Enter on a bill of materials page: the parts drew the list again in the same
+        # step, which took the pasted line away, on its layer as the list's own are; only
+        # what the list drew goes, saved and opened too)
+        page = self.page()
+        line = next(e for e in page.entities.values() if isinstance(e, M.Line))
+        with self.p.edit("Paste") as ed:
+            copy = ed.add(page, line.copy(id=None).moved(0.0, -0.5))
+            ed.add(self.s, M.Insert("Relay base", (6, 3), defn=self.p.blocks["Relay base"],
+                                    attrs={"TAG": "CR2"}))
+        self.assertIn("CR1, CR2", self.texts())
+        self.assertIn(copy.id, page.entities)
+        p2 = M.Project.from_dict(self.p.to_dict())
+        self.assertEqual(sorted(next(s for s in p2.sheets if s.report == "bom").report_ids),
+                         sorted(page.report_ids))
+        with self.p.edit("add") as ed:
+            ed.add(self.s, M.Insert("Relay base", (9, 3), defn=self.p.blocks["Relay base"],
+                                    attrs={"TAG": "CR3"}))
+        self.assertIn("CR1, CR2, CR3", self.texts())
+        self.assertIn(copy.id, self.page().entities)
+        self.assertEqual(len([e for e in self.page().entities.values()
+                              if e.layer == report_sheets.LAYER and e.id not in
+                              self.page().report_ids]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

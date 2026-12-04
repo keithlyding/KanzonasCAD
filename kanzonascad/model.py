@@ -3787,6 +3787,8 @@ class Sheet:
         self.report = ""                    # (a report sheet: which report, report_sheets.py)
         self.report_sig = ""                # (and what its table was drawn from: a table of
                                             # contents drawn again only when that changed)
+        self.report_ids = []                # (and the ids of what it drew there: drawn again,
+                                            # only those go, report_sheets._update)
         self.pin_order = []                 # a block editor's sheet: its pin markers' ids in
                                             # the order set in Pins... (block_editor.to_block)
         self.pin_layers = {}                # a block editor's sheet: {pin marker id: the wire
@@ -4046,6 +4048,8 @@ class Sheet:
             d["report"] = self.report
         if self.report_sig:
             d["report_sig"] = self.report_sig
+        if self.report_ids:
+            d["report_ids"] = list(self.report_ids)
         if self.terminal_labels:
             d["terminal_labels"] = True
         if self.pin_order:
@@ -4124,6 +4128,7 @@ class Sheet:
         self.udt_types = dict(d.get("udt_types") or {})
         self.report = str(d.get("report", "") or "")
         self.report_sig = str(d.get("report_sig", "") or "")
+        self.report_ids = [int(i) for i in (d.get("report_ids") or [])]
         self.terminal_labels = bool(d.get("terminal_labels", False))
         self.version += 1
 

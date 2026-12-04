@@ -2155,7 +2155,9 @@ of 3)"), in the room the border and title block leave; a cell too long for its c
 "…". The bill of materials and the table of contents keep themselves up to date: an edit that
 changes what they list (a part added, erased, retagged or given a catalog number, a sheet
 added, moved or renumbered) draws them again in that same step, and one Undo puts both back;
-moving a part or drawing wires leaves them as they are. The other reports aren't kept up to
+moving a part or drawing wires leaves them as they are. Drawn again, they take away only the
+table they drew: what you draw or paste on their pages stays, even copies of the table's own
+lines and texts. The other reports aren't kept up to
 date as you draw (that would slow every change on a big project): <b>Update report
 sheets</b> (Reports menu) draws every report sheet again from the drawing as it is, and picking a
 report that has sheets already draws it again there. One Undo each. Report sheets are titled in title case

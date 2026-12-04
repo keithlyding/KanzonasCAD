@@ -3136,7 +3136,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         from . import tags
         meta = cur.meta_dict()
         for k in ("id", "number", "xref_shown", "xref_frozen", "no_dots", "number_from",
-                  "udts", "udt_types"):
+                  "udts", "udt_types", "report_ids"):
             meta.pop(k, None)
         meta["title"] = copy_title(cur.title, [x.title for x in p.sheets])
         s = p.make_sheet(meta["title"])
