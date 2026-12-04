@@ -565,6 +565,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         self._cmd_act("leader", "L&eader", C.LeaderCmd, "Leader")
         self._cmd_act("dash_box", "Dashed bo&x", C.DashBoxCmd, "Dashed box")
         self._cmd_act("dash_poly", "Dashed &polygon", C.DashPolygonCmd, "Dash poly")
+        self._cmd_act("detail", "De&tail view", C.DetailCmd, "Detail view")
         self._cmd_act("ladder", "La&dder", C.LadderCmd, "Ladder")
         self._cmd_act("hatch", "&Hatch", C.HatchCmd, "Hatch")
         self._cmd_act("mtext", "&Multiline text", C.MTextCmd, "Multiline text")
@@ -884,7 +885,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         for k in ("line", "polyline", "rect", "CIRCLE", "arc", "text", "mtext", "hatch", None,
                   "wire", "bus", "ladder",
                   "wire_cross", "sig_arrows", "fan", None,
-                  "dim_linear", "dim_aligned", "leader", "dash_box", "dash_poly", None, "rail",
+                  "dim_linear", "dim_aligned", "leader", "dash_box", "dash_poly", "detail", None, "rail",
                   "duct"):
             if k == "CIRCLE":
                 cm = m.addMenu("&Circle")
@@ -1061,7 +1062,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                  a["erase"], a["align_obj"], a["distribute"]]),
             ("Dimensions", "small", [a["dim_linear"], a["dim_aligned"], a["leader"],
                                       a["dim_units"]]),
-            ("Real size", "small", [a["scale"], a["sheet_scale"]]),
+            # (Detail view, 0.33: a blowup of a part of a panel, on this sheet or another)
+            ("Real size", "small", [a["scale"], a["sheet_scale"], a["detail"]]),
             ("Arrange", "large", [a["align_obj"], a["distribute"]]),
             # (Terminal strips: on the Panel tab, as AutoCAD Electrical's terminal strip editor)
             ("Terminals", "large", [a["terminal_strips"], a["term_fp_num"],
@@ -1244,6 +1246,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         v.sheetChanged.connect(lambda v=v: self._ribbon_for_sheet(v))
         v.commandChanged.connect(self._update_ui)
         v.editTextRequested.connect(self.edit_text)
+        v.detailPartnerRequested.connect(self.go_to_partner)
         v.titleBlockDoubleClicked.connect(self.project_properties)
         v.attributesRequested.connect(self.edit_attributes)
         v.wireNumberRequested.connect(self.edit_wire_number)
@@ -4125,6 +4128,27 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         v.zoom_to(e.bbox(), (LEAST[0] * k, LEAST[1] * k))
         return True
 
+    def go_to_partner(self, ent):
+        """A detail view's callout double-clicked: its detail shown, and the other way round
+        (0.33)."""
+        v = self.view()
+        if v is None:
+            return
+        from . import details
+        got = details.partner(v.project, v.sheet(), ent)
+        if got is None:
+            self._say("Its other half isn't there")
+            return
+        s, e = got
+        if v.cmd is not None:
+            v.cancel()
+        if s.id != v.sheet_id:
+            self._leave_title_block(v)
+            v.show_sheet(s.id)
+        v.set_selection({e.id})
+        k = s.k()
+        v.zoom_to(e.bbox(), (8.0 * k, 6.0 * k))
+
     def show_materials(self):
         v = self.view()
         if v is None:
@@ -5127,7 +5151,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                   "lay_lock", "lay_unlock",
                   "line", "polyline", "rect", "circle", "circle_d", "circle_2p", "circle_3p",
                   "circle_ttr", "arc", "text", "move", "copy", "rotate",
-                  "scale", "mirror", "array", "array_edit", "offset", "dash_box", "dash_poly", "ladder", "number",
+                  "scale", "mirror", "array", "array_edit", "offset", "dash_box", "dash_poly", "detail", "ladder", "number",
                   "erase", "trim", "join", "paste",
                   "scoot", "align_dev", "align_obj", "distribute", "trim_wire", "wire_label", "wire_size", "wire_color", "del_wire", "del_dot",
                   "clean_wires", "del_comp", "wire_layers"):

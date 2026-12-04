@@ -75,6 +75,7 @@ from kanzonascad import strips as strips_mod  # noqa: E402
 from kanzonascad import xrefs as XR  # noqa: E402
 from kanzonascad import udts as UDT  # noqa: E402
 from kanzonascad import fans  # noqa: E402
+from kanzonascad import details as details_mod  # noqa: E402
 from kanzonascad.stripgroups import GROUP as STRIPGRP  # noqa: E402
 from tests import battery_checks as BC  # noqa: E402
 
@@ -8406,6 +8407,106 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert norm(p.to_dict()) == after, "Redo didn't put the numbering back"
         BC.CHECKED["terminal footprints numbered: one Undo step"] += 1
 
+    def op_detail():
+        # (0.33: Detail view through its command: a window, a rectangle or a circle, on the
+        # sheet shown; a scale typed or Enter; placed on this sheet or another, gone to while
+        # the command goes on. The pair worked out from what was typed; then each half
+        # double-clicked goes to the other)
+        nonlocal s
+        from kanzonascad import details
+        src = s
+        shape = rnd.choice(["rect", "circle"])
+        a, b = pt(), pt()
+        typed_a = tuple(float(c) for c in fmt(a).split(","))
+        typed_b = tuple(float(c) for c in fmt(b).split(","))
+        if shape == "rect" and (abs(typed_a[0] - typed_b[0]) < 1e-9 or
+                                abs(typed_a[1] - typed_b[1]) < 1e-9):
+            return
+        if shape == "circle" and G.dist(typed_a, typed_b) < 1e-9:
+            return
+        v.run(C.DetailCmd)
+        if src not in p.sheets:
+            assert v.cmd is None, "Detail view started on the title block"
+            BC.CHECKED["detail view: refused on the title block"] += 1
+            return
+        target = rnd.choice(p.sheets)
+        how = rnd.choice(["enter", "2:1", "1:2", "3x", "1.5"])
+        used = {e.letter for _sh, e in details.views(p)}
+        before = {sh.id: set(sh.entities) for sh in p.sheets}
+        try:
+            if shape == "circle":
+                v.input_text("C")
+                v.input_text(fmt(a))
+                v.input_text(fmt(b))
+            else:
+                v.input_text(fmt(a))
+                v.input_text("#" + fmt(b))      # (a point: a plain x,y is the size)
+            if how == "enter":
+                v.cmd.enter()
+            else:
+                v.input_text(how)
+            if target is not src:
+                v.show_sheet(target.id)
+                APP.processEvents()
+                assert isinstance(v.cmd, C.DetailCmd), "Detail view stopped on another sheet"
+            q = pt()
+            v.input_text(fmt(q))
+        finally:
+            finish()
+        typed_q = tuple(float(c) for c in fmt(q).split(","))
+        new = {sh.id: [sh.entities[i] for i in sh.entities if i not in before[sh.id]]
+               for sh in p.sheets}
+        got_c = [e for e in new[src.id] if isinstance(e, M.Callout)]
+        got_d = [e for e in new[target.id] if isinstance(e, M.Detail)]
+        assert len(got_c) == 1 and len(got_d) == 1, \
+            "Detail view made %d callouts and %d details" % (len(got_c), len(got_d))
+        c, d = got_c[0], got_d[0]
+        # (on its own sheet only the detail: nothing it shows is an object there)
+        assert len(new[target.id]) == (2 if target is src else 1), \
+            "the detail's sheet got %d objects" % len(new[target.id])
+        if shape == "rect":
+            want = (min(typed_a[0], typed_b[0]), min(typed_a[1], typed_b[1]),
+                    max(typed_a[0], typed_b[0]), max(typed_a[1], typed_b[1]))
+        else:
+            r = G.dist(typed_a, typed_b)
+            want = (typed_a[0] - r, typed_a[1] - r, typed_a[0] + r, typed_a[1] + r)
+        assert c.shape == shape and all(abs(x - y) <= 1e-9 * max(1.0, abs(y))
+                                        for x, y in zip(c.box, want)), \
+            "the callout's window is %s, not %s %s" % (c.box, shape, want)
+        ratio = {"enter": 2 * src.scale, "2:1": 2.0, "1:2": 0.5, "3x": 3 * src.scale,
+                 "1.5": 1.5}[how]
+        assert abs(d.factor * target.scale - ratio) <= 1e-9 * ratio, \
+            "the detail is at %g, not %g (typed %s)" % (d.factor * target.scale, ratio, how)
+        assert d.at == typed_q, "the detail is at %s, not %s" % (d.at, typed_q)
+        assert c.link == d.link, "the callout and its detail aren't linked"
+        n = 0
+        while details.letter(n) in used:
+            n += 1
+        assert c.letter == details.letter(n), "letter %s, not the next free %s" % (
+            c.letter, details.letter(n))
+        # (as a DXF has it: every line inside the frame)
+        fx0, fy0, fx1, fy1 = d.frame()
+        eps = 1e-6 * max(1.0, abs(fx0), abs(fx1), abs(fy0), abs(fy1))
+        for e in details.plain_entities(p, d):
+            if isinstance(e, M.Line):
+                for x, y in (e.p1, e.p2):
+                    if shape == "circle":
+                        assert G.dist((x, y), d.at) <= (fx1 - fx0) / 2 + eps, \
+                            "a line of detail %s out of its circle" % d.letter
+                    else:
+                        assert fx0 - eps <= x <= fx1 + eps and fy0 - eps <= y <= fy1 + eps, \
+                            "a line of detail %s out of its frame" % d.letter
+        BC.CHECKED["detail view: as typed, its lines inside its frame"] += 1
+        if rnd.random() < 0.5:
+            win.go_to_partner(src.entities[c.id])
+            assert v.sheet() is target and v.selection() == {d.id}, \
+                "double-clicking the callout didn't go to its detail"
+            win.go_to_partner(target.entities[d.id])
+            assert v.sheet() is src and v.selection() == {c.id}, \
+                "double-clicking the detail didn't go to its callout"
+            BC.CHECKED["detail view: double-click goes to the other half"] += 1
+        s = v.sheet()
+
     table = [(op_wire, 18), (op_bus, 3), (op_symbol, 14), (op_line, 4), (op_text, 3),
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
@@ -8427,7 +8528,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_terminals_on_junctions, 2),
              (op_fan, 2),
              (op_fan_pins, 2),
-             (op_number_footprints, 2)]
+             (op_number_footprints, 2),
+             (op_detail, 2)]
     fns = [f for f, w in table for _i in range(w)]
     roundtrips = 0
     path = os.path.join(out, "random.kzcad")
@@ -8451,6 +8553,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                            drag=name in ("wire_run", "grips", "stretch"))
             BC.arrows_follow_sources(p)
             BC.sheets_follow_project(p)
+            BC.details_whole(p)
             check_sheet(s)
             blocks_known(p, s)
             BC.check_index(s, crnd)
@@ -8792,6 +8895,15 @@ def mixed_project(win):
         # edit closes)
         ed.layer("LADDER", None, M.Layer("LADDER", M.ADAPTIVE).to_dict())
         ed.add(s, M.Ladder((25, 10.5), (31, 10.5), rungs=8, spacing=0.5, height=0.1))
+    # (0.33) a detail view: the panel's footprints round (30, 20), on the first sheet at twice
+    # the panel's scale; its texts filled in when the edit closes
+    with p.edit("Detail view") as ed:
+        ed.add(panel, M.Callout("rect", (27, 17, 33, 23), "A", 1, height=0.1 * panel.k()))
+        ed.add(p.sheets[0], M.Detail("rect", (27, 17, 33, 23), (8, 14),
+                                     2 * panel.scale / p.sheets[0].scale, "A", 1,
+                                     height=0.1 * p.sheets[0].k()))
+    BC.details_whole(p)
+    assert len(details_mod.pairs(p)) == 1, details_mod.pairs(p)
     # locations: the schematic and the panel in the MCP, the coil in the field (its own LOC),
     # and the run between them given a cable (Cables between locations)
     from kanzonascad import pull

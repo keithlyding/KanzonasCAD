@@ -129,6 +129,7 @@ class CadView(QWidget):
     sheetChanged = Signal()
     editTextRequested = Signal(object)
     titleBlockDoubleClicked = Signal()
+    detailPartnerRequested = Signal(object)     # (a detail's callout or view: go to the other)
     attributesRequested = Signal(object)        # a block reference double-clicked
     wireNumberRequested = Signal(object)        # a wire double-clicked
     contextMenuWanted = Signal(object)          # global QPoint
@@ -1296,6 +1297,10 @@ class CadView(QWidget):
             if isinstance(ent, (M.Insert, M.Run)):
                 self._window = None
                 self.attributesRequested.emit(ent)
+                return
+            if isinstance(ent, (M.Callout, M.Detail)):
+                self._window = None
+                self.detailPartnerRequested.emit(ent)
                 return
             if isinstance(ent, M.Wire):
                 self._window = None

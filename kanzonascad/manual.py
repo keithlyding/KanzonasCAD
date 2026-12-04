@@ -2843,6 +2843,47 @@ Leaders and multileaders in a DXF or DWG come in as leaders (a multileader's not
 number with it; a DWG's multileaders aren't readable yet).</li>
 </ul>
 
+<h3>Detail views</h3>
+<p>A <b>detail view</b> shows a part of a sheet bigger, on another sheet (or on the same one),
+and keeps showing it as that part is now: move a footprint, add a wire or renumber a terminal
+there and the detail shows it at once. Use it for a crowded corner of a panel, a terminal
+strip or a DIN rail you want to show at a readable size.</p>
+<ul>
+<li><b>Detail view</b> (DETAIL, DV, DETAILVIEW; Draw menu, and the Panel tab: Real size): pick
+two opposite corners of the window round the part to show, or type <b>C</b> first for a round
+window (click its middle, then its edge, or type its radius). Then type the detail's
+<b>scale</b>, as <code>2:1</code>, <code>1:4</code> or a plain number (paper inches per real
+inch: <code>0.5</code> is 1:2), or <code>3x</code> for three times the sheet's own; Enter takes
+twice the sheet's. Then click where the detail goes. To put it on another sheet, go to that
+sheet in the Sheets panel while the command waits: it goes on there.</li>
+<li>Around the window goes the <b>callout</b>: the window's outline and a bubble joined to it by
+a short line, the detail's <b>letter</b> over the page it is on (a dash when it is on the same
+sheet). The <b>detail</b> is a frame of the window's shape, with what the window holds drawn
+inside it at its scale, and its title under it: <b>DETAIL A</b>, then <b>SCALE 2:1, FROM SHEET
+4</b>. The scale is the detail's scale to real size, so a detail of a panel drawn at 1:4 shown
+at 1:2 reads SCALE 1:2.</li>
+<li>Letters go A, B, C... (then AA, AB...), skipping I, O and Q, which read as 1, 0 and O.</li>
+<li>Both texts look after themselves: renumber, move, add or delete sheets, or change a sheet's
+scale, and the bubble's page and the title follow. A new scale for the detail's sheet keeps the
+detail the same size on paper and at the same scale.</li>
+<li><b>Double-click</b> a callout to go to its detail, or a detail to go to its callout.</li>
+<li>What a detail shows is only a picture of the other sheet: it can't be selected or changed
+there, and it is never counted in the bill of materials, device tags, wire numbers or any
+report. Click the detail's frame or title to select it; inside the frame selects nothing.
+To change what it shows, change the sheet it comes from.</li>
+<li>A callout and its detail go together: erase either one and the other goes too (Undo brings
+both back), and deleting the sheet that holds one deletes the other. Copy or paste both (a
+callout and its detail on the same sheet) and the copies are a new pair with the next letter;
+a callout or a detail copied alone isn't made.</li>
+<li>Grips: a callout's window corners (a round one: its middle and its edge) change the window,
+and the detail shows the new one at once; its bubble's grip drags the bubble anywhere. A
+detail's grip moves it; <b>Scale</b> makes it bigger or smaller (its scale changes with it).
+Turning or mirroring a detail moves it but keeps it upright.</li>
+<li>Its texts are paper-sized (the tag height in Project properties) and both halves go on
+layer NOTES. Printed and in PDFs a detail is drawn as you see it; in a DXF what it shows goes out
+as plain lines and texts, cut at the frame (curves as short lines), with its frame and title.</li>
+</ul>
+
 <h2>Selecting and grips</h2>
 <ul>
 <li>The object under the cursor <b>lights up</b> (a bright line with a blue glow) and the

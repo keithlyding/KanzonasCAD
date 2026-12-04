@@ -72,6 +72,11 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
             continue
         # block references go out as their lines and texts, on the reference's layer
         ents.extend(e.exploded() if isinstance(e, (M.Insert, M.Composite)) else [e])
+        if isinstance(e, M.Detail):
+            # (what a detail view shows: its callout's sheet cut at the window, as plain
+            # lines and texts; 0.33)
+            from .details import plain_entities
+            ents.extend(plain_entities(project, e))
     for (p, u, _cu, st), (jid, _cid) in zip(jumps, crossings.jump_wires(project, sheet)):
         if st == "loop":
             # (on the jumping wire's layer, in its color: the loop is a piece of it)

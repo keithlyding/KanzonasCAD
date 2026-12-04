@@ -3494,3 +3494,46 @@ def sheets_follow_project(project):
         off = [(k, d.get(k), v) for k, v in want.items() if d.get(k) != v]
         assert not off, "sheet %r follows the project's layout but has %r" % (s.title, off)
     CHECKED["sheets that follow the project have its size and zones"] += 1
+
+
+def details_whole(project):
+    """(0.33) Every detail view whole and true after every step: on each sheet the callouts
+    and details it keeps track of are those it holds; each link one callout and one detail;
+    one letter a pair, never I, O or Q; the detail's window, shape and sheet its callout's;
+    the bubble names the detail's page ("-" on the callout's own sheet), and the title its
+    letter, its scale (paper per real inch: its factor times its sheet's scale) and, from
+    another sheet, that sheet's page."""
+    from kanzonascad import model as M
+    found = {}
+    for s in project.sheets:
+        mine = {i for i, e in s.entities.items() if isinstance(e, (M.Callout, M.Detail))}
+        assert mine == set(s.views), "sheet %r keeps track of detail views %s, holds %s" % (
+            s.title, sorted(s.views), sorted(mine))
+        for i in mine:
+            e = s.entities[i]
+            found.setdefault(e.link, ([], []))[isinstance(e, M.Detail)].append((s, e))
+    letters = set()
+    for link, (cs, ds) in found.items():
+        assert len(cs) == 1 and len(ds) == 1, "detail link %d: %d callouts, %d details" % (
+            link, len(cs), len(ds))
+        (csh, c), (dsh, d) = cs[0], ds[0]
+        assert c.letter == d.letter, "callout %s, detail %s" % (c.letter, d.letter)
+        assert c.letter not in letters, "two details lettered %s" % c.letter
+        assert c.letter and not set(c.letter) & set("IOQ"), "a detail lettered %s" % c.letter
+        letters.add(c.letter)
+        same = csh is dsh
+        page = "-" if same else project.sheet_number(dsh)
+        assert c.page == page, "callout %s names page %r, its detail is on %r" % (
+            c.letter, c.page, page)
+        r = d.factor * dsh.scale
+
+        def num(x):
+            return "%.3g" % x if x < 1000 else "%d" % round(x)
+        scale = "%s:1" % num(r) if r >= 1 else "1:%s" % num(1 / r)
+        sub = "SCALE " + scale + ("" if same else ", FROM SHEET %s" % project.sheet_number(csh))
+        assert (d.title, d.sub) == ("DETAIL " + c.letter, sub), \
+            "detail %s reads %r, %r, not %r" % (c.letter, d.title, d.sub, sub)
+        assert d.shape == c.shape and tuple(d.box) == tuple(c.box) and d.src == csh.id, \
+            "detail %s shows %s %s of sheet %s, its callout %s %s on %s" % (
+                c.letter, d.shape, d.box, d.src, c.shape, c.box, csh.id)
+    CHECKED["detail views whole: one callout and one detail a letter, texts true"] += 1
