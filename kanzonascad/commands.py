@@ -756,15 +756,23 @@ class MoveCmd(_TwoPoint):
                     own.update(w.id for w in sheet.query_point(q, 1e-6)
                                if isinstance(w, M.Wire) and w.touches(q, 1e-6))
         from .wires import moved_ends, pull_on
-        with self.ctx.edit("Move") as ed:
-            moved = self.result(p)
-            ends = moved_ends(sheet, moved)
-            for e in moved:
-                ed.change(sheet, e)
-            _cut_under(self.ctx, ed, sheet, moved, own)
-            # (a wire end it leaves a hair from a pin or another wire is put on it, as
-            # Stretch does: the long battery, seed 5052)
-            pull_on(ed, sheet, ends)
+        moved = self.result(p)
+        olds = {e.id: sheet.entities.get(e.id) for e in moved if isinstance(e, M.Wire)}
+        was = pins_met(sheet, olds)
+        try:
+            with self.ctx.edit("Move") as ed:
+                ends = moved_ends(sheet, moved)
+                for e in moved:
+                    ed.change(sheet, e)
+                _cut_under(self.ctx, ed, sheet, moved, own)
+                # (a wire end it leaves a hair from a pin or another wire is put on it, as
+                # Stretch does: the long battery, seed 5052)
+                pull_on(ed, sheet, ends)
+                hit = _pins_crossed(sheet, olds, was)
+                if hit:
+                    raise _CrossesPin(hit[0])
+        except _CrossesPin as why:
+            say_crossed(self.ctx, why.args[0], "move it less far, or to one side of the pin")
         self.finish()
 
 
@@ -1181,18 +1189,31 @@ class _CrossesPin(Exception):
     name)."""
 
 
-def _pins_crossed(sheet, olds):
+def pins_met(sheet, olds):
+    """{wire id: the pins it touches now} for the wires in olds ({id: wire}), taken before a
+    Move: its symbols move too, so after it a pin a wire already ran through stands
+    elsewhere and couldn't be told from one newly crossed (the long battery, seed 32305)."""
+    from .wires import _met
+    return {eid: _met(sheet, [tuple(q) for q in old.points], eid, inner=False)
+            for eid, old in olds.items() if isinstance(old, M.Wire)}
+
+
+def _pins_crossed(sheet, olds, was=None):
     """[(symbol, pin name)] of the pins the wires a grip drag wrote (olds: {id: the wire
     before}) now pass through, anywhere but their own two ends, that they didn't touch
-    before (an end put on a pin lands there)."""
+    before (an end put on a pin lands there). was: pins_met taken before the step, when its
+    symbols moved too; otherwise the pins the old wires touch where the symbols are now."""
     from .wires import _met
     out = []
     for eid, old in olds.items():
         new = sheet.entities.get(eid)
         if not isinstance(old, M.Wire) or not isinstance(new, M.Wire):
             continue
-        was = _met(sheet, [tuple(q) for q in old.points], eid, inner=False)
-        for key in _met(sheet, [tuple(q) for q in new.points], eid) - was:
+        if was is not None:
+            before = was.get(eid, set())
+        else:
+            before = _met(sheet, [tuple(q) for q in old.points], eid, inner=False)
+        for key in _met(sheet, [tuple(q) for q in new.points], eid) - before:
             if key[0] == "pin" and key[1] in sheet.entities:
                 out.append((sheet.entities[key[1]], key[2]))
     return out
@@ -1216,12 +1237,18 @@ def _write_drag(ctx, name, sheet, got, olds, line, then=None):
             if hit:
                 raise _CrossesPin(hit[0])
     except _CrossesPin as why:
-        e, n = why.args[0]
-        ctx.message("Moved there, the wire would pass through pin %s of %s and join it to the "
-                    "wire: drag it less far, or to one side of the pin"
-                    % (n, e.attrs.get("TAG") or e.block))
+        say_crossed(ctx, why.args[0], "drag it less far, or to one side of the pin")
         return False
     return True
+
+
+def say_crossed(ctx, hit, what):
+    """Says why a move was refused: hit, (symbol, pin name), a pin a moved wire's run would
+    pass through and so join to it (the owner, Dec 4 2026: Move refuses that, as grip drags
+    do, rather than leave a run lying on a pin); what: what to do instead."""
+    e, n = hit
+    ctx.message("Moved there, the wire would pass through pin %s of %s and join it to the "
+                "wire: %s" % (n, e.attrs.get("TAG") or e.block, what))
 
 
 def _drags_clear(ed, sheet, olds, line=None):

@@ -18,7 +18,8 @@ from PySide6.QtGui import (QPainter, QPainterPath, QPen, QColor, QBrush, QFont, 
 
 from . import model as M
 from . import geometry as G
-from .sheetframe import border_entities, title_block_entities, shows, frame_sig
+from .sheetframe import (border_entities, title_block_entities, shows, frame_sig,
+                         field_values, filled, has_fields)
 
 CHUNK = 256
 FONT_PX = 100.0                 # glyphs are made at this size, then scaled to the text height
@@ -354,6 +355,14 @@ class SheetRenderer:
         self._dots = None               # (sheet version, path) of the wire junction dots
         self._xrefs = None              # (references shown, path) of the cross-references
         self._wiring = None             # (labels, their text items): terminal wire labels
+        # texts and notes with fields in braces: their ids, the chunks they are in, and the
+        # values they were last drawn with (drawn again when those change: a field typed in
+        # Project properties, the sheet renumbered...)
+        self.field_ids = set()
+        self._field_chunks = set()
+        self._field_sig = None
+        self._values = None
+        self._shown = {}                # id: (entity, values signature, filled copy)
 
     def set_dark(self, dark):
         if dark != self.pal.dark:
@@ -366,17 +375,58 @@ class SheetRenderer:
         return tuple((n, l.color, l.visible, l.wire_color)
                      for n, l in self.project.layers.items())
 
+    def values(self):
+        """The field values this sheet's texts are filled in with now."""
+        if self._values is None:
+            self._values = field_values(self.project, self.sheet)
+        return self._values
+
+    def shown(self, e):
+        """e as drawn: a text or note with its fields filled in (sheetframe.filled), the same
+        object while it and the values stay the same (the view's highlight keeps each
+        object's drawing by it)."""
+        if e.id not in self.field_ids or self.sheet is self.project.title_block:
+            return e
+        got = self._shown.get(e.id)
+        if got is None or got[0] is not e or got[1] != self._field_sig:
+            got = self._shown[e.id] = (e, self._field_sig, filled(e, self.values()))
+        return got[2]
+
+    def shown_near(self, box):
+        """The texts and notes with fields whose filled-in box reaches box, as (entity,
+        shown): a filled-in text can reach past its typed one, where the sheet's index doesn't
+        look."""
+        self._refresh()
+        out = []
+        for i in self.field_ids:
+            e = self.sheet.entities.get(i)
+            if e is not None:
+                f = self.shown(e)
+                bb = f.bbox()
+                if bb[0] <= box[2] and bb[2] >= box[0] and bb[1] <= box[3] and \
+                        bb[3] >= box[1]:
+                    out.append((e, f))
+        return out
+
     def _refresh(self):
         s = self.sheet
+        self._values = None
         sig = (self._layer_sig(), self.pal.dark)
         if sig != self._sig:
             self._sig = sig
             self.chunks.clear()
+            self.field_ids = set()
+            self._field_chunks = set()
             s.touched = set()
             keys = {eid // CHUNK for eid in s.entities}
         else:
             keys = {eid // CHUNK for eid in s.touched}
             s.touched = set()
+        if self._field_chunks:
+            vs = tuple(sorted(self.values().items()))
+            if vs != self._field_sig:
+                self._field_sig = vs
+                keys |= self._field_chunks
         if not keys:
             return
         by_chunk = {k: [] for k in keys}
@@ -384,7 +434,20 @@ class SheetRenderer:
             k = eid // CHUNK
             if k in by_chunk and not isinstance(e, M.WireCross):
                 by_chunk[k].append(e)
+        tb = s is self.project.title_block       # (its fields are filled on each sheet)
         for k, ents in by_chunk.items():
+            self.field_ids.difference_update([i for i in self.field_ids if i // CHUNK == k])
+            got = [] if tb else [e for e in ents if has_fields(e)]
+            if got:
+                self.field_ids.update(e.id for e in got)
+                self._field_chunks.add(k)
+                vals = self.values()
+                # (every chunk with fields is drawn with these now: drawn again above when
+                # they changed)
+                self._field_sig = tuple(sorted(vals.items()))
+                ents = [filled(e, vals) for e in ents]
+            else:
+                self._field_chunks.discard(k)
             ch = _Chunk()
             self._fill_chunk(ch, ents)
             if ch.strokes or ch.fills or ch.areas or ch.texts or ch.pictures:

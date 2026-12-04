@@ -6,6 +6,52 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.32.3
+
+**New**
+- Fields work on any sheet, not just the title block: type {Project} or {Drawing number} in a
+  text or multi-line text (on a title page, for example), or PAGE {Sheet} OF {Sheets} in a
+  note. It shows the value on screen, printed and in PDFs and DXFs, and follows it when the
+  value changes. Editing the text shows the braces again. Capitals don't need to match.
+- The bill of materials keeps itself up to date, as the table of contents does: adding,
+  erasing or retagging a part, giving it a catalog number, or adding, moving or renumbering
+  sheets draws its sheets again in the same step (one Undo puts it all back). Moving a part
+  or drawing wires leaves it as it is.
+- The bill of materials lists only tagged parts. A device still waiting for its number (CR?)
+  is listed; an off-sheet connector or ground is not. Each numbered terminal of a strip is a
+  part of its own (TB1-1, TB1-2...).
+- Its Sheets column lists pages smallest first, with Roman pages before numbered ones (i, ii,
+  1, 2, 10). Panel materials does the same.
+- Report sheets are titled in title case (Bill of Materials, Table of Contents). Older report
+  sheets take their new titles the next time they are drawn (Update report sheets does it for
+  all of them).
+- Multi-line text has grips on the left and right sides of its box: drag one to make the box
+  wider or narrower, and the text wraps again to fit.
+
+**Fixed**
+- Zoom extents now fits the drawing between the panels docked around it, with the sheet's
+  border and title block, instead of leaving part of it under a panel.
+- Fit on a bill of materials or table of contents page you had also drawn on picked a smaller
+  scale than your drawing needed. It now measures only your drawing: the list is drawn again
+  at its place on the paper at whatever scale the page gets.
+- A report whose later pages were added while the sheets were renumbered could list old device
+  tags, and a bill of materials could keep the room of a title block strip that had changed.
+  Both are drawn again with what is current.
+- A footprint with a device's tag typed on it but not linked to it kept the old tag when the
+  device's page moved (a bill of materials page added before it, for example), so it named a
+  device that no longer had that tag. It now follows the device's new tag.
+- Move (and Ctrl+arrow) could leave a moved wire running straight through a pin of a symbol
+  it wasn't moved with, joining the two without saying so. That move is now refused, and the
+  command line says which pin.
+- Trim could cut a wire at a line a hair from another wire or a pin (a column line of a bill
+  of materials table, say), leaving its end so near it that it looked joined. It now stops
+  short of it, as it does at a wire it only crossed.
+- Lines or texts copied from a bill of materials or table of contents and pasted on one of
+  its pages were taken away the next time the list was drawn again (at once, when parts were
+  pasted with them). The list now takes away only what it drew itself.
+- Scoot could lose track of a gauge label shared by wires of different colors lying exactly
+  over each other: clicking it afterward picked only one of them. Each one is kept now.
+
 ## 0.32.2
 
 **Fixed**

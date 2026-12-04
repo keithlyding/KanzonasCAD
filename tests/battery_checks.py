@@ -538,6 +538,18 @@ def fit_oracle(project, sheet):
     CHECKED["fit"] += 1
 
 
+def fit_objects(sheet):
+    """What Fit measures on a sheet, worked out here: every object, but on a page of the bill
+    of materials or the table of contents (lists drawn again by themselves, at their place on
+    the paper, at any scale) the objects off its REPORT layer when there are any (0.32.3: the
+    battery, seed 7201, step 165)."""
+    objs = list(sheet.entities.values())
+    if sheet.report in ("bom", "contents"):
+        own = [e for e in objs if e.layer != "REPORT"]
+        return own or objs
+    return objs
+
+
 def fits_in_place(project, sheet, scale):
     """At `scale` (each object as it will be there: paper-sized ones grown as Edit.sheet_scale
     grows them), where it is, is every object inside the zone frame and off the title block
@@ -552,7 +564,7 @@ def fits_in_place(project, sheet, scale):
         r = title_block_rect(project, sheet)
         t = None if r is None else tuple(c / k0 for c in r)
     tol = 0.01
-    for e in sheet.entities.values():
+    for e in fit_objects(sheet):
         c = M.paper_scaled(e, f) if abs(f - 1.0) > 1e-12 else None
         b = tuple(v / k for v in (c or e).bbox())
         if b[0] < x0 - tol or b[1] < y0 - tol or b[2] > x1 + tol or b[3] > y1 + tol:
@@ -614,7 +626,7 @@ def box_scaled(sheet, scale):
     Edit.sheet_scale makes them), not by scalefit."""
     f = (1.0 / scale) / sheet.k()
     bb = None
-    for e in sheet.entities.values():
+    for e in fit_objects(sheet):
         c = M.paper_scaled(e, f) if hasattr(M, "paper_scaled") else None
         bb = G.bbox_union(bb, (c or e).bbox())
     return bb
@@ -649,7 +661,7 @@ def misfit_agrees(project, sheet):
         b = tuple(c / k for c in b)
         return b[0] < t[2] - tol and b[2] > t[0] + tol and b[1] < t[3] - tol and \
             b[3] > t[1] + tol
-    on = any(over(e.bbox()) for e in sheet.entities.values())
+    on = any(over(e.bbox()) for e in fit_objects(sheet))
     assert (why == "over the title block") == on, \
         "the status bar says %s, but %s on the title block" % (why, "something is" if on
                                                               else "nothing is")
@@ -778,6 +790,13 @@ def zoom_checks(view, rnd):
     if s.entities:
         bb = s.extents()
         assert view_shows(view, bb), "Zoom extents doesn't show %s" % (bb,)
+        # (with something drawn on the sheet, its border and title block too: the owner,
+        # 0.32.3, the title block ran off under the right panel)
+        w, h = s.paper()
+        if bb[0] <= w and bb[2] >= 0 and bb[1] <= h and bb[3] >= 0:
+            assert view_shows(view, G.bbox_union(bb, (0.0, 0.0, w, h))), \
+                "Zoom extents doesn't show the sheet %s with %s" % ((w, h), bb)
+            CHECKED["zoom extents: the sheet with the drawing on it"] += 1
     pos = QPointF(rnd.uniform(0, view.width()), rnd.uniform(0, view.height()))
     before = view.to_world(pos)
     lo, hi = view.zoom_limits()
@@ -2153,6 +2172,14 @@ def udt_others_alone(sheet, ed, was, now):
              op[3]["num"] != op[4]["num"]}
     groups = {}
 
+    def parent_retagged(dev, old, new):
+        """Did the edit retag device dev (by its hidden id) from old to new?"""
+        return bool(dev) and old != new and any(
+            op[0] == "ent" and op[3] and op[4] and op[3].get("kind") == "insert" and
+            (op[4].get("attrs") or {}).get("DEV") == dev and
+            (op[3].get("attrs") or {}).get("TAG") == old and
+            (op[4].get("attrs") or {}).get("TAG") == new for op in ed.ops)
+
     def follows(old, new):
         """A tap's number old became new because the wire it is tapped off was renumbered."""
         return any(old.startswith(o) and len(old) > len(o) and new.startswith(n) and
@@ -2198,6 +2225,19 @@ def udt_others_alone(sheet, ed, was, now):
             # seed 603, step 249: another UDT's wire on the rebuilt one's circuit, 139 to
             # 136-2 with it)
             CHECKED["UDT: another's wire numbered with the circuit the rebuild renumbered"] += 1
+            continue
+        if d.get("kind") == "insert" and now.get(i) is not None and \
+                {k: x for k, x in d.items() if k != "attrs"} == \
+                {k: x for k, x in now[i].items() if k != "attrs"} and \
+                {k: x for k, x in d.get("attrs", {}).items() if k != "TAG"} == \
+                {k: x for k, x in now[i].get("attrs", {}).items() if k != "TAG"} and \
+                parent_retagged(d.get("attrs", {}).get("PARENT"), d.get("attrs", {}).get("TAG"),
+                                now[i].get("attrs", {}).get("TAG")):
+            # (a terminal of it whose strip, on another sheet, this edit retagged: the strip's
+            # page moved as the bill of materials grew by the parts the rebuild put down, and
+            # the terminal shows its strip's tag; the long battery, 0.32.3, seed 32302, step
+            # 2670: TBvii01 became TBviii01 with its strip)
+            CHECKED["UDT: another's terminal following its strip, retagged with its page"] += 1
             continue
         assert d.get("kind") == "wire" and i not in now and i in gone, \
             "UDT properties changed another placed UDT's %s %s" % (d.get("kind"), i)
@@ -3288,6 +3328,30 @@ def copies_blank(project, ed):
                     # contact cut wire iii25, the copy's own wire joined the piece left)
                     held |= {cut_from(sid, w) for w in group if w.id in ids and w.num_lock} - \
                         {None}
+                    # (and the typed number of a wire on a connector, a fan in/out marker
+                    # say, named as one the step didn't add on a wire of its group, on any
+                    # sheet: those join their wires into one, so a copy landing on such a
+                    # connector carries its wire's number; the long battery, 0.32.3, seed
+                    # 32302, step 1249: a wire copied onto marker WF410689-3, whose other end's
+                    # wire was 27003)
+                    names = {(a.attrs.get("TAG") or "").strip() for a in s.inserts()
+                             if a.id not in ids and a.defn is not None and
+                             a.defn.wiring == "link" and a.block != wirenums.ARROWS[1] and
+                             any(w.touches(q, TOL) for _n, q in a.pin_points() for w in group)}
+                    names.discard("")
+                    if names:
+                        for s2 in project.sheets:
+                            new2 = added.get(s2.id, set())
+                            ends = [q for a in s2.inserts() if a.id not in new2 and
+                                    a.defn is not None and a.defn.wiring == "link" and
+                                    (a.attrs.get("TAG") or "").strip() in names
+                                    for _n, q in a.pin_points()]
+                            got = {w.num for w in s2.wires() if ends and w.id not in new2 and
+                                   w.num_lock and any(w.touches(q, TOL) for q in ends)}
+                            if e.num in got:
+                                CHECKED["a copy on a connector carries its wire's typed "
+                                        "number"] += 1
+                            held |= got
                     if e.num not in held and cut_from(sid, e) is not None:
                         # (a piece: its group's number is one typed for a wire cut into it,
                         # this one's or, joined by the copy's pin to a piece of another, that
@@ -3484,7 +3548,8 @@ def sheets_follow_project(project):
     """(0.32) A sheet that follows the project's size and zones has them: one that doesn't
     is marked as having its own (else the next change of the project's settings puts the
     project's back: a table of contents on two pages of ANSI A went to one of ANSI B, and every
-    Roman page after it, and its tags, one down; the long battery, seed 6411)."""
+    Roman page after it, and its tags, one down; the long battery, seed 6411; the battery, 0.32.3, seed 7101: a bill of
+    materials' second page)."""
     from kanzonascad import model as M
     want = {k: project.settings[k] for k in M.LAYOUT_KEYS}
     for s in project.sheets:
@@ -3494,3 +3559,15 @@ def sheets_follow_project(project):
         off = [(k, d.get(k), v) for k, v in want.items() if d.get(k) != v]
         assert not off, "sheet %r follows the project's layout but has %r" % (s.title, off)
     CHECKED["sheets that follow the project have its size and zones"] += 1
+
+
+def bom_sheets_current(project):
+    """(0.32.3) The bill of materials' sheets, when the project has them, list what the drawing
+    gives it after every step (they keep themselves up to date, as the table of contents: the
+    owner, Dec 3 2026), undo and redo too."""
+    from kanzonascad import report_sheets
+    if not any(s.report == "bom" for s in project.sheets):
+        return
+    assert not report_sheets.stale(project, "bom"), \
+        "the bill of materials' sheets don't list what the drawing gives it now"
+    CHECKED["bill of materials sheets up to date"] += 1

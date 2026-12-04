@@ -43,6 +43,8 @@ BUDGET = {
     "import_blocks": 4.0,       # a DXF of 1,000 block references (attributes), 200 dimensions
                                 # and 500 hatches imported
     "bom": 0.5,                 # the bill of materials of 2,000 parts
+    "bom_sheet": 0.5,           # (0.32.3) a part added to a project of 2,000 parts on as many
+                                # lines, its bill of materials sheets drawn again by themselves
     # (0.24) Library > Import blocks from folder...: 200 small block files (DXF) read, listed
     # in its window (with their pictures) and put in the library
     "block_folder": 10.0,
@@ -1037,10 +1039,31 @@ def run(log_path):
         assert db < BUDGET["bom"], "the bill of materials took %.2f s" % db
         assert any("3044076" in " ".join(str(c) for c in r) for r in body), \
             "the imported parts' catalog number is not in the bill of materials"
+        # (0.32.3) bill of materials sheets keep themselves up to date: 2,000 parts on as many
+        # lines (63 pages), one more added in an edit of its own
+        from . import report_sheets
+        r = M.Project.new()
+        fp = M.BlockDef("Base", "footprint", [M.Polyline([(0, 0), (1, 0), (1, 2)], True)])
+        with r.edit("parts") as ed:
+            ed.block(fp)
+            for i in range(2000):
+                ed.add(r.sheets[0], M.Insert("Base", (i % 50 * 2, i // 50 * 3),
+                                             defn=r.blocks["Base"],
+                                             attrs={"TAG": "CR%d" % i, "CAT": "C%d" % i}))
+        with r.edit("Report sheet") as ed:
+            report_sheets.update(ed, r, "bom")
+        t = time.perf_counter()
+        with r.edit("add") as ed:
+            ed.add(r.sheets[0], M.Insert("Base", (300, 300), defn=r.blocks["Base"],
+                                         attrs={"TAG": "CR9999", "CAT": "Z1"}))
+        dbs = time.perf_counter() - t
+        assert dbs < BUDGET["bom_sheet"], "a part added took %.2f s with its BOM sheets" % dbs
+        assert not report_sheets.stale(r, "bom"), "the BOM sheets weren't drawn again"
         return ("drawn %.2f s, 10 zooms %.2f s, lasso move %.1f ms (picked %d in %.2f s), "
                 "1,000 moved %.2f s, undone %.2f s, "
-                "DXF of 1,000 blocks imported %.2f s (%d objects), BOM %.3f s"
-                % (do, dz, dl * 1000, caught, dp, dm, du, di, got["count"], db))
+                "DXF of 1,000 blocks imported %.2f s (%d objects), BOM %.3f s, a part added "
+                "with BOM sheets %.3f s"
+                % (do, dz, dl * 1000, caught, dp, dm, du, di, got["count"], db, dbs))
     log.check("speed budget (notes, hatches, leaders, imports)", notes_sheet)
 
     def hatch_hover():

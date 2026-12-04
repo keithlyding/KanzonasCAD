@@ -1400,11 +1400,44 @@ class MText(Composite):
     def _compute_snaps(self):
         return [("node", self.pos)]
 
+    def box_width(self):
+        """Its box's width: the width it wraps to, else its longest line's."""
+        if self.width > 0:
+            return self.width
+        return max([text_width(t, self.height) for t in self.lines()] + [0.0])
+
+    def _box(self):
+        """(left, right, middle): its box's sides along its baseline from pos, and the middle
+        of its height above pos."""
+        w = self.box_width()
+        left = {"L": 0.0, "C": -w / 2, "R": -w}[self.attach[1]]
+        total = self.height + (len(self.lines()) - 1) * self.height * LINE_STEP
+        top = {"T": 0.0, "M": total / 2, "B": total}[self.attach[0]]
+        return left, left + w, top - total / 2
+
     def grips(self):
-        return [self.pos]
+        """Where it is placed, then its box's left and right sides (dragged: the width it
+        wraps to, the other side staying; the owner, Dec 3 2026: "handles on multi line
+        text, so I can reshape and resize its box")."""
+        left, right, mid = self._box()
+        side = lambda u: G.polar(G.polar(self.pos, u, self.angle), mid, self.angle + 90)
+        return [self.pos, side(left), side(right)]
 
     def with_grip(self, i, p):
-        return self.copy(pos=list(p))
+        if i == 0:
+            return self.copy(pos=list(p))
+        left, right, _mid = self._box()
+        a = math.radians(self.angle)
+        u = (p[0] - self.pos[0]) * math.cos(a) + (p[1] - self.pos[1]) * math.sin(a)
+        least = self.height                         # (a letter or so: never inside out)
+        if i == 1:
+            left, right = min(u, right - least), right
+        else:
+            left, right = left, max(u, left + least)
+        w = right - left
+        # pos is its box's left, middle or right by attach: put there for the new sides
+        at = {"L": left, "C": (left + right) / 2, "R": right}[self.attach[1]]
+        return self.copy(pos=list(G.polar(self.pos, at, self.angle)), width=w)
 
     def exploded(self):
         c = self.copy()
@@ -3642,6 +3675,33 @@ def roman(n):
     return "".join(out)
 
 
+def page_key(n):
+    """A sort key putting page numbers in order: Roman ones first (i, ii, iii... iv, by
+    value), then numbered ones (1, 2... 10), then any other (E6, A2, as text with its digits
+    by value); the owner, Dec 3 2026: lists of pages from smallest to largest, Roman first."""
+    import re
+    if n and n.islower() and set(n) <= set("ivxlcdm"):
+        v = _roman_value(n)
+        if v and roman(v) == n:
+            return (0, v, [])
+    if n.isdigit():
+        return (1, int(n), [])
+    return (2, 0, [(0, int(x), "") if x.isdigit() else (1, 0, x)
+                   for x in re.split(r"(\d+)", n) if x])
+
+
+def _roman_value(n):
+    """The value of lowercase Roman numerals (iv: 4), or 0 when n isn't one."""
+    vals = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
+    total = 0
+    for i, ch in enumerate(n):
+        v = vals.get(ch, 0)
+        if not v:
+            return 0
+        total += -v if i + 1 < len(n) and vals.get(n[i + 1], 0) > v else v
+    return total
+
+
 # a page as numbering writes it into wire numbers and tags: digits, or a panel page's lowercase
 # Roman numerals (ii: wire ii01, tag CRii01); read back in either case (a tag uppercased to
 # compare, OLII01, is page ii's: page_of)
@@ -3727,6 +3787,8 @@ class Sheet:
         self.report = ""                    # (a report sheet: which report, report_sheets.py)
         self.report_sig = ""                # (and what its table was drawn from: a table of
                                             # contents drawn again only when that changed)
+        self.report_ids = []                # (and the ids of what it drew there: drawn again,
+                                            # only those go, report_sheets._update)
         self.pin_order = []                 # a block editor's sheet: its pin markers' ids in
                                             # the order set in Pins... (block_editor.to_block)
         self.pin_layers = {}                # a block editor's sheet: {pin marker id: the wire
@@ -3986,6 +4048,8 @@ class Sheet:
             d["report"] = self.report
         if self.report_sig:
             d["report_sig"] = self.report_sig
+        if self.report_ids:
+            d["report_ids"] = list(self.report_ids)
         if self.terminal_labels:
             d["terminal_labels"] = True
         if self.pin_order:
@@ -4064,6 +4128,7 @@ class Sheet:
         self.udt_types = dict(d.get("udt_types") or {})
         self.report = str(d.get("report", "") or "")
         self.report_sig = str(d.get("report_sig", "") or "")
+        self.report_ids = [int(i) for i in (d.get("report_ids") or [])]
         self.terminal_labels = bool(d.get("terminal_labels", False))
         self.version += 1
 
@@ -4117,6 +4182,7 @@ class Edit:
         self.ops = []           # ("ent", sheet_id, eid, before, after) | ("sheet", ...)
         self._seen = {}
         self.pin_moves = []     # (sheet, {pin: old point}, {pin: new point}) of moved symbols
+        self.reports = set()    # the reports drawn in it (report_sheets.update)
 
     def _remember(self, sheet, eid):
         key = (sheet.id, eid)
@@ -4741,6 +4807,9 @@ def _project_order(p):
         s.number_order = None if o == order else o
 
 
+_BOM_KINDS = {"insert", "rail", "duct"}     # (what the bill of materials reads)
+
+
 def _only_udts(op):
     """A sheet's meta change (Edit.sheet_meta) of nothing but its placed UDTs: its pages, tags
     and numbers stay as they were."""
@@ -4780,6 +4849,62 @@ class _EditContext:
                 p.on_tags_full(p, full)
         return out
 
+    def _follow(self, sheets, kinds):
+        """What follows an edit's changes: device tags follow their pages, contacts show
+        their device's tag, footprint labels their color, strips their groups, rungs and
+        wire numbers their numbering (sheets: the sheets were added, removed, moved or
+        renumbered; kinds: the kinds of objects changed)."""
+        ed = self.ed
+        if sheets:
+            # sheets added, removed, moved or renumbered: device tags follow their pages
+            from .tags import sync_pages
+            sync_pages(ed, ed.project)
+        if "insert" in kinds:
+            # footprints added or changed any way (placed, pasted, imported, updated
+            # from the library): their labels in the color Panel settings gives (0.18.7)
+            want = ed.project.settings.get("fp_label_color") or None
+            seen = set()
+            for op in list(ed.ops):
+                if op[0] != "ent" or (op[4] or {}).get("kind") != "insert" or \
+                        (op[1], op[2]) in seen:
+                    continue
+                seen.add((op[1], op[2]))
+                s = ed.project.sheet_by_id(op[1])
+                e = s.entities.get(op[2]) if s is not None else None
+                if e is not None and e.defn is not None and e.defn.kind == "footprint" \
+                        and e.label_color != want:
+                    ed.change(s, e.copy(label_color=want))
+        if sheets or "insert" in kinds or "dashbox" in kinds or "dashpoly" in kinds:
+            # a device added, removed or retagged: its contacts (and dashed boxes) show
+            # its tag
+            from .tags import sync_children
+            sync_children(ed, ed.project)
+            # contact blocks put on (or taken off) a pushbutton's dashed line: their tag
+            # hidden (or shown again), 0.19.11
+            from .xrefs import sync_block_tags
+            touched = {op[1] for op in ed.ops if op[0] == "ent"}
+            sync_block_tags(ed, [s for s in ed.project.sheets
+                                 if sheets or s.id in touched])
+        setting = any(op[0] == "settings" for op in ed.ops)
+        if sheets or "insert" in kinds or setting:
+            # terminals of a strip side by side: its tag once over each group
+            # (stripgroups.py, 0.31.1)
+            from .stripgroups import sync as group_strips
+            touched = {op[1] for op in ed.ops if op[0] == "ent"}
+            group_strips(ed, ed.project, [
+                s for s in ed.project.sheets
+                if sheets or setting or s.id in touched])
+        if sheets or "ladder" in kinds or any(op[0] == "settings" for op in ed.ops):
+            # ladders drawn or changed, pages renumbered, the numbering style changed:
+            # rung numbers (0.22)
+            from .ladders import sync as number_rungs
+            number_rungs(ed, ed.project)
+        if sheets or "insert" in kinds or "wire" in kinds or any(
+                op[0] == "settings" for op in ed.ops):
+            # wires drawn, cut, joined or moved, symbols placed on them: wire numbers
+            from .wirenums import sync as number_wires
+            number_wires(ed, ed.project)
+
     def _end(self, exc_type):
         if exc_type is not None:
             # put back what this failed step had already changed
@@ -4789,18 +4914,6 @@ class _EditContext:
             if self.ed.pin_moves:
                 from .wires import follow_pins
                 follow_pins(self.ed)
-            if any(op[0] in ("sheet", "order", "fields", "revisions") or
-                   op[0] == "meta" and not _only_udts(op) or op[0] == "settings"
-                   for op in self.ed.ops) and \
-                    any(s.report == "contents" for s in self.ed.project.sheets):
-                # sheets added, removed, moved, renamed or renumbered, revisions or the
-                # numbering changed: the table of contents drawn again when what it lists
-                # changed (the owner, Dec 1 2026: kept up to date by itself; a row a sheet, so
-                # cheap; not redrawn for nothing: an array's settings kept made its table new
-                # objects, the battery, seed 91218)
-                from .report_sheets import contents_stale, update as draw_report
-                if contents_stale(self.ed.project):
-                    draw_report(self.ed, self.ed.project, "contents")
             sheets = any(op[0] in ("sheet", "order") or op[0] == "meta" and
                          not _only_udts(op) or op[0] == "settings" and
                          any(bool(op[1].get(k)) != bool(op[2].get(k))
@@ -4809,13 +4922,12 @@ class _EditContext:
             # (a device's tag unlocked: back to numbering, so one locked on another page's
             # number takes its sheet's page now, not at the next change of the sheets; the
             # long battery, 0.32, seed 6411: S701 unlocked on page 5 became S501 when a
-            # sheet's numbering order was set)
+            # sheet's numbering order was set; with the sheets changed, _follow does it)
             unlocked = any(op[0] == "ent" and op[3] and op[4] and
                            (op[3].get("attrs") or {}).get("TAG_LOCK") and
                            not (op[4].get("attrs") or {}).get("TAG_LOCK")
                            for op in self.ed.ops)
-            if sheets or unlocked:
-                # sheets added, removed, moved or renumbered: device tags follow their pages
+            if unlocked and not sheets:
                 from .tags import sync_pages
                 sync_pages(self.ed, self.ed.project)
             kinds = set()
@@ -4823,51 +4935,63 @@ class _EditContext:
                 if op[0] == "ent":
                     kinds.add((op[3] or {}).get("kind"))
                     kinds.add((op[4] or {}).get("kind"))
-            if "insert" in kinds:
-                # footprints added or changed any way (placed, pasted, imported, updated
-                # from the library): their labels in the color Panel settings gives (0.18.7)
-                want = self.ed.project.settings.get("fp_label_color") or None
-                seen = set()
-                for op in list(self.ed.ops):
-                    if op[0] != "ent" or (op[4] or {}).get("kind") != "insert" or \
-                            (op[1], op[2]) in seen:
-                        continue
-                    seen.add((op[1], op[2]))
-                    s = self.ed.project.sheet_by_id(op[1])
-                    e = s.entities.get(op[2]) if s is not None else None
-                    if e is not None and e.defn is not None and e.defn.kind == "footprint" \
-                            and e.label_color != want:
-                        self.ed.change(s, e.copy(label_color=want))
-            if sheets or "insert" in kinds or "dashbox" in kinds or "dashpoly" in kinds:
-                # a device added, removed or retagged: its contacts (and dashed boxes) show
-                # its tag
-                from .tags import sync_children
-                sync_children(self.ed, self.ed.project)
-                # contact blocks put on (or taken off) a pushbutton's dashed line: their tag
-                # hidden (or shown again), 0.19.11
-                from .xrefs import sync_block_tags
-                touched = {op[1] for op in self.ed.ops if op[0] == "ent"}
-                sync_block_tags(self.ed, [s for s in self.ed.project.sheets
-                                          if sheets or s.id in touched])
-            setting = any(op[0] == "settings" for op in self.ed.ops)
-            if sheets or "insert" in kinds or setting:
-                # terminals of a strip side by side: its tag once over each group
-                # (stripgroups.py, 0.31.1)
-                from .stripgroups import sync as group_strips
-                touched = {op[1] for op in self.ed.ops if op[0] == "ent"}
-                group_strips(self.ed, self.ed.project, [
-                    s for s in self.ed.project.sheets
-                    if sheets or setting or s.id in touched])
-            if sheets or "ladder" in kinds or any(op[0] == "settings" for op in self.ed.ops):
-                # ladders drawn or changed, pages renumbered, the numbering style changed:
-                # rung numbers (0.22)
-                from .ladders import sync as number_rungs
-                number_rungs(self.ed, self.ed.project)
-            if sheets or "insert" in kinds or "wire" in kinds or any(
-                    op[0] == "settings" for op in self.ed.ops):
-                # wires drawn, cut, joined or moved, symbols placed on them: wire numbers
-                from .wirenums import sync as number_wires
-                number_wires(self.ed, self.ed.project)
+            self._follow(sheets, kinds)
+            bom_now = any(s.report == "bom" for s in self.ed.project.sheets) and any(
+                op[0] in ("sheet", "order", "settings", "block") or
+                op[0] == "meta" and not _only_udts(op) or
+                op[0] == "ent" and _BOM_KINDS & {(op[3] or {}).get("kind"),
+                                                 (op[4] or {}).get("kind")} or
+                op[0] == "ent" and op[1] == TITLE_BLOCK_ID
+                for op in self.ed.ops)
+            # (the title block changed: the room it leaves each list's table; the battery,
+            # 0.32.3, seed 7101)
+            toc_now = any(op[0] in ("sheet", "order", "fields", "revisions") or
+                          op[0] == "meta" and not _only_udts(op) or op[0] == "settings" or
+                          op[0] == "ent" and op[1] == TITLE_BLOCK_ID
+                          for op in self.ed.ops) and \
+                any(s.report == "contents" for s in self.ed.project.sheets)
+            # (a report drawn in this edit, its sheet put in before others: they are
+            # renumbered after it was drawn, with their device tags, and it listed the old
+            # ones; the battery, 0.32.3, seed 7101: F10002 listed as F9002)
+            fresh = {k for k in self.ed.reports if k not in ("bom", "contents") and
+                     any(x.report == k for x in self.ed.project.sheets)}
+            if bom_now or toc_now or fresh:
+                # a device or footprint added, removed or changed, rail or duct, a block, the
+                # sheets or the settings: the bill of materials drawn again when what it lists
+                # changed (the owner, Dec 3 2026: "can the bom update automatically, like the
+                # toc?"); sheets added, removed, moved, renamed or renumbered, revisions or the
+                # numbering changed: the table of contents (the owner, Dec 1 2026: kept up to
+                # date by itself; not redrawn for nothing: an array's settings kept made its
+                # table new objects, the battery, seed 91218). Each one's pages coming or going
+                # renumber the sheets after them, which the other lists: again until neither
+                # is out of date (the battery, 0.32.3, seed 7101)
+                from .report_sheets import stale, contents_stale, update as draw_report
+                pj = self.ed.project
+                # (the room a title block strip leaves each sheet, kept on the sheets after
+                # an edit: brought up to date first, a table drawn for the strip as it was
+                # otherwise; the battery, 0.32.3, seed 7101: Title blocks... bottom strip)
+                pj.sync_reserve()
+                for _i in range(4):
+                    again = False
+                    numbers = [(x.id, pj.sheet_number(x)) for x in pj.sheets]
+                    if any(x.report == "bom" for x in pj.sheets) and stale(pj, "bom"):
+                        draw_report(self.ed, pj, "bom")
+                        again = True
+                    if contents_stale(pj):
+                        draw_report(self.ed, pj, "contents")
+                        again = True
+                    for key in sorted(fresh):
+                        if stale(pj, key):
+                            draw_report(self.ed, pj, key)
+                            again = True
+                    if not again:
+                        break
+                    if numbers != [(x.id, pj.sheet_number(x)) for x in pj.sheets]:
+                        # (its pages renumbered the sheets after them: device tags, their
+                        # contacts, rungs and wire numbers follow their pages, and the bill of
+                        # materials lists the tags; the battery, 0.32.3, seed 7101: M103
+                        # became M305 after the list was drawn)
+                        self._follow(True, kinds)
         except Exception:
             self.ed.project._apply(self.ed.ops, undo=True)
             raise
