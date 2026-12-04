@@ -1388,9 +1388,18 @@ class CadView(QWidget):
                 not self.layer_locked(sheet.entities[i].layer)]
         if not ents:
             return 0
-        with self.edit("Move") as ed:
-            for ent in ents:
-                ed.change(sheet, ent.moved(dx, dy))
+        olds = {e.id: e for e in ents if isinstance(e, M.Wire)}
+        try:
+            with self.edit("Move") as ed:
+                for ent in ents:
+                    ed.change(sheet, ent.moved(dx, dy))
+                hit = C._pins_crossed(sheet, olds)
+                if hit:
+                    raise C._CrossesPin(hit[0])
+        except C._CrossesPin as why:
+            # (refused as Move refuses it: a wire's run left through a pin joins it)
+            C.say_crossed(self, why.args[0], "nudge it on past the pin, or to one side")
+            return 0
         self.messaged.emit("Moved %d object(s) %s" % (len(ents), _step_text(dx, dy)))
         self.update()
         return len(ents)

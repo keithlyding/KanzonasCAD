@@ -2594,6 +2594,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         d = (rnd.choice([-1, 0, 1]) * 0.5 * k, rnd.choice([-1, 1]) * 0.5 * k)
         modes, on = v.osnap_modes, v.osnap_on
         v.osnap_modes, v.osnap_on = {m for m, _n, _t in OS.MODES}, True
+        msgs = []
+        v.messaged.connect(msgs.append)
+        doc = norm(p.to_dict())
         try:
             v.set_selection(sel)
             v.run(C.MoveCmd)
@@ -2606,6 +2609,33 @@ def _random_editing(log, out, ops, seed, drawing=None):
             finish()
         finally:
             v.osnap_modes, v.osnap_on = modes, on
+            v.messaged.disconnect(msgs.append)
+        if any("would pass through pin" in m for m in msgs):
+            # (refused: the owner, Dec 4 2026, "B", Move leaves no wire's run through a pin;
+            # seed 32302, step 897. Worked out here: a selected wire moved as typed runs
+            # through a pin it didn't touch, of a symbol moved with it or left, not at its
+            # ends; and nothing changed)
+            assert norm(p.to_dict()) == doc, "Move refused, yet the drawing changed"
+            pins = []
+            for x in s.inserts():
+                dd = d if x.id in sel else (0.0, 0.0)
+                pins += [(x.id, n, (q[0] + dd[0], q[1] + dd[1]), q) for n, q in x.pin_points()]
+
+            def lies_on(pts, q, ends=True):
+                return any(G.dist_to_segment(q, a, b) <= 1e-6 * max(1.0, k) for a, b in
+                           zip(pts, pts[1:])) and (ends or all(
+                               G.dist(q, y) > 1e-6 * max(1.0, k) for y in (pts[0], pts[-1])))
+            hit = False
+            for i in sel:
+                w = before[i]
+                if not isinstance(w, M.Wire):
+                    continue
+                moved = [(x + d[0], y + d[1]) for x, y in w.points]
+                hit = hit or any(lies_on(moved, q, False) and not lies_on(w.points, q0)
+                                 for _x, _n, q, q0 in pins)
+            assert hit, "Move refused through a pin, yet no wire moved as typed runs through one"
+            BC.CHECKED["Move refused: a wire's run through a pin"] += 1
+            return
         for i, e in before.items():
             if isinstance(e, (M.Wire, M.WireCross)):
                 continue

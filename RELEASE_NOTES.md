@@ -40,6 +40,9 @@ build fails without them.
 - A footprint with a device's tag typed on it but not linked to it kept the old tag when the
   device's page moved (a bill of materials page added before it, for example), so it named a
   device that no longer had that tag. It now follows the device's new tag.
+- Move (and Ctrl+arrow) could leave a moved wire running straight through a pin of a symbol
+  it wasn't moved with, joining the two without saying so. That move is now refused, and the
+  command line says which pin.
 
 ## 0.32.2
 

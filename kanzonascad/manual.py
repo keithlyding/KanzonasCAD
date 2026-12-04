@@ -2437,7 +2437,10 @@ is (Enter starts a new line there, <b>Ctrl+Enter</b> keeps it, Esc drops it); ri
 left ... bottom right). A DXF's or DWG's MTEXT
 comes in as one, and DXF export writes it as MTEXT.</td></tr>
 <tr><td>Move</td><td>MOVE, M</td><td>Select, base point, second point. A wire end it leaves
-less than 0.01" from a pin or another wire is put on it.</td></tr>
+less than 0.01" from a pin or another wire is put on it. A move that would leave a wire running
+through a pin it didn't touch (joining it to that pin) is refused, and the command line says
+which pin: move it less far, or to one side of the pin. An end put on a pin still lands
+there.</td></tr>
 <tr><td>Copy objects</td><td>COPY, CO, CP</td><td>Select, base point, then as many copies as
 you place (Enter ends). A copied wire end less than 0.01" from a pin or another wire is put on
 it.</td></tr>
@@ -2884,7 +2887,8 @@ and straight with Ortho). Hold <b>Ctrl</b> when you let go to leave the original
 <li><b>Ctrl+arrow keys</b> move the selection one snap step (Drafting settings, 1/8 inch to
 start) left, right, up or down; <b>Ctrl+Shift+arrow</b> a tenth of a step, for fine placement.
 Each press is one Undo; wires on a moved symbol's pins come along, and objects on locked
-layers stay.</li>
+layers stay. A press that would leave a wire running through a pin is refused, as Move refuses
+it.</li>
 <li>Over a <b>grip</b> of a selected object, the square jumps onto the grip and the arrow shows:
 a click there starts stretching it.</li>
 <li>Click an object to add it to the selection; <b>Shift</b>+click removes it. Hold
