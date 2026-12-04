@@ -3328,6 +3328,30 @@ def copies_blank(project, ed):
                     # contact cut wire iii25, the copy's own wire joined the piece left)
                     held |= {cut_from(sid, w) for w in group if w.id in ids and w.num_lock} - \
                         {None}
+                    # (and the typed number of a wire on a connector, a fan in/out marker
+                    # say, named as one the step didn't add on a wire of its group, on any
+                    # sheet: those join their wires into one, so a copy landing on such a
+                    # connector carries its wire's number; the long battery, 0.32.3, seed
+                    # 32302, step 1249: a wire copied onto marker WF410689-3, whose other end's
+                    # wire was 27003)
+                    names = {(a.attrs.get("TAG") or "").strip() for a in s.inserts()
+                             if a.id not in ids and a.defn is not None and
+                             a.defn.wiring == "link" and a.block != wirenums.ARROWS[1] and
+                             any(w.touches(q, TOL) for _n, q in a.pin_points() for w in group)}
+                    names.discard("")
+                    if names:
+                        for s2 in project.sheets:
+                            new2 = added.get(s2.id, set())
+                            ends = [q for a in s2.inserts() if a.id not in new2 and
+                                    a.defn is not None and a.defn.wiring == "link" and
+                                    (a.attrs.get("TAG") or "").strip() in names
+                                    for _n, q in a.pin_points()]
+                            got = {w.num for w in s2.wires() if ends and w.id not in new2 and
+                                   w.num_lock and any(w.touches(q, TOL) for q in ends)}
+                            if e.num in got:
+                                CHECKED["a copy on a connector carries its wire's typed "
+                                        "number"] += 1
+                            held |= got
                     if e.num not in held and cut_from(sid, e) is not None:
                         # (a piece: its group's number is one typed for a wire cut into it,
                         # this one's or, joined by the copy's pin to a piece of another, that
