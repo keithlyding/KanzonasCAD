@@ -6,6 +6,21 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.33
+
+**New**
+- Detail views (DETAIL, DV; Draw menu, Panel tab): pick a rectangle or a circle round a part of
+  a sheet, give it a scale (2:1, 1:4, 3x), and place it on that sheet or another one. The
+  detail shows that part bigger and follows it as you change it: move a footprint or add a
+  wire there and the detail shows it at once.
+- Around the part goes a callout with a bubble: the detail's letter over the page it is on.
+  Under the detail goes its title: DETAIL A, SCALE 2:1, FROM SHEET 4. Both stay true when you
+  renumber, move or delete sheets or change a scale. Letters skip I, O and Q.
+- Double-click a callout to go to its detail, or a detail to go to its callout. Erasing one
+  erases the other; copying both makes a new pair.
+- A detail is only a picture: it is never counted in the bill of materials, tags, wire numbers
+  or reports. It prints and goes into PDFs as you see it, and into a DXF as plain lines.
+
 ## 0.32.3
 
 **New**
