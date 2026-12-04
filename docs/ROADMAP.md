@@ -624,6 +624,17 @@ nobody understands).
   in the program presets it). The taskbar
   icon missing when Update now starts the app again (only then): a fix of its own after
   0.32.1.
+- 0.32.3 (owner, Dec 3 2026): fields in braces in any sheet's texts and multi-line notes ("Can
+  fields be used outside of the title block?"; texts and notes only, the owner's choice), with
+  the bill of materials kept up to date by itself ("can the bom
+  update automatically, like the toc?"), tagged parts only, its Sheets column Roman pages
+  first, report titles in title case, Zoom extents within the panels, grips on a multi-line
+  text's box. Where a bill of materials goes: "Bom is Roman numerals so it doesn't matter.
+  Let the user decide in project properties" (Report sheets, ticked under Page numbers i, ii, iii... in
+  Project properties: Roman pages are counted apart, so a list growing a page renumbers none
+  of the schematics; unticked by default). Fit on its pages (and the table of contents')
+  measures only what else is drawn there (the owner chose to fix it with the bill of materials). The taskbar
+  icon fix: KanzonasCAD only (the owner).
 - 0.33 detail views (owner, Dec 4 2026: "Is there a way to be able to show a blowup "window"
   of a portion of a panel that will literally follow whatever its parent does?", then "Do all
   of your recommendations"). Decided: a detail on another sheet (the usual use) or the same

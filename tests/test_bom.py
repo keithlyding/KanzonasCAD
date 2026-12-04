@@ -69,17 +69,47 @@ class BomTest(unittest.TestCase):
         self.assertEqual((relay["qty"], relay["tags"]), (2, ["CR1", "CR2"]))
         self.assertEqual(relay["sheets"], sorted({p.sheet_number(s) for s in p.sheets},
                                                  key=lambda n: (len(n), n)))
-        # contacts are their coil's: no line of their own; untagged terminals by block name
+        # contacts are their coil's: no line of their own; untagged terminals aren't parts
+        # (the owner, Dec 3 2026: "only shows tagged devices, as opposed to every block")
         self.assertNotIn("NO contact", [g["desc"] for g in lines])
-        self.assertEqual(by[("", "TB 2202")]["qty"], 5)
+        self.assertNotIn(("", "TB 2202"), by)
+        self.assertEqual(sum(g["qty"] for g in lines if g["kind"] == "part"), 2)
         # rail: the stock lengths to buy, last
         self.assertEqual(lines[-1]["kind"], "stock")
         self.assertEqual((lines[-1]["mfr"], lines[-1]["cat"], lines[-1]["qty"]),
                          ("Phoenix", "1208131", 1))
         self.assertEqual([g["item"] for g in lines], list(range(1, len(lines) + 1)))
-        # without catalog numbers left out: the terminals go
-        self.assertNotIn(("", "TB 2202"), {(g["mfr"], g["cat"] or g["desc"])
-                                           for g in bom.rows(p, unnumbered=False)})
+
+    def test_only_tagged_parts(self):
+        p = self.project()
+        s2 = p.sheets[1]
+        with p.edit("tags") as ed:
+            # a strip's terminal footprints, tagged TB1 and numbered: each its own part
+            for i in range(3):
+                ed.add(s2, M.Insert("TB 2202", (9 + i * 0.2, 1), defn=p.blocks["TB 2202"],
+                                    attrs={"TAG": "TB1", "TERM": str(i + 1)}))
+            # a device still waiting for its number: a part
+            ed.add(s2, M.Insert("Relay base", (12, 1), attrs={"TAG": "CR?"},
+                                defn=p.blocks["Relay base"]))
+        lines = bom.rows(p)
+        tb = [g for g in lines if g["desc"] == "TB 2202"]
+        self.assertEqual(len(tb), 1)
+        self.assertEqual((tb[0]["qty"], tb[0]["tags"]), (3, ["TB1-1", "TB1-2", "TB1-3"]))
+        base = [g for g in lines if g["cat"] == "700-HN100"]
+        self.assertEqual(base[0]["tags"], ["CR?"])
+        # the five untagged terminals: still left out
+        self.assertEqual(sum(g["qty"] for g in lines if g["kind"] == "part"), 6)
+
+    def test_roman_pages_listed_first(self):
+        # (the owner, Dec 3 2026: the Sheets column from smallest to largest, Roman pages
+        # first: the panel page i before the schematic's 1)
+        p = self.project()
+        s1, s2 = p.sheets
+        with p.edit("Sheet properties") as ed:
+            ed.sheet_meta(s2, roman=True)
+        self.assertEqual((p.sheet_number(s1), p.sheet_number(s2)), ("1", "i"))
+        cr = [g for g in bom.rows(p) if g["cat"] == "700-HA32A1"]
+        self.assertEqual(cr[0]["sheets"], ["i", "1"])
 
     def test_imported_schematic_parts(self):
         """AutoCAD Electrical's schematic components (TAG1) come in as symbols: they are parts;

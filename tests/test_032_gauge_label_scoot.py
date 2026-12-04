@@ -141,6 +141,24 @@ class GaugeLabelScootTest(unittest.TestCase):
         self.assertEqual(wirenums.gauge_owners(self.p, self.s), [])
         self.assertEqual(wirenums.gauge_marks(self.p, self.s), [])
 
+    def test_two_runs_lying_over_each_other_keep_one_label_each(self):
+        # (the long battery, 0.32.3, seed 32306, step 2181: two runs of one gauge, other
+        # colors, whose longest pieces lie exactly over each other share a label; the label named one of them twice and the
+        # other not at all, so after Scoot the label was nowhere to be found by its runs)
+        with self.p.edit("w") as ed:
+            a = ed.add(self.s, M.Wire([(0.5, 5.0), (1.0, 5.0), (1.0, 2.0), (8.0, 2.0),
+                                       (8.0, 5.0)], layer="480V BLK"))
+            b = ed.add(self.s, M.Wire([(0.5, 7.0), (1.0, 7.0), (1.0, 2.0), (8.0, 2.0),
+                                       (8.0, 7.0)], layer="480V RED"))
+        owners = [sorted(map(sorted, runs)) for _t, _m, runs in
+                  wirenums.gauge_owners(self.p, self.s)]
+        self.assertIn(sorted([[a.id], [b.id]]), owners)
+        t0 = next(t for t, _m, runs in wirenums.gauge_owners(self.p, self.s)
+                  if sorted(map(sorted, runs)) == sorted([[a.id], [b.id]]))
+        self.scoot(self.middle(t0), (6.0, 2.0))
+        owners = [sorted(map(sorted, runs)) for _t, _m, runs in
+                  wirenums.gauge_owners(self.p, self.s)]
+        self.assertIn(sorted([[a.id], [b.id]]), owners)
 
 if __name__ == "__main__":
     unittest.main()

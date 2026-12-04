@@ -2514,6 +2514,44 @@ def _random_editing(log, out, ops, seed, drawing=None):
             v.input_text("T%d" % rnd.randint(1, 99))
         finish()
 
+    def op_field_text():
+        # (0.32.3, the owner: fields in braces in a sheet's texts and notes) a text typed
+        # through its command with fields in it, a field of the project's changed now and then:
+        # what it shows worked out here from the project's fields, the page number, the sheet
+        # count and title (a name that isn't a field as typed), not from sheetframe; the text
+        # keeps its braces
+        job = "J%d" % rnd.randint(1000, 9999)
+        if rnd.random() < 0.5 or "Job" not in p.fields:
+            fields = dict(p.fields)
+            fields["Job"] = job
+            with p.edit("Project properties") as ed:
+                ed.project_fields(fields)
+        # (one name, no space: the command line takes a space as Enter)
+        typed = rnd.choice(["{Job}", "{JOB}", "{Scale}", "{Nope}", "{Sheet}", "{Sheets}"])
+        before = set(s.entities)
+        v.run(C.TextCmd)
+        type_in(v, fmt(pt()))
+        if v.cmd is not None:
+            v.input_text(typed)
+        finish()
+        mine = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Text)]
+        if not mine:
+            return
+        assert [e.text for e in mine] == [typed], "the text command made %r, not %r" % (
+            [e.text for e in mine], typed)
+        vals = {k.lower(): str(val) for k, val in p.fields.items()}
+        vals.update({"sheet": p.sheet_number(s), "sheets": str(len(p.sheets)),
+                     "scale": s.scale_text()})
+        vals.update({k.lower(): str(val) for k, val in s.fields.items() if str(val).strip()})
+        want = vals.get(typed[1:-1].lower(), typed)
+        ren = v.renderer()
+        ren._refresh()
+        e = mine[0]
+        assert ren.shown(e).text == want, "a text typed %r shows %r, not %r" % (
+            typed, ren.shown(e).text, want)
+        assert s.entities[e.id].text == typed, "a text with fields lost its braces"
+        BC.CHECKED["fields in a sheet's text filled as they are now"] += 1
+
     def op_move(cls=C.MoveCmd):
         sel = some()
         if not sel:
@@ -2557,6 +2595,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         d = (rnd.choice([-1, 0, 1]) * 0.5 * k, rnd.choice([-1, 1]) * 0.5 * k)
         modes, on = v.osnap_modes, v.osnap_on
         v.osnap_modes, v.osnap_on = {m for m, _n, _t in OS.MODES}, True
+        msgs = []
+        v.messaged.connect(msgs.append)
+        doc = norm(p.to_dict())
         try:
             v.set_selection(sel)
             v.run(C.MoveCmd)
@@ -2569,6 +2610,33 @@ def _random_editing(log, out, ops, seed, drawing=None):
             finish()
         finally:
             v.osnap_modes, v.osnap_on = modes, on
+            v.messaged.disconnect(msgs.append)
+        if any("would pass through pin" in m for m in msgs):
+            # (refused: the owner, Dec 4 2026, "B", Move leaves no wire's run through a pin;
+            # seed 32302, step 897. Worked out here: a selected wire moved as typed runs
+            # through a pin it didn't touch, of a symbol moved with it or left, not at its
+            # ends; and nothing changed)
+            assert norm(p.to_dict()) == doc, "Move refused, yet the drawing changed"
+            pins = []
+            for x in s.inserts():
+                dd = d if x.id in sel else (0.0, 0.0)
+                pins += [(x.id, n, (q[0] + dd[0], q[1] + dd[1]), q) for n, q in x.pin_points()]
+
+            def lies_on(pts, q, ends=True):
+                return any(G.dist_to_segment(q, a, b) <= 1e-6 * max(1.0, k) for a, b in
+                           zip(pts, pts[1:])) and (ends or all(
+                               G.dist(q, y) > 1e-6 * max(1.0, k) for y in (pts[0], pts[-1])))
+            hit = False
+            for i in sel:
+                w = before[i]
+                if not isinstance(w, M.Wire):
+                    continue
+                moved = [(x + d[0], y + d[1]) for x, y in w.points]
+                hit = hit or any(lies_on(moved, q, False) and not lies_on(w.points, q0)
+                                 for _x, _n, q, q0 in pins)
+            assert hit, "Move refused through a pin, yet no wire moved as typed runs through one"
+            BC.CHECKED["Move refused: a wire's run through a pin"] += 1
+            return
         for i, e in before.items():
             if isinstance(e, (M.Wire, M.WireCross)):
                 continue
@@ -4008,6 +4076,49 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 v.cmd.enter()
         finish()
 
+    def op_mtext_box():
+        # (0.32.3, the owner: "handles on multi line text, so I can reshape and resize its
+        # box") a note's side grip dragged, as a user would: the side goes to the point along
+        # the text's baseline (no nearer than its height to the other side), the other side
+        # stays, the text, its height, turn and attach as they were; worked out from the grips
+        # before, not from MText
+        notes = [e for e in s.entities.values() if isinstance(e, M.MText) and e.text.strip()]
+        if not notes:
+            op_mtext()                      # (one drawn first, through its command)
+            notes = [e for e in s.entities.values()
+                     if isinstance(e, M.MText) and e.text.strip()]
+            if not notes:
+                return
+        e = rnd.choice(notes)
+        side = rnd.choice([1, 2])
+        g = e.grips()
+        a = math.radians(e.angle)
+        along = lambda q: (q[0] - e.pos[0]) * math.cos(a) + (q[1] - e.pos[1]) * math.sin(a)
+        left, right = along(g[1]), along(g[2])
+        to = (g[side][0] + rnd.uniform(-2, 3) * s.k(), g[side][1] + rnd.uniform(-1, 1) * s.k())
+        v.set_selection({e.id})
+        v.run(C.GripCmd, e, side)
+        type_in(v, fmt(to))
+        finish()
+        got = s.entities.get(e.id)
+        assert got is not None, "a note's side dragged erased it"
+        assert (got.text, got.height, got.angle, got.attach) == (e.text, e.height, e.angle,
+                                                                 e.attach), \
+            "a note's side dragged changed more than its box"
+        # (the point as typed, to 12 digits)
+        u = along(tuple(float(c) for c in fmt(to).split(",")))
+        if side == 1:
+            want = (min(u, right - e.height), right)
+        else:
+            want = (left, max(u, left + e.height))
+        now = got.grips()
+        # (its sides along the baseline from the old pos: sides' places, to 1e-6 of the sheet)
+        tol = 1e-6 * max(1.0, abs(e.pos[0]) + abs(e.pos[1]), s.k())
+        assert abs(along(now[1]) - want[0]) < tol and abs(along(now[2]) - want[1]) < tol, \
+            "a note's side dragged: sides %s, not %s" % ((along(now[1]), along(now[2])), want)
+        assert abs(got.width - (want[1] - want[0])) < tol, (got.width, want)
+        BC.CHECKED["multi-line text: a side grip resizes its box"] += 1
+
     def op_hatch():
         a = pt()
         b = (a[0] + rnd.choice([0.5, 1, 2]), a[1] + rnd.choice([0.5, 1]))
@@ -5206,6 +5317,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     symbol=block)
         win.library.save_part(part)
         before = {e.id: dict(e.attrs) for e in pick}
+        page = p.sheet_number(s)
         v.set_selection(set(before))
         win.ask_part = lambda parts, brand: (part.id, brand)
         try:
@@ -5214,6 +5326,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
             win.__dict__.pop("ask_part", None)
         want = [i for i in before if s.entities[i].block_name == block]
         assert n == len(want), "Assign part put the part on %d devices, not %d" % (n, len(want))
+        now = p.sheet_number(s)
+        if now != page:
+            # (a catalog number given draws the bill of materials again, and its pages coming
+            # in renumber the sheets after them: a tag of the sheet's page follows it, as
+            # every tag does, CRxxxv03 to CRxxxvi03; the long battery, 0.32.3, seed 32305,
+            # step 2586; nothing else about it changes)
+            for old in before.values():
+                m = re.match(r"^(.*)%s(\d+)$" % re.escape(page), old.get("TAG") or "")
+                if m and old.get("TAG_LOCK") != "1":
+                    old["TAG"] = m.group(1) + now + m.group(2)
+            BC.CHECKED["part assigned: tags follow their page renumbered"] += 1
         for i, old in before.items():
             a = s.entities[i].attrs
             if i in want:
@@ -5434,8 +5557,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if c is not None and c.pending is not None:
                 v.input_text("%s-%d" % (tb.attrs["TAG"], rnd.randint(1, 40)))
             finish()
+            # (blocks only: on a bill of materials page, a part put down draws its table
+            # again there; the battery, 0.32.3, seed 7101)
             made += [e for k, e in s.entities.items() if k not in before and
-                     panelwiring.terminal_block(e.defn)]
+                     isinstance(e, M.Insert) and panelwiring.terminal_block(e.defn)]
         if len(made) == n and all(e.attrs.get("TERM") and "tag" in M.label_keys(e.label)
                                   for e in made) and p.settings.get(SETTING, True):
             BC.CHECKED["a row of terminals placed, grouped"] += 1
@@ -5567,23 +5692,34 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return                          # (a long report is many pages: kept quick)
         made = win.report_sheet(key)
         assert made and all(m.report == key for m in made), "Report sheet made no sheet"
+        # (what the report gives once its sheet is in: a sheet put in before others renumbers
+        # them, and their device tags with them; the battery, 0.32.3, seed 7101)
+        head, rows = RS.table(p, key)
         texts = set()
         from kanzonascad.scalefit import room
         for m in made:
-            if key == "contents":
-                # (a contents page keeps what else is drawn on it: its table within the room
-                # its frame and title block leave, seed 91220)
+            if key in ("contents", "bom"):
+                # (a contents or bill of materials page keeps what else is drawn on it: its
+                # table within the room its frame and title block leave, seed 91220; the bill
+                # of materials since 0.32.3, seed 7101): the pieces it drew, by their ids (a copy
+                # of one pasted on its page is on its layer too, and stays where it was put,
+                # since 0.32.3, seed 32305, step 2614)
                 area, _tb = room(p, m)
                 k = m.k()
+                drew = set(m.report_ids)
+                assert drew and drew <= set(m.entities), \
+                    "the %s page keeps no ids of what it drew, or ids of what isn't there" % key
                 for e in m.entities.values():
-                    if e.layer == "REPORT":
+                    if e.id in drew:
+                        assert e.layer == "REPORT", "the %s table drawn off its layer" % key
                         bb = e.bbox()
                         tol = 1e-6 * max(1.0, *(abs(c) for c in bb))
                         assert area[0] * k - tol <= bb[0] and bb[2] <= area[2] * k + tol and \
                             area[1] * k - tol <= bb[1] and bb[3] <= area[3] * k + tol, \
-                            "the contents table drawn past its frame: %r, room %r" % (
-                                bb, [c * k for c in area])
-                BC.CHECKED["table of contents: its table in its frame"] += 1
+                            "the %s table drawn past its frame: %r, room %r" % (
+                                key, bb, [c * k for c in area])
+                BC.CHECKED["%s: its table in its frame" % (
+                    "table of contents" if key == "contents" else "bill of materials")] += 1
             else:
                 why = outside(p, m)
                 assert why is None, "a %s sheet is drawn %s" % (key, why)
@@ -6240,6 +6376,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         win.confirm_udt_changes = lambda title, intro, plans, *a, **kw: (plans, {})
         n_undo = len(p.undo_stack)
         mark = asked_mark()
+        page = p.sheet_number(sh)
         try:
             win.udt_properties()
         finally:
@@ -6259,6 +6396,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["UDT rebuilt in place"] += 1
         # (the owner's rule: values and ratings change the others only when asked)
         hp = answer["values"].get("HP")
+        if p.sheet_number(sh) != page:
+            # (the parts it put down grew the bill of materials, whose pages are before this
+            # sheet: the sheet renumbered, every tag and wire number on it follows its page;
+            # the battery, 0.32.3, seed 7101, step 1979)
+            BC.CHECKED["UDT: its sheet renumbered by a report grown, the others not compared"] += 1
+            return
         for g in others:
             if g not in sh.udts:
                 continue
@@ -6916,6 +7059,43 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 y.roman is False, "a table of contents page numbered %s (its own choice %r)" % (
                     p.sheet_number(y), y.roman)
         BC.CHECKED["table of contents: every sheet's page and title, in order"] += 1
+
+    def op_bom_sheet():
+        # (0.32.3, the owner, Dec 3 2026: the bill of materials only tagged parts, its sheets
+        # kept up to date like the table of contents) its sheets made if there are none, then
+        # a part placed, retagged, untagged or erased as a user does; worked out here from the
+        # drawing: every tagged footprint's tag on the BOM's pages, and no part without a tag
+        from kanzonascad import report_sheets as RS
+        if not any(x.report == "bom" for x in p.sheets):
+            if len(p.sheets) >= 30 or len(RS.table(p, "bom")[1]) > 200:
+                return
+            win.report_sheet("bom")
+        fps = [e for e in s.inserts() if e.defn is not None and e.defn.kind == "footprint"]
+        what = rnd.choice(["retag", "untag", "erase", "copy"])
+        if fps:
+            e = rnd.choice(fps)
+            with p.edit("BOM part") as ed:
+                if what == "retag":
+                    ed.change(s, e.copy(attrs=dict(e.attrs, TAG="BP%d" % rnd.randint(1, 99))))
+                elif what == "untag":
+                    ed.change(s, e.copy(attrs={k: x for k, x in e.attrs.items() if k != "TAG"}))
+                elif what == "erase":
+                    ed.remove(s, e.id)
+                else:
+                    ed.add(s, e.copy(id=None, pos=(e.pos[0] + 1.0, e.pos[1])))
+        for r in bom.parts(p):
+            assert r["tag"], "the bill of materials lists a part without a tag: %r" % (r,)
+        listed = {r["tag"] for r in bom.parts(p)}
+        for x in p.sheets:
+            for e in x.inserts():
+                tag = (e.attrs.get("TAG") or "").strip()
+                if e.defn is None or e.defn.kind != "footprint" or not tag:
+                    continue
+                term = (e.attrs.get("TERM") or "").strip()
+                want = "%s-%s" % (tag, term) if term and not tag.endswith("?") else tag
+                assert want in listed, \
+                    "tagged footprint %s isn't on the bill of materials" % want
+        BC.CHECKED["bill of materials sheets: every tagged footprint, nothing untagged"] += 1
 
     def op_new_sheet():
         if len(p.sheets) >= 6:
@@ -8330,6 +8510,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         made = [s.entities[e.id] for e in made]
         dev = next((e for e in tbs if e.attrs["TAG"].strip().upper() == tag), None)
         dev_id = dev.attrs.get("DEV") if dev is not None else None
+        if dev_id:
+            # (the strip as it is now: the edit above can move its page, the bill of
+            # materials growing by a page, and its tag with it, seed 32301, X2402 -> X2502;
+            # the footprints typed with its tag follow it, tags.sync_pages)
+            dev = tags_mod.devices(p)[dev_id][1]
+            tag = dev.attrs["TAG"].strip().upper()
         ids = {e.id for e in made}
 
         def of_strip(e):
@@ -8511,9 +8697,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
-             (op_leader, 3), (op_mtext, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
+             (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
-             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_tag_side, 2),
+             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
@@ -8552,6 +8738,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.stretched_clear_of_pins(p, p.undo_stack[-1],
                                            drag=name in ("wire_run", "grips", "stretch"))
             BC.arrows_follow_sources(p)
+            BC.bom_sheets_current(p)
             BC.sheets_follow_project(p)
             BC.details_whole(p)
             check_sheet(s)

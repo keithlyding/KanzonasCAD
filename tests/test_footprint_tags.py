@@ -95,6 +95,27 @@ class FootprintTagTest(unittest.TestCase):
         e = self.place("9,9")
         self.assertEqual(e.label, "")
 
+    def test_a_typed_tag_follows_its_device_to_another_page(self):
+        # (the long battery, 0.32.3, seed 32301: a footprint naming a device by its tag alone,
+        # not linked, kept the old tag when the device's page moved, naming nothing)
+        c = self.coils[0]
+        old = c.attrs["TAG"]
+        a, b, z = self.place("5,5", "N"), self.place("9,5", "N"), self.place("13,5", "N")
+        with self.p.edit("typed") as ed:
+            for e, tag in ((a, old), (b, old + "-4"), (z, "ZZ1")):
+                cur = self.panel.entities[e.id]
+                ed.change(self.panel, cur.copy(attrs=dict(cur.attrs, TAG=tag)))
+        self.assertNotIn("PARENT", self.panel.entities[a.id].attrs)
+        with self.p.edit("a sheet first") as ed:
+            ed.add_sheet(self.p.make_sheet("Cover"), 0)
+        new = self.sch.entities[c.id].attrs["TAG"]
+        self.assertNotEqual(new, old)
+        self.assertEqual(self.panel.entities[a.id].attrs["TAG"], new)
+        self.assertEqual(self.panel.entities[b.id].attrs["TAG"], new + "-4")
+        self.assertEqual(self.panel.entities[z.id].attrs["TAG"], "ZZ1")
+        self.p.undo()
+        self.assertEqual(self.panel.entities[a.id].attrs["TAG"], old)
+
     def test_a_tag_typed_on_the_footprint_relinks_it(self):
         a = self.place("5,5")
         other = self.coils[1]

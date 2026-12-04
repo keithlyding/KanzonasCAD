@@ -1765,7 +1765,9 @@ def gauge_labels(project, sheet):
     out = []
     bests = []
     at_of = {}              # (the piece a label was put on by Scoot: the point, Wire.gauge_at)
-    owners_of = {}          # (each piece's run: [wire ids], for Scoot to pick the label by)
+    owners_of = {}          # (each piece's runs: [[wire ids]], for Scoot to pick the label by;
+                            # two runs' pieces can lie exactly over each other, the long
+                            # battery, 0.32.3, seed 32306: each one listed once)
     for (_r, _layer, g, color), ws in parts.items():
         best = None
         for w in ws:
@@ -1783,7 +1785,7 @@ def gauge_labels(project, sheet):
                     best = (d, a, b)
         if best is not None:
             bests.append((g, [color], best[1], best[2]))
-            owners_of[(best[1], best[2])] = [w.id for w in ws]
+            owners_of.setdefault((best[1], best[2]), []).append([w.id for w in ws])
     bests = _one_per_bundle(bests, BUNDLE_GAP * sheet.k()) if not every else \
         [(g, c, a, b, [(a, b)]) for g, c, a, b in bests]
     beside = _beside_numbers(project, sheet, h)
@@ -1791,7 +1793,12 @@ def gauge_labels(project, sheet):
     owners = []
     for g, colors, a, b, members in bests:
         text = " ".join(t for t in (g, ", ".join(c for c in colors if c)) if t)
-        runs = [owners_of.get(tuple(m), []) for m in members]
+        runs, used = [], {}
+        for m in members:
+            got = owners_of.get(tuple(m), [])
+            j = used.get(tuple(m), 0)
+            runs.append(got[j] if j < len(got) else [])
+            used[tuple(m)] = j + 1
         at = next((at_of[tuple(m)] for m in members if tuple(m) in at_of), None)
         if at is not None:
             # (on the piece of the wire that holds it, not another of the bundle's)

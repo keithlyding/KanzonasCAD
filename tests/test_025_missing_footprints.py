@@ -266,7 +266,7 @@ class AlertsTest(Base):
     def test_report_sheet_and_files(self):
         self.add(self.coil, (2, 8), TAG="CR101", DEV="c1", DESC="Run relay")
         self.assertIn("missing_fp", RS.kinds())
-        self.assertEqual(RS.kinds()["missing_fp"], "Devices without a footprint")
+        self.assertEqual(RS.kinds()["missing_fp"], "Devices without a Footprint")
         head, rows = RS.table(self.p, "missing_fp")
         self.assertEqual(head, MF.HEAD)
         self.assertEqual(rows[0][:4], ["CR101", "Run relay", self.coil.name, "1"])
