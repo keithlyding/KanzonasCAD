@@ -43,7 +43,7 @@ BUDGET = {
     "import_blocks": 4.0,       # a DXF of 1,000 block references (attributes), 200 dimensions
                                 # and 500 hatches imported
     "bom": 0.5,                 # the bill of materials of 2,000 parts
-    "bom_sheet": 0.5,           # (0.32.2) a part added to a project of 2,000 parts on as many
+    "bom_sheet": 0.5,           # (0.32.3) a part added to a project of 2,000 parts on as many
                                 # lines, its bill of materials sheets drawn again by themselves
     # (0.24) Library > Import blocks from folder...: 200 small block files (DXF) read, listed
     # in its window (with their pictures) and put in the library
@@ -1039,7 +1039,7 @@ def run(log_path):
         assert db < BUDGET["bom"], "the bill of materials took %.2f s" % db
         assert any("3044076" in " ".join(str(c) for c in r) for r in body), \
             "the imported parts' catalog number is not in the bill of materials"
-        # (0.32.2) bill of materials sheets keep themselves up to date: 2,000 parts on as many
+        # (0.32.3) bill of materials sheets keep themselves up to date: 2,000 parts on as many
         # lines (63 pages), one more added in an edit of its own
         from . import report_sheets
         r = M.Project.new()

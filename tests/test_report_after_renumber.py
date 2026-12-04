@@ -1,6 +1,6 @@
 """A report drawn on a sheet put in before others lists their device tags as they are once
 the sheets after it are renumbered (tags follow their pages, in the same step): it listed
-the tags from before (the battery, 0.32.2, seed 7101: a list of devices without a
+the tags from before (the battery, 0.32.3, seed 7101: a list of devices without a
 footprint, a terminal plan)."""
 import unittest
 

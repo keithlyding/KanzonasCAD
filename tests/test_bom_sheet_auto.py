@@ -57,7 +57,7 @@ class BomSheetAutoTest(unittest.TestCase):
 
     def test_the_title_block_made_bigger_draws_it_again(self):
         # (the room the title block leaves its table changed: drawn again there, in the same
-        # step; the battery, 0.32.2, seed 7101: Save title block left it out of date)
+        # step; the battery, 0.32.3, seed 7101: Save title block left it out of date)
         tb = self.p.title_block
         bb = tb.extents()
         with self.p.edit("Edit title block") as ed:
@@ -66,7 +66,7 @@ class BomSheetAutoTest(unittest.TestCase):
 
     def test_a_title_block_strip_put_in_draws_it_again(self):
         # (the strip's room is kept on the sheets after an edit: the table was drawn for the
-        # room before it; the battery, 0.32.2, seed 7101)
+        # room before it; the battery, 0.32.3, seed 7101)
         from unittest import mock
         from kanzonascad import titleblocks as TBL
         names = [n for n, _b in TBL.names(self.win.library)]
@@ -83,7 +83,7 @@ class BomSheetAutoTest(unittest.TestCase):
         self.assertEqual(self.texts(), before)
 
     def test_a_part_placed_on_its_page_stays(self):
-        # (the battery, 0.32.2, seed 8102: a symbol placed on a bill of materials page was
+        # (the battery, 0.32.3, seed 8102: a symbol placed on a bill of materials page was
         # erased by the list drawn again for it in the same edit; what is drawn there stays,
         # only the table is drawn again)
         page = self.page()
@@ -106,7 +106,7 @@ class BomSheetAutoTest(unittest.TestCase):
 
 
     def test_its_own_pages_renumbering_the_sheets_after(self):
-        # (the battery, 0.32.2, seed 7101: made after page 1, its pages came in before the
+        # (the battery, 0.32.3, seed 7101: made after page 1, its pages came in before the
         # page its parts are on, renumbering it; it listed the page's old number)
         two = self.p.make_sheet("Two", "panel")
         with self.p.edit("add") as ed:
@@ -125,7 +125,7 @@ class BomSheetAutoTest(unittest.TestCase):
 
 
     def test_footprint_following_its_renumbered_device(self):
-        # (the battery, 0.32.2, seed 7101: the bill of materials' pages coming in renumbered
+        # (the battery, 0.32.3, seed 7101: the bill of materials' pages coming in renumbered
         # the pages after them, their devices' tags followed (CR201 -> CR301), and the
         # footprints placed as those devices took the new tags only after the list was drawn:
         # it listed CR201)

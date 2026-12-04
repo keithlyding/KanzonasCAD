@@ -6,9 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
-## 0.32.2
+## 0.32.3
 
 **New**
+- Fields work on any sheet, not just the title block: type {Project} or {Drawing number} in a
+  text or multi-line text (on a title page, for example), or PAGE {Sheet} OF {Sheets} in a
+  note. It shows the value on screen, printed and in PDFs and DXFs, and follows it when the
+  value changes. Editing the text shows the braces again. Capitals don't need to match.
 - The bill of materials keeps itself up to date, as the table of contents does: adding,
   erasing or retagging a part, giving it a catalog number, or adding, moving or renumbering
   sheets draws its sheets again in the same step (one Undo puts it all back). Moving a part

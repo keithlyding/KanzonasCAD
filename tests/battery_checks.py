@@ -541,7 +541,7 @@ def fit_oracle(project, sheet):
 def fit_objects(sheet):
     """What Fit measures on a sheet, worked out here: every object, but on a page of the bill
     of materials or the table of contents (lists drawn again by themselves, at their place on
-    the paper, at any scale) the objects off its REPORT layer when there are any (0.32.2: the
+    the paper, at any scale) the objects off its REPORT layer when there are any (0.32.3: the
     battery, seed 7201, step 165)."""
     objs = list(sheet.entities.values())
     if sheet.report in ("bom", "contents"):
@@ -791,7 +791,7 @@ def zoom_checks(view, rnd):
         bb = s.extents()
         assert view_shows(view, bb), "Zoom extents doesn't show %s" % (bb,)
         # (with something drawn on the sheet, its border and title block too: the owner,
-        # 0.32.2, the title block ran off under the right panel)
+        # 0.32.3, the title block ran off under the right panel)
         w, h = s.paper()
         if bb[0] <= w and bb[2] >= 0 and bb[1] <= h and bb[3] >= 0:
             assert view_shows(view, G.bbox_union(bb, (0.0, 0.0, w, h))), \
@@ -3503,7 +3503,7 @@ def sheets_follow_project(project):
     """(0.32) A sheet that follows the project's size and zones has them: one that doesn't
     is marked as having its own (else the next change of the project's settings puts the
     project's back: a table of contents on two pages of ANSI A went to one of ANSI B, and every
-    Roman page after it, and its tags, one down; the long battery, seed 6411; the battery, 0.32.2, seed 7101: a bill of
+    Roman page after it, and its tags, one down; the long battery, seed 6411; the battery, 0.32.3, seed 7101: a bill of
     materials' second page)."""
     from kanzonascad import model as M
     want = {k: project.settings[k] for k in M.LAYOUT_KEYS}
@@ -3517,7 +3517,7 @@ def sheets_follow_project(project):
 
 
 def bom_sheets_current(project):
-    """(0.32.2) The bill of materials' sheets, when the project has them, list what the drawing
+    """(0.32.3) The bill of materials' sheets, when the project has them, list what the drawing
     gives it after every step (they keep themselves up to date, as the table of contents: the
     owner, Dec 3 2026), undo and redo too."""
     from kanzonascad import report_sheets

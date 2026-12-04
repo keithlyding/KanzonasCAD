@@ -128,7 +128,7 @@ def fit_entities(sheet):
     (SELF_UPDATING) only what else is drawn there when something is: its table is drawn again
     at its place on the paper at whatever scale the sheet is given, so it always fits, and
     measured with the rest it made Fit pick a smaller scale than the drawing needed (the
-    battery, 0.32.2, seed 7201, step 165: 1:6 for wires on a table of contents that fit at
+    battery, 0.32.3, seed 7201, step 165: 1:6 for wires on a table of contents that fit at
     1:5)."""
     got = getattr(sheet, "_fit_ents", None)
     if got is None or got[0] != sheet.version:

@@ -161,7 +161,7 @@ def pages(project, sheet, head, rows):
 
 # (own_layout too: a page given the first page's own size, but marked as following the
 # project, went back to the project's size at its next change of the project's settings; the
-# long battery, 0.32, seed 6411, and the battery, 0.32.2, seed 7101)
+# long battery, 0.32, seed 6411, and the battery, 0.32.3, seed 7101)
 LAYOUT = ("size", "cols", "rows", "col_start", "row_start", "rotation", "scale", "scale_name",
           "show_border", "show_title_block", "own_layout")
 
@@ -211,7 +211,7 @@ def update(ed, project, key, after=None):
     for _i in range(2):
         # (a table of contents lists its own pages' numbers and titles, and any report the
         # pages of the sheets after it, which its own pages coming in renumber: drawn again
-        # when drawing it changed them; the battery, 0.32.2, seed 7101: a bill of materials
+        # when drawing it changed them; the battery, 0.32.3, seed 7101: a bill of materials
         # made before numbered pages listed their old numbers)
         if table(project, key)[1] == rows:
             break
@@ -234,7 +234,7 @@ def _update(ed, project, key, after):
     shape = old[0] if old else project.make_sheet(title, "report")
     head, rows = table(project, key)
     # (a table of contents or bill of materials, drawn again by itself at every change, takes
-    # away only its table: what was drawn on its page stays; the battery, 0.32.2, seed 8102: a
+    # away only its table: what was drawn on its page stays; the battery, 0.32.3, seed 8102: a
     # symbol placed on a bill of materials page was erased by the list drawn again for it)
     own = (lambda e: e.layer == LAYER) if key in ("contents", "bom") else (lambda e: True)
     got = pages(project, shape, head, rows)

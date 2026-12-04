@@ -1,6 +1,6 @@
 """Fit on a page of a list that keeps itself up to date (the table of contents, the bill of
 materials): its table is drawn again at its place on the paper at whatever scale the page is
-given, so Fit and the status bar measure only what else is drawn there (the battery, 0.32.2,
+given, so Fit and the status bar measure only what else is drawn there (the battery, 0.32.3,
 seed 7201, step 165: wires drawn on a table of contents fit at 1:5, and Fit, measuring the
 table with them, chose 1:6). A page with nothing but its table is measured as before."""
 import unittest

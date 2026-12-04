@@ -4939,7 +4939,7 @@ class _EditContext:
                 op[0] == "ent" and op[1] == TITLE_BLOCK_ID
                 for op in self.ed.ops)
             # (the title block changed: the room it leaves each list's table; the battery,
-            # 0.32.2, seed 7101)
+            # 0.32.3, seed 7101)
             toc_now = any(op[0] in ("sheet", "order", "fields", "revisions") or
                           op[0] == "meta" and not _only_udts(op) or op[0] == "settings" or
                           op[0] == "ent" and op[1] == TITLE_BLOCK_ID
@@ -4947,7 +4947,7 @@ class _EditContext:
                 any(s.report == "contents" for s in self.ed.project.sheets)
             # (a report drawn in this edit, its sheet put in before others: they are
             # renumbered after it was drawn, with their device tags, and it listed the old
-            # ones; the battery, 0.32.2, seed 7101: F10002 listed as F9002)
+            # ones; the battery, 0.32.3, seed 7101: F10002 listed as F9002)
             fresh = {k for k in self.ed.reports if k not in ("bom", "contents") and
                      any(x.report == k for x in self.ed.project.sheets)}
             if bom_now or toc_now or fresh:
@@ -4959,12 +4959,12 @@ class _EditContext:
                 # date by itself; not redrawn for nothing: an array's settings kept made its
                 # table new objects, the battery, seed 91218). Each one's pages coming or going
                 # renumber the sheets after them, which the other lists: again until neither
-                # is out of date (the battery, 0.32.2, seed 7101)
+                # is out of date (the battery, 0.32.3, seed 7101)
                 from .report_sheets import stale, contents_stale, update as draw_report
                 pj = self.ed.project
                 # (the room a title block strip leaves each sheet, kept on the sheets after
                 # an edit: brought up to date first, a table drawn for the strip as it was
-                # otherwise; the battery, 0.32.2, seed 7101: Title blocks... bottom strip)
+                # otherwise; the battery, 0.32.3, seed 7101: Title blocks... bottom strip)
                 pj.sync_reserve()
                 for _i in range(4):
                     again = False
@@ -4984,7 +4984,7 @@ class _EditContext:
                     if numbers != [(x.id, pj.sheet_number(x)) for x in pj.sheets]:
                         # (its pages renumbered the sheets after them: device tags, their
                         # contacts, rungs and wire numbers follow their pages, and the bill of
-                        # materials lists the tags; the battery, 0.32.2, seed 7101: M103
+                        # materials lists the tags; the battery, 0.32.3, seed 7101: M103
                         # became M305 after the list was drawn)
                         self._follow(True, kinds)
         except Exception:

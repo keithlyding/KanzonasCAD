@@ -2157,7 +2157,7 @@ date as you draw (that would slow every change on a big project): <b>Update repo
 sheets</b> (Reports menu) draws every report sheet again from the drawing as it is, and picking a
 report that has sheets already draws it again there. One Undo each. Report sheets are titled in title case
 (Bill of Materials, Table of Contents, Devices without a Footprint); report sheets made before
-0.32.2 take their new titles the next time they are drawn (<b>Update report sheets</b> does it
+0.32.3 take their new titles the next time they are drawn (<b>Update report sheets</b> does it
 for all of them).</p>
 <p><b>Table of contents</b> (Reports menu or the Output tab: Report sheet..., then Table of
 Contents) lists every sheet in the

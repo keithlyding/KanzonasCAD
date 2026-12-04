@@ -4046,7 +4046,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         finish()
 
     def op_mtext_box():
-        # (0.32.2, the owner: "handles on multi line text, so I can reshape and resize its
+        # (0.32.3, the owner: "handles on multi line text, so I can reshape and resize its
         # box") a note's side grip dragged, as a user would: the side goes to the point along
         # the text's baseline (no nearer than its height to the other side), the other side
         # stays, the text, its height, turn and attach as they were; worked out from the grips
@@ -5515,7 +5515,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 v.input_text("%s-%d" % (tb.attrs["TAG"], rnd.randint(1, 40)))
             finish()
             # (blocks only: on a bill of materials page, a part put down draws its table
-            # again there; the battery, 0.32.2, seed 7101)
+            # again there; the battery, 0.32.3, seed 7101)
             made += [e for k, e in s.entities.items() if k not in before and
                      isinstance(e, M.Insert) and panelwiring.terminal_block(e.defn)]
         if len(made) == n and all(e.attrs.get("TERM") and "tag" in M.label_keys(e.label)
@@ -5650,7 +5650,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         made = win.report_sheet(key)
         assert made and all(m.report == key for m in made), "Report sheet made no sheet"
         # (what the report gives once its sheet is in: a sheet put in before others renumbers
-        # them, and their device tags with them; the battery, 0.32.2, seed 7101)
+        # them, and their device tags with them; the battery, 0.32.3, seed 7101)
         head, rows = RS.table(p, key)
         texts = set()
         from kanzonascad.scalefit import room
@@ -5658,7 +5658,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if key in ("contents", "bom"):
                 # (a contents or bill of materials page keeps what else is drawn on it: its
                 # table within the room its frame and title block leave, seed 91220; the bill
-                # of materials since 0.32.2, seed 7101)
+                # of materials since 0.32.3, seed 7101)
                 area, _tb = room(p, m)
                 k = m.k()
                 for e in m.entities.values():
@@ -6350,7 +6350,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if p.sheet_number(sh) != page:
             # (the parts it put down grew the bill of materials, whose pages are before this
             # sheet: the sheet renumbered, every tag and wire number on it follows its page;
-            # the battery, 0.32.2, seed 7101, step 1979)
+            # the battery, 0.32.3, seed 7101, step 1979)
             BC.CHECKED["UDT: its sheet renumbered by a report grown, the others not compared"] += 1
             return
         for g in others:
@@ -7012,7 +7012,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         BC.CHECKED["table of contents: every sheet's page and title, in order"] += 1
 
     def op_bom_sheet():
-        # (0.32.2, the owner, Dec 3 2026: the bill of materials only tagged parts, its sheets
+        # (0.32.3, the owner, Dec 3 2026: the bill of materials only tagged parts, its sheets
         # kept up to date like the table of contents) its sheets made if there are none, then
         # a part placed, retagged, untagged or erased as a user does; worked out here from the
         # drawing: every tagged footprint's tag on the BOM's pages, and no part without a tag
