@@ -2513,6 +2513,44 @@ def _random_editing(log, out, ops, seed, drawing=None):
             v.input_text("T%d" % rnd.randint(1, 99))
         finish()
 
+    def op_field_text():
+        # (0.32.3, the owner: fields in braces in a sheet's texts and notes) a text typed
+        # through its command with fields in it, a field of the project's changed now and then:
+        # what it shows worked out here from the project's fields, the page number, the sheet
+        # count and title (a name that isn't a field as typed), not from sheetframe; the text
+        # keeps its braces
+        job = "J%d" % rnd.randint(1000, 9999)
+        if rnd.random() < 0.5 or "Job" not in p.fields:
+            fields = dict(p.fields)
+            fields["Job"] = job
+            with p.edit("Project properties") as ed:
+                ed.project_fields(fields)
+        # (one name, no space: the command line takes a space as Enter)
+        typed = rnd.choice(["{Job}", "{JOB}", "{Scale}", "{Nope}", "{Sheet}", "{Sheets}"])
+        before = set(s.entities)
+        v.run(C.TextCmd)
+        type_in(v, fmt(pt()))
+        if v.cmd is not None:
+            v.input_text(typed)
+        finish()
+        mine = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Text)]
+        if not mine:
+            return
+        assert [e.text for e in mine] == [typed], "the text command made %r, not %r" % (
+            [e.text for e in mine], typed)
+        vals = {k.lower(): str(val) for k, val in p.fields.items()}
+        vals.update({"sheet": p.sheet_number(s), "sheets": str(len(p.sheets)),
+                     "scale": s.scale_text()})
+        vals.update({k.lower(): str(val) for k, val in s.fields.items() if str(val).strip()})
+        want = vals.get(typed[1:-1].lower(), typed)
+        ren = v.renderer()
+        ren._refresh()
+        e = mine[0]
+        assert ren.shown(e).text == want, "a text typed %r shows %r, not %r" % (
+            typed, ren.shown(e).text, want)
+        assert s.entities[e.id].text == typed, "a text with fields lost its braces"
+        BC.CHECKED["fields in a sheet's text filled as they are now"] += 1
+
     def op_move(cls=C.MoveCmd):
         sel = some()
         if not sel:
@@ -8483,7 +8521,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
-             (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
+             (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),

@@ -388,8 +388,19 @@ drawn date), CHECKED BY and REV DATE, and the print stamp; a project made before
 its title block: tick <b>Replace the title block with one made for this position</b> in
 Project properties to get the new one (Undo puts the old one back), or add the fields to it in
 Edit title block.</p>
-<p>A name in braces that isn't a field shows as typed, so a typo is easy to spot. Undo works
-on title block changes like on any other.</p>
+<p>A name in braces that isn't a field shows as typed, so a typo is easy to spot. Capitals
+needn't match: <code>{{Project Number}}</code> shows the field Project number. Undo works on
+title block changes like on any other.</p>
+<p><b>Fields on any sheet</b>: a text or multi-line text on a sheet shows fields the same way:
+type <code>{{Project}}</code> and <code>{{Drawing number}}</code> on a title page, or
+<code>PAGE {{Sheet}} OF {{Sheets}}</code> in a note. It shows the value on screen, printed and
+in PDFs and DXFs, and follows it when the value changes (a field typed in Project properties,
+the sheets renumbered); the text keeps the braces, so editing it shows <code>{{Project}}</code>
+again. It is picked and selected by what it shows. A name there that isn't a field stays as
+typed and doesn't add a field (a DXF's notes use braces for their own formatting): a field
+of your own comes from the title block (use its name in a text there, Edit title block; it
+then appears in Project properties to fill in). Block attributes (a symbol's
+tag, description...) show braces as typed.</p>
 <p><b>Use as title block</b> (Sheets menu and tab): to use a title block that came with a
 drawing from another program (open or import its DXF or DWG), select it on the sheet (the
 block, or its lines and texts) and click Use as title block. It becomes the project's title
