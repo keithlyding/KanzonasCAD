@@ -9,6 +9,7 @@ from tests.util import APP, window, type_in
 
 from kanzonascad import commands as C
 from kanzonascad import fans
+from kanzonascad import geometry as G
 from kanzonascad import model as M
 from kanzonascad import wirenums
 
@@ -139,6 +140,36 @@ class FanFromPinsTest(unittest.TestCase):
                        if isinstance(w, M.Wire) and w.touches(at, 1e-6)}
             on.discard(None)
             self.assertEqual(len(on), 1, "conductor %s" % n)
+
+    def test_the_middle_pin_clears_the_others_on_a_scaled_sheet(self):
+        # (the long battery, 0.32.1, seed 7203, step 427: at 1:9 the master drawn full size is
+        # small beside the stubs, and the middle pin's marker came 0.19" on paper from a corner
+        # pin's; it now goes out as far as it needs to be 1/4" from them, no farther)
+        with self.p.edit("1:9") as ed:
+            ed.sheet_meta(self.s, scale=1.0 / 9.0)
+        k = self.s.k()
+        self.assertAlmostEqual(k, 9.0)
+        e = self.master(center_pin=True)
+        pins = e.pin_points()
+        self.fan([pins[4][1]], (10.0 - 30.0, 10.0 - 8.0), "W504")
+        ms = fans.markers(self.p)["W504"]
+        at = {n: got[0][1].pin_points()[0][1] for n, got in ms.items()}
+        names = sorted(at)
+        self.assertEqual(names, ["1", "2", "3", "4", "5"])
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                self.assertGreaterEqual(G.dist(at[a], at[b]), fans.APART * k - 1e-9, (a, b))
+        L = fans.STUB * k
+        t = G.dist(pins[4][1], at["5"])
+        self.assertGreater(t, L)
+        self.assertAlmostEqual((t - L) / (L / 4), round((t - L) / (L / 4)), places=6)
+        # (a quarter stub shorter would be too near a corner pin's marker)
+        u = ((at["5"][0] - pins[4][1][0]) / t, (at["5"][1] - pins[4][1][1]) / t)
+        b0 = (pins[4][1][0] + u[0] * (t - L / 4), pins[4][1][1] + u[1] * (t - L / 4))
+        self.assertTrue(any(G.dist(b0, at[n]) < fans.APART * k for n in "1234"))
+        for n in "1234":
+            i = int(n) - 1
+            self.assertAlmostEqual(G.dist(pins[i][1], at[n]), L, places=9)
 
     def test_a_pin_with_a_wire_already_is_left_to_its_wire(self):
         e = self.master()

@@ -2083,7 +2083,8 @@ rings them; click a picked pin to leave it out, or pins of another port to add t
 press Enter and click the cable's point. Each pin gets a short wire (a quarter inch on paper)
 out from the middle of its port, with its marker on the end, numbered by the pin (pin 3 is
 conductor 3); a pin in the middle of the port goes out between the others, on the side of the
-cable's point. A pin that already has a wire is left out: select that wire instead. Pins and
+cable's point, and farther when its marker would come within a quarter inch of theirs (a
+port drawn small beside its wires, on a sheet at a smaller scale). A pin that already has a wire is left out: select that wire instead. Pins and
 wires can be mixed; then the conductors are numbered 1, 2, 3... in order.</li>
 <li>Project properties, Schematic: <b>Number wires</b> (on to start) and the height of wire
 numbers and cross-references.</li>

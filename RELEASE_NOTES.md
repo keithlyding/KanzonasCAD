@@ -38,6 +38,14 @@ build fails without them.
   tags, and a bill of materials could keep the room of a title block strip that had changed.
   Both are drawn again with what is current.
 
+## 0.32.2
+
+**Fixed**
+- Fan in/out from a connector's pins: on a sheet at a smaller scale than its symbols (an
+  IO-Link master drawn full size on a sheet at 1:9), the middle pin's marker came almost on
+  top of a corner pin's. Its wire now goes out as far as it needs to keep its marker a quarter
+  inch from the others.
+
 ## 0.32.1
 
 **New**

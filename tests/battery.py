@@ -8350,8 +8350,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             m = ms[pins[port + i][0]]
             assert m.attrs["TAG"] == "%s-%s" % (cable, pins[port + i][0])
             b = m.pin_points()[0][1]
-            assert abs(G.dist(a, b) - fans.STUB * k) < 1e-6, "pin %s's stub %g long" % (
-                pins[port + i][0], G.dist(a, b))
+            if i < 4:
+                assert abs(G.dist(a, b) - fans.STUB * k) < 1e-6, "pin %s's stub %g long" % (
+                    pins[port + i][0], G.dist(a, b))
             assert any(G.dist(w.points[0], a) < 1e-9 and G.dist(w.points[-1], b) < 1e-9
                        for w in stubs), "no wire from pin %s to its marker" % pins[port + i][0]
             ends[i] = (a, b)
@@ -8367,13 +8368,33 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 dc = math.atan2(c[1] - mid[1], c[0] - mid[0])
                 off = abs((d5 - dc + math.pi) % (2 * math.pi) - math.pi)
                 assert off > math.radians(30), "the middle pin's wire toward pin %d" % (i + 1)
+        if 4 in ends:
+            # (the middle pin's stub: STUB long, or longer by quarters of it only as far as its
+            # marker needs to be 1/4" on paper from the others'; the long battery, 0.32.1,
+            # seed 7203, step 427: 0.19" from a corner pin's on a sheet at 1:9)
+            a, b = ends[4]
+            t = G.dist(a, b)
+            steps = (t - fans.STUB * k) / (fans.STUB * k / 4)
+            assert t >= fans.STUB * k - 1e-6 and abs(steps - round(steps)) < 1e-6, \
+                "the middle pin's stub %g long" % t
+            others = [y for j, (_x, y) in ends.items() if j != 4]
+            if round(steps) > 0:
+                u = ((b[0] - a[0]) / t, (b[1] - a[1]) / t)
+                s0 = t - fans.STUB * k / 4
+                b0 = (a[0] + u[0] * s0, a[1] + u[1] * s0)
+                assert any(G.dist(b0, y) < 0.25 * k for y in others), \
+                    "the middle pin's stub longer than it needs (%g)" % t
+                BC.CHECKED["fan in/out: the middle pin's stub made longer to clear the others"] += 1
         bs = [b for _a, b in ends.values()]
         assert all(G.dist(x, y) > 0.2 * k for i, x in enumerate(bs) for y in bs[i + 1:]), \
             "two markers on each other"
         lines = [x for x in new if isinstance(x, M.Line)]
+        # (to the point as typed: fmt keeps 12 digits, 1711.02575258 for 1711.0257525787613;
+        # the long battery, 0.32.1, seed 7203, step 948)
+        typed = tuple(float(c) for c in fmt(q).split(","))
         assert sorted((round(ln.p1[0], 6), round(ln.p1[1], 6)) for ln in lines) == \
             sorted((round(b[0], 6), round(b[1], 6)) for b in bs) and \
-            all(G.dist(ln.p2, q) < 1e-9 for ln in lines), "the lines to the cable's point"
+            all(G.dist(ln.p2, typed) < 1e-9 for ln in lines), "the lines to the cable's point"
         after = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires()
                        if w.id not in {x.id for x in stubs})
         assert after == before_wires, "Fan in/out changed wires drawn before"
