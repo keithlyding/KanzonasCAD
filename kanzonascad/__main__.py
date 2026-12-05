@@ -18,6 +18,8 @@ def main(argv=None):
     app.setOrganizationName("KanzonasCAD")
     from .theme import app_icon
     app.setWindowIcon(app_icon())
+    from . import dialog_move
+    dialog_move.install(app)        # (Linux, X11: modal windows dragged on their own)
 
     if args.selftest:
         from .selftest import run

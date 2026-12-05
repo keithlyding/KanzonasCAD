@@ -3379,7 +3379,12 @@ Fedora: <code>sudo dnf install fuse-libs</code>) or start it with
 ~/.local/share/KanzonasCAD/KanzonasCAD/recovery, the library in ~/Documents/KanzonasCAD
 Library. The
 same program is also a folder, <b>KanzonasCAD-v&lt;version&gt;-linux.tar.gz</b>: unpack it and
-run KanzonasCAD/KanzonasCAD (it doesn't update itself).</li>
+run KanzonasCAD/KanzonasCAD (it doesn't update itself). Its windows that wait for an answer
+(a symbol's attributes, Block properties, messages) move on their own when you drag them, off
+whatever they cover, even where the desktop would attach them to the main window and drag it
+along (GNOME's "Attach modal dialogs"). On a Wayland desktop that is up to the desktop: with
+GNOME, turn it off with <code>gsettings set org.gnome.mutter attach-modal-dialogs
+false</code>.</li>
 </ul>
 
 <h2>Updates</h2>
