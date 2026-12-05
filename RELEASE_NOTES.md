@@ -47,6 +47,8 @@ build fails without them.
 - A report drawn on a sheet left very little room by a wide title block strip came out with
   every cell cut down to "...". When its columns can't fit, the table is now drawn smaller,
   so every cell can be read.
+- After undoing an erase, the bill of materials could show another description for a part
+  whose tag two symbols share. It now reads the same before and after an Undo.
 
 ## 0.32.3
 
