@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.33.2
+
+**Fixed**
+- Moving the mouse over wire duct and DIN rail on a panel sheet was laggy, most of all across
+  two ducts side by side or over duct drawn with the light hatch. Each move now looks only at
+  the part of the duct under the pointer, and passing back and forth between two objects
+  reuses their highlight instead of drawing it again: about 7 to 20 times faster.
+
 ## 0.33
 
 **New**
