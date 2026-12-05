@@ -3907,9 +3907,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         sh, src = rnd.choice(srcs)
         home = [w for w in sh.wires() if w.touches(src.pin_points()[0][1])]
+        # (a number typed on the source's page holds: not this; nor one typed on any page, a
+        # second source of the same name carrying it from the first's page: the long battery,
+        # seed 6903, step 2504, page 9's source 161 on a wire typed 161, page 16's of the same
+        # name with it)
         if not home or s is sh or any(w.num_lock and w.num == home[0].num
-                                      for w in sh.wires()):
-            return                  # (a number typed on the source's page holds: not this)
+                                      for x in p.sheets for w in x.wires()):
+            return
         k = s.k()
         o = clear_of_drawing(k)
         if o is None:
