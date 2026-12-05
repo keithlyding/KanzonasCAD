@@ -65,6 +65,13 @@ BUDGET = {
     "dpoly_zoom": 2.0,          # ten zoomed repaints
     "dpoly_move": 1.0,          # all moved in one edit, then drawn
     "dpoly_undo": 1.0,          # that undone, then drawn
+    # (0.33: detail views, a new command and kind of object) a sheet of 20,000 lines, 1,000
+    # windows of it (callouts) shown on a second sheet at 2:1:
+    "detail_open": 2.0,         # the 1,000 pairs added and the second sheet drawn
+    "detail_zoom": 2.0,         # ten zoomed repaints of it
+    "detail_move": 1.0,         # its 1,000 details moved in one edit, then drawn
+    "detail_undo": 1.0,         # that undone, then drawn
+    "detail_follow": 0.5,       # a line added on the first sheet, the second drawn again
     "join": 1.0,                # 4,000 lines in 1,000 chains (and 1,000 gaps) joined, then drawn
     "join_undo": 1.0,           # that undone, then drawn
     "pull": 1.0,                # cables between locations: 2,000 wires from terminals to
@@ -1227,6 +1234,70 @@ def run(log_path):
                 "%.2f s; Join of 5,000 objects into 1,000 polylines %.2f s, undone %.2f s"
                 % (do, dz, dm, du, dj, dju))
     log.check("speed budget (dashed polygons, Join)", dash_polygons)
+
+    def detail_views():
+        from . import details
+        w = state["win"]
+        p = M.Project.new()
+        a = p.sheets[0]
+        with p.edit("Sheet") as ed:
+            b = ed.add_sheet(M.Sheet())
+        with p.edit("Lines") as ed:
+            for i in range(20000):
+                x, y = 1.0 + (i % 200) * 0.15, 1.0 + (i // 200) * 0.18
+                ed.add(a, M.Line((x, y), (x + 0.12, y + 0.1)))
+        d = w.add_document(p)
+        v = d.view
+        v.show_sheet(b.id)
+        app.processEvents()
+        t = time.perf_counter()
+        with p.edit("Detail views") as ed:
+            for i in range(1000):
+                x, y = 1.0 + (i % 40) * 0.75, 1.0 + (i // 40) * 0.7
+                box = (x, y, x + 0.4, y + 0.3)
+                ed.add(a, M.Callout("rect", box, link=i + 1, height=0.05))
+                ed.add(b, M.Detail("rect", box, (1.0 + (i % 40) * 0.82,
+                                                 1.0 + (i // 40) * 0.82), 2.0, link=i + 1,
+                                   height=0.05))
+        v.zoom("extents")
+        v.repaint()
+        app.processEvents()
+        do = time.perf_counter() - t
+        got = len(details.pairs(p))
+        assert got == 1000, "%d pairs of 1,000 kept" % got
+        assert do < BUDGET["detail_open"], "1,000 detail views added and drawn in %.2f s" % do
+        t = time.perf_counter()
+        for _k in range(10):
+            v.zoom_at(1.25, None)
+            v._moving_until = 0.0
+            v.repaint()
+        dz = time.perf_counter() - t
+        assert dz < BUDGET["detail_zoom"], "ten zoomed repaints took %.2f s" % dz
+        v.zoom("extents")
+        t = time.perf_counter()
+        with p.edit("Move") as ed:
+            for e in list(b.entities.values()):
+                ed.change(b, e.moved(0.25, 0.0))
+        v.repaint()
+        dm = time.perf_counter() - t
+        assert dm < BUDGET["detail_move"], "1,000 detail views moved in %.2f s" % dm
+        t = time.perf_counter()
+        p.undo()
+        v.repaint()
+        du = time.perf_counter() - t
+        assert du < BUDGET["detail_undo"], "the move undone in %.2f s" % du
+        t = time.perf_counter()
+        with p.edit("Line") as ed:
+            ed.add(a, M.Line((1.1, 1.1), (1.3, 1.2)))
+        v.repaint()
+        df = time.perf_counter() - t
+        assert df < BUDGET["detail_follow"], "a line added, its details drawn again in %.2f s" % df
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        return ("1,000 detail views of a 20,000-line sheet: drawn %.2f s, 10 zooms %.2f s, "
+                "moved %.2f s, undone %.2f s, a line added to their sheet %.2f s"
+                % (do, dz, dm, du, df))
+    log.check("speed budget (detail views)", detail_views)
 
     def pull_list():
         from . import pull

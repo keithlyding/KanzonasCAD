@@ -42,8 +42,12 @@ class PagePreview(QWidget):
             pm = QPixmap(max(1, round(self.width() * dpr)), max(1, round(self.height() * dpr)))
             pm.setDevicePixelRatio(dpr)
             p = QPainter(pm)
-            self.draw(p)
-            p.end()
+            try:
+                self.draw(p)
+            finally:
+                # (an error while painting must not leave the painter open: the
+                # picture would be destroyed while painted on, and Qt may crash)
+                p.end()
             self._cache = (key, pm)
         p = QPainter(self)
         p.drawPixmap(0, 0, self._cache[1])

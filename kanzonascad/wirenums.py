@@ -1103,7 +1103,8 @@ def _sync_pass(ed, project, renumber):
             if g not in fixed:
                 outputs.pop(g, None)
     want.update({g: "" for g in blank})
-    # groups keep a number of theirs when it's right (of their page, not taken earlier)
+    # groups keep a number of theirs when it's right (of their page, a count from 01, not taken
+    # earlier)
     todo = []
     for g in order:
         if g in want or g in outputs:
@@ -1113,12 +1114,32 @@ def _sync_pass(ed, project, renumber):
         have = [] if info[g][1] in again else info[g][2]
         for n in have:
             got = split(n, width)
-            if got and got[0] == pg and not got[2] and got[1] not in mine:
+            if got and got[0] == pg and not got[2] and got[1] not in mine and got[1] >= 1:
                 want[g] = n
                 mine.add(got[1])
                 break
         else:
             todo.append(g)
+    # a group whose page was renumbered (a sheet added before it, a list growing a page) keeps
+    # its count on its new page when that is free, as device tags do: 1510 becomes 1610 (the
+    # sweep, 0.33, seed 7208: every page after a bill of materials that grew moved up one and
+    # 1510 became 1611). After the groups whose number is right, so none takes a count from one
+    # still to move away. Never a count of 00 (a typed 9000, page 90's 00 with two digits,
+    # unlocked on page 21 became 2100: the sweep, 0.33, seed 7707)
+    moved = []
+    for g in todo:
+        have = [] if info[g][1] in again else info[g][2]
+        mine = taken.setdefault(page[g], set())
+        for n in have:
+            got = split(n, width)
+            if got and got[0] != page[g] and not got[2] and got[1] not in mine and \
+                    1 <= got[1] < top:
+                want[g] = make(page[g], got[1], "", width)
+                mine.add(got[1])
+                break
+        else:
+            moved.append(g)
+    todo = moved
     nxt = {}
     full = []                                   # (groups no count is left for: none)
     for g in todo:                              # (in order: the lowest free numbers)
@@ -1300,9 +1321,10 @@ def _follow_numbers(ed, conns, want):
     tags need to auto-follow their respective wire numbers"): renumbered, the source arrow and
     its destination arrows take the new number. Not when that would join two wires into one:
     another pair has the name already, or two pairs would take it, on wires of their own (two
-    pairs on one wire take it together, the battery, 0.18.7, seed 2804)."""
+    pairs on one wire take it together, the battery, 0.18.7, seed 2804). Returns {name the
+    pairs go by now: the group of its wire}."""
     moves = {}
-    used = set(conns)
+    used = {name: g for name, (g, _ends) in conns.items()}
     for name, (g, ends) in conns.items():
         num = (want.get(g) or "").strip().upper() if g is not None else ""
         # (a source arrow on a wire of its own: one on nothing has no number to follow)
@@ -1318,8 +1340,8 @@ def _follow_numbers(ed, conns, want):
         if len(claimed[num]) > 1 or (num in conns and num not in moves and
                                      conns[num][0] != g):
             continue
-        used.discard(name)
-        used.add(num)
+        used.pop(name, None)
+        used[num] = g
         for s, iid, _b, _on in conns[name][1]:
             ins = s.entities.get(iid)
             if ins is not None:
@@ -1332,17 +1354,21 @@ def _name_unnamed(ed, used, unnamed, want):
     whose name was cleared, tags.retag_copies: the owner, 0.30.8, "The source arrow, when not
     locked, needs to take on the wire number of what it's attached to"), and so does a second
     source of a name on a wire of its own (_assemble_all: its name stale). Not a name another
-    pair has (that would join the two wires), nor one two of them would take on wires of
-    their own; one on a blank wire stays without (shown "?"). used: the names the pairs go by
-    now (_follow_numbers)."""
+    pair has on another wire (that would join the two wires: one on the same wire goes by it
+    too; the sweep, 0.33, seed 7510: 9036 typed on a wire of 706, its pair renamed 9036, a
+    second source of 706 on that same wire kept 706), nor one two of them would take on wires
+    of their own; one on a blank wire stays without (shown "?"). used: {the name a pair goes
+    by now: its wire's group} (_follow_numbers)."""
+    def free(num, g):
+        return num and (num not in used or used[num] == g)
     claimed = {}
     for s, iid, g in unnamed:
         num = (want.get(g) or "").strip().upper()
-        if num and num not in used:
+        if free(num, g):
             claimed.setdefault(num, set()).add(g)
     for s, iid, g in unnamed:
         num = (want.get(g) or "").strip().upper()
-        if not num or num in used or len(claimed.get(num, ())) > 1:
+        if not free(num, g) or len(claimed.get(num, ())) > 1:
             continue
         ins = s.entities.get(iid)
         if ins is not None and (ins.attrs.get("TAG") or "").strip().upper() != num:

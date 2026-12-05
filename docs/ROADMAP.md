@@ -635,6 +635,18 @@ nobody understands).
   of the schematics; unticked by default). Fit on its pages (and the table of contents')
   measures only what else is drawn there (the owner chose to fix it with the bill of materials). The taskbar
   icon fix: KanzonasCAD only (the owner).
+- 0.33 detail views (owner, Dec 4 2026: "Is there a way to be able to show a blowup "window"
+  of a portion of a panel that will literally follow whatever its parent does?", then "Do all
+  of your recommendations"). Decided: a detail on another sheet (the usual use) or the same
+  one; a rectangle or a circle; a callout on the parent (its bubble: the letter over the
+  detail's page, a dash on the same sheet) and the detail's title (DETAIL A, SCALE 2:1, FROM
+  SHEET 4), both kept true by themselves, double-click one to go to the other; view-only (what
+  it shows is drawn from the parent as it is now, never selected or counted in the bill of
+  materials, tags or wire numbers); printed and in PDFs as drawn, in a DXF as plain lines.
+  Decided here: the scale written is to real size; letters skip I, O and Q (read as 1, 0, O);
+  erasing one half erases the other; copies of both are a new pair, one copied alone isn't
+  made; turned or mirrored, a detail stays upright. After it, as one release: what is left
+  unbuilt, with the taskbar icon fix.
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).
@@ -829,6 +841,37 @@ nobody understands).
      starter, overload and reactors at the motor's FLA (typed, else the table's). Marked
      "check against the code edition in force". Not done: conductor sizes (Table 310.16 and
      its corrections need more than the motor's current to be right).
+
+## The owner's order after 0.33 (Dec 5 2026)
+Agreed by the owner after a review of their Full Pallet Conveyance project: "make design
+mistakes hard to miss" before more drawing commands. Generic CAD commands only when a real
+project needs one.
+1. 0.33 detail views (in progress).
+2. Fan in/out redesign (branch claude/fan-right-angles): 45-degree and straight leads, outside
+   the port's pins, toward the center, merging into one.
+3. **Check project** (0.34): one command and a panel listing every problem found in the
+   project, each an error, a warning or information, with its sheet, grid zone and the device,
+   wire or net; a click on a line goes to it; each check can be turned off (kept in the
+   project). First checks:
+   - open wire ends, and wire ends stopping just short of a pin or wire without joining it;
+   - duplicate tags, wire numbers, source arrows and terminal numbers (the red frames there
+     today, listed);
+   - cross-references to a coil, contact, source or destination that isn't in the project;
+   - a device on the schematic with no footprint on a panel sheet, a footprint with no
+     schematic device, a part on the bill of materials no device uses;
+   - a device with no catalog number;
+   - text that prints smaller than a minimum (0.08" to start, set per project), measured on
+     paper at the sheet's scale;
+   - panel sheets: footprints overlapping each other, and footprints outside the enclosure.
+   With it: the XREFS layer's default color a dark teal instead of #00e5ff (too light on
+   white paper; new projects only, Layers... changes an existing one's), and **Save a copy
+   as...**.
+4. Later, only as a check needs them: more of what a device is (pin roles such as supply,
+   PE, safety channel), then checks built on them (safety channels, STO, missing PE).
+   Not planned: heat load, duct fill and a catalog of part dimensions (a large database to
+   keep up), automatic sheet layout (sheets are laid out on purpose).
+5. Print Window cutting off what the preview shows: waiting for the owner's photos (printer,
+   paper, Fit or not, PDF or paper only).
 
 ## Next, in build order (each its own pull request with tests)
 Owner, Nov 2026: "do it all", schematic work first (contacts linked to their coil,

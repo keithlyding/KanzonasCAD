@@ -6,6 +6,63 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.33
+
+**New**
+- Detail views (DETAIL, DV; Draw menu, Panel tab): pick a rectangle or a circle round a part of
+  a sheet, give it a scale (2:1, 1:4, 3x), and place it on that sheet or another one. The
+  detail shows that part bigger and follows it as you change it: move a footprint or add a
+  wire there and the detail shows it at once.
+- Around the part goes a callout with a bubble: the detail's letter over the page it is on.
+  Under the detail goes its title: DETAIL A, SCALE 2:1, FROM SHEET 4. Both stay true when you
+  renumber, move or delete sheets or change a scale. Letters skip I, O and Q.
+- Double-click a callout to go to its detail, or a detail to go to its callout. Erasing one
+  erases the other; copying both makes a new pair.
+- A detail is only a picture: it is never counted in the bill of materials, tags, wire numbers
+  or reports. It prints and goes into PDFs as you see it, and into a DXF as plain lines.
+
+**Fixed**
+- A bill of materials or table of contents page whose scale you changed went back to the
+  first page's scale when the list was drawn again, but what you had drawn on it kept its
+  size in inches, so it printed larger or smaller. It now changes as Sheet scale changes it.
+- A bill of materials or table of contents page given its own scale or paper size kept it
+  until some later edit, of a part or a sheet anywhere, quietly put it back, which could also
+  change how Update numbers ordered the devices drawn on it. Now the change is kept and its
+  other pages take it in the same step.
+- Update numbers and cross-references could stop with an error when, run on every sheet, it
+  made the bill of materials a page shorter. It now finishes and reports the sheets left.
+- A second source arrow with the same name as another, on a wire whose number you then typed
+  through another arrow pair, kept its old name instead of taking the wire's new number. It
+  now takes it.
+- In the Properties panel, a text's height set after choosing a text on a sheet of another
+  scale was set at that other sheet's scale (16 times too big after a 1:16 sheet). Every field
+  now works on the sheet of what you chose.
+- With "A second wire on a pin leaves it on a 45-degree lead" on, a bus drawn in one straight
+  run onto pins that already had wires had its start pulled off its own pins, and two of its
+  wires could end up on top of each other. A straight run now keeps both ends on their pins.
+- If drawing the Print window's preview ran into an error, the program could close without
+  warning. It now shows the error and keeps running.
+- A text with a field that shows less than you typed (such as {Sheets} showing 5) could be
+  selected by a window or click that reached only where the typed braces would end. It is now
+  selected only by what it shows, as it already was when it shows more.
+- Adding a sheet before others (or a bill of materials growing by a page) could change device
+  tags' numbers on the pages after it: CR202 on page 2 became CR301 on page 3 instead of
+  CR302. Tags now keep their numbers as they follow their pages.
+- Wire numbers did the same: page 15's 1510 became 1611 when its page became 16. Wire numbers
+  now keep their counts too (1510 becomes 1610), and so do the source and destination arrows
+  that show them.
+- The Properties panel showed a text smaller than 0.001" (one scaled down a long way) as
+  0.001". It shows its real height now.
+- A report drawn on a sheet left very little room by a wide title block strip came out with
+  every cell cut down to "...". When its columns can't fit, the table is now drawn smaller,
+  so every cell can be read.
+- After undoing an erase, the bill of materials could show another description for a part
+  whose tag two symbols share. It now reads the same before and after an Undo.
+- A wire following a symbol turned or moved far away could be stretched straight through the
+  pins of other symbols when no simple way into its pin was clear (the symbol's own next pin
+  right beside it), wiring them together. It now steps out beside both of its ends to find a
+  clear square way.
+
 ## 0.32.4
 
 **Fixed**
