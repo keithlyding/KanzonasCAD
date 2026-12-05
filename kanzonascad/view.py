@@ -54,6 +54,7 @@ def _bends(path, a, b, limit=LASSO_BEND):
 
 
 GLOW_LIMIT = 6000           # path elements past which the hover glow is drawn plainly
+LIT_KEEP = 3                # lit pictures kept (each the size of the view)
 
 
 def glow_paths(e):
@@ -217,6 +218,7 @@ class CadView(QWidget):
         self.picked_grips = set()       # {(entity id, grip index)}: grips picked with Shift
         self._picture = None            # (key, QPixmap): the drawing as last drawn
         self._lit = None                # (key, QPixmap): that, with the selection lit
+        self._lit_recent = []           # [(key, QPixmap)]: the last few of those (LIT_KEEP)
         self._sel_picture = None        # (key, QPixmap): the picture with the selection
         self._shift_cache = None        # (key, objects, paths): what a Move preview slides
         self._glow_paths = {}           # id -> (entity, paths): the hover glow's, kept
@@ -1555,6 +1557,13 @@ class CadView(QWidget):
         got = self._lit
         if got is not None and got[0] == key:
             return got[1]
+        for k, pm in self._lit_recent:
+            if k == key:
+                # (lit just before: the pointer going back and forth between two objects,
+                # two wire ducts side by side, lit each one's glow again on every crossing;
+                # the owner, Dec 5 2026)
+                self._lit = (k, pm)
+                return pm
         if got is not None and hover is None and got[0][3] is None and \
                 got[0][:2] == key[:2] and got[0][2] < key[2]:
             # a window or lasso growing: only what it has just taken in is lit on the picture
@@ -1601,6 +1610,8 @@ class CadView(QWidget):
             # picture would be destroyed while painted on, and Qt may crash)
             p.end()
         self._lit = (key, pm)
+        self._lit_recent = [(key, pm)] + [x for x in self._lit_recent
+                                          if x[0][0] == key[0]][:LIT_KEEP - 1]
         return pm
 
     def paintEvent(self, _e):

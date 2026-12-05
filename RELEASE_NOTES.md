@@ -12,6 +12,10 @@ build fails without them.
 - On Linux, dragging a symbol's attributes window or Block properties dragged the whole
   program with it on GNOME desktops, so it couldn't be moved off the drawing it covered. Both
   now move on their own.
+- Moving the mouse over wire duct and DIN rail on a panel sheet was laggy, most of all across
+  two ducts side by side or over duct drawn with the light hatch. Each move now looks only at
+  the part of the duct under the pointer, and passing back and forth between two objects
+  reuses their highlight instead of drawing it again: about 7 to 20 times faster.
 
 ## 0.33
 
