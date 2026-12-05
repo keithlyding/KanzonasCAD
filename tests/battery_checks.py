@@ -3625,6 +3625,37 @@ def _straight_through(at, j):
     return any((round(-x, 6), round(-y, 6)) in ways for x, y in ways)
 
 
+def run_numbers_at(wires, j):
+    """The numbers of the run through junction j, worked out from the wires there: the wires
+    going straight through it (a way out and its opposite); at a + (two such pairs), the pair
+    with the lowest number in natural order (101 before 102-1: the owner's rule, the tapped
+    wire's run); none when no wire goes straight through. A strip's terminal there belongs
+    to that run's family (the nightly battery, seed 202612052, step 24: a terminal where 101
+    crossed straight through 102-1's tap was 101's, not 102's)."""
+    import re as _re
+    ways = {}
+    for w in wires:
+        if not w.num or not w.touches(j, 1e-6):
+            continue
+        for a, b in zip(w.points, w.points[1:]):
+            if G.dist_to_segment(j, a, b) > 1e-6:
+                continue
+            for q in (a, b):
+                d = G.dist(q, j)
+                if d > 1e-6:
+                    k = (round((q[0] - j[0]) / d, 6), round((q[1] - j[1]) / d, 6))
+                    ways.setdefault(k, set()).add(w.num)
+
+    def natural(n):
+        return [(0, int(x), "") if x.isdigit() else (1, 0, x) for x in _re.split(r"(\d+)", n)
+                if x]
+    pairs = [ways[k] | ways[o] for k in ways
+             for o in [(round(-k[0], 6) + 0.0, round(-k[1], 6) + 0.0)] if o in ways and k < o]
+    if not pairs:
+        return set()
+    return min(pairs, key=lambda ns: min(natural(n) for n in ns))
+
+
 def _junction_under(wires, pins):
     """The point halfway between a 2-pin terminal's pins when it is a junction of the wires
     (three or more ways out, a wire ending there), else None: worked out here from the wires
