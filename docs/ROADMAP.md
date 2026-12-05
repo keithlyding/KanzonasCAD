@@ -842,6 +842,37 @@ nobody understands).
      "check against the code edition in force". Not done: conductor sizes (Table 310.16 and
      its corrections need more than the motor's current to be right).
 
+## The owner's order after 0.33 (Dec 5 2026)
+Agreed by the owner after a review of their Full Pallet Conveyance project: "make design
+mistakes hard to miss" before more drawing commands. Generic CAD commands only when a real
+project needs one.
+1. 0.33 detail views (in progress).
+2. Fan in/out redesign (branch claude/fan-right-angles): 45-degree and straight leads, outside
+   the port's pins, toward the center, merging into one.
+3. **Check project** (0.34): one command and a panel listing every problem found in the
+   project, each an error, a warning or information, with its sheet, grid zone and the device,
+   wire or net; a click on a line goes to it; each check can be turned off (kept in the
+   project). First checks:
+   - open wire ends, and wire ends stopping just short of a pin or wire without joining it;
+   - duplicate tags, wire numbers, source arrows and terminal numbers (the red frames there
+     today, listed);
+   - cross-references to a coil, contact, source or destination that isn't in the project;
+   - a device on the schematic with no footprint on a panel sheet, a footprint with no
+     schematic device, a part on the bill of materials no device uses;
+   - a device with no catalog number;
+   - text that prints smaller than a minimum (0.08" to start, set per project), measured on
+     paper at the sheet's scale;
+   - panel sheets: footprints overlapping each other, and footprints outside the enclosure.
+   With it: the XREFS layer's default color a dark teal instead of #00e5ff (too light on
+   white paper; new projects only, Layers... changes an existing one's), and **Save a copy
+   as...**.
+4. Later, only as a check needs them: more of what a device is (pin roles such as supply,
+   PE, safety channel), then checks built on them (safety channels, STO, missing PE).
+   Not planned: heat load, duct fill and a catalog of part dimensions (a large database to
+   keep up), automatic sheet layout (sheets are laid out on purpose).
+5. Print Window cutting off what the preview shows: waiting for the owner's photos (printer,
+   paper, Fit or not, PDF or paper only).
+
 ## Next, in build order (each its own pull request with tests)
 Owner, Nov 2026: "do it all", schematic work first (contacts linked to their coil,
 cross-references, wire numbers, off-sheet connectors, more symbols), then the panel.
