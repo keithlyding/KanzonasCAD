@@ -7364,6 +7364,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 ed.block(M.BlockDef.from_dict(dict(
                     old.to_dict(), tag_pos=[old.tag_pos[0], old.tag_pos[1] - 0.08])))
         keep = {e.id: (e.pos, e.attrs.get("TAG")) for e in s.inserts() if e.block == name}
+        page = p.sheet_number(s)
         saved = QMessageBox.question
         QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
         # ("the same as the library's", when nothing changed: a box nobody would close here)
@@ -7376,6 +7377,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
             QMessageBox.information = told
         assert p.blocks[name].same_as(lib.get("symbol", name)), "%s not updated" % name
         now = {e.id: (e.pos, e.attrs.get("TAG")) for e in s.inserts() if e.block == name}
+        was, num = page, p.sheet_number(s)
+        if now != keep and was != num:
+            # (the copies changed made a list grow a page before this sheet: the pages after
+            # it renumbered, its tags and wire numbers follow, keeping their counts: CR1502
+            # becomes CR1602, a source arrow's 1510 becomes 1610; the sweep, 0.33, seed 7208)
+            for i, (pos, tag) in keep.items():
+                m = re.match(r"^(.*)%s(\d+)$" % re.escape(was), tag or "")
+                if m is not None and i in now and now[i] == (pos, m.group(1) + num +
+                                                              m.group(2)):
+                    now[i] = (pos, tag)
+                    BC.CHECKED["update blocks: a tag followed its renumbered page"] += 1
         assert now == keep, "updating %s moved or retagged its copies" % name
         BC.CHECKED["update blocks"] += 1
 

@@ -39,6 +39,9 @@ build fails without them.
 - Adding a sheet before others (or a bill of materials growing by a page) could change device
   tags' numbers on the pages after it: CR202 on page 2 became CR301 on page 3 instead of
   CR302. Tags now keep their numbers as they follow their pages.
+- Wire numbers did the same: page 15's 1510 became 1611 when its page became 16. Wire numbers
+  now keep their counts too (1510 becomes 1610), and so do the source and destination arrows
+  that show them.
 
 ## 0.32.3
 

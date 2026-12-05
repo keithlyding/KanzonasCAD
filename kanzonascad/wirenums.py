@@ -1119,6 +1119,25 @@ def _sync_pass(ed, project, renumber):
                 break
         else:
             todo.append(g)
+    # a group whose page was renumbered (a sheet added before it, a list growing a page) keeps
+    # its count on its new page when that is free, as device tags do: 1510 becomes 1610 (the
+    # sweep, 0.33, seed 7208: every page after a bill of materials that grew moved up one and
+    # 1510 became 1611). After the groups whose number is right, so none takes a count from one
+    # still to move away
+    moved = []
+    for g in todo:
+        have = [] if info[g][1] in again else info[g][2]
+        mine = taken.setdefault(page[g], set())
+        for n in have:
+            got = split(n, width)
+            if got and got[0] != page[g] and not got[2] and got[1] not in mine and \
+                    got[1] < top:
+                want[g] = make(page[g], got[1], "", width)
+                mine.add(got[1])
+                break
+        else:
+            moved.append(g)
+    todo = moved
     nxt = {}
     full = []                                   # (groups no count is left for: none)
     for g in todo:                              # (in order: the lowest free numbers)

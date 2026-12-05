@@ -1923,7 +1923,9 @@ last.</li>
 <li>Numbers are given in the sheet's <b>numbering order</b> (the project's, Project properties,
 Schematic, unless Sheet properties gives the sheet its own: across then down, down then across,
 or along the wires) and then <b>kept</b>: drawing more doesn't renumber what's there. A new
-wire takes the lowest free number of its page, so a deleted number comes back.</li>
+wire takes the lowest free number of its page, so a deleted number comes back. When a page's
+number changes (a sheet added before it, or a bill of materials growing a page), its wires
+keep their counts on the new page, as device tags do: 1510 becomes 1610.</li>
 <li>When two wires are joined, the lower number stays; when one is cut in two (a symbol placed
 on it, Trim), the part later in order takes a new number.</li>
 <li><b>Double-click a wire</b> to type its number (for it and every wire joined to it).
