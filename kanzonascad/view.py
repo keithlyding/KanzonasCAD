@@ -589,7 +589,7 @@ class CadView(QWidget):
                     continue
                 d = min(w.distance(p) for w in parts)
             else:
-                d = shown.get(e.id, e).distance(p)
+                d = (shown.get(e.id) or ren.shown(e)).distance(p)
             if d <= r and (bd is None or d < bd):
                 best, bd = e, d
         return best
@@ -974,9 +974,12 @@ class CadView(QWidget):
         ren = self.renderer()
         # (a text with fields is selected by what it shows)
         shown = dict((e.id, f) for e, f in ren.shown_near(rect)) if ren.field_ids else {}
-        if shown:
+        if ren.field_ids:
+            # (and one the index found by what's typed, whose filled-in box is off the window:
+            # by what it shows too; the sweep, 0.33, seed 7210: "{Sheets}" showing "5" was
+            # caught by a crossing that reached only past the 5)
             ids = {e.id for e in cands}
-            cands = [shown.get(e.id, e) for e in cands] + [
+            cands = [shown.get(e.id) or ren.shown(e) for e in cands] + [
                 f for i, f in shown.items() if i not in ids]
         found = set()
         for e in cands:

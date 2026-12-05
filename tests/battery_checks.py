@@ -1917,10 +1917,11 @@ def _udt_order(udt, on):
     return [on[m["role"]] for m in udt.members if m["role"] in on]
 
 
-def udt_strip(project, sheet, gid, tag, was):
+def udt_strip(project, sheet, gid, tag, was, strip_devs=()):
     """Insert UDT with the strip tag picked ("" none yet): its terminals on that strip (its
     device's, linked to it), each taking the lowest number free there before (was), in the
-    UDT's order; none: no strip, no number. The project remembers the choice."""
+    UDT's order; none: no strip, no number. The project remembers the choice. strip_devs: the
+    hidden ids of the strip's devices before it was placed."""
     from kanzonascad import udts as U
     inst = sheet.udts[gid]
     terms = [e for e in _udt_order(U.type_of(sheet, inst), U.members(sheet, gid))
@@ -1939,7 +1940,17 @@ def udt_strip(project, sheet, gid, tag, was):
         n += 1
     got = [e.attrs.get("TERM") for e in terms]
     assert got == want, "the UDT's terminals on %s numbered %s, not %s" % (tag, got, want)
+    # (the strip's device followed by its id: placing the UDT can draw the bill of
+    # materials again a page longer, the pages after it renumbered, the strip's tag with its
+    # page; the sweep, 0.33, seed 7212, TB203 to TB303)
     devs = _strip_devices(project, tag)
+    if not devs and strip_devs:
+        devs = {e.attrs["DEV"]: e for s in project.sheets for e in s.inserts()
+                if e.attrs.get("DEV") in strip_devs}
+        now = {(e.attrs.get("TAG") or "").upper() for e in devs.values()}
+        if len(now) == 1:
+            tag = now.pop()
+            CHECKED["UDT: the strip's tag followed its renumbered page"] += 1
     for e in terms:
         assert (e.attrs.get("TAG") or "").upper() == tag.upper(), (e.attrs, tag)
         if devs:

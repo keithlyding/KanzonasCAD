@@ -6249,6 +6249,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             have = [t for t, _n in UDT.strip_tags(p)]
             strip = rnd.choice(["", UDT.new_strip_tag(p, sh)] + have[:3])
         strip_was = BC.strip_numbers(p, strip) if strip else None
+        strip_devs = set(BC._strip_devices(p, strip)) if strip else set()
         win.ask_udt = lambda: (u, choices, {"HP": hp, "VOLTS": volts}, strip)
         try:
             win.insert_udt()
@@ -6278,7 +6279,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if udt_intact(sh, gid):
             BC.udt_motor_circuit(p, sh, UDT.type_of(sh, inst), inst)
         if strip is not None:
-            BC.udt_strip(p, sh, gid, strip, strip_was)
+            BC.udt_strip(p, sh, gid, strip, strip_was, strip_devs)
         BC.udt_standard(p, sh, gid, lib)
         return gid
 

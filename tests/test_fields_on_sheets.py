@@ -115,6 +115,23 @@ class FieldsOnSheetsTest(unittest.TestCase):
         self.assertIn(t.id, self.v._window_ids((bb[2] + 0.2, bb[3] + 0.2)))
         self.v._window = None
 
+    def test_shorter_than_typed_not_caught_past_what_it_shows(self):
+        # ({Sheets} shows "1": a crossing or a click that reaches only the braces typed past
+        # it catches nothing; the sweep, 0.33, seed 7210)
+        t = self.add(M.Text((2, 6), "{Sheets}", 0.5))
+        self.v.renderer()._refresh()
+        shown = self.v.renderer().shown(t).bbox()
+        typed = t.bbox()
+        self.assertLess(shown[2] + 0.5, typed[2])
+        x = (shown[2] + typed[2]) / 2
+        self.v._window = {"start": (typed[2] + 1.0, shown[1] - 1.0), "lasso": None}
+        self.assertNotIn(t.id, self.v._window_ids((x, shown[3] + 1.0)))     # (a crossing)
+        self.v._window = None
+        self.assertIsNone(self.v.pick_entity((x, (shown[1] + shown[3]) / 2)))
+        self.v._window = {"start": (typed[2] + 1.0, shown[1] - 1.0), "lasso": None}
+        self.assertIn(t.id, self.v._window_ids((shown[2] - 0.05, shown[3] + 1.0)))
+        self.v._window = None
+
     def test_dxf_carries_the_values(self):
         import ezdxf
         self.add(M.Text((8, 6), "{Project}", 0.5))

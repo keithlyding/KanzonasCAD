@@ -33,6 +33,9 @@ build fails without them.
   wires could end up on top of each other. A straight run now keeps both ends on their pins.
 - If drawing the Print window's preview ran into an error, the program could close without
   warning. It now shows the error and keeps running.
+- A text with a field that shows less than you typed (such as {Sheets} showing 5) could be
+  selected by a window or click that reached only where the typed braces would end. It is now
+  selected only by what it shows, as it already was when it shows more.
 
 ## 0.32.3
 
