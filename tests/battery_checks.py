@@ -1352,10 +1352,9 @@ def _beside_outlet_wire(project, sheet, wire, q, want):
     return False
 
 
-def _arrow_joined_outlets(project, sheet, wire):
-    """The numbers (phase and letter) of the distribution outlets' T pins on the wires joined
-    to wire on its sheet or through source and destination arrows of one name, on any sheet:
-    what that one conductor may be numbered."""
+def _joined_wires(project, sheet, wire):
+    """{(sheet id, wire id)} of the wires joined to wire on its sheet or through source and
+    destination arrows of one name, on any sheet: one conductor."""
     from kanzonascad import wirenums
     seen, names, todo = set(), set(), [(sheet, wire.id)]
     while todo:
@@ -1378,6 +1377,15 @@ def _arrow_joined_outlets(project, sheet, wire):
                                 name:
                             todo += [(sh2, w.id) for _n, q in b.pin_points()
                                      for w in sh2.wires() if w.touches(q)]
+    return seen
+
+
+def _arrow_joined_outlets(project, sheet, wire):
+    """The numbers (phase and letter) of the distribution outlets' T pins on the wires joined
+    to wire on its sheet or through source and destination arrows of one name, on any sheet:
+    what that one conductor may be numbered."""
+    from kanzonascad import wirenums
+    seen = _joined_wires(project, sheet, wire)
     out = set()
     for sh in project.sheets:
         for e in sh.inserts():
@@ -1424,17 +1432,24 @@ def own_wire_number_wrong(project, sheet, wire, split, page=None):
             while i:
                 i, r = divmod(i - 1, 26)
                 letter = chr(65 + r) + letter
-            phase = set()
+            phase, feeds = set(), set()
             for bs in project.sheets:
                 for b in bs.inserts():
                     if b.defn is not None and b.defn.wiring == "pdb" and \
                             b.attrs.get("DEV") == e.attrs["PARENT"]:
                         q2 = dict(b.pin_points()).get("L" + n[1:])
-                        phase |= {w.num for w in bs.wires()
-                                  if q2 is not None and w.num and w.touches(q2)}
+                        on = [w for w in bs.wires() if q2 is not None and w.touches(q2)]
+                        phase |= {w.num for w in on if w.num}
+                        feeds |= {(bs.id, w.id) for w in on}
             if len(phase) != 1:
                 return None             # (no block, or its phase not numbered: nothing to say)
             want = phase.pop() + letter
+            if num == want[:-len(letter)] and feeds & _joined_wires(project, sheet, wire):
+                # (arrows join it back to its block's own phase wire: one conductor, the
+                # phase's number; the long battery, 0.33, seed 6663, step 2375: outlet 2's T3
+                # wire carried by source arrow 4527 to the destination on L3's wire, 4527)
+                CHECKED["a source's wire joined by arrows to its block's phase: its number"] += 1
+                return None
             if num != want and _beside_outlet_wire(project, sheet, wire, q, want):
                 break
             if num != want and num in _arrow_joined_outlets(project, sheet, wire):
