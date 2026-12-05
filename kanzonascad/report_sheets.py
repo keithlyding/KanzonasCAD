@@ -219,22 +219,24 @@ def stale(project, key):
 
 def _apart(pages):
     """Is a page of a report laid out other than its first (its size, scale, zones or turn
-    changed on it alone)? Drawn again, every page takes the first's layout: a list kept up to
-    date by itself is drawn again in the edit that made them differ, not at some later edit of
-    anything it lists (the sweep, 0.33, seed 7501: a bill of materials' second page set to
-    1:60 on its own went back to 1:1 when Update numbers retagged parts, and the devices drawn
-    on it fell in other zones, so Update numbers run again numbered them in another order)."""
+    changed on it alone)? Its pages are all laid out alike when it is drawn: a list kept up to
+    date by itself is drawn again in the edit that made them differ, every page taking the
+    changed one's layout (changed_page), not at some later edit of anything it lists (the
+    sweep, 0.33, seed 7501: a bill of materials' second page set to 1:60 on its own went back
+    to 1:1 when Update numbers retagged parts, and the devices drawn on it fell in other
+    zones, so Update numbers run again numbered them in another order)."""
     first = _layout(pages[0])
     return any(_layout(s) != first for s in pages[1:])
 
 
-def update(ed, project, key, after=None):
+def update(ed, project, key, after=None, model=None):
     """A report's sheets drawn again from the drawing (made when it has none, after the sheet
     after or at the end; a table of contents at the front, the owner: "either first or
     second": moved, it stays where it was put): its old report sheets replaced by as many as
-    it takes now. Returns its sheets. A table of contents is drawn again once more when its
+    it takes now, every one laid out as its first or, given, as page model of it
+    (changed_page). Returns its sheets. A table of contents is drawn again once more when its
     own pages came or went (its rows hold their page numbers)."""
-    made, rows = _update(ed, project, key, after)
+    made, rows = _update(ed, project, key, after, model)
     for _i in range(2):
         # (a table of contents lists its own pages' numbers and titles, and any report the
         # pages of the sheets after it, which its own pages coming in renumber: drawn again
@@ -246,7 +248,24 @@ def update(ed, project, key, after=None):
     return made
 
 
-def _update(ed, project, key, after):
+def changed_page(project, key, ops):
+    """The page of report key, other than its first, whose layout (paper size, scale, zones,
+    turn) the edit of ops changed, so that it is laid out apart: the layout to draw every page
+    in (the user's change kept and given to the others, not undone, which, through Sheet scale,
+    resized texts it had kept the size of; the sweep, 0.33, seed 7501). None when the first
+    page's layout changed too, or none did."""
+    pages = [s for s in project.sheets if s.report == key]
+    if len(pages) < 2 or not _apart(pages):
+        return None
+    ids = {op[1] for op in ops if op[0] == "meta" and
+           any(op[2].get(k) != op[3].get(k) for k in LAYOUT)}
+    if pages[0].id in ids:
+        return None
+    first = _layout(pages[0])
+    return next((s for s in pages[1:] if s.id in ids and _layout(s) != first), None)
+
+
+def _update(ed, project, key, after, model=None):
     title = kinds()[key]
     ed.reports.add(key)
     old = [s for s in project.sheets if s.report == key]
@@ -258,7 +277,8 @@ def _update(ed, project, key, after):
         at = project.sheets.index(after) + 1
     else:
         at = len(project.sheets)
-    shape = old[0] if old else project.make_sheet(title, "report")
+    shape = model if model is not None and model in old else \
+        old[0] if old else project.make_sheet(title, "report")
     head, rows = table(project, key)
     # (a table of contents or bill of materials, drawn again by itself at every change, takes
     # away only its table: what was drawn on its page stays; the battery, 0.32.3, seed 8102: a
@@ -289,6 +309,7 @@ def _update(ed, project, key, after):
                     ed.remove(s, eid)
             lay = _layout(shape)
             if s is not shape and abs(s.scale - shape.scale) > 1e-12:
+                # (the first page too, when another gives the layout: changed_page)
                 # (a page whose scale was changed on its own takes the first page's as Sheet
                 # scale gives it: what else is drawn there keeps its size on paper, a detail
                 # view its scale; the sweep, 0.33, seed 6810: a detail on a bill of

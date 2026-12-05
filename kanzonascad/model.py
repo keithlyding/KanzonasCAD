@@ -5239,7 +5239,8 @@ class _EditContext:
                 # table new objects, the battery, seed 91218). Each one's pages coming or going
                 # renumber the sheets after them, which the other lists: again until neither
                 # is out of date (the battery, 0.32.3, seed 7101)
-                from .report_sheets import stale, contents_stale, update as draw_report
+                from .report_sheets import stale, contents_stale, changed_page, \
+                    update as draw_report
                 pj = self.ed.project
                 # (the room a title block strip leaves each sheet, kept on the sheets after
                 # an edit: brought up to date first, a table drawn for the strip as it was
@@ -5250,14 +5251,17 @@ class _EditContext:
                     again = False
                     numbers = [(x.id, pj.sheet_number(x)) for x in pj.sheets]
                     if any(x.report == "bom" for x in pj.sheets) and stale(pj, "bom"):
-                        draw_report(self.ed, pj, "bom")
+                        draw_report(self.ed, pj, "bom",
+                                    model=changed_page(pj, "bom", self.ed.ops))
                         again = True
                     if contents_stale(pj):
-                        draw_report(self.ed, pj, "contents")
+                        draw_report(self.ed, pj, "contents",
+                                    model=changed_page(pj, "contents", self.ed.ops))
                         again = True
                     for key in sorted(fresh):
                         if stale(pj, key):
-                            draw_report(self.ed, pj, key)
+                            draw_report(self.ed, pj, key,
+                                        model=changed_page(pj, key, self.ed.ops))
                             again = True
                     if not again:
                         break
