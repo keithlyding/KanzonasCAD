@@ -3125,7 +3125,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if o["tags"]:
             seen = {}
             for sh in o["sheets"]:
-                if sh is p.title_block:
+                # (a report's page the step took away, the list drawn again shorter: the
+                # sweep, 0.33, seed 7610)
+                if sh is p.title_block or sh not in p.sheets:
                     continue
                 page = p.sheet_number(sh)
                 for e in sh.entities.values():
@@ -3147,7 +3149,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # other device has (worked out here from the devices alone: a footprint or a
             # power section carrying a device's tag holds no number)
             for sh in o["sheets"]:
-                if sh is p.title_block:
+                if sh is p.title_block or sh not in p.sheets:
                     continue
                 page = p.sheet_number(sh)
                 mine = [e for e in sh.entities.values()
@@ -3200,6 +3202,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # (the owner, Nov 2026, "I never know what they're going to do")
             def device_tags():
                 return {(sh.id, e.id): e.attrs.get("TAG") for sh in o["sheets"]
+                        if sh in p.sheets
                         for e in sh.entities.values() if tags_mod.is_device(e)}
             before = device_tags()
             win.ask_update_numbers = lambda project, sheet: o
