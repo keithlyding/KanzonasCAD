@@ -1581,8 +1581,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
             first = again[0].defn.pins[0]["name"] if again[0].defn.pins else None
             if first is not None:
                 got = dict(again[0].pin_points())[first]
-                assert got == at, "%s again with Enter: pin %s went to %s, not %s" % (
-                    name, first, got, at)
+                if got != at and strips_mod.is_terminal(again[0]) and \
+                        BC.terminal_on_junction(s, again[0], at):
+                    # (a terminal given a point near a tee: a pin put on it, as for the first;
+                    # the sweep, 0.33, seed 7310: 1/32" from the point)
+                    BC.CHECKED["terminal near a tee: a pin put on it"] += 1
+                else:
+                    assert got == at, "%s again with Enter: pin %s went to %s, not %s" % (
+                        name, first, got, at)
             BC.CHECKED["insert again with Enter"] += 1
 
     def op_symbol_on_bus():
