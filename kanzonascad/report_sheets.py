@@ -306,10 +306,13 @@ def _update(ed, project, key, after, model=None):
             s = old[i]
             lay = _layout(shape)
             rescale = s is not shape and abs(s.scale - shape.scale) > 1e-12
-            # (a page whose table comes out as it is already drawn is left as it is: one part
+            # (a page of the table of contents or bill of materials, drawn again at every
+            # change, whose table comes out as it is already drawn is left as it is: one part
             # added to 2,000 took away and drew again all 63 pages, 13,000 pieces, 0.5 s on
-            # main's Linux build of 0.33, where only the last page had changed)
-            same = not rescale and _drawn_as(s, ents)
+            # main's Linux build of 0.33, where only the last page had changed; the other
+            # reports clear their whole page, what else was put there too: the long battery,
+            # seed 6881, a pull sheet's page kept something drawn past its border)
+            same = key in ("contents", "bom") and not rescale and _drawn_as(s, ents)
             if not same:
                 mine = own(s)
                 for eid, e in list(s.entities.items()):

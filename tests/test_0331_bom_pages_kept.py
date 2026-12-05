@@ -1,7 +1,8 @@
 """A bill of materials drawn again after an edit leaves the pages whose table came out the same
 as they are (report_sheets._drawn_as): one part added to 2,000 took away and drew again all 63
 pages, 0.5 s on main's Linux build of 0.33 (its speed budget, bom_sheet), where only the last
-page had changed. What the pages show stays exactly what drawing them all again shows."""
+page had changed (only those two reports: the others clear their whole page). What the pages
+show stays exactly what drawing them all again shows."""
 import unittest
 
 from kanzonascad import model as M
@@ -70,6 +71,20 @@ class BomPagesKeptTest(unittest.TestCase):
         self.assertEqual(before, self.drawn())
         self.p.redo()
         self.assertIn("Z999", {e.get("text") for e in self.drawn()[-1]})
+
+    def test_another_report_still_clears_its_page(self):
+        # (the long battery, seed 6881: a pull sheet's page, its table the same, kept a line
+        # drawn on it past its border; reports other than the table of contents and bill of
+        # materials clear their whole page when drawn again)
+        with self.p.edit("Report sheet") as ed:
+            report_sheets.update(ed, self.p, "materials")
+        page = [s for s in self.p.sheets if s.report == "materials"][0]
+        with self.p.edit("line") as ed:
+            extra = ed.add(page, M.Line((-50, -50), (-40, -50)))
+        with self.p.edit("Report sheet") as ed:
+            report_sheets.update(ed, self.p, "materials")
+        page = [s for s in self.p.sheets if s.report == "materials"][0]
+        self.assertNotIn(extra.id, page.entities)
 
 
 if __name__ == "__main__":
