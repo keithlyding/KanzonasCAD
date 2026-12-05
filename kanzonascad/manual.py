@@ -1117,7 +1117,9 @@ destination arrow or off-sheet connector has no name (it shows ?) and isn't join
 original's. Saved circuits keep what was typed in them (a power rail's L1), as part of the
 circuit.</li>
 <li>When a sheet's <b>page number changes</b> (typed in Sheet properties, or by moving sheets
-around), its tags follow: CR601 becomes CR701.</li>
+around, or a sheet added before it), its tags follow, keeping their numbers: CR601 becomes
+CR701, even when every page after it moves up at once (a number another device already has
+on the new page is the one change: that tag takes the lowest free).</li>
 <li><b>Typing a tag yourself</b> (double-click the device) locks it: automatic numbering never
 changes it. Untick "Lock this tag" there to give it back. The same window's <b>No footprint
 needed</b> leaves a device out of Devices without a footprint (one that goes on no

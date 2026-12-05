@@ -193,7 +193,7 @@ def _put_tag(attrs, tag):
     return attrs
 
 
-def used_counts(project, prefix, page, skip=(), on=None):
+def used_counts(project, prefix, page, skip=(), on=None, moving=()):
     """Counts already taken for prefix on page, over the whole project (a tag typed by hand on
     another sheet still takes its number), by devices and by leftovers: contacts (and
     terminals) with a tag and no device, theirs erased by hand or none yet, and footprints
@@ -208,7 +208,9 @@ def used_counts(project, prefix, page, skip=(), on=None):
     time, back to VFD201 the next once they had followed; the owner, Nov 2026, "I never know
     what they're going to do"). skip: ids of devices on sheet on (or on every sheet when on is
     None) not to count: ids are a sheet's own, so another sheet's device with the same id
-    still counts (the long battery, 0.18, seed 3152: two DS404 after Update numbers)."""
+    still counts (the long battery, 0.18, seed 3152: two DS404 after Update numbers).
+    moving: (sheet id, id) of devices about to leave the tags they have (sync_pages), not
+    counted either."""
     out = set()
     w = digits(project)
     devs, held = set(), []
@@ -220,7 +222,7 @@ def used_counts(project, prefix, page, skip=(), on=None):
                 continue
             if e.attrs.get("DEV"):
                 devs.add(e.attrs["DEV"])
-            if e.id in skip and (on is None or s is on):
+            if e.id in skip and (on is None or s is on) or (s.id, e.id) in moving:
                 continue
             got = split(e.attrs.get("TAG", ""), prefix, w)
             if got and got[0] == page:
@@ -569,6 +571,18 @@ def sync_pages(ed, project):
     w = digits(project)
     owners = {}                         # old tag (upper case) -> how many devices had it
     renamed = {}                        # old tag (upper case) -> new tag
+    # (the devices that will follow their pages, first: a tag about to move doesn't take its
+    # count from one coming onto its page; pages after a bill of materials grown by a page
+    # each move up one, page 27's K2702 found page 28's K2802 still there and became K2801;
+    # the sweep, 0.33, seed 7208)
+    moving = set()
+    for s in project.sheets:
+        page = project.sheet_number(s)
+        for e in s.inserts():
+            if is_device(e) and not locked(e):
+                got = split(e.attrs.get("TAG", ""), tag_prefix(project, e), w)
+                if got is not None and got[0] != page:
+                    moving.add((s.id, e.id))
     for s in project.sheets:
         page = project.sheet_number(s)
         for e in list(s.entities.values()):
@@ -583,7 +597,8 @@ def sync_pages(ed, project):
             got = split(e.attrs.get("TAG", ""), pre, w)
             if got is None or got[0] == page:
                 continue
-            taken = used_counts(project, pre, page, skip={e.id}, on=s)
+            moving.discard((s.id, e.id))
+            taken = used_counts(project, pre, page, skip={e.id}, on=s, moving=moving)
             n = got[1] if got[1] not in taken else lowest_free(taken)
             new = give(project, pre, page, n)
             ed.change(s, e.copy(attrs=_put_tag(dict(e.attrs), new)))

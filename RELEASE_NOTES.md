@@ -36,6 +36,9 @@ build fails without them.
 - A text with a field that shows less than you typed (such as {Sheets} showing 5) could be
   selected by a window or click that reached only where the typed braces would end. It is now
   selected only by what it shows, as it already was when it shows more.
+- Adding a sheet before others (or a bill of materials growing by a page) could change device
+  tags' numbers on the pages after it: CR202 on page 2 became CR301 on page 3 instead of
+  CR302. Tags now keep their numbers as they follow their pages.
 
 ## 0.32.3
 
