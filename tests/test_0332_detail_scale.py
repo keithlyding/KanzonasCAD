@@ -63,6 +63,23 @@ class DetailScaleTest(unittest.TestCase):
         self.assertAlmostEqual(D.scale_of(ds, d), 0.5)
         self.assertEqual(d.sub, "SCALE 1:2, FROM SHEET 1")
 
+    def test_a_typed_place_still_places_it(self):
+        # (the battery, seeds 33201 and 33202: the place typed as x,y was read as a scale
+        # that wasn't one, and the detail never placed)
+        self.start("2:1")
+        v = self.v
+        self.assertTrue(v.input_text("3:1"))
+        self.assertTrue(v.input_text("8,4"))
+        self.assertIsNone(v.cmd, "a typed place didn't place it")
+        _c, (ds, d) = pair(self.p)
+        self.assertEqual(d.frame(), (5.0, 1.0, 11.0, 7.0))
+        self.p.undo()
+        self.start("2:1")
+        self.assertTrue(v.input_text("END"))            # (a snap for the place, not a scale)
+        self.assertEqual(v.osnap_once, "end")
+        self.assertTrue(v.input_text("#8,4"))
+        self.assertIsNone(v.cmd)
+
     def test_the_scale_in_the_properties_panel(self):
         self.start("2:1")
         v = self.v

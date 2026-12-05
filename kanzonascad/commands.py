@@ -7435,6 +7435,11 @@ class DetailCmd(Command):
             return False
         if self.box is not None and s.strip():
             v = details.parse_ratio(s, self.src.scale)
+            if v is None and self.ratio is not None:
+                from . import osnap
+                if (parse_point(s, self.last) is not None or
+                        s.strip().upper() in osnap.TYPED):
+                    return False    # (its place typed, or a snap for it)
             if v is None:
                 self.ctx.message("Type a scale such as 2:1, 1:4, 0.5 or 3x (three times the "
                                  "sheet's)")
