@@ -1159,7 +1159,21 @@ class Composite(Entity):
         return bb
 
     def distance(self, p):
-        return min(e.distance(p) for e in self.parts())
+        # (a piece whose box is farther than the nearest found so far is passed by: hovering
+        # along a wire duct measured each of its hundreds of slots on every mouse move, the
+        # owner, Dec 5 2026: "browsing over wire duct" laggy)
+        best = None
+        x, y = p[0], p[1]
+        for e in self.parts():
+            if best is not None:
+                bb = e.bbox()
+                if bb is not None and (bb[0] - x >= best or x - bb[2] >= best or
+                                       bb[1] - y >= best or y - bb[3] >= best):
+                    continue
+            d = e.distance(p)
+            if best is None or d < best:
+                best = d
+        return best if best is not None else float("inf")      # (nothing drawn: far)
 
     def crosses(self, rect):
         return any(e.crosses(rect) for e in self.parts())

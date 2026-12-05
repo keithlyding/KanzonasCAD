@@ -7709,7 +7709,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     sw = list(sh.wires()) if sw is None else sw
                     j = BC._junction_under(sw, dict(e.pin_points()))
                     if j is not None:
-                        on_j.append({w.num for w in sw if w.num and w.touches(j, 1e-6)})
+                        on_j.append(BC.run_numbers_at(sw, j))
         placed_rows = []
         for r in rows:
             fam = {r[0]} | {t.strip() for t in r[1].split(",") if t.strip()}

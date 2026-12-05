@@ -20,6 +20,8 @@ BUDGET = {
     "edit_move": 2.0,           # 1,000 lines moved in one edit, then drawn
     "hover": 0.01,              # one mouse move over the dense sheet (per move)
     "hatch_hover": 0.03,        # a mouse move in and out of a sheet-wide pattern hatch, drawn
+    "duct_hover": 0.005,        # a mouse move back and forth over two wire ducts side by side,
+                                # drawn (the average)
     "snap_move": 0.03,          # one mouse move in a command, snaps on, and the screen drawn
     "view_step": 0.016,         # a pan or wheel zoom step shown (60 a second): the last picture
                                 # moved and scaled, no object drawn again until it stops
@@ -1109,6 +1111,51 @@ def run(log_path):
         return "a mouse move in and out of a sheet-wide hatch, drawn: the slowest %.1f ms " \
             "(lit %d of 40)" % (worst * 1000, lit)
     log.check("speed budget (hatch hover)", hatch_hover)
+
+    def duct_hover():
+        # (the owner, Dec 5 2026: laggy "browsing over wire duct", two 1.57" ducts side by
+        # side: each move measured every slot of the duct under it, and each crossing from one
+        # to the other lit its glow again; 7 ms a move, 18 ms with the light hatch)
+        from PySide6.QtCore import QEvent, Qt
+        from PySide6.QtGui import QMouseEvent
+        w = state["win"]
+        d = w.new_project()
+        v = d.view
+        p, s = v.project, v.sheet()
+        x0, y0, x1, y1 = s.layout_frame()
+        wd = 1.57
+        with p.edit("Duct") as ed:
+            for k in range(2):
+                x = x0 + 1 + wd / 2 + k * wd
+                ed.add(s, M.Duct((x, y0 + 0.5), (x, y1 - 0.5), "", wd, 3.0,
+                                 attrs={"HATCH": "1"} if k else None))
+        v.resize(1600, 1000)                # (a full-screen view)
+        v.zoom("extents")                   # (zoomed in on them, as when working on them)
+        app.processEvents()
+        v.repaint()
+        n, lit, worst, total = 100, set(), 0.0, 0.0
+        for i in range(n):
+            q = (x0 + 1.2 + (2 * wd - 0.4) * ((i * 0.37) % 1),
+                 y0 + 1 + (y1 - y0 - 2) * ((i * 0.618) % 1))
+            pos = v.to_screen(q)
+            t = time.perf_counter()
+            app.sendEvent(v, QMouseEvent(QEvent.MouseMove, pos, v.mapToGlobal(pos),
+                                         Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+            v.repaint()
+            dt = time.perf_counter() - t
+            total += dt
+            worst = max(worst, dt)
+            if v._hover is not None:
+                lit.add(v._hover.id)
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        assert len(lit) == 2, "the ducts lit: %d of 2" % len(lit)
+        avg = total / n
+        assert avg < BUDGET["duct_hover"], "a mouse move over two wire ducts took %.1f ms" % (
+            avg * 1000)
+        return "a mouse move back and forth over two wire ducts, drawn: %.1f ms (the slowest " \
+            "%.1f ms)" % (avg * 1000, worst * 1000)
+    log.check("speed budget (duct hover)", duct_hover)
 
     def ladder_sheet():
         w = state["win"]
