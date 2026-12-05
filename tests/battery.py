@@ -1428,6 +1428,25 @@ def _random_editing(log, out, ops, seed, drawing=None):
             starts = {tuple(w.points[0]) for w in new} | {tuple(w.points[-1]) for w in new}
             if len(new) == len(side[0]):
                 missing = [q for q in side[0] if tuple(q) not in starts]
+                # (but not a pin a wire from before already leaves the way the bus goes: a leg
+                # there would lie on that wire, and the count only matched because cleanup gave
+                # wires it cut new ids; the sweep, 0.33, seed 7606, step 743: two pins of 26
+                # with wires running through them along the bus)
+                heads = [(w.points[1][0] - w.points[0][0], w.points[1][1] - w.points[0][1])
+                         for w in new if tuple(w.points[0]) in set(map(tuple, side[0]))]
+                if heads and missing:
+                    hx, hy = heads[0]
+                    L = (hx * hx + hy * hy) ** 0.5
+                    step = 1e-3 * s.k()
+                    def along(q):
+                        r = (q[0] + hx / L * step, q[1] + hy / L * step)
+                        return any(G.dist_to_segment(q, c, d) <= 1e-9 and
+                                   G.dist_to_segment(r, c, d) <= 1e-9
+                                   for pts in old_wires for c, d in zip(pts, pts[1:]))
+                    lying = [q for q in missing if along(q)]
+                    if lying:
+                        BC.CHECKED["bus from pins: none on a wire already going its way"] += 1
+                    missing = [q for q in missing if q not in lying]
                 assert not missing, "bus from a symbol's pins missed %s" % missing
                 BC.CHECKED["bus from pins"] += 1
         bus_clear_of_pins([e for i, e in s.entities.items()
