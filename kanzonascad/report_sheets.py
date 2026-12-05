@@ -68,28 +68,38 @@ def table(project, key):
     raise KeyError(key)
 
 
-def _fit(text, width):
+def _fit(text, width, f=1.0):
     """text cut to width (paper inches, as the program measures text: model.text_width)
-    with an ellipsis when it doesn't fit."""
-    room = width - 2 * PAD
-    if M.text_width(text, TEXT_H) <= room:
+    with an ellipsis when it doesn't fit; f: the table's size against the usual (_shrink)."""
+    room = width - 2 * PAD * f
+    if M.text_width(text, TEXT_H * f) <= room:
         return text
     lo, hi = 0, len(text)
     while lo < hi:                      # (the longest start that fits with the ellipsis)
         mid = (lo + hi + 1) // 2
-        if M.text_width(text[:mid] + ELLIPSIS, TEXT_H) <= room:
+        if M.text_width(text[:mid] + ELLIPSIS, TEXT_H * f) <= room:
             lo = mid
         else:
             hi = mid - 1
     return text[:lo] + ELLIPSIS if lo else ""
 
 
-def _widths(head, rows, room):
-    """Column widths (paper inches) in proportion to what they hold, fitting room."""
+def _shrink(head, room):
+    """The table's size against the usual (1.0, or less): small enough that each column has
+    the room four characters need. A title block strip leaving the drawing 2.7" of a 17"
+    sheet cut every cell of a ten-column report to an ellipsis (the sweep, 0.33, seed 7407):
+    smaller text, every cell read."""
+    need = len(head) * (M.text_width("8888", TEXT_H) + 2 * PAD)
+    return min(1.0, room / need) if need > 0 and room > 0 else 1.0
+
+
+def _widths(head, rows, room, f=1.0):
+    """Column widths (paper inches) in proportion to what they hold, fitting room; f: the
+    table's size against the usual (_shrink)."""
     want = []
     for i, h in enumerate(head):
         cells = [str(h)] + [str(r[i]) for r in rows if i < len(r)]
-        want.append(max(M.text_width(c[:60], TEXT_H) for c in cells) + 2 * PAD)
+        want.append(max(M.text_width(c[:60], TEXT_H * f) for c in cells) + 2 * PAD * f)
     total = sum(want) or 1.0
     if total <= room:
         return want
@@ -97,7 +107,7 @@ def _widths(head, rows, room):
     # or less when it wants less; the rest shared out in proportion to what more each wants.
     # Shrunk all alike, the BOM's Item column came out too narrow for "3", left empty, the
     # long battery's seed 4792)
-    floor = [min(w, M.text_width("8888", TEXT_H) + 2 * PAD) for w in want]
+    floor = [min(w, M.text_width("8888", TEXT_H * f) + 2 * PAD * f) for w in want]
     spare = room - sum(floor)
     if spare <= 0:
         f = room / (sum(floor) or 1.0)
@@ -129,30 +139,32 @@ def pages(project, sheet, head, rows):
     k = sheet.k()
     area, tb = room(project, sheet)
     x0, y0, x1, y1 = free_box(area, tb)
-    widths = _widths(head, rows, x1 - x0)
-    per = max(1, int((y1 - y0) / ROW_H) - 1)
+    f = _shrink(head, x1 - x0)
+    th, rh, pad = TEXT_H * f, ROW_H * f, PAD * f
+    widths = _widths(head, rows, x1 - x0, f)
+    per = max(1, int((y1 - y0) / rh) - 1)
     out = []
     for start in range(0, max(1, len(rows)), per):
         part = rows[start:start + per]
         ents = []
         n = len(part) + 1
         top = y1
-        bottom = top - n * ROW_H
+        bottom = top - n * rh
         right = x0 + sum(widths)
         for i in range(n + 1):
-            y = top - i * ROW_H
+            y = top - i * rh
             ents.append(M.Line((x0 * k, y * k), (right * k, y * k), layer=LAYER))
         x = x0
         for w in widths + [0.0]:
             ents.append(M.Line((x * k, top * k), (x * k, bottom * k), layer=LAYER))
             x += w
         for j, line in enumerate([head] + part):
-            y = top - (j + 1) * ROW_H + (ROW_H - TEXT_H) / 2.0
+            y = top - (j + 1) * rh + (rh - th) / 2.0
             x = x0
             for i, w in enumerate(widths):
                 val = str(line[i]) if i < len(line) else ""
                 if val:
-                    ents.append(M.Text(((x + PAD) * k, y * k), _fit(val, w), TEXT_H * k, 0.0,
+                    ents.append(M.Text(((x + pad) * k, y * k), _fit(val, w, f), th * k, 0.0,
                                        layer=LAYER))
                 x += w
         out.append(ents)

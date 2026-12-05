@@ -2158,7 +2158,8 @@ list, terminal plan, device wiring list, pull list, panel materials, devices wit
 of contents (below), and it comes in as a table (lines and texts on layer
 REPORT) on report sheets just after the sheet shown, as many as it takes ("Bill of Materials (1
 of 3)"), in the room the border and title block leave; a cell too long for its column ends in
-"…". The bill of materials and the table of contents keep themselves up to date: an edit that
+"…". Where that room is too narrow for its columns (a wide title block strip, say), the table
+is drawn smaller to fit. The bill of materials and the table of contents keep themselves up to date: an edit that
 changes what they list (a part added, erased, retagged or given a catalog number, a sheet
 added, moved or renumbered) draws them again in that same step, and one Undo puts both back;
 moving a part or drawing wires leaves them as they are. Drawn again, they take away only the

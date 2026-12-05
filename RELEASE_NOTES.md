@@ -44,6 +44,9 @@ build fails without them.
   that show them.
 - The Properties panel showed a text smaller than 0.001" (one scaled down a long way) as
   0.001". It shows its real height now.
+- A report drawn on a sheet left very little room by a wide title block strip came out with
+  every cell cut down to "...". When its columns can't fit, the table is now drawn smaller,
+  so every cell can be read.
 
 ## 0.32.3
 
