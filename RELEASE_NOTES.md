@@ -63,6 +63,15 @@ build fails without them.
   right beside it), wiring them together. It now steps out beside both of its ends to find a
   clear square way.
 
+## 0.32.4
+
+**Fixed**
+- Printing on some printers (a Ricoh on 11" x 17", for one) came out bigger than the preview
+  and cut off on two sides. The drawing is now fit to the page the printer really draws on,
+  so the print matches the preview.
+- The Print window starts with the printer and paper you printed on last, instead of the
+  printer's "Custom paper size".
+
 ## 0.32.3
 
 **New**
