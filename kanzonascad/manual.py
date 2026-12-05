@@ -3191,8 +3191,12 @@ dashed line is the edge the printer can print to), and is drawn again as you cha
 bigger.</p>
 <ul>
 <li><b>Printer</b>: the printers your computer has, and <b>PDF file</b> (it asks for the
-file's name when you click Print). <b>Paper</b> lists the sizes the printer takes, starting
-with its own; <b>Copies</b> how many of each.</li>
+file's name when you click Print). It starts with the printer you printed on last.
+<b>Paper</b> lists the sizes the printer takes, starting with the one you printed on last
+with that printer (else the printer's own, unless that is a custom size, else Letter);
+<b>Copies</b> how many of each. Some printers draw on a page of another size than the paper
+chosen and enlarge it onto the paper (a Ricoh given 11" x 17", for example); the drawing is
+fit to the page the printer really draws on, so it prints as the preview shows.</li>
 <li><b>Orientation</b>: <b>Automatic</b> (to start) turns each sheet a quarter turn when that
 prints it bigger (an ANSI B sheet on letter paper prints sideways, its title block at the top
 right, as a printer's Landscape does); <b>Portrait</b> and <b>Landscape</b> set the page's way
