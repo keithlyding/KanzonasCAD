@@ -501,11 +501,18 @@ def same_place(a, b, what):
     ba, bb = a.bbox(), b.bbox()
     assert all(close(x, y) for x, y in zip(ba, bb)), "%s drifted: %s -> %s (%s)" % (
         a.kind, [round(c, 9) for c in ba], [round(c, 9) for c in bb], what)
-    sa = sorted((k, q[0], q[1]) for k, q in a.snap_points())
-    sb = sorted((k, q[0], q[1]) for k, q in b.snap_points())
-    assert len(sa) == len(sb) and all(x[0] == y[0] and close(x[1], y[1]) and close(x[2], y[2])
-                                      for x, y in zip(sa, sb)), \
-        "%s's points drifted (%s)" % (a.kind, what)
+    # (each point matched with one close to it, not paired by sorting: a corner 7e-16 off
+    # square, made square by the turns, sorted before another point and after it again, and
+    # each was compared with the other; the long battery, seed 6882, step 233)
+    sa = [(k, q[0], q[1]) for k, q in a.snap_points()]
+    sb = [(k, q[0], q[1]) for k, q in b.snap_points()]
+    left = list(sb)
+    for x in sa:
+        y = next((y for y in left if x[0] == y[0] and close(x[1], y[1]) and close(x[2], y[2])),
+                 None)
+        assert y is not None and len(sa) == len(sb), \
+            "%s's points drifted (%s): %s at %r" % (a.kind, what, x[0], x[1:])
+        left.remove(y)
 
 
 # ---- Fit ---------------------------------------------------------------------------------------
