@@ -6789,6 +6789,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                  tags_mod.tag_prefix(p, e)))
                   for sh in p.sheets for e in sh.inserts() if tags_mod.is_device(e)}
         n_asked, steps = len(asked_digits), len(p.undo_stack)
+        was_page = {sh.id: p.sheet_number(sh) for sh in p.sheets}
         # (No said before in this project: not asked again, said)
         declined = 3 in getattr(p, "tag_digits_declined", set())
         v.run(C.InsertCmd, light, {})
@@ -6796,6 +6797,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         finish()
         new = [e for e in s.inserts() if (s.id, e.id) not in before and tags_mod.is_device(e)]
         mine |= {e.id for e in new}
+        # (its page now: the 100th device can grow a bill of materials before it by a page, and
+        # the sheet's page with it; the sweep, 0.33, seed 7912, step 289: page 16 became 17)
+        page = p.sheet_number(s)
         assert len(new) == 1 and len(asked_digits) == n_asked + (0 if declined else 1), \
             "the 100th %s: asked %d times" % (pre, len(asked_digits) - n_asked)
         BC.CHECKED["tag digits: the 100th asks once" if not declined else
@@ -6822,11 +6826,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
             for (sid, eid), (tag, lock, got) in before.items():
                 e = p.sheet_by_id(sid).entities[eid]
                 here = p.sheet_number(p.sheet_by_id(sid))
-                if lock or (tag and not tag.endswith("?") and (got is None or got[0] != here)):
+                if lock or (tag and not tag.endswith("?") and
+                            (got is None or got[0] != was_page.get(sid))):
                     assert e.attrs.get("TAG") == tag, "a typed tag %s changed" % tag
                 elif got is not None:
+                    # (a tag of its sheet's page follows the page; another keeps its own)
+                    want = here if got[0] == was_page.get(sid) else got[0]
                     now = tags_mod.split(e.attrs.get("TAG", ""), tags_mod.tag_prefix(p, e), 3)
-                    assert now is not None and now[0] == got[0], \
+                    assert now is not None and now[0] == want, \
                         "%s became %s" % (tag, e.attrs.get("TAG"))
             BC.tag_digits_right(p, s, mine)
             p.undo()
@@ -6836,7 +6843,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["tag digits: Yes switched, one Undo step"] += 1
         else:
             assert tags_mod.digits(p) == 2 and "TAG" not in new[0].attrs, new[0].attrs
-            assert "No tag left for page %s" % page in win.cmdline.history.toPlainText()
+            said = win.cmdline.history.toPlainText()
+            assert any("No tag left for page %s" % pg in said for pg in (page, was_page[s.id])), \
+                said[-300:]
             BC.tag_digits_right(p, s, mine)
             BC.CHECKED["tag digits: No left it without a tag"] += 1
         # (the lights taken away, the 100th too: the sheet as light as the others, and the
