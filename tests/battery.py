@@ -3950,8 +3950,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # arrows has a second source of one name, and the wires they join are one group,
             # numbered from the first sheet in order; seed 2901, 0.29: page 51's source 29009,
             # a copy of page 29's)
+            # (a source on no wire carries nothing: not counted; the sweep, 0.33, seed 7808,
+            # step 2463: page 14's source VII16 on no wire, the wire numbered on page vii)
             first = next(p.sheet_number(x) for x in p.sheets if any(
-                c.block == WN.ARROWS[0] and c.attrs.get("TAG") == src.attrs["TAG"]
+                c.block == WN.ARROWS[0] and c.attrs.get("TAG") == src.attrs["TAG"] and
+                any(w.touches(c.pin_points()[0][1]) for w in x.wires())
                 for c in x.inserts()))
             why = BC.own_wire_number_wrong(p, sh, now[0], WN.split, first)
             assert why is None, why
