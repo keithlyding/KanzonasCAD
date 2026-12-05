@@ -45,6 +45,20 @@ class KeepCountsTest(unittest.TestCase):
         self.p.undo()
         self.assertEqual(self.nums(), ["103", "203", "303"])
 
+    def test_unlocked_number_of_count_00_not_kept(self):
+        # (a typed 9000, read with two digits page 90's count 00, unlocked on page 2: never
+        # 200, a count of 00, but the lowest free count; the sweep, 0.33, seed 7707: an
+        # unlocked 9000 became 2100 on page 21)
+        from kanzonascad import wirenums
+        s = self.pages[1]
+        wid = self.wires[s.id][2]
+        with self.p.edit("Wire number") as ed:
+            ed.change(s, s.entities[wid].copy(num="9000", num_lock=True))
+        self.assertEqual(s.entities[wid].num, "9000")
+        with self.p.edit("Unlock numbers") as ed:
+            wirenums.set_locks(ed, s, [s.entities[wid]], False)
+        self.assertEqual(s.entities[wid].num, "201")
+
 
 if __name__ == "__main__":
     unittest.main()

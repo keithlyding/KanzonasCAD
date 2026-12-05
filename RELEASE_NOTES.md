@@ -58,6 +58,10 @@ build fails without them.
   so every cell can be read.
 - After undoing an erase, the bill of materials could show another description for a part
   whose tag two symbols share. It now reads the same before and after an Undo.
+- A wire following a symbol turned or moved far away could be stretched straight through the
+  pins of other symbols when no simple way into its pin was clear (the symbol's own next pin
+  right beside it), wiring them together. It now steps out beside both of its ends to find a
+  clear square way.
 
 ## 0.32.3
 

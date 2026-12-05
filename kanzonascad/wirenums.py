@@ -1103,7 +1103,8 @@ def _sync_pass(ed, project, renumber):
             if g not in fixed:
                 outputs.pop(g, None)
     want.update({g: "" for g in blank})
-    # groups keep a number of theirs when it's right (of their page, not taken earlier)
+    # groups keep a number of theirs when it's right (of their page, a count from 01, not taken
+    # earlier)
     todo = []
     for g in order:
         if g in want or g in outputs:
@@ -1113,7 +1114,7 @@ def _sync_pass(ed, project, renumber):
         have = [] if info[g][1] in again else info[g][2]
         for n in have:
             got = split(n, width)
-            if got and got[0] == pg and not got[2] and got[1] not in mine:
+            if got and got[0] == pg and not got[2] and got[1] not in mine and got[1] >= 1:
                 want[g] = n
                 mine.add(got[1])
                 break
@@ -1123,7 +1124,8 @@ def _sync_pass(ed, project, renumber):
     # its count on its new page when that is free, as device tags do: 1510 becomes 1610 (the
     # sweep, 0.33, seed 7208: every page after a bill of materials that grew moved up one and
     # 1510 became 1611). After the groups whose number is right, so none takes a count from one
-    # still to move away
+    # still to move away. Never a count of 00 (a typed 9000, page 90's 00 with two digits,
+    # unlocked on page 21 became 2100: the sweep, 0.33, seed 7707)
     moved = []
     for g in todo:
         have = [] if info[g][1] in again else info[g][2]
@@ -1131,7 +1133,7 @@ def _sync_pass(ed, project, renumber):
         for n in have:
             got = split(n, width)
             if got and got[0] != page[g] and not got[2] and got[1] not in mine and \
-                    got[1] < top:
+                    1 <= got[1] < top:
                 want[g] = make(page[g], got[1], "", width)
                 mine.add(got[1])
                 break

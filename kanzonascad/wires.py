@@ -173,7 +173,9 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
     symbols, as Wire draws them with wire_around on (here whatever that setting: a wire
     through a pin is never wanted), kept the project's wire_clear from them, then a grid step
     farther each time (wires of a bus moved together each find a way round of their own, side
-    by side, not over the first one's); then the shortest square way on the 1/8" grid that
+    by side, not over the first one's); then square ways out beside both ends (from the
+    moved end a little way out, along, and in a little way out beside the rest of the
+    wire); then the shortest square way on the 1/8" grid that
     meets nothing new (grid_way; to the first three of those places only); then a straight
     slanted piece (the owner, Dec 2026: round the pins first, then slanted). Besides the
     wire's corners, each way may come back onto the wire at a pin or wire end it ran through
@@ -247,6 +249,20 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
                 for h in (True, False):
                     yield route_around(sheet, p, a, route(p, a, h), clear + n * 0.125), rest
 
+    def sides():
+        # (out beside both ends: from p a little way out, along, and in a little way out beside
+        # a; the long battery, 0.33, seed 6743, step 373: an overload turned half round far
+        # off, its T2 right over the L2 its wire comes back to, every one-corner way into L2
+        # through T2 and the way round them none)
+        steps = [s * d for d in out for s in (1, -1)]
+        for a, rest in anchors:
+            for dx in steps:
+                for dy in steps:
+                    x, y = p[0] + dx, a[1] + dy
+                    yield [(x, p[1]), (x, y), (a[0], y), a], rest
+                    x, y = a[0] + dx, p[1] + dy
+                    yield [(p[0], y), (x, y), (x, a[1]), a], rest
+
     def grid():
         for a, rest in anchors[:3]:
             way = grid_way(sheet, p, a, old.id, met)
@@ -272,7 +288,7 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
     best, got = None, new
     # (kind by kind, so a way round is only looked for when no simple square way is clear;
     # within a kind the cheapest first: the first clear all round ends the search)
-    for kind, ways in enumerate((square, around, grid, slanted)):
+    for kind, ways in enumerate((square, around, sides, grid, slanted)):
         cands = []
         for piece, rest in ways():
             path = _unfolded([p] + list(piece) + list(rest))

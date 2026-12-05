@@ -1654,7 +1654,8 @@ wire never runs through another symbol's pin or another wire's end on the way (t
 it there): where the jog would, it takes another square way, clear of the symbols' drawings
 (in from the side of the pin, say), else a way round the symbols, square, as Wire draws it
 (even with "Wires go around the symbols in their way" off), each wire of a bus its
-own way, side by side, else any square way through the gaps between the pins and wire ends
+own way, side by side, else a square way that steps out a little beside both of its ends,
+else any square way through the gaps between the pins and wire ends
 nearby (the shortest, with the fewest corners). A wire with another wire teed onto it, or a pin
 on its middle, keeps them: its way may come back in at any of them on its first runs. The way it
 takes stops just short of no pin or wire (one that would look joined and isn't). Only where no
