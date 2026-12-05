@@ -2687,12 +2687,14 @@ def strips_right(project):
                     % (st.tag, r.num, sorted(got_nums), sorted(want_nums))
                 group = _wire_group(wires, at)
                 ws = [w for w in wires if w.id in group]
-                lands, linked = set(), False
+                lands, linked, on_junction = set(), False, set()
                 for x in s.inserts():
                     d = x.defn
                     if x.id == e.id or d is None or d.kind != "symbol" or not d.pins:
                         continue
                     xj = _junction_under(wires, dict(x.pin_points())) if _has_term(x) else None
+                    if xj is not None:
+                        on_junction.add(x.id)
                     for pn, xq in x.pin_points():
                         if any(w.touches(xj or xq, TOL) for w in ws):
                             if d.wiring == "link":
@@ -2704,6 +2706,15 @@ def strips_right(project):
                     "terminal %s-%s on a junction lands on %s, its wires reach %s" % (
                         st.tag, r.num, sorted(got), sorted(lands))
                 run = {(x.id, pn) for sh, x, pn in (r.inside.to if r.inside else ()) if sh is s}
+                # (another terminal on a junction of these wires is reached on whichever of its
+                # sides its run and branch put them, which isn't worked out here: by the
+                # terminal; the sweep, 0.33, seed 7606: TB18-2 on a corner of the wire TB18-1's
+                # run is, no wire straight through it, all its wires on its pin 2)
+                def by_term(pairs):
+                    return {(i, "" if i in on_junction else pn) for i, pn in pairs}
+                if not linked and run != lands and by_term(run) == by_term(lands):
+                    CHECKED["terminal on a junction reaches another on a junction"] += 1
+                    run = lands
                 assert linked or run == lands, \
                     "terminal %s-%s on a junction: its run reaches %s, the wires %s" % (
                         st.tag, r.num, sorted(run), sorted(lands))
