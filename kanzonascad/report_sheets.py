@@ -301,14 +301,21 @@ def _update(ed, project, key, after, model=None):
         # (every page laid out as the first, the table drawn for it: a page whose scale was
         # changed on its own drew the first page's table eight times too big, the battery's
         # seed 409)
+        same = False
         if i < len(old):
             s = old[i]
-            mine = own(s)
-            for eid, e in list(s.entities.items()):
-                if mine(e):
-                    ed.remove(s, eid)
             lay = _layout(shape)
-            if s is not shape and abs(s.scale - shape.scale) > 1e-12:
+            rescale = s is not shape and abs(s.scale - shape.scale) > 1e-12
+            # (a page whose table comes out as it is already drawn is left as it is: one part
+            # added to 2,000 took away and drew again all 63 pages, 13,000 pieces, 0.5 s on
+            # main's Linux build of 0.33, where only the last page had changed)
+            same = not rescale and _drawn_as(s, ents)
+            if not same:
+                mine = own(s)
+                for eid, e in list(s.entities.items()):
+                    if mine(e):
+                        ed.remove(s, eid)
+            if rescale:
                 # (the first page too, when another gives the layout: changed_page)
                 # (a page whose scale was changed on its own takes the first page's as Sheet
                 # scale gives it: what else is drawn there keeps its size on paper, a detail
@@ -323,13 +330,32 @@ def _update(ed, project, key, after, model=None):
             s.set_meta(meta)
             s.report = key
             ed.add_sheet(s, at + i)
-        ed.sheet_meta(s, report_ids=[ed.add(s, e).id for e in ents])
+        if not same:
+            ed.sheet_meta(s, report_ids=[ed.add(s, e).id for e in ents])
         made.append(s)
     for s in old[len(got):]:
         ed.remove_sheet(s)
     if made:
         ed.sheet_meta(made[0], report_sig=_sig(project, made[0], rows))
     return made, rows
+
+
+def _drawn_as(s, ents):
+    """Whether the pieces report page s drew last (Sheet.report_ids, in the order drawn) are
+    ents, piece for piece, but for their ids."""
+    ids = s.report_ids
+    if not ids or len(ids) != len(ents):
+        return False
+    for i, e in zip(ids, ents):
+        o = s.entities.get(i)
+        if o is None or type(o) is not type(e):
+            return False
+        a, b = o.to_dict(), e.to_dict()
+        a.pop("id", None)
+        b.pop("id", None)
+        if a != b:
+            return False
+    return True
 
 
 def update_all(ed, project):
