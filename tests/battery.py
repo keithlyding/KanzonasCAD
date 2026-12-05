@@ -6608,9 +6608,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         pick = rnd.sample(ents, min(len(ents), rnd.randint(1, 4)))
         before = {e.id: e for e in pick}
+        pulled = {}
         if rnd.random() < 0.5:
             d = (rnd.choice([0.1, 1.1, -2.7, 0.3]), rnd.choice([0.7, -0.35, 1.9]))
-            pulled = {}
             for n, (dx, dy) in enumerate((d, (-d[0], -d[1]))):
                 msgs = []
                 v.messaged.connect(msgs.append)
