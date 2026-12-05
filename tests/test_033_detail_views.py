@@ -286,6 +286,38 @@ class DetailViewTest(unittest.TestCase):
         self.assertIsNone(D.parse_ratio("0"))
         self.assertIsNone(D.parse_ratio("x"))
 
+    def test_on_a_list_page_rescaled_with_the_list(self):
+        # (the sweep, 0.33, seed 6810: a detail on the second page of a bill of materials
+        # whose scale was changed on its own; the list drawn again gave that page its first
+        # page's scale as a bare setting, so the detail read SCALE 2:1 while drawn 32 times
+        # too big. Now as Sheet scale gives it: the detail keeps its scale, its title true)
+        from kanzonascad import report_sheets
+        from kanzonascad import scalefit
+        with self.p.edit("parts") as ed:
+            for i in range(120):
+                d = M.BlockDef("Part %d" % i, "footprint",
+                               [M.Polyline([(0, 0), (1, 0), (1, 1)], True)],
+                               manufacturer="Maker", catalog="CAT-%d" % i)
+                ed.block(d)
+                ed.add(self.s1, M.Insert(d.name, (20 + i, 20), defn=self.p.blocks[d.name],
+                                         attrs={"TAG": "X%d" % (i + 1)}))
+        with self.p.edit("Report sheet") as ed:
+            report_sheets.update(ed, self.p, "bom")
+        pages = [x for x in self.p.sheets if x.report == "bom"]
+        self.assertGreater(len(pages), 1)
+        self.s2 = pages[1]
+        (cs, c), (ds, d) = self.make()
+        self.assertIs(ds, pages[1])
+        scalefit.apply(self.p, ds, "1:16", 1 / 16.0)
+        d = ds.entities[d.id]
+        self.assertEqual(d.sub, "SCALE 2:1, FROM SHEET 1")
+        with self.p.edit("add") as ed:
+            blk = self.p.blocks["Part 0"]
+            ed.add(self.s1, M.Insert(blk.name, (20, 30), defn=blk, attrs={"TAG": "X200"}))
+        self.assertEqual(ds.scale, pages[0].scale)
+        d = ds.entities[d.id]
+        self.assertAlmostEqual(d.factor * ds.scale, 2.0)
+        self.assertEqual(d.sub, "SCALE 2:1, FROM SHEET 1")
 
 if __name__ == "__main__":
     unittest.main()

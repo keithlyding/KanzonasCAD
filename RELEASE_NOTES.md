@@ -21,6 +21,11 @@ build fails without them.
 - A detail is only a picture: it is never counted in the bill of materials, tags, wire numbers
   or reports. It prints and goes into PDFs as you see it, and into a DXF as plain lines.
 
+**Fixed**
+- A bill of materials or table of contents page whose scale you changed went back to the
+  first page's scale when the list was drawn again, but what you had drawn on it kept its
+  size in inches, so it printed larger or smaller. It now changes as Sheet scale changes it.
+
 ## 0.32.3
 
 **New**

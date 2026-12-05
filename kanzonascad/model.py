@@ -5239,6 +5239,7 @@ class _EditContext:
                 # an edit: brought up to date first, a table drawn for the strip as it was
                 # otherwise; the battery, 0.32.3, seed 7101: Title blocks... bottom strip)
                 pj.sync_reserve()
+                drew = False
                 for _i in range(4):
                     again = False
                     numbers = [(x.id, pj.sheet_number(x)) for x in pj.sheets]
@@ -5254,12 +5255,18 @@ class _EditContext:
                             again = True
                     if not again:
                         break
+                    drew = True
                     if numbers != [(x.id, pj.sheet_number(x)) for x in pj.sheets]:
                         # (its pages renumbered the sheets after them: device tags, their
                         # contacts, rungs and wire numbers follow their pages, and the bill of
                         # materials lists the tags; the battery, 0.32.3, seed 7101: M103
                         # became M305 after the list was drawn)
                         self._follow(True, kinds)
+                if drew and any(x.views for x in pj.sheets):
+                    # (a list drawn again can rescale its pages or add some: the detail
+                    # views' texts as they are after it; the sweep, 0.33, seed 6810)
+                    from . import details
+                    details.sync(self.ed, pj)
         except Exception:
             self.ed.project._apply(self.ed.ops, undo=True)
             raise

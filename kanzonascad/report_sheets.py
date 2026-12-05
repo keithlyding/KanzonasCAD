@@ -260,7 +260,14 @@ def _update(ed, project, key, after):
             for eid, e in list(s.entities.items()):
                 if mine(e):
                     ed.remove(s, eid)
-            ed.sheet_meta(s, title=name, **_layout(shape))
+            lay = _layout(shape)
+            if s is not shape and abs(s.scale - shape.scale) > 1e-12:
+                # (a page whose scale was changed on its own takes the first page's as Sheet
+                # scale gives it: what else is drawn there keeps its size on paper, a detail
+                # view its scale; the sweep, 0.33, seed 6810: a detail on a bill of
+                # materials page read 2:1 while it was drawn 32 times too big)
+                ed.sheet_scale(s, shape.scale, shape.scale_name)
+            ed.sheet_meta(s, title=name, **lay)
         else:
             s = project.make_sheet(name, "report")
             meta = s.meta_dict()
