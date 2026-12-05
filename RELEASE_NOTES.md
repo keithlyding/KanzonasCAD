@@ -42,6 +42,8 @@ build fails without them.
 - Wire numbers did the same: page 15's 1510 became 1611 when its page became 16. Wire numbers
   now keep their counts too (1510 becomes 1610), and so do the source and destination arrows
   that show them.
+- The Properties panel showed a text smaller than 0.001" (one scaled down a long way) as
+  0.001". It shows its real height now.
 
 ## 0.32.3
 

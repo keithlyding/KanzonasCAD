@@ -726,8 +726,12 @@ class _Number(QDoubleSpinBox):
             self.setValue(self.minimum())
         else:
             self.setSpecialValueText("")
-            self.setRange(self.f.lo, self.f.hi)
-            self.setValue(float(value))
+            # (a value outside the field's range shown as it is, not clamped: a text scaled
+            # down to 0.0003" showed 0.001, the sweep, 0.33, seed 7404; typing one in keeps
+            # to the range, _done)
+            x = float(value)
+            self.setRange(min(self.f.lo, x), max(self.f.hi, x))
+            self.setValue(x)
         self._shown = self.value()
         self.blockSignals(False)
 
@@ -737,6 +741,11 @@ class _Number(QDoubleSpinBox):
             return
         if self.varies and x < self.f.lo:
             return
+        if not self.f.lo <= x <= self.f.hi:
+            # (stepped or typed past the range a value outside it widened: back to the range)
+            x = min(max(x, self.f.lo), self.f.hi)
+            if abs(x - self._shown) < 0.5 * 10 ** -self.decimals():
+                return
         self._shown = x
         self.committed.emit(x)
 
