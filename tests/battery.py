@@ -5027,12 +5027,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
             props_fill([f.id])
             if alld and rnd.random() < 0.7:
                 d = rnd.choice(alld)
+                # (linked to a device of that tag as it was, by its id: a footprint given a
+                # tag draws the bill of materials again, whose pages coming in can renumber the
+                # device's page and its tag with it, seed 6804, step 221; several devices can
+                # have the tag, a strip's terminals, any of them, seeds 7105 and 7106)
+                had = {e.attrs.get("DEV") for e in alld if e.attrs.get("DEV") and
+                       e.attrs["TAG"].strip().upper() == d.attrs["TAG"].strip().upper()}
                 props_set("TAG", d.attrs["TAG"])
-                # (linked to that device, by its id: a footprint given a tag draws the bill of
-                # materials again, whose pages coming in can renumber the device's page and
-                # its tag with it; the sweep, 0.33, seed 6804, step 221)
-                assert d.attrs.get("DEV") and \
-                    s.entities[f.id].attrs.get("PARENT") == d.attrs.get("DEV"), \
+                assert s.entities[f.id].attrs.get("PARENT") in had, \
                     "a footprint given %s's tag isn't linked to it" % d.attrs["TAG"]
             else:
                 props_set("TAG", "ZZ%d" % rnd.randint(1, 99))
