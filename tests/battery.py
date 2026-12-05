@@ -1541,7 +1541,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             got = dict(new[0].pin_points())[held]
             if got != at and strips_mod.is_terminal(new[0]) and BC.terminal_on_junction(
                     s, new[0], at):
-                BC.CHECKED["terminal near a tee: a pin put on it"] += 1
+                BC.CHECKED["terminal near a junction: its middle put on it"] += 1
             else:
                 assert got == at, "%s held by pin %s: the pin went to %s, not %s" % (
                     name, held, got, at)
@@ -1583,9 +1583,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 got = dict(again[0].pin_points())[first]
                 if got != at and strips_mod.is_terminal(again[0]) and \
                         BC.terminal_on_junction(s, again[0], at):
-                    # (a terminal given a point near a tee: a pin put on it, as for the first;
-                    # the sweep, 0.33, seed 7310: 1/32" from the point)
-                    BC.CHECKED["terminal near a tee: a pin put on it"] += 1
+                    # (a terminal given a point near a junction: its middle put on it, as for
+                    # the first; the sweep, 0.33, seed 7310: a tee picked, pin 1 1/32" off)
+                    BC.CHECKED["terminal near a junction: its middle put on it"] += 1
                 else:
                     assert got == at, "%s again with Enter: pin %s went to %s, not %s" % (
                         name, first, got, at)

@@ -3158,28 +3158,32 @@ def strip_groups_right(project):
 
 
 def terminal_on_junction(sheet, t, at):
-    """Whether a strip's terminal placed for the point at sits with a pin on a run (two or
-    more wire ways through it) no farther from at than the terminal is long, its other pin
-    where a wire ends (the branch): where Insert puts one picked near a tee (0.31.1). Worked
-    out from the wires, not InsertCmd's code."""
+    """Whether a strip's terminal placed for the point at sits with its middle (halfway between
+    its pins) exactly on the junction nearest at within the terminal's length: a wire end where
+    three or more wire ways meet (a tee, or a + joined there), every wire there left whole.
+    Where Insert puts one picked near a junction (the owner, Dec 1 2026; it replaced 0.31.1's
+    pin on the tee: the sweep, 0.33, seed 7310). Worked out from the wires, not InsertCmd's
+    code."""
     from kanzonascad import geometry as G
     from kanzonascad import wires
     pins = [q for _n, q in t.pin_points()]
+    if len(pins) != 2:
+        return False
     reach = G.dist(pins[0], pins[1])
-    for i, q in enumerate(pins):
-        if G.dist(q, at) > reach + 1e-9:
-            continue
-        ways = set()
-        for w in sheet.wires():
-            if w.touches(q, wires.TOL):
-                ways |= wires._ways_out(w, q)
-        o = pins[1 - i]
-        # (the run goes on through this pin, two ways or more; the branch, cut, ends at the
-        # other pin)
-        if len(ways) >= 2 and any(G.dist(w.points[0], o) <= wires.TOL or
-                                  G.dist(w.points[-1], o) <= wires.TOL for w in sheet.wires()):
-            return True
-    return False
+    mid = ((pins[0][0] + pins[1][0]) / 2.0, (pins[0][1] + pins[1][1]) / 2.0)
+    best = None
+    for w in sheet.wires():
+        for q in (w.points[0], w.points[-1]):
+            d = G.dist(q, at)
+            if d > reach + wires.TOL or (best is not None and d >= best[0]):
+                continue
+            ways = set()
+            for o in sheet.wires():
+                if o.touches(q, wires.TOL):
+                    ways |= wires._ways_out(o, q)
+            if len(ways) >= 3:
+                best = (d, tuple(q))
+    return best is not None and G.dist(mid, best[1]) <= 1e-9
 
 
 COPY_STEPS = ("Copy", "Paste", "Array", "Mirror", "Edit array", "Duplicate sheet")
