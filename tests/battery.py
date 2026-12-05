@@ -2381,7 +2381,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
         aid = rnd.choice(live)
         a = s.arrays[aid]
         have = arrays.members(s, aid)
-        left = {j: s.entities[j].to_dict() for k, ids in a["items"].items()
+        def kept(e):
+            # (but its strip group mark, worked out again from where the terminals are: the
+            # copies beside one moved away, it is in a row no longer; checked after every
+            # step, strip_groups_right; the sweep, 0.33, seed 7002, step 1235)
+            d = e.to_dict()
+            if "attrs" in d:
+                d["attrs"] = {x: y for x, y in d["attrs"].items() if x != STRIPGRP}
+            return d
+        left = {j: kept(s.entities[j]) for k, ids in a["items"].items()
                 if int(k) not in have for j in ids if j in s.entities}
         pick = rnd.choice([j for ids in have.values() for j in ids])
         rows, cols = int(a["vals"][0]), int(a["vals"][1])
@@ -2407,7 +2415,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert j in s.entities and arrays._same(s.entities[j], want), \
                     "Edit array left copy %s of %s elsewhere" % (k, e.kind)
         for j, d in left.items():
-            assert j in s.entities and s.entities[j].to_dict() == d, \
+            assert j in s.entities and kept(s.entities[j]) == d, \
                 "Edit array moved a copy that had left the array"
         BC.CHECKED["array edited where they go"] += 1
 
@@ -8085,6 +8093,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return {(sh.id, e.id): (e.attrs.get("TAG"), tags_mod.locked(e)) for sh in p.sheets
                     for e in sh.entities.values() if tags_mod.is_device(e)}
         before, whole, steps = device_tags(), norm(p.to_dict()), len(p.undo_stack)
+        pages = {sh.id: p.sheet_number(sh) for sh in p.sheets}
         now = p.settings.get("symbol_standard", "jic")
         new = "jic" if now == "iec" else "iec"
         retag = {(sh.id, e.id) for sh, e in tags_mod.to_retag(p, new)}
@@ -8121,6 +8130,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     (not got[0] and BC.page_full(p, pre, p.sheet_number(sh)))), \
                     "%s not retagged with %s: %r" % (tag, pre, got)
             else:
+                # (or its page's number, a list drawn again with the new tags grown by a page
+                # before it, the pages after renumbered: a tag follows its page, its letters
+                # and lock kept; the sweep, 0.33, seed 7006, Xv01 to Xvi02)
+                was, num = pages.get(k[0]), p.sheet_number(p.sheet_by_id(k[0]))
+                m = re.match(r"^(.*)%s(\d+)$" % re.escape(was or ""), tag or "") \
+                    if was != num and not lock else None
+                if m is not None and got is not None and got[1] == lock and \
+                        re.match(r"^%s%s\d+$" % (re.escape(m.group(1)), re.escape(num)),
+                                 got[0] or ""):
+                    BC.CHECKED["the symbol standard: a tag followed its renumbered page"] += 1
+                    continue
                 assert got == (tag, lock), "the symbol standard changed %r to %r" % (tag, got)
         if retag and answer == QMessageBox.Yes:
             assert not tags_mod.to_retag(p), "left in the other letters: %r" % [

@@ -286,6 +286,22 @@ class DetailViewTest(unittest.TestCase):
         self.assertIsNone(D.parse_ratio("0"))
         self.assertIsNone(D.parse_ratio("x"))
 
+    def test_a_circle_moved_stays_one_window_with_its_detail(self):
+        # (a circle's window made square again from its middle and radius was one digit off
+        # in the detail, after a move: the sweep, 0.33, seeds 7002, 7003 and 7010)
+        box = (-9.796411440844592, -4.796411440844591, 11.796411440844592, 16.796411440844594)
+        self.assertEqual(M.Callout("circle", box).box, box)
+        self.assertEqual(M.Detail("circle", box, (0.0, 0.0), 2.0).box, box)
+        self.make("circle", here=False)
+        c = next(e for e in self.s1.entities.values() if isinstance(e, M.Callout))
+        for d in ((-13.796411440844592, -8.796411440844591), (0.1, 0.2), (1e3 / 3, -7.7)):
+            with self.p.edit("move") as ed:
+                ed.change(self.s1, c.moved(*d))
+            c = self.s1.entities[c.id]
+            det = next(e for sh in self.p.sheets for e in sh.entities.values()
+                       if isinstance(e, M.Detail))
+            self.assertEqual(tuple(det.box), tuple(c.box))
+
     def test_on_a_list_page_rescaled_with_the_list(self):
         # (the sweep, 0.33, seed 6810: a detail on the second page of a bill of materials
         # whose scale was changed on its own; the list drawn again gave that page its first

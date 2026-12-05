@@ -1956,6 +1956,12 @@ def _window(shape, box):
     x0, x1 = sorted((float(box[0]), float(box[2])))
     y0, y1 = sorted((float(box[1]), float(box[3])))
     if shape == "circle":
+        # (square already, to the rounding of its coordinates: kept as it is, so a window
+        # made again from one is the same, to the last digit; made square again, a callout's
+        # moved circle came out one digit off in its detail, the two no longer one window,
+        # the sweep, 0.33, seeds 7002, 7003 and 7010)
+        if abs((x1 - x0) - (y1 - y0)) <= 1e-12 * max(1.0, abs(x0), abs(x1), abs(y0), abs(y1)):
+            return (x0, y0, x1, y1)
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         r = min(x1 - x0, y1 - y0) / 2
         return (cx - r, cy - r, cx + r, cy + r)
