@@ -87,7 +87,7 @@ class DeleteDotTest(Base):
         s2 = again.sheet_by_id(self.s.id)
         self.assertEqual(wires.junctions(s2), [])
         from kanzonascad.render import _dots_path
-        self.assertTrue(_dots_path(s2).isEmpty())
+        self.assertTrue(_dots_path(s2, lambda box: True).isEmpty())
 
     def test_nothing_there(self):
         self.draw([(2.0, 4.0), (8.0, 4.0)])

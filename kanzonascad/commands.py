@@ -10,6 +10,7 @@ import math
 import re
 
 from . import geometry as G
+from . import details
 from . import model as M
 from .wires import doubles_back, straighten
 from .trim import trim as trim_entity
@@ -2338,6 +2339,11 @@ def bus_leads(sheet, pts):
         if got is None:
             continue
         corner, out = got
+        if len(seq) < 3:
+            # (one leg: the corner moved over to stay square would be its other end, taken off
+            # the pin or point it is on; the sweep, 0.33, seed 6909: a bus landed on pins with
+            # wires, its start moved off its symbol's pins, two of its wires made one)
+            continue
         along = (p1[0] - p0[0], p1[1] - p0[1])
         if abs(along[0] * out[1] - along[1] * out[0]) > 1e-9 or \
                 along[0] * out[0] + along[1] * out[1] <= 0:
@@ -7325,6 +7331,169 @@ class LayerUnlockAllCmd(Command):
         self.finish()
 
 
+class DetailCmd(Command):
+    """DETAIL (Detail view, 0.33; the owner, Dec 4 2026: a blowup of a part of a panel that
+    follows whatever its parent does): the window round the part to show, a rectangle (two
+    corners) or a circle (C: its middle, then its radius); the detail's scale (Enter: twice
+    the sheet's); then where the detail goes, on this sheet or another (go to it in the
+    Sheets panel: the command goes on). A callout goes round the window, its bubble lettered
+    and naming the detail's page; the detail shows the window as the sheet is now
+    (details.py)."""
+    name, title = "DETAIL", "Detail view"
+    across_sheets = True
+
+    def begin(self):
+        self.shape = "rect"
+        self.first = None
+        self.box = None
+        self.src = None
+        self.ratio = None
+        self.ctx.set_selection(set())
+        if self.ctx.sheet() not in self.ctx.project.sheets:
+            self.ctx.message("A detail view shows a part of one of the project's sheets, not "
+                             "of the title block")
+            self.finish()
+            return
+        self._ask()
+
+    def _ask(self):
+        if self.box is None and self.first is None:
+            if self.shape == "rect":
+                self.ctx.prompt("Specify first corner of the detail's window",
+                                [("Circle", "C")])
+            else:
+                self.ctx.prompt("Specify center of the detail's window",
+                                [("Rectangle", "R")])
+        elif self.box is None:
+            self.ctx.prompt("Specify opposite corner" if self.shape == "rect" else
+                            "Specify radius (point or number)")
+        elif self.ratio is None:
+            self.ctx.prompt("Scale of the detail, as 2:1, 1:4 or 3x the sheet's <%s>" %
+                            details.ratio(self._default()), typing=True)
+        else:
+            self.ctx.prompt("Click where the detail goes, here or on another sheet (Sheets "
+                            "panel); Esc cancels")
+
+    def _default(self):
+        return 2.0 * self.src.scale
+
+    def _window(self, p):
+        if self.shape == "circle":
+            r = G.dist(self.first, p)
+            return (self.first[0] - r, self.first[1] - r, self.first[0] + r,
+                    self.first[1] + r) if r > 1e-9 else None
+        if abs(p[0] - self.first[0]) < 1e-9 or abs(p[1] - self.first[1]) < 1e-9:
+            return None
+        return (self.first[0], self.first[1], p[0], p[1])
+
+    def _set_window(self, box):
+        if box is None:
+            self.ctx.message("A detail's window needs width and height" if self.shape == "rect"
+                             else "A detail's window needs a radius")
+            return
+        self.box = M.Callout(self.shape, box).box
+        self.src = self.ctx.sheet()
+        self.base = None
+        self._ask()
+
+    def point(self, p):
+        if self.box is None:
+            if self.first is None:
+                self.first = self.base = self.last = p
+                self._ask()
+                return
+            self._set_window(self._window(p))
+            return
+        if self.ratio is None:
+            self.ratio = self._default()
+        self._place(p)
+
+    def number(self, v):
+        if self.box is None and self.first is not None and self.shape == "circle":
+            r = abs(float(v))
+            self._set_window((self.first[0] - r, self.first[1] - r, self.first[0] + r,
+                              self.first[1] + r) if r > 1e-9 else None)
+            return True
+        if self.box is not None and self.ratio is None:
+            return self.text(str(v))
+        return False
+
+    def text(self, s):
+        k = s.strip().upper()
+        if self.box is None and self.first is None and k in ("C", "R", "CIRCLE", "RECTANGLE"):
+            self.shape = "circle" if k.startswith("C") else "rect"
+            self._ask()
+            return True
+        if self.box is None and self.first is not None and self.shape == "rect":
+            q = size_typed(self, s)
+            if q is not None:
+                self.point(q)
+                return True
+            return False
+        if self.box is not None and self.ratio is None:
+            v = details.parse_ratio(s, self.src.scale)
+            if v is None:
+                self.ctx.message("Type a scale such as 2:1, 1:4, 0.5 or 3x (three times the "
+                                 "sheet's)")
+                return True
+            self.ratio = v
+            self._ask()
+            return True
+        return False
+
+    def enter(self):
+        if self.box is not None and self.ratio is None:
+            self.ratio = self._default()
+            self._ask()
+            return
+        self.finish()
+
+    def _detail(self, p):
+        sheet = self.ctx.sheet()
+        k = sheet.k()
+        h = float(self.ctx.project.settings.get("tag_height", 0.1)) * k
+        return M.Detail(self.shape, self.box, p, self.ratio / sheet.scale, height=h)
+
+    def _place(self, p):
+        project = self.ctx.project
+        here = self.ctx.sheet()
+        src = self.src
+        if project.sheet_by_id(src.id) is not src:
+            self.ctx.message("The window's sheet is gone")
+            self.finish()
+            return
+        if here not in project.sheets:
+            self.ctx.message("A detail view goes on one of the project's sheets, not on the "
+                             "title block")
+            return
+        det = self._detail(p)
+        h = float(project.settings.get("tag_height", 0.1)) * src.k()
+        with self.ctx.edit(self.title) as ed:
+            link = details.new_link(project)
+            lt = details.free_letter(project)
+            c = ed.add(src, M.Callout(self.shape, self.box, lt, link, height=h))
+            d = ed.add(here, det.copy(link=link, letter=lt, src=src.id))
+        c, d = src.entities.get(c.id), here.entities.get(d.id)
+        if c is not None and d is not None:
+            self.ctx.message("Detail %s: %s, its callout on sheet %s (double-click either "
+                             "to go to the other)" % (d.letter, d.sub or d.title,
+                                                      project.sheet_number(src)))
+        self.finish()
+
+    def preview(self, p):
+        if self.box is None:
+            if self.first is None:
+                return []
+            box = self._window(p)
+            if box is None:
+                return []
+            return [M.Callout(self.shape, box).parts()[0]] + (
+                [M.Line(self.first, p)] if self.shape == "circle" else [])
+        if self.ratio is None:
+            return []
+        return [self._detail(p)]
+
+
 COMMANDS = {
     "LINE": (LineCmd, ["L"]),
     "PLINE": (PolylineCmd, ["PL"]),
@@ -7351,6 +7520,7 @@ COMMANDS = {
     "USETITLEBLOCK": (UseTitleBlockCmd, ["USETB", "TBUSE"]),
     "LEADER": (LeaderCmd, ["LE", "LEAD", "MLEADER", "MLD", "QLEADER", "BALLOON"]),
     "DASHBOX": (DashBoxCmd, ["DB", "DBOX", "BOX"]),
+    "DETAIL": (DetailCmd, ["DV", "DETAILVIEW"]),
     "DASHPOLY": (DashPolygonCmd, ["DPOLY", "DP", "DASHPOLYGON"]),
     "LADDER": (LadderCmd, ["LAD", "LADR"]),
     "ARRAY": (ArrayCmd, ["AR", "ARRAYRECT", "ARRAYPOLAR"]),

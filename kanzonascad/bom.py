@@ -12,7 +12,7 @@ materials).
 """
 
 from . import materials, tags
-from .model import Insert, RATING_FIELDS, attr_display, page_key
+from .model import RATING_FIELDS, attr_display, page_key
 
 
 def parts(project, unnumbered=True):
@@ -22,8 +22,11 @@ def parts(project, unnumbered=True):
     by_tag, loose = {}, []
     for s in project.sheets:
         num = project.sheet_number(s)
-        for e in s.entities.values():
-            if not isinstance(e, Insert) or e.defn is None:
+        # (in the order they were made, by id, not the sheet's: a part erased and put back by
+        # Undo comes last there, and the first of a tag gives its description, so the list
+        # read otherwise after an Undo than before; the sweep, 0.33, seed 7409)
+        for e in sorted(s.inserts(), key=lambda x: x.id):
+            if e.defn is None:
                 continue
             d = e.defn
             if d.kind == "symbol" and not tags.is_device(e) and not (

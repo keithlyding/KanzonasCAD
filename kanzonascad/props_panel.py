@@ -48,7 +48,8 @@ KIND_NAMES = {"symbol": "Symbol", "footprint": "Footprint", "block": "Block", "w
               "text": "Text", "mtext": "Multiline text", "line": "Line", "circle": "Circle",
               "arc": "Arc", "polyline": "Polyline", "dimension": "Dimension",
               "hatch": "Hatch", "leader": "Leader", "dashbox": "Dashed box",
-              "dashpoly": "Dashed polygon",
+              "dashpoly": "Dashed polygon", "callout": "Detail callout",
+              "detail": "Detail view",
               "ladder": "Ladder", "rail": "DIN rail", "duct": "Wire duct",
               "picture": "Picture", "wirecross": "Wire crossing"}
 
@@ -725,8 +726,12 @@ class _Number(QDoubleSpinBox):
             self.setValue(self.minimum())
         else:
             self.setSpecialValueText("")
-            self.setRange(self.f.lo, self.f.hi)
-            self.setValue(float(value))
+            # (a value outside the field's range shown as it is, not clamped: a text scaled
+            # down to 0.0003" showed 0.001, the sweep, 0.33, seed 7404; typing one in keeps
+            # to the range, _done)
+            x = float(value)
+            self.setRange(min(self.f.lo, x), max(self.f.hi, x))
+            self.setValue(x)
         self._shown = self.value()
         self.blockSignals(False)
 
@@ -736,6 +741,11 @@ class _Number(QDoubleSpinBox):
             return
         if self.varies and x < self.f.lo:
             return
+        if not self.f.lo <= x <= self.f.hi:
+            # (stepped or typed past the range a value outside it widened: back to the range)
+            x = min(max(x, self.f.lo), self.f.hi)
+            if abs(x - self._shown) < 0.5 * 10 ** -self.decimals():
+                return
         self._shown = x
         self.committed.emit(x)
 
@@ -862,6 +872,7 @@ class PropsPanel(QWidget):
         lay.addWidget(self.scroll, 1)
         self.body = None
         self.widgets = {}           # key -> widget
+        self.fields = {}            # key -> the field it sets, as filled last
         self.sig = None
 
     def show_groups(self, header, groups, n):
@@ -875,9 +886,14 @@ class PropsPanel(QWidget):
             self.sig = sig
         for _t, fs in groups:
             for f, value, varies in fs:
+                # (a widget kept from the last fill sets the field of this one: a field knows
+                # its sheet, a text's height its scale; the sweep, 0.33, seed 6808: a text's
+                # height set on a 1:1 sheet was made 16 times too big, as on the 1:16 sheet
+                # whose text was shown before)
+                self.fields[f.key] = f
                 w = self.widgets[f.key]
-                if isinstance(w, _Choice):
-                    w.f = f             # (the layer list as it is now)
+                if isinstance(w, (_Choice, _Number)):
+                    w.f = f             # (the layer list, a number's range, as they are now)
                 w.set_value(value, varies, f.blank)
 
     def clear(self, header=HINT):
@@ -890,6 +906,7 @@ class PropsPanel(QWidget):
         v = QVBoxLayout(body)
         v.setContentsMargins(0, 0, 0, 0)
         self.widgets = {}
+        self.fields = {}
         for title, fs in groups:
             box = QGroupBox(title)
             box.setObjectName("props_group_" + title.lower().replace(" ", "_"))
@@ -902,8 +919,10 @@ class PropsPanel(QWidget):
                 if f.tip:
                     w.setToolTip(f.tip)
                 if hasattr(w, "committed"):
-                    w.committed.connect(lambda value, f=f: self.applyRequested.emit(f, value))
+                    w.committed.connect(lambda value, k=f.key: self.applyRequested.emit(
+                        self.fields[k], value))
                 self.widgets[f.key] = w
+                self.fields[f.key] = f
                 if f.row is None:
                     form.addRow(f.label, w)
                     continue

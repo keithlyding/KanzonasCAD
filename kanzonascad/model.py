@@ -1950,6 +1950,265 @@ class DashPolygon(DashBox):
         return DashBox.with_grip(self, i, p)
 
 
+def _window(shape, box):
+    """A detail's window: its box normalized (x0 < x1, y0 < y1); a circle's box made square
+    round its middle (its radius half the box's smaller side)."""
+    x0, x1 = sorted((float(box[0]), float(box[2])))
+    y0, y1 = sorted((float(box[1]), float(box[3])))
+    if shape == "circle":
+        # (square already, to the rounding of its coordinates: kept as it is, so a window
+        # made again from one is the same, to the last digit; made square again, a callout's
+        # moved circle came out one digit off in its detail, the two no longer one window,
+        # the sweep, 0.33, seeds 7002, 7003 and 7010)
+        if abs((x1 - x0) - (y1 - y0)) <= 1e-12 * max(1.0, abs(x0), abs(x1), abs(y0), abs(y1)):
+            return (x0, y0, x1, y1)
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        r = min(x1 - x0, y1 - y0) / 2
+        return (cx - r, cy - r, cx + r, cy + r)
+    return (x0, y0, x1, y1)
+
+
+def _window_parts(shape, box):
+    """The window's outline as a plain object: a closed rectangle or a circle."""
+    x0, y0, x1, y1 = box
+    if shape == "circle":
+        return Circle(((x0 + x1) / 2, (y0 + y1) / 2), (x1 - x0) / 2)
+    return Polyline([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], closed=True)
+
+
+DETAIL_SHAPES = ("rect", "circle")
+
+
+@_register
+class Callout(Composite):
+    """A detail view's callout (the owner, Dec 4 2026: "a blowup window of a portion of a
+    panel that will literally follow whatever its parent does"): the window round the part
+    of this sheet a detail view shows (shape "rect" or "circle"; box, its corners or the
+    circle's square), and a bubble joined to it by a line, its letter over the page of the
+    sheet the detail is on (page; "-" on this sheet: details.sync keeps it). link: the number
+    its detail shares. spot: where the bubble was dragged to (None: up and to the right of
+    the window). height: its letter's height, in drawing units (paper-sized)."""
+    kind = "callout"
+    __slots__ = ("shape", "box", "letter", "link", "page", "spot", "height", "_parts")
+
+    def __init__(self, shape, box, letter="A", link=0, page="", spot=None, height=0.1, **kw):
+        kw.setdefault("layer", "NOTES")
+        super().__init__(**kw)
+        self.shape = shape if shape in DETAIL_SHAPES else "rect"
+        self.box = _window(self.shape, box)
+        self.letter = str(letter)
+        self.link = int(link)
+        self.page = str(page)
+        self.spot = _pt(spot) if spot is not None else None
+        self.height = float(height)
+        self._parts = None
+
+    def _data(self):
+        d = {"shape": self.shape, "box": list(self.box), "letter": self.letter,
+             "link": self.link, "page": self.page, "height": self.height}
+        if self.spot is not None:
+            d["spot"] = list(self.spot)
+        return d
+
+    @classmethod
+    def _from(cls, d):
+        return cls(d.get("shape", "rect"), d["box"], d.get("letter", "A"), d.get("link", 0),
+                   d.get("page", ""), d.get("spot"), d.get("height", 0.1),
+                   layer=d.get("layer", "NOTES"), color=d.get("color"), id=d.get("id"))
+
+    def bubble_radius(self):
+        return self.height * 1.5
+
+    def bubble(self):
+        """The bubble's middle: dragged there, or out from the window's top right."""
+        if self.spot is not None:
+            return self.spot
+        x0, y0, x1, y1 = self.box
+        rb = self.bubble_radius()
+        if self.shape == "circle":
+            r = (x1 - x0) / 2
+            c = ((x0 + x1) / 2, (y0 + y1) / 2)
+            d = r * math.sqrt(0.5) + rb * 2.5
+            return (c[0] + d, c[1] + d)
+        return (x1 + rb * 2.5, y1 + rb * 2.5)
+
+    def edge_toward(self, q):
+        """The point of the window's outline nearest the way to q (where its line leaves)."""
+        x0, y0, x1, y1 = self.box
+        if self.shape == "circle":
+            c = ((x0 + x1) / 2, (y0 + y1) / 2)
+            r = (x1 - x0) / 2
+            L = G.dist(c, q)
+            if L < 1e-12:
+                return (c[0] + r, c[1])
+            return (c[0] + (q[0] - c[0]) * r / L, c[1] + (q[1] - c[1]) * r / L)
+        px, py = min(max(q[0], x0), x1), min(max(q[1], y0), y1)
+        if (px, py) != (q[0], q[1]):
+            return (px, py)
+        # (the bubble inside the window: the nearest side)
+        dx = [(q[0] - x0, (x0, q[1])), (x1 - q[0], (x1, q[1])),
+              (q[1] - y0, (q[0], y0)), (y1 - q[1], (q[0], y1))]
+        return min(dx)[1]
+
+    def parts(self):
+        if self._parts is not None:
+            return self._parts
+        h = self.height
+        out = [_window_parts(self.shape, self.box)]
+        b = self.bubble()
+        rb = self.bubble_radius()
+        out.append(Circle(b, rb))
+        out.append(Line((b[0] - rb, b[1]), (b[0] + rb, b[1])))
+        e = self.edge_toward(b)
+        L = G.dist(e, b)
+        if L > rb + 1e-9:
+            out.append(Line(e, (b[0] + (e[0] - b[0]) * rb / L, b[1] + (e[1] - b[1]) * rb / L)))
+        out.append(Text((b[0], b[1] + rb * 0.45), self.letter, h, 0.0, "center", "middle"))
+        if self.page:
+            out.append(Text((b[0], b[1] - rb * 0.45), self.page, h * 0.8, 0.0, "center",
+                            "middle"))
+        for p in out:
+            p.layer, p.color = self.layer, self.color
+        self._parts = out
+        return out
+
+    def _compute_snaps(self):
+        x0, y0, x1, y1 = self.box
+        if self.shape == "circle":
+            return _window_parts(self.shape, self.box)._compute_snaps()
+        return [("end", q) for q in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+
+    def grips(self):
+        """A rectangle's four corners (a circle's middle and its right side), then the
+        bubble."""
+        x0, y0, x1, y1 = self.box
+        if self.shape == "circle":
+            out = [((x0 + x1) / 2, (y0 + y1) / 2), (x1, (y0 + y1) / 2)]
+        else:
+            out = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        return out + [self.bubble()]
+
+    def with_grip(self, i, p):
+        x0, y0, x1, y1 = self.box
+        if self.shape == "circle":
+            c = ((x0 + x1) / 2, (y0 + y1) / 2)
+            if i == 0:
+                return self.moved(p[0] - c[0], p[1] - c[1])
+            if i == 1:
+                r = max(1e-6, G.dist(c, p))
+                return self.copy(box=[c[0] - r, c[1] - r, c[0] + r, c[1] + r])
+            return self.copy(spot=list(p))
+        if i < 4:
+            # (the corner across from it stays)
+            ox, oy = ((x1, y1), (x0, y1), (x0, y0), (x1, y0))[i]
+            if abs(p[0] - ox) < 1e-9 or abs(p[1] - oy) < 1e-9:
+                return self
+            return self.copy(box=[ox, oy, p[0], p[1]])
+        return self.copy(spot=list(p))
+
+    def _map(self, fn, factor=1.0, **_kw):
+        x0, y0, x1, y1 = self.box
+        qs = [fn(q) for q in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        xs, ys = [q[0] for q in qs], [q[1] for q in qs]
+        if self.shape == "circle":
+            c = fn(((x0 + x1) / 2, (y0 + y1) / 2))
+            r = (x1 - x0) / 2 * abs(factor)
+            box = [c[0] - r, c[1] - r, c[0] + r, c[1] + r]
+        else:
+            box = [min(xs), min(ys), max(xs), max(ys)]
+        return self.copy(box=box, spot=list(fn(self.spot)) if self.spot is not None else None)
+
+
+@_register
+class Detail(Composite):
+    """A detail view (Callout's): what its callout's window holds on the callout's sheet
+    (src, a sheet id; box and shape, the callout's, kept so by details.sync), drawn here
+    factor times as big round its middle at, inside a frame of the window's shape, with its
+    title below (title, sub: "DETAIL A", "SCALE 2:1, FROM SHEET 4"; details.sync keeps them).
+    Only the frame and the title are objects of this sheet: what it shows is drawn from the
+    callout's sheet as it is now (render.py), never selected, edited or counted here.
+    height: the title's height, in drawing units (paper-sized; factor is drawing units here
+    per drawing unit there, so a new scale of this sheet keeps its size on paper too)."""
+    kind = "detail"
+    __slots__ = ("shape", "box", "letter", "link", "src", "at", "factor", "title", "sub",
+                 "height", "_parts")
+
+    def __init__(self, shape, box, at, factor=2.0, letter="A", link=0, src=None, title="",
+                 sub="", height=0.1, **kw):
+        kw.setdefault("layer", "NOTES")
+        super().__init__(**kw)
+        self.shape = shape if shape in DETAIL_SHAPES else "rect"
+        self.box = _window(self.shape, box)
+        self.at = _pt(at)
+        self.factor = abs(float(factor)) or 1.0
+        self.letter = str(letter)
+        self.link = int(link)
+        self.src = int(src) if src is not None else None
+        self.title = str(title)
+        self.sub = str(sub)
+        self.height = float(height)
+        self._parts = None
+
+    def _data(self):
+        d = {"shape": self.shape, "box": list(self.box), "at": list(self.at),
+             "factor": self.factor, "letter": self.letter, "link": self.link,
+             "title": self.title, "sub": self.sub, "height": self.height}
+        if self.src is not None:
+            d["src"] = self.src
+        return d
+
+    @classmethod
+    def _from(cls, d):
+        return cls(d.get("shape", "rect"), d["box"], d["at"], d.get("factor", 2.0),
+                   d.get("letter", "A"), d.get("link", 0), d.get("src"), d.get("title", ""),
+                   d.get("sub", ""), d.get("height", 0.1), layer=d.get("layer", "NOTES"),
+                   color=d.get("color"), id=d.get("id"))
+
+    def frame(self):
+        """The frame's box on this sheet."""
+        x0, y0, x1, y1 = self.box
+        hw, hh = (x1 - x0) / 2 * self.factor, (y1 - y0) / 2 * self.factor
+        return (self.at[0] - hw, self.at[1] - hh, self.at[0] + hw, self.at[1] + hh)
+
+    def to_here(self, q):
+        """A point of the callout's sheet where the detail shows it on this one."""
+        x0, y0, x1, y1 = self.box
+        f = self.factor
+        return (self.at[0] + (q[0] - (x0 + x1) / 2) * f, self.at[1] + (q[1] - (y0 + y1) / 2) * f)
+
+    def parts(self):
+        if self._parts is not None:
+            return self._parts
+        h = self.height
+        fx0, fy0, fx1, fy1 = self.frame()
+        out = [_window_parts(self.shape, (fx0, fy0, fx1, fy1))]
+        y = fy0 - h * 0.8
+        if self.title:
+            out.append(Text((self.at[0], y), self.title, h * 1.4, 0.0, "center", "top"))
+            y -= h * 1.4 * LINE_STEP
+        if self.sub:
+            out.append(Text((self.at[0], y), self.sub, h, 0.0, "center", "top"))
+        for p in out:
+            p.layer, p.color = self.layer, self.color
+        self._parts = out
+        return out
+
+    def _compute_snaps(self):
+        return [("center", self.at)] + _window_parts(self.shape, self.frame())._compute_snaps()
+
+    def grips(self):
+        return [self.at]
+
+    def with_grip(self, i, p):
+        return self.copy(at=list(p))
+
+    def _map(self, fn, factor=1.0, **_kw):
+        # (turned or mirrored, it stays upright and reads as it did: only its middle goes
+        # where the turn takes it; scaled, it shows the window that much bigger)
+        f = abs(factor)
+        return self.copy(at=list(fn(self.at)), factor=self.factor * f, height=self.height * f)
+
+
 @_register
 class Ladder(Composite):
     """A ladder (the owner, 0.22: ladder references): its two rails and its rungs' numbers down
@@ -3494,7 +3753,7 @@ def paper_sized(e):
     Not when drawing-sized (fixed: brought in with a DXF or DWG)."""
     if e.fixed:
         return False
-    return isinstance(e, (Text, Dimension, Leader, MText, DashBox)) or \
+    return isinstance(e, (Text, Dimension, Leader, MText, DashBox, Callout, Detail)) or \
         (isinstance(e, Insert) and bool(e.tag_h))
 
 
@@ -3508,6 +3767,9 @@ def paper_scaled(e, f):
     if isinstance(e, Insert):
         # (its label lines with sizes of their own grow with it: label_k)
         return e.copy(tag_h=e.tag_h * f, label_k=e.label_k * f if e.label_k else None)
+    if isinstance(e, Detail):
+        # (its frame and what it shows keep their size on paper, as its title)
+        return e.copy(height=e.height * f, factor=e.factor * f)
     return e.copy(height=e.height * f)
 
 
@@ -3804,6 +4066,7 @@ class Sheet:
         # only those (inserts(), wires(), duplicates) isn't worked out again for a line drawn
         self.net_version = 0
         self.touched = set()            # ids changed since the screen renderer last looked
+        self.views = set()              # ids of its detail callouts and detail views
 
     # ---- size, border, zones -------------------------------------------------------------
     def paper(self):
@@ -3960,6 +4223,10 @@ class Sheet:
         self.entities[ent.id] = ent
         self.index.add(ent)
         self.version += 1
+        if isinstance(ent, (Callout, Detail)):
+            self.views.add(ent.id)
+        elif isinstance(old, (Callout, Detail)):
+            self.views.discard(ent.id)
         if isinstance(ent, (Insert, Wire)) or isinstance(old, (Insert, Wire)):
             self.net_version += 1
         self.touched.add(ent.id)
@@ -3969,6 +4236,7 @@ class Sheet:
             old = self.entities.pop(eid)
             self.index.remove(eid)
             self.version += 1
+            self.views.discard(eid)
             if isinstance(old, (Insert, Wire)):
                 self.net_version += 1
             self.touched.add(eid)
@@ -4904,6 +5172,12 @@ class _EditContext:
             # wires drawn, cut, joined or moved, symbols placed on them: wire numbers
             from .wirenums import sync as number_wires
             number_wires(ed, ed.project)
+        if any(s.views for s in ed.project.sheets):
+            # detail views (0.33): each callout with its detail, their pages, scale and
+            # letter as they are now
+            from . import details
+            if details.touched(ed):
+                details.sync(ed, ed.project)
 
     def _end(self, exc_type):
         if exc_type is not None:
@@ -4965,33 +5239,44 @@ class _EditContext:
                 # table new objects, the battery, seed 91218). Each one's pages coming or going
                 # renumber the sheets after them, which the other lists: again until neither
                 # is out of date (the battery, 0.32.3, seed 7101)
-                from .report_sheets import stale, contents_stale, update as draw_report
+                from .report_sheets import stale, contents_stale, changed_page, \
+                    update as draw_report
                 pj = self.ed.project
                 # (the room a title block strip leaves each sheet, kept on the sheets after
                 # an edit: brought up to date first, a table drawn for the strip as it was
                 # otherwise; the battery, 0.32.3, seed 7101: Title blocks... bottom strip)
                 pj.sync_reserve()
+                drew = False
                 for _i in range(4):
                     again = False
                     numbers = [(x.id, pj.sheet_number(x)) for x in pj.sheets]
                     if any(x.report == "bom" for x in pj.sheets) and stale(pj, "bom"):
-                        draw_report(self.ed, pj, "bom")
+                        draw_report(self.ed, pj, "bom",
+                                    model=changed_page(pj, "bom", self.ed.ops))
                         again = True
                     if contents_stale(pj):
-                        draw_report(self.ed, pj, "contents")
+                        draw_report(self.ed, pj, "contents",
+                                    model=changed_page(pj, "contents", self.ed.ops))
                         again = True
                     for key in sorted(fresh):
                         if stale(pj, key):
-                            draw_report(self.ed, pj, key)
+                            draw_report(self.ed, pj, key,
+                                        model=changed_page(pj, key, self.ed.ops))
                             again = True
                     if not again:
                         break
+                    drew = True
                     if numbers != [(x.id, pj.sheet_number(x)) for x in pj.sheets]:
                         # (its pages renumbered the sheets after them: device tags, their
                         # contacts, rungs and wire numbers follow their pages, and the bill of
                         # materials lists the tags; the battery, 0.32.3, seed 7101: M103
                         # became M305 after the list was drawn)
                         self._follow(True, kinds)
+                if drew and any(x.views for x in pj.sheets):
+                    # (a list drawn again can rescale its pages or add some: the detail
+                    # views' texts as they are after it; the sweep, 0.33, seed 6810)
+                    from . import details
+                    details.sync(self.ed, pj)
         except Exception:
             self.ed.project._apply(self.ed.ops, undo=True)
             raise
