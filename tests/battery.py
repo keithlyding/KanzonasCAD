@@ -4768,9 +4768,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if renum is not None:
             old = (pick[0].attrs.get("TAG") or "").strip().upper()
             link = wirenums.link_to(s, pick[0])
+            # (paired by name only while it is that name's one source: another source of the
+            # name keeps them; the sweep, 0.33, seed 6806, 209 on two sources, one on no wire)
+            alone = not any(c.block == wirenums.ARROWS[0] and c.id != pick[0].id and
+                            (c.attrs.get("TAG") or "").strip().upper() == old
+                            for sh in p.sheets for c in sh.inserts())
             dests = [(sh, c.id) for sh in p.sheets for c in sh.inserts()
                      if c.block == wirenums.ARROWS[1] and (
-                         c.attrs.get("FROM") == link or not c.attrs.get("FROM") and
+                         c.attrs.get("FROM") == link or alone and not c.attrs.get("FROM") and
                          (c.attrs.get("TAG") or "").strip().upper() == old)]
             others = wirenums.others_numbered(p, s, renum, value) if value.strip() else []
             win.ask_cross_reference = lambda num, where: asked.append(num) or how
@@ -5015,8 +5020,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if alld and rnd.random() < 0.7:
                 d = rnd.choice(alld)
                 props_set("TAG", d.attrs["TAG"])
-                got = tags.find_tag(p, d.attrs["TAG"])[1]
-                assert s.entities[f.id].attrs.get("PARENT") == got.attrs.get("DEV"), \
+                # (linked to that device, by its id: a footprint given a tag draws the bill of
+                # materials again, whose pages coming in can renumber the device's page and
+                # its tag with it; the sweep, 0.33, seed 6804, step 221)
+                assert d.attrs.get("DEV") and \
+                    s.entities[f.id].attrs.get("PARENT") == d.attrs.get("DEV"), \
                     "a footprint given %s's tag isn't linked to it" % d.attrs["TAG"]
             else:
                 props_set("TAG", "ZZ%d" % rnd.randint(1, 99))

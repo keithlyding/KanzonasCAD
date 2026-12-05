@@ -25,6 +25,9 @@ build fails without them.
 - A bill of materials or table of contents page whose scale you changed went back to the
   first page's scale when the list was drawn again, but what you had drawn on it kept its
   size in inches, so it printed larger or smaller. It now changes as Sheet scale changes it.
+- In the Properties panel, a text's height set after choosing a text on a sheet of another
+  scale was set at that other sheet's scale (16 times too big after a 1:16 sheet). Every field
+  now works on the sheet of what you chose.
 
 ## 0.32.3
 

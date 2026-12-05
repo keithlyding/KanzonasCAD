@@ -863,6 +863,7 @@ class PropsPanel(QWidget):
         lay.addWidget(self.scroll, 1)
         self.body = None
         self.widgets = {}           # key -> widget
+        self.fields = {}            # key -> the field it sets, as filled last
         self.sig = None
 
     def show_groups(self, header, groups, n):
@@ -876,9 +877,14 @@ class PropsPanel(QWidget):
             self.sig = sig
         for _t, fs in groups:
             for f, value, varies in fs:
+                # (a widget kept from the last fill sets the field of this one: a field knows
+                # its sheet, a text's height its scale; the sweep, 0.33, seed 6808: a text's
+                # height set on a 1:1 sheet was made 16 times too big, as on the 1:16 sheet
+                # whose text was shown before)
+                self.fields[f.key] = f
                 w = self.widgets[f.key]
-                if isinstance(w, _Choice):
-                    w.f = f             # (the layer list as it is now)
+                if isinstance(w, (_Choice, _Number)):
+                    w.f = f             # (the layer list, a number's range, as they are now)
                 w.set_value(value, varies, f.blank)
 
     def clear(self, header=HINT):
@@ -891,6 +897,7 @@ class PropsPanel(QWidget):
         v = QVBoxLayout(body)
         v.setContentsMargins(0, 0, 0, 0)
         self.widgets = {}
+        self.fields = {}
         for title, fs in groups:
             box = QGroupBox(title)
             box.setObjectName("props_group_" + title.lower().replace(" ", "_"))
@@ -903,8 +910,10 @@ class PropsPanel(QWidget):
                 if f.tip:
                     w.setToolTip(f.tip)
                 if hasattr(w, "committed"):
-                    w.committed.connect(lambda value, f=f: self.applyRequested.emit(f, value))
+                    w.committed.connect(lambda value, k=f.key: self.applyRequested.emit(
+                        self.fields[k], value))
                 self.widgets[f.key] = w
+                self.fields[f.key] = f
                 if f.row is None:
                     form.addRow(f.label, w)
                     continue
