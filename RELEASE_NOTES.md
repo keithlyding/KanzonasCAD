@@ -9,10 +9,9 @@ build fails without them.
 ## 0.33.1
 
 **Fixed**
-- On Linux, dragging a window that waits for an answer (a symbol's attributes, Block
-  properties, a message) dragged the whole program with it on GNOME desktops, so it couldn't
-  be moved off the drawing it covered. It now moves on its own. (On a Wayland session, turn off
-  GNOME's "Attach modal dialogs" instead; the manual says how.)
+- On Linux, dragging a symbol's attributes window or Block properties dragged the whole
+  program with it on GNOME desktops, so it couldn't be moved off the drawing it covered. Both
+  now move on their own.
 
 ## 0.32.4
 

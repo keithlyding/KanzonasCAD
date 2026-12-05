@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QT
                                QAbstractItemView, QSpinBox)
 
 from . import model as M
+from .dialog_move import free_to_move
 from .library import Library, Part
 from .render import block_pixmap
 
@@ -670,6 +671,7 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
 
     def pin_list():
         return [t.strip() for t in pins.text().replace(";", ",").split(",") if t.strip()]
+    free_to_move(dlg)
     while True:
         if dlg.exec() != QDialog.Accepted:
             return None
@@ -1167,6 +1169,7 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
         v.addWidget(_hint("No part in your library links to %s yet (Library panel, Parts, "
                           "New part...)." % ins.block_name))
     v.addWidget(_buttons(dlg))
+    free_to_move(dlg)
     if dlg.exec() != QDialog.Accepted:
         return None
     out = dict(ins.attrs)

@@ -1,7 +1,7 @@
-"""Modal windows move on their own on Linux under X11: shown without a transient parent, so
-GNOME doesn't attach them to the main window and drag it along (a user, Dec 4 2026: a
-symbol's attributes window "drags the entire KanzonasCAD program around"). Elsewhere nothing
-changes."""
+"""A symbol's attributes window and Block properties move on their own on Linux: shown
+without the main window as their parent, so GNOME doesn't attach them to it and drag it
+along (a user, Dec 4 2026)."""
+import sys
 import unittest
 
 from PySide6.QtWidgets import QDialog, QMainWindow
@@ -12,37 +12,20 @@ from kanzonascad import dialog_move
 
 
 class DialogMoveTest(unittest.TestCase):
-    def setUp(self):
-        self.main = QMainWindow()
-        self.main.show()
-        self.filter = dialog_move.FreeModalWindows()
-        APP.installEventFilter(self.filter)
-
-    def tearDown(self):
-        APP.removeEventFilter(self.filter)
-        self.main.close()
-        self.main.deleteLater()
-
-    def shown(self, modal):
-        d = QDialog(self.main)
-        d.setModal(modal)
+    def test_no_transient_parent_on_linux(self):
+        main = QMainWindow()
+        main.show()
+        d = QDialog(main)
+        dialog_move.free_to_move(d)
         d.show()
         APP.processEvents()
-        parent = d.windowHandle().transientParent()
+        got = d.windowHandle().transientParent()
         d.close()
-        d.deleteLater()
-        return parent
-
-    def test_modal_window_has_no_transient_parent(self):
-        self.assertIsNone(self.shown(True))
-
-    def test_other_window_keeps_it(self):
-        self.assertIs(self.shown(False), self.main.windowHandle())
-
-    def test_not_installed_but_on_x11(self):
-        # (the tests run offscreen: as on Windows, Wayland or macOS, nothing is installed)
-        self.assertNotEqual(APP.platformName(), "xcb")
-        self.assertIsNone(dialog_move.install(APP))
+        main.close()
+        if sys.platform.startswith("linux"):
+            self.assertIsNone(got)
+        else:
+            self.assertIs(got, main.windowHandle())
 
 
 if __name__ == "__main__":
