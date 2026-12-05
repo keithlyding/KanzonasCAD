@@ -1182,8 +1182,14 @@ def _sync_pass(ed, project, renumber):
                     return w.tap_style
         return project.tap_style(info[o][1] if o in info else None)
 
+    # (a tap's number held by a locked wire, or by another tap given it in the same pass, is
+    # passed over for the next free one: a wire tapped off 2001 on a page whose numbers were
+    # locked took 2001-3, which a locked tap there had; the owner, Dec 5 2026, "it does know
+    # they're duplicates, but it shouldn't be handing those out")
+    held = {v for v in fixed.values() if v}
     for _ in range(len(outputs) + 1):
         changed = False
+        given = set()
         for o, how in outputs.items():
             if o in fixed or o in blank:
                 continue
@@ -1197,7 +1203,12 @@ def _sync_pass(ed, project, renumber):
                     changed = True
             elif base:
                 if len(how) == 3:               # (a tap: -1, a or -a...; off a tap the other)
-                    v = base + tap_suffix(style(o), how[1], depth(o))
+                    i, st, dp = how[1], style(o), depth(o)
+                    v = base + tap_suffix(st, i, dp)
+                    while v in held or v in given:
+                        i += 1
+                        v = base + tap_suffix(st, i, dp)
+                    given.add(v)
                 else:
                     v = base + how[1]
                 if want.get(o) != v:

@@ -7371,8 +7371,11 @@ class DetailCmd(Command):
             self.ctx.prompt("Scale of the detail, as 2:1, 1:4 or 3x the sheet's <%s>" %
                             details.ratio(self._default()), typing=True)
         else:
+            # (a scale typed now changes it, as often as wanted, before the click: the owner,
+            # Dec 5 2026, "a way of customizing it even after I've already selected the scale")
             self.ctx.prompt("Click where the detail goes, here or on another sheet (Sheets "
-                            "panel); Esc cancels")
+                            "panel), or type a new scale <%s>; Esc cancels"
+                            % details.ratio(self.ratio), typing=True)
 
     def _default(self):
         return 2.0 * self.src.scale
@@ -7414,7 +7417,7 @@ class DetailCmd(Command):
             self._set_window((self.first[0] - r, self.first[1] - r, self.first[0] + r,
                               self.first[1] + r) if r > 1e-9 else None)
             return True
-        if self.box is not None and self.ratio is None:
+        if self.box is not None:
             return self.text(str(v))
         return False
 
@@ -7430,7 +7433,7 @@ class DetailCmd(Command):
                 self.point(q)
                 return True
             return False
-        if self.box is not None and self.ratio is None:
+        if self.box is not None and s.strip():
             v = details.parse_ratio(s, self.src.scale)
             if v is None:
                 self.ctx.message("Type a scale such as 2:1, 1:4, 0.5 or 3x (three times the "

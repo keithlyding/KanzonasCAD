@@ -6,6 +6,19 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.33.2
+
+**New**
+- A detail view's scale can be changed after you type it: while the detail follows the pointer
+  waiting for its place, type another scale (3:1, 1:2, 4x) as often as you like. Once it is
+  placed, select it and type a new scale in the Properties panel's Scale; it grows or shrinks
+  about its middle and its title follows.
+
+**Fixed**
+- On a page whose wire numbers were locked (Lock numbers...), a new wire tapped off a locked
+  wire could get a tap number a locked wire already had (a second 2001-3), marked as a
+  duplicate. It now gets the next number no locked wire has.
+
 ## 0.33.1
 
 **Fixed**

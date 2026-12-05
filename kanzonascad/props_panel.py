@@ -609,13 +609,40 @@ def circle_fields(win, project, sheet, ents):
                   suffix=" in")]
 
 
+def detail_fields(win, project, sheet, ents):
+    """A detail view's scale, typed as when it was made (2:1, 1:4, 0.5, 3x the sheet's): the
+    detail grows or shrinks about its middle, its title following (the owner, Dec 5 2026: "it
+    is too difficult to edit the size/scale after I've already typed it in")."""
+    from . import details
+
+    def base(cur):
+        src = project.sheet_by_id(cur.src) if cur.src is not None else None
+        return (src or sheet).scale
+
+    def get(e):
+        return details.ratio(details.scale_of(sheet, e)) if isinstance(e, M.Detail) else NA
+
+    def refuse(ents_, value):
+        if all(details.parse_ratio(str(value), base(e)) for e in ents_):
+            return None
+        return "Type a scale such as 2:1, 1:4, 0.5 or 3x (three times the sheet's)"
+
+    def put(ed, s, cur, value):
+        v = details.parse_ratio(str(value), base(cur))
+        if v and abs(v / s.scale - cur.factor) > 1e-12:
+            ed.change(s, cur.copy(factor=v / s.scale))
+    return [Field("detail_scale", "Scale", "text", get, put, refuse=refuse,
+                  tip="The detail's scale to real size: 2:1, 1:4, 0.5, or 3x the sheet's")]
+
+
 GROUPS = {"symbol": ("Symbol", block_fields, symbol_lines),
           "footprint": ("Footprint", block_fields, footprint_lines),
           "wire": ("Wire", wire_fields, None),
           "text": ("Text", text_fields, None),
           "mtext": ("Text", text_fields, None),
           "line": ("Line", line_fields, None),
-          "circle": ("Circle", circle_fields, None)}
+          "circle": ("Circle", circle_fields, None),
+          "detail": ("Detail view", detail_fields, None)}
 
 
 def fields_for(win, project, sheet, ents):

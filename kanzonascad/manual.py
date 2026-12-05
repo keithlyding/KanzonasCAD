@@ -1888,7 +1888,8 @@ numbered as Project properties, Schematic, <b>Wires tapped off a wire are number
 2007-1, 2007-2, 2007-3 in the sheet's numbering order, those off 2008 are 2008-1, 2008-2...,
 and a tap off a tap takes a letter, 2007-1a, 2007-1b. The wires past the device a drop lands
 on are numbered as usual. Adding or removing a drop renumbers the others on that wire
-(unless their numbers are locked). <b>Tap numbers end in</b>, just under it, picks how:
+(unless their numbers are locked). A new drop never takes a number a locked wire has: off a
+wire whose drops were locked at 2007-1 to 2007-3, a new one is 2007-4 wherever it is. <b>Tap numbers end in</b>, just under it, picks how:
 <b>-1, -2, -3</b> (2007-1), <b>a, b, c</b> (2007a) or <b>-a, -b, -c</b> (2007-a). A tap off a
 tap takes the other kind, without a dash: 2007-1a, 2007a1, 2007-a1, and one off that the first
 kind again (2007-1a1). Letters are lowercase, so a tap is never taken for a distribution
@@ -2904,8 +2905,10 @@ two opposite corners of the window round the part to show, or type <b>C</b> firs
 window (click its middle, then its edge, or type its radius). Then type the detail's
 <b>scale</b>, as <code>2:1</code>, <code>1:4</code> or a plain number (paper inches per real
 inch: <code>0.5</code> is 1:2), or <code>3x</code> for three times the sheet's own; Enter takes
-twice the sheet's. Then click where the detail goes. To put it on another sheet, go to that
-sheet in the Sheets panel while the command waits: it goes on there.</li>
+twice the sheet's. Then click where the detail goes; until you click, typing another scale
+changes it, as often as you like, and the detail following the pointer shows the new size. To
+put it on another sheet, go to that sheet in the Sheets panel while the command waits: it goes
+on there.</li>
 <li>Around the window goes the <b>callout</b>: the window's outline and a bubble joined to it by
 a short line, the detail's <b>letter</b> over the page it is on (a dash when it is on the same
 sheet). The <b>detail</b> is a frame of the window's shape, with what the window holds drawn
@@ -2927,7 +2930,10 @@ callout and its detail on the same sheet) and the copies are a new pair with the
 a callout or a detail copied alone isn't made.</li>
 <li>Grips: a callout's window corners (a round one: its middle and its edge) change the window,
 and the detail shows the new one at once; its bubble's grip drags the bubble anywhere. A
-detail's grip moves it; <b>Scale</b> makes it bigger or smaller (its scale changes with it).
+detail's grip moves it; <b>Scale</b> makes it bigger or smaller (its scale changes with it). To
+give a placed detail a scale of your choosing, select it and type it in the Properties panel's
+<b>Scale</b> (2:1, 1:4, 0.5 or 3x, as when making it): it grows or shrinks about its middle and
+its title follows.
 Turning or mirroring a detail moves it but keeps it upright.</li>
 <li>Its texts are paper-sized (the tag height in Project properties) and both halves go on
 layer NOTES. Printed and in PDFs a detail is drawn as you see it; in a DXF what it shows goes out

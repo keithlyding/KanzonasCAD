@@ -8814,6 +8814,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         target = rnd.choice(p.sheets)
         how = rnd.choice(["enter", "2:1", "1:2", "3x", "1.5"])
+        # (0.33.2: a scale typed again while it waits for its place, the owner, Dec 5 2026)
+        again = rnd.choice([None, None, "2:1", "1:2", "3x", "1.5"])
         used = {e.letter for _sh, e in details.views(p)}
         before = {sh.id: set(sh.entities) for sh in p.sheets}
         try:
@@ -8832,6 +8834,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 v.show_sheet(target.id)
                 APP.processEvents()
                 assert isinstance(v.cmd, C.DetailCmd), "Detail view stopped on another sheet"
+            if again:
+                v.input_text(again)
+                assert isinstance(v.cmd, C.DetailCmd), "a scale typed again placed the detail"
             q = pt()
             v.input_text(fmt(q))
         finally:
@@ -8857,9 +8862,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                         for x, y in zip(c.box, want)), \
             "the callout's window is %s, not %s %s" % (c.box, shape, want)
         ratio = {"enter": 2 * src.scale, "2:1": 2.0, "1:2": 0.5, "3x": 3 * src.scale,
-                 "1.5": 1.5}[how]
+                 "1.5": 1.5}[again or how]
         assert abs(d.factor * target.scale - ratio) <= 1e-9 * ratio, \
-            "the detail is at %g, not %g (typed %s)" % (d.factor * target.scale, ratio, how)
+            "the detail is at %g, not %g (typed %s)" % (d.factor * target.scale, ratio,
+                                                        again or how)
+        if again:
+            BC.CHECKED["detail view: a scale typed again before its place"] += 1
         assert d.at == typed_q, "the detail is at %s, not %s" % (d.at, typed_q)
         assert c.link == d.link, "the callout and its detail aren't linked"
         n = 0
