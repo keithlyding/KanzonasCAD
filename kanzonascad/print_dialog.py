@@ -76,6 +76,49 @@ class PagePreview(QWidget):
         p.restore()
 
 
+LAST_PRINTER = "print/printer"
+
+
+def _settings():
+    from . import paths
+    return paths.settings()
+
+
+def paper_key(printer_name):
+    """The setting keeping the paper last printed on with that printer."""
+    return "print/paper/" + "".join(c if c.isalnum() else "_" for c in printer_name)
+
+
+def paper_id(ps):
+    """A paper's name and size in points: "11\" x 17\"|792x1224"."""
+    sz = ps.sizePoints()
+    return "%s|%dx%d" % (ps.name(), sz.width(), sz.height())
+
+
+def paper_to_start(sizes, default, last):
+    """The index in sizes to start on: the paper last printed on (its name and size), else
+    the printer's default unless that is a custom size (a driver's "Custom paper size",
+    whatever it was set to), else Letter, else the first."""
+    last = str(last or "")
+    for i, ps in enumerate(sizes):
+        if last and paper_id(ps) == last:
+            return i
+    if last:
+        size = last.rpartition("|")[2]
+        for i, ps in enumerate(sizes):
+            if paper_id(ps).rpartition("|")[2] == size:
+                return i
+    if default is not None and "custom" not in default.name().lower():
+        for i, ps in enumerate(sizes):
+            if ps.isEquivalentTo(default) and "custom" not in ps.name().lower():
+                return i
+    from PySide6.QtGui import QPageSize
+    for i, ps in enumerate(sizes):
+        if ps.isEquivalentTo(QPageSize(QPageSize.Letter)):
+            return i
+    return 0
+
+
 class PrintDialog(QDialog):
     PICK = 2                    # exec()'s result: pick a window on the drawing, then come back
 
@@ -103,7 +146,13 @@ class PrintDialog(QDialog):
             self.printer_box.addItem(info.printerName(), info)
         self.printer_box.addItem(PDF_FILE, None)
         names = [i.printerName() for i in self.infos]
-        self.printer_box.setCurrentIndex(names.index(default) if default in names else 0)
+        # (the printer printed on last, else the computer's default)
+        last = str(_settings().value(LAST_PRINTER, "") or "")
+        if last == PDF_FILE:
+            self.printer_box.setCurrentIndex(len(names))
+        else:
+            self.printer_box.setCurrentIndex(names.index(last) if last in names else
+                                             names.index(default) if default in names else 0)
         self.printer_box.currentIndexChanged.connect(self._fill_papers)
         form.addRow("Printer:", self.printer_box)
         self.paper_box = QComboBox()
@@ -282,13 +331,11 @@ class PrintDialog(QDialog):
                                             QPageSize.Tabloid, QPageSize.AnsiC,
                                             QPageSize.AnsiD, QPageSize.AnsiE, QPageSize.A4,
                                             QPageSize.A3)]
-        default = info.defaultPageSize() if info is not None else QPageSize(QPageSize.Letter)
-        at = 0
-        for i, ps in enumerate(sizes):
+        for ps in sizes:
             self.paper_box.addItem(ps.name(), ps)
-            if ps.isEquivalentTo(default):
-                at = i
-        self.paper_box.setCurrentIndex(at)
+        self.paper_box.setCurrentIndex(paper_to_start(
+            sizes, info.defaultPageSize() if info is not None else None,
+            _settings().value(paper_key(self.printer_box.currentText()), "")))
         self.paper_box.blockSignals(False)
         self._update()
 
@@ -370,6 +417,16 @@ class PrintDialog(QDialog):
         return paper.width(), paper.height(), (page.x() - paper.x(), page.y() - paper.y(),
                                                page.width(), page.height())
 
+    def remember(self):
+        """The printer and its paper, started with the next time (the owner, Dec 2026: the
+        paper went back to the driver's "Custom paper size" every time)."""
+        st = _settings()
+        name = self.printer_box.currentText()
+        st.setValue(LAST_PRINTER, name)
+        ps = self.paper_box.currentData()
+        if ps is not None:
+            st.setValue(paper_key(name), paper_id(ps))
+
     def _print_on(self, printer):
         from . import print_out
         area, rect = self.area()
@@ -398,6 +455,7 @@ class PrintDialog(QDialog):
                                                    "PDF (*.pdf)")
             if not path:
                 return None
+        self.remember()
         if path is None:
             try:
                 return self._print_on(self.make_printer(None))

@@ -120,11 +120,14 @@ def paint_sheet(painter, project, sheet, page_w, page_h, dpi, fit=True, mono=Tru
 
 
 def page_inches(printer):
-    """(width, height) in inches of a printer's printable area (where its painter draws)."""
-    from PySide6.QtPrintSupport import QPrinter
-    r = printer.pageRect(QPrinter.DevicePixel)
+    """(width, height) in inches of a printer's printable area (where its painter draws): the
+    device's own size, not pageRect's. A Windows printer whose driver draws on a page of
+    another size than the paper chosen (a Ricoh given Letter to enlarge onto 11" x 17") has
+    a smaller area than pageRect says, which Qt's width() and height() follow: laid out by
+    pageRect, the drawing went past its edges and was cut off on paper, though the preview
+    showed it whole (the owner, Dec 2026)."""
     dpi = printer.resolution()
-    return r.width() / dpi, r.height() / dpi
+    return printer.width() / dpi, printer.height() / dpi
 
 
 def print_sheets(project, printer, sheets, fit=True, mono=True, area="sheet", rect=None,

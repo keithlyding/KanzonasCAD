@@ -6,6 +6,15 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.32.4
+
+**Fixed**
+- Printing on some printers (a Ricoh on 11" x 17", for one) came out bigger than the preview
+  and cut off on two sides. The drawing is now fit to the page the printer really draws on,
+  so the print matches the preview.
+- The Print window starts with the printer and paper you printed on last, instead of the
+  printer's "Custom paper size".
+
 ## 0.32.3
 
 **New**
