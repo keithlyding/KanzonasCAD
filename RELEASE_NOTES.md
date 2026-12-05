@@ -29,6 +29,8 @@ build fails without them.
   until some later edit, of a part or a sheet anywhere, quietly put it back, which could also
   change how Update numbers ordered the devices drawn on it. Now the change is kept and its
   other pages take it in the same step.
+- Update numbers and cross-references could stop with an error when, run on every sheet, it
+  made the bill of materials a page shorter. It now finishes and reports the sheets left.
 - A second source arrow with the same name as another, on a wire whose number you then typed
   through another arrow pair, kept its old name instead of taking the wire's new number. It
   now takes it.

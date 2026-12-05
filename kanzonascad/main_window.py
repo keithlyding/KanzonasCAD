@@ -4682,6 +4682,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             if got["xrefs"]:
                 n = xrefs.update(ed, p, [s for s in sheets if not s.xref_frozen])
                 done.append("cross-references on %d sheet(s)" % n)
+        # (a report's page the edit took away, a bill of materials drawn again a page shorter
+        # with its parts retagged: not said; the sweep, 0.33, seed 7610)
+        sheets = [s for s in sheets if s in p.sheets]
+        frozen = [s for s in frozen if s in p.sheets]
         msg = "Updated on sheet(s) %s: %s" % (", ".join(str(p.sheet_number(s)) for s in sheets),
                                               "; ".join(done))
         self._no_source(sheets)
