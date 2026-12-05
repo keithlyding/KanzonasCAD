@@ -1580,7 +1580,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert len(again) == 1 and again[0].block == name, "Enter inserted %s" % again
             first = again[0].defn.pins[0]["name"] if again[0].defn.pins else None
             if first is not None:
-                assert dict(again[0].pin_points())[first] == at
+                got = dict(again[0].pin_points())[first]
+                assert got == at, "%s again with Enter: pin %s went to %s, not %s" % (
+                    name, first, got, at)
             BC.CHECKED["insert again with Enter"] += 1
 
     def op_symbol_on_bus():
