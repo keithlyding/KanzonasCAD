@@ -2715,6 +2715,15 @@ def strips_right(project):
                 if not linked and run != lands and by_term(run) == by_term(lands):
                     CHECKED["terminal on a junction reaches another on a junction"] += 1
                     run = lands
+                if not linked and not run and not _straight_through(at, j):
+                    # (no two ways out opposite each other, a corner with a wire ending on it:
+                    # no run to land on its first side, every wire on its branch side; the
+                    # sweep, 0.33, seed 7606, step 2674: TB18-2 on a corner of a wire)
+                    run = {(x.id, pn) for sh, x, pn in (r.outside.to if r.outside else ())
+                           if sh is s}
+                    if by_term(run) == by_term(lands):
+                        run = lands
+                    CHECKED["terminal on a junction with no run: its branch"] += 1
                 assert linked or run == lands, \
                     "terminal %s-%s on a junction: its run reaches %s, the wires %s" % (
                         st.tag, r.num, sorted(run), sorted(lands))
@@ -3584,6 +3593,23 @@ def _junction_pins(wires, x, j, ws):
         out.add(names[-1])
     CHECKED["terminal on a tee: its sides worked out"] += 1
     return out
+
+
+def _straight_through(at, j):
+    """Whether two of the ways out of point j along the wires at (each segment touching it,
+    either way along it) are opposite each other: a wire runs straight through j."""
+    ways = set()
+    for w in at:
+        for a, b in zip(w.points, w.points[1:]):
+            L = G.dist(a, b)
+            if L <= TOL or G.dist_to_segment(j, a, b) > TOL:
+                continue
+            u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+            if G.dist(j, b) > TOL:
+                ways.add((round(u[0], 6), round(u[1], 6)))
+            if G.dist(j, a) > TOL:
+                ways.add((round(-u[0], 6), round(-u[1], 6)))
+    return any((round(-x, 6), round(-y, 6)) in ways for x, y in ways)
 
 
 def _junction_under(wires, pins):
