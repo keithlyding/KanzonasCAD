@@ -995,6 +995,10 @@ def print_lands(project, sheet, page_w, page_h, fit, dpi=20, box=None, turn_ok=T
                                                    not tb_on_paper(tb_ext)):
         project = M.Project.from_dict(json.loads(json.dumps(project.to_dict())))
         sheet = project.sheet_by_id(sheet.id)
+        # (on the copy, a list's page is a page of its own: its list, drawn again for what
+        # is taken away here, would take it away shorter, and the page printed would be
+        # gone; the sweep, 0.33, seed 7107, a crash with the painter left open)
+        sheet.report = ""
         tb = project.title_block
         with project.edit("only what is on the paper") as ed:
             for e in list(sheet.entities.values()):
@@ -1021,9 +1025,13 @@ def print_lands(project, sheet, page_w, page_h, fit, dpi=20, box=None, turn_ok=T
     img = QImage(max(1, round(page_w * dpi)), max(1, round(page_h * dpi)), QImage.Format_RGB32)
     img.fill(QColor("white"))
     pa = QPainter(img)
-    print_out.paint_sheet(pa, project, sheet, page_w, page_h, dpi, fit,
-                          box=None if full else box, turn_ok=turn_ok)
-    pa.end()
+    try:
+        print_out.paint_sheet(pa, project, sheet, page_w, page_h, dpi, fit,
+                              box=None if full else box, turn_ok=turn_ok)
+    finally:
+        # (a painter left open on an error: the picture destroyed while painted on, a crash
+        # in place of the error, the sweep, 0.33, seed 7107)
+        pa.end()
     xs, ys = [], []
     for y in range(img.height()):
         for x in range(0, img.width(), 2):

@@ -168,6 +168,28 @@ class PrintWindowTest(unittest.TestCase):
         from kanzonascad.print_dialog import PrintDialog
         return PrintDialog(self.win, self.p, self.v.sheet(), self.win.selected_sheet_ids())
 
+    def test_an_error_drawing_the_preview_leaves_no_painter_open(self):
+        # (its picture is thrown away with the error: a painter still open on it crashed the
+        # program; the sweep, 0.33, seed 7107, the same in the battery's own print check)
+        from unittest import mock
+        d = self.dialog()
+        pv = d.preview_page
+        pv.resize(200, 150)
+        raised = []
+        with mock.patch.object(type(pv), "draw", side_effect=ValueError("not in list")):
+            pv._cache = None
+            try:
+                pv.grab()
+            except ValueError as ex:
+                raised.append(type(ex))
+        self.assertEqual(raised, [ValueError])
+        # (the error and its frames let go: the picture it was drawn on destroyed now)
+        import gc
+        gc.collect()
+        pv._cache = None
+        self.assertFalse(pv.grab().isNull())        # (and drawn as before after it)
+        d.reject()
+
     def test_this_sheet_to_start_and_all_of_them(self):
         d = self.dialog()
         self.assertEqual(d.sheets(), [self.v.sheet()])

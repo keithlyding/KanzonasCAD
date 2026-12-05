@@ -31,6 +31,8 @@ build fails without them.
 - With "A second wire on a pin leaves it on a 45-degree lead" on, a bus drawn in one straight
   run onto pins that already had wires had its start pulled off its own pins, and two of its
   wires could end up on top of each other. A straight run now keeps both ends on their pins.
+- If drawing the Print window's preview ran into an error, the program could close without
+  warning. It now shows the error and keeps running.
 
 ## 0.32.3
 
