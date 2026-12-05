@@ -1631,7 +1631,9 @@ corner and back; leaving such a pin to go back beside it does the same the other
 a tap does: <b>Enter</b> as the project numbers taps (with -1, -2: the wire on the pin's
 number -1), <b>S</b> the same number, <b>N</b> a number of its own; double-click it to change
 it later (Wire number window, <b>Tapped off</b>). A <b>Bus</b> started or ended on pins that already have
-wires does the same, each of its wires on its own lead, all bending the way the bus turns.
+wires does the same, each of its wires on its own lead, all bending the way the bus turns;
+one drawn in a single straight run has no turn to bend toward, so it keeps straight, both
+ends on their pins.
 Several wires on a pin get no dot: the pin is the connection.</li>
 <li><b>Junction dots</b>: a dot goes only where a wire taps off another: where <b>three or more
 wire ends meet</b>, or where a wire <b>ends on another wire's middle or bend</b> (a T), so that

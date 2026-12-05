@@ -28,6 +28,9 @@ build fails without them.
 - In the Properties panel, a text's height set after choosing a text on a sheet of another
   scale was set at that other sheet's scale (16 times too big after a 1:16 sheet). Every field
   now works on the sheet of what you chose.
+- With "A second wire on a pin leaves it on a 45-degree lead" on, a bus drawn in one straight
+  run onto pins that already had wires had its start pulled off its own pins, and two of its
+  wires could end up on top of each other. A straight run now keeps both ends on their pins.
 
 ## 0.32.3
 

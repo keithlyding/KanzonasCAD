@@ -2339,6 +2339,11 @@ def bus_leads(sheet, pts):
         if got is None:
             continue
         corner, out = got
+        if len(seq) < 3:
+            # (one leg: the corner moved over to stay square would be its other end, taken off
+            # the pin or point it is on; the sweep, 0.33, seed 6909: a bus landed on pins with
+            # wires, its start moved off its symbol's pins, two of its wires made one)
+            continue
         along = (p1[0] - p0[0], p1[1] - p0[1])
         if abs(along[0] * out[1] - along[1] * out[0]) > 1e-9 or \
                 along[0] * out[0] + along[1] * out[1] <= 0:
