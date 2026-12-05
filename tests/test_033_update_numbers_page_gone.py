@@ -1,7 +1,8 @@
 """Update numbers and cross-references with a page of the bill of materials among its sheets,
 that page taken away in the same step (the list drawn again shorter): it says what it did on the
 sheets left, not raising for the one gone (the sweep, 0.33, seed 7610: the list went from three
-pages to two and the message asked for the third's page number)."""
+pages to two and the message asked for the third's page number). A sheet chosen that is no
+longer in the project is left out."""
 import unittest
 
 from tests.util import APP, window
@@ -50,6 +51,14 @@ class PageGoneTest(unittest.TestCase):
             self.win.__dict__.pop("ask_update_numbers", None)
         self.assertNotIn(self.pages[-1], self.p.sheets)
         self.assertEqual(self.p.undo_stack[-1].name, "Update numbers and cross-references")
+        # (run again with the same answer, the page gone still among its sheets: left out)
+        n = len(self.p.undo_stack)
+        self.win.ask_update_numbers = lambda project, sheet: o
+        try:
+            self.win.update_numbers()
+        finally:
+            self.win.__dict__.pop("ask_update_numbers", None)
+        self.assertLessEqual(len(self.p.undo_stack), n + 1)
 
 
 if __name__ == "__main__":

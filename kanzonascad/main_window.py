@@ -4658,7 +4658,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             return
         from . import fpnumber, tags, wirenums, xrefs
         p = v.project
-        sheets = [s for s in got["sheets"] if s is not p.title_block]
+        # (a sheet chosen that is no longer in the project, a report's page an edit took away
+        # since: left out; the sweep, 0.33, seed 7610)
+        sheets = [s for s in got["sheets"] if s is not p.title_block and s in p.sheets]
+        if not sheets:
+            return
         done = []
         # (terminals and footprints tagged TB901-1, typed so before 0.31.1: read as strip and
         # number if the answer is Yes, the whole project's, in this same step)

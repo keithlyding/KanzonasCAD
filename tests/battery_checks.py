@@ -605,9 +605,13 @@ def fit_checked(project, sheet, scale, do_fit):
     whether it fit where it was."""
     here = fits_in_place(project, sheet, scale)
     before, f = dict(sheet.entities), (1.0 / scale) / sheet.k()
+    # (a report's own table, drawn again for its page's new scale, as every page of a list
+    # takes a page's changed layout: its pieces new; the sweep, 0.33, seed 7710, step 43)
+    table = set(sheet.report_ids) if sheet.report else set()
     do_fit()
     if here:
-        fit_left_in_place(before, sheet, f)
+        fit_left_in_place({i: e for i, e in before.items()
+                           if i not in table or i in sheet.entities}, sheet, f)
     fit_oracle(project, sheet)
     return here
 
