@@ -199,18 +199,33 @@ def _sig(project, sheet, rows):
 def contents_stale(project):
     """Does the table of contents list other rows than the sheets now give it (its first
     page's report_sig against them; what else is drawn on its pages doesn't count: an array of
-    its texts made there was taken for rows, the battery, seed 91218)? False when there is
-    none."""
+    its texts made there was taken for rows, the battery, seed 91218), or is one of its pages
+    laid out apart (_apart)? False when there is none."""
     pages = [s for s in project.sheets if s.report == "contents"]
-    return bool(pages) and pages[0].report_sig != _sig(project, pages[0],
-                                                       contents_rows(project))
+    return bool(pages) and (pages[0].report_sig != _sig(project, pages[0],
+                                                        contents_rows(project)) or
+                            _apart(pages))
 
 
 def stale(project, key):
     """Does report key's sheets list other rows than the drawing gives it now (its first
-    page's report_sig against them)? False when it has none."""
+    page's report_sig against them), or is one of its pages laid out apart (_apart)? False
+    when it has none."""
     pages = [s for s in project.sheets if s.report == key]
-    return bool(pages) and pages[0].report_sig != _sig(project, pages[0], table(project, key)[1])
+    return bool(pages) and (pages[0].report_sig != _sig(project, pages[0],
+                                                        table(project, key)[1]) or
+                            _apart(pages))
+
+
+def _apart(pages):
+    """Is a page of a report laid out other than its first (its size, scale, zones or turn
+    changed on it alone)? Drawn again, every page takes the first's layout: a list kept up to
+    date by itself is drawn again in the edit that made them differ, not at some later edit of
+    anything it lists (the sweep, 0.33, seed 7501: a bill of materials' second page set to
+    1:60 on its own went back to 1:1 when Update numbers retagged parts, and the devices drawn
+    on it fell in other zones, so Update numbers run again numbered them in another order)."""
+    first = _layout(pages[0])
+    return any(_layout(s) != first for s in pages[1:])
 
 
 def update(ed, project, key, after=None):

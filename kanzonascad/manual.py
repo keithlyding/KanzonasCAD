@@ -2164,7 +2164,10 @@ changes what they list (a part added, erased, retagged or given a catalog number
 added, moved or renumbered) draws them again in that same step, and one Undo puts both back;
 moving a part or drawing wires leaves them as they are. Drawn again, they take away only the
 table they drew: what you draw or paste on their pages stays, even copies of the table's own
-lines and texts. The other reports aren't kept up to
+lines and texts. A report's pages are laid out as its first (paper size, scale, zones, turn):
+change them on the first page. Given to another page alone, they go back to the first page's
+when the report is drawn again, at once for the bill of materials and the table of contents.
+The other reports aren't kept up to
 date as you draw (that would slow every change on a big project): <b>Update report
 sheets</b> (Reports menu) draws every report sheet again from the drawing as it is, and picking a
 report that has sheets already draws it again there. One Undo each. Report sheets are titled in title case

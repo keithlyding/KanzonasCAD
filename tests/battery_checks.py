@@ -3349,10 +3349,19 @@ def copies_blank(project, ed):
                     # its group: joined to its source's wire, the copy is that wire, number
                     # and all; the long battery, 0.31.3, seed 202611302, step 1387: a copy
                     # dropped across destination 180001)
+                    # (an arrow's name is its wire number in capitals, I03A for wire i03A on
+                    # a page numbered in Roman numerals, matched ignoring case as the program
+                    # matches them; the sweep, 0.33, seed 7502, step 263: a copy of wire i03A
+                    # dropped on the wire of destination I03A)
                     group = [w for w in s.wires() if roots.get(w.id) == roots.get(e.id)]
-                    held |= {(a.attrs.get("TAG") or "").strip() for a in s.inserts()
-                             if a.id not in ids and a.block == wirenums.ARROWS[1] and
-                             any(w.touches(q, TOL) for _n, q in a.pin_points() for w in group)}
+                    arrows = {(a.attrs.get("TAG") or "").strip().upper() for a in s.inserts()
+                              if a.id not in ids and a.block == wirenums.ARROWS[1] and
+                              any(w.touches(q, TOL) for _n, q in a.pin_points()
+                                  for w in group)}
+                    if e.num.strip().upper() in arrows - {""} and e.num not in held:
+                        CHECKED["a copy on a destination's wire carries its name, in any "
+                                "case"] += 1
+                        held.add(e.num)
                     # (and a typed number a piece of a wire the copy cut keeps: the copy's
                     # wire joined to that piece is its wire, number and all; the long battery,
                     # 0.32, seed 6602, step 2610: a UDT copied half over itself, its overload
