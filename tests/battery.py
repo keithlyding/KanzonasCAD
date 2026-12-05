@@ -3110,7 +3110,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
             win.update_numbers()
         finally:
             win.__dict__.pop("ask_update_numbers", None)
-        assert len(p.undo_stack) - n0 <= 1, "Update numbers took more than one step"
+        # (and, when its counts ran out on a page and the question was answered Yes, the switch
+        # to more digits: a step of its own, as main_window.tags_full and wires_full make it;
+        # the sweep, 0.33, seed 7611, step 1367: Three-digit tag counts)
+        extra = [e.name for e in p.undo_stack[n0 + 1:]]
+        if extra and all(re.fullmatch(r"(Three|Four)-digit (tag counts|wire numbers)", x)
+                         for x in extra):
+            BC.CHECKED["Update numbers, then the switch to more digits"] += 1
+            extra = []
+        assert not extra, "Update numbers took more than one step: %s" % extra
         if planted and o["tags"]:
             assert len(asked_dashed) == asked + 1, "terminals tagged TB901-1: not asked"
             dashed_right(planted, asked_dashed[-1])
