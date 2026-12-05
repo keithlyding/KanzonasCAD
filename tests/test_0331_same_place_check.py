@@ -15,7 +15,10 @@ class SamePlaceTest(unittest.TestCase):
     def test_float_rounding_is_the_same_place(self):
         squared = list(PTS)
         squared[2] = (0.5749999999999993, 14.175)
-        BC.same_place(M.Polyline(PTS), M.Polyline(squared), "turned")
+        try:
+            BC.same_place(M.Polyline(PTS), M.Polyline(squared), "turned")
+        except AssertionError as why:
+            self.fail("called drifted: %s" % why)
 
     def test_a_point_moved_is_caught(self):
         moved = list(PTS)
