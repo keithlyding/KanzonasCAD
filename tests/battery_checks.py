@@ -86,9 +86,14 @@ def expected_window(view, start, end):
             max(start[0], end[0]), max(start[1], end[1]))
     crossing = end[0] < start[0]
     out = set()
+    ren = view.renderer()
+    ren.shown_near(rect)                # (brought up to date: which texts have fields)
     for e in view.sheet().entities.values():
         if not selectable(view, e):
             continue
+        # (a text with fields by what it shows, as it is drawn: its value can be narrower or
+        # wider than the braces typed; the sweep, 0.33, seed 6808, step 155: {Sheets})
+        e = ren.shown(e)
         hit = (e.crosses(rect) or e.inside(rect)) if crossing else e.inside(rect)
         if hit:
             out.add(e.id)
@@ -99,9 +104,12 @@ def expected_lasso(view, points, crossing):
     """Ids a lasso through points (world) must select, from every entity."""
     poly = G.PolygonIndex(points)
     out = set()
+    ren = view.renderer()
+    ren.shown_near(poly.box)            # (brought up to date: which texts have fields)
     for e in view.sheet().entities.values():
         if not selectable(view, e):
             continue
+        e = ren.shown(e)                # (a text with fields by what it shows)
         box = e.bbox()
         if crossing:
             hit = poly.touches(e.outline(), box)

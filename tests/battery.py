@@ -436,7 +436,25 @@ def place_of(e):
         return tuple(e.pos)
     if isinstance(e, M.Ladder):
         return tuple(e.a) + tuple(e.b)
+    if isinstance(e, M.Callout):
+        return tuple(e.box)
+    if isinstance(e, M.Detail):
+        # (by where it is put: its box takes in its title, whose letter a copy changes)
+        return tuple(e.at)
     return tuple(e.bbox())
+
+
+def lone_views(ents):
+    """The ids of the callouts and details among ents whose other half isn't: a copy of one
+    alone isn't made (0.33, details.sync: a detail shows one callout's window)."""
+    have = {(type(e), e.link) for e in ents if isinstance(e, (M.Callout, M.Detail))}
+    out = set()
+    for e in ents:
+        if isinstance(e, (M.Callout, M.Detail)):
+            other = M.Detail if isinstance(e, M.Callout) else M.Callout
+            if (other, e.link) not in have:
+                out.add(e.id)
+    return out
 
 
 # ---- the mouse, as a person uses it -------------------------------------------------------------
@@ -2317,15 +2335,23 @@ def _random_editing(log, out, ops, seed, drawing=None):
             type_in(v, "P", fmt(pt()), str(n), "360")
             shifts = None
         finish()
-        new = [e for i, e in s.entities.items() if i not in before]
+        # (what the step drew on a list's page of its own, a bill of materials drawn again for
+        # the parts it copied, isn't a copy; nor is a callout or detail copied without its
+        # other half made: the sweep, 0.33, seeds 6802, 6804, 6808 and 6809)
+        drew = set(s.report_ids)
+        new = [e for i, e in s.entities.items() if i not in before and i not in drew]
+        lone = lone_views(sel)
+        sel = [e for e in sel if e.id not in lone]
         want = (len(shifts) if shifts is not None else n - 1) * len(sel)
         assert len(new) == want, "Array made %d objects, not %d" % (len(new), want)
         if shifts:
             def key(e):
                 # (a ladder by its left rail's top: its copies are numbered on, their numbers
-                # other widths)
+                # other widths; a callout or detail by where it is, place_of)
                 if isinstance(e, M.Ladder):
                     return e.a
+                if isinstance(e, (M.Callout, M.Detail)):
+                    return place_of(e)[:2]
                 return e.pos if isinstance(e, M.Insert) else e.bbox()[:2]
             # (matched within a millionth, not rounded to six places: 0.1666625 and a hair
             # under it round apart, a copy's place a trillionth off was taken as wrong, CI
@@ -6042,7 +6068,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if not ents:
             return
         src = s
-        want = sorted((type(e).__name__, place_of(e)) for e in ents)
+        # (a callout or detail copied without its other half isn't made: the sweep, 0.33,
+        # seeds 6804, 6807 and 6812)
+        lone = lone_views(ents)
+        want = sorted((type(e).__name__, place_of(e)) for e in ents if e.id not in lone)
         v.set_selection({e.id for e in ents})
         if not win.copy_clip():
             return
@@ -6521,11 +6550,44 @@ def _random_editing(log, out, ops, seed, drawing=None):
         before = {e.id: e for e in pick}
         if rnd.random() < 0.5:
             d = (rnd.choice([0.1, 1.1, -2.7, 0.3]), rnd.choice([0.7, -0.35, 1.9]))
-            for dx, dy in (d, (-d[0], -d[1])):
-                v.set_selection(set(before))
-                v.run(C.MoveCmd)
-                type_in(v, "0,0", fmt((dx, dy)))
-                finish()
+            for n, (dx, dy) in enumerate((d, (-d[0], -d[1]))):
+                msgs = []
+                v.messaged.connect(msgs.append)
+                doc = norm(p.to_dict())
+                there = {i: s.entities.get(i) for i in before}
+                try:
+                    v.set_selection(set(before))
+                    v.run(C.MoveCmd)
+                    type_in(v, "0,0", fmt((dx, dy)))
+                    finish()
+                finally:
+                    v.messaged.disconnect(msgs.append)
+                if any("would pass through pin" in m for m in msgs):
+                    # (refused: Move leaves no wire's run through a pin, the owner, Dec 4
+                    # 2026, "B"; nor brings one back where it ran through one before, which
+                    # the step away left behind: the sweep, 0.33, seed 6803, step 464, a wire
+                    # ending on a terminal's pin 2 past its pin 1. Worked out here: a wire
+                    # moved as typed runs through a pin it didn't touch where it was, and
+                    # nothing changed)
+                    assert norm(p.to_dict()) == doc, "Move refused, yet the drawing changed"
+                    pins = [q for x in s.inserts() for _n, q in x.pin_points()]
+                    tol = 1e-6 * max(1.0, s.k())
+
+                    def through(pts, q, ends=True):
+                        return any(G.dist_to_segment(q, a, b) <= tol
+                                   for a, b in zip(pts, pts[1:])) and (
+                            ends or all(G.dist(q, y) > tol for y in (pts[0], pts[-1])))
+                    hit = False
+                    for i, w in there.items():
+                        if not isinstance(w, M.Wire):
+                            continue
+                        moved = [(x + dx, y + dy) for x, y in w.points]
+                        hit = hit or any(through(moved, q, False) and not through(w.points, q)
+                                         for q in pins)
+                    assert hit, "Move refused through a pin, yet no wire moved runs through one"
+                    BC.CHECKED["round trip: a move through a pin refused (%s)" % (
+                        "back" if n else "away")] += 1
+                    return
             what = "moved %s and back" % (d,)
         else:
             c = pt()
