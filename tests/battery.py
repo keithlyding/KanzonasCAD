@@ -6610,6 +6610,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         before = {e.id: e for e in pick}
         if rnd.random() < 0.5:
             d = (rnd.choice([0.1, 1.1, -2.7, 0.3]), rnd.choice([0.7, -0.35, 1.9]))
+            pulled = {}
             for n, (dx, dy) in enumerate((d, (-d[0], -d[1]))):
                 msgs = []
                 v.messaged.connect(msgs.append)
@@ -6648,6 +6649,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     BC.CHECKED["round trip: a move through a pin refused (%s)" % (
                         "back" if n else "away")] += 1
                     return
+                if n == 0:
+                    pulled = pulled_away(before, d)
             what = "moved %s and back" % (d,)
         else:
             c = pt()
@@ -6659,8 +6662,43 @@ def _random_editing(log, out, ops, seed, drawing=None):
             what = "turned 4 x 90 degrees about %s" % (c,)
         for i, e in before.items():
             assert i in s.entities, "%s gone after being %s" % (e.kind, what)
-            BC.same_place(e, s.entities[i], what)
+            BC.same_place(pulled.get(i, e), s.entities[i], what)
         BC.CHECKED["round trip"] += 1
+
+    def pulled_away(before, d):
+        """{wire id: where it must come back to} for the wires of before (moved by d) whose
+        end Move pulled onto a pin or wire under PULL away (wires.pull_on, the owner's rule: a
+        gap of a few thousandths is never meant), its corner sliding with it: moved back, each
+        lands where its pulled shape, moved back whole, is (the sweep, 0.33, seed 7911, step
+        1570: an end moved 0.0044" from a slanted wire's run was put on it). Asserts that
+        every other point moved exactly by d and that a pulled end is on something."""
+        from kanzonascad.wires import PULL, near_misses
+        tol = 1e-6 * max(1.0, s.k())
+        out = {}
+        for i, e in before.items():
+            now = s.entities.get(i)
+            if not isinstance(e, M.Wire) or not isinstance(now, M.Wire) or \
+                    len(now.points) != len(e.points):
+                continue
+            want = [(x + d[0], y + d[1]) for x, y in e.points]
+            off = [j for j, (a, b) in enumerate(zip(want, now.points)) if G.dist(a, b) > tol]
+            if not off:
+                continue
+            ends = [j for j in (0, len(want) - 1) if j in off]
+            assert ends and all(j in ends or j in (1, len(want) - 2) for j in off) and all(
+                G.dist(want[j], now.points[j]) < PULL * s.k() + tol for j in off), \
+                "wire %d moved by %s, yet its points %s aren't where they were moved: %s" % (
+                    i, d, off, now.points)
+            for j in ends:
+                q = now.points[j]
+                on = any(G.dist(q, x) <= tol for ins in s.inserts() for _n, x in ins.pin_points()) or \
+                    any(o.id != i and o.touches(q) for o in s.query(
+                        (q[0] - tol, q[1] - tol, q[0] + tol, q[1] + tol)) if isinstance(o, M.Wire))
+                assert on and not near_misses(s, [q]), \
+                    "wire %d's end %s moved off by %s, onto nothing" % (i, q, d)
+            out[i] = e.copy(points=[(x - d[0], y - d[1]) for x, y in now.points])
+            BC.CHECKED["round trip: a moved end pulled onto a pin or wire"] += 1
+        return out
 
     def op_fit():
         # Fit (the status bar's Scale list: the biggest standard scale the drawing fits at,
