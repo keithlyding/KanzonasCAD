@@ -2027,7 +2027,9 @@ never numbers its wire by an old name: it always takes its own wire's number, un
 number was typed through it (below). A wire has one source: a second source arrow of the same
 name on another wire (a rung copied before 0.30.8, which kept its arrow's name) isn't joined
 to the first; numbering gives its wire a number of its own and the arrow takes it, as
-Renumber sheet, Update numbers or any edit on the project does for a project saved so. Two
+Renumber sheet, Update numbers or any edit on the project does for a project saved so. It
+takes its wire's number also when another arrow pair already goes by that number on the same
+wire (a number typed on a wire it is joined to), but not one a pair on another wire has. Two
 sources of one name that each wire's typed number holds are marked as a duplicate ("two
 sources named 9003"). A destination arrow and its wire always show their source's number, on
 every sheet the wire reaches; a number typed on a destination's wire numbers the whole wire,

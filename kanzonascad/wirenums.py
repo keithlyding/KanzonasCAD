@@ -1319,9 +1319,10 @@ def _follow_numbers(ed, conns, want):
     tags need to auto-follow their respective wire numbers"): renumbered, the source arrow and
     its destination arrows take the new number. Not when that would join two wires into one:
     another pair has the name already, or two pairs would take it, on wires of their own (two
-    pairs on one wire take it together, the battery, 0.18.7, seed 2804)."""
+    pairs on one wire take it together, the battery, 0.18.7, seed 2804). Returns {name the
+    pairs go by now: the group of its wire}."""
     moves = {}
-    used = set(conns)
+    used = {name: g for name, (g, _ends) in conns.items()}
     for name, (g, ends) in conns.items():
         num = (want.get(g) or "").strip().upper() if g is not None else ""
         # (a source arrow on a wire of its own: one on nothing has no number to follow)
@@ -1337,8 +1338,8 @@ def _follow_numbers(ed, conns, want):
         if len(claimed[num]) > 1 or (num in conns and num not in moves and
                                      conns[num][0] != g):
             continue
-        used.discard(name)
-        used.add(num)
+        used.pop(name, None)
+        used[num] = g
         for s, iid, _b, _on in conns[name][1]:
             ins = s.entities.get(iid)
             if ins is not None:
@@ -1351,17 +1352,21 @@ def _name_unnamed(ed, used, unnamed, want):
     whose name was cleared, tags.retag_copies: the owner, 0.30.8, "The source arrow, when not
     locked, needs to take on the wire number of what it's attached to"), and so does a second
     source of a name on a wire of its own (_assemble_all: its name stale). Not a name another
-    pair has (that would join the two wires), nor one two of them would take on wires of
-    their own; one on a blank wire stays without (shown "?"). used: the names the pairs go by
-    now (_follow_numbers)."""
+    pair has on another wire (that would join the two wires: one on the same wire goes by it
+    too; the sweep, 0.33, seed 7510: 9036 typed on a wire of 706, its pair renamed 9036, a
+    second source of 706 on that same wire kept 706), nor one two of them would take on wires
+    of their own; one on a blank wire stays without (shown "?"). used: {the name a pair goes
+    by now: its wire's group} (_follow_numbers)."""
+    def free(num, g):
+        return num and (num not in used or used[num] == g)
     claimed = {}
     for s, iid, g in unnamed:
         num = (want.get(g) or "").strip().upper()
-        if num and num not in used:
+        if free(num, g):
             claimed.setdefault(num, set()).add(g)
     for s, iid, g in unnamed:
         num = (want.get(g) or "").strip().upper()
-        if not num or num in used or len(claimed.get(num, ())) > 1:
+        if not free(num, g) or len(claimed.get(num, ())) > 1:
             continue
         ins = s.entities.get(iid)
         if ins is not None and (ins.attrs.get("TAG") or "").strip().upper() != num:

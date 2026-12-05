@@ -30,6 +30,9 @@ build fails without them.
   change how Update numbers ordered the devices drawn on it. It now goes back to the first
   page's layout as soon as it is changed, as the manual says: a report's pages share its first
   page's layout.
+- A second source arrow with the same name as another, on a wire whose number you then typed
+  through another arrow pair, kept its old name instead of taking the wire's new number. It
+  now takes it.
 - In the Properties panel, a text's height set after choosing a text on a sheet of another
   scale was set at that other sheet's scale (16 times too big after a 1:16 sheet). Every field
   now works on the sheet of what you chose.
