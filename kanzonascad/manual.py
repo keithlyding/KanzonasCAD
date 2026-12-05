@@ -3434,7 +3434,8 @@ Fedora: <code>sudo dnf install fuse-libs</code>) or start it with
 ~/.local/share/KanzonasCAD/KanzonasCAD/recovery, the library in ~/Documents/KanzonasCAD
 Library. The
 same program is also a folder, <b>KanzonasCAD-v&lt;version&gt;-linux.tar.gz</b>: unpack it and
-run KanzonasCAD/KanzonasCAD (it doesn't update itself).</li>
+run KanzonasCAD/KanzonasCAD (it doesn't update itself). A symbol's attributes window and Block properties move on their own when you
+drag them, off whatever they cover (on GNOME they used to drag the whole program along).</li>
 </ul>
 
 <h2>Updates</h2>
