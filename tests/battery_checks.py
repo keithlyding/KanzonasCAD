@@ -1632,7 +1632,9 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
             got = tags.split(tag, pre, tags.digits(project))
             assert got and got[0] == page or (not tag and page_full(project, pre, page)), \
                 "%s placed on page %s" % (tag, page)
-            same = [x for x in devices if x is not e and x.attrs.get("TAG") == tag]
+            # (none left without a tag on a full page is "twice": the sweep, 0.33, seed 7912,
+            # step 2360, a circuit placed on a page with no count left)
+            same = [x for x in devices if tag and x is not e and x.attrs.get("TAG") == tag]
             assert not same, "%s placed twice" % tag
     # (only symbols found alone at their spot: two of one block on one spot can't be told
     # apart)
