@@ -1985,17 +1985,25 @@ def pull_on(ed, sheet, ends, hi=PULL):
             continue                    # (joined, or nothing that near)
         best = None
         box = (p[0] - hi, p[1] - hi, p[0] + hi, p[1] + hi)
+        # (never onto a point its own wire is on already: a wire shorter than hi, its other
+        # end on a pin, was pulled onto that pin too and left no length at all; the nightly
+        # battery, 0.33.3, seed 202612064, step 476: a 0.008" wire moved by Stretch)
+        rest = w.points[1:] if i == 0 else w.points[:-1]
+
+        def own(q):
+            return any(G.dist_to_segment(q, a, b) <= TOL for a, b in zip(rest, rest[1:])) \
+                if len(rest) > 1 else G.dist(q, rest[0]) <= TOL
         for o in sheet.query(box):
             if isinstance(o, Wire) and o.id != w.id:
                 for a, b in zip(o.points, o.points[1:]):
                     q, _t = G.closest_on_segment(p, a, b)
                     d = G.dist(p, q)
-                    if TOL < d < hi and (best is None or d < best[0]):
+                    if TOL < d < hi and (best is None or d < best[0]) and not own(q):
                         best = (d, q, "wire")
             elif isinstance(o, Insert) and o.defn is not None and o.defn.pins:
                 for _n, q in o.pin_points():
                     d = G.dist(p, q)
-                    if TOL < d < hi and (best is None or d < best[0] + TOL):
+                    if TOL < d < hi and (best is None or d < best[0] + TOL) and not own(q):
                         best = (d, q, "pin")    # (a pin wins over a wire as near)
         along = _along_own_run(sheet, w, i, hi) if best is None or best[2] == "wire" else None
         if along is not None:
