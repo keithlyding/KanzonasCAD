@@ -75,6 +75,7 @@ from kanzonascad import strips as strips_mod  # noqa: E402
 from kanzonascad import xrefs as XR  # noqa: E402
 from kanzonascad import udts as UDT  # noqa: E402
 from kanzonascad import fans  # noqa: E402
+from kanzonascad import details as details_mod  # noqa: E402
 from kanzonascad.stripgroups import GROUP as STRIPGRP  # noqa: E402
 from tests import battery_checks as BC  # noqa: E402
 
@@ -435,7 +436,25 @@ def place_of(e):
         return tuple(e.pos)
     if isinstance(e, M.Ladder):
         return tuple(e.a) + tuple(e.b)
+    if isinstance(e, M.Callout):
+        return tuple(e.box)
+    if isinstance(e, M.Detail):
+        # (by where it is put: its box takes in its title, whose letter a copy changes)
+        return tuple(e.at)
     return tuple(e.bbox())
+
+
+def lone_views(ents):
+    """The ids of the callouts and details among ents whose other half isn't: a copy of one
+    alone isn't made (0.33, details.sync: a detail shows one callout's window)."""
+    have = {(type(e), e.link) for e in ents if isinstance(e, (M.Callout, M.Detail))}
+    out = set()
+    for e in ents:
+        if isinstance(e, (M.Callout, M.Detail)):
+            other = M.Detail if isinstance(e, M.Callout) else M.Callout
+            if (other, e.link) not in have:
+                out.add(e.id)
+    return out
 
 
 # ---- the mouse, as a person uses it -------------------------------------------------------------
@@ -1455,6 +1474,25 @@ def _random_editing(log, out, ops, seed, drawing=None):
             starts = {tuple(w.points[0]) for w in new} | {tuple(w.points[-1]) for w in new}
             if len(new) == len(side[0]):
                 missing = [q for q in side[0] if tuple(q) not in starts]
+                # (but not a pin a wire from before already leaves the way the bus goes: a leg
+                # there would lie on that wire, and the count only matched because cleanup gave
+                # wires it cut new ids; the sweep, 0.33, seed 7606, step 743: two pins of 26
+                # with wires running through them along the bus)
+                heads = [(w.points[1][0] - w.points[0][0], w.points[1][1] - w.points[0][1])
+                         for w in new if tuple(w.points[0]) in set(map(tuple, side[0]))]
+                if heads and missing:
+                    hx, hy = heads[0]
+                    L = (hx * hx + hy * hy) ** 0.5
+                    step = 1e-3 * s.k()
+                    def along(q):
+                        r = (q[0] + hx / L * step, q[1] + hy / L * step)
+                        return any(G.dist_to_segment(q, c, d) <= 1e-9 and
+                                   G.dist_to_segment(r, c, d) <= 1e-9
+                                   for pts in old_wires for c, d in zip(pts, pts[1:]))
+                    lying = [q for q in missing if along(q)]
+                    if lying:
+                        BC.CHECKED["bus from pins: none on a wire already going its way"] += 1
+                    missing = [q for q in missing if q not in lying]
                 assert not missing, "bus from a symbol's pins missed %s" % missing
                 BC.CHECKED["bus from pins"] += 1
         bus_clear_of_pins([e for i, e in s.entities.items()
@@ -1568,7 +1606,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             got = dict(new[0].pin_points())[held]
             if got != at and strips_mod.is_terminal(new[0]) and BC.terminal_on_junction(
                     s, new[0], at):
-                BC.CHECKED["terminal near a tee: a pin put on it"] += 1
+                BC.CHECKED["terminal near a junction: its middle put on it"] += 1
             else:
                 assert got == at, "%s held by pin %s: the pin went to %s, not %s" % (
                     name, held, got, at)
@@ -1607,7 +1645,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert len(again) == 1 and again[0].block == name, "Enter inserted %s" % again
             first = again[0].defn.pins[0]["name"] if again[0].defn.pins else None
             if first is not None:
-                assert dict(again[0].pin_points())[first] == at
+                got = dict(again[0].pin_points())[first]
+                if got != at and strips_mod.is_terminal(again[0]) and \
+                        BC.terminal_on_junction(s, again[0], at):
+                    # (a terminal given a point near a junction: its middle put on it, as for
+                    # the first; the sweep, 0.33, seed 7310: a tee picked, pin 1 1/32" off)
+                    BC.CHECKED["terminal near a junction: its middle put on it"] += 1
+                else:
+                    assert got == at, "%s again with Enter: pin %s went to %s, not %s" % (
+                        name, first, got, at)
             BC.CHECKED["insert again with Enter"] += 1
 
     def op_symbol_on_bus():
@@ -2362,15 +2408,23 @@ def _random_editing(log, out, ops, seed, drawing=None):
             type_in(v, "P", fmt(pt()), str(n), "360")
             shifts = None
         finish()
-        new = [e for i, e in s.entities.items() if i not in before]
+        # (what the step drew on a list's page of its own, a bill of materials drawn again for
+        # the parts it copied, isn't a copy; nor is a callout or detail copied without its
+        # other half made: the sweep, 0.33, seeds 6802, 6804, 6808 and 6809)
+        drew = set(s.report_ids)
+        new = [e for i, e in s.entities.items() if i not in before and i not in drew]
+        lone = lone_views(sel)
+        sel = [e for e in sel if e.id not in lone]
         want = (len(shifts) if shifts is not None else n - 1) * len(sel)
         assert len(new) == want, "Array made %d objects, not %d" % (len(new), want)
         if shifts:
             def key(e):
                 # (a ladder by its left rail's top: its copies are numbered on, their numbers
-                # other widths)
+                # other widths; a callout or detail by where it is, place_of)
                 if isinstance(e, M.Ladder):
                     return e.a
+                if isinstance(e, (M.Callout, M.Detail)):
+                    return place_of(e)[:2]
                 return e.pos if isinstance(e, M.Insert) else e.bbox()[:2]
             # (matched within a millionth, not rounded to six places: 0.1666625 and a hair
             # under it round apart, a copy's place a trillionth off was taken as wrong, CI
@@ -2400,7 +2454,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
         aid = rnd.choice(live)
         a = s.arrays[aid]
         have = arrays.members(s, aid)
-        left = {j: s.entities[j].to_dict() for k, ids in a["items"].items()
+        def kept(e):
+            # (but its strip group mark, worked out again from where the terminals are: the
+            # copies beside one moved away, it is in a row no longer; checked after every
+            # step, strip_groups_right; the sweep, 0.33, seed 7002, step 1235)
+            d = e.to_dict()
+            if "attrs" in d:
+                d["attrs"] = {x: y for x, y in d["attrs"].items() if x != STRIPGRP}
+            return d
+        left = {j: kept(s.entities[j]) for k, ids in a["items"].items()
                 if int(k) not in have for j in ids if j in s.entities}
         pick = rnd.choice([j for ids in have.values() for j in ids])
         rows, cols = int(a["vals"][0]), int(a["vals"][1])
@@ -2426,7 +2488,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert j in s.entities and arrays._same(s.entities[j], want), \
                     "Edit array left copy %s of %s elsewhere" % (k, e.kind)
         for j, d in left.items():
-            assert j in s.entities and s.entities[j].to_dict() == d, \
+            assert j in s.entities and kept(s.entities[j]) == d, \
                 "Edit array moved a copy that had left the array"
         BC.CHECKED["array edited where they go"] += 1
 
@@ -2559,6 +2621,44 @@ def _random_editing(log, out, ops, seed, drawing=None):
             v.input_text("T%d" % rnd.randint(1, 99))
         finish()
 
+    def op_field_text():
+        # (0.32.3, the owner: fields in braces in a sheet's texts and notes) a text typed
+        # through its command with fields in it, a field of the project's changed now and then:
+        # what it shows worked out here from the project's fields, the page number, the sheet
+        # count and title (a name that isn't a field as typed), not from sheetframe; the text
+        # keeps its braces
+        job = "J%d" % rnd.randint(1000, 9999)
+        if rnd.random() < 0.5 or "Job" not in p.fields:
+            fields = dict(p.fields)
+            fields["Job"] = job
+            with p.edit("Project properties") as ed:
+                ed.project_fields(fields)
+        # (one name, no space: the command line takes a space as Enter)
+        typed = rnd.choice(["{Job}", "{JOB}", "{Scale}", "{Nope}", "{Sheet}", "{Sheets}"])
+        before = set(s.entities)
+        v.run(C.TextCmd)
+        type_in(v, fmt(pt()))
+        if v.cmd is not None:
+            v.input_text(typed)
+        finish()
+        mine = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Text)]
+        if not mine:
+            return
+        assert [e.text for e in mine] == [typed], "the text command made %r, not %r" % (
+            [e.text for e in mine], typed)
+        vals = {k.lower(): str(val) for k, val in p.fields.items()}
+        vals.update({"sheet": p.sheet_number(s), "sheets": str(len(p.sheets)),
+                     "scale": s.scale_text()})
+        vals.update({k.lower(): str(val) for k, val in s.fields.items() if str(val).strip()})
+        want = vals.get(typed[1:-1].lower(), typed)
+        ren = v.renderer()
+        ren._refresh()
+        e = mine[0]
+        assert ren.shown(e).text == want, "a text typed %r shows %r, not %r" % (
+            typed, ren.shown(e).text, want)
+        assert s.entities[e.id].text == typed, "a text with fields lost its braces"
+        BC.CHECKED["fields in a sheet's text filled as they are now"] += 1
+
     def op_move(cls=C.MoveCmd):
         sel = some()
         if not sel:
@@ -2602,6 +2702,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         d = (rnd.choice([-1, 0, 1]) * 0.5 * k, rnd.choice([-1, 1]) * 0.5 * k)
         modes, on = v.osnap_modes, v.osnap_on
         v.osnap_modes, v.osnap_on = {m for m, _n, _t in OS.MODES}, True
+        msgs = []
+        v.messaged.connect(msgs.append)
+        doc = norm(p.to_dict())
         try:
             v.set_selection(sel)
             v.run(C.MoveCmd)
@@ -2614,6 +2717,33 @@ def _random_editing(log, out, ops, seed, drawing=None):
             finish()
         finally:
             v.osnap_modes, v.osnap_on = modes, on
+            v.messaged.disconnect(msgs.append)
+        if any("would pass through pin" in m for m in msgs):
+            # (refused: the owner, Dec 4 2026, "B", Move leaves no wire's run through a pin;
+            # seed 32302, step 897. Worked out here: a selected wire moved as typed runs
+            # through a pin it didn't touch, of a symbol moved with it or left, not at its
+            # ends; and nothing changed)
+            assert norm(p.to_dict()) == doc, "Move refused, yet the drawing changed"
+            pins = []
+            for x in s.inserts():
+                dd = d if x.id in sel else (0.0, 0.0)
+                pins += [(x.id, n, (q[0] + dd[0], q[1] + dd[1]), q) for n, q in x.pin_points()]
+
+            def lies_on(pts, q, ends=True):
+                return any(G.dist_to_segment(q, a, b) <= 1e-6 * max(1.0, k) for a, b in
+                           zip(pts, pts[1:])) and (ends or all(
+                               G.dist(q, y) > 1e-6 * max(1.0, k) for y in (pts[0], pts[-1])))
+            hit = False
+            for i in sel:
+                w = before[i]
+                if not isinstance(w, M.Wire):
+                    continue
+                moved = [(x + d[0], y + d[1]) for x, y in w.points]
+                hit = hit or any(lies_on(moved, q, False) and not lies_on(w.points, q0)
+                                 for _x, _n, q, q0 in pins)
+            assert hit, "Move refused through a pin, yet no wire moved as typed runs through one"
+            BC.CHECKED["Move refused: a wire's run through a pin"] += 1
+            return
         for i, e in before.items():
             if isinstance(e, (M.Wire, M.WireCross)):
                 continue
@@ -3026,14 +3156,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
             win.update_numbers()
         finally:
             win.__dict__.pop("ask_update_numbers", None)
-        assert len(p.undo_stack) - n0 <= 1, "Update numbers took more than one step"
+        # (and, when its counts ran out on a page and the question was answered Yes, the switch
+        # to more digits: a step of its own, as main_window.tags_full and wires_full make it;
+        # the sweep, 0.33, seed 7611, step 1367: Three-digit tag counts)
+        extra = [e.name for e in p.undo_stack[n0 + 1:]]
+        if extra and all(re.fullmatch(r"(Three|Four)-digit (tag counts|wire numbers)", x)
+                         for x in extra):
+            BC.CHECKED["Update numbers, then the switch to more digits"] += 1
+            extra = []
+        assert not extra, "Update numbers took more than one step: %s" % extra
         if planted and o["tags"]:
             assert len(asked_dashed) == asked + 1, "terminals tagged TB901-1: not asked"
             dashed_right(planted, asked_dashed[-1])
         if o["tags"]:
             seen = {}
             for sh in o["sheets"]:
-                if sh is p.title_block:
+                # (a report's page the step took away, the list drawn again shorter: the
+                # sweep, 0.33, seed 7610)
+                if sh is p.title_block or sh not in p.sheets:
                     continue
                 page = p.sheet_number(sh)
                 for e in sh.entities.values():
@@ -3055,7 +3195,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # other device has (worked out here from the devices alone: a footprint or a
             # power section carrying a device's tag holds no number)
             for sh in o["sheets"]:
-                if sh is p.title_block:
+                if sh is p.title_block or sh not in p.sheets:
                     continue
                 page = p.sheet_number(sh)
                 mine = [e for e in sh.entities.values()
@@ -3108,6 +3248,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # (the owner, Nov 2026, "I never know what they're going to do")
             def device_tags():
                 return {(sh.id, e.id): e.attrs.get("TAG") for sh in o["sheets"]
+                        if sh in p.sheets
                         for e in sh.entities.values() if tags_mod.is_device(e)}
             before = device_tags()
             win.ask_update_numbers = lambda project, sheet: o
@@ -3812,9 +3953,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         sh, src = rnd.choice(srcs)
         home = [w for w in sh.wires() if w.touches(src.pin_points()[0][1])]
+        # (a number typed on the source's page holds: not this; nor one typed on any page, a
+        # second source of the same name carrying it from the first's page: the long battery,
+        # seed 6903, step 2504, page 9's source 161 on a wire typed 161, page 16's of the same
+        # name with it)
         if not home or s is sh or any(w.num_lock and w.num == home[0].num
-                                      for w in sh.wires()):
-            return                  # (a number typed on the source's page holds: not this)
+                                      for x in p.sheets for w in x.wires()):
+            return
         k = s.k()
         o = clear_of_drawing(k)
         if o is None:
@@ -3855,8 +4000,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # arrows has a second source of one name, and the wires they join are one group,
             # numbered from the first sheet in order; seed 2901, 0.29: page 51's source 29009,
             # a copy of page 29's)
+            # (a source on no wire carries nothing: not counted; the sweep, 0.33, seed 7808,
+            # step 2463: page 14's source VII16 on no wire, the wire numbered on page vii)
             first = next(p.sheet_number(x) for x in p.sheets if any(
-                c.block == WN.ARROWS[0] and c.attrs.get("TAG") == src.attrs["TAG"]
+                c.block == WN.ARROWS[0] and c.attrs.get("TAG") == src.attrs["TAG"] and
+                any(w.touches(c.pin_points()[0][1]) for w in x.wires())
                 for c in x.inserts()))
             why = BC.own_wire_number_wrong(p, sh, now[0], WN.split, first)
             assert why is None, why
@@ -4052,6 +4200,49 @@ def _random_editing(log, out, ops, seed, drawing=None):
             else:
                 v.cmd.enter()
         finish()
+
+    def op_mtext_box():
+        # (0.32.3, the owner: "handles on multi line text, so I can reshape and resize its
+        # box") a note's side grip dragged, as a user would: the side goes to the point along
+        # the text's baseline (no nearer than its height to the other side), the other side
+        # stays, the text, its height, turn and attach as they were; worked out from the grips
+        # before, not from MText
+        notes = [e for e in s.entities.values() if isinstance(e, M.MText) and e.text.strip()]
+        if not notes:
+            op_mtext()                      # (one drawn first, through its command)
+            notes = [e for e in s.entities.values()
+                     if isinstance(e, M.MText) and e.text.strip()]
+            if not notes:
+                return
+        e = rnd.choice(notes)
+        side = rnd.choice([1, 2])
+        g = e.grips()
+        a = math.radians(e.angle)
+        along = lambda q: (q[0] - e.pos[0]) * math.cos(a) + (q[1] - e.pos[1]) * math.sin(a)
+        left, right = along(g[1]), along(g[2])
+        to = (g[side][0] + rnd.uniform(-2, 3) * s.k(), g[side][1] + rnd.uniform(-1, 1) * s.k())
+        v.set_selection({e.id})
+        v.run(C.GripCmd, e, side)
+        type_in(v, fmt(to))
+        finish()
+        got = s.entities.get(e.id)
+        assert got is not None, "a note's side dragged erased it"
+        assert (got.text, got.height, got.angle, got.attach) == (e.text, e.height, e.angle,
+                                                                 e.attach), \
+            "a note's side dragged changed more than its box"
+        # (the point as typed, to 12 digits)
+        u = along(tuple(float(c) for c in fmt(to).split(",")))
+        if side == 1:
+            want = (min(u, right - e.height), right)
+        else:
+            want = (left, max(u, left + e.height))
+        now = got.grips()
+        # (its sides along the baseline from the old pos: sides' places, to 1e-6 of the sheet)
+        tol = 1e-6 * max(1.0, abs(e.pos[0]) + abs(e.pos[1]), s.k())
+        assert abs(along(now[1]) - want[0]) < tol and abs(along(now[2]) - want[1]) < tol, \
+            "a note's side dragged: sides %s, not %s" % ((along(now[1]), along(now[2])), want)
+        assert abs(got.width - (want[1] - want[0])) < tol, (got.width, want)
+        BC.CHECKED["multi-line text: a side grip resizes its box"] += 1
 
     def op_hatch():
         a = pt()
@@ -4676,9 +4867,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if renum is not None:
             old = (pick[0].attrs.get("TAG") or "").strip().upper()
             link = wirenums.link_to(s, pick[0])
+            # (paired by name only while it is that name's one source: another source of the
+            # name keeps them; the sweep, 0.33, seed 6806, 209 on two sources, one on no wire)
+            alone = not any(c.block == wirenums.ARROWS[0] and c.id != pick[0].id and
+                            (c.attrs.get("TAG") or "").strip().upper() == old
+                            for sh in p.sheets for c in sh.inserts())
             dests = [(sh, c.id) for sh in p.sheets for c in sh.inserts()
                      if c.block == wirenums.ARROWS[1] and (
-                         c.attrs.get("FROM") == link or not c.attrs.get("FROM") and
+                         c.attrs.get("FROM") == link or alone and not c.attrs.get("FROM") and
                          (c.attrs.get("TAG") or "").strip().upper() == old)]
             others = wirenums.others_numbered(p, s, renum, value) if value.strip() else []
             win.ask_cross_reference = lambda num, where: asked.append(num) or how
@@ -4922,9 +5118,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
             props_fill([f.id])
             if alld and rnd.random() < 0.7:
                 d = rnd.choice(alld)
+                # (linked to a device of that tag as it was, by its id: a footprint given a
+                # tag draws the bill of materials again, whose pages coming in can renumber the
+                # device's page and its tag with it, seed 6804, step 221; several devices can
+                # have the tag, a strip's terminals, any of them, seeds 7105 and 7106)
+                had = {e.attrs.get("DEV") for e in alld if e.attrs.get("DEV") and
+                       e.attrs["TAG"].strip().upper() == d.attrs["TAG"].strip().upper()}
                 props_set("TAG", d.attrs["TAG"])
-                got = tags.find_tag(p, d.attrs["TAG"])[1]
-                assert s.entities[f.id].attrs.get("PARENT") == got.attrs.get("DEV"), \
+                assert s.entities[f.id].attrs.get("PARENT") in had, \
                     "a footprint given %s's tag isn't linked to it" % d.attrs["TAG"]
             else:
                 props_set("TAG", "ZZ%d" % rnd.randint(1, 99))
@@ -5251,6 +5452,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     symbol=block)
         win.library.save_part(part)
         before = {e.id: dict(e.attrs) for e in pick}
+        page = p.sheet_number(s)
         v.set_selection(set(before))
         win.ask_part = lambda parts, brand: (part.id, brand)
         try:
@@ -5259,6 +5461,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
             win.__dict__.pop("ask_part", None)
         want = [i for i in before if s.entities[i].block_name == block]
         assert n == len(want), "Assign part put the part on %d devices, not %d" % (n, len(want))
+        now = p.sheet_number(s)
+        if now != page:
+            # (a catalog number given draws the bill of materials again, and its pages coming
+            # in renumber the sheets after them: a tag of the sheet's page follows it, as
+            # every tag does, CRxxxv03 to CRxxxvi03; the long battery, 0.32.3, seed 32305,
+            # step 2586; nothing else about it changes)
+            for old in before.values():
+                m = re.match(r"^(.*)%s(\d+)$" % re.escape(page), old.get("TAG") or "")
+                if m and old.get("TAG_LOCK") != "1":
+                    old["TAG"] = m.group(1) + now + m.group(2)
+            BC.CHECKED["part assigned: tags follow their page renumbered"] += 1
         for i, old in before.items():
             a = s.entities[i].attrs
             if i in want:
@@ -5479,8 +5692,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if c is not None and c.pending is not None:
                 v.input_text("%s-%d" % (tb.attrs["TAG"], rnd.randint(1, 40)))
             finish()
+            # (blocks only: on a bill of materials page, a part put down draws its table
+            # again there; the battery, 0.32.3, seed 7101)
             made += [e for k, e in s.entities.items() if k not in before and
-                     panelwiring.terminal_block(e.defn)]
+                     isinstance(e, M.Insert) and panelwiring.terminal_block(e.defn)]
         if len(made) == n and all(e.attrs.get("TERM") and "tag" in M.label_keys(e.label)
                                   for e in made) and p.settings.get(SETTING, True):
             BC.CHECKED["a row of terminals placed, grouped"] += 1
@@ -5612,23 +5827,34 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return                          # (a long report is many pages: kept quick)
         made = win.report_sheet(key)
         assert made and all(m.report == key for m in made), "Report sheet made no sheet"
+        # (what the report gives once its sheet is in: a sheet put in before others renumbers
+        # them, and their device tags with them; the battery, 0.32.3, seed 7101)
+        head, rows = RS.table(p, key)
         texts = set()
         from kanzonascad.scalefit import room
         for m in made:
-            if key == "contents":
-                # (a contents page keeps what else is drawn on it: its table within the room
-                # its frame and title block leave, seed 91220)
+            if key in ("contents", "bom"):
+                # (a contents or bill of materials page keeps what else is drawn on it: its
+                # table within the room its frame and title block leave, seed 91220; the bill
+                # of materials since 0.32.3, seed 7101): the pieces it drew, by their ids (a copy
+                # of one pasted on its page is on its layer too, and stays where it was put,
+                # since 0.32.3, seed 32305, step 2614)
                 area, _tb = room(p, m)
                 k = m.k()
+                drew = set(m.report_ids)
+                assert drew and drew <= set(m.entities), \
+                    "the %s page keeps no ids of what it drew, or ids of what isn't there" % key
                 for e in m.entities.values():
-                    if e.layer == "REPORT":
+                    if e.id in drew:
+                        assert e.layer == "REPORT", "the %s table drawn off its layer" % key
                         bb = e.bbox()
                         tol = 1e-6 * max(1.0, *(abs(c) for c in bb))
                         assert area[0] * k - tol <= bb[0] and bb[2] <= area[2] * k + tol and \
                             area[1] * k - tol <= bb[1] and bb[3] <= area[3] * k + tol, \
-                            "the contents table drawn past its frame: %r, room %r" % (
-                                bb, [c * k for c in area])
-                BC.CHECKED["table of contents: its table in its frame"] += 1
+                            "the %s table drawn past its frame: %r, room %r" % (
+                                key, bb, [c * k for c in area])
+                BC.CHECKED["%s: its table in its frame" % (
+                    "table of contents" if key == "contents" else "bill of materials")] += 1
             else:
                 why = outside(p, m)
                 assert why is None, "a %s sheet is drawn %s" % (key, why)
@@ -5951,7 +6177,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if not ents:
             return
         src = s
-        want = sorted((type(e).__name__, place_of(e)) for e in ents)
+        # (a callout or detail copied without its other half isn't made: the sweep, 0.33,
+        # seeds 6804, 6807 and 6812)
+        lone = lone_views(ents)
+        want = sorted((type(e).__name__, place_of(e)) for e in ents if e.id not in lone)
         v.set_selection({e.id for e in ents})
         if not win.copy_clip():
             return
@@ -6111,6 +6340,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             have = [t for t, _n in UDT.strip_tags(p)]
             strip = rnd.choice(["", UDT.new_strip_tag(p, sh)] + have[:3])
         strip_was = BC.strip_numbers(p, strip) if strip else None
+        strip_devs = set(BC._strip_devices(p, strip)) if strip else set()
         win.ask_udt = lambda: (u, choices, {"HP": hp, "VOLTS": volts}, strip)
         try:
             win.insert_udt()
@@ -6140,7 +6370,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if udt_intact(sh, gid):
             BC.udt_motor_circuit(p, sh, UDT.type_of(sh, inst), inst)
         if strip is not None:
-            BC.udt_strip(p, sh, gid, strip, strip_was)
+            BC.udt_strip(p, sh, gid, strip, strip_was, strip_devs)
         BC.udt_standard(p, sh, gid, lib)
         return gid
 
@@ -6285,6 +6515,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         win.confirm_udt_changes = lambda title, intro, plans, *a, **kw: (plans, {})
         n_undo = len(p.undo_stack)
         mark = asked_mark()
+        page = p.sheet_number(sh)
         try:
             win.udt_properties()
         finally:
@@ -6304,6 +6535,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["UDT rebuilt in place"] += 1
         # (the owner's rule: values and ratings change the others only when asked)
         hp = answer["values"].get("HP")
+        if p.sheet_number(sh) != page:
+            # (the parts it put down grew the bill of materials, whose pages are before this
+            # sheet: the sheet renumbered, every tag and wire number on it follows its page;
+            # the battery, 0.32.3, seed 7101, step 1979)
+            BC.CHECKED["UDT: its sheet renumbered by a report grown, the others not compared"] += 1
+            return
         for g in others:
             if g not in sh.udts:
                 continue
@@ -6421,13 +6658,49 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         pick = rnd.sample(ents, min(len(ents), rnd.randint(1, 4)))
         before = {e.id: e for e in pick}
+        pulled = {}
         if rnd.random() < 0.5:
             d = (rnd.choice([0.1, 1.1, -2.7, 0.3]), rnd.choice([0.7, -0.35, 1.9]))
-            for dx, dy in (d, (-d[0], -d[1])):
-                v.set_selection(set(before))
-                v.run(C.MoveCmd)
-                type_in(v, "0,0", fmt((dx, dy)))
-                finish()
+            for n, (dx, dy) in enumerate((d, (-d[0], -d[1]))):
+                msgs = []
+                v.messaged.connect(msgs.append)
+                doc = norm(p.to_dict())
+                there = {i: s.entities.get(i) for i in before}
+                try:
+                    v.set_selection(set(before))
+                    v.run(C.MoveCmd)
+                    type_in(v, "0,0", fmt((dx, dy)))
+                    finish()
+                finally:
+                    v.messaged.disconnect(msgs.append)
+                if any("would pass through pin" in m for m in msgs):
+                    # (refused: Move leaves no wire's run through a pin, the owner, Dec 4
+                    # 2026, "B"; nor brings one back where it ran through one before, which
+                    # the step away left behind: the sweep, 0.33, seed 6803, step 464, a wire
+                    # ending on a terminal's pin 2 past its pin 1. Worked out here: a wire
+                    # moved as typed runs through a pin it didn't touch where it was, and
+                    # nothing changed)
+                    assert norm(p.to_dict()) == doc, "Move refused, yet the drawing changed"
+                    pins = [q for x in s.inserts() for _n, q in x.pin_points()]
+                    tol = 1e-6 * max(1.0, s.k())
+
+                    def through(pts, q, ends=True):
+                        return any(G.dist_to_segment(q, a, b) <= tol
+                                   for a, b in zip(pts, pts[1:])) and (
+                            ends or all(G.dist(q, y) > tol for y in (pts[0], pts[-1])))
+                    hit = False
+                    for i, w in there.items():
+                        if not isinstance(w, M.Wire):
+                            continue
+                        moved = [(x + dx, y + dy) for x, y in w.points]
+                        hit = hit or any(through(moved, q, False) and not through(w.points, q)
+                                         for q in pins)
+                    assert hit, "Move refused through a pin, yet no wire moved runs through one"
+                    BC.CHECKED["round trip: a move through a pin refused (%s)" % (
+                        "back" if n else "away")] += 1
+                    return
+                if n == 0:
+                    pulled = pulled_away(before, d)
             what = "moved %s and back" % (d,)
         else:
             c = pt()
@@ -6439,8 +6712,43 @@ def _random_editing(log, out, ops, seed, drawing=None):
             what = "turned 4 x 90 degrees about %s" % (c,)
         for i, e in before.items():
             assert i in s.entities, "%s gone after being %s" % (e.kind, what)
-            BC.same_place(e, s.entities[i], what)
+            BC.same_place(pulled.get(i, e), s.entities[i], what)
         BC.CHECKED["round trip"] += 1
+
+    def pulled_away(before, d):
+        """{wire id: where it must come back to} for the wires of before (moved by d) whose
+        end Move pulled onto a pin or wire under PULL away (wires.pull_on, the owner's rule: a
+        gap of a few thousandths is never meant), its corner sliding with it: moved back, each
+        lands where its pulled shape, moved back whole, is (the sweep, 0.33, seed 7911, step
+        1570: an end moved 0.0044" from a slanted wire's run was put on it). Asserts that
+        every other point moved exactly by d and that a pulled end is on something."""
+        from kanzonascad.wires import PULL, near_misses
+        tol = 1e-6 * max(1.0, s.k())
+        out = {}
+        for i, e in before.items():
+            now = s.entities.get(i)
+            if not isinstance(e, M.Wire) or not isinstance(now, M.Wire) or \
+                    len(now.points) != len(e.points):
+                continue
+            want = [(x + d[0], y + d[1]) for x, y in e.points]
+            off = [j for j, (a, b) in enumerate(zip(want, now.points)) if G.dist(a, b) > tol]
+            if not off:
+                continue
+            ends = [j for j in (0, len(want) - 1) if j in off]
+            assert ends and all(j in ends or j in (1, len(want) - 2) for j in off) and all(
+                G.dist(want[j], now.points[j]) < PULL * s.k() + tol for j in off), \
+                "wire %d moved by %s, yet its points %s aren't where they were moved: %s" % (
+                    i, d, off, now.points)
+            for j in ends:
+                q = now.points[j]
+                on = any(G.dist(q, x) <= tol for ins in s.inserts() for _n, x in ins.pin_points()) or \
+                    any(o.id != i and o.touches(q) for o in s.query(
+                        (q[0] - tol, q[1] - tol, q[0] + tol, q[1] + tol)) if isinstance(o, M.Wire))
+                assert on and not near_misses(s, [q]), \
+                    "wire %d's end %s moved off by %s, onto nothing" % (i, q, d)
+            out[i] = e.copy(points=[(x - d[0], y - d[1]) for x, y in now.points])
+            BC.CHECKED["round trip: a moved end pulled onto a pin or wire"] += 1
+        return out
 
     def op_fit():
         # Fit (the status bar's Scale list: the biggest standard scale the drawing fits at,
@@ -6531,6 +6839,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                  tags_mod.tag_prefix(p, e)))
                   for sh in p.sheets for e in sh.inserts() if tags_mod.is_device(e)}
         n_asked, steps = len(asked_digits), len(p.undo_stack)
+        was_page = {sh.id: p.sheet_number(sh) for sh in p.sheets}
         # (No said before in this project: not asked again, said)
         declined = 3 in getattr(p, "tag_digits_declined", set())
         v.run(C.InsertCmd, light, {})
@@ -6538,6 +6847,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         finish()
         new = [e for e in s.inserts() if (s.id, e.id) not in before and tags_mod.is_device(e)]
         mine |= {e.id for e in new}
+        # (its page now: the 100th device can grow a bill of materials before it by a page, and
+        # the sheet's page with it; the sweep, 0.33, seed 7912, step 289: page 16 became 17)
+        page = p.sheet_number(s)
         assert len(new) == 1 and len(asked_digits) == n_asked + (0 if declined else 1), \
             "the 100th %s: asked %d times" % (pre, len(asked_digits) - n_asked)
         BC.CHECKED["tag digits: the 100th asks once" if not declined else
@@ -6564,11 +6876,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
             for (sid, eid), (tag, lock, got) in before.items():
                 e = p.sheet_by_id(sid).entities[eid]
                 here = p.sheet_number(p.sheet_by_id(sid))
-                if lock or (tag and not tag.endswith("?") and (got is None or got[0] != here)):
+                if lock or (tag and not tag.endswith("?") and
+                            (got is None or got[0] != was_page.get(sid))):
                     assert e.attrs.get("TAG") == tag, "a typed tag %s changed" % tag
                 elif got is not None:
+                    # (a tag of its sheet's page follows the page; another keeps its own)
+                    want = here if got[0] == was_page.get(sid) else got[0]
                     now = tags_mod.split(e.attrs.get("TAG", ""), tags_mod.tag_prefix(p, e), 3)
-                    assert now is not None and now[0] == got[0], \
+                    assert now is not None and now[0] == want, \
                         "%s became %s" % (tag, e.attrs.get("TAG"))
             BC.tag_digits_right(p, s, mine)
             p.undo()
@@ -6578,7 +6893,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["tag digits: Yes switched, one Undo step"] += 1
         else:
             assert tags_mod.digits(p) == 2 and "TAG" not in new[0].attrs, new[0].attrs
-            assert "No tag left for page %s" % page in win.cmdline.history.toPlainText()
+            said = win.cmdline.history.toPlainText()
+            assert any("No tag left for page %s" % pg in said for pg in (page, was_page[s.id])), \
+                said[-300:]
             BC.tag_digits_right(p, s, mine)
             BC.CHECKED["tag digits: No left it without a tag"] += 1
         # (the lights taken away, the 100th too: the sheet as light as the others, and the
@@ -6962,6 +7279,43 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     p.sheet_number(y), y.roman)
         BC.CHECKED["table of contents: every sheet's page and title, in order"] += 1
 
+    def op_bom_sheet():
+        # (0.32.3, the owner, Dec 3 2026: the bill of materials only tagged parts, its sheets
+        # kept up to date like the table of contents) its sheets made if there are none, then
+        # a part placed, retagged, untagged or erased as a user does; worked out here from the
+        # drawing: every tagged footprint's tag on the BOM's pages, and no part without a tag
+        from kanzonascad import report_sheets as RS
+        if not any(x.report == "bom" for x in p.sheets):
+            if len(p.sheets) >= 30 or len(RS.table(p, "bom")[1]) > 200:
+                return
+            win.report_sheet("bom")
+        fps = [e for e in s.inserts() if e.defn is not None and e.defn.kind == "footprint"]
+        what = rnd.choice(["retag", "untag", "erase", "copy"])
+        if fps:
+            e = rnd.choice(fps)
+            with p.edit("BOM part") as ed:
+                if what == "retag":
+                    ed.change(s, e.copy(attrs=dict(e.attrs, TAG="BP%d" % rnd.randint(1, 99))))
+                elif what == "untag":
+                    ed.change(s, e.copy(attrs={k: x for k, x in e.attrs.items() if k != "TAG"}))
+                elif what == "erase":
+                    ed.remove(s, e.id)
+                else:
+                    ed.add(s, e.copy(id=None, pos=(e.pos[0] + 1.0, e.pos[1])))
+        for r in bom.parts(p):
+            assert r["tag"], "the bill of materials lists a part without a tag: %r" % (r,)
+        listed = {r["tag"] for r in bom.parts(p)}
+        for x in p.sheets:
+            for e in x.inserts():
+                tag = (e.attrs.get("TAG") or "").strip()
+                if e.defn is None or e.defn.kind != "footprint" or not tag:
+                    continue
+                term = (e.attrs.get("TERM") or "").strip()
+                want = "%s-%s" % (tag, term) if term and not tag.endswith("?") else tag
+                assert want in listed, \
+                    "tagged footprint %s isn't on the bill of materials" % want
+        BC.CHECKED["bill of materials sheets: every tagged footprint, nothing untagged"] += 1
+
     def op_new_sheet():
         if len(p.sheets) >= 6:
             return
@@ -7148,6 +7502,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 ed.block(M.BlockDef.from_dict(dict(
                     old.to_dict(), tag_pos=[old.tag_pos[0], old.tag_pos[1] - 0.08])))
         keep = {e.id: (e.pos, e.attrs.get("TAG")) for e in s.inserts() if e.block == name}
+        page = p.sheet_number(s)
         saved = QMessageBox.question
         QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
         # ("the same as the library's", when nothing changed: a box nobody would close here)
@@ -7160,6 +7515,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
             QMessageBox.information = told
         assert p.blocks[name].same_as(lib.get("symbol", name)), "%s not updated" % name
         now = {e.id: (e.pos, e.attrs.get("TAG")) for e in s.inserts() if e.block == name}
+        was, num = page, p.sheet_number(s)
+        if now != keep and was != num:
+            # (the copies changed made a list grow a page before this sheet: the pages after
+            # it renumbered, its tags and wire numbers follow, keeping their counts: CR1502
+            # becomes CR1602, a source arrow's 1510 becomes 1610; the sweep, 0.33, seed 7208)
+            for i, (pos, tag) in keep.items():
+                m = re.match(r"^(.*)%s(\d+)$" % re.escape(was), tag or "")
+                if m is not None and i in now and now[i] == (pos, m.group(1) + num +
+                                                              m.group(2)):
+                    now[i] = (pos, tag)
+                    BC.CHECKED["update blocks: a tag followed its renumbered page"] += 1
         assert now == keep, "updating %s moved or retagged its copies" % name
         BC.CHECKED["update blocks"] += 1
 
@@ -7389,7 +7755,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     sw = list(sh.wires()) if sw is None else sw
                     j = BC._junction_under(sw, dict(e.pin_points()))
                     if j is not None:
-                        on_j.append({w.num for w in sw if w.num and w.touches(j, 1e-6)})
+                        on_j.append(BC.run_numbers_at(sw, j))
         placed_rows = []
         for r in rows:
             fam = {r[0]} | {t.strip() for t in r[1].split(",") if t.strip()}
@@ -7880,6 +8246,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return {(sh.id, e.id): (e.attrs.get("TAG"), tags_mod.locked(e)) for sh in p.sheets
                     for e in sh.entities.values() if tags_mod.is_device(e)}
         before, whole, steps = device_tags(), norm(p.to_dict()), len(p.undo_stack)
+        pages = {sh.id: p.sheet_number(sh) for sh in p.sheets}
         now = p.settings.get("symbol_standard", "jic")
         new = "jic" if now == "iec" else "iec"
         retag = {(sh.id, e.id) for sh, e in tags_mod.to_retag(p, new)}
@@ -7916,6 +8283,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     (not got[0] and BC.page_full(p, pre, p.sheet_number(sh)))), \
                     "%s not retagged with %s: %r" % (tag, pre, got)
             else:
+                # (or its page's number, a list drawn again with the new tags grown by a page
+                # before it, the pages after renumbered: a tag follows its page, its letters
+                # and lock kept; the sweep, 0.33, seed 7006, Xv01 to Xvi02)
+                was, num = pages.get(k[0]), p.sheet_number(p.sheet_by_id(k[0]))
+                m = re.match(r"^(.*)%s(\d+)$" % re.escape(was or ""), tag or "") \
+                    if was != num and not lock else None
+                if m is not None and got is not None and got[1] == lock and \
+                        re.match(r"^%s%s\d+$" % (re.escape(m.group(1)), re.escape(num)),
+                                 got[0] or ""):
+                    BC.CHECKED["the symbol standard: a tag followed its renumbered page"] += 1
+                    continue
                 assert got == (tag, lock), "the symbol standard changed %r to %r" % (tag, got)
         if retag and answer == QMessageBox.Yes:
             assert not tags_mod.to_retag(p), "left in the other letters: %r" % [
@@ -8370,6 +8748,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         made = [s.entities[e.id] for e in made]
         dev = next((e for e in tbs if e.attrs["TAG"].strip().upper() == tag), None)
         dev_id = dev.attrs.get("DEV") if dev is not None else None
+        if dev_id:
+            # (the strip as it is now: the edit above can move its page, the bill of
+            # materials growing by a page, and its tag with it, seed 32301, X2402 -> X2502;
+            # the footprints typed with its tag follow it, tags.sync_pages)
+            dev = tags_mod.devices(p)[dev_id][1]
+            tag = dev.attrs["TAG"].strip().upper()
         ids = {e.id for e in made}
 
         def of_strip(e):
@@ -8447,13 +8831,121 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert norm(p.to_dict()) == after, "Redo didn't put the numbering back"
         BC.CHECKED["terminal footprints numbered: one Undo step"] += 1
 
+    def op_detail():
+        # (0.33: Detail view through its command: a window, a rectangle or a circle, on the
+        # sheet shown; a scale typed or Enter; placed on this sheet or another, gone to while
+        # the command goes on. The pair worked out from what was typed; then each half
+        # double-clicked goes to the other)
+        nonlocal s
+        from kanzonascad import details
+        src = s
+        shape = rnd.choice(["rect", "circle"])
+        a, b = pt(), pt()
+        typed_a = tuple(float(c) for c in fmt(a).split(","))
+        typed_b = tuple(float(c) for c in fmt(b).split(","))
+        if shape == "rect" and (abs(typed_a[0] - typed_b[0]) < 1e-9 or
+                                abs(typed_a[1] - typed_b[1]) < 1e-9):
+            return
+        if shape == "circle" and G.dist(typed_a, typed_b) < 1e-9:
+            return
+        v.run(C.DetailCmd)
+        if src not in p.sheets:
+            assert v.cmd is None, "Detail view started on the title block"
+            BC.CHECKED["detail view: refused on the title block"] += 1
+            return
+        target = rnd.choice(p.sheets)
+        how = rnd.choice(["enter", "2:1", "1:2", "3x", "1.5"])
+        # (0.33.2: a scale typed again while it waits for its place, the owner, Dec 5 2026)
+        again = rnd.choice([None, None, "2:1", "1:2", "3x", "1.5"])
+        used = {e.letter for _sh, e in details.views(p)}
+        before = {sh.id: set(sh.entities) for sh in p.sheets}
+        try:
+            if shape == "circle":
+                v.input_text("C")
+                v.input_text(fmt(a))
+                v.input_text(fmt(b))
+            else:
+                v.input_text(fmt(a))
+                v.input_text("#" + fmt(b))      # (a point: a plain x,y is the size)
+            if how == "enter":
+                v.cmd.enter()
+            else:
+                v.input_text(how)
+            if target is not src:
+                v.show_sheet(target.id)
+                APP.processEvents()
+                assert isinstance(v.cmd, C.DetailCmd), "Detail view stopped on another sheet"
+            if again:
+                v.input_text(again)
+                assert isinstance(v.cmd, C.DetailCmd), "a scale typed again placed the detail"
+            q = pt()
+            v.input_text(fmt(q))
+        finally:
+            finish()
+        typed_q = tuple(float(c) for c in fmt(q).split(","))
+        new = {sh.id: [sh.entities[i] for i in sh.entities if i not in before[sh.id]]
+               for sh in p.sheets}
+        got_c = [e for e in new[src.id] if isinstance(e, M.Callout)]
+        got_d = [e for e in new[target.id] if isinstance(e, M.Detail)]
+        assert len(got_c) == 1 and len(got_d) == 1, \
+            "Detail view made %d callouts and %d details" % (len(got_c), len(got_d))
+        c, d = got_c[0], got_d[0]
+        # (on its own sheet only the detail: nothing it shows is an object there)
+        assert len(new[target.id]) == (2 if target is src else 1), \
+            "the detail's sheet got %d objects" % len(new[target.id])
+        if shape == "rect":
+            want = (min(typed_a[0], typed_b[0]), min(typed_a[1], typed_b[1]),
+                    max(typed_a[0], typed_b[0]), max(typed_a[1], typed_b[1]))
+        else:
+            r = G.dist(typed_a, typed_b)
+            want = (typed_a[0] - r, typed_a[1] - r, typed_a[0] + r, typed_a[1] + r)
+        assert c.shape == shape and all(abs(x - y) <= 1e-9 * max(1.0, abs(y))
+                                        for x, y in zip(c.box, want)), \
+            "the callout's window is %s, not %s %s" % (c.box, shape, want)
+        ratio = {"enter": 2 * src.scale, "2:1": 2.0, "1:2": 0.5, "3x": 3 * src.scale,
+                 "1.5": 1.5}[again or how]
+        assert abs(d.factor * target.scale - ratio) <= 1e-9 * ratio, \
+            "the detail is at %g, not %g (typed %s)" % (d.factor * target.scale, ratio,
+                                                        again or how)
+        if again:
+            BC.CHECKED["detail view: a scale typed again before its place"] += 1
+        assert d.at == typed_q, "the detail is at %s, not %s" % (d.at, typed_q)
+        assert c.link == d.link, "the callout and its detail aren't linked"
+        n = 0
+        while details.letter(n) in used:
+            n += 1
+        assert c.letter == details.letter(n), "letter %s, not the next free %s" % (
+            c.letter, details.letter(n))
+        # (as a DXF has it: every line inside the frame)
+        fx0, fy0, fx1, fy1 = d.frame()
+        eps = 1e-6 * max(1.0, abs(fx0), abs(fx1), abs(fy0), abs(fy1))
+        for e in details.plain_entities(p, d):
+            if isinstance(e, M.Line):
+                for x, y in (e.p1, e.p2):
+                    if shape == "circle":
+                        assert G.dist((x, y), d.at) <= (fx1 - fx0) / 2 + eps, \
+                            "a line of detail %s out of its circle" % d.letter
+                    else:
+                        assert fx0 - eps <= x <= fx1 + eps and fy0 - eps <= y <= fy1 + eps, \
+                            "a line of detail %s out of its frame" % d.letter
+        BC.CHECKED["detail view: as typed, its lines inside its frame"] += 1
+        if rnd.random() < 0.5:
+            win.go_to_partner(src.entities[c.id])
+            assert v.sheet() is target and v.selection() == {d.id}, \
+                "double-clicking the callout didn't go to its detail"
+            win.go_to_partner(target.entities[d.id])
+            assert v.sheet() is src and v.selection() == {c.id}, \
+                "double-clicking the detail didn't go to its callout"
+            BC.CHECKED["detail view: double-click goes to the other half"] += 1
+        s = v.sheet()
+
     table = [(op_wire, 18), (op_bus, 3), (op_symbol, 14), (op_line, 4), (op_text, 3),
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
-             (op_leader, 3), (op_mtext, 2), (op_hatch, 3), (op_import, 1), (op_explode, 1),
+             (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
-             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_tag_side, 2),
+             (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
@@ -8468,7 +8960,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_terminals_on_junctions, 2),
              (op_fan, 2),
              (op_fan_pins, 2),
-             (op_number_footprints, 2)]
+             (op_number_footprints, 2),
+             (op_detail, 2)]
     fns = [f for f, w in table for _i in range(w)]
     roundtrips = 0
     path = os.path.join(out, "random.kzcad")
@@ -8491,7 +8984,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.stretched_clear_of_pins(p, p.undo_stack[-1],
                                            drag=name in ("wire_run", "grips", "stretch"))
             BC.arrows_follow_sources(p)
+            BC.bom_sheets_current(p)
             BC.sheets_follow_project(p)
+            BC.details_whole(p)
             check_sheet(s)
             blocks_known(p, s)
             BC.check_index(s, crnd)
@@ -8833,6 +9328,15 @@ def mixed_project(win):
         # edit closes)
         ed.layer("LADDER", None, M.Layer("LADDER", M.ADAPTIVE).to_dict())
         ed.add(s, M.Ladder((25, 10.5), (31, 10.5), rungs=8, spacing=0.5, height=0.1))
+    # (0.33) a detail view: the panel's footprints round (30, 20), on the first sheet at twice
+    # the panel's scale; its texts filled in when the edit closes
+    with p.edit("Detail view") as ed:
+        ed.add(panel, M.Callout("rect", (27, 17, 33, 23), "A", 1, height=0.1 * panel.k()))
+        ed.add(p.sheets[0], M.Detail("rect", (27, 17, 33, 23), (8, 14),
+                                     2 * panel.scale / p.sheets[0].scale, "A", 1,
+                                     height=0.1 * p.sheets[0].k()))
+    BC.details_whole(p)
+    assert len(details_mod.pairs(p)) == 1, details_mod.pairs(p)
     # locations: the schematic and the panel in the MCP, the coil in the field (its own LOC),
     # and the run between them given a cable (Cables between locations)
     from kanzonascad import pull

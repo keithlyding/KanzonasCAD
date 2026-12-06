@@ -193,7 +193,7 @@ def _put_tag(attrs, tag):
     return attrs
 
 
-def used_counts(project, prefix, page, skip=(), on=None):
+def used_counts(project, prefix, page, skip=(), on=None, moving=()):
     """Counts already taken for prefix on page, over the whole project (a tag typed by hand on
     another sheet still takes its number), by devices and by leftovers: contacts (and
     terminals) with a tag and no device, theirs erased by hand or none yet, and footprints
@@ -208,7 +208,9 @@ def used_counts(project, prefix, page, skip=(), on=None):
     time, back to VFD201 the next once they had followed; the owner, Nov 2026, "I never know
     what they're going to do"). skip: ids of devices on sheet on (or on every sheet when on is
     None) not to count: ids are a sheet's own, so another sheet's device with the same id
-    still counts (the long battery, 0.18, seed 3152: two DS404 after Update numbers)."""
+    still counts (the long battery, 0.18, seed 3152: two DS404 after Update numbers).
+    moving: (sheet id, id) of devices about to leave the tags they have (sync_pages), not
+    counted either."""
     out = set()
     w = digits(project)
     devs, held = set(), []
@@ -220,7 +222,7 @@ def used_counts(project, prefix, page, skip=(), on=None):
                 continue
             if e.attrs.get("DEV"):
                 devs.add(e.attrs["DEV"])
-            if e.id in skip and (on is None or s is on):
+            if e.id in skip and (on is None or s is on) or (s.id, e.id) in moving:
                 continue
             got = split(e.attrs.get("TAG", ""), prefix, w)
             if got and got[0] == page:
@@ -560,20 +562,73 @@ def set_digits(ed, project, width):
 
 def sync_pages(ed, project):
     """Unlocked device tags whose page part isn't their sheet's page number any more (the sheet
-    was renumbered or moved) take the right page, keeping their count when it's free."""
+    was renumbered or moved) take the right page, keeping their count when it's free. A
+    footprint that names a device by its tag alone (typed, not linked) follows it: TB2402
+    becomes TB2502 with its strip, TB2402-4 TB2502-4 (the long battery, 0.32.3, seed 32301:
+    footprints tagged X2402 in the edit that grew the bill of materials by a page were left
+    naming a strip that was X2502 by the end of it; contacts link themselves first,
+    sync_children, so only footprints were left behind)."""
     w = digits(project)
+    owners = {}                         # old tag (upper case) -> how many devices had it
+    renamed = {}                        # old tag (upper case) -> new tag
+    # (the devices that will follow their pages, first: a tag about to move doesn't take its
+    # count from one coming onto its page; pages after a bill of materials grown by a page
+    # each move up one, page 27's K2702 found page 28's K2802 still there and became K2801;
+    # the sweep, 0.33, seed 7208)
+    moving = set()
+    for s in project.sheets:
+        page = project.sheet_number(s)
+        for e in s.inserts():
+            if is_device(e) and not locked(e):
+                got = split(e.attrs.get("TAG", ""), tag_prefix(project, e), w)
+                if got is not None and got[0] != page:
+                    moving.add((s.id, e.id))
     for s in project.sheets:
         page = project.sheet_number(s)
         for e in list(s.entities.values()):
-            if not is_device(e) or locked(e):
+            if not is_device(e):
+                continue
+            old = (e.attrs.get("TAG") or "").strip().upper()
+            if old:
+                owners[old] = owners.get(old, 0) + 1
+            if locked(e):
                 continue
             pre = tag_prefix(project, e)
             got = split(e.attrs.get("TAG", ""), pre, w)
             if got is None or got[0] == page:
                 continue
-            taken = used_counts(project, pre, page, skip={e.id}, on=s)
+            moving.discard((s.id, e.id))
+            taken = used_counts(project, pre, page, skip={e.id}, on=s, moving=moving)
             n = got[1] if got[1] not in taken else lowest_free(taken)
-            ed.change(s, e.copy(attrs=_put_tag(dict(e.attrs), give(project, pre, page, n))))
+            new = give(project, pre, page, n)
+            ed.change(s, e.copy(attrs=_put_tag(dict(e.attrs), new)))
+            if old and new:
+                renamed[old] = new
+    # (a tag two devices had names neither for sure: such footprints are left as typed)
+    renamed = {k: v for k, v in renamed.items() if owners.get(k) == 1}
+    if renamed:
+        _follow_typed_footprints(ed, project, renamed)
+
+
+def _follow_typed_footprints(ed, project, renamed):
+    """Footprints with no device linked whose typed tag names a device renamed (renamed: old
+    tag in upper case -> new tag) take its new tag, or its new tag and the same terminal
+    number after a dash."""
+    for s in project.sheets:
+        for e in list(s.inserts()):
+            if not is_footprint(e) or (e.attrs.get("PARENT") or "").strip():
+                continue
+            tag = (e.attrs.get("TAG") or "").strip()
+            if not tag:
+                continue
+            up = tag.upper()
+            new = renamed.get(up)
+            if new is None:
+                head, dash, num = up.rpartition("-")
+                if dash and num.isdigit() and head.strip() in renamed:
+                    new = "%s-%s" % (renamed[head.strip()], tag.rpartition("-")[2])
+            if new is not None and new != tag:
+                ed.change(s, e.copy(attrs=dict(e.attrs, TAG=new)))
 
 
 def retag_copies(project, sheet, ents, links=True, keep_typed=False):

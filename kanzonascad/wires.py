@@ -173,7 +173,9 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
     symbols, as Wire draws them with wire_around on (here whatever that setting: a wire
     through a pin is never wanted), kept the project's wire_clear from them, then a grid step
     farther each time (wires of a bus moved together each find a way round of their own, side
-    by side, not over the first one's); then the shortest square way on the 1/8" grid that
+    by side, not over the first one's); then square ways out beside both ends (from the
+    moved end a little way out, along, and in a little way out beside the rest of the
+    wire); then the shortest square way on the 1/8" grid that
     meets nothing new (grid_way; to the first three of those places only); then a straight
     slanted piece (the owner, Dec 2026: round the pins first, then slanted). Besides the
     wire's corners, each way may come back onto the wire at a pin or wire end it ran through
@@ -247,6 +249,20 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
                 for h in (True, False):
                     yield route_around(sheet, p, a, route(p, a, h), clear + n * 0.125), rest
 
+    def sides():
+        # (out beside both ends: from p a little way out, along, and in a little way out beside
+        # a; the long battery, 0.33, seed 6743, step 373: an overload turned half round far
+        # off, its T2 right over the L2 its wire comes back to, every one-corner way into L2
+        # through T2 and the way round them none)
+        steps = [s * d for d in out for s in (1, -1)]
+        for a, rest in anchors:
+            for dx in steps:
+                for dy in steps:
+                    x, y = p[0] + dx, a[1] + dy
+                    yield [(x, p[1]), (x, y), (a[0], y), a], rest
+                    x, y = a[0] + dx, p[1] + dy
+                    yield [(p[0], y), (x, y), (x, a[1]), a], rest
+
     def grid():
         for a, rest in anchors[:3]:
             way = grid_way(sheet, p, a, old.id, met)
@@ -272,7 +288,7 @@ def _stretch_clear(sheet, settings, old, new, i, p, met, keep=None):
     best, got = None, new
     # (kind by kind, so a way round is only looked for when no simple square way is clear;
     # within a kind the cheapest first: the first clear all round ends the search)
-    for kind, ways in enumerate((square, around, grid, slanted)):
+    for kind, ways in enumerate((square, around, sides, grid, slanted)):
         cands = []
         for piece, rest in ways():
             path = _unfolded([p] + list(piece) + list(rest))
@@ -1436,10 +1452,48 @@ def only_crossed_at(sheet, w, q):
     return crossed
 
 
+class _Spot:
+    """A pin's point, measured as a wire is (distance)."""
+
+    def __init__(self, q):
+        self.q = q
+
+    def distance(self, p):
+        return G.dist(self.q, p)
+
+
+def near_unjoined(sheet, w, q):
+    """What a piece of w ending at q would end a hair from without joining: the other wires
+    and the pins nearer than PULL to q but not on it ([] when q is on a pin or another wire's
+    end: joined there). A cut there (Trim at a line drawn beside a wire w crosses: a bill of
+    materials' column line 0.0056" from one, the long battery, 0.32.3, seed 32304, step 461)
+    would leave its end looking joined and not joined."""
+    near = []
+    for o in sheet.query_point(q, PULL):
+        if o.id == w.id:
+            continue
+        if isinstance(o, Insert):
+            for _n, r in o.pin_points():
+                d = G.dist(r, q)
+                if d <= TOL:
+                    return []
+                if d < PULL:
+                    near.append(_Spot(r))
+            continue
+        if not isinstance(o, Wire):
+            continue
+        if _same(o.points[0], q) or _same(o.points[-1], q):
+            return []
+        if TOL < o.distance(q) < PULL:
+            near.append(o)
+    return near
+
+
 def stop_short(sheet, w, pts, cum, cuts, s, way):
     """Where a piece of w kept on the side way (-1: before s, 1: after) ends for a cut at s
-    (a distance along it, on cuts): s, or, where s only crosses a wire (only_crossed_at),
-    half a jump's length on paper short of it (crossings.SIZE), farther where that end
+    (a distance along it, on cuts): s, or, where s only crosses a wire (only_crossed_at) or
+    comes a hair from a wire or pin it doesn't join (near_unjoined), half a jump's length on
+    paper short of it (crossings.SIZE), farther where that end
     would still be within half of that of the wire (a slant, or a wire touched at a bend);
     never past the next cut on that side (a pin or junction there: it ends on it, or short
     of it in turn when that is a crossing too). 0 or the wire's length: no piece is left."""
@@ -1447,7 +1501,8 @@ def stop_short(sheet, w, pts, cum, cuts, s, way):
     gap = SIZE * sheet.k()
     total = cum[-1]
     while TOL < s < total - TOL:
-        crossed = only_crossed_at(sheet, w, _poly_piece(pts, cum, s, s)[0])
+        q = _poly_piece(pts, cum, s, s)[0]
+        crossed = only_crossed_at(sheet, w, q) or near_unjoined(sheet, w, q)
         if not crossed:
             return s
         if way < 0:

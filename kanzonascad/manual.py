@@ -388,8 +388,19 @@ drawn date), CHECKED BY and REV DATE, and the print stamp; a project made before
 its title block: tick <b>Replace the title block with one made for this position</b> in
 Project properties to get the new one (Undo puts the old one back), or add the fields to it in
 Edit title block.</p>
-<p>A name in braces that isn't a field shows as typed, so a typo is easy to spot. Undo works
-on title block changes like on any other.</p>
+<p>A name in braces that isn't a field shows as typed, so a typo is easy to spot. Capitals
+needn't match: <code>{{Project Number}}</code> shows the field Project number. Undo works on
+title block changes like on any other.</p>
+<p><b>Fields on any sheet</b>: a text or multi-line text on a sheet shows fields the same way:
+type <code>{{Project}}</code> and <code>{{Drawing number}}</code> on a title page, or
+<code>PAGE {{Sheet}} OF {{Sheets}}</code> in a note. It shows the value on screen, printed and
+in PDFs and DXFs, and follows it when the value changes (a field typed in Project properties,
+the sheets renumbered); the text keeps the braces, so editing it shows <code>{{Project}}</code>
+again. It is picked and selected by what it shows. A name there that isn't a field stays as
+typed and doesn't add a field (a DXF's notes use braces for their own formatting): a field
+of your own comes from the title block (use its name in a text there, Edit title block; it
+then appears in Project properties to fill in). Block attributes (a symbol's
+tag, description...) show braces as typed.</p>
 <p><b>Use as title block</b> (Sheets menu and tab): to use a title block that came with a
 drawing from another program (open or import its DXF or DWG), select it on the sheet (the
 block, or its lines and texts) and click Use as title block. It becomes the project's title
@@ -1069,7 +1080,9 @@ which contacts are offered for it, a PLC module, a terminal strip. A tag made of
 letters, from before the project's standard was changed (No to "Retag the unlocked devices"),
 is kept and still follows its page (Update numbers keeping the numbers keeps it too);
 <b>Renumber sheet</b> (or Update numbers renumbering) gives it the project's letters, and copies
-take them.</p>
+take them. A panel footprint that has a device's tag typed on it without being
+linked to it (imported, or typed before the device had that tag) follows the device's tag too
+when its page changes (TB2402 becomes TB2502 with its strip, TB2402-4 becomes TB2502-4).</p>
 <ul>
 <li>A new device takes the <b>lowest free</b> number for its prefix on its page, so deleting
 CR602 frees 02 for the next relay, once nothing else holds CR602: a contact (or a panel
@@ -1104,7 +1117,9 @@ destination arrow or off-sheet connector has no name (it shows ?) and isn't join
 original's. Saved circuits keep what was typed in them (a power rail's L1), as part of the
 circuit.</li>
 <li>When a sheet's <b>page number changes</b> (typed in Sheet properties, or by moving sheets
-around), its tags follow: CR601 becomes CR701.</li>
+around, or a sheet added before it), its tags follow, keeping their numbers: CR601 becomes
+CR701, even when every page after it moves up at once (a number another device already has
+on the new page is the one change: that tag takes the lowest free).</li>
 <li><b>Typing a tag yourself</b> (double-click the device) locks it: automatic numbering never
 changes it. Untick "Lock this tag" there to give it back. The same window's <b>No footprint
 needed</b> leaves a device out of Devices without a footprint (one that goes on no
@@ -1618,7 +1633,9 @@ corner and back; leaving such a pin to go back beside it does the same the other
 a tap does: <b>Enter</b> as the project numbers taps (with -1, -2: the wire on the pin's
 number -1), <b>S</b> the same number, <b>N</b> a number of its own; double-click it to change
 it later (Wire number window, <b>Tapped off</b>). A <b>Bus</b> started or ended on pins that already have
-wires does the same, each of its wires on its own lead, all bending the way the bus turns.
+wires does the same, each of its wires on its own lead, all bending the way the bus turns;
+one drawn in a single straight run has no turn to bend toward, so it keeps straight, both
+ends on their pins.
 Several wires on a pin get no dot: the pin is the connection.</li>
 <li><b>Junction dots</b>: a dot goes only where a wire taps off another: where <b>three or more
 wire ends meet</b>, or where a wire <b>ends on another wire's middle or bend</b> (a T), so that
@@ -1637,7 +1654,8 @@ wire never runs through another symbol's pin or another wire's end on the way (t
 it there): where the jog would, it takes another square way, clear of the symbols' drawings
 (in from the side of the pin, say), else a way round the symbols, square, as Wire draws it
 (even with "Wires go around the symbols in their way" off), each wire of a bus its
-own way, side by side, else any square way through the gaps between the pins and wire ends
+own way, side by side, else a square way that steps out a little beside both of its ends,
+else any square way through the gaps between the pins and wire ends
 nearby (the shortest, with the fewest corners). A wire with another wire teed onto it, or a pin
 on its middle, keeps them: its way may come back in at any of them on its first runs. The way it
 takes stops just short of no pin or wire (one that would look joined and isn't). Only where no
@@ -1870,7 +1888,8 @@ numbered as Project properties, Schematic, <b>Wires tapped off a wire are number
 2007-1, 2007-2, 2007-3 in the sheet's numbering order, those off 2008 are 2008-1, 2008-2...,
 and a tap off a tap takes a letter, 2007-1a, 2007-1b. The wires past the device a drop lands
 on are numbered as usual. Adding or removing a drop renumbers the others on that wire
-(unless their numbers are locked). <b>Tap numbers end in</b>, just under it, picks how:
+(unless their numbers are locked). A new drop never takes a number a locked wire has: off a
+wire whose drops were locked at 2007-1 to 2007-3, a new one is 2007-4 wherever it is. <b>Tap numbers end in</b>, just under it, picks how:
 <b>-1, -2, -3</b> (2007-1), <b>a, b, c</b> (2007a) or <b>-a, -b, -c</b> (2007-a). A tap off a
 tap takes the other kind, without a dash: 2007-1a, 2007a1, 2007-a1, and one off that the first
 kind again (2007-1a1). Letters are lowercase, so a tap is never taken for a distribution
@@ -1906,7 +1925,9 @@ last.</li>
 <li>Numbers are given in the sheet's <b>numbering order</b> (the project's, Project properties,
 Schematic, unless Sheet properties gives the sheet its own: across then down, down then across,
 or along the wires) and then <b>kept</b>: drawing more doesn't renumber what's there. A new
-wire takes the lowest free number of its page, so a deleted number comes back.</li>
+wire takes the lowest free number of its page, so a deleted number comes back. When a page's
+number changes (a sheet added before it, or a bill of materials growing a page), its wires
+keep their counts on the new page, as device tags do: 1510 becomes 1610.</li>
 <li>When two wires are joined, the lower number stays; when one is cut in two (a symbol placed
 on it, Trim), the part later in order takes a new number.</li>
 <li><b>Double-click a wire</b> to type its number (for it and every wire joined to it).
@@ -2008,7 +2029,9 @@ never numbers its wire by an old name: it always takes its own wire's number, un
 number was typed through it (below). A wire has one source: a second source arrow of the same
 name on another wire (a rung copied before 0.30.8, which kept its arrow's name) isn't joined
 to the first; numbering gives its wire a number of its own and the arrow takes it, as
-Renumber sheet, Update numbers or any edit on the project does for a project saved so. Two
+Renumber sheet, Update numbers or any edit on the project does for a project saved so. It
+takes its wire's number also when another arrow pair already goes by that number on the same
+wire (a number typed on a wire it is joined to), but not one a pair on another wire has. Two
 sources of one name that each wire's typed number holds are marked as a duplicate ("two
 sources named 9003"). A destination arrow and its wire always show their source's number, on
 every sheet the wire reaches; a number typed on a destination's wire numbers the whole wire,
@@ -2143,13 +2166,27 @@ file's type: its header bold and kept in sight, columns wide enough, counts as n
 and goes into the PDF with the drawings: pick the bill of materials, wire list, terminal strip
 list, terminal plan, device wiring list, pull list, panel materials, devices without a footprint or the table
 of contents (below), and it comes in as a table (lines and texts on layer
-REPORT) on report sheets just after the sheet shown, as many as it takes ("Bill of materials (1
+REPORT) on report sheets just after the sheet shown, as many as it takes ("Bill of Materials (1
 of 3)"), in the room the border and title block leave; a cell too long for its column ends in
-"…". A report sheet isn't kept up to date as you draw (that would slow every change on a big
-project): <b>Update report sheets</b> (Reports menu) draws every report sheet again from the
-drawing as it is, and picking a report that has sheets already draws it again there. One Undo
-each.</p>
-<p><b>Table of contents</b> (Reports menu or the Output tab: Report sheet..., then Table of contents) lists every sheet in the
+"…". Where that room is too narrow for its columns (a wide title block strip, say), the table
+is drawn smaller to fit. The bill of materials and the table of contents keep themselves up to date: an edit that
+changes what they list (a part added, erased, retagged or given a catalog number, a sheet
+added, moved or renumbered) draws them again in that same step, and one Undo puts both back;
+moving a part or drawing wires leaves them as they are. Drawn again, they take away only the
+table they drew: what you draw or paste on their pages stays, even copies of the table's own
+lines and texts. A report's pages are all laid out alike (paper size, scale, zones, turn):
+change one page of the bill of materials or the table of contents and its other pages take
+the change in that same step. The other reports' pages take their first page's layout when
+they are drawn again.
+The other reports aren't kept up to
+date as you draw (that would slow every change on a big project): <b>Update report
+sheets</b> (Reports menu) draws every report sheet again from the drawing as it is, and picking a
+report that has sheets already draws it again there. One Undo each. Report sheets are titled in title case
+(Bill of Materials, Table of Contents, Devices without a Footprint); report sheets made before
+0.32.3 take their new titles the next time they are drawn (<b>Update report sheets</b> does it
+for all of them).</p>
+<p><b>Table of contents</b> (Reports menu or the Output tab: Report sheet..., then Table of
+Contents) lists every sheet in the
 Sheets panel's order: its page, title and revision, as its title block shows them, the
 contents page itself too. It comes in at the front of the set (move it to second in the
 Sheets panel if a cover sheet goes first) and its pages are numbered in lowercase Roman
@@ -2413,13 +2450,20 @@ it snaps and turns around).</td></tr>
 corner of its box, then the opposite corner (its lines wrap at the box's width), or press
 Enter after the first corner for no wrapping; type the text in the box that opens (Enter starts
 a new line) and click OK. Before the first click, <b>H</b> sets its height (paper inches). It
-is one object: it moves and copies whole. <b>Double-click</b> it to change its text where it
+is one object: it moves and copies whole. Selected, it has three grips: where it is placed
+(drag to move it), and the <b>left</b> and <b>right sides</b> of its box, halfway down: drag a
+side to make the box wider or narrower, and its lines wrap again to the new width while the
+other side stays where it was (a note that didn't wrap takes the width you give it; a side
+stops one text height from the other). <b>Double-click</b> it to change its text where it
 is (Enter starts a new line there, <b>Ctrl+Enter</b> keeps it, Esc drops it); right-click
 <b>Text properties...</b> changes its text, height, wrap width and the point it hangs from (top
 left ... bottom right). A DXF's or DWG's MTEXT
 comes in as one, and DXF export writes it as MTEXT.</td></tr>
 <tr><td>Move</td><td>MOVE, M</td><td>Select, base point, second point. A wire end it leaves
-less than 0.01" from a pin or another wire is put on it.</td></tr>
+less than 0.01" from a pin or another wire is put on it. A move that would leave a wire running
+through a pin it didn't touch (joining it to that pin) is refused, and the command line says
+which pin: move it less far, or to one side of the pin. An end put on a pin still lands
+there.</td></tr>
 <tr><td>Copy objects</td><td>COPY, CO, CP</td><td>Select, base point, then as many copies as
 you place (Enter ends). A copied wire end less than 0.01" from a pin or another wire is put on
 it.</td></tr>
@@ -2484,7 +2528,9 @@ polylines, circles and the rest are left out too.</td></tr>
 back to the nearest crossing objects on either side (every object is a cutting edge, as in
 AutoCAD's quick mode). An object nothing crosses is erased. As the cursor goes over an
 object, only the piece a click there would cut away lights up. A wire trimmed where it only
-crossed another wire stops 1/16" on paper short of it, unconnected (as Trim wire). A cut that
+crossed another wire stops 1/16" on paper short of it, unconnected (as Trim wire); so does
+one cut at an edge a hair from a wire or pin it doesn't join, rather than end so near it that
+it looks joined. A cut that
 would leave a wire's two pieces less than 1/32" apart on paper (between two cutting edges a hair
 apart, a symbol's arcs say) isn't made: they would look like one wire. U undoes the
 last trim.</td></tr>
@@ -2627,7 +2673,10 @@ It moves the drawing by whole inches (by 1/2", 1/4" or 1/8" when the room is tig
 on the snap grid stays on it and new wires still meet the old ones; turning a sheet and opening a
 DXF or DWG move it the same way.
 It measures the drawing as it will be at each scale it tries: text, dimensions and tags keep
-their size on paper, so they take more of the drawing at a smaller scale. With nothing drawn yet, give the <b>Cabinet size</b> (width, height and,
+their size on paper, so they take more of the drawing at a smaller scale. On a page of the
+bill of materials or the table of contents, which keep themselves up to date, Fit (and the
+status bar's "doesn't fit") measures only what else you drew there: the table is drawn again
+at its place on the paper at whatever scale the page gets. With nothing drawn yet, give the <b>Cabinet size</b> (width, height and,
 optionally, depth, in inches): Fit then makes room for the cabinet's front and, with a depth,
 its side beside it, so you can draw the outside of the cabinet as well as the backplate. The
 size is kept with the sheet, and the next panel sheet offers the one you used last.</li>
@@ -2791,14 +2840,16 @@ for anything else: a mounting slot's center (Center, for an end stop or a screw)
 of a long edge (Midpoint), its centerline (Nearest, Perpendicular), and Align objects.</li>
 <li><b>Bill of materials...</b> (Reports menu, Output tab: Reports) lists every part the project
 uses, once, with how many: one line per manufacturer and catalog number, with the
-description, the tags (CR1, CR2...) and the sheets they are on. A device and its panel
+description, the tags (CR1, CR2...) and the sheets they are on, smallest first, Roman pages
+before numbered ones (i, ii, 1, 2, 10; Panel materials lists its sheets the same way). A device and its panel
 footprint share a tag, so they are one part (the manufacturer, catalog number and description
-come from whichever has them); a contact belongs to its device and has no line of its own;
-symbols without a tag (an off-sheet connector) are not parts. An AutoCAD Electrical schematic
-component brought in with a DXF or DWG (its TAG1: CR1, M1) is a part; its contacts (TAG2) are
-not. Parts without a catalog number
-are listed by their block's name (a drawing brought in from AutoCAD: its terminals, modules
-and drives, counted), or left out with the box unticked. DIN rail and wire duct come last, as
+come from whichever has them); a contact belongs to its device and has no line of its own.
+Only tagged parts are listed: a block without a tag (an off-sheet connector, a ground, a
+footprint placed with none) is not a part, while a device still waiting for its number (CR?)
+is. A strip's terminal footprints, tagged TB1 and numbered, are a part each (TB1-1,
+TB1-2...). An AutoCAD Electrical schematic component brought in with a DXF or DWG (its TAG1:
+CR1, M1) is a part; its contacts (TAG2) are not. Tagged parts without a catalog number are
+listed by their block's name, or left out with the box unticked. DIN rail and wire duct come last, as
 the stock lengths to buy (Panel materials has their cuts). The lines are numbered: a
 leader's balloon (Leader, B) can show a part's item number on the panel. <b>Save as
 CSV or Excel...</b> writes it for a spreadsheet or a purchase order. Give parts their manufacturer and
@@ -2849,6 +2900,52 @@ Leaders and multileaders in a DXF or DWG come in as leaders (a multileader's not
 number with it; a DWG's multileaders aren't readable yet).</li>
 </ul>
 
+<h3>Detail views</h3>
+<p>A <b>detail view</b> shows a part of a sheet bigger, on another sheet (or on the same one),
+and keeps showing it as that part is now: move a footprint, add a wire or renumber a terminal
+there and the detail shows it at once. Use it for a crowded corner of a panel, a terminal
+strip or a DIN rail you want to show at a readable size.</p>
+<ul>
+<li><b>Detail view</b> (DETAIL, DV, DETAILVIEW; Draw menu, and the Panel tab: Real size): pick
+two opposite corners of the window round the part to show, or type <b>C</b> first for a round
+window (click its middle, then its edge, or type its radius). Then type the detail's
+<b>scale</b>, as <code>2:1</code>, <code>1:4</code> or a plain number (paper inches per real
+inch: <code>0.5</code> is 1:2), or <code>3x</code> for three times the sheet's own; Enter takes
+twice the sheet's. Then click where the detail goes; until you click, typing another scale
+changes it, as often as you like, and the detail following the pointer shows the new size. To
+put it on another sheet, go to that sheet in the Sheets panel while the command waits: it goes
+on there.</li>
+<li>Around the window goes the <b>callout</b>: the window's outline and a bubble joined to it by
+a short line, the detail's <b>letter</b> over the page it is on (a dash when it is on the same
+sheet). The <b>detail</b> is a frame of the window's shape, with what the window holds drawn
+inside it at its scale, and its title under it: <b>DETAIL A</b>, then <b>SCALE 2:1, FROM SHEET
+4</b>. The scale is the detail's scale to real size, so a detail of a panel drawn at 1:4 shown
+at 1:2 reads SCALE 1:2.</li>
+<li>Letters go A, B, C... (then AA, AB...), skipping I, O and Q, which read as 1, 0 and O.</li>
+<li>Both texts look after themselves: renumber, move, add or delete sheets, or change a sheet's
+scale, and the bubble's page and the title follow. A new scale for the detail's sheet keeps the
+detail the same size on paper and at the same scale.</li>
+<li><b>Double-click</b> a callout to go to its detail, or a detail to go to its callout.</li>
+<li>What a detail shows is only a picture of the other sheet: it can't be selected or changed
+there, and it is never counted in the bill of materials, device tags, wire numbers or any
+report. Click the detail's frame or title to select it; inside the frame selects nothing.
+To change what it shows, change the sheet it comes from.</li>
+<li>A callout and its detail go together: erase either one and the other goes too (Undo brings
+both back), and deleting the sheet that holds one deletes the other. Copy or paste both (a
+callout and its detail on the same sheet) and the copies are a new pair with the next letter;
+a callout or a detail copied alone isn't made.</li>
+<li>Grips: a callout's window corners (a round one: its middle and its edge) change the window,
+and the detail shows the new one at once; its bubble's grip drags the bubble anywhere. A
+detail's grip moves it; <b>Scale</b> makes it bigger or smaller (its scale changes with it). To
+give a placed detail a scale of your choosing, select it and type it in the Properties panel's
+<b>Scale</b> (2:1, 1:4, 0.5 or 3x, as when making it): it grows or shrinks about its middle and
+its title follows.
+Turning or mirroring a detail moves it but keeps it upright.</li>
+<li>Its texts are paper-sized (the tag height in Project properties) and both halves go on
+layer NOTES. Printed and in PDFs a detail is drawn as you see it; in a DXF what it shows goes out
+as plain lines and texts, cut at the frame (curves as short lines), with its frame and title.</li>
+</ul>
+
 <h2>Selecting and grips</h2>
 <ul>
 <li>The object under the cursor <b>lights up</b> (a bright line with a blue glow) and the
@@ -2861,7 +2958,8 @@ and straight with Ortho). Hold <b>Ctrl</b> when you let go to leave the original
 <li><b>Ctrl+arrow keys</b> move the selection one snap step (Drafting settings, 1/8 inch to
 start) left, right, up or down; <b>Ctrl+Shift+arrow</b> a tenth of a step, for fine placement.
 Each press is one Undo; wires on a moved symbol's pins come along, and objects on locked
-layers stay.</li>
+layers stay. A press that would leave a wire running through a pin is refused, as Move refuses
+it.</li>
 <li>Over a <b>grip</b> of a selected object, the square jumps onto the grip and the arrow shows:
 a click there starts stretching it.</li>
 <li>Click an object to add it to the selection; <b>Shift</b>+click removes it. Hold
@@ -2883,7 +2981,7 @@ too).</li>
 <li><b>Select all</b> (Ctrl+A); Esc clears the selection.</li>
 <li>Selected objects show blue <b>grips</b>. Click a grip, then click where it goes, to stretch
 that end, corner, radius or text position (a symbol: its insertion point, its tag, an
-attribute shown). A polyline or rectangle also has a grip in the <b>middle of each side</b>:
+attribute shown; multi-line text: also its box's sides, for its width). A polyline or rectangle also has a grip in the <b>middle of each side</b>:
 drag it and that side moves straight out or in (a rectangle stays a rectangle, longer or
 shorter); a wire has its corners only. <b>Shift+click</b> grips to pick several (on any of
 the selected objects: the ends of a bus's wires, say): they turn red; click one of them and
@@ -2908,7 +3006,10 @@ drop-down list, in any window or on the ribbon: it scrolls the window or list th
 scrolling down a window can't change a setting by accident. Type the value, use the arrow
 keys, or click the arrows; open a list to pick from it (the wheel scrolls an open list).</li>
 <li><b>Zoom extents</b> (Ctrl+Shift+E), <b>Zoom to sheet</b> (Ctrl+0), <b>Zoom in</b> (Ctrl+=),
-<b>Zoom out</b> (Ctrl+-). Zooming out goes until the whole sheet and everything drawn take
+<b>Zoom out</b> (Ctrl+-). Zoom extents fits everything in the drawing window, between the panels
+docked around it: everything drawn and, when something is drawn on the sheet, the sheet's
+border and title block (a drawing opened away from the sheet, in its own coordinates, fits by
+itself). Zooming out goes until the whole sheet and everything drawn take
 about a quarter of the window, on a sheet with a scale too (at 1:24 the sheet is 24 times its
 paper size).</li>
 <li><b>Black drawing background</b> (on to start, as in AutoCAD): the sheet is drawn black with
@@ -3157,8 +3258,12 @@ dashed line is the edge the printer can print to), and is drawn again as you cha
 bigger.</p>
 <ul>
 <li><b>Printer</b>: the printers your computer has, and <b>PDF file</b> (it asks for the
-file's name when you click Print). <b>Paper</b> lists the sizes the printer takes, starting
-with its own; <b>Copies</b> how many of each.</li>
+file's name when you click Print). It starts with the printer you printed on last.
+<b>Paper</b> lists the sizes the printer takes, starting with the one you printed on last
+with that printer (else the printer's own, unless that is a custom size, else Letter);
+<b>Copies</b> how many of each. Some printers draw on a page of another size than the paper
+chosen and enlarge it onto the paper (a Ricoh given 11" x 17", for example); the drawing is
+fit to the page the printer really draws on, so it prints as the preview shows.</li>
 <li><b>Orientation</b>: <b>Automatic</b> (to start) turns each sheet a quarter turn when that
 prints it bigger (an ANSI B sheet on letter paper prints sideways, its title block at the top
 right, as a printer's Landscape does); <b>Portrait</b> and <b>Landscape</b> set the page's way
@@ -3341,7 +3446,8 @@ Fedora: <code>sudo dnf install fuse-libs</code>) or start it with
 ~/.local/share/KanzonasCAD/KanzonasCAD/recovery, the library in ~/Documents/KanzonasCAD
 Library. The
 same program is also a folder, <b>KanzonasCAD-v&lt;version&gt;-linux.tar.gz</b>: unpack it and
-run KanzonasCAD/KanzonasCAD (it doesn't update itself).</li>
+run KanzonasCAD/KanzonasCAD (it doesn't update itself). A symbol's attributes window and Block properties move on their own when you
+drag them, off whatever they cover (on GNOME they used to drag the whole program along).</li>
 </ul>
 
 <h2>Updates</h2>

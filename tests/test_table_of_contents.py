@@ -47,11 +47,11 @@ class TableOfContentsTest(unittest.TestCase):
         made = self.win.report_sheet("contents")
         self.assertEqual(len(made), 1)
         self.assertIs(self.p.sheets[0], made[0])
-        self.assertEqual(self.pages(), [("i", "Table of contents"), ("1", "Sheet 1"),
+        self.assertEqual(self.pages(), [("i", "Table of Contents"), ("1", "Sheet 1"),
                                         ("2", "Two"), ("3", "Panel A")])
         self.assertEqual([w.num for w in self.s1.wires()], ["101"])
         self.assertEqual(self.rows(), [["Page", "Title", "Revision"],
-                                       ["i", "Table of contents"], ["1", "Sheet 1"],
+                                       ["i", "Table of Contents"], ["1", "Sheet 1"],
                                        ["2", "Two"], ["3", "Panel A"]])
         self.p.undo()                                   # (one step)
         self.assertFalse(any(s.report == "contents" for s in self.p.sheets))
@@ -66,16 +66,16 @@ class TableOfContentsTest(unittest.TestCase):
         with self.p.edit("Move sheet") as ed:
             ed.move_sheet(0, 1)                         # (second in the set)
         self.assertEqual([r[:2] for r in self.rows()[1:]],
-                         [["1", "Power"], ["i", "Table of contents"], ["2", "Two"],
+                         [["1", "Power"], ["i", "Table of Contents"], ["2", "Two"],
                           ["3", "Panel A"], ["4", "Three"]])
         self.p.undo()
-        self.assertEqual(self.rows()[1][:2], ["i", "Table of contents"])
+        self.assertEqual(self.rows()[1][:2], ["i", "Table of Contents"])
 
     def test_with_panel_pages_numbered_apart_one_roman_sequence(self):
         self.win.report_sheet("contents")
         with self.p.edit("Project properties") as ed:
             ed.project_settings({"panel_roman": True})
-        self.assertEqual(self.pages(), [("i", "Table of contents"), ("1", "Sheet 1"),
+        self.assertEqual(self.pages(), [("i", "Table of Contents"), ("1", "Sheet 1"),
                                         ("2", "Two"), ("ii", "Panel A")])
         self.assertEqual(self.rows()[-1][:2], ["ii", "Panel A"])
 

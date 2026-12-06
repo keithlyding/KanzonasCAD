@@ -6,6 +6,144 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.33.2
+
+**New**
+- A detail view's scale can be changed after you type it: while the detail follows the pointer
+  waiting for its place, type another scale (3:1, 1:2, 4x) as often as you like. Once it is
+  placed, select it and type a new scale in the Properties panel's Scale; it grows or shrinks
+  about its middle and its title follows.
+
+**Fixed**
+- On a page whose wire numbers were locked (Lock numbers...), a new wire tapped off a locked
+  wire could get a tap number a locked wire already had (a second 2001-3), marked as a
+  duplicate. It now gets the next number no locked wire has.
+
+## 0.33.1
+
+**Fixed**
+- On Linux, dragging a symbol's attributes window or Block properties dragged the whole
+  program with it on GNOME desktops, so it couldn't be moved off the drawing it covered. Both
+  now move on their own.
+- Moving the mouse over wire duct and DIN rail on a panel sheet was laggy, most of all across
+  two ducts side by side or over duct drawn with the light hatch. Each move now looks only at
+  the part of the duct under the pointer, and passing back and forth between two objects
+  reuses their highlight instead of drawing it again: about 7 to 20 times faster.
+
+## 0.33
+
+**New**
+- Detail views (DETAIL, DV; Draw menu, Panel tab): pick a rectangle or a circle round a part of
+  a sheet, give it a scale (2:1, 1:4, 3x), and place it on that sheet or another one. The
+  detail shows that part bigger and follows it as you change it: move a footprint or add a
+  wire there and the detail shows it at once.
+- Around the part goes a callout with a bubble: the detail's letter over the page it is on.
+  Under the detail goes its title: DETAIL A, SCALE 2:1, FROM SHEET 4. Both stay true when you
+  renumber, move or delete sheets or change a scale. Letters skip I, O and Q.
+- Double-click a callout to go to its detail, or a detail to go to its callout. Erasing one
+  erases the other; copying both makes a new pair.
+- A detail is only a picture: it is never counted in the bill of materials, tags, wire numbers
+  or reports. It prints and goes into PDFs as you see it, and into a DXF as plain lines.
+
+**Fixed**
+- Adding, retagging or erasing a part in a big project draws again only the pages of the bill
+  of materials that change, not every page: about three times faster with 60 pages.
+- A bill of materials or table of contents page whose scale you changed went back to the
+  first page's scale when the list was drawn again, but what you had drawn on it kept its
+  size in inches, so it printed larger or smaller. It now changes as Sheet scale changes it.
+- A bill of materials or table of contents page given its own scale or paper size kept it
+  until some later edit, of a part or a sheet anywhere, quietly put it back, which could also
+  change how Update numbers ordered the devices drawn on it. Now the change is kept and its
+  other pages take it in the same step.
+- Update numbers and cross-references could stop with an error when, run on every sheet, it
+  made the bill of materials a page shorter. It now finishes and reports the sheets left.
+- A second source arrow with the same name as another, on a wire whose number you then typed
+  through another arrow pair, kept its old name instead of taking the wire's new number. It
+  now takes it.
+- In the Properties panel, a text's height set after choosing a text on a sheet of another
+  scale was set at that other sheet's scale (16 times too big after a 1:16 sheet). Every field
+  now works on the sheet of what you chose.
+- With "A second wire on a pin leaves it on a 45-degree lead" on, a bus drawn in one straight
+  run onto pins that already had wires had its start pulled off its own pins, and two of its
+  wires could end up on top of each other. A straight run now keeps both ends on their pins.
+- If drawing the Print window's preview ran into an error, the program could close without
+  warning. It now shows the error and keeps running.
+- A text with a field that shows less than you typed (such as {Sheets} showing 5) could be
+  selected by a window or click that reached only where the typed braces would end. It is now
+  selected only by what it shows, as it already was when it shows more.
+- Adding a sheet before others (or a bill of materials growing by a page) could change device
+  tags' numbers on the pages after it: CR202 on page 2 became CR301 on page 3 instead of
+  CR302. Tags now keep their numbers as they follow their pages.
+- Wire numbers did the same: page 15's 1510 became 1611 when its page became 16. Wire numbers
+  now keep their counts too (1510 becomes 1610), and so do the source and destination arrows
+  that show them.
+- The Properties panel showed a text smaller than 0.001" (one scaled down a long way) as
+  0.001". It shows its real height now.
+- A report drawn on a sheet left very little room by a wide title block strip came out with
+  every cell cut down to "...". When its columns can't fit, the table is now drawn smaller,
+  so every cell can be read.
+- After undoing an erase, the bill of materials could show another description for a part
+  whose tag two symbols share. It now reads the same before and after an Undo.
+- A wire following a symbol turned or moved far away could be stretched straight through the
+  pins of other symbols when no simple way into its pin was clear (the symbol's own next pin
+  right beside it), wiring them together. It now steps out beside both of its ends to find a
+  clear square way.
+
+## 0.32.4
+
+**Fixed**
+- Printing on some printers (a Ricoh on 11" x 17", for one) came out bigger than the preview
+  and cut off on two sides. The drawing is now fit to the page the printer really draws on,
+  so the print matches the preview.
+- The Print window starts with the printer and paper you printed on last, instead of the
+  printer's "Custom paper size".
+
+## 0.32.3
+
+**New**
+- Fields work on any sheet, not just the title block: type {Project} or {Drawing number} in a
+  text or multi-line text (on a title page, for example), or PAGE {Sheet} OF {Sheets} in a
+  note. It shows the value on screen, printed and in PDFs and DXFs, and follows it when the
+  value changes. Editing the text shows the braces again. Capitals don't need to match.
+- The bill of materials keeps itself up to date, as the table of contents does: adding,
+  erasing or retagging a part, giving it a catalog number, or adding, moving or renumbering
+  sheets draws its sheets again in the same step (one Undo puts it all back). Moving a part
+  or drawing wires leaves it as it is.
+- The bill of materials lists only tagged parts. A device still waiting for its number (CR?)
+  is listed; an off-sheet connector or ground is not. Each numbered terminal of a strip is a
+  part of its own (TB1-1, TB1-2...).
+- Its Sheets column lists pages smallest first, with Roman pages before numbered ones (i, ii,
+  1, 2, 10). Panel materials does the same.
+- Report sheets are titled in title case (Bill of Materials, Table of Contents). Older report
+  sheets take their new titles the next time they are drawn (Update report sheets does it for
+  all of them).
+- Multi-line text has grips on the left and right sides of its box: drag one to make the box
+  wider or narrower, and the text wraps again to fit.
+
+**Fixed**
+- Zoom extents now fits the drawing between the panels docked around it, with the sheet's
+  border and title block, instead of leaving part of it under a panel.
+- Fit on a bill of materials or table of contents page you had also drawn on picked a smaller
+  scale than your drawing needed. It now measures only your drawing: the list is drawn again
+  at its place on the paper at whatever scale the page gets.
+- A report whose later pages were added while the sheets were renumbered could list old device
+  tags, and a bill of materials could keep the room of a title block strip that had changed.
+  Both are drawn again with what is current.
+- A footprint with a device's tag typed on it but not linked to it kept the old tag when the
+  device's page moved (a bill of materials page added before it, for example), so it named a
+  device that no longer had that tag. It now follows the device's new tag.
+- Move (and Ctrl+arrow) could leave a moved wire running straight through a pin of a symbol
+  it wasn't moved with, joining the two without saying so. That move is now refused, and the
+  command line says which pin.
+- Trim could cut a wire at a line a hair from another wire or a pin (a column line of a bill
+  of materials table, say), leaving its end so near it that it looked joined. It now stops
+  short of it, as it does at a wire it only crossed.
+- Lines or texts copied from a bill of materials or table of contents and pasted on one of
+  its pages were taken away the next time the list was drawn again (at once, when parts were
+  pasted with them). The list now takes away only what it drew itself.
+- Scoot could lose track of a gauge label shared by wires of different colors lying exactly
+  over each other: clicking it afterward picked only one of them. Each one is kept now.
+
 ## 0.32.2
 
 **Fixed**

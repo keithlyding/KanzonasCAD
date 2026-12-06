@@ -20,11 +20,14 @@ PAD = 0.05
 
 
 def kinds():
-    """{key: title} of the reports a sheet can show, in menu order."""
-    return {"bom": "Bill of materials", "wires": "Wire list", "terminals": "Terminal strip list",
-            "terminal_plan": "Terminal plan", "wiring": "Device wiring list",
-            "pull": "Pull list", "materials": "Panel materials",
-            "missing_fp": "Devices without a footprint", "contents": "Table of contents"}
+    """{key: title} of the reports a sheet can show, in menu order. The titles are their
+    sheets' titles, so they are in title case (the owner, Dec 3 2026: "title pages need to
+    follow normal capitalization rules. It should be 'Bill of Materials'"): every word
+    capitalized but articles, short conjunctions and prepositions (of, a, without)."""
+    return {"bom": "Bill of Materials", "wires": "Wire List", "terminals": "Terminal Strip List",
+            "terminal_plan": "Terminal Plan", "wiring": "Device Wiring List",
+            "pull": "Pull List", "materials": "Panel Materials",
+            "missing_fp": "Devices without a Footprint", "contents": "Table of Contents"}
 
 
 CONTENTS_HEAD = ["Page", "Title", "Revision"]
@@ -65,28 +68,38 @@ def table(project, key):
     raise KeyError(key)
 
 
-def _fit(text, width):
+def _fit(text, width, f=1.0):
     """text cut to width (paper inches, as the program measures text: model.text_width)
-    with an ellipsis when it doesn't fit."""
-    room = width - 2 * PAD
-    if M.text_width(text, TEXT_H) <= room:
+    with an ellipsis when it doesn't fit; f: the table's size against the usual (_shrink)."""
+    room = width - 2 * PAD * f
+    if M.text_width(text, TEXT_H * f) <= room:
         return text
     lo, hi = 0, len(text)
     while lo < hi:                      # (the longest start that fits with the ellipsis)
         mid = (lo + hi + 1) // 2
-        if M.text_width(text[:mid] + ELLIPSIS, TEXT_H) <= room:
+        if M.text_width(text[:mid] + ELLIPSIS, TEXT_H * f) <= room:
             lo = mid
         else:
             hi = mid - 1
     return text[:lo] + ELLIPSIS if lo else ""
 
 
-def _widths(head, rows, room):
-    """Column widths (paper inches) in proportion to what they hold, fitting room."""
+def _shrink(head, room):
+    """The table's size against the usual (1.0, or less): small enough that each column has
+    the room four characters need. A title block strip leaving the drawing 2.7" of a 17"
+    sheet cut every cell of a ten-column report to an ellipsis (the sweep, 0.33, seed 7407):
+    smaller text, every cell read."""
+    need = len(head) * (M.text_width("8888", TEXT_H) + 2 * PAD)
+    return min(1.0, room / need) if need > 0 and room > 0 else 1.0
+
+
+def _widths(head, rows, room, f=1.0):
+    """Column widths (paper inches) in proportion to what they hold, fitting room; f: the
+    table's size against the usual (_shrink)."""
     want = []
     for i, h in enumerate(head):
         cells = [str(h)] + [str(r[i]) for r in rows if i < len(r)]
-        want.append(max(M.text_width(c[:60], TEXT_H) for c in cells) + 2 * PAD)
+        want.append(max(M.text_width(c[:60], TEXT_H * f) for c in cells) + 2 * PAD * f)
     total = sum(want) or 1.0
     if total <= room:
         return want
@@ -94,7 +107,7 @@ def _widths(head, rows, room):
     # or less when it wants less; the rest shared out in proportion to what more each wants.
     # Shrunk all alike, the BOM's Item column came out too narrow for "3", left empty, the
     # long battery's seed 4792)
-    floor = [min(w, M.text_width("8888", TEXT_H) + 2 * PAD) for w in want]
+    floor = [min(w, M.text_width("8888", TEXT_H * f) + 2 * PAD * f) for w in want]
     spare = room - sum(floor)
     if spare <= 0:
         f = room / (sum(floor) or 1.0)
@@ -126,30 +139,32 @@ def pages(project, sheet, head, rows):
     k = sheet.k()
     area, tb = room(project, sheet)
     x0, y0, x1, y1 = free_box(area, tb)
-    widths = _widths(head, rows, x1 - x0)
-    per = max(1, int((y1 - y0) / ROW_H) - 1)
+    f = _shrink(head, x1 - x0)
+    th, rh, pad = TEXT_H * f, ROW_H * f, PAD * f
+    widths = _widths(head, rows, x1 - x0, f)
+    per = max(1, int((y1 - y0) / rh) - 1)
     out = []
     for start in range(0, max(1, len(rows)), per):
         part = rows[start:start + per]
         ents = []
         n = len(part) + 1
         top = y1
-        bottom = top - n * ROW_H
+        bottom = top - n * rh
         right = x0 + sum(widths)
         for i in range(n + 1):
-            y = top - i * ROW_H
+            y = top - i * rh
             ents.append(M.Line((x0 * k, y * k), (right * k, y * k), layer=LAYER))
         x = x0
         for w in widths + [0.0]:
             ents.append(M.Line((x * k, top * k), (x * k, bottom * k), layer=LAYER))
             x += w
         for j, line in enumerate([head] + part):
-            y = top - (j + 1) * ROW_H + (ROW_H - TEXT_H) / 2.0
+            y = top - (j + 1) * rh + (rh - th) / 2.0
             x = x0
             for i, w in enumerate(widths):
                 val = str(line[i]) if i < len(line) else ""
                 if val:
-                    ents.append(M.Text(((x + PAD) * k, y * k), _fit(val, w), TEXT_H * k, 0.0,
+                    ents.append(M.Text(((x + pad) * k, y * k), _fit(val, w, f), th * k, 0.0,
                                        layer=LAYER))
                 x += w
         out.append(ents)
@@ -158,7 +173,7 @@ def pages(project, sheet, head, rows):
 
 # (own_layout too: a page given the first page's own size, but marked as following the
 # project, went back to the project's size at its next change of the project's settings; the
-# long battery, 0.32, seed 6411)
+# long battery, 0.32, seed 6411, and the battery, 0.32.3, seed 7101)
 LAYOUT = ("size", "cols", "rows", "col_start", "row_start", "rotation", "scale", "scale_name",
           "show_border", "show_title_block", "own_layout")
 
@@ -184,31 +199,75 @@ def _sig(project, sheet, rows):
 def contents_stale(project):
     """Does the table of contents list other rows than the sheets now give it (its first
     page's report_sig against them; what else is drawn on its pages doesn't count: an array of
-    its texts made there was taken for rows, the battery, seed 91218)? False when there is
-    none."""
+    its texts made there was taken for rows, the battery, seed 91218), or is one of its pages
+    laid out apart (_apart)? False when there is none."""
     pages = [s for s in project.sheets if s.report == "contents"]
-    return bool(pages) and pages[0].report_sig != _sig(project, pages[0],
-                                                       contents_rows(project))
+    return bool(pages) and (pages[0].report_sig != _sig(project, pages[0],
+                                                        contents_rows(project)) or
+                            _apart(pages))
 
 
-def update(ed, project, key, after=None):
+def stale(project, key):
+    """Does report key's sheets list other rows than the drawing gives it now (its first
+    page's report_sig against them), or is one of its pages laid out apart (_apart)? False
+    when it has none."""
+    pages = [s for s in project.sheets if s.report == key]
+    return bool(pages) and (pages[0].report_sig != _sig(project, pages[0],
+                                                        table(project, key)[1]) or
+                            _apart(pages))
+
+
+def _apart(pages):
+    """Is a page of a report laid out other than its first (its size, scale, zones or turn
+    changed on it alone)? Its pages are all laid out alike when it is drawn: a list kept up to
+    date by itself is drawn again in the edit that made them differ, every page taking the
+    changed one's layout (changed_page), not at some later edit of anything it lists (the
+    sweep, 0.33, seed 7501: a bill of materials' second page set to 1:60 on its own went back
+    to 1:1 when Update numbers retagged parts, and the devices drawn on it fell in other
+    zones, so Update numbers run again numbered them in another order)."""
+    first = _layout(pages[0])
+    return any(_layout(s) != first for s in pages[1:])
+
+
+def update(ed, project, key, after=None, model=None):
     """A report's sheets drawn again from the drawing (made when it has none, after the sheet
     after or at the end; a table of contents at the front, the owner: "either first or
     second": moved, it stays where it was put): its old report sheets replaced by as many as
-    it takes now. Returns its sheets. A table of contents is drawn again once more when its
+    it takes now, every one laid out as its first or, given, as page model of it
+    (changed_page). Returns its sheets. A table of contents is drawn again once more when its
     own pages came or went (its rows hold their page numbers)."""
-    made, rows = _update(ed, project, key, after)
+    made, rows = _update(ed, project, key, after, model)
     for _i in range(2):
-        # (a table of contents lists its own pages' numbers and titles: drawn again when
-        # drawing it changed them, a page more or a title put back)
-        if key != "contents" or table(project, key)[1] == rows:
+        # (a table of contents lists its own pages' numbers and titles, and any report the
+        # pages of the sheets after it, which its own pages coming in renumber: drawn again
+        # when drawing it changed them; the battery, 0.32.3, seed 7101: a bill of materials
+        # made before numbered pages listed their old numbers)
+        if table(project, key)[1] == rows:
             break
         made, rows = _update(ed, project, key, after)
     return made
 
 
-def _update(ed, project, key, after):
+def changed_page(project, key, ops):
+    """The page of report key, other than its first, whose layout (paper size, scale, zones,
+    turn) the edit of ops changed, so that it is laid out apart: the layout to draw every page
+    in (the user's change kept and given to the others, not undone, which, through Sheet scale,
+    resized texts it had kept the size of; the sweep, 0.33, seed 7501). None when the first
+    page's layout changed too, or none did."""
+    pages = [s for s in project.sheets if s.report == key]
+    if len(pages) < 2 or not _apart(pages):
+        return None
+    ids = {op[1] for op in ops if op[0] == "meta" and
+           any(op[2].get(k) != op[3].get(k) for k in LAYOUT)}
+    if pages[0].id in ids:
+        return None
+    first = _layout(pages[0])
+    return next((s for s in pages[1:] if s.id in ids and _layout(s) != first), None)
+
+
+def _update(ed, project, key, after, model=None):
     title = kinds()[key]
+    ed.reports.add(key)
     old = [s for s in project.sheets if s.report == key]
     if old:
         at = project.sheets.index(old[0])
@@ -218,11 +277,21 @@ def _update(ed, project, key, after):
         at = project.sheets.index(after) + 1
     else:
         at = len(project.sheets)
-    shape = old[0] if old else project.make_sheet(title, "report")
+    shape = model if model is not None and model in old else \
+        old[0] if old else project.make_sheet(title, "report")
     head, rows = table(project, key)
-    # (a table of contents, drawn again at every change of the sheets, takes away only its
-    # table: what was drawn on its page stays)
-    own = (lambda e: e.layer == LAYER) if key == "contents" else (lambda e: True)
+    # (a table of contents or bill of materials, drawn again by itself at every change, takes
+    # away only its table: what was drawn on its page stays; the battery, 0.32.3, seed 8102: a
+    # symbol placed on a bill of materials page was erased by the list drawn again for it),
+    # the pieces it drew there by their ids (Sheet.report_ids): a copy of one of them pasted
+    # on its page is on its layer too, and stays (the long battery, 0.32.3, seed 32305, step
+    # 2614: the parts pasted with it drew the list again in the same step); a page drawn
+    # before 0.32.3, by its layer
+    def own(s):
+        if key not in ("contents", "bom"):
+            return lambda e: True
+        ids = set(s.report_ids)
+        return lambda e: e.layer == LAYER and (not ids or e.id in ids)
     got = pages(project, shape, head, rows)
     if LAYER not in project.layers:
         ed.layer(LAYER, None, M.Layer(LAYER).to_dict())
@@ -232,12 +301,31 @@ def _update(ed, project, key, after):
         # (every page laid out as the first, the table drawn for it: a page whose scale was
         # changed on its own drew the first page's table eight times too big, the battery's
         # seed 409)
+        same = False
         if i < len(old):
             s = old[i]
-            for eid, e in list(s.entities.items()):
-                if own(e):
-                    ed.remove(s, eid)
-            ed.sheet_meta(s, title=name, **_layout(shape))
+            lay = _layout(shape)
+            rescale = s is not shape and abs(s.scale - shape.scale) > 1e-12
+            # (a page of the table of contents or bill of materials, drawn again at every
+            # change, whose table comes out as it is already drawn is left as it is: one part
+            # added to 2,000 took away and drew again all 63 pages, 13,000 pieces, 0.5 s on
+            # main's Linux build of 0.33, where only the last page had changed; the other
+            # reports clear their whole page, what else was put there too: the long battery,
+            # seed 6881, a pull sheet's page kept something drawn past its border)
+            same = key in ("contents", "bom") and not rescale and _drawn_as(s, ents)
+            if not same:
+                mine = own(s)
+                for eid, e in list(s.entities.items()):
+                    if mine(e):
+                        ed.remove(s, eid)
+            if rescale:
+                # (the first page too, when another gives the layout: changed_page)
+                # (a page whose scale was changed on its own takes the first page's as Sheet
+                # scale gives it: what else is drawn there keeps its size on paper, a detail
+                # view its scale; the sweep, 0.33, seed 6810: a detail on a bill of
+                # materials page read 2:1 while it was drawn 32 times too big)
+                ed.sheet_scale(s, shape.scale, shape.scale_name)
+            ed.sheet_meta(s, title=name, **lay)
         else:
             s = project.make_sheet(name, "report")
             meta = s.meta_dict()
@@ -245,14 +333,32 @@ def _update(ed, project, key, after):
             s.set_meta(meta)
             s.report = key
             ed.add_sheet(s, at + i)
-        for e in ents:
-            ed.add(s, e)
+        if not same:
+            ed.sheet_meta(s, report_ids=[ed.add(s, e).id for e in ents])
         made.append(s)
     for s in old[len(got):]:
         ed.remove_sheet(s)
     if made:
         ed.sheet_meta(made[0], report_sig=_sig(project, made[0], rows))
     return made, rows
+
+
+def _drawn_as(s, ents):
+    """Whether the pieces report page s drew last (Sheet.report_ids, in the order drawn) are
+    ents, piece for piece, but for their ids."""
+    ids = s.report_ids
+    if not ids or len(ids) != len(ents):
+        return False
+    for i, e in zip(ids, ents):
+        o = s.entities.get(i)
+        if o is None or type(o) is not type(e):
+            return False
+        a, b = o.to_dict(), e.to_dict()
+        a.pop("id", None)
+        b.pop("id", None)
+        if a != b:
+            return False
+    return True
 
 
 def update_all(ed, project):

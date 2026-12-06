@@ -4,17 +4,15 @@ and catalog number, with how many, their description, tags and sheets.
 A part is a device placed on a schematic (a symbol that gets a tag: a coil, a pushbutton) or
 a footprint on a panel; a device and its footprint share a tag, so they are one part, their
 manufacturer, catalog number and description taken from whichever has them. A contact belongs
-to its device (not a part of its own); symbols without a tag (an off-sheet connector, a
-ground) are not parts. DIN rail and wire duct come in as the stock lengths to buy (Panel
+to its device (not a part of its own). Only tagged parts are listed (the owner, Dec 3 2026:
+"only shows tagged devices, as opposed to every block"): a block without a tag (an off-sheet
+connector, a ground, a footprint placed with none) is not a part; a device still waiting for
+its number (CR?) is. DIN rail and wire duct come in as the stock lengths to buy (Panel
 materials).
 """
 
 from . import materials, tags
-from .model import Insert, RATING_FIELDS, attr_display
-
-
-def _sheet_key(n):
-    return (len(n), n)
+from .model import RATING_FIELDS, attr_display, page_key
 
 
 def parts(project, unnumbered=True):
@@ -24,8 +22,11 @@ def parts(project, unnumbered=True):
     by_tag, loose = {}, []
     for s in project.sheets:
         num = project.sheet_number(s)
-        for e in s.entities.values():
-            if not isinstance(e, Insert) or e.defn is None:
+        # (in the order they were made, by id, not the sheet's: a part erased and put back by
+        # Undo comes last there, and the first of a tag gives its description, so the list
+        # read otherwise after an Undo than before; the sweep, 0.33, seed 7409)
+        for e in sorted(s.inserts(), key=lambda x: x.id):
+            if e.defn is None:
                 continue
             d = e.defn
             if d.kind == "symbol" and not tags.is_device(e) and not (
@@ -49,7 +50,13 @@ def parts(project, unnumbered=True):
             rec = {"tag": a.get("TAG", "").strip(), "mfr": a.get("MFR", "").strip() or
                    d.manufacturer, "cat": a.get("CAT", "").strip() or d.catalog,
                    "desc": desc, "block": d.shown_name, "sheets": {num}}
-            if rec["tag"] and not rec["tag"].endswith("?"):
+            if not rec["tag"]:
+                continue                # (no tag: not a part, the owner, Dec 3 2026)
+            term = (a.get("TERM") or "").strip()
+            if term and not rec["tag"].endswith("?"):
+                # (a strip's terminals share its tag, TB1: each is a part, TB1-1, TB1-2...)
+                rec["tag"] = "%s-%s" % (rec["tag"], term)
+            if not rec["tag"].endswith("?"):
                 got = by_tag.get(rec["tag"])
                 if got is None:
                     by_tag[rec["tag"]] = rec
@@ -95,7 +102,7 @@ def rows(project, unnumbered=True):
     for i, g in enumerate(lines, 1):
         g["item"] = i
         g["tags"] = sorted(g["tags"], key=_natural)
-        g["sheets"] = sorted(g["sheets"], key=_sheet_key)
+        g["sheets"] = sorted(g["sheets"], key=page_key)     # (Roman pages first)
     return lines
 
 

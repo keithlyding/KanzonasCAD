@@ -7,7 +7,7 @@ than a stock length takes as many whole lengths as it needs (butted together). S
 no width here (round up yourself if your cuts lose material).
 """
 
-from .model import Rail, Duct, fmt_inches, size_text, RAIL_PROFILES
+from .model import Rail, Duct, fmt_inches, size_text, RAIL_PROFILES, page_key
 
 TOL = 1e-6
 
@@ -67,7 +67,7 @@ def rows(project):
         g["cuts"].sort(reverse=True)
         g["total"] = sum(g["cuts"])
         g["sticks"], _plan = pack(g["cuts"], g["stock"])
-        g["sheets"] = sorted(g["sheets"], key=lambda n: (len(n), n))
+        g["sheets"] = sorted(g["sheets"], key=page_key)     # (Roman pages first)
         out.append(g)
     return out
 

@@ -54,6 +54,7 @@ def _bends(path, a, b, limit=LASSO_BEND):
 
 
 GLOW_LIMIT = 6000           # path elements past which the hover glow is drawn plainly
+LIT_KEEP = 3                # lit pictures kept (each the size of the view)
 
 
 def glow_paths(e):
@@ -129,6 +130,7 @@ class CadView(QWidget):
     sheetChanged = Signal()
     editTextRequested = Signal(object)
     titleBlockDoubleClicked = Signal()
+    detailPartnerRequested = Signal(object)     # (a detail's callout or view: go to the other)
     attributesRequested = Signal(object)        # a block reference double-clicked
     wireNumberRequested = Signal(object)        # a wire double-clicked
     contextMenuWanted = Signal(object)          # global QPoint
@@ -216,6 +218,7 @@ class CadView(QWidget):
         self.picked_grips = set()       # {(entity id, grip index)}: grips picked with Shift
         self._picture = None            # (key, QPixmap): the drawing as last drawn
         self._lit = None                # (key, QPixmap): that, with the selection lit
+        self._lit_recent = []           # [(key, QPixmap)]: the last few of those (LIT_KEEP)
         self._sel_picture = None        # (key, QPixmap): the picture with the selection
         self._shift_cache = None        # (key, objects, paths): what a Move preview slides
         self._glow_paths = {}           # id -> (entity, paths): the hover glow's, kept
@@ -483,14 +486,16 @@ class CadView(QWidget):
     def zoom(self, how):
         s = self.sheet()
         if how in ("sheet", "extents"):
-            if how == "extents":
-                bb = s.extents()
-                if bb is None:
-                    w, h = s.paper()
-                    bb = (0, 0, w, h)
-            else:
-                w, h = s.paper()
-                bb = (0, 0, w, h)
+            w, h = s.paper()
+            bb = (0, 0, w, h)
+            drawn = s.extents() if how == "extents" else None
+            if drawn is not None:
+                # everything drawn, and the sheet's border and title block when it's drawn on
+                # the sheet (the owner, Dec 3 2026: the title block ran off past the right
+                # panel; "Extents needs to show everything in the current displayable area");
+                # a drawing opened away from the sheet, in its own coordinates, by itself
+                on = drawn[0] <= w and drawn[2] >= 0 and drawn[1] <= h and drawn[3] >= 0
+                bb = G.bbox_union(bb, drawn) if on else drawn
             bw, bh = max(bb[2] - bb[0], 1e-3), max(bb[3] - bb[1], 1e-3)
             vw, vh = max(self.width(), 100), max(self.height(), 100)
             self.scale = max(1e-9, min(vw / bw, vh / bh) * 0.94)   # (any size shown)
@@ -566,7 +571,14 @@ class CadView(QWidget):
         """The visible, unlocked entity nearest p within the pickbox (only: of that class)."""
         rect, r = self._near(p, PICKBOX)
         best, bd = None, None
-        for e in self.sheet().query(rect):
+        ren = self.renderer()
+        # (a text with fields is picked by what it shows, which can reach past what's typed)
+        shown = dict((e.id, f) for e, f in ren.shown_near(rect)) if ren.field_ids else {}
+        cands = self.sheet().query(rect)
+        if shown:
+            ids = {e.id for e in cands}
+            cands = list(cands) + [self.sheet().entities[i] for i in shown if i not in ids]
+        for e in cands:
             if not self.layer_visible(e.layer) or self.layer_locked(e.layer):
                 continue
             if only is not None and not isinstance(e, only):
@@ -579,7 +591,7 @@ class CadView(QWidget):
                     continue
                 d = min(w.distance(p) for w in parts)
             else:
-                d = e.distance(p)
+                d = (shown.get(e.id) or ren.shown(e)).distance(p)
             if d <= r and (bd is None or d < bd):
                 best, bd = e, d
         return best
@@ -961,6 +973,16 @@ class CadView(QWidget):
         cands = self.sheet().query(rect)
         if limit is not None and len(cands) > limit:
             return None
+        ren = self.renderer()
+        # (a text with fields is selected by what it shows)
+        shown = dict((e.id, f) for e, f in ren.shown_near(rect)) if ren.field_ids else {}
+        if ren.field_ids:
+            # (and one the index found by what's typed, whose filled-in box is off the window:
+            # by what it shows too; the sweep, 0.33, seed 7210: "{Sheets}" showing "5" was
+            # caught by a crossing that reached only past the 5)
+            ids = {e.id for e in cands}
+            cands = [shown.get(e.id) or ren.shown(e) for e in cands] + [
+                f for i, f in shown.items() if i not in ids]
         found = set()
         for e in cands:
             if not self.layer_visible(e.layer) or self.layer_locked(e.layer):
@@ -1297,6 +1319,10 @@ class CadView(QWidget):
                 self._window = None
                 self.attributesRequested.emit(ent)
                 return
+            if isinstance(ent, (M.Callout, M.Detail)):
+                self._window = None
+                self.detailPartnerRequested.emit(ent)
+                return
             if isinstance(ent, M.Wire):
                 self._window = None
                 self.wireNumberRequested.emit(ent)
@@ -1372,9 +1398,19 @@ class CadView(QWidget):
                 not self.layer_locked(sheet.entities[i].layer)]
         if not ents:
             return 0
-        with self.edit("Move") as ed:
-            for ent in ents:
-                ed.change(sheet, ent.moved(dx, dy))
+        olds = {e.id: e for e in ents if isinstance(e, M.Wire)}
+        was = C.pins_met(sheet, olds)
+        try:
+            with self.edit("Move") as ed:
+                for ent in ents:
+                    ed.change(sheet, ent.moved(dx, dy))
+                hit = C._pins_crossed(sheet, olds, was)
+                if hit:
+                    raise C._CrossesPin(hit[0])
+        except C._CrossesPin as why:
+            # (refused as Move refuses it: a wire's run left through a pin joins it)
+            C.say_crossed(self, why.args[0], "nudge it on past the pin, or to one side")
+            return 0
         self.messaged.emit("Moved %d object(s) %s" % (len(ents), _step_text(dx, dy)))
         self.update()
         return len(ents)
@@ -1521,6 +1557,13 @@ class CadView(QWidget):
         got = self._lit
         if got is not None and got[0] == key:
             return got[1]
+        for k, pm in self._lit_recent:
+            if k == key:
+                # (lit just before: the pointer going back and forth between two objects,
+                # two wire ducts side by side, lit each one's glow again on every crossing;
+                # the owner, Dec 5 2026)
+                self._lit = (k, pm)
+                return pm
         if got is not None and hover is None and got[0][3] is None and \
                 got[0][:2] == key[:2] and got[0][2] < key[2]:
             # a window or lasso growing: only what it has just taken in is lit on the picture
@@ -1567,6 +1610,8 @@ class CadView(QWidget):
             # picture would be destroyed while painted on, and Qt may crash)
             p.end()
         self._lit = (key, pm)
+        self._lit_recent = [(key, pm)] + [x for x in self._lit_recent
+                                          if x[0][0] == key[0]][:LIT_KEEP - 1]
         return pm
 
     def paintEvent(self, _e):
@@ -1739,9 +1784,10 @@ class CadView(QWidget):
     def _paint_selected(self, p, pal):
         """The selected objects, dashed."""
         s = self.sheet()
-        key = (s.version, frozenset(self.sel))
+        ren = self.renderer()
+        key = (s.version, frozenset(self.sel), ren._field_sig)
         if self._sel_cache is None or self._sel_cache[0] != key:
-            ents = [s.entities[i] for i in self.sel if i in s.entities]
+            ents = [ren.shown(s.entities[i]) for i in self.sel if i in s.entities]
             self._sel_cache = (key, entities_path(ents))
         strokes, fills = self._sel_cache[1]
         pen = QPen(pal.select, 2)
@@ -1770,6 +1816,9 @@ class CadView(QWidget):
             else:
                 lit.append(s.entities[h.id])
         if lit:
+            ren = self.renderer()
+            if ren.field_ids:
+                lit = [ren.shown(e) for e in lit]       # (a text as it shows, fields filled)
             self._paint_glow(p, lit)
 
     def _paint_glow(self, p, ents):

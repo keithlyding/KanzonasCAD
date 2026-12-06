@@ -565,6 +565,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         self._cmd_act("leader", "L&eader", C.LeaderCmd, "Leader")
         self._cmd_act("dash_box", "Dashed bo&x", C.DashBoxCmd, "Dashed box")
         self._cmd_act("dash_poly", "Dashed &polygon", C.DashPolygonCmd, "Dash poly")
+        self._cmd_act("detail", "De&tail view", C.DetailCmd, "Detail view")
         self._cmd_act("ladder", "La&dder", C.LadderCmd, "Ladder")
         self._cmd_act("hatch", "&Hatch", C.HatchCmd, "Hatch")
         self._cmd_act("mtext", "&Multiline text", C.MTextCmd, "Multiline text")
@@ -884,7 +885,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         for k in ("line", "polyline", "rect", "CIRCLE", "arc", "text", "mtext", "hatch", None,
                   "wire", "bus", "ladder",
                   "wire_cross", "sig_arrows", "fan", None,
-                  "dim_linear", "dim_aligned", "leader", "dash_box", "dash_poly", None, "rail",
+                  "dim_linear", "dim_aligned", "leader", "dash_box", "dash_poly", "detail", None, "rail",
                   "duct"):
             if k == "CIRCLE":
                 cm = m.addMenu("&Circle")
@@ -1061,7 +1062,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                  a["erase"], a["align_obj"], a["distribute"]]),
             ("Dimensions", "small", [a["dim_linear"], a["dim_aligned"], a["leader"],
                                       a["dim_units"]]),
-            ("Real size", "small", [a["scale"], a["sheet_scale"]]),
+            # (Detail view, 0.33: a blowup of a part of a panel, on this sheet or another)
+            ("Real size", "small", [a["scale"], a["sheet_scale"], a["detail"]]),
             ("Arrange", "large", [a["align_obj"], a["distribute"]]),
             # (Terminal strips: on the Panel tab, as AutoCAD Electrical's terminal strip editor)
             ("Terminals", "large", [a["terminal_strips"], a["term_fp_num"],
@@ -1244,6 +1246,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         v.sheetChanged.connect(lambda v=v: self._ribbon_for_sheet(v))
         v.commandChanged.connect(self._update_ui)
         v.editTextRequested.connect(self.edit_text)
+        v.detailPartnerRequested.connect(self.go_to_partner)
         v.titleBlockDoubleClicked.connect(self.project_properties)
         v.attributesRequested.connect(self.edit_attributes)
         v.wireNumberRequested.connect(self.edit_wire_number)
@@ -3136,7 +3139,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         from . import tags
         meta = cur.meta_dict()
         for k in ("id", "number", "xref_shown", "xref_frozen", "no_dots", "number_from",
-                  "udts", "udt_types"):
+                  "udts", "udt_types", "report_ids"):
             meta.pop(k, None)
         meta["title"] = copy_title(cur.title, [x.title for x in p.sheets])
         s = p.make_sheet(meta["title"])
@@ -4125,6 +4128,27 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         v.zoom_to(e.bbox(), (LEAST[0] * k, LEAST[1] * k))
         return True
 
+    def go_to_partner(self, ent):
+        """A detail view's callout double-clicked: its detail shown, and the other way round
+        (0.33)."""
+        v = self.view()
+        if v is None:
+            return
+        from . import details
+        got = details.partner(v.project, v.sheet(), ent)
+        if got is None:
+            self._say("Its other half isn't there")
+            return
+        s, e = got
+        if v.cmd is not None:
+            v.cancel()
+        if s.id != v.sheet_id:
+            self._leave_title_block(v)
+            v.show_sheet(s.id)
+        v.set_selection({e.id})
+        k = s.k()
+        v.zoom_to(e.bbox(), (8.0 * k, 6.0 * k))
+
     def show_materials(self):
         v = self.view()
         if v is None:
@@ -4634,7 +4658,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             return
         from . import fpnumber, tags, wirenums, xrefs
         p = v.project
-        sheets = [s for s in got["sheets"] if s is not p.title_block]
+        # (a sheet chosen that is no longer in the project, a report's page an edit took away
+        # since: left out; the sweep, 0.33, seed 7610)
+        sheets = [s for s in got["sheets"] if s is not p.title_block and s in p.sheets]
+        if not sheets:
+            return
         done = []
         # (terminals and footprints tagged TB901-1, typed so before 0.31.1: read as strip and
         # number if the answer is Yes, the whole project's, in this same step)
@@ -4658,6 +4686,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             if got["xrefs"]:
                 n = xrefs.update(ed, p, [s for s in sheets if not s.xref_frozen])
                 done.append("cross-references on %d sheet(s)" % n)
+        # (a report's page the edit took away, a bill of materials drawn again a page shorter
+        # with its parts retagged: not said; the sweep, 0.33, seed 7610)
+        sheets = [s for s in sheets if s in p.sheets]
+        frozen = [s for s in frozen if s in p.sheets]
         msg = "Updated on sheet(s) %s: %s" % (", ".join(str(p.sheet_number(s)) for s in sheets),
                                               "; ".join(done))
         self._no_source(sheets)
@@ -5127,7 +5159,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                   "lay_lock", "lay_unlock",
                   "line", "polyline", "rect", "circle", "circle_d", "circle_2p", "circle_3p",
                   "circle_ttr", "arc", "text", "move", "copy", "rotate",
-                  "scale", "mirror", "array", "array_edit", "offset", "dash_box", "dash_poly", "ladder", "number",
+                  "scale", "mirror", "array", "array_edit", "offset", "dash_box", "dash_poly", "detail", "ladder", "number",
                   "erase", "trim", "join", "paste",
                   "scoot", "align_dev", "align_obj", "distribute", "trim_wire", "wire_label", "wire_size", "wire_color", "del_wire", "del_dot",
                   "clean_wires", "del_comp", "wire_layers"):

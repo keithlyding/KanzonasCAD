@@ -18,7 +18,8 @@ from PySide6.QtGui import (QPainter, QPainterPath, QPen, QColor, QBrush, QFont, 
 
 from . import model as M
 from . import geometry as G
-from .sheetframe import border_entities, title_block_entities, shows, frame_sig
+from .sheetframe import (border_entities, title_block_entities, shows, frame_sig,
+                         field_values, filled, has_fields)
 
 CHUNK = 256
 FONT_PX = 100.0                 # glyphs are made at this size, then scaled to the text height
@@ -354,6 +355,15 @@ class SheetRenderer:
         self._dots = None               # (sheet version, path) of the wire junction dots
         self._xrefs = None              # (references shown, path) of the cross-references
         self._wiring = None             # (labels, their text items): terminal wire labels
+        self._details = {}              # {detail id: DetailRenderer}: what each detail shows
+        # texts and notes with fields in braces: their ids, the chunks they are in, and the
+        # values they were last drawn with (drawn again when those change: a field typed in
+        # Project properties, the sheet renumbered...)
+        self.field_ids = set()
+        self._field_chunks = set()
+        self._field_sig = None
+        self._values = None
+        self._shown = {}                # id: (entity, values signature, filled copy)
 
     def set_dark(self, dark):
         if dark != self.pal.dark:
@@ -366,17 +376,58 @@ class SheetRenderer:
         return tuple((n, l.color, l.visible, l.wire_color)
                      for n, l in self.project.layers.items())
 
+    def values(self):
+        """The field values this sheet's texts are filled in with now."""
+        if self._values is None:
+            self._values = field_values(self.project, self.sheet)
+        return self._values
+
+    def shown(self, e):
+        """e as drawn: a text or note with its fields filled in (sheetframe.filled), the same
+        object while it and the values stay the same (the view's highlight keeps each
+        object's drawing by it)."""
+        if e.id not in self.field_ids or self.sheet is self.project.title_block:
+            return e
+        got = self._shown.get(e.id)
+        if got is None or got[0] is not e or got[1] != self._field_sig:
+            got = self._shown[e.id] = (e, self._field_sig, filled(e, self.values()))
+        return got[2]
+
+    def shown_near(self, box):
+        """The texts and notes with fields whose filled-in box reaches box, as (entity,
+        shown): a filled-in text can reach past its typed one, where the sheet's index doesn't
+        look."""
+        self._refresh()
+        out = []
+        for i in self.field_ids:
+            e = self.sheet.entities.get(i)
+            if e is not None:
+                f = self.shown(e)
+                bb = f.bbox()
+                if bb[0] <= box[2] and bb[2] >= box[0] and bb[1] <= box[3] and \
+                        bb[3] >= box[1]:
+                    out.append((e, f))
+        return out
+
     def _refresh(self):
         s = self.sheet
+        self._values = None
         sig = (self._layer_sig(), self.pal.dark)
         if sig != self._sig:
             self._sig = sig
             self.chunks.clear()
+            self.field_ids = set()
+            self._field_chunks = set()
             s.touched = set()
             keys = {eid // CHUNK for eid in s.entities}
         else:
             keys = {eid // CHUNK for eid in s.touched}
             s.touched = set()
+        if self._field_chunks:
+            vs = tuple(sorted(self.values().items()))
+            if vs != self._field_sig:
+                self._field_sig = vs
+                keys |= self._field_chunks
         if not keys:
             return
         by_chunk = {k: [] for k in keys}
@@ -384,7 +435,20 @@ class SheetRenderer:
             k = eid // CHUNK
             if k in by_chunk and not isinstance(e, M.WireCross):
                 by_chunk[k].append(e)
+        tb = s is self.project.title_block       # (its fields are filled on each sheet)
         for k, ents in by_chunk.items():
+            self.field_ids.difference_update([i for i in self.field_ids if i // CHUNK == k])
+            got = [] if tb else [e for e in ents if has_fields(e)]
+            if got:
+                self.field_ids.update(e.id for e in got)
+                self._field_chunks.add(k)
+                vals = self.values()
+                # (every chunk with fields is drawn with these now: drawn again above when
+                # they changed)
+                self._field_sig = tuple(sorted(vals.items()))
+                ents = [filled(e, vals) for e in ents]
+            else:
+                self._field_chunks.discard(k)
             ch = _Chunk()
             self._fill_chunk(ch, ents)
             if ch.strokes or ch.fills or ch.areas or ch.texts or ch.pictures:
@@ -474,11 +538,16 @@ class SheetRenderer:
                         p = ch.stripes[k2] = PathList()
                     add_entity(p, e)
 
+    def _keeps(self, box):
+        """Is something in box (x0, y0, x1, y1) drawn? (A detail view's: only what reaches
+        its window, DetailRenderer.)"""
+        return True
+
     def _paint_dots(self, painter):
         """Junction dots where wires join (worked out again only when the sheet changed)."""
         s = self.sheet
         if self._dots is None or self._dots[0] != s.version:
-            self._dots = (s.version, _dots_path(s))
+            self._dots = (s.version, _dots_path(s, self._keeps))
         path = self._dots[1]
         if path.isEmpty():
             return
@@ -534,9 +603,10 @@ class SheetRenderer:
                      for t in wirenums.labels(self.project, self.sheet) +
                      wirenums.gauge_labels(self.project, self.sheet))
         if self._xrefs is None or self._xrefs[0] != (shown, nums):
-            refs = [text_item(xrefs.text_item(t)) for t in shown]
-            items = [text_item(t) for t in wirenums.labels(self.project, self.sheet)]
-            items += [text_item(t) for t in wirenums.gauge_labels(self.project, self.sheet)]
+            keep = self._keeps
+            refs = [text_item(t) for t in (xrefs.text_item(x) for x in shown) if keep(t.bbox())]
+            items = [text_item(t) for t in wirenums.labels(self.project, self.sheet) +
+                     wirenums.gauge_labels(self.project, self.sheet) if keep(t.bbox())]
             self._xrefs = ((shown, nums), (refs, items))
         refs, items = self._xrefs[1]
         # (the cross-references on their layer XREFS: its color, and hidden with it; a
@@ -548,7 +618,8 @@ class SheetRenderer:
                 view)
         num_color = self.pal.color(self.project, M.Text((0, 0), "", 0.1, layer="SYMBOLS"))
         draw_texts(painter, items, num_color, outlines, view)
-        joined = xrefs.links(self.project, self.sheet)
+        joined = [(a, b) for a, b in xrefs.links(self.project, self.sheet)
+                  if self._keeps(_box_of(a, b))]
         if joined:
             # (a pushbutton's contact blocks in its column: the dashed line joining them, in
             # the symbols' color, as drawn in the symbols' own dashed links)
@@ -562,7 +633,9 @@ class SheetRenderer:
             painter.setPen(pen)
             painter.setBrush(Qt.NoBrush)
             painter.drawPath(path)
-        rings = wirenums.gauge_marks(self.project, self.sheet)
+        rings = [g for g in wirenums.gauge_marks(self.project, self.sheet)
+                 if self._keeps(_box_of((g[0][0] - g[1], g[0][1] - g[1]),
+                                        (g[0][0] + g[1], g[0][1] + g[1]), *g[4]))]
         if rings:
             # (a group's gauge: an oval round its wires and a leader out to the label)
             path = QPainterPath()
@@ -577,7 +650,8 @@ class SheetRenderer:
             painter.setPen(pen)
             painter.setBrush(Qt.NoBrush)
             painter.drawPath(path)
-        lead = wirenums.label_leaders(self.project, self.sheet)
+        lead = [(a, b) for a, b in wirenums.label_leaders(self.project, self.sheet)
+                if self._keeps(_box_of(a, b))]
         if lead:
             # (a number set off to the side of its wire: the little line back to it)
             path = QPainterPath()
@@ -616,6 +690,59 @@ class SheetRenderer:
         if under is not None:
             under(painter)              # (the grid dots: under the drawing, not over it)
         lines, texts, tb = self._frame_paths()
+        self._paint_sheet(painter, pen_width, lines, texts, tb)
+        self._paint_details(painter, pen_width)
+
+    def _paint_details(self, painter, pen_width):
+        """Each detail view on the sheet: its callout's sheet as it is now, inside its frame,
+        that many times as big (details.py)."""
+        s = self.sheet
+        if not s.views:
+            if self._details:
+                self._details = {}
+            return
+        from . import details
+        keep = {}
+        view = visible_rect(painter) if pen_width == 0 else None
+        for eid in sorted(s.views):
+            det = s.entities.get(eid)
+            if not isinstance(det, M.Detail):
+                continue
+            lay = self.project.layers.get(det.layer)
+            if lay is not None and not lay.visible:
+                continue
+            src = details.source(self.project, det)
+            if src is None:
+                continue
+            fb = det.frame()
+            if view is not None and not view.intersects(
+                    QRectF(fb[0], fb[1], fb[2] - fb[0], fb[3] - fb[1])):
+                continue
+            r = self._details.get(eid)
+            if r is None or r.sheet is not src or r.pal.dark != self.pal.dark or \
+                    r.pal.mono != self.pal.mono:
+                r = DetailRenderer(self.project, src, self.pal)
+            keep[eid] = r
+            x0, y0, x1, y1 = det.box
+            painter.save()
+            try:
+                clip = QPainterPath()
+                if det.shape == "circle":
+                    clip.addEllipse(QRectF(fb[0], fb[1], fb[2] - fb[0], fb[3] - fb[1]))
+                else:
+                    clip.addRect(QRectF(fb[0], fb[1], fb[2] - fb[0], fb[3] - fb[1]))
+                painter.setClipPath(clip, Qt.IntersectClip)
+                painter.translate(det.at[0], det.at[1])
+                painter.scale(det.factor, det.factor)
+                painter.translate(-(x0 + x1) / 2, -(y0 + y1) / 2)
+                # (printed lines as wide as the sheet's own: thinner in the bigger drawing)
+                r.show(det, painter, pen_width / det.factor)
+            finally:
+                painter.restore()
+        self._details = keep
+
+    def _paint_sheet(self, painter, pen_width, lines, texts, tb, screen_marks=True):
+        pal = self.pal
         outlines = pen_width != 0 or painter.device().paintEngine().type() not in (
             QPaintEngine.Raster, QPaintEngine.OpenGL2)
         # (on the screen, texts and pictures out of view are left out; printed, all)
@@ -631,7 +758,7 @@ class SheetRenderer:
         self._paint_dots(painter)
         self._paint_xrefs(painter, outlines, view)
         self._paint_wiring(painter, outlines, view)
-        if pen_width == 0:
+        if pen_width == 0 and screen_marks:
             self._paint_dupes(painter)
             self._paint_missing(painter)
         smooth = painter.testRenderHint(QPainter.Antialiasing)
@@ -712,6 +839,8 @@ class SheetRenderer:
         painter.setBrush(Qt.NoBrush)
         for (p, u, cu, st), (jid, cid) in zip(jumps, crossings.jump_wires(self.project,
                                                                           self.sheet)):
+            if not self._keeps((p[0] - 2 * r, p[1] - 2 * r, p[0] + 2 * r, p[1] + 2 * r)):
+                continue
             a = QPointF(p[0] - u[0] * r, p[1] - u[1] * r)
             b = QPointF(p[0] + u[0] * r, p[1] + u[1] * r)
             painter.setPen(wipe)
@@ -732,6 +861,40 @@ class SheetRenderer:
                     painter.drawPath(path)
 
 
+class DetailRenderer(SheetRenderer):
+    """What one detail view shows of its callout's sheet: that sheet's objects in the
+    window's box, its junction dots, cross-references, wire numbers and wire jumps, without
+    its border and title block, its callouts and detail views, or the screen's marks
+    (duplicates, missing footprints). Its paths are made again when that sheet changes."""
+
+    def __init__(self, project, sheet, pal):
+        super().__init__(project, sheet, pal.dark, pal.mono)
+        self.pal = pal
+        self._key = None
+        self._box = None
+
+    def _refresh(self):
+        pass
+
+    def _keeps(self, box):
+        w = self._box
+        return box[0] <= w[2] and box[2] >= w[0] and box[1] <= w[3] and box[3] >= w[1]
+
+    def show(self, det, painter, pen_width):
+        from . import details
+        key = (self.sheet.version, tuple(det.box), self._layer_sig(), self.pal.dark)
+        if key != self._key:
+            self._key = key
+            if tuple(det.box) != self._box:
+                self._box = tuple(det.box)
+                self._dots = self._xrefs = None
+            ch = _Chunk()
+            self._fill_chunk(ch, details.shown(self.sheet, det))
+            self.chunks = {0: ch}
+        empty = (QPainterPath(), [], _Chunk())
+        self._paint_sheet(painter, pen_width, *empty, screen_marks=False)
+
+
 DOT_RADIUS = 0.03
 STRIPE = 0.06       # a two-color wire's stripes: this long, as far apart, in inches on paper
 STRIPE_PX = 6       # (on screen: in pixels, the same at any zoom)
@@ -747,12 +910,20 @@ def stripe_pen(color, pen_width):
     return pen
 
 
-def _dots_path(sheet):
+def _dots_path(sheet, keep):
     from .wires import junctions
     path = QPainterPath()
+    r = DOT_RADIUS
     for x, y in junctions(sheet):
-        path.addEllipse(QPointF(x, y), DOT_RADIUS, DOT_RADIUS)
+        if keep((x - r, y - r, x + r, y + r)):
+            path.addEllipse(QPointF(x, y), r, r)
     return path
+
+
+def _box_of(*points):
+    xs = [q[0] for q in points]
+    ys = [q[1] for q in points]
+    return (min(xs), min(ys), max(xs), max(ys))
 
 
 def entities_path(entities):

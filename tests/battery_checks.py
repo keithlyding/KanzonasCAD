@@ -86,9 +86,14 @@ def expected_window(view, start, end):
             max(start[0], end[0]), max(start[1], end[1]))
     crossing = end[0] < start[0]
     out = set()
+    ren = view.renderer()
+    ren.shown_near(rect)                # (brought up to date: which texts have fields)
     for e in view.sheet().entities.values():
         if not selectable(view, e):
             continue
+        # (a text with fields by what it shows, as it is drawn: its value can be narrower or
+        # wider than the braces typed; the sweep, 0.33, seed 6808, step 155: {Sheets})
+        e = ren.shown(e)
         hit = (e.crosses(rect) or e.inside(rect)) if crossing else e.inside(rect)
         if hit:
             out.add(e.id)
@@ -99,9 +104,12 @@ def expected_lasso(view, points, crossing):
     """Ids a lasso through points (world) must select, from every entity."""
     poly = G.PolygonIndex(points)
     out = set()
+    ren = view.renderer()
+    ren.shown_near(poly.box)            # (brought up to date: which texts have fields)
     for e in view.sheet().entities.values():
         if not selectable(view, e):
             continue
+        e = ren.shown(e)                # (a text with fields by what it shows)
         box = e.bbox()
         if crossing:
             hit = poly.touches(e.outline(), box)
@@ -493,11 +501,18 @@ def same_place(a, b, what):
     ba, bb = a.bbox(), b.bbox()
     assert all(close(x, y) for x, y in zip(ba, bb)), "%s drifted: %s -> %s (%s)" % (
         a.kind, [round(c, 9) for c in ba], [round(c, 9) for c in bb], what)
-    sa = sorted((k, q[0], q[1]) for k, q in a.snap_points())
-    sb = sorted((k, q[0], q[1]) for k, q in b.snap_points())
-    assert len(sa) == len(sb) and all(x[0] == y[0] and close(x[1], y[1]) and close(x[2], y[2])
-                                      for x, y in zip(sa, sb)), \
-        "%s's points drifted (%s)" % (a.kind, what)
+    # (each point matched with one close to it, not paired by sorting: a corner 7e-16 off
+    # square, made square by the turns, sorted before another point and after it again, and
+    # each was compared with the other; the long battery, seed 6882, step 233)
+    sa = [(k, q[0], q[1]) for k, q in a.snap_points()]
+    sb = [(k, q[0], q[1]) for k, q in b.snap_points()]
+    left = list(sb)
+    for x in sa:
+        y = next((y for y in left if x[0] == y[0] and close(x[1], y[1]) and close(x[2], y[2])),
+                 None)
+        assert y is not None and len(sa) == len(sb), \
+            "%s's points drifted (%s): %s at %r" % (a.kind, what, x[0], x[1:])
+        left.remove(y)
 
 
 # ---- Fit ---------------------------------------------------------------------------------------
@@ -538,6 +553,18 @@ def fit_oracle(project, sheet):
     CHECKED["fit"] += 1
 
 
+def fit_objects(sheet):
+    """What Fit measures on a sheet, worked out here: every object, but on a page of the bill
+    of materials or the table of contents (lists drawn again by themselves, at their place on
+    the paper, at any scale) the objects off its REPORT layer when there are any (0.32.3: the
+    battery, seed 7201, step 165)."""
+    objs = list(sheet.entities.values())
+    if sheet.report in ("bom", "contents"):
+        own = [e for e in objs if e.layer != "REPORT"]
+        return own or objs
+    return objs
+
+
 def fits_in_place(project, sheet, scale):
     """At `scale` (each object as it will be there: paper-sized ones grown as Edit.sheet_scale
     grows them), where it is, is every object inside the zone frame and off the title block
@@ -552,7 +579,7 @@ def fits_in_place(project, sheet, scale):
         r = title_block_rect(project, sheet)
         t = None if r is None else tuple(c / k0 for c in r)
     tol = 0.01
-    for e in sheet.entities.values():
+    for e in fit_objects(sheet):
         c = M.paper_scaled(e, f) if abs(f - 1.0) > 1e-12 else None
         b = tuple(v / k for v in (c or e).bbox())
         if b[0] < x0 - tol or b[1] < y0 - tol or b[2] > x1 + tol or b[3] > y1 + tol:
@@ -585,9 +612,13 @@ def fit_checked(project, sheet, scale, do_fit):
     whether it fit where it was."""
     here = fits_in_place(project, sheet, scale)
     before, f = dict(sheet.entities), (1.0 / scale) / sheet.k()
+    # (a report's own table, drawn again for its page's new scale, as every page of a list
+    # takes a page's changed layout: its pieces new; the sweep, 0.33, seed 7710, step 43)
+    table = set(sheet.report_ids) if sheet.report else set()
     do_fit()
     if here:
-        fit_left_in_place(before, sheet, f)
+        fit_left_in_place({i: e for i, e in before.items()
+                           if i not in table or i in sheet.entities}, sheet, f)
     fit_oracle(project, sheet)
     return here
 
@@ -614,7 +645,7 @@ def box_scaled(sheet, scale):
     Edit.sheet_scale makes them), not by scalefit."""
     f = (1.0 / scale) / sheet.k()
     bb = None
-    for e in sheet.entities.values():
+    for e in fit_objects(sheet):
         c = M.paper_scaled(e, f) if hasattr(M, "paper_scaled") else None
         bb = G.bbox_union(bb, (c or e).bbox())
     return bb
@@ -649,7 +680,7 @@ def misfit_agrees(project, sheet):
         b = tuple(c / k for c in b)
         return b[0] < t[2] - tol and b[2] > t[0] + tol and b[1] < t[3] - tol and \
             b[3] > t[1] + tol
-    on = any(over(e.bbox()) for e in sheet.entities.values())
+    on = any(over(e.bbox()) for e in fit_objects(sheet))
     assert (why == "over the title block") == on, \
         "the status bar says %s, but %s on the title block" % (why, "something is" if on
                                                               else "nothing is")
@@ -778,6 +809,13 @@ def zoom_checks(view, rnd):
     if s.entities:
         bb = s.extents()
         assert view_shows(view, bb), "Zoom extents doesn't show %s" % (bb,)
+        # (with something drawn on the sheet, its border and title block too: the owner,
+        # 0.32.3, the title block ran off under the right panel)
+        w, h = s.paper()
+        if bb[0] <= w and bb[2] >= 0 and bb[1] <= h and bb[3] >= 0:
+            assert view_shows(view, G.bbox_union(bb, (0.0, 0.0, w, h))), \
+                "Zoom extents doesn't show the sheet %s with %s" % ((w, h), bb)
+            CHECKED["zoom extents: the sheet with the drawing on it"] += 1
     pos = QPointF(rnd.uniform(0, view.width()), rnd.uniform(0, view.height()))
     before = view.to_world(pos)
     lo, hi = view.zoom_limits()
@@ -968,6 +1006,10 @@ def print_lands(project, sheet, page_w, page_h, fit, dpi=20, box=None, turn_ok=T
                                                    not tb_on_paper(tb_ext)):
         project = M.Project.from_dict(json.loads(json.dumps(project.to_dict())))
         sheet = project.sheet_by_id(sheet.id)
+        # (on the copy, a list's page is a page of its own: its list, drawn again for what
+        # is taken away here, would take it away shorter, and the page printed would be
+        # gone; the sweep, 0.33, seed 7107, a crash with the painter left open)
+        sheet.report = ""
         tb = project.title_block
         with project.edit("only what is on the paper") as ed:
             for e in list(sheet.entities.values()):
@@ -994,9 +1036,13 @@ def print_lands(project, sheet, page_w, page_h, fit, dpi=20, box=None, turn_ok=T
     img = QImage(max(1, round(page_w * dpi)), max(1, round(page_h * dpi)), QImage.Format_RGB32)
     img.fill(QColor("white"))
     pa = QPainter(img)
-    print_out.paint_sheet(pa, project, sheet, page_w, page_h, dpi, fit,
-                          box=None if full else box, turn_ok=turn_ok)
-    pa.end()
+    try:
+        print_out.paint_sheet(pa, project, sheet, page_w, page_h, dpi, fit,
+                              box=None if full else box, turn_ok=turn_ok)
+    finally:
+        # (a painter left open on an error: the picture destroyed while painted on, a crash
+        # in place of the error, the sweep, 0.33, seed 7107)
+        pa.end()
     xs, ys = [], []
     for y in range(img.height()):
         for x in range(0, img.width(), 2):
@@ -1317,10 +1363,9 @@ def _beside_outlet_wire(project, sheet, wire, q, want):
     return False
 
 
-def _arrow_joined_outlets(project, sheet, wire):
-    """The numbers (phase and letter) of the distribution outlets' T pins on the wires joined
-    to wire on its sheet or through source and destination arrows of one name, on any sheet:
-    what that one conductor may be numbered."""
+def _joined_wires(project, sheet, wire):
+    """{(sheet id, wire id)} of the wires joined to wire on its sheet or through source and
+    destination arrows of one name, on any sheet: one conductor."""
     from kanzonascad import wirenums
     seen, names, todo = set(), set(), [(sheet, wire.id)]
     while todo:
@@ -1343,6 +1388,15 @@ def _arrow_joined_outlets(project, sheet, wire):
                                 name:
                             todo += [(sh2, w.id) for _n, q in b.pin_points()
                                      for w in sh2.wires() if w.touches(q)]
+    return seen
+
+
+def _arrow_joined_outlets(project, sheet, wire):
+    """The numbers (phase and letter) of the distribution outlets' T pins on the wires joined
+    to wire on its sheet or through source and destination arrows of one name, on any sheet:
+    what that one conductor may be numbered."""
+    from kanzonascad import wirenums
+    seen = _joined_wires(project, sheet, wire)
     out = set()
     for sh in project.sheets:
         for e in sh.inserts():
@@ -1389,17 +1443,24 @@ def own_wire_number_wrong(project, sheet, wire, split, page=None):
             while i:
                 i, r = divmod(i - 1, 26)
                 letter = chr(65 + r) + letter
-            phase = set()
+            phase, feeds = set(), set()
             for bs in project.sheets:
                 for b in bs.inserts():
                     if b.defn is not None and b.defn.wiring == "pdb" and \
                             b.attrs.get("DEV") == e.attrs["PARENT"]:
                         q2 = dict(b.pin_points()).get("L" + n[1:])
-                        phase |= {w.num for w in bs.wires()
-                                  if q2 is not None and w.num and w.touches(q2)}
+                        on = [w for w in bs.wires() if q2 is not None and w.touches(q2)]
+                        phase |= {w.num for w in on if w.num}
+                        feeds |= {(bs.id, w.id) for w in on}
             if len(phase) != 1:
                 return None             # (no block, or its phase not numbered: nothing to say)
             want = phase.pop() + letter
+            if num == want[:-len(letter)] and feeds & _joined_wires(project, sheet, wire):
+                # (arrows join it back to its block's own phase wire: one conductor, the
+                # phase's number; the long battery, 0.33, seed 6663, step 2375: outlet 2's T3
+                # wire carried by source arrow 4527 to the destination on L3's wire, 4527)
+                CHECKED["a source's wire joined by arrows to its block's phase: its number"] += 1
+                return None
             if num != want and _beside_outlet_wire(project, sheet, wire, q, want):
                 break
             if num != want and num in _arrow_joined_outlets(project, sheet, wire):
@@ -1578,7 +1639,9 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
             got = tags.split(tag, pre, tags.digits(project))
             assert got and got[0] == page or (not tag and page_full(project, pre, page)), \
                 "%s placed on page %s" % (tag, page)
-            same = [x for x in devices if x is not e and x.attrs.get("TAG") == tag]
+            # (none left without a tag on a full page is "twice": the sweep, 0.33, seed 7912,
+            # step 2360, a circuit placed on a page with no count left)
+            same = [x for x in devices if tag and x is not e and x.attrs.get("TAG") == tag]
             assert not same, "%s placed twice" % tag
     # (only symbols found alone at their spot: two of one block on one spot can't be told
     # apart)
@@ -1882,10 +1945,11 @@ def _udt_order(udt, on):
     return [on[m["role"]] for m in udt.members if m["role"] in on]
 
 
-def udt_strip(project, sheet, gid, tag, was):
+def udt_strip(project, sheet, gid, tag, was, strip_devs=()):
     """Insert UDT with the strip tag picked ("" none yet): its terminals on that strip (its
     device's, linked to it), each taking the lowest number free there before (was), in the
-    UDT's order; none: no strip, no number. The project remembers the choice."""
+    UDT's order; none: no strip, no number. The project remembers the choice. strip_devs: the
+    hidden ids of the strip's devices before it was placed."""
     from kanzonascad import udts as U
     inst = sheet.udts[gid]
     terms = [e for e in _udt_order(U.type_of(sheet, inst), U.members(sheet, gid))
@@ -1904,7 +1968,17 @@ def udt_strip(project, sheet, gid, tag, was):
         n += 1
     got = [e.attrs.get("TERM") for e in terms]
     assert got == want, "the UDT's terminals on %s numbered %s, not %s" % (tag, got, want)
+    # (the strip's device followed by its id: placing the UDT can draw the bill of
+    # materials again a page longer, the pages after it renumbered, the strip's tag with its
+    # page; the sweep, 0.33, seed 7212, TB203 to TB303)
     devs = _strip_devices(project, tag)
+    if not devs and strip_devs:
+        devs = {e.attrs["DEV"]: e for s in project.sheets for e in s.inserts()
+                if e.attrs.get("DEV") in strip_devs}
+        now = {(e.attrs.get("TAG") or "").upper() for e in devs.values()}
+        if len(now) == 1:
+            tag = now.pop()
+            CHECKED["UDT: the strip's tag followed its renumbered page"] += 1
     for e in terms:
         assert (e.attrs.get("TAG") or "").upper() == tag.upper(), (e.attrs, tag)
         if devs:
@@ -2153,6 +2227,14 @@ def udt_others_alone(sheet, ed, was, now):
              op[3]["num"] != op[4]["num"]}
     groups = {}
 
+    def parent_retagged(dev, old, new):
+        """Did the edit retag device dev (by its hidden id) from old to new?"""
+        return bool(dev) and old != new and any(
+            op[0] == "ent" and op[3] and op[4] and op[3].get("kind") == "insert" and
+            (op[4].get("attrs") or {}).get("DEV") == dev and
+            (op[3].get("attrs") or {}).get("TAG") == old and
+            (op[4].get("attrs") or {}).get("TAG") == new for op in ed.ops)
+
     def follows(old, new):
         """A tap's number old became new because the wire it is tapped off was renumbered."""
         return any(old.startswith(o) and len(old) > len(o) and new.startswith(n) and
@@ -2198,6 +2280,19 @@ def udt_others_alone(sheet, ed, was, now):
             # seed 603, step 249: another UDT's wire on the rebuilt one's circuit, 139 to
             # 136-2 with it)
             CHECKED["UDT: another's wire numbered with the circuit the rebuild renumbered"] += 1
+            continue
+        if d.get("kind") == "insert" and now.get(i) is not None and \
+                {k: x for k, x in d.items() if k != "attrs"} == \
+                {k: x for k, x in now[i].items() if k != "attrs"} and \
+                {k: x for k, x in d.get("attrs", {}).items() if k != "TAG"} == \
+                {k: x for k, x in now[i].get("attrs", {}).items() if k != "TAG"} and \
+                parent_retagged(d.get("attrs", {}).get("PARENT"), d.get("attrs", {}).get("TAG"),
+                                now[i].get("attrs", {}).get("TAG")):
+            # (a terminal of it whose strip, on another sheet, this edit retagged: the strip's
+            # page moved as the bill of materials grew by the parts the rebuild put down, and
+            # the terminal shows its strip's tag; the long battery, 0.32.3, seed 32302, step
+            # 2670: TBvii01 became TBviii01 with its strip)
+            CHECKED["UDT: another's terminal following its strip, retagged with its page"] += 1
             continue
         assert d.get("kind") == "wire" and i not in now and i in gone, \
             "UDT properties changed another placed UDT's %s %s" % (d.get("kind"), i)
@@ -2605,12 +2700,14 @@ def strips_right(project):
                     % (st.tag, r.num, sorted(got_nums), sorted(want_nums))
                 group = _wire_group(wires, at)
                 ws = [w for w in wires if w.id in group]
-                lands, linked = set(), False
+                lands, linked, on_junction = set(), False, set()
                 for x in s.inserts():
                     d = x.defn
                     if x.id == e.id or d is None or d.kind != "symbol" or not d.pins:
                         continue
                     xj = _junction_under(wires, dict(x.pin_points())) if _has_term(x) else None
+                    if xj is not None:
+                        on_junction.add(x.id)
                     for pn, xq in x.pin_points():
                         if any(w.touches(xj or xq, TOL) for w in ws):
                             if d.wiring == "link":
@@ -2622,6 +2719,24 @@ def strips_right(project):
                     "terminal %s-%s on a junction lands on %s, its wires reach %s" % (
                         st.tag, r.num, sorted(got), sorted(lands))
                 run = {(x.id, pn) for sh, x, pn in (r.inside.to if r.inside else ()) if sh is s}
+                # (another terminal on a junction of these wires is reached on whichever of its
+                # sides its run and branch put them, which isn't worked out here: by the
+                # terminal; the sweep, 0.33, seed 7606: TB18-2 on a corner of the wire TB18-1's
+                # run is, no wire straight through it, all its wires on its pin 2)
+                def by_term(pairs):
+                    return {(i, "" if i in on_junction else pn) for i, pn in pairs}
+                if not linked and run != lands and by_term(run) == by_term(lands):
+                    CHECKED["terminal on a junction reaches another on a junction"] += 1
+                    run = lands
+                if not linked and not run and not _straight_through(at, j):
+                    # (no two ways out opposite each other, a corner with a wire ending on it:
+                    # no run to land on its first side, every wire on its branch side; the
+                    # sweep, 0.33, seed 7606, step 2674: TB18-2 on a corner of a wire)
+                    run = {(x.id, pn) for sh, x, pn in (r.outside.to if r.outside else ())
+                           if sh is s}
+                    if by_term(run) == by_term(lands):
+                        run = lands
+                    CHECKED["terminal on a junction with no run: its branch"] += 1
                 assert linked or run == lands, \
                     "terminal %s-%s on a junction: its run reaches %s, the wires %s" % (
                         st.tag, r.num, sorted(run), sorted(lands))
@@ -3091,28 +3206,32 @@ def strip_groups_right(project):
 
 
 def terminal_on_junction(sheet, t, at):
-    """Whether a strip's terminal placed for the point at sits with a pin on a run (two or
-    more wire ways through it) no farther from at than the terminal is long, its other pin
-    where a wire ends (the branch): where Insert puts one picked near a tee (0.31.1). Worked
-    out from the wires, not InsertCmd's code."""
+    """Whether a strip's terminal placed for the point at sits with its middle (halfway between
+    its pins) exactly on the junction nearest at within the terminal's length: a wire end where
+    three or more wire ways meet (a tee, or a + joined there), every wire there left whole.
+    Where Insert puts one picked near a junction (the owner, Dec 1 2026; it replaced 0.31.1's
+    pin on the tee: the sweep, 0.33, seed 7310). Worked out from the wires, not InsertCmd's
+    code."""
     from kanzonascad import geometry as G
     from kanzonascad import wires
     pins = [q for _n, q in t.pin_points()]
+    if len(pins) != 2:
+        return False
     reach = G.dist(pins[0], pins[1])
-    for i, q in enumerate(pins):
-        if G.dist(q, at) > reach + 1e-9:
-            continue
-        ways = set()
-        for w in sheet.wires():
-            if w.touches(q, wires.TOL):
-                ways |= wires._ways_out(w, q)
-        o = pins[1 - i]
-        # (the run goes on through this pin, two ways or more; the branch, cut, ends at the
-        # other pin)
-        if len(ways) >= 2 and any(G.dist(w.points[0], o) <= wires.TOL or
-                                  G.dist(w.points[-1], o) <= wires.TOL for w in sheet.wires()):
-            return True
-    return False
+    mid = ((pins[0][0] + pins[1][0]) / 2.0, (pins[0][1] + pins[1][1]) / 2.0)
+    best = None
+    for w in sheet.wires():
+        for q in (w.points[0], w.points[-1]):
+            d = G.dist(q, at)
+            if d > reach + wires.TOL or (best is not None and d >= best[0]):
+                continue
+            ways = set()
+            for o in sheet.wires():
+                if o.touches(q, wires.TOL):
+                    ways |= wires._ways_out(o, q)
+            if len(ways) >= 3:
+                best = (d, tuple(q))
+    return best is not None and G.dist(mid, best[1]) <= 1e-9
 
 
 COPY_STEPS = ("Copy", "Paste", "Array", "Mirror", "Edit array", "Duplicate sheet")
@@ -3278,16 +3397,49 @@ def copies_blank(project, ed):
                     # its group: joined to its source's wire, the copy is that wire, number
                     # and all; the long battery, 0.31.3, seed 202611302, step 1387: a copy
                     # dropped across destination 180001)
+                    # (an arrow's name is its wire number in capitals, I03A for wire i03A on
+                    # a page numbered in Roman numerals, matched ignoring case as the program
+                    # matches them; the sweep, 0.33, seed 7502, step 263: a copy of wire i03A
+                    # dropped on the wire of destination I03A)
                     group = [w for w in s.wires() if roots.get(w.id) == roots.get(e.id)]
-                    held |= {(a.attrs.get("TAG") or "").strip() for a in s.inserts()
-                             if a.id not in ids and a.block == wirenums.ARROWS[1] and
-                             any(w.touches(q, TOL) for _n, q in a.pin_points() for w in group)}
+                    arrows = {(a.attrs.get("TAG") or "").strip().upper() for a in s.inserts()
+                              if a.id not in ids and a.block == wirenums.ARROWS[1] and
+                              any(w.touches(q, TOL) for _n, q in a.pin_points()
+                                  for w in group)}
+                    if e.num.strip().upper() in arrows - {""} and e.num not in held:
+                        CHECKED["a copy on a destination's wire carries its name, in any "
+                                "case"] += 1
+                        held.add(e.num)
                     # (and a typed number a piece of a wire the copy cut keeps: the copy's
                     # wire joined to that piece is its wire, number and all; the long battery,
                     # 0.32, seed 6602, step 2610: a UDT copied half over itself, its overload
                     # contact cut wire iii25, the copy's own wire joined the piece left)
                     held |= {cut_from(sid, w) for w in group if w.id in ids and w.num_lock} - \
                         {None}
+                    # (and the typed number of a wire on a connector, a fan in/out marker
+                    # say, named as one the step didn't add on a wire of its group, on any
+                    # sheet: those join their wires into one, so a copy landing on such a
+                    # connector carries its wire's number; the long battery, 0.32.3, seed
+                    # 32302, step 1249: a wire copied onto marker WF410689-3, whose other end's
+                    # wire was 27003)
+                    names = {(a.attrs.get("TAG") or "").strip() for a in s.inserts()
+                             if a.id not in ids and a.defn is not None and
+                             a.defn.wiring == "link" and a.block != wirenums.ARROWS[1] and
+                             any(w.touches(q, TOL) for _n, q in a.pin_points() for w in group)}
+                    names.discard("")
+                    if names:
+                        for s2 in project.sheets:
+                            new2 = added.get(s2.id, set())
+                            ends = [q for a in s2.inserts() if a.id not in new2 and
+                                    a.defn is not None and a.defn.wiring == "link" and
+                                    (a.attrs.get("TAG") or "").strip() in names
+                                    for _n, q in a.pin_points()]
+                            got = {w.num for w in s2.wires() if ends and w.id not in new2 and
+                                   w.num_lock and any(w.touches(q, TOL) for q in ends)}
+                            if e.num in got:
+                                CHECKED["a copy on a connector carries its wire's typed "
+                                        "number"] += 1
+                            held |= got
                     if e.num not in held and cut_from(sid, e) is not None:
                         # (a piece: its group's number is one typed for a wire cut into it,
                         # this one's or, joined by the copy's pin to a piece of another, that
@@ -3456,6 +3608,54 @@ def _junction_pins(wires, x, j, ws):
     return out
 
 
+def _straight_through(at, j):
+    """Whether two of the ways out of point j along the wires at (each segment touching it,
+    either way along it) are opposite each other: a wire runs straight through j."""
+    ways = set()
+    for w in at:
+        for a, b in zip(w.points, w.points[1:]):
+            L = G.dist(a, b)
+            if L <= TOL or G.dist_to_segment(j, a, b) > TOL:
+                continue
+            u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+            if G.dist(j, b) > TOL:
+                ways.add((round(u[0], 6), round(u[1], 6)))
+            if G.dist(j, a) > TOL:
+                ways.add((round(-u[0], 6), round(-u[1], 6)))
+    return any((round(-x, 6), round(-y, 6)) in ways for x, y in ways)
+
+
+def run_numbers_at(wires, j):
+    """The numbers of the run through junction j, worked out from the wires there: the wires
+    going straight through it (a way out and its opposite); at a + (two such pairs), the pair
+    with the lowest number in natural order (101 before 102-1: the owner's rule, the tapped
+    wire's run); none when no wire goes straight through. A strip's terminal there belongs
+    to that run's family (the nightly battery, seed 202612052, step 24: a terminal where 101
+    crossed straight through 102-1's tap was 101's, not 102's)."""
+    import re as _re
+    ways = {}
+    for w in wires:
+        if not w.num or not w.touches(j, 1e-6):
+            continue
+        for a, b in zip(w.points, w.points[1:]):
+            if G.dist_to_segment(j, a, b) > 1e-6:
+                continue
+            for q in (a, b):
+                d = G.dist(q, j)
+                if d > 1e-6:
+                    k = (round((q[0] - j[0]) / d, 6), round((q[1] - j[1]) / d, 6))
+                    ways.setdefault(k, set()).add(w.num)
+
+    def natural(n):
+        return [(0, int(x), "") if x.isdigit() else (1, 0, x) for x in _re.split(r"(\d+)", n)
+                if x]
+    pairs = [ways[k] | ways[o] for k in ways
+             for o in [(round(-k[0], 6) + 0.0, round(-k[1], 6) + 0.0)] if o in ways and k < o]
+    if not pairs:
+        return set()
+    return min(pairs, key=lambda ns: min(natural(n) for n in ns))
+
+
 def _junction_under(wires, pins):
     """The point halfway between a 2-pin terminal's pins when it is a junction of the wires
     (three or more ways out, a wire ending there), else None: worked out here from the wires
@@ -3484,7 +3684,8 @@ def sheets_follow_project(project):
     """(0.32) A sheet that follows the project's size and zones has them: one that doesn't
     is marked as having its own (else the next change of the project's settings puts the
     project's back: a table of contents on two pages of ANSI A went to one of ANSI B, and every
-    Roman page after it, and its tags, one down; the long battery, seed 6411)."""
+    Roman page after it, and its tags, one down; the long battery, seed 6411; the battery, 0.32.3, seed 7101: a bill of
+    materials' second page)."""
     from kanzonascad import model as M
     want = {k: project.settings[k] for k in M.LAYOUT_KEYS}
     for s in project.sheets:
@@ -3494,3 +3695,58 @@ def sheets_follow_project(project):
         off = [(k, d.get(k), v) for k, v in want.items() if d.get(k) != v]
         assert not off, "sheet %r follows the project's layout but has %r" % (s.title, off)
     CHECKED["sheets that follow the project have its size and zones"] += 1
+
+
+def details_whole(project):
+    """(0.33) Every detail view whole and true after every step: on each sheet the callouts
+    and details it keeps track of are those it holds; each link one callout and one detail;
+    one letter a pair, never I, O or Q; the detail's window, shape and sheet its callout's;
+    the bubble names the detail's page ("-" on the callout's own sheet), and the title its
+    letter, its scale (paper per real inch: its factor times its sheet's scale) and, from
+    another sheet, that sheet's page."""
+    from kanzonascad import model as M
+    found = {}
+    for s in project.sheets:
+        mine = {i for i, e in s.entities.items() if isinstance(e, (M.Callout, M.Detail))}
+        assert mine == set(s.views), "sheet %r keeps track of detail views %s, holds %s" % (
+            s.title, sorted(s.views), sorted(mine))
+        for i in mine:
+            e = s.entities[i]
+            found.setdefault(e.link, ([], []))[isinstance(e, M.Detail)].append((s, e))
+    letters = set()
+    for link, (cs, ds) in found.items():
+        assert len(cs) == 1 and len(ds) == 1, "detail link %d: %d callouts, %d details" % (
+            link, len(cs), len(ds))
+        (csh, c), (dsh, d) = cs[0], ds[0]
+        assert c.letter == d.letter, "callout %s, detail %s" % (c.letter, d.letter)
+        assert c.letter not in letters, "two details lettered %s" % c.letter
+        assert c.letter and not set(c.letter) & set("IOQ"), "a detail lettered %s" % c.letter
+        letters.add(c.letter)
+        same = csh is dsh
+        page = "-" if same else project.sheet_number(dsh)
+        assert c.page == page, "callout %s names page %r, its detail is on %r" % (
+            c.letter, c.page, page)
+        r = d.factor * dsh.scale
+
+        def num(x):
+            return "%.3g" % x if x < 1000 else "%d" % round(x)
+        scale = "%s:1" % num(r) if r >= 1 else "1:%s" % num(1 / r)
+        sub = "SCALE " + scale + ("" if same else ", FROM SHEET %s" % project.sheet_number(csh))
+        assert (d.title, d.sub) == ("DETAIL " + c.letter, sub), \
+            "detail %s reads %r, %r, not %r" % (c.letter, d.title, d.sub, sub)
+        assert d.shape == c.shape and tuple(d.box) == tuple(c.box) and d.src == csh.id, \
+            "detail %s shows %s %s of sheet %s, its callout %s %s on %s" % (
+                c.letter, d.shape, d.box, d.src, c.shape, c.box, csh.id)
+    CHECKED["detail views whole: one callout and one detail a letter, texts true"] += 1
+
+
+def bom_sheets_current(project):
+    """(0.32.3) The bill of materials' sheets, when the project has them, list what the drawing
+    gives it after every step (they keep themselves up to date, as the table of contents: the
+    owner, Dec 3 2026), undo and redo too."""
+    from kanzonascad import report_sheets
+    if not any(s.report == "bom" for s in project.sheets):
+        return
+    assert not report_sheets.stale(project, "bom"), \
+        "the bill of materials' sheets don't list what the drawing gives it now"
+    CHECKED["bill of materials sheets up to date"] += 1

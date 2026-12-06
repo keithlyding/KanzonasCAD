@@ -20,6 +20,8 @@ BUDGET = {
     "edit_move": 2.0,           # 1,000 lines moved in one edit, then drawn
     "hover": 0.01,              # one mouse move over the dense sheet (per move)
     "hatch_hover": 0.03,        # a mouse move in and out of a sheet-wide pattern hatch, drawn
+    "duct_hover": 0.005,        # a mouse move back and forth over two wire ducts side by side,
+                                # drawn (the average)
     "snap_move": 0.03,          # one mouse move in a command, snaps on, and the screen drawn
     "view_step": 0.016,         # a pan or wheel zoom step shown (60 a second): the last picture
                                 # moved and scaled, no object drawn again until it stops
@@ -43,6 +45,8 @@ BUDGET = {
     "import_blocks": 4.0,       # a DXF of 1,000 block references (attributes), 200 dimensions
                                 # and 500 hatches imported
     "bom": 0.5,                 # the bill of materials of 2,000 parts
+    "bom_sheet": 0.5,           # (0.32.3) a part added to a project of 2,000 parts on as many
+                                # lines, its bill of materials sheets drawn again by themselves
     # (0.24) Library > Import blocks from folder...: 200 small block files (DXF) read, listed
     # in its window (with their pictures) and put in the library
     "block_folder": 10.0,
@@ -63,6 +67,13 @@ BUDGET = {
     "dpoly_zoom": 2.0,          # ten zoomed repaints
     "dpoly_move": 1.0,          # all moved in one edit, then drawn
     "dpoly_undo": 1.0,          # that undone, then drawn
+    # (0.33: detail views, a new command and kind of object) a sheet of 20,000 lines, 1,000
+    # windows of it (callouts) shown on a second sheet at 2:1:
+    "detail_open": 2.0,         # the 1,000 pairs added and the second sheet drawn
+    "detail_zoom": 2.0,         # ten zoomed repaints of it
+    "detail_move": 1.0,         # its 1,000 details moved in one edit, then drawn
+    "detail_undo": 1.0,         # that undone, then drawn
+    "detail_follow": 0.5,       # a line added on the first sheet, the second drawn again
     "join": 1.0,                # 4,000 lines in 1,000 chains (and 1,000 gaps) joined, then drawn
     "join_undo": 1.0,           # that undone, then drawn
     "pull": 1.0,                # cables between locations: 2,000 wires from terminals to
@@ -1037,10 +1048,31 @@ def run(log_path):
         assert db < BUDGET["bom"], "the bill of materials took %.2f s" % db
         assert any("3044076" in " ".join(str(c) for c in r) for r in body), \
             "the imported parts' catalog number is not in the bill of materials"
+        # (0.32.3) bill of materials sheets keep themselves up to date: 2,000 parts on as many
+        # lines (63 pages), one more added in an edit of its own
+        from . import report_sheets
+        r = M.Project.new()
+        fp = M.BlockDef("Base", "footprint", [M.Polyline([(0, 0), (1, 0), (1, 2)], True)])
+        with r.edit("parts") as ed:
+            ed.block(fp)
+            for i in range(2000):
+                ed.add(r.sheets[0], M.Insert("Base", (i % 50 * 2, i // 50 * 3),
+                                             defn=r.blocks["Base"],
+                                             attrs={"TAG": "CR%d" % i, "CAT": "C%d" % i}))
+        with r.edit("Report sheet") as ed:
+            report_sheets.update(ed, r, "bom")
+        t = time.perf_counter()
+        with r.edit("add") as ed:
+            ed.add(r.sheets[0], M.Insert("Base", (300, 300), defn=r.blocks["Base"],
+                                         attrs={"TAG": "CR9999", "CAT": "Z1"}))
+        dbs = time.perf_counter() - t
+        assert dbs < BUDGET["bom_sheet"], "a part added took %.2f s with its BOM sheets" % dbs
+        assert not report_sheets.stale(r, "bom"), "the BOM sheets weren't drawn again"
         return ("drawn %.2f s, 10 zooms %.2f s, lasso move %.1f ms (picked %d in %.2f s), "
                 "1,000 moved %.2f s, undone %.2f s, "
-                "DXF of 1,000 blocks imported %.2f s (%d objects), BOM %.3f s"
-                % (do, dz, dl * 1000, caught, dp, dm, du, di, got["count"], db))
+                "DXF of 1,000 blocks imported %.2f s (%d objects), BOM %.3f s, a part added "
+                "with BOM sheets %.3f s"
+                % (do, dz, dl * 1000, caught, dp, dm, du, di, got["count"], db, dbs))
     log.check("speed budget (notes, hatches, leaders, imports)", notes_sheet)
 
     def hatch_hover():
@@ -1079,6 +1111,51 @@ def run(log_path):
         return "a mouse move in and out of a sheet-wide hatch, drawn: the slowest %.1f ms " \
             "(lit %d of 40)" % (worst * 1000, lit)
     log.check("speed budget (hatch hover)", hatch_hover)
+
+    def duct_hover():
+        # (the owner, Dec 5 2026: laggy "browsing over wire duct", two 1.57" ducts side by
+        # side: each move measured every slot of the duct under it, and each crossing from one
+        # to the other lit its glow again; 7 ms a move, 18 ms with the light hatch)
+        from PySide6.QtCore import QEvent, Qt
+        from PySide6.QtGui import QMouseEvent
+        w = state["win"]
+        d = w.new_project()
+        v = d.view
+        p, s = v.project, v.sheet()
+        x0, y0, x1, y1 = s.layout_frame()
+        wd = 1.57
+        with p.edit("Duct") as ed:
+            for k in range(2):
+                x = x0 + 1 + wd / 2 + k * wd
+                ed.add(s, M.Duct((x, y0 + 0.5), (x, y1 - 0.5), "", wd, 3.0,
+                                 attrs={"HATCH": "1"} if k else None))
+        v.resize(1600, 1000)                # (a full-screen view)
+        v.zoom("extents")                   # (zoomed in on them, as when working on them)
+        app.processEvents()
+        v.repaint()
+        n, lit, worst, total = 100, set(), 0.0, 0.0
+        for i in range(n):
+            q = (x0 + 1.2 + (2 * wd - 0.4) * ((i * 0.37) % 1),
+                 y0 + 1 + (y1 - y0 - 2) * ((i * 0.618) % 1))
+            pos = v.to_screen(q)
+            t = time.perf_counter()
+            app.sendEvent(v, QMouseEvent(QEvent.MouseMove, pos, v.mapToGlobal(pos),
+                                         Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+            v.repaint()
+            dt = time.perf_counter() - t
+            total += dt
+            worst = max(worst, dt)
+            if v._hover is not None:
+                lit.add(v._hover.id)
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        assert len(lit) == 2, "the ducts lit: %d of 2" % len(lit)
+        avg = total / n
+        assert avg < BUDGET["duct_hover"], "a mouse move over two wire ducts took %.1f ms" % (
+            avg * 1000)
+        return "a mouse move back and forth over two wire ducts, drawn: %.1f ms (the slowest " \
+            "%.1f ms)" % (avg * 1000, worst * 1000)
+    log.check("speed budget (duct hover)", duct_hover)
 
     def ladder_sheet():
         w = state["win"]
@@ -1204,6 +1281,70 @@ def run(log_path):
                 "%.2f s; Join of 5,000 objects into 1,000 polylines %.2f s, undone %.2f s"
                 % (do, dz, dm, du, dj, dju))
     log.check("speed budget (dashed polygons, Join)", dash_polygons)
+
+    def detail_views():
+        from . import details
+        w = state["win"]
+        p = M.Project.new()
+        a = p.sheets[0]
+        with p.edit("Sheet") as ed:
+            b = ed.add_sheet(M.Sheet())
+        with p.edit("Lines") as ed:
+            for i in range(20000):
+                x, y = 1.0 + (i % 200) * 0.15, 1.0 + (i // 200) * 0.18
+                ed.add(a, M.Line((x, y), (x + 0.12, y + 0.1)))
+        d = w.add_document(p)
+        v = d.view
+        v.show_sheet(b.id)
+        app.processEvents()
+        t = time.perf_counter()
+        with p.edit("Detail views") as ed:
+            for i in range(1000):
+                x, y = 1.0 + (i % 40) * 0.75, 1.0 + (i // 40) * 0.7
+                box = (x, y, x + 0.4, y + 0.3)
+                ed.add(a, M.Callout("rect", box, link=i + 1, height=0.05))
+                ed.add(b, M.Detail("rect", box, (1.0 + (i % 40) * 0.82,
+                                                 1.0 + (i // 40) * 0.82), 2.0, link=i + 1,
+                                   height=0.05))
+        v.zoom("extents")
+        v.repaint()
+        app.processEvents()
+        do = time.perf_counter() - t
+        got = len(details.pairs(p))
+        assert got == 1000, "%d pairs of 1,000 kept" % got
+        assert do < BUDGET["detail_open"], "1,000 detail views added and drawn in %.2f s" % do
+        t = time.perf_counter()
+        for _k in range(10):
+            v.zoom_at(1.25, None)
+            v._moving_until = 0.0
+            v.repaint()
+        dz = time.perf_counter() - t
+        assert dz < BUDGET["detail_zoom"], "ten zoomed repaints took %.2f s" % dz
+        v.zoom("extents")
+        t = time.perf_counter()
+        with p.edit("Move") as ed:
+            for e in list(b.entities.values()):
+                ed.change(b, e.moved(0.25, 0.0))
+        v.repaint()
+        dm = time.perf_counter() - t
+        assert dm < BUDGET["detail_move"], "1,000 detail views moved in %.2f s" % dm
+        t = time.perf_counter()
+        p.undo()
+        v.repaint()
+        du = time.perf_counter() - t
+        assert du < BUDGET["detail_undo"], "the move undone in %.2f s" % du
+        t = time.perf_counter()
+        with p.edit("Line") as ed:
+            ed.add(a, M.Line((1.1, 1.1), (1.3, 1.2)))
+        v.repaint()
+        df = time.perf_counter() - t
+        assert df < BUDGET["detail_follow"], "a line added, its details drawn again in %.2f s" % df
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        return ("1,000 detail views of a 20,000-line sheet: drawn %.2f s, 10 zooms %.2f s, "
+                "moved %.2f s, undone %.2f s, a line added to their sheet %.2f s"
+                % (do, dz, dm, du, df))
+    log.check("speed budget (detail views)", detail_views)
 
     def pull_list():
         from . import pull
