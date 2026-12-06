@@ -8901,7 +8901,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if win.set_check(key, key in off):
             assert len(p.undo_stack) == n_undo + 1, "a check turned on or off: not one step"
             now = [x for x in checks.run(p) if x.check == key]
-            assert (now == []) == (key not in off), "a check turned off still lists"
+            if key not in off:
+                assert now == [], "a check turned off still lists"
+            else:
+                # (on, it lists what it finds by itself: maybe nothing, seed 8212 at step 2799)
+                level = next(lv for k, _t, lv in checks.CHECKS if k == key)
+                alone = list(checks._FIND[key](p, level))
+                assert len(now) == len(alone), "a check turned on lists %d of its %d" % (
+                    len(now), len(alone))
             p.undo()
             assert checks.checks_off(p) == off, "Undo didn't put the checks back"
             BC.CHECKED["check project: a check turned on or off, one Undo step"] += 1

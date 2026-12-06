@@ -6195,8 +6195,7 @@ class FanCmd(Command):
         out = []
         items = self._items(p)
         ends = [x.end if isinstance(x, fans.Stub) else x[1] for x in items]
-        u = fans.way([x for x in items if not isinstance(x, fans.Stub)],
-                     [x.start for x in items if isinstance(x, fans.Stub)], p)
+        u = fans.items_way(items, p)
         paths = fans.routes(ends, p, self.ctx.sheet().k(), u) if items else None
         for j, x in enumerate(items):
             if isinstance(x, fans.Stub):

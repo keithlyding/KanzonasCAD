@@ -1346,12 +1346,23 @@ def _follow_numbers(ed, conns, want):
     claimed = {}
     for name, num in moves.items():
         claimed.setdefault(num, set()).add(conns[name][0])
-    for name, num in moves.items():
-        g = conns[name][0]
-        if len(claimed[num]) > 1 or (num in conns and num not in moves and
-                                     conns[num][0] != g):
-            continue
+    # (a pair may take a name another pair has only when that one moves off it: and it may
+    # not, its own new name taken; until none more is held back. A new pair took 110 from one
+    # held at 110 on a wire now 109, as another pair had 109, and the two wires became one:
+    # the long battery, 0.34, seed 8203)
+    held = set()
+    while True:
+        more = {name for name, num in moves.items() if name not in held and (
+            len(claimed[num]) > 1 or (num in conns and conns[num][0] != conns[name][0] and
+                                      (num not in moves or num in held)))}
+        if not more:
+            break
+        held |= more
+    gone = [name for name in moves if name not in held]
+    for name in gone:
         used.pop(name, None)
+    for name in gone:
+        num, g = moves[name], conns[name][0]
         used[num] = g
         for s, iid, _b, _on in conns[name][1]:
             ins = s.entities.get(iid)

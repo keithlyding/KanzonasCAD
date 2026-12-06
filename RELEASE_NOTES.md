@@ -25,6 +25,13 @@ build fails without them.
 **Fixed**
 - A wire routed around symbols that sit slightly off the grid (a circuit copied by an odd base
   point) now runs on their grid, not a few thousandths of an inch beside their pins.
+- Fan in/out from a port with one pin wired already: the lines from the markers now go the
+  way the markers face, not back past them, when the cable's point is about as far off one
+  way as the other.
+- A new pair of source and destination arrows no longer takes the name of another pair kept
+  on a wire numbered differently: the two wires stayed separate wires.
+- Terminals on junctions no longer reuses the number of an erased terminal its strip still
+  keeps in a jumper, which bridged the new terminals to that jumper's.
 
 ## 0.33.3
 

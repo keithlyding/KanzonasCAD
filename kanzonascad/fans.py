@@ -95,10 +95,11 @@ class Stub:
     """A conductor from a block's pin (the owner, Dec 3 2026: an IO-Link master's M12 port,
     its pins drawn in a square): a short wire from the pin to its marker on the cable's side
     of the connector, numbered by the pin's name. path: the wire's points, start to end;
-    layer: the wire's."""
+    layer: the wire's; u: the way its marker's column faces (the way toward the cable's
+    point), its line drawn on the same way."""
 
-    def __init__(self, insert, name, path, layer):
-        self.insert, self.name, self.path, self.layer = insert, name, path, layer
+    def __init__(self, insert, name, path, layer, u=None):
+        self.insert, self.name, self.path, self.layer, self.u = insert, name, path, layer, u
         self.start, self.end = path[0], path[-1]
 
 
@@ -210,7 +211,7 @@ def stubs(sheet, picks, q, layer, u=None):
             n, p = pins[k]
             a0, b0 = A(p), B(p)
             turn = at(a0 + abs(place[k] - b0), place[k])
-            out.append(Stub(e, n, _tidy([p, turn, at(col, place[k])], eps), layer))
+            out.append(Stub(e, n, _tidy([p, turn, at(col, place[k])], eps), layer, u))
     return out
 
 
@@ -347,6 +348,16 @@ def _tidy(path, eps):
     return out
 
 
+def items_way(items, q):
+    """The way a fan of items (wire ends and Stubs) runs toward q: the way its Stubs' markers
+    face, else way() of the wire ends. (Worked out again from the Stubs' pins alone, a pin
+    with a wire already left out moved their middle, and with q about as far off both ways the
+    lines ran up from markers facing right, back past them: the long battery, 0.34, seed 8212.)"""
+    u = next((x.u for x in items if isinstance(x, Stub) and x.u is not None), None)
+    return u or way([x for x in items if not isinstance(x, Stub)],
+                    [x.start for x in items if isinstance(x, Stub)], q)
+
+
 def place(ed, project, sheet, defn, items, q, cable, layer=None):
     """In edit ed: a marker of cable on each (wire, end) or Stub of items, numbered as
     numbers() says, and from each a line to q (the cable's point), as routes() draws them (a
@@ -358,8 +369,7 @@ def place(ed, project, sheet, defn, items, q, cable, layer=None):
     cable = cable.strip().upper()
     tag_h = project.settings.get("tag_height") * sheet.k()
     out = []
-    u = way([x for x in items if not isinstance(x, Stub)],
-            [x.start for x in items if isinstance(x, Stub)], q)
+    u = items_way(items, q)
     paths = routes([x.end if isinstance(x, Stub) else x[1] for x in items], q, sheet.k(), u)
     for j, (x, n) in enumerate(zip(items, numbers(items))):
         if isinstance(x, Stub):
