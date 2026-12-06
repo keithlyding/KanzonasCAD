@@ -6127,8 +6127,11 @@ class FanCmd(Command):
     def _items(self, p):
         from . import fans
         sheet = self.ctx.sheet()
-        return fans.ends(sheet, self.ws, p) + \
-            fans.stubs(sheet, self.pins, p, wire_layer(self.ctx))
+        got = fans.ends(sheet, self.ws, p)
+        pins = [sheet.entities[eid].pin_points()[k][1] for eid, k in self.pins
+                if eid in sheet.entities and 0 <= k < len(sheet.entities[eid].pin_points())]
+        u = fans.way(got, pins, p)
+        return got + fans.stubs(sheet, self.pins, p, wire_layer(self.ctx), u)
 
     def enter(self):
         if self.selecting():
@@ -6190,11 +6193,16 @@ class FanCmd(Command):
         if self.step != "point":
             return []
         out = []
-        for x in self._items(p):
+        items = self._items(p)
+        ends = [x.end if isinstance(x, fans.Stub) else x[1] for x in items]
+        u = fans.way([x for x in items if not isinstance(x, fans.Stub)],
+                     [x.start for x in items if isinstance(x, fans.Stub)], p)
+        paths = fans.routes(ends, p, self.ctx.sheet().k(), u) if items else None
+        for j, x in enumerate(items):
             if isinstance(x, fans.Stub):
-                out += [M.Line(x.start, x.end), M.Line(x.end, p)]
-            else:
-                out.append(M.Line(x[1], p))
+                out.append(M.Polyline(x.path))
+            out.append(M.Polyline(paths[j]) if paths is not None and len(paths[j]) > 2
+                       else M.Line(ends[j], p))
         return out
 
     def _apply(self, cable):

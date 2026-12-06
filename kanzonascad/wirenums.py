@@ -1707,6 +1707,44 @@ def labels(project, sheet):
                     return
         out.append(first)
         taken.append(first.bbox())
+    fan_at = {}                         # (a fan in/out marker's point: the way its line goes)
+    for e in sheet.inserts():
+        if e.block != FAN_MARKER:
+            continue
+        m = e.pin_points()[0][1] if e.pin_points() else None
+        if m is None:
+            continue
+        for o in sheet.query_point(m, 1e-6):
+            pts = o.points if o.kind == "polyline" else [o.p1, o.p2] if o.kind == "line" \
+                else None
+            if pts and len(pts) >= 2 and math.hypot(pts[0][0] - m[0], pts[0][1] - m[1]) <= 1e-6:
+                dx, dy = pts[1][0] - m[0], pts[1][1] - m[1]
+                d = math.hypot(dx, dy)
+                if d > 1e-9:
+                    fan_at[(round(m[0], 6), round(m[1], 6))] = (m, dx / d, dy / d)
+                break
+
+    def by_fan(num, ws):
+        """The number of wires ws ending on a fan in/out marker: just past the marker, over
+        its line toward the cable's point, reading away from it (the owner, Dec 4 2026: a
+        port's numbers were printed over each other on its short wires)."""
+        for w in ws:
+            for q in (w.points[0], w.points[-1]):
+                got = fan_at.get((round(q[0], 6), round(q[1], 6)))
+                if got is None:
+                    continue
+                m, ux, uy = got
+                gap = h * 1.2
+                if abs(ux) >= abs(uy):
+                    t = Text((m[0] + ux * gap, m[1] + h * 0.4), num, h, 0.0,
+                             "left" if ux > 0 else "right")
+                else:
+                    t = Text((m[0] - h * 0.4, m[1] + uy * gap), num, h, 90.0,
+                             "left" if uy > 0 else "right")
+                out.append(t)
+                taken.append(t.bbox())
+                return True
+        return False
     for (_r, num), ws in parts.items():
         ended = False
         if ends_at > 0:
@@ -1725,7 +1763,7 @@ def labels(project, sheet):
                 if t <= w.length() + 1e-9:
                     q, i = w.at_length(t)
                     put(num, q, w.points[i], w.points[i + 1])
-        if ended:
+        if ended or by_fan(num, ws):
             continue
         place(num, ws)
     sheet._num_labels = (sig, out)
