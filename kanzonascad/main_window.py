@@ -23,6 +23,7 @@ from . import theme
 from .block_window import BlockEditing, is_block_doc
 from .tb_window import TitleBlockEditing, is_tb_doc
 from .trace_panel import Tracing
+from .checks_panel import Checking
 from .props_panel import Properties
 from .locking import Locking, is_read_only, READ_ONLY_SAVE
 from . import where_used
@@ -214,7 +215,8 @@ def hover_text(e):
     return "%s  X %.3f  Y %.3f" % (name, e.pos[0], e.pos[1])
 
 
-class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, QMainWindow):
+class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties, Locking,
+                 QMainWindow):
     _sweep_due = False      # (a gcpolicy.sweep waits for the event loop: tabs were closed)
 
     @staticmethod
@@ -305,6 +307,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         self._set_sheets_locked(locked)
         self.resizeDocks([sd], [200], Qt.Horizontal)
         self._build_trace()             # (Trace, Ctrl+E: docked, hidden to start)
+        self._build_checks()            # (Check project: docked, hidden to start)
         self._build_props()             # (Properties, Ctrl+1: docked at the right, hidden)
 
         from .library import Library
@@ -418,6 +421,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         A("open", "&Open...", self.open_dialog, "Ctrl+O", label="Open")
         A("save", "&Save", self.save, "Ctrl+S", label="Save")
         A("save_as", "Save &as...", self.save_as, "Ctrl+Shift+S", label="Save as")
+        A("save_copy", "Save a cop&y as...", self.save_copy_as, icon="save",
+          label="Save a copy as",
+          tip="Write the project to another file and keep working on this one (its changes "
+              "still to save here)")
         A("reopen_edit", "Reopen for &editing", self.reopen_for_editing, icon="open",
           label="Reopen for editing",
           tip="A read-only project opened again for editing, once the other copy has closed it")
@@ -485,6 +492,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
           tip="Show or hide the %s panel: every place the selected device, wire or PLC point "
               "is in the project (Ctrl+E always opens it)" % where_used.NAME)
         self.acts["trace_panel"].triggered.connect(self.toggle_trace)
+        A("check_project", "Chec&k project", self.check_project, icon="check_project",
+          label="Check project",
+          tip="Every problem found in the project, in a panel: duplicates, wires joined to "
+              "nothing or almost touching, contacts and arrows with no other end, missing "
+              "footprints, text too small... Click a row to go there")
         # (Properties as Trace: Ctrl+1 only opens or raises it, the button toggles it)
         A("properties", "&Properties", self.properties, "Ctrl+1", icon="properties",
           label="Properties",
@@ -857,7 +869,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         self.recent_menu.aboutToShow.connect(self._fill_recent)
         m.addAction(a["reopen_edit"])
         m.addSeparator()
-        for k in ("save", "save_as", "save_template"):
+        for k in ("save", "save_as", "save_copy", "save_template"):
             m.addAction(a[k])
         m.addSeparator()
         for k in ("import_dxf", "import_pdf", "export_dxf", "export_dxf_all", "export_pdf"):
@@ -876,7 +888,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         m = mb.addMenu("&View")
         for k in ("zoom_ext", "zoom_sheet", "zoom_in", "zoom_out", None, "grid", "snap", "ortho",
                   "osnap", "polar", "drafting", None, "black", "command_line", "sheets",
-                  "trace_panel", "props_panel", "collapse", "group_names", "block_tab"):
+                  "trace_panel", "check_project", "props_panel", "collapse", "group_names",
+                  "block_tab"):
             m.addSeparator() if k is None else m.addAction(a[k])
         tm = m.addMenu("&Theme")
         for mode in ("light", "dark", "system"):
@@ -1093,12 +1106,12 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
                                   split_button([a["wire_list"], a["wiring_list"]]),
                                   split_button([a["terminal_list"], a["terminal_plan"],
                                                 a["terminal_count"]]),
-                                  a["materials"], a["missing_fp"],
+                                  a["materials"], a["missing_fp"], a["check_project"],
                                   # (the owner, Dec 3 2026: looked for the table of contents
                                   # on the ribbon and didn't find it; Update report sheets on
                                   # its menu)
                                   split_button([a["report_sheet"], a["report_update"]])]),
-            ("Project", "large", [a["save"], a["save_as"]]),
+            ("Project", "large", [a["save"], a["save_as"], a["save_copy"]]),
         ])
         r.add_tab("View", [
             ("Zoom", "small", [a["zoom_ext"], a["zoom_sheet"], a["zoom_in"], a["zoom_out"]]),
@@ -1393,6 +1406,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
             self._say_duplicates(d)
             self._show_missing_fp()
         self._trace_changed(d.project)
+        self._checks_changed(d.project)
         self._props_changed(d.project)
 
     def _say_duplicates(self, d):
@@ -1833,6 +1847,49 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Properties, Locking, 
         if not path.lower().endswith(M.FILE_SUFFIX):
             path += M.FILE_SUFFIX
         return self._save_to(d, path)
+
+    def save_copy_as(self):
+        """Save a copy as...: the project written to another file, the window staying on its
+        own file with its changes still to save (0.34). Returns whether it was written."""
+        d = self.doc()
+        if d is None or is_block_doc(d) or is_tb_doc(d):
+            self._say("Save a copy as saves a project: show one first")
+            return False
+        base = d.project.path or os.path.join(self._last_dir(), d.name() + M.FILE_SUFFIX)
+        start = os.path.splitext(base)[0] + " (copy)" + M.FILE_SUFFIX
+        path, _f = QFileDialog.getSaveFileName(self, "Save a copy as", start,
+                                               "KanzonasCAD project (*.kzcad)")
+        if not path:
+            return False
+        if not path.lower().endswith(M.FILE_SUFFIX):
+            path += M.FILE_SUFFIX
+        return self._save_copy_to(d, path)
+
+    def _save_copy_to(self, d, path):
+        from . import filelock
+        from .paths import path_key
+        path = os.path.abspath(path)
+        if d.project.path and path_key(path) == path_key(d.project.path):
+            self._say("That is this project's own file: Save (Ctrl+S) saves it there")
+            return False
+        for win, o in self.documents():
+            if getattr(o, "project", None) is not None and o.project.path and \
+                    path_key(o.project.path) == path_key(path):
+                self._say("%s is open here: close it first, or choose another name" % path)
+                return False
+        held = filelock.read(path)
+        if held is not None:          # ({}: a note not readable, held by someone)
+            QMessageBox.warning(self, APP, "%s\nIt can't be saved over while it is open there: "
+                                "choose another name." % filelock.describe(path, held))
+            return False
+        try:
+            d.project.save_copy(path, backups=self.backups_keep())
+        except OSError as ex:
+            QMessageBox.warning(self, APP, "Couldn't save a copy as %s:\n%s" % (path, ex))
+            return False
+        self._remember(path)
+        self.statusBar().showMessage("Saved a copy as %s" % path, 4000)
+        return True
 
     def _save_to(self, d, path):
         path = os.path.abspath(path)        # (C:\\a\\b on Windows, as Open gives it)

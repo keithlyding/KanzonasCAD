@@ -22,6 +22,9 @@ BUDGET = {
     "hatch_hover": 0.03,        # a mouse move in and out of a sheet-wide pattern hatch, drawn
     "duct_hover": 0.005,        # a mouse move back and forth over two wire ducts side by side,
                                 # drawn (the average)
+    "check_project": 1.0,       # Check project on a 12,030-wire sheet with 2,000 texts: the
+                                # panel opened and filled (about 1,900 problems)
+    "check_again": 0.5,         # the same list made again after one wire added
     "snap_move": 0.03,          # one mouse move in a command, snaps on, and the screen drawn
     "view_step": 0.016,         # a pan or wheel zoom step shown (60 a second): the last picture
                                 # moved and scaled, no object drawn again until it stops
@@ -1156,6 +1159,46 @@ def run(log_path):
         return "a mouse move back and forth over two wire ducts, drawn: %.1f ms (the slowest " \
             "%.1f ms)" % (avg * 1000, worst * 1000)
     log.check("speed budget (duct hover)", duct_hover)
+
+    def check_project():
+        # (0.34: every problem in the project listed; made again shortly after each change
+        # while its panel is open)
+        w = state["win"]
+        d = w.new_project()
+        v = d.view
+        p, s = v.project, v.sheet()
+        with p.edit("rungs") as ed:
+            for i in range(400):            # (the 12,030-wire sheet of "wire editing speed")
+                for j in range(30):
+                    ed.add(s, M.Wire([(j * 1.0, i * 0.25), (j * 1.0 + 1.0, i * 0.25)]))
+            for j in range(30):
+                ed.add(s, M.Wire([(j + 0.375, -0.5), (j + 0.375, 100.5)]))
+            for i in range(2000):           # (half of them printing too small)
+                ed.add(s, M.Text((40 + i % 40, i // 40 * 0.3), "T%d" % i,
+                                 0.05 if i % 2 else 0.1))
+        t = time.perf_counter()
+        got = w.check_project()
+        app.processEvents()
+        first = time.perf_counter() - t
+        rows = w.checks_panel.table.topLevelItemCount()
+        # (each rung's two outer ends and each crossing wire's two ends joined to nothing)
+        assert rows == len(got) == 800 + 60 + 1000, rows
+        with p.edit("one") as ed:
+            ed.add(s, M.Wire([(80.0, 0.0), (80.0, 1.0)]))
+        t = time.perf_counter()
+        w._checks_timer.timeout.emit()
+        app.processEvents()
+        again = time.perf_counter() - t
+        assert w.checks_panel.table.topLevelItemCount() == rows + 2
+        w.checks_dock.hide()
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        assert first < BUDGET["check_project"], "Check project took %.2f s" % first
+        assert again < BUDGET["check_again"], "Check project again after an edit took %.2f s" % (
+            again)
+        return "a 12,030-wire sheet with 2,000 texts, %d problems: listed %.2f s, again after " \
+            "an edit %.2f s" % (rows, first, again)
+    log.check("speed budget (Check project)", check_project)
 
     def ladder_sheet():
         w = state["win"]

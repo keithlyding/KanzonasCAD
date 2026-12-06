@@ -8790,6 +8790,69 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert norm(p.to_dict()) == after, "Redo didn't put the numbering back"
         BC.CHECKED["terminal footprints numbered: one Undo step"] += 1
 
+    def op_check_project():
+        # (0.34: Check project through its command, as a user would: what it lists worked out
+        # here from every object, not from checks.py: the wire ends no other wire runs through
+        # and no pin is on, and the tags two devices have; then a row clicked goes to it, and a
+        # check turned off lists none of its own, one Undo step)
+        from kanzonascad import checks
+        win.acts["check_project"].trigger()
+        APP.processEvents()
+        assert not win.checks_dock.isHidden(), "Check project didn't open its panel"
+        got = win.checks_panel.table
+        rows = [got.topLevelItem(i).data(0, Qt.UserRole) for i in range(got.topLevelItemCount())]
+        off = checks.checks_off(p)
+        if "open_ends" not in off and sum(len(sh.wires()) for sh in p.sheets) <= 600:
+            want = set()
+            for sh in p.sheets:
+                ws, pins = sh.wires(), [q for e in sh.inserts() for _n, q in e.pin_points()]
+                for w in ws:
+                    if G.dist(w.points[0], w.points[-1]) <= 1e-6:
+                        continue
+                    for q in (w.points[0], w.points[-1]):
+                        on = any(o.id != w.id and any(
+                            G.dist_to_segment(q, a, b) <= 1e-6
+                            for a, b in zip(o.points, o.points[1:])) for o in ws) or \
+                            any(G.dist(q, r) <= 1e-6 for r in pins)
+                        if not on:
+                            want.add((sh.id, w.id, round(q[0], 6), round(q[1], 6)))
+            listed = {(x.sheet.id, x.ids[0], round((x.box[0] + x.box[2]) / 2, 6),
+                       round((x.box[1] + x.box[3]) / 2, 6)) for x in rows if x.check == "open_ends"}
+            assert listed == want, "Check project's open wire ends: listed %s, not listed %s" % (
+                sorted(listed - want)[:3], sorted(want - listed)[:3])
+            BC.CHECKED["check project: open wire ends as the wires and pins say"] += 1
+        if "dup_tags" not in off:
+            by = {}
+            for sh in p.sheets:
+                for e in sh.inserts():
+                    t = (e.attrs.get("TAG") or "").strip().upper()
+                    if t and "?" not in t and tags_mod.is_device(e):
+                        by.setdefault(t, set()).add(e.id)
+            want = {i for ids in by.values() if len(ids) > 1 for i in ids}
+            listed = {i for x in rows if x.check == "dup_tags" for i in x.ids}
+            assert listed == want, "Check project's duplicate tags: %s listed, %s not" % (
+                sorted(listed - want)[:3], sorted(want - listed)[:3])
+            BC.CHECKED["check project: duplicate tags as the devices say"] += 1
+        on_sheet = [(i, x) for i, x in enumerate(rows) if x.sheet is not None]
+        if on_sheet:
+            i, x = rnd.choice(on_sheet)
+            got.itemClicked.emit(got.topLevelItem(i), 0)
+            APP.processEvents()
+            assert v.sheet_id == x.sheet.id, "a row clicked didn't show its sheet"
+            assert v.sel == {j for j in x.ids if j in v.sheet().entities}, \
+                "a row clicked didn't select what it is about"
+            BC.CHECKED["check project: a row clicked goes to it"] += 1
+        key = rnd.choice([k for k, _t, _l in checks.CHECKS])
+        n_undo = len(p.undo_stack)
+        if win.set_check(key, key in off):
+            assert len(p.undo_stack) == n_undo + 1, "a check turned on or off: not one step"
+            now = [x for x in checks.run(p) if x.check == key]
+            assert (now == []) == (key not in off), "a check turned off still lists"
+            p.undo()
+            assert checks.checks_off(p) == off, "Undo didn't put the checks back"
+            BC.CHECKED["check project: a check turned on or off, one Undo step"] += 1
+        win.checks_dock.hide()
+
     def op_detail():
         # (0.33: Detail view through its command: a window, a rectangle or a circle, on the
         # sheet shown; a scale typed or Enter; placed on this sheet or another, gone to while
@@ -8908,7 +8971,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),

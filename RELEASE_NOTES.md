@@ -6,6 +6,22 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34
+
+**New**
+- **Check project** (View menu, and the Output tab's Reports): every problem KanzonasCAD finds
+  in the project in one list, each an error, a warning or information, with its sheet and grid
+  zone. Click a row to go there. It lists duplicate tags, wire numbers, source arrows and
+  terminals; contacts whose device is gone; arrows and connectors with no other end; wire ends
+  joined to nothing or almost touching; devices without a footprint and footprints without a
+  device; footprints overlapping on a panel sheet; text printing smaller than 0.08"; and
+  devices without a catalog number. The Checks button turns each check on or off for the
+  project and sets the smallest text height.
+- **Save a copy as...** (File menu): the project written to another file while you keep
+  working on your own.
+- New projects draw cross-references in a dark teal that prints clearly on white paper (the
+  light cyan before was hard to read). Layers... changes an existing project's.
+
 ## 0.33.2
 
 **New**
