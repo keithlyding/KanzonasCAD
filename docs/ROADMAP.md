@@ -647,6 +647,19 @@ nobody understands).
   erasing one half erases the other; copies of both are a new pair, one copied alone isn't
   made; turned or mirrored, a detail stays upright. After it, as one release: what is left
   unbuilt, with the taskbar icon fix.
+- Fan in/out's lines (owner, Dec 4 2026, from a photo of an M12 port fanned out: "This looks
+  cool but I don't get it", then "go at 45s and straights ... Once the wires come together,
+  then it looks like one wire after that", "towards the center not outside", and of the
+  options asked, B): the port's markers in a column on the cable's side, each pin's wire at
+  45 degrees then straight to its marker, the far pins outside the near ones (none crossing
+  the port or each other); the lines straight on, in at 45 degrees onto the line they come
+  together on, then one line to the point (square into it when it is off to one side;
+  straight lines only when there isn't room). fans.stubs, fans.routes. In the bundle after
+  0.33. Asked too, the wire numbers on a port's short wires printed over each other (21003
+  over 21004 in the photo), each put beside its marker instead: "Yes" (wirenums.labels: a wire
+  ending on a fan marker shows its number just past the marker, over its line; fans.RUN made
+  half an inch so the number fits before the lines turn). Same day, for 0.32.3: Move refuses
+  leaving a wire's run through a pin ("B").
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).
@@ -846,7 +859,7 @@ nobody understands).
 Agreed by the owner after a review of their Full Pallet Conveyance project: "make design
 mistakes hard to miss" before more drawing commands. Generic CAD commands only when a real
 project needs one.
-1. 0.33 detail views (in progress).
+1. 0.33 detail views (released: 0.33, 0.33.1, 0.33.2).
 2. Fan in/out redesign (branch claude/fan-right-angles): 45-degree and straight leads, outside
    the port's pins, toward the center, merging into one.
 3. **Check project** (0.34): one command and a panel listing every problem found in the

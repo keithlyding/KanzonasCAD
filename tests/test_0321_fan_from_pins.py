@@ -1,7 +1,10 @@
 """Fan in/out from a connector's pins (0.32.1; the owner, Dec 3 2026: an IO-Link master's M12
 ports, their pins drawn in a square, "can you not make the m12 connection work? It would be a
 prime candidate for fan in/fan out"): a click on a pin while Fan in/out selects picks its
-port's pins; each gets a short wire out from the port and a marker numbered by the pin."""
+port's pins; each gets a short wire out from the port and a marker numbered by the pin. Since
+the owner's Dec 4 2026 drawing ("go at 45s and straights", out on the cable's side, "towards
+the center not outside"): the markers in a column on the cable's side, each pin's wire at 45
+degrees then straight to its marker, none crossing, the lines on to the point together."""
 import math
 import unittest
 
@@ -29,6 +32,68 @@ def m12_master(center_pin=False):
     return M.BlockDef("Test IO-Link master", "symbol",
                       [M.Polyline([(0.5, 0.5), (2.5, 0.5), (2.5, 1.5), (0.5, 1.5)], True)],
                       pins=pins, prefix="IOL", tag_pos=(1.5, 1.7), role="device")
+
+
+def _crosses(a, b, c, d):
+    """Whether segments ab and cd meet (touching counts)."""
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    d1, d2, d3, d4 = side(c, d, a), side(c, d, b), side(a, b, c), side(a, b, d)
+    if ((d1 > 1e-12 and d2 < -1e-12) or (d1 < -1e-12 and d2 > 1e-12)) and \
+            ((d3 > 1e-12 and d4 < -1e-12) or (d3 < -1e-12 and d4 > 1e-12)):
+        return True
+    near = lambda p, q, r: abs(side(p, q, r)) <= 1e-12 and \
+        min(p[0], q[0]) - 1e-9 <= r[0] <= max(p[0], q[0]) + 1e-9 and \
+        min(p[1], q[1]) - 1e-9 <= r[1] <= max(p[1], q[1]) + 1e-9
+    return near(c, d, a) or near(c, d, b) or near(a, b, c) or near(a, b, d)
+
+
+def check_port(test, pins, new, q, u, k):
+    """What Fan in/out must have drawn for a port's pins [(name, point)] toward q (u: the way
+    toward it, along x or y), worked out from the pins and not from fans.py: a marker per pin
+    in one column on the cable's side, at least STUB past the pins and no farther than the
+    45-degree runs need, APART apart; from each pin a wire to its marker at 45 degrees and
+    straight only, never back; no two of those wires meeting; from each marker a line to q.
+    Returns {pin name: marker point}."""
+    A = lambda p: p[0] * u[0] + p[1] * u[1]
+    B = lambda p: -p[0] * u[1] + p[1] * u[0]
+    ms = {m.attrs["COND"]: m.pin_points()[0][1] for m in new if fans.is_marker(m)}
+    test.assertEqual(sorted(ms), sorted(n for n, _p in pins))
+    cols = {round(A(m), 9) for m in ms.values()}
+    test.assertEqual(len(cols), 1, "markers not in one column")
+    col = cols.pop()
+    front = max(A(p) for _n, p in pins)
+    need = max([front + fans.STUB * k] +
+               [A(p) + abs(B(ms[n]) - B(p)) for n, p in pins])
+    test.assertAlmostEqual(col, need, places=9)
+    bs = sorted(B(m) for m in ms.values())
+    for x, y in zip(bs, bs[1:]):
+        test.assertGreaterEqual(y - x, fans.APART * k - 1e-9)
+    wires = [w for w in new if isinstance(w, M.Wire)]
+    segs = {}
+    for n, p in pins:
+        got = [w for w in wires if G.dist(w.points[0], p) < 1e-9 and
+               G.dist(w.points[-1], ms[n]) < 1e-9]
+        test.assertEqual(len(got), 1, "pin %s's wire" % n)
+        pts = got[0].points
+        for a, b in zip(pts, pts[1:]):
+            da, db = A(b) - A(a), B(b) - B(a)
+            test.assertGreater(da, 1e-9, "pin %s's wire goes back" % n)
+            test.assertTrue(abs(db) < 1e-9 or abs(abs(db) - da) < 1e-9,
+                            "pin %s's wire neither straight nor at 45 degrees" % n)
+        segs[n] = list(zip(pts, pts[1:]))
+    names = sorted(segs)
+    for i, x in enumerate(names):
+        for y in names[i + 1:]:
+            test.assertFalse(any(_crosses(a, b, c, d) for a, b in segs[x] for c, d in segs[y]),
+                             "the wires of pins %s and %s meet" % (x, y))
+    lines = [e for e in new if isinstance(e, (M.Line, M.Polyline)) and not isinstance(e, M.Wire)]
+    for n, m in ms.items():
+        ends = [(e.p1, e.p2) if isinstance(e, M.Line) else (e.points[0], e.points[-1])
+                for e in lines]
+        test.assertTrue(any(G.dist(a, m) < 1e-9 and G.dist(b, q) < 1e-6 for a, b in ends),
+                        "no line from marker %s to the cable's point" % n)
+    return ms
 
 
 class FanFromPinsTest(unittest.TestCase):
@@ -62,33 +127,87 @@ class FanFromPinsTest(unittest.TestCase):
         e = self.master()
         pins = e.pin_points()
         before = set(self.s.entities)
-        q = (pins[0][1][0] - 3.0, pins[0][1][1] + 2.0)
+        q = (pins[0][1][0] - 3.0, pins[0][1][1] + 2.0)          # (off to the left)
         self.fan([pins[0][1]], q, "W501")
         new = [x for i, x in self.s.entities.items() if i not in before]
         ms = sorted((x for x in new if fans.is_marker(x)), key=lambda m: m.attrs["COND"])
-        # (the first port only, numbered by its pins, each STUB out from the port's middle)
+        # (the first port only, numbered by its pins)
         self.assertEqual([m.attrs["COND"] for m in ms], ["1", "2", "3", "4"])
         self.assertEqual([m.attrs["TAG"] for m in ms], ["W501-1", "W501-2", "W501-3", "W501-4"])
-        mid = (10.0 + 1.0, 10.0 + 1.0)
-        k = self.s.k()
-        for m, (_n, p) in zip(ms, pins[:4]):
-            d = math.hypot(p[0] - mid[0], p[1] - mid[1])
-            want = (p[0] + (p[0] - mid[0]) / d * fans.STUB * k,
-                    p[1] + (p[1] - mid[1]) / d * fans.STUB * k)
-            got = m.pin_points()[0][1]
-            self.assertAlmostEqual(got[0], want[0], places=9)
-            self.assertAlmostEqual(got[1], want[1], places=9)
-            # (a wire from the pin to the marker, a line on from it to the cable's point)
-            self.assertTrue(any(isinstance(w, M.Wire) and
-                                [tuple(x) for x in w.points] == [tuple(p), tuple(want)]
-                                for w in new))
-            self.assertTrue(any(isinstance(ln, M.Line) and
-                                math.hypot(ln.p1[0] - want[0], ln.p1[1] - want[1]) < 1e-9 and
-                                math.hypot(ln.p2[0] - q[0], ln.p2[1] - q[1]) < 1e-9
-                                for ln in new))
+        at = check_port(self, pins[:4], new, q, (-1.0, 0.0), self.s.k())
+        # (top to bottom: the far pin's outside the near one's, so they don't cross: pin 2,
+        # top right, outermost; pin 1, top left, next; then 4, then 3)
+        self.assertEqual(sorted(at, key=lambda n: -at[n][1]), ["2", "1", "4", "3"])
         self.assertEqual(len(new), 12)
         self.v.undo()
         self.assertEqual(set(self.s.entities), before)
+
+    def test_the_lines_come_together_at_45_degrees(self):
+        # (the owner's picture, Dec 4 2026: the port's markers in a column, the lines straight
+        # on toward the point, in at 45 degrees onto the middle one's, and on as one)
+        e = self.master(center_pin=True)
+        pins = e.pin_points()
+        before = set(self.s.entities)
+        q = (16.0, 11.0)                                         # (level with the port)
+        self.fan([pins[0][1]], q, "W505")
+        new = [x for i, x in self.s.entities.items() if i not in before]
+        at = check_port(self, pins[:5], new, q, (1.0, 0.0), self.s.k())
+        paths = {}
+        for x in new:
+            if isinstance(x, M.Polyline) and not isinstance(x, M.Wire):
+                n = next(n for n, m in at.items() if G.dist(m, x.points[0]) < 1e-9)
+                paths[n] = [tuple(round(c, 9) for c in p) for p in x.points]
+        five = at["5"]
+        self.assertAlmostEqual(five[1], 11.0, places=9)          # (the middle pin's: level)
+        merge = None
+        for n, ps in paths.items():
+            m = at[n]
+            d = abs(m[1] - 11.0)
+            self.assertEqual(ps[-1], (16.0, 11.0))
+            if d < 1e-9:
+                continue
+            # (straight on, in at 45 degrees, then along the middle line)
+            self.assertEqual(len(ps), 4, (n, ps))
+            self.assertAlmostEqual(ps[1][1], m[1], places=9)
+            self.assertAlmostEqual(ps[2][0] - ps[1][0], d, places=9)
+            self.assertAlmostEqual(ps[2][1], 11.0, places=9)
+            merge = ps[2] if merge is None else merge
+            self.assertEqual(ps[2], merge, "they come together at one place")
+        self.assertNotIn("5", paths)                             # (pin 5's: a straight line)
+        self.assertAlmostEqual(merge[0] - max(m[0] for m in at.values()),
+                               2 * fans.APART * self.s.k() + fans.RUN * self.s.k(), places=9)
+
+    def test_the_wire_numbers_stand_by_their_markers(self):
+        # (the owner, Dec 4 2026: a port's wire numbers printed over each other on its short
+        # wires, 21003 over 21004; asked whether to put each beside its marker: "Yes")
+        e = self.master(center_pin=True)
+        pins = e.pin_points()
+        self.fan([pins[0][1]], (16.0, 11.0), "W506")
+        with self.p.edit("numbers") as ed:
+            wirenums.sync(ed, self.p)
+        k = self.s.k()
+        h = float(self.p.settings.get("wire_number_height", 0.08)) * k
+        ms = {n: got[0][1].pin_points()[0][1]
+              for n, got in fans.markers(self.p)["W506"].items()}
+        texts = wirenums.labels(self.p, self.s)
+        mine = {}
+        for n, m in ms.items():
+            w = next(w for w in self.s.wires() if G.dist(w.points[-1], m) < 1e-9)
+            got = [t for t in texts if t.text == w.num]
+            self.assertEqual(len(got), 1, "conductor %s's number" % n)
+            t = got[0]
+            # (just past the marker toward the cable, over its line, reading away from it)
+            self.assertEqual((t.angle, t.align), (0.0, "left"))
+            self.assertAlmostEqual(t.pos[0], m[0] + 1.2 * h, places=9)
+            self.assertAlmostEqual(t.pos[1], m[1] + 0.4 * h, places=9)
+            mine[n] = t.bbox()
+        boxes = list(mine.values())
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1:]:
+                self.assertFalse(a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1],
+                                 "two numbers on each other")
+            # (clear of the fan lines' turns: on the straight run from the marker)
+            self.assertLess(a[2], max(m[0] for m in ms.values()) + fans.RUN * k)
 
     def test_a_click_on_a_picked_pin_drops_it(self):
         e = self.master()
@@ -108,15 +227,16 @@ class FanFromPinsTest(unittest.TestCase):
         self.fan([pins[4][1]], q, "W503")                          # (the middle pin)
         ms = fans.markers(self.p)["W503"]
         self.assertEqual(sorted(ms), ["1", "2", "3", "4", "5"])
-        # (straight down, between pins 3 and 4: not onto another pin's wire)
+        # (straight down from the middle, the others round it on the cable's side)
+        k = self.s.k()
         p5 = ms["5"][0][1].pin_points()[0][1]
         self.assertAlmostEqual(p5[0], 11.0, places=9)
-        self.assertAlmostEqual(p5[1], 11.0 - fans.STUB * self.s.k(), places=9)
-        # (toward the upper left: between pins 1 and 4, straight left)
+        self.assertAlmostEqual(p5[1], 11.0 - SIDE / 2 - fans.STUB * k, places=9)
+        # (toward the upper left: out to the left, level)
         self.v.undo()
         self.fan([pins[4][1]], (5.0, 13.0), "W503")
         p5 = fans.markers(self.p)["W503"]["5"][0][1].pin_points()[0][1]
-        self.assertAlmostEqual(p5[0], 11.0 - fans.STUB * self.s.k(), places=9)
+        self.assertAlmostEqual(p5[0], 11.0 - SIDE / 2 - fans.STUB * k, places=9)
         self.assertAlmostEqual(p5[1], 11.0, places=9)
         self.v.undo()
         self.fan([pins[4][1]], q, "W503")
@@ -141,35 +261,20 @@ class FanFromPinsTest(unittest.TestCase):
             on.discard(None)
             self.assertEqual(len(on), 1, "conductor %s" % n)
 
-    def test_the_middle_pin_clears_the_others_on_a_scaled_sheet(self):
+    def test_the_markers_keep_apart_on_a_scaled_sheet(self):
         # (the long battery, 0.32.1, seed 7203, step 427: at 1:9 the master drawn full size is
-        # small beside the stubs, and the middle pin's marker came 0.19" on paper from a corner
-        # pin's; it now goes out as far as it needs to be 1/4" from them, no farther)
+        # small beside the markers; they stay 1/4" apart on paper, the wires not crossing)
         with self.p.edit("1:9") as ed:
             ed.sheet_meta(self.s, scale=1.0 / 9.0)
         k = self.s.k()
         self.assertAlmostEqual(k, 9.0)
         e = self.master(center_pin=True)
         pins = e.pin_points()
-        self.fan([pins[4][1]], (10.0 - 30.0, 10.0 - 8.0), "W504")
-        ms = fans.markers(self.p)["W504"]
-        at = {n: got[0][1].pin_points()[0][1] for n, got in ms.items()}
-        names = sorted(at)
-        self.assertEqual(names, ["1", "2", "3", "4", "5"])
-        for i, a in enumerate(names):
-            for b in names[i + 1:]:
-                self.assertGreaterEqual(G.dist(at[a], at[b]), fans.APART * k - 1e-9, (a, b))
-        L = fans.STUB * k
-        t = G.dist(pins[4][1], at["5"])
-        self.assertGreater(t, L)
-        self.assertAlmostEqual((t - L) / (L / 4), round((t - L) / (L / 4)), places=6)
-        # (a quarter stub shorter would be too near a corner pin's marker)
-        u = ((at["5"][0] - pins[4][1][0]) / t, (at["5"][1] - pins[4][1][1]) / t)
-        b0 = (pins[4][1][0] + u[0] * (t - L / 4), pins[4][1][1] + u[1] * (t - L / 4))
-        self.assertTrue(any(G.dist(b0, at[n]) < fans.APART * k for n in "1234"))
-        for n in "1234":
-            i = int(n) - 1
-            self.assertAlmostEqual(G.dist(pins[i][1], at[n]), L, places=9)
+        before = set(self.s.entities)
+        q = (10.0 - 30.0, 10.0 - 8.0)
+        self.fan([pins[4][1]], q, "W504")
+        new = [x for i, x in self.s.entities.items() if i not in before]
+        check_port(self, pins[:5], new, q, (-1.0, 0.0), k)
 
     def test_a_pin_with_a_wire_already_is_left_to_its_wire(self):
         e = self.master()

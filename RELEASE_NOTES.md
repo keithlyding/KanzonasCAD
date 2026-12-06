@@ -6,6 +6,18 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.33.3
+
+**New**
+- Fan in/out draws its lines the way a cable fans in: each one straight, then in at 45 degrees
+  onto the line they come together on, then on to the cable's point as one line.
+- Fanned out from a port's pins, the markers stand in a column on the cable's side, and each
+  pin's short wire goes at 45 degrees then straight, never crossing the port or another wire.
+
+**Fixed**
+- The wire numbers of a port's short wires no longer print over each other: each stands just
+  past its marker.
+
 ## 0.33.2
 
 **New**
