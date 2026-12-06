@@ -3326,7 +3326,12 @@ def stretched_clear_of_pins(project, ed, drag=False):
             if not isinstance(e, M.Insert) or e.id in changed.get(sid, ()):
                 continue
             for name, q in e.pin_points():
-                if on(q, p1, True) and not on(q, p0, False):
+                # (met before: on its run, or on an end that stayed; one its moved end left
+                # is no pin it met, the sweep, 0.34, seed 8305, step 1670: an end dragged off
+                # an overload's L2 on to its T2, through L2)
+                met = on(q, p0, True) or any(
+                    G.dist(q, p0[j]) <= 1e-6 and G.dist(p0[j], p1[j]) <= 1e-6 for j in (0, -1))
+                if on(q, p1, True) and not met:
                     hit.append("%s pin %s at %s" % (e.attrs.get("TAG") or e.block, name,
                                                     tuple(round(c, 4) for c in q)))
         assert not hit, "%s stretched wire %d through %s (wired to it on the way): %s -> %s" % (

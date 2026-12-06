@@ -32,6 +32,11 @@ build fails without them.
   on a wire numbered differently: the two wires stayed separate wires.
 - Terminals on junctions no longer reuses the number of an erased terminal its strip still
   keeps in a jumper, which bridged the new terminals to that jumper's.
+- A wire's end moved off a symbol's pin and on across the symbol (dragged by its grip,
+  Stretch or Scoot) no longer runs through the pin it left, which shorted that pole: it goes
+  round.
+- Bus no longer says it will land on a symbol's pins when landing there would pass a wire's
+  end just short of joining it: it says why it can't, and tries another way in first.
 
 ## 0.33.3
 

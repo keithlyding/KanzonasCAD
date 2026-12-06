@@ -6974,7 +6974,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             for sh in p.sheets:
                 for x in sh.wires():
                     got = wirenums.split(x.num or "", w)
-                    if got and got[0] == page and not got[2]:
+                    # (a locked number holds its count whatever its suffix, as numbering
+                    # keeps it: 4012B typed holds 12 on page 4; the sweep, 0.34, seed 8312)
+                    if got and got[0] == page and (not got[2] or x.num_lock):
                         held.add(got[1])
             k = s.k()
             with p.edit("full page of wires") as ed:

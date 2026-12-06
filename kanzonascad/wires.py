@@ -152,7 +152,12 @@ def stretch_ends(sheet, settings, w, ends, skip=()):
     each kept from running through a symbol's pin or another wire's end w wasn't already on
     (_stretch_clear). settings: the project's (wire_around, wire_clear); skip: the other wires'
     ends moving in the same step, as _met names them ("end", wire id, 0 or -1)."""
-    met = _met(sheet, w.points, w.id, inner=False) | set(skip)  # (joined to already)
+    # (joined to already; but not what an end that moves leaves: stretched on past the pin it
+    # was on, the wire ran through it, the sweep, 0.34, seeds 8104, 8203, 8303 (Stretch) and
+    # 8206 (Scoot), as an end dragged by its grip, seed 8305)
+    left = [w.points[i] for i, q in ends.items() if not _same(w.points[i], q)]
+    met = {key for key, q in _met(sheet, w.points, w.id, inner=False, where=True).items()
+           if not any(_same(q, x) for x in left)} | set(skip)
     for i, q in ends.items():
         if len(w.points) < 2:
             break
@@ -519,7 +524,12 @@ def end_drag_clear(sheet, settings, old, new):
     if len(moved) != 1:
         return new
     i = moved[0]
-    met = _met(sheet, old.points, old.id, inner=False)
+    # (a pin the dragged end left isn't one the wire touched: dragged on past it, across the
+    # symbol to its other pin, the wire ran through it, that pole shorted; the sweep, 0.34,
+    # seed 8305, step 1670: an overload's L2 to its T2)
+    left = old.points[i]
+    met = {key for key, q in _met(sheet, old.points, old.id, inner=False, where=True).items()
+           if not _same(q, left)}
     return _stretch_clear(sheet, settings, old, new, i, tuple(new.points[i]), met)
 
 

@@ -3141,6 +3141,12 @@ class BusCmd(Command):
         if hit is not None:
             return "it would run through %s's pin %s on the way: click a point that goes " \
                 "round it first" % (hit[0].attrs.get("TAG") or hit[0].block_name, hit[1])
+        # (nor pass something just short of joining it: the click would be refused for it, a
+        # landing claimed and not made; the sweep, 0.34, seed 8303, a wire's end 0.0625" off)
+        near = _bus_near_miss(sheet, paths, self.spacing if len(paths) > 1 else None)
+        if near is not None:
+            return "a wire of it would pass %s %s off without joining it (it would look " \
+                "joined): click a point that keeps it clear first" % (near[0], _fmt(near[1]))
         return None
 
     def _why_not_landed(self, sheet, p):
