@@ -14,6 +14,9 @@ ERROR, WARNING, INFO = "error", "warning", "info"
 LEVELS = (ERROR, WARNING, INFO)
 LEVEL_NAMES = {ERROR: "Error", WARNING: "Warning", INFO: "Information"}
 
+# (the owner, Dec 6 2026: a panel sheet's enclosure is the largest closed outline drawn on a
+# layer of one of these names, as their backpanels are drawn on PANEL)
+ENCLOSURE_LAYERS = ("PANEL", "ENCLOSURE", "BACKPANEL")
 MIN_TEXT = 0.08             # paper inches: text printed smaller is hard to read (settable)
 TOL = 1e-6                  # (wires.TOL: ends this close are joined)
 
@@ -31,6 +34,7 @@ CHECKS = [
     ("no_footprint", "Devices without a footprint", WARNING),
     ("lost_device", "Footprints with no schematic device", WARNING),
     ("overlap", "Footprints overlapping each other", WARNING),
+    ("outside", "Footprints not wholly inside the enclosure", WARNING),
     ("small_text", "Text printing smaller than the minimum", WARNING),
     ("no_catalog", "Devices without a catalog number", INFO),
 ]
@@ -344,6 +348,59 @@ def _overlap(project, level):
             live.append((bb, e))
 
 
+def enclosure(sheet):
+    """The enclosure of a panel sheet: the corners of the largest closed polyline (by the area
+    it holds) on a layer named PANEL, ENCLOSURE or BACKPANEL, any case, or None."""
+    from .model import Polyline, Wire
+    best, most = None, 0.0
+    for e in sheet.entities.values():
+        if not isinstance(e, Polyline) or isinstance(e, Wire) or \
+                (e.layer or "").strip().upper() not in ENCLOSURE_LAYERS:
+            continue
+        pts = [tuple(q) for q in e.points]
+        if len(pts) > 1 and G.dist(pts[0], pts[-1]) <= TOL:
+            pts = pts[:-1]
+        elif not e.closed:
+            continue
+        if len(pts) < 3:
+            continue
+        area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
+        if area > most:
+            best, most = pts, area
+    return best
+
+
+def inside(box, poly, eps):
+    """Is the box (x0, y0, x1, y1), shrunk by eps all round (touching the edge is in), wholly
+    inside the polygon poly: its corners inside and no corner of poly within it."""
+    x0, y0, x1, y1 = box[0] + eps, box[1] + eps, box[2] - eps, box[3] - eps
+    if x0 > x1:
+        x0 = x1 = (box[0] + box[2]) / 2
+    if y0 > y1:
+        y0 = y1 = (box[1] + box[3]) / 2
+    if not all(G.point_in_polygon(q, poly) for q in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))):
+        return False
+    return not any(x0 < q[0] < x1 and y0 < q[1] < y1 for q in poly)
+
+
+def _outside(project, level):
+    from . import tags
+    for s in project.sheets:
+        if s.kind != "panel":
+            continue
+        poly = enclosure(s)
+        if poly is None:
+            continue                # (no enclosure drawn: nothing to check against)
+        eps = 0.01 * s.k()
+        for e in s.inserts():
+            if not tags.is_footprint(e):
+                continue
+            bb = fp_box(e)
+            if bb is not None and not inside(bb, poly, eps):
+                yield Problem(level, "outside", "Footprint %s isn't wholly inside the "
+                              "enclosure" % _name(e), s, bb, (e.id,))
+
+
 def _small_text(project, level):
     from .model import MText, Text
     least = min_text(project)
@@ -384,6 +441,7 @@ _FIND = {"dup_tags": _dup_tags, "dup_wires": _dup_wires, "dup_sources": _dup_sou
          "dup_terminals": _dup_terminals, "outlets": _outlets, "lost_parent": _lost_parent,
          "lost_source": _lost_source, "near_miss": _near_miss, "open_ends": _open_ends,
          "no_footprint": _no_footprint, "lost_device": _lost_device, "overlap": _overlap,
+         "outside": _outside,
          "small_text": _small_text, "no_catalog": _no_catalog}
 
 

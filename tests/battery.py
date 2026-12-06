@@ -3735,16 +3735,6 @@ def _random_editing(log, out, ops, seed, drawing=None):
             gone = [q for q in wired if q not in after and not any(
                 (abs(q[0] + d[0] - r[0]) < 1e-9 and abs(q[1] + d[1] - r[1]) < 1e-9)
                 for r in after)]
-            if gone:
-                import sys as _s
-                _s.stderr.write("SDBG e=%s pos=%r d=%r moved=%r only=%r\n" % (e.id, e.pos, d, sorted(moved), only))
-                for x in s.inserts():
-                    for _n, q in x.pin_points():
-                        if any(abs(q[0]-g[0]) < 1 and abs(q[1]-g[1]) < 1 for g in gone):
-                            _s.stderr.write("SDBG ins %s %s pin %s %r\n" % (x.id, x.block, _n, q))
-                for w in s.wires():
-                    if any(any(abs(pt[0]-g[0]) < 1 and abs(pt[1]-g[1]) < 1 for pt in w.points) for g in gone):
-                        _s.stderr.write("SDBG wire %s %r\n" % (w.id, w.points))
             assert not gone, "scooting %s with what's attached left pins %s without a wire" % (
                 e.block, gone[:3])
             BC.CHECKED["scoot with everything attached"] += 1
@@ -8852,6 +8842,50 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # and no pin is on, and the tags two devices have; then a row clicked goes to it, and a
         # check turned off lists none of its own, one Undo step)
         from kanzonascad import checks
+        from PySide6.QtCore import QPointF, QRectF
+        from PySide6.QtGui import QPainterPath, QPolygonF
+        panels = [sh for sh in p.sheets if sh.kind == "panel" and any(
+            tags_mod.is_footprint(e) for e in sh.inserts())]
+        if not panels and rnd.random() < 0.5:
+            # (a panel sheet with a few footprints on it, placed as Insert footprint does, on
+            # no device, for the enclosure to hold or not)
+            sh = p.make_sheet("Panel %d" % rnd.randint(1, 99))
+            sh.kind = "panel"
+            with p.edit("New sheet") as ed:
+                ed.add_sheet(sh, rnd.randint(0, len(p.sheets)))
+            was_sheet = v.sheet_id
+            v.show_sheet(sh.id)
+            k = sh.k()
+            for _i in range(rnd.randint(1, 3)):
+                v.run(C.InsertCmd, lib.get("footprint", rnd.choice(fps)), {})
+                type_in(v, fmt((rnd.uniform(2, 30) * k, rnd.uniform(2, 18) * k)))
+                if v.cmd is not None:
+                    v.input_text("N")
+                finish()
+            v.show_sheet(was_sheet)
+            panels = [sh]
+        if panels and rnd.random() < 0.6:
+            # (an enclosure drawn as a user does: Rectangle on a layer PANEL, ENCLOSURE or
+            # BACKPANEL, round the footprints with a margin that may leave some outside)
+            sh = rnd.choice(panels)
+            boxes = [checks.fp_box(e) for e in sh.inserts() if tags_mod.is_footprint(e)]
+            boxes = [b for b in boxes if b is not None]
+            if boxes:
+                name = rnd.choice(["PANEL", "Enclosure", "backpanel"])
+                if name not in p.layers:
+                    with p.edit("layer") as ed:
+                        ed.layer(name, None, M.Layer(name).to_dict())
+                k = sh.k()
+                was_sheet, was_layer = v.sheet_id, v.current_layer
+                v.show_sheet(sh.id)
+                v.current_layer = name
+                m = [rnd.choice([-0.5, 0.25, 1.0]) * k for _i in range(4)]
+                v.run(C.RectangleCmd)
+                type_in(v, fmt((min(b[0] for b in boxes) - m[0], min(b[1] for b in boxes) - m[1])),
+                        fmt((max(b[2] for b in boxes) + m[2], max(b[3] for b in boxes) + m[3])))
+                finish()
+                v.current_layer = was_layer
+                v.show_sheet(was_sheet)
         win.acts["check_project"].trigger()
         APP.processEvents()
         assert not win.checks_dock.isHidden(), "Check project didn't open its panel"
@@ -8889,6 +8923,42 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert listed == want, "Check project's duplicate tags: %s listed, %s not" % (
                 sorted(listed - want)[:3], sorted(want - listed)[:3])
             BC.CHECKED["check project: duplicate tags as the devices say"] += 1
+        if "outside" not in off:
+            # (worked out with Qt's own path: the largest closed outline on those layers, by
+            # its area, and each footprint's box, 0.01" on paper in from its edges, wholly in it)
+            want = set()
+            for sh in p.sheets:
+                if sh.kind != "panel":
+                    continue
+                best, most = None, 0.0
+                for e in sh.entities.values():
+                    if type(e) is not M.Polyline or not e.closed or \
+                            (e.layer or "").upper() not in ("PANEL", "ENCLOSURE", "BACKPANEL"):
+                        continue
+                    poly = QPolygonF([QPointF(*q) for q in e.points])
+                    path = QPainterPath()
+                    path.addPolygon(poly)
+                    path.closeSubpath()
+                    pts = e.points
+                    area = abs(sum(a[0] * b[1] - b[0] * a[1]
+                                   for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
+                    if area > most:
+                        best, most = path, area
+                if best is None:
+                    continue
+                eps = 0.01 * sh.k()
+                for e in sh.inserts():
+                    b = checks.fp_box(e) if tags_mod.is_footprint(e) else None
+                    if b is None:
+                        continue
+                    r = QRectF(b[0] + eps, b[1] + eps, max(b[2] - b[0] - 2 * eps, 1e-9),
+                               max(b[3] - b[1] - 2 * eps, 1e-9))
+                    if not best.contains(r):
+                        want.add(e.id)
+                BC.CHECKED["check project: footprints outside the enclosure, by Qt's path"] += 1
+            listed = {i for x in rows if x.check == "outside" for i in x.ids}
+            assert listed == want, "Check project's footprints outside: %s listed, %s not" % (
+                sorted(listed - want)[:3], sorted(want - listed)[:3])
         on_sheet = [(i, x) for i, x in enumerate(rows) if x.sheet is not None]
         if on_sheet:
             i, x = rnd.choice(on_sheet)

@@ -4051,7 +4051,11 @@ class InsertCmd(Command):
         """Its attributes as device's contact (or, a footprint, as device's footprint)."""
         from . import tags
         if self.footprint_of:
-            return tags.link_footprint(self.attrs, device, self.defn)
+            # (what its block says comes first: the project's copy of it when there is one,
+            # Block properties set there and maybe not in the library's; seed 9401, step 507:
+            # a strip's catalog number taken over the project copy's)
+            defn = M.project_block(self.ctx.project, self.defn.name, "footprint") or self.defn
+            return tags.link_footprint(self.attrs, device, defn)
         return tags.link_attrs(self.attrs, device)
 
     def _make(self, p, defn, mirror=None, attrs=None, angle=None):

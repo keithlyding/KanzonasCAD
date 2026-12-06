@@ -1507,7 +1507,11 @@ it (also framed in red); a wire end joined to nothing (no wire, no pin: an incom
 drawn that way shows here too); a device without a footprint (see Devices without a
 footprint); a footprint on a panel sheet with no device or strip of its tag on the
 schematics; footprints overlapping each other on a panel sheet (side by side, touching, is
-fine); text printing smaller than the minimum; a source arrow with no destination.</li>
+fine); a footprint not wholly inside the enclosure (see below); text printing smaller than the
+minimum; a source arrow with no destination.</li>
+<li><b>The enclosure</b> of a panel sheet is the largest closed outline (a closed polyline or a
+rectangle) drawn on a layer named PANEL, ENCLOSURE or BACKPANEL, in any case. A footprint
+touching its edge from inside is fine. A panel sheet with no such outline isn't checked.</li>
 <li><b>Information</b>: a device with no catalog number (its own CAT, or its symbol's).</li>
 <li><b>Text too small</b> is measured as it prints: a text's height on paper at its sheet's
 scale (0.4" drawn on a 1:4 sheet prints 0.1"). The minimum is 0.08" to start.</li>

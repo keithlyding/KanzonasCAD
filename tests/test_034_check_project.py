@@ -153,6 +153,48 @@ class CheckProjectTest(unittest.TestCase):
         got = {frozenset(x.ids) for x in self.found("overlap")}
         self.assertEqual(got, {frozenset((a.id, over.id)), frozenset((side.id, over.id))})
 
+    def test_footprints_outside_the_enclosure(self):
+        # (the owner, Dec 6 2026: the enclosure is the largest closed outline on a layer named
+        # PANEL, ENCLOSURE or BACKPANEL, as their backpanels are drawn on PANEL)
+        panel = self.panel_sheet()
+        name = sorted(self.lib.blocks("footprint")[0])[0]
+        a = self.place(name, (10, 10), kind="footprint", sheet=panel)
+        b = self.place(name, (30, 10), kind="footprint", sheet=panel)
+        w = checks.fp_box(a)
+        self.assertEqual(self.found("outside"), [])         # (no enclosure drawn: none)
+        with self.p.edit("outlines") as ed:
+            for n in ("PANEL", "Wires", "panel", "BACKPANEL", "ENCLOSURE"):
+                if n not in self.p.layers:
+                    ed.layer(n, None, M.Layer(n).to_dict())
+            # (a small one on PANEL round b alone, and a big one on another layer: not it)
+            ed.add(panel, M.Polyline([(w[0] - 40, w[1] - 40), (w[2] + 40, w[1] - 40),
+                                      (w[2] + 40, w[3] + 40), (w[0] - 40, w[3] + 40)], True,
+                                     layer="Wires"))
+            ed.add(panel, M.Polyline([(25, 0), (40, 0), (40, 20), (25, 20)], True, layer="PANEL"))
+        got = self.found("outside")
+        self.assertEqual([x.ids for x in got], [(a.id,)])
+        self.assertEqual(got[0].level, checks.WARNING)
+        with self.p.edit("big") as ed:      # (the largest on PANEL, ENCLOSURE or BACKPANEL)
+            ed.add(panel, M.Polyline([(w[0], w[1] - 12), (45, w[1] - 12), (45, w[3]),
+                                      (w[0], w[3])], True, layer="panel"))
+        self.assertEqual(self.found("outside"), [])         # (edges touching are in)
+        with self.p.edit("L") as ed:        # (an L-shaped one: a corner cut out over b)
+            ed.add(panel, M.Polyline([(w[0] - 1, w[1] - 1), (60, w[1] - 1), (60, 9.0),
+                                      (29, 9.0), (29, 40), (w[0] - 1, 40)], True,
+                                     layer="BACKPANEL"))
+        self.assertEqual([x.ids for x in self.found("outside")], [(b.id,)])
+
+    def test_enclosure_closed_by_its_points(self):
+        # (an outline whose last point is its first counts as closed; an open one doesn't)
+        s = self.panel_sheet()
+        with self.p.edit("outlines") as ed:
+            ed.add(s, M.Polyline([(0, 0), (50, 0), (50, 50), (0, 50)], False, layer="PANEL"))
+        self.assertIsNone(checks.enclosure(s))
+        with self.p.edit("outlines") as ed:
+            ed.add(s, M.Polyline([(0, 0), (9, 0), (9, 9), (0, 9), (0, 0)], False,
+                                 layer="ENCLOSURE"))
+        self.assertEqual(checks.enclosure(s), [(0, 0), (9, 0), (9, 9), (0, 9)])
+
     def test_small_text_measured_on_paper(self):
         with self.p.edit("texts") as ed:
             small = ed.add(self.s, M.Text((2, 2), "SMALL", 0.05))

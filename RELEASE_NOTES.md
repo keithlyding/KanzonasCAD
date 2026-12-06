@@ -14,7 +14,8 @@ build fails without them.
   zone. Click a row to go there. It lists duplicate tags, wire numbers, source arrows and
   terminals; contacts whose device is gone; arrows and connectors with no other end; wire ends
   joined to nothing or almost touching; devices without a footprint and footprints without a
-  device; footprints overlapping on a panel sheet; text printing smaller than 0.08"; and
+  device; footprints overlapping on a panel sheet, or not wholly inside the enclosure (the
+  largest closed outline on a layer named PANEL, ENCLOSURE or BACKPANEL); text printing smaller than 0.08"; and
   devices without a catalog number. The Checks button turns each check on or off for the
   project and sets the smallest text height.
 - **Save a copy as...** (File menu): the project written to another file while you keep
@@ -23,6 +24,9 @@ build fails without them.
   light cyan before was hard to read). Layers... changes an existing project's.
 
 **Fixed**
+- A footprint placed as a device's or a terminal strip's now takes the catalog number, maker
+  and description set on the project's copy of its block (Block properties), not the device's
+  or the strip's, when the library's copy has none.
 - A wire routed around symbols that sit slightly off the grid (a circuit copied by an odd base
   point) now runs on their grid, not a few thousandths of an inch beside their pins.
 - Fan in/out from a port with one pin wired already: the lines from the markers now go the

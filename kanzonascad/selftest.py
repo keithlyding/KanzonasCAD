@@ -22,8 +22,9 @@ BUDGET = {
     "hatch_hover": 0.03,        # a mouse move in and out of a sheet-wide pattern hatch, drawn
     "duct_hover": 0.005,        # a mouse move back and forth over two wire ducts side by side,
                                 # drawn (the average)
-    "check_project": 1.0,       # Check project on a 12,030-wire sheet with 2,000 texts: the
-                                # panel opened and filled (about 1,900 problems)
+    "check_project": 1.0,       # Check project on a 12,030-wire sheet with 2,000 texts and a
+                                # panel sheet of 1,000 footprints in an enclosure: the panel
+                                # opened and filled (about 2,900 problems)
     "check_again": 0.5,         # the same list made again after one wire added
     "snap_move": 0.03,          # one mouse move in a command, snaps on, and the screen drawn
     "view_step": 0.016,         # a pan or wheel zoom step shown (60 a second): the last picture
@@ -1179,6 +1180,17 @@ def run(log_path):
             for i in range(2000):           # (half of them printing too small)
                 ed.add(s, M.Text((40 + i % 40, i // 40 * 0.3), "T%d" % i,
                                  0.05 if i % 2 else 0.1))
+            # (a panel sheet of 1,000 footprints side by side, in an enclosure on PANEL that
+            # leaves the top row of 40 outside)
+            panel = p.make_sheet("Panel")
+            panel.kind = "panel"
+            ed.add_sheet(panel)
+            ed.block(M.BlockDef("Base", "footprint", [M.Polyline([(0, 0), (1, 0), (1, 2)], True)]))
+            for i in range(1000):
+                ed.add(panel, M.Insert("Base", (i % 40 * 1.0, i // 40 * 3.0),
+                                       defn=p.blocks["Base"], attrs={"TAG": "CR%d" % i}))
+            ed.add(panel, M.Polyline([(-1, -1), (41, -1), (41, 71), (-1, 71)], True,
+                                     layer="PANEL"))
         app.processEvents()                 # (the sheet drawn first: not Check project's time)
         v.repaint()
         t = time.perf_counter()
@@ -1186,8 +1198,14 @@ def run(log_path):
         app.processEvents()
         first = time.perf_counter() - t
         rows = w.checks_panel.table.topLevelItemCount()
-        # (each rung's two outer ends and each crossing wire's two ends joined to nothing)
-        assert rows == len(got) == 800 + 60 + 1000, rows
+        # (each rung's two outer ends and each crossing wire's two ends joined to nothing;
+        # the top row of footprints outside, none overlapping, side by side)
+        by = {}
+        for x in got:
+            by[x.check] = by.get(x.check, 0) + 1
+        assert rows == len(got), rows
+        assert by.get("open_ends") == 800 + 60 and by.get("small_text") == 1000, by
+        assert by.get("outside") == 40 and not by.get("overlap"), by
         with p.edit("one") as ed:
             ed.add(s, M.Wire([(80.0, 0.0), (80.0, 1.0)]))
         app.processEvents()                 # (the sheet drawn again: the wire edit's time)
@@ -1203,8 +1221,8 @@ def run(log_path):
         assert first < BUDGET["check_project"], "Check project took %.2f s" % first
         assert again < BUDGET["check_again"], "Check project again after an edit took %.2f s" % (
             again)
-        return "a 12,030-wire sheet with 2,000 texts, %d problems: listed %.2f s, again after " \
-            "an edit %.2f s" % (rows, first, again)
+        return "a 12,030-wire sheet with 2,000 texts and a panel sheet of 1,000 footprints, %d " \
+            "problems: listed %.2f s, again after an edit %.2f s" % (rows, first, again)
     log.check("speed budget (Check project)", check_project)
 
     def ladder_sheet():

@@ -862,8 +862,8 @@ project needs one.
 1. 0.33 detail views (released: 0.33, 0.33.1, 0.33.2).
 2. Fan in/out redesign (branch claude/fan-right-angles): 45-degree and straight leads, outside
    the port's pins, toward the center, merging into one.
-3. **Check project** (0.34, in progress: checks.py, checks_panel.py; the outside-the-enclosure
-   check waits for the owner's answer on how an enclosure is marked): one command and a panel listing every problem found in the
+3. **Check project** (0.34, done: checks.py, checks_panel.py; the enclosure is the largest
+   closed outline on a layer named PANEL, ENCLOSURE or BACKPANEL, the owner, Dec 6 2026): one command and a panel listing every problem found in the
    project, each an error, a warning or information, with its sheet, grid zone and the device,
    wire or net; a click on a line goes to it; each check can be turned off (kept in the
    project). First checks:
