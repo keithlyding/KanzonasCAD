@@ -876,9 +876,22 @@ def fan_lines(new, ms, q, u, k):
             assert abs(db) < 1e-9 * k or abs(abs(db) - da) < 1e-9 * k or (
                 last and abs(da) < 1e-9 * k), \
                 "marker %s's line neither straight, at 45 degrees nor square into the point" % n
-    # (together at one place: where the one farthest out reaches the line they meet on)
+    # (together at one place: where the one farthest out first reaches the line they meet on,
+    # a corner or the middle of a run: in at 45 degrees onto that line and on at 45 degrees
+    # into q are one straight run when q is on it, seed 699)
     far = max(ms, key=lambda n: abs(B(ms[n]) - tb))
-    meet = next((p for p in paths[far] if abs(B(p) - tb) < 1e-9 * k), None)
+    meet = None
+    for a, b in zip(paths[far], paths[far][1:]):
+        ba, bb = B(a) - tb, B(b) - tb
+        if abs(ba) < 1e-9 * k:
+            meet = a
+        elif abs(bb) < 1e-9 * k:
+            meet = b
+        elif ba * bb < 0:
+            f = ba / (ba - bb)
+            meet = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+        if meet is not None:
+            break
     assert meet is not None, "the outermost line never reaches the others'"
     for n, ps in paths.items():
         assert any(G.dist_to_segment(meet, a, b) < 1e-9 * k for a, b in zip(ps, ps[1:])), \
