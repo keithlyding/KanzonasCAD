@@ -1,0 +1,453 @@
+"""Check project (0.34; the owner's order after 0.33, Dec 5 2026: "make design mistakes hard to
+miss"): every problem found in the project in one list, each an error, a warning or
+information, with its sheet, grid zone and what it is about; a click on one goes to it (the
+Check project panel, checks_panel.py). Each check can be turned off, kept in the project
+(settings "checks_off").
+
+Most of what it lists is already worked out once per change for the red marks on the drawing
+(dupes.py, nearmiss.py, holes.py) or the status bar (missing_fp.py); this module only reads
+those and adds the checks nothing else makes. No Qt."""
+
+from . import geometry as G
+
+ERROR, WARNING, INFO = "error", "warning", "info"
+LEVELS = (ERROR, WARNING, INFO)
+LEVEL_NAMES = {ERROR: "Error", WARNING: "Warning", INFO: "Information"}
+
+# (the owner, Dec 6 2026: a panel sheet's enclosure is the largest closed outline drawn on a
+# layer of one of these names, as their backpanels are drawn on PANEL)
+ENCLOSURE_LAYERS = ("PANEL", "ENCLOSURE", "BACKPANEL")
+MIN_TEXT = 0.08             # paper inches: text printed smaller is hard to read (settable)
+TOL = 1e-6                  # (wires.TOL: ends this close are joined)
+
+# (key, what it checks, level), in the order they are listed
+CHECKS = [
+    ("dup_tags", "Duplicate device tags", ERROR),
+    ("dup_wires", "Duplicate wire numbers", ERROR),
+    ("dup_sources", "Two source arrows of one name", ERROR),
+    ("dup_terminals", "Duplicate terminal numbers", ERROR),
+    ("outlets", "More outlets or wires than a block or terminal has", ERROR),
+    ("lost_parent", "Contacts whose device isn't in the project", ERROR),
+    ("lost_source", "Arrows and connectors with no other end", ERROR),
+    ("near_miss", "Wire ends and pins almost touching without joining", WARNING),
+    ("open_ends", "Wire ends joined to nothing", WARNING),
+    ("no_footprint", "Devices without a footprint", WARNING),
+    ("lost_device", "Footprints with no schematic device", WARNING),
+    ("overlap", "Footprints overlapping each other", WARNING),
+    ("outside", "Footprints not wholly inside the enclosure", WARNING),
+    ("small_text", "Text printing smaller than the minimum", WARNING),
+    ("no_catalog", "Devices without a catalog number", INFO),
+]
+TITLES = {k: t for k, t, _l in CHECKS}
+
+
+class Problem:
+    """One line of the list: its level, the check that found it, what it says, the sheet
+    (None for the whole project), a box on that sheet to show and the ids to select."""
+
+    __slots__ = ("level", "check", "text", "sheet", "box", "ids")
+
+    def __init__(self, level, check, text, sheet=None, box=None, ids=()):
+        self.level, self.check, self.text = level, check, text
+        self.sheet, self.box, self.ids = sheet, box, tuple(ids)
+
+    def key(self):
+        return (self.check, self.text, self.sheet.id if self.sheet is not None else "")
+
+
+def checks_off(project):
+    """The keys of the checks turned off in this project."""
+    return set(project.settings.get("checks_off") or ())
+
+
+def min_text(project):
+    """The smallest text height on paper (inches) not warned about."""
+    try:
+        v = float(project.settings.get("min_text_height", MIN_TEXT))
+    except (TypeError, ValueError):
+        return MIN_TEXT         # (a value typed in a file by hand: the default)
+    return v if v > 0 else MIN_TEXT
+
+
+def where(project, sheet, box):
+    """"sheet 6, zone C3" for a box on a sheet ("sheet 6" when it has no zones there)."""
+    if sheet is None:
+        return "project"
+    page = project.sheet_number(sheet)
+    if box is None:
+        return "sheet %s" % page
+    x, y = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+    z = sheet.zone_at(x, y)
+    if z is None:
+        return "sheet %s" % page
+    return "sheet %s, zone %s%s" % (page, z[0], z[1])
+
+
+def _tag_box(e):
+    t = e.tag_text()
+    return t.bbox() if t is not None else e.bbox()
+
+
+def _name(e):
+    return (e.attrs.get("TAG") or "").strip().upper() or e.block
+
+
+def run(project, only=None):
+    """[Problem] for every check on (or the checks in only), errors first, then by check and
+    sheet order."""
+    off = checks_off(project)
+    out = []
+    for key, _title, level in CHECKS:
+        if key in off or (only is not None and key not in only):
+            continue
+        for p in _FIND[key](project, level):
+            out.append(p)
+    order = {s.id: i for i, s in enumerate(project.sheets)}
+    rank = {k: i for i, (k, _t, _l) in enumerate(CHECKS)}
+    out.sort(key=lambda p: (LEVELS.index(p.level), rank[p.check],
+                            order.get(p.sheet.id, -1) if p.sheet is not None else -1,
+                            p.box[1] if p.box else 0.0, p.box[0] if p.box else 0.0))
+    return out
+
+
+# ---- the checks ------------------------------------------------------------------------------
+def _dup_tags(project, level):
+    from . import dupes
+    tags_, _nums = dupes.find(project)
+    for t, got in sorted(tags_.items()):
+        for s, e in got:
+            yield Problem(level, "dup_tags", "Tag %s is used by %d devices" % (t, len(got)),
+                          s, _tag_box(e), (e.id,))
+
+
+def _dup_wires(project, level):
+    from . import dupes
+    _tags, nums = dupes.find(project)
+    for n, groups in sorted(nums.items()):
+        for g in groups:
+            s, w = g[0]
+            yield Problem(level, "dup_wires",
+                          "Wire number %s is on %d wires that aren't joined" % (n, len(groups)),
+                          s, w.bbox(), [x.id for t, x in g if t is s])
+
+
+def _dup_sources(project, level):
+    from . import dupes
+    for n, got in sorted(dupes.sources(project).items()):
+        for s, e in got:
+            yield Problem(level, "dup_sources",
+                          "Source arrow %s is on %d wires" % (n, len(got)), s, _tag_box(e),
+                          (e.id,))
+
+
+def _dup_terminals(project, level):
+    from . import dupes
+    for n, got in sorted(dupes.terminals(project).items()):
+        for s, e in got:
+            yield Problem(level, "dup_terminals", "Terminal %s is used %d times" % (n, len(got)),
+                          s, e.bbox(), (e.id,))
+
+
+def _outlets(project, level):
+    from . import dupes, holes
+    for t, (n, past) in sorted(dupes.over_outlets(project).items()):
+        for s, e in past:
+            yield Problem(level, "outlets", "%s has %d outlet(s) a phase, but outlet %s is drawn"
+                          % (t, n, e.attrs.get("OUTLET", "")), s, _tag_box(e), (e.id,))
+    full = holes.over(project)
+    places = holes.over_places(project)
+    for name, (h, w) in sorted(full.items()):
+        got = [(s, e) for s, e in places if name.startswith(_name(e) + " ")] or places[:1]
+        for s, e in got[:1]:
+            yield Problem(level, "outlets", "Jumpered terminals %s have %d hole(s) for %d wires"
+                          % (name, h, w), s, e.bbox(), (e.id,))
+
+
+def _lost_parent(project, level):
+    from . import strips, tags
+    devs = tags.devices(project)
+    by_tag = {}
+    for _dev, (s, e) in devs.items():
+        by_tag.setdefault(_name(e), (s, e))
+    for s in project.sheets:
+        for e in s.inserts():
+            if not tags.is_child(e) or strips.is_terminal(e):
+                continue                # (a strip's terminal carries its strip's tag)
+            t = (e.attrs.get("TAG") or "").strip().upper()
+            if not t or "?" in t:
+                continue
+            par = e.attrs.get("PARENT")
+            if par and par in devs or not par and t in by_tag:
+                continue
+            yield Problem(level, "lost_parent",
+                          "Contact %s: no device %s in the project" % (t, t), s, _tag_box(e),
+                          (e.id,))
+
+
+def _lost_source(project, level):
+    from . import wirenums
+    src, dst = wirenums.ARROWS
+    for name, got in sorted(wirenums.connectors(project).items()):
+        kinds = [e.block for _s, e in got]
+        if src in kinds or dst in kinds:
+            if src not in kinds:
+                for s, e in got:
+                    yield Problem(level, "lost_source",
+                                  "Destination arrow %s: no source arrow of that name" % name,
+                                  s, _tag_box(e), (e.id,))
+            elif dst not in kinds and len(got) == 1:
+                s, e = got[0]
+                yield Problem(WARNING, "lost_source",
+                              "Source arrow %s: no destination arrow of that name" % name,
+                              s, _tag_box(e), (e.id,))
+        elif len(got) == 1:
+            s, e = got[0]
+            yield Problem(level, "lost_source",
+                          "Connector %s: no other end of that name" % name, s, _tag_box(e),
+                          (e.id,))
+
+
+def _near_miss(project, level):
+    from . import nearmiss
+    for s, got in nearmiss.in_project(project).items():
+        r = 0.03 * s.k()
+        for p, what, d, who in got:
+            yield Problem(level, "near_miss", "%s is %s from %s without joining it"
+                          % (who[0].upper() + who[1:], ('%.4f' % d).rstrip("0").rstrip(".")
+                             + '"', what), s, (p[0] - r, p[1] - r, p[0] + r, p[1] + r))
+
+
+def open_ends(sheet):
+    """[(point, wire)]: wire ends on sheet touching no other wire and no pin, kept per sheet
+    version."""
+    got = getattr(sheet, "_open_ends", None)
+    if got is not None and got[0] == sheet.version:
+        return got[1]
+    out = []
+    ws = sheet.wires()
+    # (most ends meet another wire's end or a pin exactly: found by where they are; the rest,
+    # and any this misses, through the sheet's index)
+    at = {}
+    for w in ws:
+        for q in (w.points[0], w.points[-1]):
+            at.setdefault(_cell(q), []).append((w.id, q))
+    for e in sheet.inserts():
+        for _n, r in e.pin_points():
+            at.setdefault(_cell(r), []).append((None, r))
+    for w in ws:
+        for q in (w.points[0], w.points[-1]):
+            if any(i != w.id and G.dist(q, r) <= TOL for i, r in at.get(_cell(q), ())):
+                continue
+            joined = False
+            for o in sheet.query_point(q, TOL):
+                if o.id == w.id:
+                    continue
+                if getattr(o, "kind", "") == "wire":
+                    if o.touches(q, TOL):
+                        joined = True
+                        break
+                elif hasattr(o, "pin_points") and any(G.dist(q, r) <= TOL
+                                                      for _n, r in o.pin_points()):
+                    joined = True
+                    break
+            if not joined and G.dist(w.points[0], w.points[-1]) > TOL:
+                out.append((q, w))
+    sheet._open_ends = (sheet.version, out)
+    return out
+
+
+def _cell(q):
+    return (round(q[0] / TOL), round(q[1] / TOL))
+
+
+def _open_ends(project, level):
+    for s in project.sheets:
+        r = 0.03 * s.k()
+        for q, w in open_ends(s):
+            yield Problem(level, "open_ends", "Wire%s end at %.4g, %.4g is joined to nothing"
+                          % (" " + w.num if getattr(w, "num", "") else "", q[0], q[1]), s,
+                          (q[0] - r, q[1] - r, q[0] + r, q[1] + r), (w.id,))
+
+
+def _no_footprint(project, level):
+    from . import missing_fp
+    for s, e in missing_fp.find(project).missing:
+        yield Problem(level, "no_footprint", "Device %s has no footprint on a panel sheet"
+                      % _name(e), s, _tag_box(e), (e.id,))
+
+
+def _lost_device(project, level):
+    from . import strips, tags
+    from .panelwiring import terminal_block
+    devs = tags.devices(project)
+    by_tag = {_name(e) for _s, e in devs.values()}
+    # (a terminal footprint belongs to a strip: its tag is one of the schematics' strips)
+    by_tag |= {_name(e) for s in project.sheets if s.kind != "panel" for e in s.inserts()
+               if strips.is_terminal(e)}
+    for s in project.sheets:
+        if s.kind != "panel":
+            continue
+        for e in s.inserts():
+            if not tags.is_footprint(e):
+                continue
+            t = (e.attrs.get("TAG") or "").strip().upper()
+            par = e.attrs.get("PARENT")
+            if par and par in devs or not t or "?" in t or t in by_tag:
+                continue
+            what = "strip" if e.defn is not None and terminal_block(e.defn) else "device"
+            yield Problem(level, "lost_device", "Footprint %s: no %s %s on the schematics"
+                          % (t, what, t), s, _tag_box(e), (e.id,))
+
+
+def _local_box(d):
+    """A block's drawing's box in its own coordinates, kept on the block (texts left out, as
+    wires.body_box)."""
+    got = getattr(d, "_kz_local_box", None)
+    if got is None or got[0] is not d.entities:
+        bb = None
+        for x in d.entities:
+            bb = G.bbox_union(bb, x.bbox())
+        got = d._kz_local_box = (d.entities, bb)
+    return got[1]
+
+
+def fp_box(e):
+    """A placed footprint's drawing's box on its sheet: its block's box placed as it is (the
+    box round the four corners, exact at quarter turns)."""
+    bb = _local_box(e.defn) if e.defn is not None else None
+    if bb is None:
+        return None
+    pts = [e.to_world(q) for q in ((bb[0], bb[1]), (bb[2], bb[1]), (bb[2], bb[3]),
+                                   (bb[0], bb[3]))]
+    xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def _overlap(project, level):
+    from . import tags
+    for s in project.sheets:
+        if s.kind != "panel":
+            continue
+        eps = 0.01 * s.k()      # (side by side, as terminals on a rail, is not overlapping)
+        got = []
+        for e in s.inserts():
+            if tags.is_footprint(e):
+                bb = fp_box(e)
+                if bb is not None:
+                    got.append((bb, e))
+        got.sort(key=lambda x: x[0][0])
+        live = []
+        for bb, e in got:
+            live = [(b, o) for b, o in live if b[2] - eps > bb[0]]
+            for b, o in live:
+                if min(b[3], bb[3]) - max(b[1], bb[1]) > eps and \
+                        min(b[2], bb[2]) - max(b[0], bb[0]) > eps:
+                    box = (max(b[0], bb[0]), max(b[1], bb[1]), min(b[2], bb[2]), min(b[3], bb[3]))
+                    yield Problem(level, "overlap", "Footprints %s and %s overlap"
+                                  % (_name(o), _name(e)), s, box, (o.id, e.id))
+            live.append((bb, e))
+
+
+def enclosure(sheet):
+    """The enclosure of a panel sheet: the corners of the largest closed polyline (by the area
+    it holds) on a layer named PANEL, ENCLOSURE or BACKPANEL, any case, or None."""
+    from .model import Polyline, Wire
+    best, most = None, 0.0
+    for e in sheet.entities.values():
+        if not isinstance(e, Polyline) or isinstance(e, Wire) or \
+                (e.layer or "").strip().upper() not in ENCLOSURE_LAYERS:
+            continue
+        pts = [tuple(q) for q in e.points]
+        if len(pts) > 1 and G.dist(pts[0], pts[-1]) <= TOL:
+            pts = pts[:-1]
+        elif not e.closed:
+            continue
+        if len(pts) < 3:
+            continue
+        area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
+        if area > most:
+            best, most = pts, area
+    return best
+
+
+def inside(box, poly, eps):
+    """Is the box (x0, y0, x1, y1), shrunk by eps all round (touching the edge is in), wholly
+    inside the polygon poly: its corners inside and no corner of poly within it."""
+    x0, y0, x1, y1 = box[0] + eps, box[1] + eps, box[2] - eps, box[3] - eps
+    if x0 > x1:
+        x0 = x1 = (box[0] + box[2]) / 2
+    if y0 > y1:
+        y0 = y1 = (box[1] + box[3]) / 2
+    if not all(G.point_in_polygon(q, poly) for q in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))):
+        return False
+    return not any(x0 < q[0] < x1 and y0 < q[1] < y1 for q in poly)
+
+
+def _outside(project, level):
+    from . import tags
+    for s in project.sheets:
+        if s.kind != "panel":
+            continue
+        poly = enclosure(s)
+        if poly is None:
+            continue                # (no enclosure drawn: nothing to check against)
+        eps = 0.01 * s.k()
+        for e in s.inserts():
+            if not tags.is_footprint(e):
+                continue
+            bb = fp_box(e)
+            if bb is not None and not inside(bb, poly, eps):
+                yield Problem(level, "outside", "Footprint %s isn't wholly inside the "
+                              "enclosure" % _name(e), s, bb, (e.id,))
+
+
+def _small_text(project, level):
+    from .model import MText, Text
+    least = min_text(project)
+    for s in project.sheets:
+        k = s.k()
+        for e in s.entities.values():
+            if isinstance(e, (Text, MText)) and e.height / k < least - 1e-9:
+                yield Problem(level, "small_text", "Text \"%s\" prints %s tall (minimum %s)"
+                              % (_short(e.text), _inches(e.height / k), _inches(least)), s,
+                              e.bbox(), (e.id,))
+
+
+def _no_catalog(project, level):
+    from . import tags
+    for s in project.sheets:
+        for e in s.inserts():
+            if not tags.is_device(e):
+                continue
+            t = (e.attrs.get("TAG") or "").strip().upper()
+            if not t or "?" in t:
+                continue
+            cat = (e.attrs.get("CAT") or "").strip() or (getattr(e.defn, "catalog", "") or "")
+            if not cat.strip():
+                yield Problem(level, "no_catalog", "Device %s has no catalog number" % t, s,
+                              _tag_box(e), (e.id,))
+
+
+def _short(text, n=24):
+    t = " ".join(str(text).split())
+    return t if len(t) <= n else t[:n - 3] + "..."
+
+
+def _inches(v):
+    return ("%.3f" % v).rstrip("0").rstrip(".") + '"'
+
+
+_FIND = {"dup_tags": _dup_tags, "dup_wires": _dup_wires, "dup_sources": _dup_sources,
+         "dup_terminals": _dup_terminals, "outlets": _outlets, "lost_parent": _lost_parent,
+         "lost_source": _lost_source, "near_miss": _near_miss, "open_ends": _open_ends,
+         "no_footprint": _no_footprint, "lost_device": _lost_device, "overlap": _overlap,
+         "outside": _outside,
+         "small_text": _small_text, "no_catalog": _no_catalog}
+
+
+def counts(problems):
+    """{level: how many}."""
+    out = {lv: 0 for lv in LEVELS}
+    for p in problems:
+        out[p.level] += 1
+    return out

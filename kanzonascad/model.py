@@ -33,6 +33,9 @@ DEFAULT_SIZE = "ANSI B (17 x 11)"
 BYLAYER = None
 ADAPTIVE = "7"
 
+# (dark teal, 0.34: the cyan of 0.18 to 0.33, #00e5ff, was too light printed on white paper;
+# new projects only, Layers... changes an existing one's)
+XREFS_COLOR = "#00838f"
 DEFAULT_LAYERS = [
     ("0", ADAPTIVE),
     ("WIRES", "#ff3030"),
@@ -44,7 +47,7 @@ DEFAULT_LAYERS = [
     # the cross-references' text (a coil's contacts, a contact's coil, the other end of a
     # connector or arrow): a layer of its own, cyan (the owner, 0.18: "Cross reference labels
     # need to be a different layer by default. And a different color")
-    ("XREFS", "#00e5ff"),
+    ("XREFS", XREFS_COLOR),
 ]
 XREF_HEIGHT_BEFORE_018 = 0.08   # (see Project.from_dict: such projects take the new 0.065)
 # (a project from before 0.18.1 has no fp_label_height: its footprints' labels were the tag
@@ -5055,6 +5058,13 @@ class Project:
     def save(self, path, backups=None):
         """Write the project to path (a whole new file swapped in, so a crash can't leave
         half a file). backups: how many earlier saves to keep beside it (backup.KEEP)."""
+        self.save_copy(path, backups)
+        self.path = path
+        self.saved_at = len(self.undo_stack)
+
+    def save_copy(self, path, backups=None):
+        """Write the project to path as Save does, leaving it as it was: its own file, and
+        its changes still to save (Save a copy as..., 0.34)."""
         from . import backup
         data = json.dumps(self.to_dict(), separators=(",", ":"))
         backup.make_backup(path, backup.KEEP if backups is None else backups)
@@ -5064,8 +5074,6 @@ class Project:
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)
-        self.path = path
-        self.saved_at = len(self.undo_stack)
 
     @classmethod
     def load(cls, path):

@@ -36,24 +36,30 @@ SLICE = 0.004                   # seconds of lookup at a time, then the event lo
 ROWS_AT_ONCE = 200              # rows put in the table at a time
 
 
+def set_up_rows(t, columns, widths):
+    """A QTreeWidget made a plain table of rows: its columns and their widths, one row picked
+    at a time (Trace, and Check project's panel)."""
+    t.setColumnCount(len(columns))
+    t.setHeaderLabels(list(columns))
+    t.setRootIsDecorated(False)
+    t.setUniformRowHeights(True)
+    t.setAlternatingRowColors(True)
+    t.setSelectionMode(QAbstractItemView.SingleSelection)
+    t.setAllColumnsShowFocus(True)
+    h = t.header()
+    h.setStretchLastSection(True)
+    for i, w in enumerate(widths):
+        h.resizeSection(i, w)
+    h.setSectionResizeMode(QHeaderView.Interactive)
+
+
 class RowTable(QTreeWidget):
     """The places, one a row; Enter (or a double-click) asks to go to the current one."""
     goRequested = Signal(object)
 
     def __init__(self):
         super().__init__()
-        self.setColumnCount(len(COLUMNS))
-        self.setHeaderLabels(list(COLUMNS))
-        self.setRootIsDecorated(False)
-        self.setUniformRowHeights(True)
-        self.setAlternatingRowColors(True)
-        self.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.setAllColumnsShowFocus(True)
-        h = self.header()
-        h.setStretchLastSection(True)
-        for i, w in enumerate((60, 140, 100, 110)):
-            h.resizeSection(i, w)
-        h.setSectionResizeMode(QHeaderView.Interactive)
+        set_up_rows(self, COLUMNS, (60, 140, 100, 110))
         self.itemDoubleClicked.connect(lambda it, _c: self.goRequested.emit(it.data(0, Qt.UserRole)))
 
     def keyPressEvent(self, e):

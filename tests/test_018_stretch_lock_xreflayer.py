@@ -20,7 +20,7 @@ from kanzonascad import model as M
 class XrefLayerTest(unittest.TestCase):
     def test_new_and_old_projects(self):
         p = M.Project()
-        self.assertEqual(p.layers["XREFS"].color, "#00e5ff")
+        self.assertEqual(p.layers["XREFS"].color, M.XREFS_COLOR)
         self.assertEqual(p.settings["xref_height"], 0.065)
         d = p.to_dict()
         d["layers"] = [x for x in d["layers"] if x["name"] != "XREFS"]

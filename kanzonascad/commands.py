@@ -3141,6 +3141,12 @@ class BusCmd(Command):
         if hit is not None:
             return "it would run through %s's pin %s on the way: click a point that goes " \
                 "round it first" % (hit[0].attrs.get("TAG") or hit[0].block_name, hit[1])
+        # (nor pass something just short of joining it: the click would be refused for it, a
+        # landing claimed and not made; the sweep, 0.34, seed 8303, a wire's end 0.0625" off)
+        near = _bus_near_miss(sheet, paths, self.spacing if len(paths) > 1 else None)
+        if near is not None:
+            return "a wire of it would pass %s %s off without joining it (it would look " \
+                "joined): click a point that keeps it clear first" % (near[0], _fmt(near[1]))
         return None
 
     def _why_not_landed(self, sheet, p):
@@ -4045,7 +4051,11 @@ class InsertCmd(Command):
         """Its attributes as device's contact (or, a footprint, as device's footprint)."""
         from . import tags
         if self.footprint_of:
-            return tags.link_footprint(self.attrs, device, self.defn)
+            # (what its block says comes first: the project's copy of it when there is one,
+            # Block properties set there and maybe not in the library's; seed 9401, step 507:
+            # a strip's catalog number taken over the project copy's)
+            defn = M.project_block(self.ctx.project, self.defn.name, "footprint") or self.defn
+            return tags.link_footprint(self.attrs, device, defn)
         return tags.link_attrs(self.attrs, device)
 
     def _make(self, p, defn, mirror=None, attrs=None, angle=None):
@@ -6195,8 +6205,7 @@ class FanCmd(Command):
         out = []
         items = self._items(p)
         ends = [x.end if isinstance(x, fans.Stub) else x[1] for x in items]
-        u = fans.way([x for x in items if not isinstance(x, fans.Stub)],
-                     [x.start for x in items if isinstance(x, fans.Stub)], p)
+        u = fans.items_way(items, p)
         paths = fans.routes(ends, p, self.ctx.sheet().k(), u) if items else None
         for j, x in enumerate(items):
             if isinstance(x, fans.Stub):

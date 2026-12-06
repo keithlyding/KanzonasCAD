@@ -1312,7 +1312,7 @@ reports and the status bar read it. A device off every ladder still gives its gr
 <li><b>Moving a contact's reference</b>: select the contact; the grip under it is its
 reference's. Drag it anywhere, inside a big block (a drive's control terminals) say: it
 stays there, moving and turning with the block.</li>
-<li>They are on a layer of their own, <b>XREFS</b> (cyan to start; Layers... changes its color or
+<li>They are on a layer of their own, <b>XREFS</b> (dark teal to start, cyan in projects made before 0.34; Layers... changes its color or
 switches them off, on the screen, in prints and in exports), and a little smaller than wire
 numbers: 0.065 inch (Project properties, Schematic). A project made before 0.18 gets the layer
 when it is opened, and its cross-references the new size unless it was changed.</li>
@@ -1484,6 +1484,40 @@ or one placed for none that carries the device's tag.</li>
 <li>Project properties, Panel, <b>Mark devices without a footprint on the drawing</b> turns the
 orange marks off (the count stays). It is worked out once per change of the project, never
 while you move the mouse.</li>
+</ul>
+
+<h2>Check project</h2>
+<p><b>Check project</b> (View menu, and the Output tab's Reports) lists every problem
+KanzonasCAD finds in the project, in a panel docked at the bottom of the window: an
+<b>Error</b> (red: something wrong), a <b>Warning</b> (orange: very likely a mistake) or
+<b>Information</b> (blue: worth knowing). Each row says where it is (the sheet and its grid
+zone) and what is wrong. <b>Click a row</b> (or move to it with Up and Down, or press Enter)
+to go there: its sheet shown, what it is about selected and centered. The head of the panel
+counts them; while the panel is open the list follows your changes, and <b>Check again</b>
+makes it again at once.</p>
+<ul>
+<li><b>Errors</b>: duplicate device tags; duplicate wire numbers (on wires that aren't one
+wire); two source arrows of one name; duplicate terminal numbers on a strip; more outlets than
+a power distribution block has, or more wires than jumpered terminals have holes; a contact
+whose device isn't in the project; a destination arrow with no source arrow of its name, or an
+off-sheet connector with no other end. The duplicates are the ones also framed in red on the
+drawing.</li>
+<li><b>Warnings</b>: a wire end or pin almost touching a wire, wire end or pin without joining
+it (also framed in red); a wire end joined to nothing (no wire, no pin: an incoming supply
+drawn that way shows here too); a device without a footprint (see Devices without a
+footprint); a footprint on a panel sheet with no device or strip of its tag on the
+schematics; footprints overlapping each other on a panel sheet (side by side, touching, is
+fine); a footprint not wholly inside the enclosure (see below); text printing smaller than the
+minimum; a source arrow with no destination.</li>
+<li><b>The enclosure</b> of a panel sheet is the largest closed outline (a closed polyline or a
+rectangle) drawn on a layer named PANEL, ENCLOSURE or BACKPANEL, in any case. A footprint
+touching its edge from inside is fine. A panel sheet with no such outline isn't checked.</li>
+<li><b>Information</b>: a device with no catalog number (its own CAT, or its symbol's).</li>
+<li><b>Text too small</b> is measured as it prints: a text's height on paper at its sheet's
+scale (0.4" drawn on a 1:4 sheet prints 0.1"). The minimum is 0.08" to start.</li>
+<li><b>Checks</b> (the button at the head of the panel) ticks each check on or off for this
+project, and sets <b>Minimum text height</b>. Both are kept in the project, and each change
+is one step to undo.</li>
 </ul>
 
 <h2>Wires</h2>
@@ -3054,10 +3088,15 @@ originals (Device tags, Copies).</li>
 <li><b>New project</b> (Ctrl+N), <b>Open...</b> (Ctrl+O, a project, or a DXF or DWG drawing),
 <b>Open recent</b>, <b>Reopen for editing</b> (see Opening a project someone else has open,
 below), <b>Save</b> (Ctrl+S),
-<b>Save as...</b> (Ctrl+Shift+S),
+<b>Save as...</b> (Ctrl+Shift+S), <b>Save a copy as...</b>,
 <b>Close project</b> (Ctrl+W), <b>Exit</b> (Ctrl+Q). Save is grayed out while the project has
 no unsaved changes (the tab's name shows a * when it has some); Save as... always works. In a
 block's tab, Save saves the block.</li>
+<li><b>Save a copy as...</b> (File menu, and the Project group on the ribbon) writes the
+project to another file and keeps you on your own: the window still shows your file, and
+changes not yet saved there are still to save (the tab keeps its *). Use it for a copy to send
+or to keep as it is today. It suggests "<i>name</i> (copy)"; it won't write over the
+project's own file, a project open here, or one someone else has open.</li>
 <li><b>Opening a DXF or DWG</b> (Open..., or a double-click on it) makes a new project of it
 and puts the drawing on the page, wherever the other program drew it: left where it is when
 it already lies on the sheet (a DXF exported from KanzonasCAD, or one drawn on a sheet of

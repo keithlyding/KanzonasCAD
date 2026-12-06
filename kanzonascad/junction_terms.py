@@ -182,13 +182,19 @@ def terminal_block(project, library):
 
 
 def free_numbers(project, tag):
-    """The numbers strip tag has (drawn or spare), as text."""
+    """The numbers strip tag has (drawn or spare), as text, and those its kept layout still
+    names (its order and jumpers: a terminal erased keeps its place there, and a new one
+    numbered as it was took its jumper, bridged to terminals of another bus; the long
+    battery, 0.34, seed 8206)."""
     from . import strips
     key = tag.strip().upper()
     out = set()
     for st in strips.find(project, wires=False, jumpers=False):
         if st.tag.upper() == key:
             out.update(r.num for r in st.rows if r.num)
+            kept = strips.layout(project, st)
+            out.update(str(n) for n in kept.get("order") or () if str(n))
+            out.update(str(n) for g in kept.get("jumpers") or () for n in g or () if str(n))
     return out
 
 

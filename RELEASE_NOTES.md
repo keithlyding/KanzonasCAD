@@ -6,6 +6,42 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34
+
+**New**
+- **Check project** (View menu, and the Output tab's Reports): every problem KanzonasCAD finds
+  in the project in one list, each an error, a warning or information, with its sheet and grid
+  zone. Click a row to go there. It lists duplicate tags, wire numbers, source arrows and
+  terminals; contacts whose device is gone; arrows and connectors with no other end; wire ends
+  joined to nothing or almost touching; devices without a footprint and footprints without a
+  device; footprints overlapping on a panel sheet, or not wholly inside the enclosure (the
+  largest closed outline on a layer named PANEL, ENCLOSURE or BACKPANEL); text printing smaller than 0.08"; and
+  devices without a catalog number. The Checks button turns each check on or off for the
+  project and sets the smallest text height.
+- **Save a copy as...** (File menu): the project written to another file while you keep
+  working on your own.
+- New projects draw cross-references in a dark teal that prints clearly on white paper (the
+  light cyan before was hard to read). Layers... changes an existing project's.
+
+**Fixed**
+- A footprint placed as a device's or a terminal strip's now takes the catalog number, maker
+  and description set on the project's copy of its block (Block properties), not the device's
+  or the strip's, when the library's copy has none.
+- A wire routed around symbols that sit slightly off the grid (a circuit copied by an odd base
+  point) now runs on their grid, not a few thousandths of an inch beside their pins.
+- Fan in/out from a port with one pin wired already: the lines from the markers now go the
+  way the markers face, not back past them, when the cable's point is about as far off one
+  way as the other.
+- A new pair of source and destination arrows no longer takes the name of another pair kept
+  on a wire numbered differently: the two wires stayed separate wires.
+- Terminals on junctions no longer reuses the number of an erased terminal its strip still
+  keeps in a jumper, which bridged the new terminals to that jumper's.
+- A wire's end moved off a symbol's pin and on across the symbol (dragged by its grip,
+  Stretch or Scoot) no longer runs through the pin it left, which shorted that pole: it goes
+  round.
+- Bus no longer says it will land on a symbol's pins when landing there would pass a wire's
+  end just short of joining it: it says why it can't, and tries another way in first.
+
 ## 0.33.3
 
 **New**
