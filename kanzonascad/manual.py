@@ -2494,7 +2494,8 @@ is (Enter starts a new line there, <b>Ctrl+Enter</b> keeps it, Esc drops it); ri
 left ... bottom right). A DXF's or DWG's MTEXT
 comes in as one, and DXF export writes it as MTEXT.</td></tr>
 <tr><td>Move</td><td>MOVE, M</td><td>Select, base point, second point. A wire end it leaves
-less than 0.01" from a pin or another wire is put on it. A move that would leave a wire running
+less than 0.01" from a pin or another wire is put on it (never onto a pin or wire the same
+wire already reaches: a wire shorter than that keeps its length). A move that would leave a wire running
 through a pin it didn't touch (joining it to that pin) is refused, and the command line says
 which pin: move it less far, or to one side of the pin. An end put on a pin still lands
 there.</td></tr>

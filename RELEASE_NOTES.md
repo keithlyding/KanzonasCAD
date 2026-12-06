@@ -6,6 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.1
+
+**Fixed**
+- A very short wire (under 0.01") from a pin, moved or stretched, could have its other end
+  pulled onto that same pin, leaving a wire with no length. An end is now never pulled onto a
+  pin or wire its own wire already reaches.
+
 ## 0.34
 
 **New**
