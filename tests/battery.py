@@ -6715,6 +6715,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
             what = "turned 4 x 90 degrees about %s" % (c,)
         for i, e in before.items():
             assert i in s.entities, "%s gone after being %s" % (e.kind, what)
+            if i in pulled and pulled[i].to_dict() != e.to_dict():
+                # (an end pulled away onto a wire is pulled again on the way back, onto the
+                # pin it was on: where it was is right too; the long battery, 0.34, seed 7071,
+                # step 316: an end on a pin pulled 0.00625" onto a wire, then back onto its pin)
+                try:
+                    BC.same_place(e, s.entities[i], what)
+                    BC.CHECKED["round trip: an end pulled away, pulled back where it was"] += 1
+                    continue
+                except AssertionError:
+                    pass                # (not where it was: it must be its pulled shape)
             BC.same_place(pulled.get(i, e), s.entities[i], what)
         BC.CHECKED["round trip"] += 1
 
