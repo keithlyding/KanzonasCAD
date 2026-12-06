@@ -293,13 +293,18 @@ def routes(points, q, k, u=None):
     def clear(x):
         c = math.floor(x / g)
         return not any(abs(x - y) < g - eps for d in (-1, 0, 1) for y in taken.get(c + d, ()))
+    # (lanes are only ever taken: a marker starting from the same place, the same way, as one
+    # before goes on from the lane that one tried last, not from its own place again; the same
+    # lanes, without each of a column of markers trying every lane the others took)
+    tried = {}
     for i in order:
         b = B(points[i])
         side = b - mid if abs(b - mid) > eps else b - qb
         step = g if side >= 0 else -g
-        lane = b
+        lane = tried.get((b, step), b)
         while not clear(lane):
             lane += step
+        tried[(b, step)] = lane
         lanes[i] = lane
         put(lane)
         put(b)
