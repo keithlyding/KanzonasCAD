@@ -21,6 +21,11 @@ build fails without them.
   working on your own.
 - New projects draw cross-references in a dark teal that prints clearly on white paper (the
   light cyan before was hard to read). Layers... changes an existing project's.
+
+**Fixed**
+- A wire routed around symbols that sit slightly off the grid (a circuit copied by an odd base
+  point) now runs on their grid, not a few thousandths of an inch beside their pins.
+
 ## 0.33.3
 
 **New**

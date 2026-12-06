@@ -1277,6 +1277,20 @@ def _out_of(sheet, p, boxes):
     return None
 
 
+def _grid_off(v, g):
+    """How far v is off the sheet's grid of step g (0 when on it, to rounding)."""
+    off = v - round(v / g) * g
+    return 0.0 if abs(off) <= 1e-9 * max(1.0, abs(v)) else off
+
+
+def _lines(vs):
+    """The values, one per value to 9 places (the first given kept exactly), sorted."""
+    kept = {}
+    for v in vs:
+        kept.setdefault(round(v, 9), v)
+    return [kept[x] for x in sorted(kept)]
+
+
 def route_around(sheet, a, b, plain, clear=CLEAR, extra=0.0, side=None):
     """The corner points from a to b (plain: the usual one-corner path's) going around the
     symbols in the way, straight across and up and down, leaving a pin (and arriving at one)
@@ -1312,10 +1326,19 @@ def route_around(sheet, a, b, plain, clear=CLEAR, extra=0.0, side=None):
     a2, _da = out_pt(a)
     b2, _db = out_pt(b)
     import math
+    # (each box's sides on the 1/8" grid its symbol's first pin is on: the sheet's, or the same
+    # grid moved off it with a drawing that is off it; on the sheet's grid, a run past such a
+    # drawing went 0.0041" beside its pins: the long battery, 0.34, seed 8104, a terminal
+    # turned 180 degrees 16,000" away, its wire routed back past its neighbors)
     grown = []
     for e, bb in boxes:
-        grown.append((math.floor((bb[0] - c) / g) * g, math.floor((bb[1] - c) / g) * g,
-                      math.ceil((bb[2] + c) / g) * g, math.ceil((bb[3] + c) / g) * g))
+        pins = e.pin_points()
+        ref = pins[0][1] if pins else a
+        ox, oy = _grid_off(ref[0], g), _grid_off(ref[1], g)
+        grown.append((math.floor((bb[0] - c - ox) / g) * g + ox,
+                      math.floor((bb[1] - c - oy) / g) * g + oy,
+                      math.ceil((bb[2] + c - ox) / g) * g + ox,
+                      math.ceil((bb[3] + c - oy) / g) * g + oy))
 
     def inside(q):
         return any(x0 + TOL < q[0] < x1 - TOL and y0 + TOL < q[1] < y1 - TOL
@@ -1348,9 +1371,12 @@ def route_around(sheet, a, b, plain, clear=CLEAR, extra=0.0, side=None):
                    for gx0, gy0, gx1, gy1 in grown)
     if inside(a2) or inside(b2):
         return plain
-    xs = sorted({round(v, 9) for v in [a2[0], b2[0]] + [q for bx in grown for q in (bx[0], bx[2])]})
-    ys = sorted({round(v, 9) for v in [a2[1], b2[1]] + [q for bx in grown for q in (bx[1], bx[3])]})
-    xi, yi = {x: i for i, x in enumerate(xs)}, {y: i for i, y in enumerate(ys)}
+    # (the grid lines, one per value to 9 places, each its exact value, a2's and b2's first: a
+    # corner rounded off a pin's line left a last piece a hair off straight, seed 8104)
+    xs, ys = _lines([a2[0], b2[0]] + [q for bx in grown for q in (bx[0], bx[2])]), \
+        _lines([a2[1], b2[1]] + [q for bx in grown for q in (bx[1], bx[3])])
+    xi = {round(x, 9): i for i, x in enumerate(xs)}
+    yi = {round(y, 9): i for i, y in enumerate(ys)}
     start = (xi[round(a2[0], 9)], yi[round(a2[1], 9)])
     goal = (xi[round(b2[0], 9)], yi[round(b2[1], 9)])
     # (Dijkstra over the grid's crossings: the state is the crossing and the way it came)
