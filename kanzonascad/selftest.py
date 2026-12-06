@@ -1163,10 +1163,13 @@ def run(log_path):
     def check_project():
         # (0.34: every problem in the project listed; made again shortly after each change
         # while its panel is open)
+        from . import wirenums
         w = state["win"]
         d = w.new_project()
         v = d.view
         p, s = v.project, v.sheet()
+        with p.edit("Four-digit wire numbers") as ed:
+            wirenums.set_digits(ed, p, 4)   # (430 wire numbers on one page: none asked)
         with p.edit("rungs") as ed:
             for i in range(400):            # (the 12,030-wire sheet of "wire editing speed")
                 for j in range(30):
@@ -1176,6 +1179,8 @@ def run(log_path):
             for i in range(2000):           # (half of them printing too small)
                 ed.add(s, M.Text((40 + i % 40, i // 40 * 0.3), "T%d" % i,
                                  0.05 if i % 2 else 0.1))
+        app.processEvents()                 # (the sheet drawn first: not Check project's time)
+        v.repaint()
         t = time.perf_counter()
         got = w.check_project()
         app.processEvents()
@@ -1185,6 +1190,8 @@ def run(log_path):
         assert rows == len(got) == 800 + 60 + 1000, rows
         with p.edit("one") as ed:
             ed.add(s, M.Wire([(80.0, 0.0), (80.0, 1.0)]))
+        app.processEvents()                 # (the sheet drawn again: the wire edit's time)
+        v.repaint()
         t = time.perf_counter()
         w._checks_timer.timeout.emit()
         app.processEvents()

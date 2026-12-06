@@ -220,8 +220,20 @@ def open_ends(sheet):
     if got is not None and got[0] == sheet.version:
         return got[1]
     out = []
-    for w in sheet.wires():
+    ws = sheet.wires()
+    # (most ends meet another wire's end or a pin exactly: found by where they are; the rest,
+    # and any this misses, through the sheet's index)
+    at = {}
+    for w in ws:
         for q in (w.points[0], w.points[-1]):
+            at.setdefault(_cell(q), []).append((w.id, q))
+    for e in sheet.inserts():
+        for _n, r in e.pin_points():
+            at.setdefault(_cell(r), []).append((None, r))
+    for w in ws:
+        for q in (w.points[0], w.points[-1]):
+            if any(i != w.id and G.dist(q, r) <= TOL for i, r in at.get(_cell(q), ())):
+                continue
             joined = False
             for o in sheet.query_point(q, TOL):
                 if o.id == w.id:
@@ -238,6 +250,10 @@ def open_ends(sheet):
                 out.append((q, w))
     sheet._open_ends = (sheet.version, out)
     return out
+
+
+def _cell(q):
+    return (round(q[0] / TOL), round(q[1] / TOL))
 
 
 def _open_ends(project, level):
