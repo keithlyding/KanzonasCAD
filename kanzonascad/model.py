@@ -145,6 +145,12 @@ DEFAULT_SETTINGS = {
     # the same wire number ... Those need to change where they tap off"; asked: -1, -2 per
     # tap in order, on to start; a project from before keeps "same")
     "tap_numbers": "suffix",
+    # a wire leaving a terminal: "suffix" the number of the wire feeding the terminal (the one
+    # first in the numbering order on it) with -1, -2... as a tap's (8012-1; through a second
+    # terminal, 8012-1a), or "own" a number of its own (the owner, Dec 7 2026: "come off a tb
+    # and the wires be the feeder wire -1, -2, -3", nested, in the taps' style; on for new
+    # projects, a project from before keeps "own")
+    "terminal_numbers": "suffix",
     "wire_number_height": 0.08,
     "dim_height": 0.1,          # dimension text, paper inches
     # the border with its zones and the title block drawn and printed on every sheet that
@@ -5074,6 +5080,8 @@ class Project:
             p.settings["fp_strip_tag_once"] = False     # (from before 0.31.1: as drawn then)
         if "tap_numbers" not in (d.get("settings") or {}):
             p.settings["tap_numbers"] = "same"      # (from before 0.18.3: numbers as they were)
+        if "terminal_numbers" not in (d.get("settings") or {}):
+            p.settings["terminal_numbers"] = "own"  # (from before 0.34.4: numbers as they were)
         if "wire_digits" not in (d.get("settings") or {}):
             p.settings["wire_digits"] = 3           # (from before 0.31: 6001, as they were)
         old_order = "number_order" not in (d.get("settings") or {})

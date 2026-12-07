@@ -6,6 +6,16 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.4
+
+**New**
+- Wires leaving a terminal can take the number of the wire feeding it with -1, -2, -3: wire
+  8012 into a terminal, 8012-1 out of it, and 8012-1a out of a second terminal after that. They
+  end the way your tap numbers do (Project properties, Tap numbers end in). Turn it on or off in
+  Project properties, "Wires leaving a terminal are numbered". It's on for new projects;
+  projects made before keep the numbers they have until you turn it on. A number you typed or
+  locked stays as it is.
+
 ## 0.34.3
 
 **Fixed**

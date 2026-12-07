@@ -1915,6 +1915,22 @@ properties, Schematic: <b>Number near both ends of wires longer than</b>; Off fo
 <ul>
 <li><b>One number per connected wire</b>: wires joined end to end share it. A symbol's pins
 don't join wires, so the number changes through a device or a terminal.</li>
+<li><b>Wires leaving a terminal</b> are numbered as Project properties, Schematic, <b>Wires
+leaving a terminal are numbered</b> says:
+<ul>
+<li><b>The feeding wire's number with -1, -2, -3</b> (new projects): the wire feeding a
+terminal keeps its number, and each other wire on the terminal takes it with -1, -2... in the
+sheet's numbering order: 8012 into TB801, 8012-1 out of it. Through a second terminal the next
+level takes a letter, as a tap off a tap does: 8012-1a; then 8012-1a1. The wire feeding a
+terminal is the one of its wires first in the numbering order (across and down: the one to the
+left or above). The numbers end as <b>Tap numbers end in</b> says (-1, a or -a), and the -1,
+-2 count on with the taps off the same wire. On a terminal block of several poles, each pole is
+a terminal of its own. Terminal count doesn't count them as taps.</li>
+<li><b>A number of their own</b> (projects from before 0.34.4 keep this one): each takes the
+next free number of its page.</li>
+</ul>
+A number you typed (or locked) stays, and a wire you gave a number of its own (<b>N</b>) keeps
+it. Changing the setting renumbers those wires in one step (Undo puts them back).</li>
 <li><b>Taps</b> (a wire whose end is on the middle of another, with a dot: a drop off a bus) are
 numbered as Project properties, Schematic, <b>Wires tapped off a wire are numbered</b> says:
 <ul>

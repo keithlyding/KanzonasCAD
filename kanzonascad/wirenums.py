@@ -457,6 +457,31 @@ def tap_mode(project):
     return m if m in ("same", "suffix", "own") else "same"
 
 
+def terminal_mode(project):
+    """How a wire leaving a terminal is numbered: "suffix" (from the wire feeding it, 8012-1)
+    or "own" (a number of its own)."""
+    m = project.settings.get("terminal_numbers", "own")
+    return m if m in ("suffix", "own") else "own"
+
+
+def _terminal_poles(sheet, ins, roots):
+    """[[sheet-local group roots]] of a terminal's poles (a two-pin terminal one, a block of
+    several one each, a terminal on a junction its one pin): the wires on its pins, a pole's
+    groups together."""
+    from .reports import terminal_poles
+    at = _pin_groups(sheet, ins, roots)
+    out = []
+    for a, b in terminal_poles(ins):
+        rs = []
+        for n in (a, b):
+            for r in at.get(n, ()) if n else ():
+                if r not in rs:
+                    rs.append(r)
+        if len(rs) > 1:
+            out.append(rs)
+    return out
+
+
 def _sheet_groups(sheet, split_taps=False):
     """Wires of one sheet joined end to end / end to middle: {wire id: root id} (kept per
     sheet version). Which wires connect is kept per sheet and brought up to date for the
@@ -592,14 +617,16 @@ def wire_order(project, sheet):
     return "across"
 
 
-def _summary(sheet, how, taps_mode, width):
+def _summary(sheet, how, taps_mode, width, term_mode="own"):
     """What numbering needs to know of one sheet, kept until the sheet changes: its local
     groups {root: (sort key, [wires], [numbers], locked number or None)}, its off-sheet
     connectors' groups [(name, root)], its distribution blocks [(input root, [output
-    roots])] and its taps [(tapped root, tap root, sort key of where it taps)] (tap_numbers
-    "suffix": numbered from the wire they tap)."""
+    roots])], its taps [(tapped root, tap root, sort key of where it taps)] (tap_numbers
+    "suffix": numbered from the wire they tap) and, terminal_numbers "suffix", its terminals'
+    poles [([roots on the pole], sort key of the terminal)] (numbered from the wire feeding
+    it)."""
     sig = (sheet.version, how, sheet.size, sheet.cols, sheet.rows,
-           sheet.col_start, sheet.row_start, sheet.number_from, taps_mode, width)
+           sheet.col_start, sheet.row_start, sheet.number_from, taps_mode, width, term_mode)
     got = getattr(sheet, "_num_summary", None)
     if got is not None and got[0] == sig:
         return got[1]
@@ -636,10 +663,21 @@ def _summary(sheet, how, taps_mode, width):
     pdbs = []                   # (power distribution blocks: [(DEV or PARENT, outlet, {pole: root})])
     ios = []                    # (PLC points: [(root, kind, point, attrs, PARENT)]; point None: its ADDR)
     mods = []                   # (PLC modules: [(DEV, attrs)], for their continued pieces)
+    terms = []                  # (terminals' poles: [([roots], sort key)], term_mode "suffix")
+    if term_mode == "suffix":
+        from .pull import is_terminal
     for ins in sheet.inserts():
         d = ins.defn
         if d is not None and d.prefix == "PLC":
             _plc_summary(sheet, ins, roots, ios, mods)
+        if term_mode == "suffix" and d is not None and d.kind == "symbol" and is_terminal(ins):
+            got = _terminal_poles(sheet, ins, roots)
+            if got:
+                q = ins.pos
+                k = known.get(q)
+                if k is None:
+                    k = known[q] = key(q)
+                terms += [(rs, k) for rs in got]
         if d is None or not d.wiring:
             continue
         at = _pin_wires(sheet, ins, roots)
@@ -680,7 +718,7 @@ def _summary(sheet, how, taps_mode, width):
             if k is None:
                 k = known[q] = key(q)
             tapl.append((roots[b], roots[a], k))
-    out = (local, links, dists, tapl, named, pdbs, ios, mods, unnamed)
+    out = (local, links, dists, tapl, named, pdbs, ios, mods, unnamed, terms)
     sheet._num_summary = (sig, out)
     return out
 
@@ -737,14 +775,15 @@ def _assemble_all(project):
     unnamed = []
     plc_points, modules = [], {}
     mode = tap_mode(project)
+    tmode = terminal_mode(project)
     width = digits(project)
     count = (lambda n: _count(n, width))
     every = []
     for i, s in enumerate(project.sheets):
-        local, _links, dists, tapl, ins_named, pdbs, ios, mods, nameless = _summary(
-            s, wire_order(project, s), mode, width)
+        local, _links, dists, tapl, ins_named, pdbs, ios, mods, nameless, terms = _summary(
+            s, wire_order(project, s), mode, width, tmode)
         unnamed += [(s, iid, (s.id, rs[0])) for iid, rs in nameless]
-        sums.append((i, s, local, dists, tapl, pdbs))
+        sums.append((i, s, local, dists, tapl, pdbs, terms))
         plc_points += [(s, r, kind, n, attrs, parent) for r, kind, n, attrs, parent in ios]
         for dev, attrs in mods:
             modules.setdefault(dev, attrs)
@@ -800,7 +839,7 @@ def _assemble_all(project):
                     src_at.append(((s.id, r), (i, local[r][0]), s))
     gs, info = {}, {}
     locks = {}                                  # group -> [(sheet, its locked number)]
-    for i, s, local, _d, _t, _p in sums:
+    for i, s, local, _d, _t, _p, _x in sums:
         for r, (k, ws, nums, locked) in local.items():
             g = find((s.id, r))
             gs.setdefault(g, []).append((s, ws))
@@ -841,11 +880,13 @@ def _assemble_all(project):
         info[g][3] = next((n for at, n in here if at == node), here[0][1] if here else None)
     dist, tapped = [], []
     feeds, outlets = {}, {}
-    for i, s, _local, dists, tapl, pdbs in sums:
+    term_at = []
+    for i, s, local, dists, tapl, pdbs, terms in sums:
         for a, bs in dists:
             dist.append((find((s.id, a)), [find((s.id, b)) for b in bs]))
         for a, b, k in tapl:
             tapped.append((find((s.id, a)), find((s.id, b)), (i, k)))
+        term_at += [(i, s, local, rs, k) for rs, k in terms]
         for dev, n, poles in pdbs:
             if not dev:
                 continue
@@ -861,6 +902,8 @@ def _assemble_all(project):
             # (outlet n's wire on phase j: the phase's number and the n-th letter, whatever
             # outlets are left out; None where outlet n has no wire there)
             dist.append((g, [outs.get(n, {}).get(j) for n in range(1, top + 1)]))
+    if term_at:
+        _terminal_outputs(term_at, find, info, dist, tapped)
     conns = {name: [find(names[name][0]) if name in names else None, ends]
              for name, ends in named.items()}
     io = {}
@@ -1397,6 +1440,47 @@ def _name_unnamed(ed, used, unnamed, want):
             ed.change(s, ins.copy(attrs=dict(ins.attrs, TAG=num)))
 
 
+def _terminal_outputs(term_at, find, info, dist, tapped):
+    """Wires leaving a terminal (terminal_numbers "suffix"), added to tapped as
+    (feeder, group, (sheet's order, the terminal's place), "terminal"): on each pole, the wire
+    first in the numbering order feeds it and the others leave it, numbered from it as its
+    taps are; a wire given a number of its own, N, keeps it. A pole whose wires are one net
+    already through taps or outlets (a wire leaving the terminal and tapping back onto its
+    feeder) is left alone: numbered from each other both ways, one would take the other's
+    -1 and Terminal count would see neither as a tap (the battery, seed 34404)."""
+    up = {}
+
+    def root(g):
+        while up.get(g, g) != g:
+            up[g] = up.get(up[g], up[g])
+            g = up[g]
+        return g
+
+    def join(a, b):
+        if a is not None and b is not None:
+            up[root(a)] = root(b)
+    for src, outs in dist:
+        for o in outs:
+            join(src, o)
+    for t in tapped:
+        join(t[0], t[1])
+    for i, s, local, rs, k in term_at:
+        gsx = []
+        for r in rs:
+            g = find((s.id, r))
+            if g in info and g not in gsx:
+                gsx.append(g)
+        if len(gsx) < 2:
+            continue
+        feed = min(gsx, key=lambda g: info[g][0])
+        for g in gsx:
+            if g == feed or root(g) == root(feed) or any(
+                    w.own_num for r in rs if find((s.id, r)) == g for w in local[r][1]):
+                continue
+            tapped.append((feed, g, (i, k), "terminal"))
+            join(feed, g)
+
+
 def tap_outputs(dist, tapped, info):
     """{group: (the group it is numbered from, letter)} for distribution outlets and
     {group: (that group, index, "tap")} for taps (tap_numbers "suffix": the tapped wire's
@@ -1410,7 +1494,7 @@ def tap_outputs(dist, tapped, info):
             if o is not None and o != src:
                 outputs.setdefault(o, (src, letters(i)))
     by_src = {}
-    for src, o, _k in sorted(tapped, key=lambda t: t[2]):
+    for src, o, _k, *_how in sorted(tapped, key=lambda t: t[2]):
         if o != src and o not in outputs and o not in by_src.get(src, ()):
             by_src.setdefault(src, []).append(o)
     for src, outs in by_src.items():

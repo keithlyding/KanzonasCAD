@@ -191,6 +191,7 @@ def terminal_count_rows(project):
     # loops broken as it breaks them; a distribution block's outlet, 1006A, is never a tap, the
     # battery, seed 12; a tap with two wires to choose from was put in the other's row, the
     # long battery, seed 4773)
+    taps = [t for t in taps if len(t) == 3]     # (wires leaving a terminal aren't taps)
     parent = {o: how[0] for o, how in wirenums.tap_outputs(dist, taps, info).items()
               if len(how) == 3}
 
