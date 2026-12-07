@@ -7755,9 +7755,20 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # of their own, headed by it. Worked out here from the wires on each pole of each
         # terminal: a number there that is another's there with a tap's ending, its wires
         # nowhere touching that one's: one with an end on the other is its tap, the terminal
-        # bridging one net, the battery's seed 34404)
-        from kanzonascad.reports import terminal_poles
+        # bridging one net, the battery's seed 34404; through a second numbered terminal the
+        # first wire's number and that terminal's, 205 into TB9-1, 205-1 into TB6-101, 205-101
+        # out: the build's seed 723)
+        from kanzonascad.reports import terminal_poles, pole_numbers
         made = set()
+
+        def through(n, m, t):
+            # (numbered: the first wire's number and the last terminal's, 2011-4 off TB903-4
+            # fed by 2011-11, a letter after it when held; m the feeder: that number or one of
+            # its taps or outputs)
+            if not t or not re.fullmatch(r".+-" + re.escape(t) + r"[a-z]*", n):
+                return False
+            base = n[:n.rindex("-" + t)]
+            return m == base or (m.startswith(base) and TAP_END.fullmatch(m[len(base):]))
 
         def meet(sw, n, m):
             a = [w for w in sw if w.num == n]
@@ -7773,11 +7784,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     if not BC._has_term(e) or e.defn is None or e.defn.kind != "symbol":
                         continue
                     at = dict(e.pin_points())
-                    for pole in terminal_poles(e):
+                    for pole, t in zip(terminal_poles(e), pole_numbers(e)):
                         here = {w.num for w in sw if w.num for n in pole
                                 if n in at and w.touches(at[n], 1e-6)}
                         for n in here:
-                            if any(n != m and n.startswith(m) and TAP_END.fullmatch(n[len(m):])
+                            if any(n != m and (n.startswith(m) and
+                                               TAP_END.fullmatch(n[len(m):]) or
+                                               through(n, m, t))
                                    and not meet(sw, n, m) for m in here):
                                 made.add(n)
             if made:

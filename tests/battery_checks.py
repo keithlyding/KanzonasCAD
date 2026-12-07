@@ -3067,8 +3067,17 @@ def panel_wiring_right(project):
                             tuple(shown.get(pn, pn) if pn is not None else None
                                   for pn in pins)))
                 CHECKED["wiring list: a pole of a terminal block a terminal of its own"] += 1
+            # (a pole of a terminal block is a terminal of its own, where its block is: TB907-1
+            # a pole of a block on a sheet of no location and a Terminal TB907-1 on one in MCP,
+            # each listed with its own; the build's seed 725. Terminals of one name drawn
+            # twice: where the first of them is)
+            loc = u["loc"]
+            if key[0] == "term":
+                loc = pull.location_of(s, e) if poles else next(
+                    (pull.location_of(s2, e2) for _k2, s2, e2 in u["syms"]
+                     if not block_poles(e2)), u["loc"])
             for name, q in e.pin_points():
-                got = pin_ends(s, e, name, q, u["loc"])
+                got = pin_ends(s, e, name, q, loc)
                 uname = pole_of.get(name, u["name"])
                 name = shown.get(name, name)
                 if got is None:
@@ -3077,7 +3086,7 @@ def panel_wiring_right(project):
                 ends_of.setdefault(key, {}).setdefault(name, []).extend(got)
                 for nums, to in got or [(None, None)]:
                     want[(uname, name, nums, ", ".join(to) if to is not None else None,
-                          u["loc"])] += 1
+                          loc)] += 1
 
     # (a pin left out is left out of both: the list's rows say only the unit's name and the
     # pin's, so a terminal drawn in two places, one of them with a wire numbered on its own,
