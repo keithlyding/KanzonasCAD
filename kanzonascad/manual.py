@@ -1923,6 +1923,29 @@ properties, Schematic: <b>Number near both ends of wires longer than</b>; Off fo
 <ul>
 <li><b>One number per connected wire</b>: wires joined end to end share it. A symbol's pins
 don't join wires, so the number changes through a device or a terminal.</li>
+<li><b>Wires leaving a terminal</b> are numbered as Project properties, Schematic, <b>Wires
+leaving a terminal are numbered</b> says:
+<ul>
+<li><b>The feeding wire's number and the terminal's</b> (new projects): the wire feeding a
+terminal keeps its number, and each other wire on the terminal takes it with a dash and the
+terminal's number: 2011 into TB902-11, 2011-11 out of it; 10004 into TB1001-22, 10004-22.
+Through a second terminal the wire follows the last terminal: the first wire's number and
+that terminal's, 2011-11 into TB903-4 gives 2011-4 (a number you typed on the wire between,
+555, gives 555-4). A
+terminal on a junction (placed on a tee of a run and a drop) feeds the branch from the run: the
+run keeps its number, the branch takes it with the terminal's, 2011-31. Renumber the terminal
+and its wire follows. The wire feeding a terminal is the one of its wires first in the
+numbering order (across and down: the one to the left or above). On a terminal block of
+several poles each pole is a terminal of its own, with its pole's number. Two wires off one
+feeder through terminals of the same number (TB902-5 and TB903-5) take 2011-5 and 2011-5a. A
+terminal with no number yet gives -1, -2 instead, ending as <b>Tap numbers end in</b> says; on
+a junction it changes nothing: the branch is numbered as any tap is (Tap numbers). Terminal
+count doesn't count them as taps.</li>
+<li><b>A number of their own</b> (projects from before 0.34.4 keep this one): each takes the
+next free number of its page.</li>
+</ul>
+A number you typed (or locked) stays, and a wire you gave a number of its own (<b>N</b>) keeps
+it. Changing the setting renumbers those wires in one step (Undo puts them back).</li>
 <li><b>Taps</b> (a wire whose end is on the middle of another, with a dot: a drop off a bus) are
 numbered as Project properties, Schematic, <b>Wires tapped off a wire are numbered</b> says:
 <ul>
@@ -2628,6 +2651,10 @@ point. Rectangle's
 (Enter: up and right).</li>
 <li><code>1.5</code> - 1.5 inches from the last point toward the cursor (direct distance;
 with ORTHO on, straight across or up and down).</li>
+<li>Typed and not entered yet, a <b>click</b> in the drawing enters it as Enter would: type
+<code>0.5</code> and click, and the point is 0.5" from the last one toward the click (the
+click only aims it). A right click enters it too. A click while a command selects objects
+picks them as usual, and Shift+click is a click as ever.</li>
 </ul>
 
 <h3>Drafting aids</h3>

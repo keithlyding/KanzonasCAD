@@ -16,6 +16,29 @@ build fails without them.
 - Typing a terminal number the strip already uses (TB902-24 when 24 exists) now asks first. It
   says where the other one is and offers the lowest free number: Use it, Keep yours, or Cancel.
 
+## 0.34.5
+
+**Fixed**
+- Typing a distance and then clicking, instead of pressing Enter, now uses the distance: type
+  0.5 and click, and the point goes 0.5" toward where you clicked. Before, the click's own
+  point was taken and what you typed was lost (a linear dimension measured to the click, not
+  0.5"). A right click enters it too. This works in every command that asks for points.
+- A terminal with no number placed on a wire junction no longer renumbers the branch when
+  your project gives taps numbers of their own: the branch keeps 3016 instead of becoming
+  3015-1.
+
+## 0.34.4
+
+**New**
+- A wire leaving a terminal takes the number of the wire feeding it, a dash and the terminal's
+  number: 2011 into TB902-11 comes out as 2011-11, and 10004 into TB1001-22 as 10004-22. A
+  terminal on a junction numbers the branch the same way (2011-31). Through a second
+  terminal the wire follows the last one: 2011 through TB902-11 and then TB903-4 is 2011-4.
+  Renumber the terminal and the wire follows.
+  Turn it on or off in Project properties, "Wires leaving a terminal are numbered". It's on
+  for new projects; projects made before keep the numbers they have until you turn it on. A
+  number you typed or locked stays as it is.
+
 ## 0.34.3
 
 **Fixed**
