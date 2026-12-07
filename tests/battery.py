@@ -7789,13 +7789,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
             base = n[:n.rindex("-" + t)]
             return m == base or (m.startswith(base) and TAP_END.fullmatch(m[len(base):]))
 
-        def meet(sw, n, m):
-            a = [w for w in sw if w.num == n]
-            b = [w for w in sw if w.num == m]
-            return any(x.touches(q, 1e-6) for x, y in ((a1, b1) for a1 in a for b1 in b)
-                       for q in (y.points[0], y.points[-1])) or any(
-                y.touches(q, 1e-6) for x, y in ((a1, b1) for a1 in a for b1 in b)
-                for q in (x.points[0], x.points[-1]))
+        def meet(sw, n, m, here):
+            # (joined, directly or through other wires of the numbers on that pole: 106-11a2
+            # off 106-11a, which shorts TB4-12 to 106-11, a tap of a tap, the build's seed 728)
+            ws = [w for w in sw if w.num in here]
+            reach = {i for i, w in enumerate(ws) if w.num == n}
+            grow = True
+            while grow:
+                grow = False
+                for i, y in enumerate(ws):
+                    if i in reach:
+                        continue
+                    if any(x.touches(q, 1e-6) for x in (ws[k] for k in reach)
+                           for q in (y.points[0], y.points[-1])) or any(
+                            y.touches(q, 1e-6) for x in (ws[k] for k in reach)
+                            for q in (x.points[0], x.points[-1])):
+                        reach.add(i)
+                        grow = True
+            return any(ws[i].num == m for i in reach)
         if wirenums.terminal_mode(p) == "suffix":
             for sh in p.sheets:
                 sw = list(sh.wires())
@@ -7810,7 +7821,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                             if any(n != m and (n.startswith(m) and
                                                TAP_END.fullmatch(n[len(m):]) or
                                                through(n, m, t))
-                                   and not meet(sw, n, m) for m in here):
+                                   and not meet(sw, n, m, here) for m in here):
                                 made.add(n)
             if made:
                 BC.CHECKED["terminal count: wires leaving a terminal aren't taps"] += 1
