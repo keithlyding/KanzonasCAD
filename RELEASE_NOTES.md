@@ -6,6 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.8
+
+**Fixed**
+- A wire's gauge label (16 AWG BLU/WHT) no longer lands on a symbol or its pin texts. It goes
+  beside the wire number when there's room, else slides along the wire to a clear spot. When
+  the wire has no clear spot, it stays where it was, and Scoot moves it.
+
 ## 0.34.3
 
 **Fixed**
