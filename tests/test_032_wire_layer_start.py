@@ -42,8 +42,11 @@ class WireLayerStartTest(unittest.TestCase):
         with self.p.edit("start") as ed:
             ed.project_settings({"wire_layer_start": m})
 
-    def test_default_as_before(self):
-        self.assertEqual(wirelayers.start_mode(self.p), "default")
+    def test_most_used_to_start_and_default_picked(self):
+        # (most used, to start since 0.34.7: the owner, Dec 7 2026)
+        self.assertEqual(wirelayers.start_mode(self.p), "most")
+        self.assertEqual(C.wire_layer(self.v), "24VDC BLU")
+        self.mode("default")
         self.assertEqual(C.wire_layer(self.v), "WIRES")
 
     def test_most_used_by_count_and_a_pick_stays(self):
@@ -81,7 +84,7 @@ class WireLayerStartTest(unittest.TestCase):
     def test_set_in_project_properties_and_saved(self):
         def answer(dlg):
             box = dlg.findChild(QComboBox, "wire_layer_start")
-            box.setCurrentIndex(box.findData("most"))
+            box.setCurrentIndex(box.findData("default"))
             return dialogs.QDialog.Accepted
         real = dialogs.QDialog.exec
         dialogs.QDialog.exec = answer
@@ -89,12 +92,13 @@ class WireLayerStartTest(unittest.TestCase):
             self.win.project_properties(3)
         finally:
             dialogs.QDialog.exec = real
-        self.assertEqual(self.p.settings["wire_layer_start"], "most")
-        self.assertEqual(self.win.sch_layer_box.currentText(), "24VDC BLU")
+        self.assertEqual(self.p.settings["wire_layer_start"], "default")
+        self.assertEqual(self.win.sch_layer_box.currentText(), "WIRES")
+        # (picked: kept when saved and opened again, not switched to the most used)
         q = M.Project.from_dict(self.p.to_dict())
-        self.assertEqual(wirelayers.start_mode(q), "most")
+        self.assertEqual(wirelayers.start_mode(q), "default")
         self.v.undo()
-        self.assertEqual(wirelayers.start_mode(self.p), "default")
+        self.assertEqual(wirelayers.start_mode(self.p), "most")
 
 
 if __name__ == "__main__":

@@ -201,8 +201,13 @@ DEFAULT_SETTINGS = {
     # the layer a sheet's new wires go on until one is picked there (the owner, Dec 3 2026):
     # "default" its default (Sheet properties, else the one above), "most" the layer most of
     # its wires are on (by count: "I think the most commonly used"), "stay" the wire layer last
-    # picked, on any sheet (wirelayers.START)
-    "wire_layer_start": "default",
+    # picked, on any sheet (wirelayers.START). "most" since 0.34.7 (the owner, Dec 7 2026: "my
+    # default wire layer still is not showing as the most commonly used wire layer on the
+    # sheet"; asked: most used, always), and wire_layer_most_since marks a project that has
+    # had it: one saved before, still on "default", switches once when opened (_from_dict),
+    # and keeps "default" afterwards when picked
+    "wire_layer_start": "most",
+    "wire_layer_most_since": True,
     "wire_gauge_height": 0.06,  # gauge labels' text, paper inches (wire numbers: 0.08)
     "wire_gauge_each": "group",  # once for wires side by side alike ("group"), or "each" run
     "footprint_label": "tag",   # what a footprint placed shows to start (Footprint label)
@@ -5081,6 +5086,9 @@ class Project:
             p.settings["fp_strip_tag_once"] = False     # (from before 0.31.1: as drawn then)
         if "tap_numbers" not in (d.get("settings") or {}):
             p.settings["tap_numbers"] = "same"      # (from before 0.18.3: numbers as they were)
+        if "wire_layer_most_since" not in (d.get("settings") or {}) and \
+                p.settings.get("wire_layer_start") in ("default", None):
+            p.settings["wire_layer_start"] = "most"     # (from before 0.34.7: see the default)
         if "terminal_numbers" not in (d.get("settings") or {}):
             p.settings["terminal_numbers"] = "own"  # (from before 0.34.4: numbers as they were)
         if "wire_digits" not in (d.get("settings") or {}):

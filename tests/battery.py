@@ -1051,8 +1051,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
             with p.edit("sheet wire layer") as ed:
                 ed.sheet_meta(s, wire_layer=name)
             C.clear_wire_picks(v, s)
+        if rnd.random() < 0.1:
+            # (0.34.7: a sheet starts on the layer most of its wires are on, or its default)
+            with p.edit("wire layer start") as ed:
+                ed.project_settings({"wire_layer_start": rnd.choice(["most", "default"])})
         default = s.wire_layer if s.wire_layer in p.layers else (
             p.settings.get("wire_layer") or "WIRES")
+        if p.settings.get("wire_layer_start") == "most":
+            # (counted here: most wires on it, of as many the first in the layers' order; a
+            # sheet with none on a wire layer starts on its default)
+            from kanzonascad import wirelayers
+            count = {}
+            for w in s.wires():
+                if wirelayers.is_wire_layer(p, w.layer):
+                    count[w.layer] = count.get(w.layer, 0) + 1
+            order = list(p.layers)
+            if count:
+                default = min(count, key=lambda n: (-count[n], order.index(n), n))
+                BC.CHECKED["a sheet starts on the wire layer most of its wires are on"] += 1
         want = default
         if rnd.random() < 0.2:
             name = rnd.choice(["WIRE BROWN", "WIRE BLACK", "0"])
@@ -7773,13 +7789,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
             base = n[:n.rindex("-" + t)]
             return m == base or (m.startswith(base) and TAP_END.fullmatch(m[len(base):]))
 
-        def meet(sw, n, m):
-            a = [w for w in sw if w.num == n]
-            b = [w for w in sw if w.num == m]
-            return any(x.touches(q, 1e-6) for x, y in ((a1, b1) for a1 in a for b1 in b)
-                       for q in (y.points[0], y.points[-1])) or any(
-                y.touches(q, 1e-6) for x, y in ((a1, b1) for a1 in a for b1 in b)
-                for q in (x.points[0], x.points[-1]))
+        def meet(sw, n, m, here):
+            # (joined, directly or through other wires of the numbers on that pole: 106-11a2
+            # off 106-11a, which shorts TB4-12 to 106-11, a tap of a tap, the build's seed 728)
+            ws = [w for w in sw if w.num in here]
+            reach = {i for i, w in enumerate(ws) if w.num == n}
+            grow = True
+            while grow:
+                grow = False
+                for i, y in enumerate(ws):
+                    if i in reach:
+                        continue
+                    if any(x.touches(q, 1e-6) for x in (ws[k] for k in reach)
+                           for q in (y.points[0], y.points[-1])) or any(
+                            y.touches(q, 1e-6) for x in (ws[k] for k in reach)
+                            for q in (x.points[0], x.points[-1])):
+                        reach.add(i)
+                        grow = True
+            return any(ws[i].num == m for i in reach)
         if wirenums.terminal_mode(p) == "suffix":
             for sh in p.sheets:
                 sw = list(sh.wires())
@@ -7794,10 +7821,33 @@ def _random_editing(log, out, ops, seed, drawing=None):
                             if any(n != m and (n.startswith(m) and
                                                TAP_END.fullmatch(n[len(m):]) or
                                                through(n, m, t))
-                                   and not meet(sw, n, m) for m in here):
+                                   and not meet(sw, n, m, here) for m in here):
                                 made.add(n)
             if made:
                 BC.CHECKED["terminal count: wires leaving a terminal aren't taps"] += 1
+        # (0.34.4: a branch off a strip's terminal on a junction is numbered by the run and
+        # the terminal, 6017-X897 off 6017 at TB5-X897: a tap of that run whatever the
+        # terminal's number, which needn't end as a tap's does (the build's seed 729))
+        jtap = {}
+        for sh in p.sheets:
+            sw = None
+            for e in sh.inserts():
+                t = (e.attrs.get("TERM") or "").strip()
+                if not t or not BC._has_term(e) or e.defn is None or len(e.defn.pins) != 2:
+                    continue
+                sw = list(sh.wires()) if sw is None else sw
+                j = BC._junction_under(sw, dict(e.pin_points()))
+                if j is None:
+                    continue
+                run = BC.run_numbers_at(sw, j)
+                for w in sw:
+                    if w.num and w.num not in run and w.touches(j, 1e-6):
+                        m = next((m for m in run if re.fullmatch(
+                            re.escape(m) + "-" + re.escape(t) + "[a-z]*", w.num)), None)
+                        if m is not None:
+                            jtap[w.num] = m
+        if jtap:
+            BC.CHECKED["terminal count: a branch off a terminal on a junction"] += 1
         tapped = {}
         for n in nums:
             # (a number by its PLC address too: O:7/4 tapped is O:7/4-1, the quick battery's
@@ -7809,6 +7859,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 continue
             pre = [n[:k] for k in range(1, len(n)) if n[:k] in nums and
                    TAP_END.fullmatch(n[k:])]
+            if jtap.get(n) in nums:
+                pre = sorted(set(pre) | {jtap[n]}, key=len)
             if not pre:
                 continue
             head = next((m for m in reversed(pre) if m in made), pre[0])
@@ -7927,9 +7979,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # (the same off a wire with a -1 of its own: I:1/8 tapping 101 beside 101-2,
                 # I:1/8-1 off it (seed 563, step 74): the row headed by 101, every other
                 # family in it headed by a real address)
-                assert r[0] in hs and hs - {r[0]} <= addrs, \
+                # (or headed by a wire leaving a terminal, drawn on into another numbered
+                # wire: 1016 into TB102-2, 1016-2 out ending on 1001, one net of two numbers
+                # the drawing joins (the build's seed 729, step 99))
+                assert r[0] in hs and hs - {r[0]} <= addrs | made, \
                     "Terminal count: %s's row joins the families of %s" % (r[0], sorted(hs))
-                BC.CHECKED["terminal count: a PLC address tap tapped in turn"] += 1
+                if hs - {r[0]} <= addrs:
+                    BC.CHECKED["terminal count: a PLC address tap tapped in turn"] += 1
+                else:
+                    BC.CHECKED["terminal count: a terminal's output drawn into another"] += 1
             # (one row, one net: its families bridged by one jumper more each than the numbers
             # give them, 4 terminals and 3 jumpers for 101, 101-2, I:1/8, I:1/8-1)
             bridges += max(len(mine) - 1, 0)
