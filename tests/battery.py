@@ -1048,8 +1048,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
             with p.edit("sheet wire layer") as ed:
                 ed.sheet_meta(s, wire_layer=name)
             C.clear_wire_picks(v, s)
+        if rnd.random() < 0.1:
+            # (0.34.7: a sheet starts on the layer most of its wires are on, or its default)
+            with p.edit("wire layer start") as ed:
+                ed.project_settings({"wire_layer_start": rnd.choice(["most", "default"])})
         default = s.wire_layer if s.wire_layer in p.layers else (
             p.settings.get("wire_layer") or "WIRES")
+        if p.settings.get("wire_layer_start") == "most":
+            # (counted here: most wires on it, of as many the first in the layers' order; a
+            # sheet with none on a wire layer starts on its default)
+            from kanzonascad import wirelayers
+            count = {}
+            for w in s.wires():
+                if wirelayers.is_wire_layer(p, w.layer):
+                    count[w.layer] = count.get(w.layer, 0) + 1
+            order = list(p.layers)
+            if count:
+                default = min(count, key=lambda n: (-count[n], order.index(n), n))
+                BC.CHECKED["a sheet starts on the wire layer most of its wires are on"] += 1
         want = default
         if rnd.random() < 0.2:
             name = rnd.choice(["WIRE BROWN", "WIRE BLACK", "0"])

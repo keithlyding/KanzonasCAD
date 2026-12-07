@@ -213,13 +213,15 @@ Home tab's layer box, or making one current in Layers..., picks it too. Pick a l
 a wire layer (0, to draw lines) and wires go back on the sheet's default. Each sheet keeps its
 own pick while the project is open (another sheet shows its own); a pick isn't saved. What a
 sheet starts on, when you open the project or go to a sheet with no pick of its own, is
-Project properties, Wire layers: <b>A sheet starts on</b>: <b>The sheet's default wire
-layer</b> (to start); <b>The layer most of the sheet's wires are on</b> (by count, not length:
-the one used most; a sheet with no wires on a wire layer starts on its default); or <b>The wire
+Project properties, Wire layers: <b>A sheet starts on</b>: <b>The layer most of the sheet's
+wires are on</b> (to start; by count, not length: the one used most; a sheet with no wires on a
+wire layer starts on its default); <b>The sheet's default wire layer</b>; or <b>The wire
 layer last picked, on every sheet</b> (a pick on one sheet is every sheet's, until you pick
 another or a layer that isn't a wire layer; each sheet's default until the first pick after
-opening). Changing a default (Sheet properties, or Project properties) or this choice drops the
-picks it covers so it is used at once. With wires selected,
+opening). A project saved before 0.34.7 on the sheet's default switches to the layer most
+used the first time it is opened; pick the sheet's default again there and it stays. Changing
+a default (Sheet properties, or Project properties) or this choice drops the picks it covers so
+it is used at once. With wires selected,
 picking in the wire layer box moves them to it (other objects stay where they are). A wire (or a bus wire, with the Bus layers left at Wires)
 that starts or ends on another wire, a tap off it or carrying it on, takes that wire's layer
 instead: it is the same conductor, so the same voltage, color and gauge (a size typed on the

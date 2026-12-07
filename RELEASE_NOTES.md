@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.7
+
+**Changed**
+- A sheet now starts on the wire layer most of its wires are on, so new wires go on the layer
+  that sheet uses most. A sheet with no wires yet starts on its default. Projects saved
+  before switch to this when you open them; to go back, pick "The sheet's default wire
+  layer" under Project properties, Wire layers, "A sheet starts on", and it stays.
+
 ## 0.34.3
 
 **Fixed**
