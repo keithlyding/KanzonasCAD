@@ -2282,7 +2282,12 @@ step (Edit, Undo takes it back). <b>Cancel</b> keeps nothing.</p>
 strip, terminal by terminal in its order: its number, the wire and what it goes to on its
 internal side and on its external side, its jumper (<b>J1: 1, 2, 3</b>: the terminals it
 bridges), where it is drawn, spares included, and for a jumpered terminal its <b>Holes</b>:
-the wire in each (<b>1: 6001 → LT0:1 (source), 2: 6001-1 → LT1:1, 3: spare</b>). <b>Save as CSV or Excel...</b> writes it, and
+the wire in each (<b>1: 6001 → LT0:1 (source), 2: 6001-1 → LT1:1, 3: spare</b>). A terminal
+block of several poles (a 3-phase terminal with PE) is a terminal per pole, as in the terminal
+strip list: its number with the pole's pins (<b>2 (3-4)</b>), the pole's left pin its
+internal side and its right pin its external side. In <b>Terminal strips...</b> each pole is a
+row of its own too; renumbering them puts the new numbers in the block's <b>Terminal
+numbers</b>. <b>Save as CSV or Excel...</b> writes it, and
 <b>Report sheet...</b> draws it on sheets of the project (Terminal plan).</p>
 <p><b>Jumpered terminals and their holes</b> (0.32). Terminals of a strip bridged by one jumper
 (on junctions of one wire, or jumpered in Terminal strips...) are one point: its wires go in

@@ -89,8 +89,8 @@ def _entries(ctx, strip, g):
                     side.to = strips.branch_to(s, e, branch)
                     g.entries.append(Entry(side, (s, e, bp)))
                 continue
-            for name in strips._pins(e):
-                if name not in pts or not strips.pin_wires(ctx, s, pts[name]):
+            for name in strips.place_pins(r, e):
+                if name is None or name not in pts or not strips.pin_wires(ctx, s, pts[name]):
                     continue
                 side = strips._side(ctx, s, e, name, pts[name])
                 g.entries.append(Entry(side, (s, e, name), source=not g.entries))

@@ -209,6 +209,7 @@ class Wiring:
         by_key = {}
         order = {}
         pole_tags = {}          # a terminal block of several poles' tag: what its poles go by
+        strip_poles = {}        # ("term", strip, number): the pole of a block on that strip
         for i, s in enumerate(project.sheets):
             for e in s.inserts():
                 d = e.defn
@@ -226,6 +227,11 @@ class Wiring:
                             u.pole = pins
                         u.symbols.append((s, e))
                         order[id(e)] = (0, i, -e.pos[1], e.pos[0])
+                        # (a block on a Terminal strip: its poles are that strip's terminals,
+                        # a footprint numbered as one of them is that pole's, 0.34.3)
+                        par = e.attrs.get("PARENT") or ""
+                        if par in devs and strips.is_strip_device(devs[par][1]):
+                            strip_poles.setdefault(("term", par, num), key)
                     continue
                 got = _unit_key(s, e, devs, strip_tags)
                 if got is None:
@@ -257,6 +263,8 @@ class Wiring:
                 if key not in by_key and term and not e.attrs.get("PARENT") and \
                         tag in pole_tags:
                     key = ("pole", pole_tags[tag], term)    # (by its tag alone)
+                if key not in by_key and key in strip_poles:
+                    key = strip_poles[key]                  # (a pole of a block on the strip)
                 if key in by_key:
                     by_key[key].footprints.append((s, e))
         self.by_key = by_key
