@@ -2046,7 +2046,8 @@ def gauge_labels(project, sheet):
             # (on the piece of the wire that holds it, not another of the bundle's)
             a, b = next(tuple(m) for m in members if tuple(m) in at_of)
         if len(members) > 1:
-            got = _ring(sheet, members, text, gh, beside.taken, out, at)
+            got = _ring(sheet, members, text, gh,
+                        lambda box, m=members[0]: beside.taken(box, m), out, at)
             if got is not None:
                 out.append(got[0])
                 marks.append(got[1])
@@ -2082,7 +2083,7 @@ def gauge_labels(project, sheet):
             if first is None:
                 first = q
             box = q.bbox()
-            if not beside.taken(box) and not any(o.bbox() and o.bbox()[0] < box[2] and
+            if not beside.taken(box, (a, b)) and not any(o.bbox() and o.bbox()[0] < box[2] and
                                                  o.bbox()[2] > box[0] and
                                                  o.bbox()[1] < box[3] and o.bbox()[3] > box[1]
                                                  for o in out):
@@ -2229,11 +2230,32 @@ def _beside_numbers(project, sheet, h):
             box = q.bbox()
             if any(o.kind == "wire" and any(segment_hits_rect(p0, p1, box)
                                             for p0, p1 in zip(o.points, o.points[1:]))
-                   for o in sheet.query(box)) or taken(box):
-                continue                # (another wire, its own bend, or a number in the way)
+                   for o in sheet.query(box)) or blocked(box, (a, b)):
+                continue                # (another wire, its own bend, a number or a symbol
+                                        # in the way)
             return q
         return None
-    place.taken = taken
+
+    def blocked(box, piece=None):
+        """Is box on a wire number or a symbol (its drawing and texts: the owner, Dec 7 2026,
+        a gauge label over a drive's "Dig Com")? A block the labeled piece (a-b) runs inside,
+        a border or frame put in as a block, doesn't count."""
+        if taken(box):
+            return True
+        mid = None if piece is None else ((piece[0][0] + piece[1][0]) / 2.0,
+                                          (piece[0][1] + piece[1][1]) / 2.0)
+        for o in sheet.query(box):
+            if getattr(o, "kind", "") != "insert":
+                continue
+            b = o.bbox()
+            if not b or not (box[0] < b[2] and box[2] > b[0] and box[1] < b[3] and
+                             box[3] > b[1]):
+                continue
+            if mid is not None and b[0] < mid[0] < b[2] and b[1] < mid[1] < b[3]:
+                continue
+            return True
+        return False
+    place.taken = blocked
     return place
 
 

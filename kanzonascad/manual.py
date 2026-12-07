@@ -248,9 +248,11 @@ print in it.</p>
 <b>Wire color</b> to give its wires a gauge (14, 10, 2/0...) and insulation color (BLK, BRN,
 GRN/YEL...), picked from the usual ones or typed. Each run of joined wires on that layer then
 shows its gauge, <b>10 AWG</b>: in line with its number, just after it (<b>2018&nbsp;&nbsp;12
-AWG</b>), when the wire's straight piece has room and nothing is in the way, else on the other
-side of the wire from its number (under it, or right of it on an upright wire), slid along the
-wire off any other wire's number or label; smaller (Project properties, Schematic: <b>Gauge label
+AWG</b>), when the wire's straight piece has room and nothing is in the way (another wire,
+a number, a symbol or its pin texts), else on the other side of the wire from its number
+(under it, or right of it on an upright wire), slid along the wire off any other wire's number
+or label and off symbols; on a symbol only when the wire has no clear spot (Scoot then moves
+it along the wire); smaller (Project properties, Schematic: <b>Gauge label
 height</b>, 0.06" to start); <b>Show a wire layer's gauge beside its wires</b> there turns it
 off for the whole project, and a layer's <b>Gauge shown</b> in <b>Layers...</b> (click it: Yes
 or No) for that layer's wires only: control power all of one gauge and color (24VDC BLU,
