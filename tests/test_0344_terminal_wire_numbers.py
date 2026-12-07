@@ -109,6 +109,30 @@ class TerminalWireNumbersTest(unittest.TestCase):
             self.p.undo()
             self.p.undo()
 
+    def test_on_a_junction_with_no_number_the_branch_as_taps_are(self):
+        """A terminal with no number on a junction changes no number: taps of their own keep
+        theirs (the battery, seed 722: 3016 became 3015-1), taps numbered off the wire keep
+        -1."""
+        for taps, want in (("own", lambda r, b: b != r and not b.startswith(r + "-")),
+                           ("suffix", lambda r, b: b == r + "-1")):
+            with self.p.edit("taps") as ed:
+                ed.project_settings({"tap_numbers": taps})
+            with self.p.edit("tee") as ed:
+                run = ed.add(self.s, M.Wire([(2, 3), (8, 3)])).id
+                br = ed.add(self.s, M.Wire([(5, 3), (5, 1)])).id
+            before = self.nums([run, br])
+            self.v.run(C.InsertCmd, self.win.library.get("symbol", "Terminal"), {})
+            type_in(self.v, "5,3")
+            while self.v.cmd is not None:
+                self.v.cmd.enter()
+            t = [e for e in self.s.inserts()][-1]
+            self.assertFalse((t.attrs.get("TERM") or "").strip(), taps)
+            self.assertEqual(self.nums([run, br]), before, taps)
+            self.assertTrue(want(*before), (taps, before))
+            self.p.undo()
+            self.p.undo()
+            self.p.undo()
+
     def test_unnumbered_terminals_as_taps_end(self):
         self.assertEqual(self.nums(self.chain()), ["101", "101-1", "101-1a"])
 

@@ -13,6 +13,9 @@ build fails without them.
   0.5 and click, and the point goes 0.5" toward where you clicked. Before, the click's own
   point was taken and what you typed was lost (a linear dimension measured to the click, not
   0.5"). A right click enters it too. This works in every command that asks for points.
+- A terminal with no number placed on a wire junction no longer renumbers the branch when
+  your project gives taps numbers of their own: the branch keeps 3016 instead of becoming
+  3015-1.
 
 ## 0.34.4
 

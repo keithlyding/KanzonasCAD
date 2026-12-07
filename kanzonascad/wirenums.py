@@ -1516,6 +1516,11 @@ def _terminal_outputs(term_at, find, info, dist, tapped):
         return any(w.own_num for r in rs if find((s.id, r)) == g for w in local[r][1])
     for i, s, local, rs, br, num, k in term_at:
         if br is not None:
+            if not num:
+                # (a terminal with no number on a junction: its branch numbered as the project
+                # numbers taps, as before 0.34.4; one of their own stayed 3016, not 3015-1: the
+                # battery, seed 722, step 980)
+                continue
             runs, outs = groups(s, rs), groups(s, br)
             if not runs:
                 continue
