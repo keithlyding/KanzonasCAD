@@ -195,6 +195,8 @@ class PanelTest(Base):
         from kanzonascad import library_panel
         a = self.add(self.term, (5, 5), attrs={"TAG": "TB1", "TERM": "3"})
         b = self.add(self.term, (8, 5), attrs={"TAG": "TB1", "TERM": "3"})
+        # (both typed 12: the second asked whether to keep a number used, 0.34.6, and kept)
+        self.win.ask_terminal_taken = lambda _name, _where, _free: "keep"
         self.win.properties()
         self.select(a)
         self.type("attr_TERM", "12")

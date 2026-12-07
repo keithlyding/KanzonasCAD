@@ -3848,7 +3848,7 @@ class InsertCmd(Command):
             self._place(self.pending, dict(self.attrs, TAG=k))
             return True
         if self.pending is not None:
-            from . import tags
+            from . import strips, tags
             host = getattr(self.ctx, "host", None)
             if k == "P" and host is not None and hasattr(host, "pick_device_for"):
                 # (picked on the drawing, on any sheet: placed once it is)
@@ -3865,19 +3865,37 @@ class InsertCmd(Command):
             got = tags.find_tag(self.ctx.project, k)
             term = self._terminal_of(k) if got is None and (
                 self.footprint_of or self._is_terminal()) else None
+            alone = got is None and term is None and self._numbered_terminal() and (
+                strips.looks_like_strip(k, self.defn) or
+                strips.held(self.ctx.project, self.defn.kind == "footprint", k))
             if got is not None:
                 self._place(self.pending, self._link(got[1]))
             elif term is not None and term[0] is not None:
                 # (a terminal block's footprint: TB1-4 typed, terminal 4 of strip TB1, 0.28; a
                 # terminal so typed too, 0.31.1)
-                self._place(self.pending, dict(self._link(term[0]), TERM=term[1]))
+                attrs = self._number_checked(dict(self._link(term[0]), TERM=term[1]))
+                if attrs is not None:
+                    self._place(self.pending, attrs)
             elif term is not None:
                 # (no Terminal strip of that tag: the strip goes by its tag, 0.31.1)
-                self._place(self.pending, dict(
+                attrs = self._number_checked(dict(
                     {x: y for x, y in self.attrs.items() if x != "PARENT"},
                     TAG=term[2], TERM=term[1]))
+                if attrs is not None:
+                    self._place(self.pending, attrs)
+                    self.ctx.message("No Terminal strip is tagged %s: terminal %s of strip %s, "
+                                     "by its tag" % (term[2], attrs["TERM"], term[2]))
+            elif alone:
+                # (a strip's tag alone, TB902, no Terminal strip so tagged: the strip goes by
+                # its tag, and the terminal takes its lowest free number; the owner, Dec 7
+                # 2026: "I would like terminal numbers to automatically choose the next one
+                # available")
+                tag = k.strip().upper()
+                num = strips.free_number(self.ctx.project, self.defn.kind == "footprint", tag)
+                self._place(self.pending, dict(
+                    {x: y for x, y in self.attrs.items() if x != "PARENT"}, TAG=tag, TERM=num))
                 self.ctx.message("No Terminal strip is tagged %s: terminal %s of strip %s, by "
-                                 "its tag" % (term[2], term[1], term[2]))
+                                 "its tag (its lowest free number)" % (tag, num, tag))
             elif self.footprint_of:
                 self._place(self.pending, dict(self.attrs, TAG=k))
                 self.ctx.message("No device is tagged %s: the footprint shows it, linked to "
@@ -4029,6 +4047,21 @@ class InsertCmd(Command):
         """A strip's terminal symbol (numbered on its strip: TERM)."""
         d = self.defn
         return d.kind == "symbol" and any(a.get("attr") == "TERM" for a in d.attr_texts)
+
+    def _numbered_terminal(self):
+        """A strip's terminal symbol, or a terminal block's footprint."""
+        from .panelwiring import terminal_block
+        return self._is_terminal() or self.defn.kind == "footprint" and \
+            terminal_block(self.defn)
+
+    def _number_checked(self, attrs):
+        """attrs with a terminal number typed that its strip already holds as asked (the
+        lowest free one, or as typed), or None: cancelled (MainWindow.terminal_number_checked;
+        as typed with no window to ask)."""
+        check = getattr(getattr(self.ctx, "host", None), "terminal_number_checked", None)
+        if check is None:
+            return attrs
+        return check(self.ctx.project, None, attrs, self.defn)
 
     def _terminal_of(self, typed):
         """(strip device or None, terminal number, strip tag) of a terminal typed as TB1-4
