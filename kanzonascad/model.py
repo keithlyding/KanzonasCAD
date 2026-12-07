@@ -145,6 +145,13 @@ DEFAULT_SETTINGS = {
     # the same wire number ... Those need to change where they tap off"; asked: -1, -2 per
     # tap in order, on to start; a project from before keeps "same")
     "tap_numbers": "suffix",
+    # a wire leaving a terminal: "suffix" the number of the wire feeding the terminal (the one
+    # first in the numbering order on it), a dash and the terminal's number (2011-11 off
+    # TB902-11; through a second terminal the first wire's and the last terminal's, 2011-4;
+    # a terminal with no number, -1 as taps end), or "own" a number of its own (the owner,
+    # Dec 7 2026: "tb902-11 needs to be 2011-11", "should follow the last tb"; on for new
+    # projects, a project from before keeps "own")
+    "terminal_numbers": "suffix",
     "wire_number_height": 0.08,
     "dim_height": 0.1,          # dimension text, paper inches
     # the border with its zones and the title block drawn and printed on every sheet that
@@ -5082,6 +5089,8 @@ class Project:
         if "wire_layer_most_since" not in (d.get("settings") or {}) and \
                 p.settings.get("wire_layer_start") in ("default", None):
             p.settings["wire_layer_start"] = "most"     # (from before 0.34.7: see the default)
+        if "terminal_numbers" not in (d.get("settings") or {}):
+            p.settings["terminal_numbers"] = "own"  # (from before 0.34.4: numbers as they were)
         if "wire_digits" not in (d.get("settings") or {}):
             p.settings["wire_digits"] = 3           # (from before 0.31: 6001, as they were)
         old_order = "number_order" not in (d.get("settings") or {})

@@ -1,6 +1,6 @@
 """A terminal tagged with a strip's tag alone gets the strip's next number (the owner, Dec 2
 2026: "I inserted a terminal manually and labeled it TB901. But even though 1-10 was already
-used, it didn't automatically give it 11, nor even ask")."""
+used, it didn't automatically give it 11, nor even ask"): its lowest free one since 0.34.6."""
 import unittest
 
 from tests.util import APP, window
@@ -45,8 +45,21 @@ class StripNextNumberTest(unittest.TestCase):
         got = self.typed("TB901-15")
         self.assertEqual((got["TAG"], got["TERM"]), ("TB901", "15"))
 
-    def test_no_such_strip_left_as_typed(self):
-        self.assertNotIn("TERM", self.typed("TB977"))
+    def test_a_new_strips_tag_takes_1(self):
+        """(0.34.6, the owner, Dec 7 2026: "I would like terminal numbers to automatically
+        choose the next one available": a strip's tag with no terminals yet, TB977, is terminal
+        1 of it; until then it stayed a tag with no number) A dash or a word stays as typed."""
+        self.assertEqual(self.typed("TB977")["TERM"], "1")
+        self.assertNotIn("TERM", self.typed("TB977-A"))
+        self.assertNotIn("TERM", self.typed("SPARE"))
+
+    def test_the_lowest_free_number(self):
+        """(0.34.6, the owner: 1, 2 and 7 used, the next is 3: gaps filled first)"""
+        with self.p.edit("gap") as ed:
+            for e in list(self.s.inserts()):
+                if e.attrs.get("TERM") == "4":
+                    ed.remove(self.s, e.id)
+        self.assertEqual(self.typed("TB901")["TERM"], "4")
 
     def test_through_the_attributes_window(self):
         cur = self.s.entities[self.new.id]

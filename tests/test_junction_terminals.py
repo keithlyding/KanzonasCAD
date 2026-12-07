@@ -77,9 +77,15 @@ class TerminalsOnJunctionsTest(unittest.TestCase):
         self.assertEqual([self.middle(e) for e in t6], [(5.0, 8.0), (9.0, 8.0)])
         for e in t5 + t6:
             self.assertIsNotNone(wires.on_junction(self.s, e))
-        # nothing cut or renumbered; no dot left under them
+        # nothing cut; no dot left under them. Each drop is numbered from the bus and its
+        # terminal's number (0.34.4, the owner: "tb902-11 needs to be 2011-11"); along the bus
+        # TB5-1, TB6-1, TB5-2, TB6-2, TB5-2, a number already given taking a letter
         after = sorted((w.id, tuple(map(tuple, w.points)), w.num) for w in self.s.wires())
-        self.assertEqual(after, before)
+        self.assertEqual([a[:2] for a in after], [b[:2] for b in before])
+        by_x = {a[1][0][0]: a[2] for a in after if a[1][0][0] == a[1][1][0]}
+        self.assertEqual([by_x[x] for x in (3.0, 5.0, 7.0, 9.0, 11.0)],
+                         ["101-1", "101-1a", "101-2", "101-2a", "101-2b"])
+        self.assertEqual([a[2] for a in after if a[1][0][1] == a[1][1][1]], ["101"])
         self.assertEqual(wires.junctions(self.s), [])
         # each strip's terminals jumpered
         got = {st.tag: st.jumpers for st in strips.find(self.p)}
