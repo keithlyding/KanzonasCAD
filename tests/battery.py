@@ -7825,6 +7825,29 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                 made.add(n)
             if made:
                 BC.CHECKED["terminal count: wires leaving a terminal aren't taps"] += 1
+        # (0.34.4: a branch off a strip's terminal on a junction is numbered by the run and
+        # the terminal, 6017-X897 off 6017 at TB5-X897: a tap of that run whatever the
+        # terminal's number, which needn't end as a tap's does (the build's seed 729))
+        jtap = {}
+        for sh in p.sheets:
+            sw = None
+            for e in sh.inserts():
+                t = (e.attrs.get("TERM") or "").strip()
+                if not t or not BC._has_term(e) or e.defn is None or len(e.defn.pins) != 2:
+                    continue
+                sw = list(sh.wires()) if sw is None else sw
+                j = BC._junction_under(sw, dict(e.pin_points()))
+                if j is None:
+                    continue
+                run = BC.run_numbers_at(sw, j)
+                for w in sw:
+                    if w.num and w.num not in run and w.touches(j, 1e-6):
+                        m = next((m for m in run if re.fullmatch(
+                            re.escape(m) + "-" + re.escape(t) + "[a-z]*", w.num)), None)
+                        if m is not None:
+                            jtap[w.num] = m
+        if jtap:
+            BC.CHECKED["terminal count: a branch off a terminal on a junction"] += 1
         tapped = {}
         for n in nums:
             # (a number by its PLC address too: O:7/4 tapped is O:7/4-1, the quick battery's
@@ -7836,6 +7859,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 continue
             pre = [n[:k] for k in range(1, len(n)) if n[:k] in nums and
                    TAP_END.fullmatch(n[k:])]
+            if jtap.get(n) in nums:
+                pre = sorted(set(pre) | {jtap[n]}, key=len)
             if not pre:
                 continue
             head = next((m for m in reversed(pre) if m in made), pre[0])
@@ -7954,9 +7979,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # (the same off a wire with a -1 of its own: I:1/8 tapping 101 beside 101-2,
                 # I:1/8-1 off it (seed 563, step 74): the row headed by 101, every other
                 # family in it headed by a real address)
-                assert r[0] in hs and hs - {r[0]} <= addrs, \
+                # (or headed by a wire leaving a terminal, drawn on into another numbered
+                # wire: 1016 into TB102-2, 1016-2 out ending on 1001, one net of two numbers
+                # the drawing joins (the build's seed 729, step 99))
+                assert r[0] in hs and hs - {r[0]} <= addrs | made, \
                     "Terminal count: %s's row joins the families of %s" % (r[0], sorted(hs))
-                BC.CHECKED["terminal count: a PLC address tap tapped in turn"] += 1
+                if hs - {r[0]} <= addrs:
+                    BC.CHECKED["terminal count: a PLC address tap tapped in turn"] += 1
+                else:
+                    BC.CHECKED["terminal count: a terminal's output drawn into another"] += 1
             # (one row, one net: its families bridged by one jumper more each than the numbers
             # give them, 4 terminals and 3 jumpers for 101, 101-2, I:1/8, I:1/8-1)
             bridges += max(len(mine) - 1, 0)
