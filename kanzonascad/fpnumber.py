@@ -82,7 +82,8 @@ def taken(project, tag, skip=(), devs=None):
 
 
 def schematic_numbers(project, tag, devs=None):
-    """{number} of the strip's terminals drawn on the schematic."""
+    """{number} of the strip's terminals drawn on the schematic (each pole's of a terminal
+    block of several, 0.34.3)."""
     devs = devs if devs is not None else tags.devices(project)
     dev = strip_device(project, tag, devs)
     keys = {strips.TAG_KEY + tag}
@@ -93,9 +94,8 @@ def schematic_numbers(project, tag, devs=None):
         for e in s.inserts():
             if not strips.is_terminal(e):
                 continue
-            num = (e.attrs.get("TERM") or "").strip()
-            if num and strips.key_of(e, devs) in keys:
-                out.add(num)
+            if strips.key_of(e, devs) in keys:
+                out.update(tags.numbers_of(e, "TERM") or ())
     return out
 
 
@@ -304,11 +304,18 @@ def convert_dashed(ed, project, found):
         if key not in have:
             have[key] = taken(project, head, (), devs) if fp else \
                 schematic_numbers(project, head, devs)
-        if num in have[key]:
+        # (a terminal block of several poles: a number for each pole from num on, every one
+        # of them free, 0.34.3)
+        k = 1 if fp else tags.pole_count(e, "TERM")
+        nums = [str(int(num) + i) for i in range(k)]
+        if any(n in have[key] for n in nums):
             clashes.append((s, e, head, num))
             continue
         if fp:
             have[key].add(num)
-        ed.change(s, e.copy(attrs=strips.typed_terminal(project, e, dict(e.attrs))))
+        attrs = dict(e.attrs)
+        if k > 1:
+            attrs.pop("TERMS", None)        # (its poles counting on from num)
+        ed.change(s, e.copy(attrs=strips.typed_terminal(project, e, attrs)))
         done.append(e)
     return done, clashes

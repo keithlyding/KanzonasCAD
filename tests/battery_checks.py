@@ -1928,7 +1928,13 @@ def strip_numbers(project, tag):
                 loose = True
             else:
                 continue
-            if num:
+            poles = block_poles(e)
+            if poles:
+                # (a terminal block of several poles: a number for each pole, 0.34.3)
+                typed = [x.strip() for x in (e.attrs.get("TERMS") or "").split(",")]
+                if num or all(typed):
+                    out.update(block_pole_numbers(e, len(poles)))
+            elif num:
                 out.add(num)
     kept = project.settings.get("strips") or {}
     by_tag = kept.get("tag:" + tag.upper())
@@ -2641,7 +2647,10 @@ def strips_right(project):
     each on one row; a strip with nothing kept is in number order; each terminal's wire numbers
     (both sides) are those of the wires on its pins, and what its wires land on on its own
     sheet (both sides) the pins of the symbols those wires reach there (off-sheet connectors
-    and arrows not landings); its internal and external sides are two of its pins."""
+    and arrows not landings); its internal and external sides are two of its pins. A terminal
+    block of several poles ("Terminal 3 phase w PE") is a row per pole, each its pole's number
+    and its pole's two pins (the owner, Dec 6 2026: the terminal plan showed it as one row of
+    the block's first and last pins)."""
     from kanzonascad import strips, wirenums
     found = strips.find(project)
     seen = collections.Counter()
@@ -2666,7 +2675,7 @@ def strips_right(project):
                 st.tag, r.num, r.spare, len(r.places))
             for s, e in r.places:
                 seen[(s.id, e.id)] += 1
-                by_place[(s.id, e.id)] = (st, r)
+                by_place.setdefault((s.id, e.id), []).append((st, r))
     numbered = wirenums.enabled(project)
     for s in project.sheets:
         terms = [e for e in s.inserts() if _has_term(e)]
@@ -2675,106 +2684,175 @@ def strips_right(project):
         wires = list(s.wires())
         many = len(wires) > 1500 or any(w.own_num for w in wires)
         for e in terms:
-            assert seen[(s.id, e.id)] == 1, "terminal %s on sheet %s in %d strips' rows" % (
-                e.id, s.id, seen[(s.id, e.id)])
-            st, r = by_place[(s.id, e.id)]
-            par = devs.get(e.attrs.get("PARENT") or "")
-            want = ((par if par is not None else e).attrs.get("TAG") or "").strip() or \
-                _no_strip(project, par if par is not None else e)
-            assert st.tag == want, "terminal %s on strip %s, not %s" % (e.id, st.tag, want)
-            assert r.num == (e.attrs.get("TERM") or "").strip(), (r.num, e.attrs.get("TERM"))
-            pins = dict(e.pin_points())
-            mine = [x for x in (r.inside, r.outside) if x is not None]
-            assert all(x.pin in pins for x in mine) and len({x.pin for x in mine}) == len(mine), \
-                "terminal %s-%s's sides %r" % (st.tag, r.num, [x.pin for x in mine])
-            if many or len(r.places) != 1:
+            poles = block_poles(e)
+            want_rows = len(poles) or 1
+            assert seen[(s.id, e.id)] == want_rows, \
+                "terminal %s on sheet %s in %d strips' rows, not %d" % (
+                    e.id, s.id, seen[(s.id, e.id)], want_rows)
+            if poles:
+                # (a row per pole, in the block's pole order, each numbered as the block says:
+                # its TERMS, else counting on from its TERM, else 1, 2, 3...)
+                nums = block_pole_numbers(e, len(poles))
+                got = sorted((r.poles.get(e.id), r.num) for _st, r in by_place[(s.id, e.id)])
+                assert got == list(enumerate(nums)), \
+                    "terminal block %s's poles on the strip %r, numbered %r" % (e.id, got, nums)
+                CHECKED["terminal block of several poles: a row per pole"] += 1
+            for st, r in by_place[(s.id, e.id)]:
+                _strip_row_right(project, s, e, st, r, poles, devs, wires, many, numbered)
+
+
+def block_pole_numbers(e, n):
+    """The numbers of a terminal block's n poles, as its attributes say: its TERMS ("5,6,7,8"),
+    else counting on from its TERM, else 1, 2, 3..."""
+    typed = [t.strip() for t in (e.attrs.get("TERMS") or "").split(",")]
+    term = (e.attrs.get("TERM") or "").strip()
+    if len(typed) == n and all(typed):
+        return typed
+    return [str((int(term) if term.isdigit() else 1) + i) for i in range(n)]
+
+
+def block_poles(e):
+    """[(left pin, right pin)] of a terminal block of several poles, worked out here from its
+    pins (two columns, a pole a row, in the order of the block's pins; a row of one pin on its
+    nearer side), else [] (a terminal of one or two pins, or no terminal: a breaker's L1-T1)."""
+    if e.defn is None or not _has_term(e):
+        return []
+    pins = [(pp["name"], pp["pos"]) for pp in (e.defn.pins or ())]
+    if len(pins) <= 2:
+        return []
+    xs = sorted({round(q[0], 4) for _n, q in pins})
+    ys = {round(q[1], 4) for _n, q in pins}
+    if len(xs) > len(ys):
+        return []               # (in two rows, a pole a column: not the battery's block)
+    mid = (xs[0] + xs[-1]) / 2.0
+    rows = {}
+    for i, (n, q) in enumerate(pins):
+        rows.setdefault(round(q[1], 4), []).append((q[0], i, n))
+    out = []
+    for k in sorted(rows, key=lambda k: min(i for _x, i, _n in rows[k])):
+        got = sorted(rows[k])
+        if len(got) == 1:
+            out.append((got[0][2], None) if got[0][0] <= mid else (None, got[0][2]))
+        else:
+            out.append((got[0][2], got[-1][2]))
+    return out if len(out) > 1 else []
+
+
+def _strip_row_right(project, s, e, st, r, poles, devs, wires, many, numbered):
+    """strips_right for terminal e's row r on strip st (a pole of a terminal block of several,
+    poles block_poles(e): its own pins alone)."""
+    par = devs.get(e.attrs.get("PARENT") or "")
+    want = ((par if par is not None else e).attrs.get("TAG") or "").strip() or \
+        _no_strip(project, par if par is not None else e)
+    assert st.tag == want, "terminal %s on strip %s, not %s" % (e.id, st.tag, want)
+    pins = dict(e.pin_points())
+    if poles:
+        # (a pole's row: its pole's pins alone)
+        pole = poles[r.poles[e.id]]
+        pins = {n: q for n, q in pins.items() if n in pole}
+    else:
+        assert r.num == (e.attrs.get("TERM") or "").strip(), (r.num, e.attrs.get("TERM"))
+    mine = [x for x in (r.inside, r.outside) if x is not None]
+    # (a row drawn in more places than one, a number typed twice: its sides from any of them,
+    # a pole's own pins for a pole of a terminal block of several)
+    names = set()
+    for _s2, x in r.places:
+        got = set(dict(x.pin_points()))
+        if x.id in r.poles:
+            xp = block_poles(x)
+            if r.poles[x.id] < len(xp):
+                got &= set(xp[r.poles[x.id]])
+        names |= got
+    assert all(x.pin in names for x in mine) and len({x.pin for x in mine}) == len(mine), \
+        "terminal %s-%s's sides %r" % (st.tag, r.num, [x.pin for x in mine])
+    if many or len(r.places) != 1:
+        return
+    j = _junction_under(wires, pins) if not poles else None
+    if j is not None:
+        # (the owner, Dec 1 2026: a terminal centered on a junction, every wire there
+        # landing on it; its sides between them reach all their group reaches)
+        at = [w for w in wires if w.touches(j, TOL)]
+        want_nums = {w.num or "?" for w in at} if numbered else set()
+        got_nums = {n for x in mine for n in x.wires}
+        assert got_nums == want_nums, "terminal %s-%s on a junction: wires %r, there %r" \
+            % (st.tag, r.num, sorted(got_nums), sorted(want_nums))
+        group = _wire_group(wires, at)
+        ws = [w for w in wires if w.id in group]
+        lands, linked, on_junction = set(), False, set()
+        for x in s.inserts():
+            d = x.defn
+            if x.id == e.id or d is None or d.kind != "symbol" or not d.pins:
                 continue
-            j = _junction_under(wires, pins)
-            if j is not None:
-                # (the owner, Dec 1 2026: a terminal centered on a junction, every wire there
-                # landing on it; its sides between them reach all their group reaches)
-                at = [w for w in wires if w.touches(j, TOL)]
-                want_nums = {w.num or "?" for w in at} if numbered else set()
-                got_nums = {n for x in mine for n in x.wires}
-                assert got_nums == want_nums, "terminal %s-%s on a junction: wires %r, there %r" \
-                    % (st.tag, r.num, sorted(got_nums), sorted(want_nums))
-                group = _wire_group(wires, at)
-                ws = [w for w in wires if w.id in group]
-                lands, linked, on_junction = set(), False, set()
-                for x in s.inserts():
-                    d = x.defn
-                    if x.id == e.id or d is None or d.kind != "symbol" or not d.pins:
-                        continue
-                    xj = _junction_under(wires, dict(x.pin_points())) if _has_term(x) else None
-                    if xj is not None:
-                        on_junction.add(x.id)
-                    for pn, xq in x.pin_points():
-                        if any(w.touches(xj or xq, TOL) for w in ws):
-                            if d.wiring == "link":
-                                linked = True
-                            else:
-                                lands.add((x.id, pn))
-                got = {(x.id, pn) for side in mine for sh, x, pn in side.to if sh is s}
-                assert linked or got <= lands, \
-                    "terminal %s-%s on a junction lands on %s, its wires reach %s" % (
-                        st.tag, r.num, sorted(got), sorted(lands))
-                run = {(x.id, pn) for sh, x, pn in (r.inside.to if r.inside else ()) if sh is s}
-                # (another terminal on a junction of these wires is reached on whichever of its
-                # sides its run and branch put them, which isn't worked out here: by the
-                # terminal; the sweep, 0.33, seed 7606: TB18-2 on a corner of the wire TB18-1's
-                # run is, no wire straight through it, all its wires on its pin 2)
-                def by_term(pairs):
-                    return {(i, "" if i in on_junction else pn) for i, pn in pairs}
-                if not linked and run != lands and by_term(run) == by_term(lands):
-                    CHECKED["terminal on a junction reaches another on a junction"] += 1
-                    run = lands
-                if not linked and not run and not _straight_through(at, j):
-                    # (no two ways out opposite each other, a corner with a wire ending on it:
-                    # no run to land on its first side, every wire on its branch side; the
-                    # sweep, 0.33, seed 7606, step 2674: TB18-2 on a corner of a wire)
-                    run = {(x.id, pn) for sh, x, pn in (r.outside.to if r.outside else ())
-                           if sh is s}
-                    if by_term(run) == by_term(lands):
-                        run = lands
-                    CHECKED["terminal on a junction with no run: its branch"] += 1
-                assert linked or run == lands, \
-                    "terminal %s-%s on a junction: its run reaches %s, the wires %s" % (
-                        st.tag, r.num, sorted(run), sorted(lands))
-                CHECKED["terminal on a junction: its wires and landings"] += 1
-                continue
-            on = [w for q in pins.values() for w in wires if w.touches(q, TOL)]
-            want_nums = {w.num or "?" for w in on} if numbered else set()
-            got_nums = {n for x in mine for n in x.wires}
-            assert got_nums == want_nums, "terminal %s-%s: wires %r, on its pins %r" % (
-                st.tag, r.num, sorted(got_nums), sorted(want_nums))
-            lands, linked = set(), False
-            for name, q in pins.items():
-                group = _wire_group(wires, [w for w in wires if w.touches(q, TOL)])
-                ws = [w for w in wires if w.id in group]
-                for x in s.inserts():
-                    d = x.defn
-                    if d is None or d.kind != "symbol" or not d.pins:
-                        continue
-                    # (a terminal on a junction: landed by the wires there, the run on its
-                    # first pin as drawn, the branch on the other)
-                    xj = _junction_under(wires, dict(x.pin_points())) if _has_term(x) else None
-                    sides = _junction_pins(wires, x, xj, ws) if xj is not None else None
-                    for pn, xq in x.pin_points():
-                        if (x.id, pn) == (e.id, name) or not any(w.touches(xj or xq, TOL)
-                                                                 for w in ws):
-                            continue
-                        if sides is not None and pn not in sides:
-                            continue
-                        if d.wiring == "link":
-                            linked = True       # (on through a connector: maybe back here)
-                        else:
-                            lands.add((x.id, pn))
-            if linked:
-                continue
-            got = {(x.id, pn) for side in mine for sh, x, pn in side.to if sh is s}
-            assert got == lands, "terminal %s-%s lands on %s, its wires reach %s" % (
+            xj = _junction_under(wires, dict(x.pin_points())) if _has_term(x) else None
+            if xj is not None:
+                on_junction.add(x.id)
+            for pn, xq in x.pin_points():
+                if any(w.touches(xj or xq, TOL) for w in ws):
+                    if d.wiring == "link":
+                        linked = True
+                    else:
+                        lands.add((x.id, pn))
+        got = {(x.id, pn) for side in mine for sh, x, pn in side.to if sh is s}
+        assert linked or got <= lands, \
+            "terminal %s-%s on a junction lands on %s, its wires reach %s" % (
                 st.tag, r.num, sorted(got), sorted(lands))
-            CHECKED["terminal's wires and landings"] += 1
+        run = {(x.id, pn) for sh, x, pn in (r.inside.to if r.inside else ()) if sh is s}
+        # (another terminal on a junction of these wires is reached on whichever of its
+        # sides its run and branch put them, which isn't worked out here: by the
+        # terminal; the sweep, 0.33, seed 7606: TB18-2 on a corner of the wire TB18-1's
+        # run is, no wire straight through it, all its wires on its pin 2)
+        def by_term(pairs):
+            return {(i, "" if i in on_junction else pn) for i, pn in pairs}
+        if not linked and run != lands and by_term(run) == by_term(lands):
+            CHECKED["terminal on a junction reaches another on a junction"] += 1
+            run = lands
+        if not linked and not run and not _straight_through(at, j):
+            # (no two ways out opposite each other, a corner with a wire ending on it:
+            # no run to land on its first side, every wire on its branch side; the
+            # sweep, 0.33, seed 7606, step 2674: TB18-2 on a corner of a wire)
+            run = {(x.id, pn) for sh, x, pn in (r.outside.to if r.outside else ())
+                   if sh is s}
+            if by_term(run) == by_term(lands):
+                run = lands
+            CHECKED["terminal on a junction with no run: its branch"] += 1
+        assert linked or run == lands, \
+            "terminal %s-%s on a junction: its run reaches %s, the wires %s" % (
+                st.tag, r.num, sorted(run), sorted(lands))
+        CHECKED["terminal on a junction: its wires and landings"] += 1
+        return
+    on = [w for q in pins.values() for w in wires if w.touches(q, TOL)]
+    want_nums = {w.num or "?" for w in on} if numbered else set()
+    got_nums = {n for x in mine for n in x.wires}
+    assert got_nums == want_nums, "terminal %s-%s: wires %r, on its pins %r" % (
+        st.tag, r.num, sorted(got_nums), sorted(want_nums))
+    lands, linked = set(), False
+    for name, q in pins.items():
+        group = _wire_group(wires, [w for w in wires if w.touches(q, TOL)])
+        ws = [w for w in wires if w.id in group]
+        for x in s.inserts():
+            d = x.defn
+            if d is None or d.kind != "symbol" or not d.pins:
+                continue
+            # (a terminal on a junction: landed by the wires there, the run on its
+            # first pin as drawn, the branch on the other)
+            xj = _junction_under(wires, dict(x.pin_points())) if _has_term(x) else None
+            sides = _junction_pins(wires, x, xj, ws) if xj is not None else None
+            for pn, xq in x.pin_points():
+                if (x.id, pn) == (e.id, name) or not any(w.touches(xj or xq, TOL)
+                                                         for w in ws):
+                    continue
+                if sides is not None and pn not in sides:
+                    continue
+                if d.wiring == "link":
+                    linked = True       # (on through a connector: maybe back here)
+                else:
+                    lands.add((x.id, pn))
+    if linked:
+        return
+    got = {(x.id, pn) for side in mine for sh, x, pn in side.to if sh is s}
+    assert got == lands, "terminal %s-%s lands on %s, its wires reach %s" % (
+        st.tag, r.num, sorted(got), sorted(lands))
+    CHECKED["terminal's wires and landings"] += 1
 
 
 def _union_groups(wires):
@@ -2968,15 +3046,27 @@ def panel_wiring_right(project):
                         not any(find(groups[(s.id, w.id)]) in bad for w in at):
                     on_junctions.append((u["name"], names, {w.num or "?" for w in at}))
                 continue
+            # (a terminal block of several poles: each pole a terminal of its own, its block's
+            # tag and the pole's number, TB201-2, as the terminal plan, 0.34.3)
+            pole_of = {}
+            poles = block_poles(e)
+            if poles:
+                btag = (e.attrs.get("TAG") or "").strip() or _no_strip(project, e)
+                for pins, num in zip(poles, block_pole_numbers(e, len(poles))):
+                    for pn in pins:
+                        if pn is not None:
+                            pole_of[pn] = "%s-%s" % (btag, num)
+                CHECKED["wiring list: a pole of a terminal block a terminal of its own"] += 1
             for name, q in e.pin_points():
                 got = pin_ends(s, e, name, q, u["loc"])
+                uname = pole_of.get(name, u["name"])
                 name = shown.get(name, name)
                 if got is None:
-                    skip.add((u["name"], name))
+                    skip.add((uname, name))
                     continue
                 ends_of.setdefault(key, {}).setdefault(name, []).extend(got)
                 for nums, to in got or [(None, None)]:
-                    want[(u["name"], name, nums, ", ".join(to) if to is not None else None,
+                    want[(uname, name, nums, ", ".join(to) if to is not None else None,
                           u["loc"])] += 1
 
     # (a pin left out is left out of both: the list's rows say only the unit's name and the

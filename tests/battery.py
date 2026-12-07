@@ -3126,7 +3126,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     dev = tags_mod.devices(p).get(par) if par else None
                     tag = (dev[1] if dev is not None and strips_mod.is_strip_device(dev[1])
                            else e).attrs.get("TAG", "").strip().upper()
-                    if num and tag == head:
+                    if tag != head:
+                        continue
+                    # (a terminal block of several poles: each pole's number, 0.34.3)
+                    poles = BC.block_poles(e) if kind == "symbol" else []
+                    typed = [x.strip() for x in (e.attrs.get("TERMS") or "").split(",")]
+                    if poles and (num or all(typed)):
+                        out.update(BC.block_pole_numbers(e, len(poles)))
+                    elif num:
                         out.add(num)
             return out
         given = {}
@@ -3143,7 +3150,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 continue
             before = held(head, kind) | (given.get((head, kind), set()) if kind == "footprint"
                                          else set())
-            if num in before:
+            # (a terminal block of several poles needs a number for each pole from num on)
+            k = len(BC.block_poles(e)) if kind == "symbol" else 0
+            if any(str(int(num) + i) in before for i in range(max(k, 1))):
                 assert tag == "%s-%s" % (head, num) and not term, \
                     "%s-%s converted, though %s was on its strip" % (head, num, num)
                 BC.CHECKED["TB901-1 tags: a number on its strip left as it was"] += 1
@@ -5256,6 +5265,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                             (0.0, 0.0)])],
                      prefix="IOL", tag_pos=(1.0, 1.2), role="device")
 
+    # (0.34.3: a terminal block of several poles, the owner's "Terminal 3 phase w PE": pins in
+    # two columns, a pole a row, PE last; a terminal per pole on its strip)
+    tb_poles = M.BlockDef("Battery terminal 3 phase w PE", "symbol",
+                          [M.Polyline([(-0.3, 0.2), (0.3, 0.2), (0.3, -1.7), (-0.3, -1.7)],
+                                      True)],
+                          pins=[{"name": n, "pos": (x, -0.5 * k)} for k, pair in enumerate(
+                              [("1", "2"), ("3", "4"), ("5", "6"), ("PE1", "PE2")])
+                                for n, x in zip(pair, (-0.5, 0.5))],
+                          prefix="TB", tag_pos=(0.0, 0.5), role="child",
+                          attr_texts=[{"attr": "TERM", "pos": (0.0, 0.3), "height": 0.07}])
+
     # (0.19.8: a safety relay's column of pins, some of them picked one at a time for a bus)
     relay = M.BlockDef("Battery safety relay", "symbol",
                        [M.Polyline([(0.0, 1.0), (3.0, 1.0), (3.0, 4.5), (0.0, 4.5)], True)],
@@ -5541,7 +5561,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             tb = rnd.choice(tbs)
             for _k in range(rnd.randint(1, 4)):
                 before = set(s.entities)
-                v.run(C.InsertCmd, td, {})
+                # (now and then a terminal block of several poles: a terminal per pole)
+                block = tb_poles if rnd.random() < 0.2 else td
+                v.run(C.InsertCmd, block, {})
                 at = pt()
                 v.input_text(fmt(at))
                 c = v.cmd
@@ -5550,9 +5572,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 finish()
                 new = [e for i, e in s.entities.items() if i not in before and
                        strips.is_terminal(e)]
+                if len(new) == 1 and block is tb_poles:
+                    kinds.add("terminal block of several poles")
                 if len(new) == 1 and rnd.random() < 0.7:
                     # (a wire from one of its pins to somewhere on the rungs)
-                    q = dict(new[0].pin_points())[rnd.choice(["1", "2"])]
+                    q = dict(new[0].pin_points())[rnd.choice(
+                        [pp["name"] for pp in new[0].defn.pins])]
                     v.run(C.WireCmd)
                     v.input_text(fmt(q))
                     v.input_text(fmt((q[0] + rnd.choice([-1, 1]) * rnd.randint(2, 8) * 0.25,
@@ -5605,6 +5630,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             shown["jumper"] = [t.item(i, 5).text() for i in range(t.rowCount())]
             lay = dlg.layouts.get(shown["key"])
             shown["places"] = [list(r["places"]) for r in lay.rows] if lay else []
+            shown["poles"] = [dict(r["poles"]) for r in lay.rows] if lay else []
             shown["changed"] = bool(dlg.changed())
             return QDialog.Accepted
         real = strip_window.StripEditorDialog.exec
@@ -5631,12 +5657,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert sorted(names.values()) == sorted(st.jumpers), \
             "jumpers shown %r, kept %r" % (names, st.jumpers)
         sheets = {sh.id: sh for sh in p.sheets}
-        for places, num in zip(shown["places"], shown["nums"]):
+        for places, poles, num in zip(shown["places"], shown["poles"], shown["nums"]):
             for sid, eid in places:
                 e = sheets[sid].entities.get(eid)
-                assert e is not None and (e.attrs.get("TERM") or "?") == num, \
-                    "terminal %s numbered %r on the drawing, %r in the window" % (
-                        eid, e.attrs.get("TERM") if e is not None else None, num)
+                assert e is not None, "terminal %s gone" % eid
+                if eid in poles:
+                    # (a pole of a terminal block of several: its number in the block's)
+                    got = BC.block_pole_numbers(e, len(BC.block_poles(e)))[poles[eid]]
+                    BC.CHECKED["a pole of a terminal block numbered as shown"] += 1
+                else:
+                    got = e.attrs.get("TERM") or "?"
+                assert got == num, "terminal %s numbered %r on the drawing, %r in the window" % (
+                    eid, got, num)
         if shown["changed"]:
             p.undo()
             assert norm(p.to_dict()) == before, "Undo of Terminal strips: " + \
@@ -8823,7 +8855,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     par = (e.attrs.get("PARENT") or "").strip()
                     if (dev_id and par == dev_id) or (
                             not par and (e.attrs.get("TAG") or "").strip().upper() == tag):
-                        sch.add(e.attrs["TERM"].strip())
+                        # (a terminal block of several poles: a number for each pole, 0.34.3)
+                        poles = BC.block_poles(e)
+                        sch.update(BC.block_pole_numbers(e, len(poles)) if poles else
+                                   [e.attrs["TERM"].strip()])
         w = panelwiring.wiring(p)
         for e in order:
             now = s.entities[e.id]

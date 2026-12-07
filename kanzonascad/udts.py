@@ -573,12 +573,17 @@ def _onto_strip(ed, project, sheet, tag, terms):
     used = {r.num for st in strips.find(project, wires=False, jumpers=False)
             if st.tag.upper() == key
             for r in st.rows if r.num}
+    from . import reports
     out, n = [], 1
     for e in terms:
-        while str(n) in used:
+        # (a terminal block of several poles takes a free number for each pole, 0.34.3)
+        k = len(reports.terminal_poles(e)) if e.defn is not None and \
+            len(e.defn.pins or ()) > 2 else 1
+        while any(str(n + i) in used for i in range(max(k, 1))):
             n += 1
-        used.add(str(n))
+        used.update(str(n + i) for i in range(max(k, 1)))
         attrs = dict(e.attrs, TAG=tag.strip(), TERM=str(n))
+        attrs.pop("TERMS", None)
         attrs.pop("PARENT", None)
         out.append(ed.change(sheet, e.copy(attrs=attrs)))
     return out

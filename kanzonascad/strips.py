@@ -17,7 +17,9 @@ Each terminal has two sides, its two pins (as the block is drawn: the left one, 
 one). The internal side is the one wired inside the strip's location (the panel), the external
 side the one going out of it (to a device of another location: the field, a junction box): the
 left side is internal unless the locations say it goes out and the right side doesn't. With no
-locations given, left is internal and right external, as drawn.
+locations given, left is internal and right external, as drawn. A terminal block of several
+poles ("Terminal 3 phase w PE") is a terminal per pole, each with its own number
+(reports.pole_numbers) and its pole's two pins as its sides (reports.terminal_poles).
 
 The Terminal strips window (strip_window.StripEditorDialog) edits a Layout of each strip and writes
 them back with apply, as one step to undo; the terminal plan is plan_rows."""
@@ -25,6 +27,7 @@ them back with apply, as one step to undo; the terminal plan is plan_rows."""
 import re
 
 from . import pull
+from . import reports
 from . import tags
 from . import wirenums
 from .wires import on_junction
@@ -191,6 +194,7 @@ class Row:
         self.jumper = None
         self.drawn_jumper = False
         self.drawn_group = None         # the drawing's jumper it is on (numbered or not yet)
+        self.poles = {}                 # {terminal id: its pole} for a block of several poles
 
 
 class Strip:
@@ -341,6 +345,29 @@ def _landings(sheet, split=False):
     return out
 
 
+def poles_of(ins):
+    """[(left pin, right pin)] of a terminal block of several poles (reports.terminal_poles,
+    a pin missing None), or [] for a terminal of one (the owner, Dec 6 2026: the terminal plan
+    showed TB201, a "Terminal 3 phase w PE", as one terminal of its two outer pins)."""
+    d = ins.defn
+    if d is None or len(d.pins or ()) <= 2:
+        return []
+    got = reports.terminal_poles(ins)
+    return got if len(got) > 1 else []
+
+
+def place_pins(row, ins):
+    """The pins of terminal ins (one of row's places) that row stands for, as [left, right]
+    names: a pole's pins (None where it has no pin on that side) for a pole of a terminal block
+    of several, else the terminal's own (_pins)."""
+    i = row.poles.get(ins.id)
+    if i is not None:
+        poles = poles_of(ins)
+        if i < len(poles):
+            return list(poles[i])
+    return _pins(ins)
+
+
 def _pins(ins):
     """The terminal's pins as its block is drawn: [left pin name, right pin name] (one pin:
     [it]; none: [])."""
@@ -354,8 +381,11 @@ def _pins(ins):
 def junction_sides(sheet, ins):
     """For a strip's terminal on a junction (wires.on_junction): [(its first pin as drawn,
     the run's wires), (its other pin, the branch's wires)], the run the internal side and the
-    branch the external one (the owner, Dec 1 2026: "Run in, branch out"); else None."""
+    branch the external one (the owner, Dec 1 2026: "Run in, branch out"); else None (a
+    terminal block of several poles too: each pole has its own wires)."""
     from . import wires
+    if poles_of(ins):
+        return None
     j = wires.on_junction(sheet, ins)
     if j is None:
         return None
@@ -486,9 +516,15 @@ def find(project, wires=True, jumpers=True):
                 tag = tag.strip()
                 st = found.get(key)
                 if st is None:
-                    st = found[key] = (Strip(key, tag or pull.no_strip(e)), {}, [])
+                    st = found[key] = (Strip(key, tag or pull.no_strip(e)), {}, [], {})
                 num = (e.attrs.get("TERM") or "").strip()
-                if num:
+                poles = poles_of(e)
+                if poles:
+                    # (a terminal per pole, each its own number and pins)
+                    for i, n in enumerate(reports.pole_numbers(e)):
+                        st[1].setdefault(n, []).append((s, e))
+                        st[3][(n, e.id)] = i
+                elif num:
                     st[1].setdefault(num, []).append((s, e))
                 else:
                     st[2].append((s, e))
@@ -497,10 +533,10 @@ def find(project, wires=True, jumpers=True):
                 if key not in found:
                     found[key] = (Strip(key, (e.attrs.get("TAG") or "").strip()
                                                   or pull.no_strip(e)),
-                                  {}, [])
+                                  {}, [], {})
     ctx = context(project) if wires else None
     out = []
-    for key, (st, nums, loose) in found.items():
+    for key, (st, nums, loose, pole_at) in found.items():
         if key in devs:
             st.dev = devs[key]
             st.loc = pull.location_of(*devs[key])
@@ -512,6 +548,7 @@ def find(project, wires=True, jumpers=True):
         for n in order:
             r = Row(n, n in spare_set)
             r.places = list(nums.get(n, ()))
+            r.poles = {e.id: pole_at[(n, e.id)] for _s, e in r.places if (n, e.id) in pole_at}
             st.rows.append(r)
         for s, e in loose:
             r = Row("")
@@ -571,10 +608,16 @@ def sides(ctx, strip, row):
     if row.inside is not None or row.outside is not None:
         return
     for s, e in row.places:
-        names = _pins(e)
+        names = place_pins(row, e)
         pts = dict(e.pin_points())
         on = junction_sides(s, e)
-        if on is not None:
+        if e.id in row.poles:
+            # (a pole of a terminal block of several: its left pin internal, its right one
+            # external, either missing on a pole of one pin)
+            got = [_side(ctx, s, e, n, pts[n]) if n in pts else None for n in names]
+            if not any(got):
+                continue
+        elif on is not None:
             # (on a junction: run in, branch out, whatever the locations; the branch's side
             # goes to what the branch reaches, not the whole wire it taps)
             got = [_side(ctx, s, e, n, pts[n], with_nets(ctx, s, ws)) for n, ws in on]
@@ -651,6 +694,17 @@ def where_text(project, row):
     return ", ".join(out)
 
 
+def terminal_text(row):
+    """A terminal as the plan names it: its number ("?" with none yet), a pole of a terminal
+    block of several with its pins, as the terminal strip list does: 2 (3-4)."""
+    num = row.num or "?"
+    for _s, e in row.places:
+        if e.id in row.poles:
+            left, right = place_pins(row, e)
+            return "%s (%s-%s)" % (num, left or "", right or "")
+    return num
+
+
 def plan_rows(project, strips=None):
     """The terminal plan: a row per terminal of every strip, in each strip's order: strip,
     terminal, internal side (wires, what they land on), external side, jumper, where, and
@@ -664,7 +718,7 @@ def plan_rows(project, strips=None):
     rows = []
     for st in found:
         for r in st.rows:
-            rows.append([st.tag, r.num or "?", wires_text(r.inside),
+            rows.append([st.tag, terminal_text(r), wires_text(r.inside),
                          to_text(project, st, r.inside), wires_text(r.outside),
                          to_text(project, st, r.outside), jumper_text(st, r),
                          where_text(project, r), of.get((st.key, r.num), "")])
@@ -679,8 +733,9 @@ def table(project):
 # ---- editing a strip (the Terminal strips window) ----------------------------------------------
 class Layout:
     """A strip as it is being edited: its rows in order, each {"num", "orig" (its number in the
-    drawing: None for a spare added here), "spare", "places" [(sheet id, terminal id)], "jumper"
-    (a jumper's id, or None), "row" (the Row it came from, or None)}."""
+    drawing: None for a spare added here), "spare", "places" [(sheet id, terminal id)], "poles"
+    {terminal id: its pole} (a pole of a terminal block of several), "jumper" (a jumper's id, or
+    None), "row" (the Row it came from, or None)}."""
 
     def __init__(self, strip):
         self.key = strip.key
@@ -690,7 +745,7 @@ class Layout:
         for r in strip.rows:
             self.rows.append({"num": r.num, "orig": r.num if not r.spare else None,
                               "spare": r.spare, "places": [(s.id, e.id) for s, e in r.places],
-                              "jumper": r.jumper, "row": r,
+                              "poles": dict(r.poles), "jumper": r.jumper, "row": r,
                               "drawn": getattr(r, "drawn_jumper", False)})
         # (the terminals one jumper of the drawing bridges, numbered or not yet: one jumper
         # here, the one a numbered one is on, else a new one)
@@ -767,7 +822,7 @@ class Layout:
         index."""
         at = len(self.rows) if after is None or not 0 <= after < len(self.rows) else after + 1
         self.rows.insert(at, {"num": self.free_number(), "orig": None, "spare": True,
-                              "places": [], "jumper": None, "row": None})
+                              "places": [], "poles": {}, "jumper": None, "row": None})
         return self._loose_last([at])[0]
 
     def remove_spares(self, picked):
@@ -898,6 +953,7 @@ def apply(ed, project, layouts):
     sheets = {s.id: s for s in project.sheets}
     n = 0
     kept = dict(project.settings.get(SETTING) or {})
+    blocks = {}             # {(sheet id, terminal id): its poles' numbers}: a block of several
     for lay in layouts:
         for r in lay.rows:
             if r["spare"] or r["num"] == r["orig"] or not r["num"]:
@@ -905,9 +961,17 @@ def apply(ed, project, layouts):
             for sid, eid in r["places"]:
                 s = sheets.get(sid)
                 e = s.entities.get(eid) if s is not None else None
-                if e is not None and is_terminal(e):
-                    ed.change(s, e.copy(attrs=dict(e.attrs, TERM=r["num"])))
-                    n += 1
+                if e is None or not is_terminal(e):
+                    continue
+                pole = r.get("poles", {}).get(eid)
+                if pole is not None:
+                    nums = blocks.setdefault((sid, eid), reports.pole_numbers(e))
+                    if pole < len(nums):
+                        nums[pole] = r["num"]
+                        n += 1
+                    continue
+                ed.change(s, e.copy(attrs=dict(e.attrs, TERM=r["num"])))
+                n += 1
         mine = lay.kept()
         if lay.key.startswith(TAG_KEY) or TAG_KEY + lay.tag.upper() in kept:
             kept.pop(TAG_KEY + lay.tag.upper(), None)
@@ -915,6 +979,12 @@ def apply(ed, project, layouts):
             kept[lay.key] = mine
         else:
             kept.pop(lay.key, None)
+    # (a terminal block of several poles: every pole's number in TERMS, the first its TERM, as
+    # the Properties panel's Terminal numbers writes them: reports.parse_pole_numbers)
+    for (sid, eid), nums in blocks.items():
+        s = sheets[sid]
+        e = s.entities[eid]
+        ed.change(s, e.copy(attrs=dict(e.attrs, TERM=nums[0], TERMS=",".join(nums))))
     if kept != (project.settings.get(SETTING) or {}):
         ed.project_settings({SETTING: kept})
     return n

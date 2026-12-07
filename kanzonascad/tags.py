@@ -914,9 +914,34 @@ def numbered(e):
     return number_attr(e) is not None
 
 
+def pole_count(e, attr):
+    """How many terminal numbers e takes on its strip: one for each pole of a terminal block
+    of several (reports.terminal_poles), else one."""
+    if attr != "TERM" or e.defn is None or len(e.defn.pins or ()) <= 2:
+        return 1
+    from . import reports
+    return max(1, len(reports.terminal_poles(e)))
+
+
+def numbers_of(e, attr):
+    """The numbers e already holds on its strip (all its poles' for a terminal block of
+    several: reports.pole_numbers), or None when it has none yet."""
+    if pole_count(e, attr) > 1:
+        from . import reports
+        typed = [t.strip() for t in (e.attrs.get("TERMS") or "").split(",")]
+        if not (e.attrs.get(attr) or "").strip() and not all(typed):
+            return None
+        return reports.pole_numbers(e)
+    v = (e.attrs.get(attr) or "").strip()
+    return [v] if v else None
+
+
 def number_terminals(ed, project):
     """Terminals on a strip (outlets on a distribution block) without a number take the
-    lowest free one there (1, 2, 3...); a number typed stays."""
+    lowest free one there (1, 2, 3...); a number typed stays. A terminal block of several
+    poles holds a number for each pole: its numbers are taken, and one with none yet takes the
+    lowest free run of them (a terminal placed after TB201, numbered 2 with poles 2 to 5,
+    takes 6, not 4)."""
     by_strip = {}
     for s in project.sheets:
         for e in s.inserts():
@@ -925,16 +950,17 @@ def number_terminals(ed, project):
     for (_parent, attr), items in by_strip.items():
         used = set()
         for _s, e in items:
-            v = e.attrs.get(attr, "")
-            if v.isdigit():
-                used.add(int(v))
+            for v in numbers_of(e, attr) or ():
+                if v.isdigit():
+                    used.add(int(v))
         for s, e in sorted(items, key=lambda se: (project.sheets.index(se[0]),
                                                    order_key(se[0], project.number_order(se[0]))(
                                                        se[1].pos))):
-            if e.attrs.get(attr):
+            if numbers_of(e, attr) is not None:
                 continue
+            k = pole_count(e, attr)
             n = 1
-            while n in used:
+            while any(n + i in used for i in range(k)):
                 n += 1
-            used.add(n)
+            used.update(n + i for i in range(k))
             ed.change(s, e.copy(attrs=dict(e.attrs, **{attr: str(n)})))

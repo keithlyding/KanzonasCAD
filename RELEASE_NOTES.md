@@ -6,6 +6,21 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.3
+
+**Fixed**
+- The terminal plan, the Terminal strips window and the Terminal plan report sheet now show a
+  terminal block of several poles (a 3-phase terminal with PE, like TB201) as one terminal per
+  pole: 1 (1-2), 2 (3-4), 3 (5-6), 4 (PE1-PE2), each with its own wires and what they go to.
+  Before, the block was one terminal numbered "?", pairing its first pin's wire with its last
+  pin's and leaving the other wires out. Renumbering the poles in Terminal strips puts the new
+  numbers in the block's Terminal numbers.
+- A terminal block of several poles on a Terminal strip holds a number for each pole there.
+  A terminal placed after it takes the next number past its poles (after a block numbered 2,
+  holding 2 to 5, it takes 6, not 4), a block placed with no number takes free numbers for all
+  its poles, an old TB301-3 tag isn't read as terminal 3 when a pole already holds 3, and a
+  panel footprint numbered as one of its poles is that pole's footprint.
+
 ## 0.34.2
 
 **New**
