@@ -1930,8 +1930,9 @@ and its wire follows. The wire feeding a terminal is the one of its wires first 
 numbering order (across and down: the one to the left or above). On a terminal block of
 several poles each pole is a terminal of its own, with its pole's number. Two wires off one
 feeder through terminals of the same number (TB902-5 and TB903-5) take 2011-5 and 2011-5a. A
-terminal with no number yet gives -1, -2 instead, ending as <b>Tap numbers end in</b> says.
-Terminal count doesn't count them as taps.</li>
+terminal with no number yet gives -1, -2 instead, ending as <b>Tap numbers end in</b> says; on
+a junction it changes nothing: the branch is numbered as any tap is (Tap numbers). Terminal
+count doesn't count them as taps.</li>
 <li><b>A number of their own</b> (projects from before 0.34.4 keep this one): each takes the
 next free number of its page.</li>
 </ul>
@@ -2642,6 +2643,10 @@ point. Rectangle's
 (Enter: up and right).</li>
 <li><code>1.5</code> - 1.5 inches from the last point toward the cursor (direct distance;
 with ORTHO on, straight across or up and down).</li>
+<li>Typed and not entered yet, a <b>click</b> in the drawing enters it as Enter would: type
+<code>0.5</code> and click, and the point is 0.5" from the last one toward the click (the
+click only aims it). A right click enters it too. A click while a command selects objects
+picks them as usual, and Shift+click is a click as ever.</li>
 </ul>
 
 <h3>Drafting aids</h3>

@@ -226,6 +226,9 @@ class CadView(QWidget):
                                         # block editor's pin points)
         self._sel_cache = None
         self._prompt = ("", [], False)
+        # f() -> whether there was something typed on the command line, not entered yet, now
+        # entered (CommandLine.attach): a click takes it as Enter would, toward the click
+        self.enter_typed = None
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setCursor(Qt.BlankCursor)
@@ -417,6 +420,23 @@ class CadView(QWidget):
                     self.update()
                     return True
         return False
+
+    def _click_enters_typed(self, e):
+        """A left click giving a point, or a right click (Enter), with something typed on the
+        command line and not entered: that is entered, a distance toward the click (the owner,
+        Dec 7 2026: "When trying to insert a linear dimension, I type in 0.5 and then click and
+        the measurement goes away": the click took the point clicked and the 0.5 was lost).
+        Not while text is typed for a prompt that takes it (TEXT), nor with Shift."""
+        cmd = self.cmd
+        if cmd is None or self.enter_typed is None or self._prompt[2] or \
+                e.modifiers() & Qt.ShiftModifier:
+            return False
+        if e.button() == Qt.LeftButton:
+            if cmd.picking or cmd.selecting():
+                return False
+        elif e.button() != Qt.RightButton:
+            return False
+        return self.enter_typed()
 
     def _typed_point(self, cmd, p):
         """A point typed: exactly there (the rail magnet doesn't pull it: a typed Move of
@@ -1182,6 +1202,9 @@ class CadView(QWidget):
             return
         p = self.to_world(pos)
         self.cursor = p
+        if self._click_enters_typed(e):
+            self.update()
+            return
         if e.button() == Qt.RightButton:
             if self.cmd is not None and e.modifiers() & Qt.ShiftModifier:
                 self._snap_menu(e.globalPosition().toPoint())      # (AutoCAD's Shift+right)

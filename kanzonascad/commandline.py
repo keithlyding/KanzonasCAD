@@ -55,6 +55,7 @@ class CommandLine(QWidget):
     def attach(self, view):
         """Follow a drawing view (the current tab's)."""
         if self.view is not None:
+            self.view.enter_typed = None
             for sig, slot in ((self.view.promptChanged, self.show_prompt),
                               (self.view.messaged, self.add_history)):
                 try:
@@ -65,6 +66,7 @@ class CommandLine(QWidget):
         if view is not None:
             view.promptChanged.connect(self.show_prompt)
             view.messaged.connect(self.add_history)
+            view.enter_typed = self.enter_typed
             self.show_prompt(*view._prompt)
 
     # ---- showing ---------------------------------------------------------------------------
@@ -98,6 +100,15 @@ class CommandLine(QWidget):
         """A key typed over the drawing: start typing here."""
         self.edit.setFocus()
         self.edit.insert(event.text())
+
+    def enter_typed(self):
+        """What is typed and not entered yet, entered (a click in the drawing, View's
+        _click_enters_typed); False when nothing is typed."""
+        text = self.edit.text()
+        if not text.strip():
+            return False
+        self._submit(text)
+        return True
 
     def eventFilter(self, obj, e):
         if obj is self.edit and e.type() == QEvent.KeyPress:
