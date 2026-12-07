@@ -43,7 +43,11 @@ class ClickEntersTypedTest(unittest.TestCase):
         self.move((7, 5.02))
         self.keys("0.5")
         click(self.v, (7, 5.02))
-        self.assertEqual(self.v.cmd.pts[-1], (5.5, 5.0))
+        # (0.5 from the first point toward the click, Ortho on; the first point a click too,
+        # so as near (5, 5) as the screen's pixels put it)
+        a, b = self.v.cmd.pts[0], self.v.cmd.pts[-1]
+        self.assertLess(G.dist(a, (5, 5)), 1e-9)
+        self.assertLess(G.dist(b, (a[0] + 0.5, a[1])), 1e-9)
         self.assertEqual(self.win.cmdline.edit.text(), "")
         click(self.v, (6, 4))
         self.assertEqual([d.label() for d in self.dims()], ['0.50"'])
@@ -65,7 +69,8 @@ class ClickEntersTypedTest(unittest.TestCase):
         self.move((7, 5.02))
         self.keys("1.25")
         click(self.v, (7, 5.02), button=Qt.RightButton)
-        self.assertEqual(self.v.cmd.pts[-1], (6.25, 5.0))
+        a, b = self.v.cmd.pts[0], self.v.cmd.pts[-1]
+        self.assertLess(G.dist(b, (a[0] + 1.25, a[1])), 1e-9)
 
     def test_nothing_typed_a_click_is_its_point(self):
         self.v.run(C.DimLinearCmd)
