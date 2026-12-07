@@ -36,6 +36,7 @@ import time
 import zipfile
 from urllib.parse import urlparse
 
+from .model import version_tuple
 from PySide6.QtCore import QCoreApplication, QObject, QProcess, QUrl, Signal
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
@@ -55,19 +56,6 @@ NOTES_CLOSE = "<!-- /kanzonascad-notes -->"
 
 
 # ---- versions and notes -------------------------------------------------------------------------
-def version_tuple(text):
-    """'v0.3.1' -> (0, 3, 1). The first part that isn't a number ends it."""
-    parts = []
-    for p in str(text).strip().lstrip("vV").split("."):
-        digits = ""
-        for ch in p:
-            if not ch.isdigit():
-                break
-            digits += ch
-        if not digits or len(digits) > 9:
-            break
-        parts.append(int(digits))
-    return tuple(parts)
 
 
 def _order(v):

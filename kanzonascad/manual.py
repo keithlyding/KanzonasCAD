@@ -3098,6 +3098,13 @@ project to another file and keeps you on your own: the window still shows your f
 changes not yet saved there are still to save (the tab keeps its *). Use it for a copy to send
 or to keep as it is today. It suggests "<i>name</i> (copy)"; it won't write over the
 project's own file, a project open here, or one someone else has open.</li>
+<li><b>A project saved with a later version</b>: each project records the KanzonasCAD version
+that saved it (from 0.34.2 on). Opened with an older version, it says so: "<i>name</i> was saved
+with KanzonasCAD 0.35, and this is KanzonasCAD 0.34.2". When it holds something the older version
+can't read (a kind of object added later), it doesn't open; otherwise it opens, with a warning
+that anything newer may not show and saving it there would leave that out. Either way,
+<b>Check for updates...</b> in the message updates KanzonasCAD. A version before 0.34.2 doesn't
+know to say this: it only says what it couldn't read.</li>
 <li><b>Opening a DXF or DWG</b> (Open..., or a double-click on it) makes a new project of it
 and puts the drawing on the page, wherever the other program drew it: left where it is when
 it already lies on the sheet (a DXF exported from KanzonasCAD, or one drawn on a sheet of
