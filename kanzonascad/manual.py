@@ -2620,6 +2620,10 @@ point. Rectangle's
 (Enter: up and right).</li>
 <li><code>1.5</code> - 1.5 inches from the last point toward the cursor (direct distance;
 with ORTHO on, straight across or up and down).</li>
+<li>Typed and not entered yet, a <b>click</b> in the drawing enters it as Enter would: type
+<code>0.5</code> and click, and the point is 0.5" from the last one toward the click (the
+click only aims it). A right click enters it too. A click while a command selects objects
+picks them as usual, and Shift+click is a click as ever.</li>
 </ul>
 
 <h3>Drafting aids</h3>
