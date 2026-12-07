@@ -213,13 +213,15 @@ Home tab's layer box, or making one current in Layers..., picks it too. Pick a l
 a wire layer (0, to draw lines) and wires go back on the sheet's default. Each sheet keeps its
 own pick while the project is open (another sheet shows its own); a pick isn't saved. What a
 sheet starts on, when you open the project or go to a sheet with no pick of its own, is
-Project properties, Wire layers: <b>A sheet starts on</b>: <b>The sheet's default wire
-layer</b> (to start); <b>The layer most of the sheet's wires are on</b> (by count, not length:
-the one used most; a sheet with no wires on a wire layer starts on its default); or <b>The wire
+Project properties, Wire layers: <b>A sheet starts on</b>: <b>The layer most of the sheet's
+wires are on</b> (to start; by count, not length: the one used most; a sheet with no wires on a
+wire layer starts on its default); <b>The sheet's default wire layer</b>; or <b>The wire
 layer last picked, on every sheet</b> (a pick on one sheet is every sheet's, until you pick
 another or a layer that isn't a wire layer; each sheet's default until the first pick after
-opening). Changing a default (Sheet properties, or Project properties) or this choice drops the
-picks it covers so it is used at once. With wires selected,
+opening). A project saved before 0.34.7 on the sheet's default switches to the layer most
+used the first time it is opened; pick the sheet's default again there and it stays. Changing
+a default (Sheet properties, or Project properties) or this choice drops the picks it covers so
+it is used at once. With wires selected,
 picking in the wire layer box moves them to it (other objects stay where they are). A wire (or a bus wire, with the Bus layers left at Wires)
 that starts or ends on another wire, a tap off it or carrying it on, takes that wire's layer
 instead: it is the same conductor, so the same voltage, color and gauge (a size typed on the
@@ -1850,9 +1852,17 @@ TB901: its Tag TB901 and its Terminal number 1, linked to the Terminal strip TB9
 there is one. The same goes for a terminal block's footprint (TB901-24). Only when what
 follows the last dash is a number, and no device is tagged with the whole of it; anything
 else stays the tag as typed. <b>The strip's tag alone</b>, TB901, on a terminal with no
-Terminal number of its own, gives it the strip's next number: after the highest it has (1 to
-10 used: 11; gaps are left for spares), counted among the schematic terminals for a symbol
-and among the footprints for a footprint; a tag no strip has yet stays as typed. Terminals
+Terminal number of its own (typed as its Tag, or when Insert asks which strip it belongs to),
+gives it the strip's <b>lowest free</b> number (1, 2 and 7 used: 3; 1 to 10 used: 11),
+counted among the schematic terminals for a symbol and among the footprints for a footprint,
+whether or not a Terminal strip symbol has that tag; a new strip's tag (TB, then no dash:
+TB902) starts at 1, and anything else (TB901-A, a word) stays a tag as typed.
+<b>A number its strip already holds</b>, typed (TB901-3 when Insert asks, its Terminal number,
+or its Tag, in its attributes window or the Properties panel), asks <b>Terminal number
+already used</b>: where the other one is, and the strip's lowest free number. <b>Use</b> it
+takes that number, <b>Keep</b> keeps yours (one terminal drawn in two places on purpose;
+Check project marks a real duplicate), and Cancel changes nothing (Insert asks which strip
+again). Terminals
 tagged so before 0.31.1: <b>Update numbers and
 cross-references...</b> offers to convert them all (below); double-click one and OK converts
 that one.</li>
@@ -1917,6 +1927,29 @@ properties, Schematic: <b>Number near both ends of wires longer than</b>; Off fo
 <ul>
 <li><b>One number per connected wire</b>: wires joined end to end share it. A symbol's pins
 don't join wires, so the number changes through a device or a terminal.</li>
+<li><b>Wires leaving a terminal</b> are numbered as Project properties, Schematic, <b>Wires
+leaving a terminal are numbered</b> says:
+<ul>
+<li><b>The feeding wire's number and the terminal's</b> (new projects): the wire feeding a
+terminal keeps its number, and each other wire on the terminal takes it with a dash and the
+terminal's number: 2011 into TB902-11, 2011-11 out of it; 10004 into TB1001-22, 10004-22.
+Through a second terminal the wire follows the last terminal: the first wire's number and
+that terminal's, 2011-11 into TB903-4 gives 2011-4 (a number you typed on the wire between,
+555, gives 555-4). A
+terminal on a junction (placed on a tee of a run and a drop) feeds the branch from the run: the
+run keeps its number, the branch takes it with the terminal's, 2011-31. Renumber the terminal
+and its wire follows. The wire feeding a terminal is the one of its wires first in the
+numbering order (across and down: the one to the left or above). On a terminal block of
+several poles each pole is a terminal of its own, with its pole's number. Two wires off one
+feeder through terminals of the same number (TB902-5 and TB903-5) take 2011-5 and 2011-5a. A
+terminal with no number yet gives -1, -2 instead, ending as <b>Tap numbers end in</b> says; on
+a junction it changes nothing: the branch is numbered as any tap is (Tap numbers). Terminal
+count doesn't count them as taps.</li>
+<li><b>A number of their own</b> (projects from before 0.34.4 keep this one): each takes the
+next free number of its page.</li>
+</ul>
+A number you typed (or locked) stays, and a wire you gave a number of its own (<b>N</b>) keeps
+it. Changing the setting renumbers those wires in one step (Undo puts them back).</li>
 <li><b>Taps</b> (a wire whose end is on the middle of another, with a dot: a drop off a bus) are
 numbered as Project properties, Schematic, <b>Wires tapped off a wire are numbered</b> says:
 <ul>
@@ -2622,6 +2655,10 @@ point. Rectangle's
 (Enter: up and right).</li>
 <li><code>1.5</code> - 1.5 inches from the last point toward the cursor (direct distance;
 with ORTHO on, straight across or up and down).</li>
+<li>Typed and not entered yet, a <b>click</b> in the drawing enters it as Enter would: type
+<code>0.5</code> and click, and the point is 0.5" from the last one toward the click (the
+click only aims it). A right click enters it too. A click while a command selects objects
+picks them as usual, and Shift+click is a click as ever.</li>
 </ul>
 
 <h3>Drafting aids</h3>

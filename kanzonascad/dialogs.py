@@ -805,17 +805,36 @@ def project_properties(parent, project, tab=0):
                     "off a bus. With -1, -2..., in the numbering order; a tap off a tap takes "
                     "a, b... (2007-1a). A number typed on a wire stays.")
     form.addRow("Wires tapped off a wire are numbered", taps)
+    terms = QComboBox()
+    terms.setObjectName("terminal_numbers")
+    for key, label in (("suffix", "The feeding wire's and the terminal's (2011-11 off "
+                                  "TB902-11)"),
+                       ("own", "A number of their own")):
+        terms.addItem(label, key)
+    terms.setCurrentIndex(max(terms.findData(st.get("terminal_numbers", "own")), 0))
+    terms.setToolTip("The wires on a terminal other than the one feeding it (the one first in "
+                     "the numbering order; on a junction, the branch off the run): its number, "
+                     "a dash and the terminal's, 2011-11 off TB902-11; through a second "
+                     "terminal, the first wire's and the last terminal's, 2011-4 off TB903-4. "
+                     "A terminal with no number yet: -1, "
+                     "-2..., as taps end. A number typed on a wire stays.")
+    form.addRow("Wires leaving a terminal are numbered", terms)
     tstyle = QComboBox()
     tstyle.setObjectName("tap_style")
     for key, label in TAP_STYLE_LABELS:
         tstyle.addItem(label, key)
     tstyle.setCurrentIndex(max(tstyle.findData(st.get("tap_style", "-1")), 0))
-    tstyle.setToolTip("How a tap's number ends when taps take the wire's number with a suffix: "
+    tstyle.setToolTip("How a tap's number ends when taps (or wires leaving a terminal with no "
+                      "number) take the "
+                      "wire's number with a suffix: "
                       "2007-1, 2007a or 2007-a; a tap off a tap takes the other kind (2007-1a, "
                       "2007a1, 2007-a1). A sheet (Sheet properties) or a wire (its Wire number "
                       "window) can choose otherwise.")
-    tstyle.setEnabled(taps.currentData() == "suffix")
-    taps.currentIndexChanged.connect(lambda _i: tstyle.setEnabled(taps.currentData() == "suffix"))
+    def style_used(_i=None):
+        tstyle.setEnabled("suffix" in (taps.currentData(), terms.currentData()))
+    style_used()
+    taps.currentIndexChanged.connect(style_used)
+    terms.currentIndexChanged.connect(style_used)
     form.addRow("Tap numbers end in", tstyle)
     n_own = sum(1 for sh in project.sheets for w in sh.wires() if w.own_num or w.same_num)
     taps_all = QCheckBox("Apply to taps set one by one too (%d)" % n_own)
@@ -1169,6 +1188,7 @@ def project_properties(parent, project, tab=0):
     settings["number_order"] = porder.currentData()
     settings["wire_order_tags"] = worder.isChecked()
     settings["tap_numbers"] = taps.currentData()
+    settings["terminal_numbers"] = terms.currentData()
     settings["tap_style"] = tstyle.currentData()
     settings["wire_crossing"] = cross.currentData()
     settings["wire_jump"] = jump.currentData()
@@ -3188,6 +3208,27 @@ def cross_reference_question(parent, num, where):
     box.exec()
     got = box.clickedButton()
     return {src: "source", dst: "destination", same: "same"}.get(got)
+
+
+def terminal_taken_question(parent, name, where, free):
+    """A terminal number typed that another terminal of the strip holds (name, TB902-24;
+    where, its place, 9-C3): "free" (take the strip's lowest free number instead), "keep"
+    (this number as typed: a terminal drawn twice on purpose), or None (cancelled)."""
+    strip, _d, num = name.rpartition("-")
+    box = QMessageBox(parent)
+    box.setWindowTitle("Terminal number already used")
+    box.setIcon(QMessageBox.Question)
+    box.setText("%s is already used at %s.\n\nThe lowest number %s has free is %s." % (
+        name, where, strip, free))
+    use = box.addButton("Use %s" % free, QMessageBox.AcceptRole)
+    keep = box.addButton("Keep %s" % num, QMessageBox.AcceptRole)
+    box.addButton(QMessageBox.Cancel)
+    use.setObjectName("free")
+    keep.setObjectName("keep")
+    box.setDefaultButton(use)
+    box.exec()
+    got = box.clickedButton()
+    return {use: "free", keep: "keep"}.get(got)
 
 
 def wire_layers_question(parent):

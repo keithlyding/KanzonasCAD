@@ -20,6 +20,8 @@ class AutoWireLayerTest(unittest.TestCase):
         self.win, self.v = window()
         self.v.osnap_on = self.v.snap_on = self.v.ortho_on = self.v.polar_on = False
         self.p, self.s = self.v.project, self.v.sheet()
+        # (a sheet starting on its default wire layer: the setting before 0.34.7)
+        self.p.settings["wire_layer_start"] = "default"
         self.lib = self.win.library
         with self.p.edit("layers") as ed:
             wirelayers.add_preset(ed, self.p)

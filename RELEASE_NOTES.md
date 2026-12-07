@@ -13,6 +13,47 @@ build fails without them.
   beside the wire number when there's room, else slides along the wire to a clear spot. When
   the wire has no clear spot, it stays where it was, and Scoot moves it.
 
+## 0.34.7
+
+**Changed**
+- A sheet now starts on the wire layer most of its wires are on, so new wires go on the layer
+  that sheet uses most. A sheet with no wires yet starts on its default. Projects saved
+  before switch to this when you open them; to go back, pick "The sheet's default wire
+  layer" under Project properties, Wire layers, "A sheet starts on", and it stays.
+
+## 0.34.6
+
+**New**
+- A terminal takes the lowest free number on its strip: with 1, 2 and 7 used, the next one is 3.
+  This works when you type just the strip's tag (TB902) as it asks which strip the terminal
+  belongs to, even when there is no Terminal strip symbol for it. Before, such a terminal got no
+  number.
+- Typing a terminal number the strip already uses (TB902-24 when 24 exists) now asks first. It
+  says where the other one is and offers the lowest free number: Use it, Keep yours, or Cancel.
+
+## 0.34.5
+
+**Fixed**
+- Typing a distance and then clicking, instead of pressing Enter, now uses the distance: type
+  0.5 and click, and the point goes 0.5" toward where you clicked. Before, the click's own
+  point was taken and what you typed was lost (a linear dimension measured to the click, not
+  0.5"). A right click enters it too. This works in every command that asks for points.
+- A terminal with no number placed on a wire junction no longer renumbers the branch when
+  your project gives taps numbers of their own: the branch keeps 3016 instead of becoming
+  3015-1.
+
+## 0.34.4
+
+**New**
+- A wire leaving a terminal takes the number of the wire feeding it, a dash and the terminal's
+  number: 2011 into TB902-11 comes out as 2011-11, and 10004 into TB1001-22 as 10004-22. A
+  terminal on a junction numbers the branch the same way (2011-31). Through a second
+  terminal the wire follows the last one: 2011 through TB902-11 and then TB903-4 is 2011-4.
+  Renumber the terminal and the wire follows.
+  Turn it on or off in Project properties, "Wires leaving a terminal are numbered". It's on
+  for new projects; projects made before keep the numbers they have until you turn it on. A
+  number you typed or locked stays as it is.
+
 ## 0.34.3
 
 **Fixed**

@@ -87,19 +87,16 @@ def strip_named(project, tag):
     return got[1] if got is not None and is_strip_device(got[1]) else None
 
 
-def next_number(project, ins, tag):
-    """The number after the highest of strip tag's terminals of ins's kind (schematic ones for
-    a symbol, footprints for a footprint; a terminal block of several poles counts each pole;
-    the owner, Dec 2 2026: "I inserted a terminal manually and
-    labeled it TB901. But even though 1-10 was already used, it didn't automatically give it
-    11"); "1" when it has none yet."""
+def held(project, fp, tag, skip=None):
+    """{number: [(sheet, terminal)]} of strip tag's terminals of one kind (footprints when
+    fp, else schematic terminals; a terminal block of several poles holds each pole's number),
+    the terminal of id skip left out."""
     from .panelwiring import block_poles, terminal_block
-    fp = ins.defn is not None and ins.defn.kind == "footprint"
     tag = tag.strip().upper()
-    top = 0
+    out = {}
     for s in project.sheets:
         for e in s.inserts():
-            if e.id == ins.id or (e.attrs.get("TAG") or "").strip().upper() != tag:
+            if e.id == skip or (e.attrs.get("TAG") or "").strip().upper() != tag:
                 continue
             if fp != (e.defn is not None and e.defn.kind == "footprint"):
                 continue
@@ -107,9 +104,46 @@ def next_number(project, ins, tag):
                 continue
             nums = [n for n, _p in block_poles(e)] if not fp else []
             for n in nums or [(e.attrs.get("TERM") or "").strip()]:
-                if n.isdigit():
-                    top = max(top, int(n))
-    return str(top + 1)
+                if n:
+                    out.setdefault(n.upper(), []).append((s, e))
+    return out
+
+
+def free_number(project, fp, tag, skip=None, poles=1):
+    """The lowest number strip tag has free among its terminals of one kind (fp: footprints),
+    a run of poles of them for a terminal block of several ("1" on an empty strip; the owner,
+    Dec 7 2026: the next available, gaps filled first, 1, 2 and 7 used: 3, as a terminal
+    linked to a Terminal strip is numbered, tags.number_terminals)."""
+    used = {int(n) for n in held(project, fp, tag, skip) if n.isdigit()}
+    n = 1
+    while any(n + i in used for i in range(poles)):
+        n += 1
+    return str(n)
+
+
+def next_number(project, ins, tag):
+    """The number a terminal ins takes on strip tag when it has none: free_number among
+    the strip's terminals of its kind (schematic ones for a symbol, footprints for a
+    footprint; the owner, Dec 2 2026: "I inserted a terminal manually and labeled it TB901.
+    But even though 1-10 was already used, it didn't automatically give it 11")."""
+    fp = ins.defn is not None and ins.defn.kind == "footprint"
+    return free_number(project, fp, tag, ins.id)
+
+
+def looks_like_strip(typed, defn):
+    """Whether a tag typed alone for a terminal (of block defn) names a strip that has no
+    terminal yet: its prefix (TB) and no dash, TB902 (the
+    owner, Dec 7 2026: a terminal tagged TB902 took no number); TB901-A or a word stays a tag
+    as typed."""
+    t = (typed or "").strip().upper()
+    pre = ((getattr(defn, "prefix", "") or "TB").strip().upper())
+    return len(t) > len(pre) and t.startswith(pre) and "-" not in t
+
+
+def number_taken(project, fp, tag, num, skip=None):
+    """[(sheet, terminal)] of strip tag's other terminals of one kind holding number num
+    (fp: footprints), [] when it is free."""
+    return held(project, fp, tag, skip).get((num or "").strip().upper(), [])
 
 
 def typed_terminal(project, ins, attrs):
@@ -136,10 +170,10 @@ def typed_terminal(project, ins, attrs):
         dev = tags.find_tag(project, typed)
         if dev is not None and not is_strip_device(dev[1]):
             return attrs                # (another device's tag: not a strip's)
-        num = next_number(project, ins, typed)
-        if dev is None and num == "1":
+        if dev is None and not held(project, fp, typed, ins.id) and \
+                not looks_like_strip(typed, d):
             return attrs                # (no such strip yet: a tag as typed, TB901-A)
-        got = (typed.upper(), num)
+        got = (typed.upper(), next_number(project, ins, typed))
     out = dict(attrs, TAG=got[0], TERM=got[1])
     dev = strip_named(project, got[0])
     if fp:

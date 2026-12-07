@@ -94,14 +94,14 @@ def sheet_wire_layer(project, sheet):
     return project_wire_layer(project)
 
 
-START = {"default": "The sheet's default wire layer",
-         "most": "The layer most of the sheet's wires are on",
+START = {"most": "The layer most of the sheet's wires are on",
+         "default": "The sheet's default wire layer",
          "stay": "The wire layer last picked, on every sheet"}
 
 
 def start_mode(project):
     got = project.settings.get("wire_layer_start")
-    return got if got in START else "default"
+    return got if got in START else "most"
 
 
 def most_used(project, sheet):

@@ -17,6 +17,8 @@ class LayerPickTest(unittest.TestCase):
         self.win, self.v = window()
         self.v.osnap_on = self.v.snap_on = self.v.ortho_on = self.v.polar_on = False
         self.p = self.v.project
+        # (a sheet starting on its default wire layer: the setting before 0.34.7)
+        self.p.settings["wire_layer_start"] = "default"
         self.s = self.v.sheet()
         with self.p.edit("layers") as ed:
             ed.layer("WIRE BROWN", None, M.Layer("WIRE BROWN", "#a0522d").to_dict())
