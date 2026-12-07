@@ -6,6 +6,16 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.6
+
+**New**
+- A terminal takes the lowest free number on its strip: with 1, 2 and 7 used, the next one is 3.
+  This works when you type just the strip's tag (TB902) as it asks which strip the terminal
+  belongs to, even when there is no Terminal strip symbol for it. Before, such a terminal got no
+  number.
+- Typing a terminal number the strip already uses (TB902-24 when 24 exists) now asks first. It
+  says where the other one is and offers the lowest free number: Use it, Keep yours, or Cancel.
+
 ## 0.34.3
 
 **Fixed**

@@ -921,6 +921,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
     crnd = random.Random(seed * 7919 + 1)
     BC.CHECKED.clear()           # (the checks' own: the steps stay the same)
     win, v = window()
+    # (0.34.6: a terminal number typed that its strip holds asks whether to take the lowest
+    # free one instead; kept, as before, outside op_terminal_taken, which answers each way)
+    win.ask_terminal_taken = lambda _name, _where, _free: "keep"
     # (0.30.x: numbering past 99 devices of a letter on a page asks whether to switch the
     # project to three-digit tag counts; answered at random, with numbers of its own so the
     # steps stay as they were, and its outcome checked in op_tag_digits and as it comes)
@@ -8366,6 +8369,90 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert norm(p.to_dict()) == done, "Redo didn't give the symbol standard's change back"
         BC.CHECKED["the symbol standard: one Undo restored everything"] += 1
 
+    def op_terminal_taken():
+        # (0.34.6, the owner, Dec 7 2026: "I would like terminal numbers to automatically
+        # choose the next one available. If I manually choose one and it's duplicated, i need
+        # to be able to ask or it automatically tell me what the next available terminal
+        # available is"; the lowest free, asked) a Terminal placed through Insert, typed as a
+        # strip's tag alone (TB5), its tag and a number it holds (TB5-3), or one it doesn't:
+        # the tag alone takes the strip's lowest free number, a number held asks (the lowest
+        # free one, as typed, or nothing placed), a free one is taken as typed. The numbers
+        # worked out here from every schematic terminal tagged so, a block's poles each
+        a = clear_of_drawing(s.k())
+        if a is None:
+            return
+        tag = "TB" + str(rnd.randint(1, 9))
+
+        def held():
+            out = set()
+            for sh in p.sheets:
+                for e in sh.inserts():
+                    if e.defn is None or e.defn.kind != "symbol" or not BC._has_term(e) or \
+                            (e.attrs.get("TAG") or "").strip().upper() != tag:
+                        continue
+                    poles = BC.block_poles(e)
+                    nums = BC.block_pole_numbers(e, len(poles)) if poles else \
+                        [(e.attrs.get("TERM") or "").strip()]
+                    out.update(n.upper() for n in nums if n)
+            return out
+        have = held()
+        ints = {int(n) for n in have if n.isdigit()}
+        lowest = str(min(n for n in range(1, len(ints) + 2) if n not in ints))
+        how = rnd.choice(["alone", "taken", "taken", "free"])
+        digits = sorted(n for n in have if n.isdigit())
+        if how == "taken" and not digits:
+            how = "alone"
+        num = rnd.choice(digits) if how == "taken" else str(max(ints | {0}) + rnd.randint(1, 3))
+        answer = rnd.choice(["free", "keep", None])
+        asked = []
+        win.ask_terminal_taken = lambda name, where, free: asked.append((name, free)) or answer
+        from kanzonascad import tags
+        dev = tags.find_tag(p, tag)
+        try:
+            before = set(s.entities)
+            v.run(C.InsertCmd, lib.get("symbol", "Terminal"), {})
+            v.input_text(fmt(a))
+            if v.cmd is None:
+                return                  # (no device to offer: placed on its own, no prompt)
+            v.input_text(tag if how == "alone" else "%s-%s" % (tag, num))
+            if asked and answer is None:
+                # (cancelled: still asking which strip it belongs to, for another number)
+                assert v.cmd is not None, "Insert ended at a used terminal number cancelled"
+                v.cancel()
+            finish()
+        finally:
+            win.ask_terminal_taken = lambda _name, _where, _free: "keep"
+        new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        if how == "taken":
+            assert asked == [("%s-%s" % (tag, num), lowest)], \
+                "terminal %s-%s typed, held by the strip (%s): asked %r, the lowest free %s" % (
+                    tag, num, sorted(have), asked, lowest)
+            if answer is None:
+                assert not new, "a terminal placed though its used number was cancelled"
+                BC.CHECKED["a terminal number used: cancelled, nothing placed"] += 1
+                return
+            want = lowest if answer == "free" else num
+        else:
+            assert not asked, "asked about terminal %s, free on its strip %s" % (
+                tag, sorted(have))
+            want = lowest if how == "alone" else num
+        assert len(new) == 1, "the terminal %s wasn't placed" % tag
+        got = new[0].attrs.get("TERM")
+        if how == "alone" and dev is not None:
+            # (a device of that tag: a Terminal strip links it, numbered with its own
+            # terminals, tags.number_terminals, those holding its tag alone not counted)
+            if dev[1].defn is not None and dev[1].defn.prefix == "TB" and \
+                    dev[1].defn.role == "parent":
+                assert got and got.isdigit(), "a terminal of strip %s with no number" % tag
+                BC.CHECKED["a terminal number: a strip's next, linked"] += 1
+            return
+        assert got == want, "terminal %s typed as %s (%s, %s; held %s): %s, not %s" % (
+            tag, how, num, answer, sorted(have), got, want)
+        BC.CHECKED["a terminal number: %s" % {
+            "alone": "the strip's tag alone, its lowest free", "free": "a free one as typed",
+            "taken": "a used one, %s" % ("the lowest free" if answer == "free" else
+                                         "kept as typed")}[how]] += 1
+
     def op_terminal_tee():
         # (the owner, Dec 1 2026, replacing 0.31.1's pin on the tee) a strip's Terminal
         # clicked through Insert onto a tee (a run with a drop off it: the run one wire or two
@@ -9157,6 +9244,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2),
+             (op_terminal_taken, 2),
              (op_terminals_on_junctions, 2),
              (op_fan, 2),
              (op_fan_pins, 2),

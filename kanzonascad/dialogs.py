@@ -3190,6 +3190,27 @@ def cross_reference_question(parent, num, where):
     return {src: "source", dst: "destination", same: "same"}.get(got)
 
 
+def terminal_taken_question(parent, name, where, free):
+    """A terminal number typed that another terminal of the strip holds (name, TB902-24;
+    where, its place, 9-C3): "free" (take the strip's lowest free number instead), "keep"
+    (this number as typed: a terminal drawn twice on purpose), or None (cancelled)."""
+    strip, _d, num = name.rpartition("-")
+    box = QMessageBox(parent)
+    box.setWindowTitle("Terminal number already used")
+    box.setIcon(QMessageBox.Question)
+    box.setText("%s is already used at %s.\n\nThe lowest number %s has free is %s." % (
+        name, where, strip, free))
+    use = box.addButton("Use %s" % free, QMessageBox.AcceptRole)
+    keep = box.addButton("Keep %s" % num, QMessageBox.AcceptRole)
+    box.addButton(QMessageBox.Cancel)
+    use.setObjectName("free")
+    keep.setObjectName("keep")
+    box.setDefaultButton(use)
+    box.exec()
+    got = box.clickedButton()
+    return {use: "free", keep: "keep"}.get(got)
+
+
 def wire_layers_question(parent):
     """Add wire layers: which of the preset's groups (480 V, 120 V, 24 VDC, Ethernet), each
     listing its layers, sizes and colors; [group names] or None (cancelled)."""

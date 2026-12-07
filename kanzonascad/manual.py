@@ -1848,9 +1848,17 @@ TB901: its Tag TB901 and its Terminal number 1, linked to the Terminal strip TB9
 there is one. The same goes for a terminal block's footprint (TB901-24). Only when what
 follows the last dash is a number, and no device is tagged with the whole of it; anything
 else stays the tag as typed. <b>The strip's tag alone</b>, TB901, on a terminal with no
-Terminal number of its own, gives it the strip's next number: after the highest it has (1 to
-10 used: 11; gaps are left for spares), counted among the schematic terminals for a symbol
-and among the footprints for a footprint; a tag no strip has yet stays as typed. Terminals
+Terminal number of its own (typed as its Tag, or when Insert asks which strip it belongs to),
+gives it the strip's <b>lowest free</b> number (1, 2 and 7 used: 3; 1 to 10 used: 11),
+counted among the schematic terminals for a symbol and among the footprints for a footprint,
+whether or not a Terminal strip symbol has that tag; a new strip's tag (TB, then no dash:
+TB902) starts at 1, and anything else (TB901-A, a word) stays a tag as typed.
+<b>A number its strip already holds</b>, typed (TB901-3 when Insert asks, its Terminal number,
+or its Tag, in its attributes window or the Properties panel), asks <b>Terminal number
+already used</b>: where the other one is, and the strip's lowest free number. <b>Use</b> it
+takes that number, <b>Keep</b> keeps yours (one terminal drawn in two places on purpose;
+Check project marks a real duplicate), and Cancel changes nothing (Insert asks which strip
+again). Terminals
 tagged so before 0.31.1: <b>Update numbers and
 cross-references...</b> offers to convert them all (below); double-click one and OK converts
 that one.</li>

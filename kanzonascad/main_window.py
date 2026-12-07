@@ -4341,6 +4341,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         attrs = unlink_renamed(project, ins, attrs)     # (a destination arrow's name typed)
         from .strips import typed_terminal
         attrs = typed_terminal(project, ins, attrs)     # (TB901-1 typed: strip TB901, 1)
+        attrs = self.terminal_number_checked(project, ins, attrs)
+        if attrs is None:
+            return []                                   # (a used number, and Cancel)
         if ins.defn is not None and ins.defn.kind == "footprint" and \
                 attrs.get("TAG", "") != ins.attrs.get("TAG", ""):
             # a footprint's tag typed: the device with that tag is the one it is now (none
@@ -5080,6 +5083,52 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         q = e.pin_points()[0][1]
         return "%s at %s" % (e.attrs.get("TAG") or "unnamed", project.zone_text(
             sh, q[0], q[1]) or "sheet %s" % project.sheet_number(sh))
+
+    def ask_terminal_taken(self, name, where, free):
+        """A terminal number typed that the strip already holds: "free", "keep" or None
+        (dialogs.terminal_taken_question; a test replaces it)."""
+        from .dialogs import terminal_taken_question
+        return terminal_taken_question(self, name, where, free)
+
+    def terminal_number_checked(self, project, ins, attrs, defn=None):
+        """attrs of terminal ins (or one being placed, of block defn: ins None) with its
+        Terminal number as asked when the number typed is already used on its strip by another
+        terminal of its kind (the owner, Dec 7 2026: "If I manually choose one and it's
+        duplicated, i need to be able to ask or it automatically tell me what the next
+        available terminal available is"): the lowest free number instead ("free"), as typed
+        ("keep"), or None (cancelled). attrs as they are when nothing new is typed."""
+        from . import strips
+        from .panelwiring import terminal_block
+        d = defn if ins is None else ins.defn
+        if d is None:
+            return attrs
+        fp = d.kind == "footprint" and terminal_block(d)
+        if not fp and not (d.kind == "symbol" and any(a.get("attr") == "TERM"
+                                                      for a in d.attr_texts)):
+            return attrs
+        tag = (attrs.get("TAG") or "").strip().upper()
+        num = (attrs.get("TERM") or "").strip()
+        old = ins.attrs if ins is not None else {}
+        if not tag or not num or (tag == (old.get("TAG") or "").strip().upper() and
+                                  num == (old.get("TERM") or "").strip()):
+            return attrs
+        skip = ins.id if ins is not None else None
+        held = strips.number_taken(project, fp, tag, num, skip)
+        if not held:
+            return attrs
+        sh, e = held[0]
+        q = e.pin_points()[0][1] if e.pin_points() else e.pos
+        where = project.zone_text(sh, q[0], q[1]) or "sheet %s" % project.sheet_number(sh)
+        if fp:
+            where += " (panel)"
+        free = strips.free_number(project, fp, tag, skip)
+        got = self.ask_terminal_taken("%s-%s" % (tag, num), where, free)
+        if got == "free":
+            self._say("%s-%s is already used at %s: took %s-%s" % (tag, num, where, tag, free))
+            return dict(attrs, TERM=free)
+        if got == "keep":
+            return attrs
+        return None
 
     def ask_cross_reference(self, num, where):
         """A number already used: "source", "destination", "same" or None (a test replaces

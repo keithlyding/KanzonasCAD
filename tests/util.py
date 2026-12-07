@@ -23,10 +23,18 @@ def _no_answer(ask):
     return guarded
 
 
+def _terminal_unanswered(self, name, where, free):
+    """MainWindow.ask_terminal_taken with nobody to answer (a modal box would wait for ever):
+    a test typing a number its strip holds answers it (win.ask_terminal_taken = ...)."""
+    raise AssertionError("asked whether to keep terminal %s (used at %s; %s free) with nobody "
+                         "to answer" % (name, where, free))
+
+
 def window():
     from kanzonascad.main_window import MainWindow
     if not getattr(MainWindow, "_asks_guarded", False):
         MainWindow._asks_guarded = True
+        MainWindow.ask_terminal_taken = _terminal_unanswered
         MainWindow.ask_tag_digits = _no_answer(MainWindow.ask_tag_digits)
         MainWindow.ask_wire_digits = _no_answer(MainWindow.ask_wire_digits)
     w = MainWindow()
