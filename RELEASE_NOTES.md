@@ -6,6 +6,18 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.4
+
+**New**
+- A wire leaving a terminal takes the number of the wire feeding it, a dash and the terminal's
+  number: 2011 into TB902-11 comes out as 2011-11, and 10004 into TB1001-22 as 10004-22. A
+  terminal on a junction numbers the branch the same way (2011-31). Through a second
+  terminal the wire follows the last one: 2011 through TB902-11 and then TB903-4 is 2011-4.
+  Renumber the terminal and the wire follows.
+  Turn it on or off in Project properties, "Wires leaving a terminal are numbered". It's on
+  for new projects; projects made before keep the numbers they have until you turn it on. A
+  number you typed or locked stays as it is.
+
 ## 0.34.3
 
 **Fixed**

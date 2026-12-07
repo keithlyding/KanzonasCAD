@@ -2887,7 +2887,7 @@ def panel_wiring_right(project):
     them, each terminal of a device's footprint (its pins, named as the device's) carries a
     label for each of those groups, "number → landings", read across or upward, just off its
     pin. A group with a wire numbered on its own (its taps kept apart) is left out."""
-    from kanzonascad import panelwiring, pull, strips, wirenums
+    from kanzonascad import panelwiring, pull, reports, strips, wirenums
     numbered = wirenums.enabled(project)
     sheets = list(project.sheets)
     groups, unsure = {}, set()
@@ -3029,6 +3029,11 @@ def panel_wiring_right(project):
     want, skip = collections.Counter(), set()
     ends_of = {}
     on_junctions = []
+    # (("term", strip, a pole's number): (its block's unit, the pole's name, its left and right
+    # pins as shown) for a terminal block of several poles on a strip: a footprint so numbered
+    # is that pole's, its left pin the pole's left one; the battery, 0.34.4, seed 34404, step
+    # 324, TBii02-4 a block's second pole)
+    fp_pole = {}
     # (a unit's rows are told apart by its name only: unnumbered terminals of one strip share
     # it, TB8)
     names_seen = collections.Counter(u["name"] for u in units.values())
@@ -3056,6 +3061,11 @@ def panel_wiring_right(project):
                     for pn in pins:
                         if pn is not None:
                             pole_of[pn] = "%s-%s" % (btag, num)
+                    if key[0] == "term":
+                        fp_pole.setdefault(("term", key[1], num), (
+                            key, "%s-%s" % (btag, num),
+                            tuple(shown.get(pn, pn) if pn is not None else None
+                                  for pn in pins)))
                 CHECKED["wiring list: a pole of a terminal block a terminal of its own"] += 1
             for name, q in e.pin_points():
                 got = pin_ends(s, e, name, q, u["loc"])
@@ -3148,16 +3158,30 @@ def panel_wiring_right(project):
                 key = ("dev", dev_tags[tag]) if tag in dev_tags else ("tag", tag)
             else:
                 continue
+            pole = fp_pole.get(key)
+            if pole is not None:
+                key = pole[0]
             if key not in units:
                 continue
             u = units[key]
-            if u["name"] in jumpered:
+            uname = pole[1] if pole is not None else u["name"]
+            pmap = None
+            if pole is not None:
+                fpp = reports.terminal_poles(f)
+                pmap = {} if not fpp else {
+                    a: b for a, b in zip(fpp[0], pole[2]) if a is not None and b is not None}
+                CHECKED["terminal wire labels: a footprint of a block's pole"] += 1
+            if uname in jumpered:
                 # (0.32: labeled hole by hole, a label a filled hole of the footprint's
                 # terminals: those near its pins left out of the comparison below, counted)
-                jumpered_fps.append((f, u["name"]))
+                jumpered_fps.append((f, uname))
                 continue
             for name, q in f.pin_points():
-                if (u["name"], name) in skip:
+                if pmap is not None:
+                    name = pmap.get(name)
+                    if name is None:
+                        continue
+                if (uname, name) in skip:
                     unsure_here = True
                     continue
                 ends = ends_of.get(key, {}).get(name, [])
@@ -3408,9 +3432,13 @@ def stretched_clear_of_pins(project, ed, drag=False):
             continue                    # (changed again by a later step: not this edit's)
 
         def on(q, pts, inner):
-            if inner and any(G.dist(q, x) <= 1e-6 for x in (pts[0], pts[-1])):
-                return False
-            return any(G.dist_to_segment(q, a, b) <= 1e-6 for a, b in zip(pts, pts[1:]))
+            # (inner: but at the wire's two ends; a wire's run passing back over its own end,
+            # on a pin, meets that pin on the way all the same: the battery, 0.34.4, seed
+            # 34404, step 57, a wire from PLC101 pin 2 with its last piece back through it)
+            last = len(pts) - 2
+            return any(G.dist_to_segment(q, a, b) <= 1e-6 and not (inner and (
+                (j == 0 and G.dist(q, a) <= 1e-6) or (j == last and G.dist(q, b) <= 1e-6)))
+                for j, (a, b) in enumerate(zip(pts, pts[1:])))
         hit = []
         for e in s.entities.values():
             if not isinstance(e, M.Insert) or e.id in changed.get(sid, ()):
