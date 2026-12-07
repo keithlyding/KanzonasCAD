@@ -8405,11 +8405,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
 
     def op_terminal_numbers():
         # (0.34.4, the owner, Dec 7 2026: "come off a tb and the wires be the feeder wire -1,
-        # -2, -3", nested through a second terminal, in the taps' style) a wire, a strip's
-        # Terminal, a wire, another Terminal and a wire, drawn as a user does off on their own,
-        # the setting sometimes changed first: with it on, the wires in a row X, X-1, X-1a
-        # (from either end: the feeder is the one first in the numbering order, whichever way
-        # the sheet's order runs), as the style says; off, three numbers of their own
+        # -2, -3", then "whatever terminal it lands on needs to be the -wire number. For
+        # example, tb902-11 needs to be 2011-11") a wire, a strip's Terminal, a wire, another
+        # Terminal and a wire, drawn as a user does off on their own, the setting sometimes
+        # changed first: with it on, the wires in a row X, X-t, X-u ("should follow the last
+        # tb"; X-t and X-ta when t and u are one number), t and u the terminals'
+        # numbers as they are after (from either end: the feeder is the one first in the
+        # numbering order, whichever way the sheet's order runs); a terminal with no number,
+        # -1 as taps end, off a tap the other kind; off, three numbers of their own
         if not wirenums.enabled(p):
             return
         a = clear_of_drawing(s.k())
@@ -8419,7 +8422,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             with p.edit("Project properties") as ed:
                 ed.project_settings({"terminal_numbers": rnd.choice(["suffix", "own"])})
         k = s.k()
-        ts = []
+        ts, ids = [], []
         for x in (2.0, 4.0):
             before = set(s.entities)
             v.run(C.InsertCmd, lib.get("symbol", "Terminal"),
@@ -8430,6 +8433,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if len(new) != 1:
                 return
             ts.append(sorted(q for _n, q in new[0].pin_points()))
+            ids.append(new[0].id)
+        if rnd.random() < 0.7:
+            # (numbered as typed in their properties, now and then both alike: TB902-11 then
+            # TB903-4, 2011-11 and 2011-4)
+            same = rnd.random() < 0.2
+            first = str(rnd.randint(1, 40))
+            with p.edit("terminal numbers") as ed:
+                for j, i in enumerate(ids):
+                    if rnd.random() < 0.85:
+                        e = s.entities[i]
+                        ed.change(s, e.copy(attrs=dict(e.attrs, TERM=first if same or j == 0
+                                                       else str(rnd.randint(1, 40)))))
         made = []
         for q0, q1 in ((a, ts[0][0]), (ts[0][-1], ts[1][0]), (ts[1][-1], (a[0] + 6.0 * k, a[1]))):
             before = set(s.entities)
@@ -8449,16 +8464,78 @@ def _random_editing(log, out, ops, seed, drawing=None):
 
         def off(n, m, pat):
             return n.startswith(m) and re.fullmatch(pat, n[len(m):]) is not None
+        terms = [(s.entities[i].attrs.get("TERM") or "").strip() if i in s.entities else ""
+                 for i in ids]
+
+        def after(n, m, t, pat):
+            return n == m + "-" + t if t else off(n, m, pat)
+
+        def row(x, b, c, t1, t2):
+            if t1 and t2:
+                # (both numbered: each the first wire's and its terminal's)
+                if t1 == t2:
+                    return {b, c} == {x + "-" + t1, x + "-" + t1 + "a"}
+                return b == x + "-" + t1 and c == x + "-" + t2
+            return after(b, x, t1, one) and after(c, b, t2, two)
         if wirenums.terminal_mode(p) == "suffix":
-            ok = any(off(b, x, one) and off(c, b, two) for x, b, c in (nums, nums[::-1]))
-            assert ok, "wires through two terminals numbered %s (%s style), not X, X-1, X-1a" % (
-                nums, st)
-            BC.CHECKED["wires leaving a terminal: the feeder's number, then nested"] += 1
+            ok = any(row(*ns, *ts_) for ns, ts_ in ((nums, terms), (nums[::-1], terms[::-1])))
+            assert ok, "wires through two terminals %s numbered %s (%s style), not X, X-t, " \
+                "X-u" % (terms, nums, st)
+            BC.CHECKED["wires leaving a terminal: the feeder's number and the terminal's%s" % (
+                "" if all(terms) else " (one with no number: as taps end)")] += 1
         else:
             assert len(set(nums)) == 3 and not any(
                 off(n, m, TAP_END.pattern) for n in nums for m in nums if n != m), \
                 "wires through two terminals, numbers of their own: %s" % nums
             BC.CHECKED["wires leaving a terminal: numbers of their own"] += 1
+
+    def junction_numbers(before_wires, after_wires, t, run, branch, shape, loose=(), others=()):
+        """A terminal put on a junction: its wires as before, but the branch's number, worked
+        out here from the project's settings and the run's number (0.34.4, the owner: "tb902-11
+        needs to be 2011-11"; his TB902-31 on a junction of 2011, its branch 2011-31). The run
+        and every wire away from it keep their numbers; numbered from the run, the branch is
+        the run's number, a dash and the terminal's, a letter after it when that is taken;
+        through the tap numbering instead (the project's taps numbered the same as the run,
+        wires leaving a terminal numbered on their own, the terminal with no number yet, no
+        numbering) it keeps its own. A + has no branch: each wire there keeps its number or
+        takes another's, a dash and the terminal's. Drops left off the bus (loose) are taps
+        still: numbered as the project numbers taps (448-1, 448a: the run's and more). Others: the branches of other terminals
+        put on the same run at once, each checked with its own."""
+        from kanzonascad import wirenums
+        was = {x[0]: x[2] for x in before_wires}
+        now = {x[0]: x[2] for x in after_wires}
+        term = (t.attrs.get("TERM") or "").strip()
+        st = p.settings
+        on = (wirenums.enabled(p) and st.get("terminal_numbers") == "suffix" and
+              st.get("tap_numbers", "same") != "same" and term)
+        for i in now:
+            if i in run or i in loose or i in others or (i in branch and on):
+                continue
+            assert now[i] == was[i], "a terminal at a %s renumbered wire %r: %r -> %r" % (
+                shape, i, was[i], now[i])
+        runs = {now[i] for i in run}
+        if shape == "plus":
+            for i in run:
+                assert now[i] == was[i] or on and any(
+                    re.fullmatch(re.escape(x) + "-" + re.escape(term) + "[a-z]*", now[i] or "")
+                    for x in runs if x and x != now[i]), \
+                    "a terminal on a + renumbered %r -> %r" % (was[i], now[i])
+            return
+        assert all(now[i] == was[i] for i in run), "the run's number changed at a %s: %r" % (
+            shape, [(was[i], now[i]) for i in run])
+        r = next(iter(runs)) if len(runs) == 1 else None
+        taps = st.get("tap_numbers", "same")
+        for i in loose:
+            assert not r or now[i] is None or taps == "own" or (
+                now[i] == r if taps == "same" else now[i].startswith(r) and now[i] != r), \
+                "a drop off %s numbered %r, taps numbered %s" % (r, now[i], taps)
+        if not on or not r:
+            return
+        for i in branch:
+            assert re.fullmatch(re.escape(r) + "-" + re.escape(term) + "[a-z]*", now[i] or ""), \
+                "the branch off %s at %s-%s numbered %r, not %s-%s" % (
+                    r, t.attrs.get("TAG"), term, now[i], r, term)
+        BC.CHECKED["a terminal on a junction: its branch the run's number and the terminal's"] += 1
 
     def op_terminal_tee():
         # (the owner, Dec 1 2026, replacing 0.31.1's pin on the tee) a strip's Terminal
@@ -8510,9 +8587,20 @@ def _random_editing(log, out, ops, seed, drawing=None):
         mid = ((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2)
         assert G.dist(mid, a) <= 1e-9, "the terminal at a %s isn't centered on it: %r, %r" % (
             shape, mid, a)
+        if rnd.random() < 0.6:
+            # (numbered, as typed in its properties: TB902-31's branch 2011-31, junction_numbers)
+            with p.edit("terminal number") as ed:
+                t = ed.change(s, t.copy(attrs=dict(t.attrs, TERM=str(rnd.randint(1, 40)))))
         after_wires = sorted((w.id, tuple(map(tuple, w.points)), w.num) for w in s.wires())
-        assert after_wires == before_wires, "a terminal at a %s changed its wires: %r -> %r" % (
-            shape, before_wires, after_wires)
+        assert [x[:2] for x in after_wires] == [x[:2] for x in before_wires], \
+            "a terminal at a %s changed its wires: %r -> %r" % (shape, before_wires, after_wires)
+        here = {w.id for w in s.wires() if w.touches(a, wires.TOL)}
+        across = {w.id for w in s.wires() if w.id in here and
+                  abs(G.dist(w.points[0], w.points[-1]) - abs(
+                      (w.points[-1][0] - w.points[0][0]) * u[0] +
+                      (w.points[-1][1] - w.points[0][1]) * u[1])) <= 1e-9}
+        junction_numbers(before_wires, after_wires, t, across if shape != "plus" else here,
+                         set() if shape == "plus" else here - across, shape)
         assert ways(a) == before_ways, "the junction's ways changed"
         assert not any(G.dist(q, a) <= 1e-6 for q in wires.junctions(s)), \
             "a dot still shows under the terminal at a %s" % shape
@@ -8615,7 +8703,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if start is not None:
             assert nums[0] >= start, "numbered from %d, not %d" % (nums[0], start)
         after_wires = sorted((w.id, tuple(map(tuple, w.points)), w.num) for w in s.wires())
-        assert after_wires == before_wires, "Terminals on junctions changed wires"
+        assert [x[:2] for x in after_wires] == [x[:2] for x in before_wires], \
+            "Terminals on junctions changed wires"
+        bus_id = next(w.id for w in s.wires() if w.id not in {x.id for x in drops} and
+                      w.touches(at(0.0), wires.TOL) and w.touches(at((n + 1) * k), wires.TOL))
+        for i in picked:
+            q = at((i + 1) * k)
+            junction_numbers(before_wires, after_wires, at_[(round(q[0], 6), round(q[1], 6))],
+                             {bus_id}, {drops[i].id}, "bus",
+                             loose={x.id for j, x in enumerate(drops) if j not in picked},
+                             others={x.id for j, x in enumerate(drops) if j in picked and j != i})
         if len(set(nums)) > 1:
             st = next((x for x in strips.find(p) if x.tag.upper() == tag), None)
             assert st is not None and any({str(x) for x in nums} <= set(g)

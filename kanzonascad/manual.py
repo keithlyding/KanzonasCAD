@@ -1918,14 +1918,20 @@ don't join wires, so the number changes through a device or a terminal.</li>
 <li><b>Wires leaving a terminal</b> are numbered as Project properties, Schematic, <b>Wires
 leaving a terminal are numbered</b> says:
 <ul>
-<li><b>The feeding wire's number with -1, -2, -3</b> (new projects): the wire feeding a
-terminal keeps its number, and each other wire on the terminal takes it with -1, -2... in the
-sheet's numbering order: 8012 into TB801, 8012-1 out of it. Through a second terminal the next
-level takes a letter, as a tap off a tap does: 8012-1a; then 8012-1a1. The wire feeding a
-terminal is the one of its wires first in the numbering order (across and down: the one to the
-left or above). The numbers end as <b>Tap numbers end in</b> says (-1, a or -a), and the -1,
--2 count on with the taps off the same wire. On a terminal block of several poles, each pole is
-a terminal of its own. Terminal count doesn't count them as taps.</li>
+<li><b>The feeding wire's number and the terminal's</b> (new projects): the wire feeding a
+terminal keeps its number, and each other wire on the terminal takes it with a dash and the
+terminal's number: 2011 into TB902-11, 2011-11 out of it; 10004 into TB1001-22, 10004-22.
+Through a second terminal the wire follows the last terminal: the first wire's number and
+that terminal's, 2011-11 into TB903-4 gives 2011-4 (a number you typed on the wire between,
+555, gives 555-4). A
+terminal on a junction (placed on a tee of a run and a drop) feeds the branch from the run: the
+run keeps its number, the branch takes it with the terminal's, 2011-31. Renumber the terminal
+and its wire follows. The wire feeding a terminal is the one of its wires first in the
+numbering order (across and down: the one to the left or above). On a terminal block of
+several poles each pole is a terminal of its own, with its pole's number. Two wires off one
+feeder through terminals of the same number (TB902-5 and TB903-5) take 2011-5 and 2011-5a. A
+terminal with no number yet gives -1, -2 instead, ending as <b>Tap numbers end in</b> says.
+Terminal count doesn't count them as taps.</li>
 <li><b>A number of their own</b> (projects from before 0.34.4 keep this one): each takes the
 next free number of its page.</li>
 </ul>

@@ -146,9 +146,10 @@ DEFAULT_SETTINGS = {
     # tap in order, on to start; a project from before keeps "same")
     "tap_numbers": "suffix",
     # a wire leaving a terminal: "suffix" the number of the wire feeding the terminal (the one
-    # first in the numbering order on it) with -1, -2... as a tap's (8012-1; through a second
-    # terminal, 8012-1a), or "own" a number of its own (the owner, Dec 7 2026: "come off a tb
-    # and the wires be the feeder wire -1, -2, -3", nested, in the taps' style; on for new
+    # first in the numbering order on it), a dash and the terminal's number (2011-11 off
+    # TB902-11; through a second terminal the first wire's and the last terminal's, 2011-4;
+    # a terminal with no number, -1 as taps end), or "own" a number of its own (the owner,
+    # Dec 7 2026: "tb902-11 needs to be 2011-11", "should follow the last tb"; on for new
     # projects, a project from before keeps "own")
     "terminal_numbers": "suffix",
     "wire_number_height": 0.08,

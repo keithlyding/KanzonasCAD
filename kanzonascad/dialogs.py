@@ -807,21 +807,25 @@ def project_properties(parent, project, tab=0):
     form.addRow("Wires tapped off a wire are numbered", taps)
     terms = QComboBox()
     terms.setObjectName("terminal_numbers")
-    for key, label in (("suffix", "The feeding wire's number with -1, -2, -3 (8012-1, 8012-2...)"),
+    for key, label in (("suffix", "The feeding wire's and the terminal's (2011-11 off "
+                                  "TB902-11)"),
                        ("own", "A number of their own")):
         terms.addItem(label, key)
     terms.setCurrentIndex(max(terms.findData(st.get("terminal_numbers", "own")), 0))
     terms.setToolTip("The wires on a terminal other than the one feeding it (the one first in "
-                     "the numbering order): with -1, -2... in the numbering order, ending as "
-                     "taps do (Tap numbers end in); through a second terminal, a, b... "
-                     "(8012-1a). A number typed on a wire stays.")
+                     "the numbering order; on a junction, the branch off the run): its number, "
+                     "a dash and the terminal's, 2011-11 off TB902-11; through a second "
+                     "terminal, the first wire's and the last terminal's, 2011-4 off TB903-4. "
+                     "A terminal with no number yet: -1, "
+                     "-2..., as taps end. A number typed on a wire stays.")
     form.addRow("Wires leaving a terminal are numbered", terms)
     tstyle = QComboBox()
     tstyle.setObjectName("tap_style")
     for key, label in TAP_STYLE_LABELS:
         tstyle.addItem(label, key)
     tstyle.setCurrentIndex(max(tstyle.findData(st.get("tap_style", "-1")), 0))
-    tstyle.setToolTip("How a tap's number ends when taps (or wires leaving a terminal) take the "
+    tstyle.setToolTip("How a tap's number ends when taps (or wires leaving a terminal with no "
+                      "number) take the "
                       "wire's number with a suffix: "
                       "2007-1, 2007a or 2007-a; a tap off a tap takes the other kind (2007-1a, "
                       "2007a1, 2007-a1). A sheet (Sheet properties) or a wire (its Wire number "
