@@ -1779,12 +1779,19 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 lock, why = got
                 try:
                     p = M.Project.load(path)
+                except M.NewerFileError as ex:
+                    if lock is not None:
+                        lock.release()
+                    self.tell_newer_file(path, ex.saved_by, False)
+                    return None
                 except Exception:               # (said below, with the lock taken away first)
                     if lock is not None:
                         lock.release()
                     raise
                 p.lock = lock
                 d = self.add_document(p)
+                if M.newer_than_running(p.saved_by):
+                    self.tell_newer_file(path, p.saved_by, True)
                 if why:
                     self.set_read_only(d, why)
                 self._put_back_kinds(d)
@@ -1793,6 +1800,29 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             return None
         self._remember(path)
         return d
+
+    def tell_newer_file(self, path, saved_by, opened):
+        """A project saved by a later KanzonasCAD than this one (the owner, Dec 7 2026: "I
+        would rather drawings would know what version they were created on and let the user
+        know"): which version saved it and which this is, and Check for updates... offered.
+        opened: it opened all the same (nothing in it this version can't read)."""
+        from . import __version__
+        name = os.path.basename(path)
+        if opened:
+            text = ("%s was saved with KanzonasCAD %s, and this is KanzonasCAD %s.\n\nIt "
+                    "opened, but anything a later version added to it may not show here, "
+                    "and saving it with this version would leave that out. Update KanzonasCAD "
+                    "before you change it." % (name, saved_by, __version__))
+        else:
+            text = ("%s was saved with KanzonasCAD %s, and this is KanzonasCAD %s.\n\nIt "
+                    "holds something added after this version, so it can't be opened here. "
+                    "Update KanzonasCAD and open it again." % (name, saved_by, __version__))
+        box = QMessageBox(QMessageBox.Warning, APP, text, QMessageBox.NoButton, self)
+        update = box.addButton("Check for updates...", QMessageBox.AcceptRole)
+        box.addButton(QMessageBox.Close)
+        box.exec()
+        if box.clickedButton() is update:
+            self.check_updates(True)
 
     def _put_back_kinds(self, d):
         """A project opened that lost a symbol or footprint to one of the other kind with

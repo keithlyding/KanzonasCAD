@@ -6,6 +6,15 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.2
+
+**New**
+- Each project now records the KanzonasCAD version that saved it. Opened with an older version,
+  it says which version saved it and which one is running ("saved with KanzonasCAD 0.35, and
+  this is KanzonasCAD 0.34.2"), with a button to check for updates. One that holds something the
+  older version can't read doesn't open; one it can read opens with a warning. (Versions before
+  0.34.2 don't know to say this.)
+
 ## 0.34.1
 
 **Fixed**

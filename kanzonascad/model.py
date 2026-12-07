@@ -20,6 +20,44 @@ FORMAT = "kanzonascad"
 FORMAT_VERSION = 1
 FILE_SUFFIX = ".kzcad"
 
+
+def version_tuple(text):
+    """'v0.3.1' -> (0, 3, 1). The first part that isn't a number ends it."""
+    parts = []
+    for p in str(text).strip().lstrip("vV").split("."):
+        digits = ""
+        for ch in p:
+            if not ch.isdigit():
+                break
+            digits += ch
+        if not digits or len(digits) > 9:
+            break
+        parts.append(int(digits))
+    return tuple(parts)
+
+
+def running_version():
+    """The version of KanzonasCAD running (saved in each project as saved_by)."""
+    from . import __version__
+    return __version__
+
+
+def newer_than_running(saved_by):
+    """Was a project saved by a later KanzonasCAD than this one?"""
+    return bool(saved_by) and version_tuple(saved_by) > version_tuple(running_version())
+
+
+class NewerFileError(ValueError):
+    """A project a later KanzonasCAD saved, with something this one can't read (the owner, Dec
+    7 2026: a drawing made at work on 0.33 with a detail view's callout, opened at home on
+    0.32, said only that it couldn't read a callout)."""
+    def __init__(self, saved_by, why):
+        self.saved_by, self.mine, self.why = saved_by, running_version(), why
+        super().__init__("This project was saved with KanzonasCAD %s, and this is KanzonasCAD "
+                         "%s: it holds something added after this version (%s). Update "
+                         "KanzonasCAD (Help > Check for updates...) and open it again." % (
+                             saved_by, self.mine, why))
+
 # ANSI sheet sizes, inches (landscape)
 SHEET_SIZES = {
     "ANSI A (11 x 8.5)": (11.0, 8.5),
@@ -4649,6 +4687,7 @@ class Project:
         self.undo_stack = []
         self.redo_stack = []
         self.saved_at = 0           # len(undo_stack) when last saved (or -1: never matches)
+        self.saved_by = ""          # the version that saved the file opened ("": none said)
         # (prefix, page) numbering couldn't give a tag in the edit going on (its count past the
         # project's digits: tags.give); when the edit ends, on_tags_full(project, them) is
         # called (the window asks whether to switch to three-digit counts), when it is set
@@ -4982,7 +5021,8 @@ class Project:
 
     # ---- storing ---------------------------------------------------------------------------
     def to_dict(self):
-        return {"format": FORMAT, "version": FORMAT_VERSION, "fields": dict(self.fields),
+        return {"format": FORMAT, "version": FORMAT_VERSION, "saved_by": running_version(),
+                "fields": dict(self.fields),
                 "zone_format": self.zone_format, "settings": dict(self.settings),
                 "layers": [lay.to_dict() for lay in self.layers.values()],
                 "title_block": [e.to_dict() for e in self.title_block.entities.values()],
@@ -4992,10 +5032,25 @@ class Project:
 
     @classmethod
     def from_dict(cls, d):
+        """The project d holds; saved by a later KanzonasCAD with something this one can't
+        read, NewerFileError, saying which version saved it. Its saved_by: the version that
+        saved it ("" before 0.34.2, which didn't say)."""
         if d.get("format") != FORMAT:
             raise ValueError("not a KanzonasCAD project")
-        if int(d.get("version", 1)) > FORMAT_VERSION:
-            raise ValueError("this project was saved by a newer KanzonasCAD")
+        saved_by = str(d.get("saved_by") or "")
+        try:
+            if int(d.get("version", 1)) > FORMAT_VERSION:
+                raise ValueError("this project was saved by a newer KanzonasCAD")
+            p = cls._from_dict(d)
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as ex:
+            if newer_than_running(saved_by):
+                raise NewerFileError(saved_by, ex) from ex
+            raise
+        p.saved_by = saved_by
+        return p
+
+    @classmethod
+    def _from_dict(cls, d):
         p = cls()
         p.fields.update(d.get("fields", {}) or {})
         p.revisions = [clean_revision(r) for r in d.get("revisions", []) or []]
