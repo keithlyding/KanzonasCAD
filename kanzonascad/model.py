@@ -2701,7 +2701,7 @@ class BlockDef:
                  builtin=False, wiring="", attr_texts=(), manufacturer="", family="",
                  series="", catalog="", rail_pos=None, own_colors=False, show_pins=False,
                  phases="", label_sizes=None, label_rot=None, label_as_set=(), no_fp=False,
-                 holes=0, label_joins=None, label_at=None):
+                 holes=0, label_joins=None, label_at=None, label_show=""):
         self.name = str(name)
         self.kind = kind if kind in BLOCK_KINDS else "symbol"
         self.entities = list(entities)
@@ -2797,6 +2797,11 @@ class BlockDef:
         # all copies follow"): {KEY (label_size_key): (x, y) in the block}; a line not listed
         # stacks at the label spot (label_point), and one dragged on a copy keeps its own
         self.label_at = clean_label_at(label_at)
+        # the lines a copy placed shows to start (Block properties, Label lines, Shown to
+        # start: the owner, Dec 8 2026, "so I can specify which attributes are shown by
+        # default"), a label as a copy keeps it ("tag,IP"); "": the project's (New
+        # footprints show)
+        self.label_show = ",".join(label_keys(label_show))
         # what a copy of it with no tag yet shows before its "?": "" its prefix (CR?), or the
         # letter its project's tags are made of (K? in a project of IEC 60617 symbols). Not
         # kept in the file: set by the project it is in (Project.sync_tag_letters)
@@ -2826,7 +2831,8 @@ class BlockDef:
                     {"holes": self.holes} if self.holes else {}) | (
                     {"label_joins": dict(self.label_joins)} if self.label_joins else {}) | (
                     {"label_at": {k: list(v) for k, v in self.label_at.items()}}
-                    if self.label_at else {})
+                    if self.label_at else {}) | (
+                    {"label_show": self.label_show} if self.label_show else {})
 
     @classmethod
     def from_dict(cls, d, builtin=False):
@@ -2840,7 +2846,7 @@ class BlockDef:
                    d.get("own_colors", False), d.get("show_pins", False),
                    d.get("phases", ""), d.get("label_sizes"), d.get("label_rot"),
                    d.get("label_as_set", ()), d.get("no_fp", False), d.get("holes", 0),
-                   d.get("label_joins"), d.get("label_at"))
+                   d.get("label_joins"), d.get("label_at"), d.get("label_show", ""))
 
     @property
     def shown_name(self):
@@ -3187,6 +3193,14 @@ def footprint_attrs(defn):
         if _LABEL_ATTR.match(k) and k not in LABELS.values() and k != "TERM" and k not in out:
             out.append(k)
     return out + [k for k in defn.label_joins if k not in out]
+
+
+def label_to_start(settings, defn):
+    """What a footprint placed shows to start: its block's Shown to start lines, else the
+    project's New footprints show ("" none)."""
+    if defn is not None and defn.kind == "footprint" and defn.label_show:
+        return defn.label_show
+    return settings.get("footprint_label", "tag")
 
 
 def label_name(key):

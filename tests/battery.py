@@ -5495,6 +5495,90 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     shown, key, now[line], q)
             BC.CHECKED["label line spots: every copy follows its block"] += 1
 
+    def op_fp_shown_to_start():
+        # (the owner, Dec 8 2026: "so I can specify which attributes are shown by default")
+        # a footprint's Shown to start lines ticked at random in Block properties, saved, its
+        # copies updated or not and offered the lines or not: the library keeps the lines
+        # ticked, in the table's order; the copies show them after Yes to both, keep their own
+        # otherwise; a copy then placed shows them (none ticked: the project's New
+        # footprints show)
+        from unittest import mock
+        from PySide6.QtWidgets import QCheckBox, QDialog, QTableWidget
+        from kanzonascad import library_panel
+        names = sorted(n for n, d in lib.blocks("footprint")[0].items())
+        if not names:
+            return
+        # (mostly one with copies in the project, to offer them the lines)
+        placed_names = [n for n in names if BE.copies(p, M.project_block_name(
+            p, n, "footprint"))]
+        shown = rnd.choice(placed_names if placed_names and rnd.random() < 0.8 else names)
+        ticked = []
+
+        def tick(dlg):
+            t = dlg.findChild(QTableWidget, "label_sizes")
+            for r in range(t.rowCount()):
+                k = t.item(r, 0).data(library_panel.Qt.UserRole)
+                box = dlg.findChild(QCheckBox, "label_shown_" + k)
+                box.setChecked(rnd.random() < 0.3)
+                if box.isChecked():
+                    ticked.append(k.lower() if k.lower() in M.LABELS else k)
+            return QDialog.Accepted
+        update = QMessageBox.Yes if rnd.random() < 0.8 else QMessageBox.No
+        offer = rnd.choice([QMessageBox.Yes, QMessageBox.No])
+        asked = []
+
+        def answer(_parent, _title, text, *a, **k):
+            asked.append(text)
+            return offer if text.startswith("Show ") else update
+        pname = M.project_block_name(p, shown, "footprint")
+        had = pname in p.blocks
+        was = {(sh.id, e.id): e.label for sh, e in BE.copies(p, pname)} if had else {}
+        old = p.blocks[pname].label_show if pname in p.blocks else None
+        with mock.patch.object(QDialog, "exec", tick), \
+                mock.patch.object(QMessageBox, "question", side_effect=answer):
+            new = win.block_properties("footprint", shown)
+        if new is None:
+            return
+        want = ",".join(ticked)
+        assert lib.get("footprint", shown).label_show == want, \
+            "%s's Shown to start %r, ticked %r" % (shown, lib.get("footprint", shown).label_show,
+                                                  want)
+        # (a copy placed takes the project's block: the library's when it had none, else the
+        # one Update gave it)
+        take = not had or (was and update == QMessageBox.Yes)
+        offered = [q for q in asked if q.startswith("Show ")]
+        if not take:
+            assert not offered, "the copies offered lines with no update"
+            return
+        assert bool(offered) == bool(was and want and want != old), \
+            "the copies %s offered %r (was %r)" % ("were" if offered else "weren't", want, old)
+        for sh, e in BE.copies(p, pname):
+            got = e.label
+            if offered and offer == QMessageBox.Yes:
+                assert got == want, "a copy of %s shows %r after Yes, not %r" % (shown, got,
+                                                                                 want)
+                BC.CHECKED["Shown to start: the copies placed take it"] += 1
+            elif (sh.id, e.id) in was:
+                assert got == was[(sh.id, e.id)], "a copy of %s changed its lines: %r to %r" % (
+                    shown, was[(sh.id, e.id)], got)
+                BC.CHECKED["Shown to start: the copies keep their own"] += 1
+        o = clear_of_drawing(s.k())
+        if o is None:
+            return
+        before = set(s.entities)
+        v.run(C.InsertCmd, lib.get("footprint", shown), {})
+        if v.cmd is not None:
+            v.input_text(fmt(o))
+        finish()
+        placed = [e for i, e in s.entities.items() if i not in before and
+                  isinstance(e, M.Insert) and e.defn is not None and
+                  e.defn.kind == "footprint"]
+        if len(placed) == 1:
+            exp = want or p.settings.get("footprint_label", "tag")
+            assert (placed[0].label or "") == exp, "a copy of %s placed shows %r, not %r" % (
+                shown, placed[0].label, exp)
+            BC.CHECKED["Shown to start: a copy placed shows it"] += 1
+
     def op_ratings():
         # (0.17.5) a symbol's attributes window, as a double-click opens it: its ratings typed
         # (a plain number or words), one hidden or shown, one turned; the drawing shows each
@@ -9869,7 +9953,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),

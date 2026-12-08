@@ -1,4 +1,4 @@
-"""Each label line of a footprint placed in its block (the owner, Dec 8 2026: "I also need to
+"""Each label line of a footprint placed in its block, and the lines shown to start (the owner, Dec 8 2026: "I also need to
 be able to move the attributes in the block editing, so I don't have to manually move them
 one by one. Right now, the only attribute I can relocate is the label"; then "For each label
 line in block editing, I would like the attributes placed separately so all copies follow").
@@ -6,15 +6,22 @@ line in block editing, I would like the attributes placed separately so all copi
 Edit block shows a marker for each line (TAG, the block's own attributes and joined lines) on
 layer BLOCK LABEL LINES. One moved goes there on every copy, turned and flipped with it; the
 other lines close up at the label spot; a line a copy has dragged keeps its own place. One left
-where it opened, or erased, stays in the label's stack."""
+where it opened, or erased, stays in the label's stack.
+
+Then (the owner, Dec 8 2026: "Each of those, in block editing, can be changed so I can specify
+which attributes are shown by default"): Block properties' Label lines has Shown to start; a
+copy placed shows those lines (none ticked: the project's New footprints show), and saving
+offers them to the copies already placed, in the same step."""
 import tempfile
 import unittest
+from unittest import mock
 
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QCheckBox, QDialog, QMessageBox
 
 from tests.util import APP, window
 
 from kanzonascad import block_editor as BE
+from kanzonascad import commands as C
 from kanzonascad import model as M
 
 FP = "Spots drive 0835"
@@ -146,6 +153,66 @@ class EditBlock(unittest.TestCase):
         self.assertEqual(where(b)["IP"], (19.5, 11.5))
         self.p.undo()
         self.assertNotEqual(where(self.panel.entities[self.a.id])["IP"], (11.5, 10.5))
+
+
+class ShownToStart(EditBlock):
+    def test_kept_and_used_when_placed(self):
+        d = drive()
+        d.label_show = "tag,IP"
+        d2 = M.BlockDef.from_dict(d.to_dict())
+        self.assertEqual(d2.label_show, "tag,IP")
+        self.assertEqual(M.BlockDef(FP, "footprint", label_show="tag, no good,IP").label_show,
+                         "tag,IP")
+        self.assertEqual(M.label_to_start({"footprint_label": "cat"}, d2), "tag,IP")
+        self.assertEqual(M.label_to_start({"footprint_label": "cat"}, drive()), "cat")
+        self.win.library.save_block(d2)
+        with self.p.edit("updated") as ed:
+            ed.block(M.BlockDef.from_dict(d2.to_dict()))
+        self.v.osnap_on = self.v.snap_on = self.v.polar_on = self.v.ortho_on = False
+        before = set(self.panel.entities)
+        self.v.run(C.InsertCmd, self.win.library.get("footprint", FP), {})
+        self.v.input_text("40,40")
+        self.v.cancel()
+        new = [e for i, e in self.panel.entities.items() if i not in before]
+        self.assertEqual([e.label for e in new], ["tag,IP"])
+
+    def test_ticked_in_block_properties_and_offered_to_the_copies(self):
+        asked = []
+
+        def tick(dlg):
+            for k in ("TAG", "IP"):
+                box = dlg.findChild(QCheckBox, "label_shown_" + k)
+                self.assertFalse(box.isChecked())
+                box.setChecked(True)
+            return QDialog.Accepted
+
+        def answer(_parent, _title, text, *a, **k):
+            asked.append(text)
+            return QMessageBox.Yes
+        with mock.patch.object(QDialog, "exec", tick), \
+                mock.patch.object(QMessageBox, "question", side_effect=answer):
+            self.win.edit_block("footprint", FP)
+            new = self.win.block_properties()
+            self.assertTrue(self.win.save_block())
+        self.assertEqual(new.label_show, "tag,IP")
+        self.assertEqual(self.win.library.get("footprint", FP).label_show, "tag,IP")
+        self.assertTrue(any(q.startswith("Show Tag, IP on the 2 copies") for q in asked), asked)
+        self.assertEqual([self.panel.entities[e.id].label for e in (self.a, self.b)],
+                         ["tag,IP", "tag,IP"])
+
+    def test_no_keeps_each_copys_own(self):
+        with self.p.edit("own") as ed:
+            ed.change(self.panel, self.panel.entities[self.a.id].copy(label="tag"))
+        d = drive()
+        d.label_show = "IP"
+        steps = len(self.p.undo_stack)
+
+        def answer(_parent, _title, text, *a, **k):
+            return QMessageBox.No if text.startswith("Show") else QMessageBox.Yes
+        with mock.patch.object(QMessageBox, "question", side_effect=answer):
+            self.win._offer_update(self.win._drawing_doc(), d, FP, {})
+        self.assertEqual(self.panel.entities[self.a.id].label, "tag")
+        self.assertEqual(len(self.p.undo_stack), steps + 1)
 
 
 if __name__ == "__main__":

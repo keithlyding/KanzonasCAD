@@ -462,11 +462,31 @@ class BlockEditing:
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
             if r != QMessageBox.Yes:
                 on_rail = []
+        # (its Shown to start lines changed: offered to the copies already placed too, each
+        # one's own choice of lines replaced; the owner, Dec 8 2026, "so I can specify which
+        # attributes are shown by default")
+        relabel = []
+        if defn.kind == "footprint" and defn.label_show and defn.label_show != got.label_show:
+            names = ", ".join(M.label_name(k) for k in M.label_keys(defn.label_show))
+            r = QMessageBox.question(
+                self, "Update blocks", "Show %s on %s too? (Each one's own choice of lines "
+                "is replaced; Undo takes it back.)" % (names, what),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+            if r == QMessageBox.Yes:
+                relabel = BE.copies(doc.project, old_name)
         with doc.project.edit("Update %s" % defn.name) as ed:
             count, stranded = BE.update_copies(ed, doc.project, defn, old_name, pin_map,
                                                keep_on_rail=on_rail)
+            h = float(doc.project.settings.get("fp_label_height", 0.08))
+            for sh, e in relabel:
+                cur = sh.entities.get(e.id)
+                if cur is not None and cur.label != defn.label_show:
+                    ed.change(sh, cur.copy(label=defn.label_show,
+                                           tag_h=cur.tag_h or h * sh.k()))
         msg = "Updated %d cop%s of %s in %s" % (count, "ies" if count != 1 else "y",
                                                  defn.shown_name, doc.name())
+        if relabel:
+            msg += ", showing %s" % defn.label_show
         if on_rail:
             msg += "; %d moved to stay on their DIN rail" % len(on_rail)
         if stranded:

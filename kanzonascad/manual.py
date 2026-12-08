@@ -2878,6 +2878,13 @@ for every footprint in the project (projects made before 0.18.1 take 0.08" when 
 labels were the tag height). An empty tag or description shows "?"; an empty rating shows no
 line. It prints and goes into PDF and DXF exports. Changing the tag, part number or
 description (double-click the footprint) changes the label.
+<b>Lines shown to start:</b> Block properties..., <b>Label lines</b>, has a <b>Shown to
+start</b> tick for each line (in a block's tab too). A copy of the footprint you place then
+shows the lines ticked (a drive's Tag and IP, say); with none ticked it shows what the
+project's <b>New footprints show</b> says (Project properties). A joined line typed in
+Joined lines is listed there once the block is saved (open Block properties again). Saving
+the block with its copies updated then asks whether the copies already placed show those lines
+too: Yes replaces each one's own choice of lines, in the same step (Undo takes it back).
 <b>A size for each line:</b> a footprint block can give each of its label lines a text size
 of its own (Block properties..., <b>Label lines</b>: a size beside Tag, Part number, each
 rating and the rest, in inches on paper; blank takes the project's Footprint label height),

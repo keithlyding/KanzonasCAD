@@ -635,7 +635,7 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     sizes = joins = None
     if defn is not None:
         sizes = label_sizes_table(defn.label_sizes, defn.label_rot, defn.label_as_set,
-                                  M.footprint_attrs(defn))
+                                  M.footprint_attrs(defn), defn.label_show)
         form.addRow("Label lines", sizes)
         # (lines made of its attributes: the owner, Dec 8 2026, an IP address from its
         # network's first three numbers and each drive's own)
@@ -729,6 +729,7 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
         out["label_sizes"] = table_label_sizes(sizes)
         out["label_rot"], out["label_as_set"] = table_label_turns(sizes)
         out["label_joins"] = M.parse_label_joins(joins.toPlainText())
+        out["label_show"] = table_label_shown(sizes)
     return out
 
 
@@ -756,16 +757,19 @@ def _size_box(name, value, blank):
     return b
 
 
-def label_sizes_table(sizes, rot=None, as_set=(), more=()):
+def label_sizes_table(sizes, rot=None, as_set=(), more=(), show=None):
     """Block properties' Label lines: a line for each label line a footprint can show, with
     its size (paper inches; blank: the project's Footprint label height), its angle (degrees
     from the footprint's own direction; blank: read across, or upward on a part turned
-    sideways) and Keep readable."""
+    sideways), Keep readable and, given show (its block's label_show), Shown to start."""
     rot = rot or {}
-    keys = label_size_lines(list(more) + list(sizes) + list(rot) + list(as_set))
-    t = QTableWidget(len(keys), 4)
+    shown = [M.label_size_key(k) for k in M.label_keys(show or "")]
+    keys = label_size_lines(list(more) + list(sizes) + list(rot) + list(as_set) + shown)
+    cols = 4 if show is None else 5
+    t = QTableWidget(len(keys), cols)
     t.setObjectName("label_sizes")
-    t.setHorizontalHeaderLabels(["Label line", "Text size", "Angle", "Keep readable"])
+    t.setHorizontalHeaderLabels(["Label line", "Text size", "Angle", "Keep readable",
+                                 "Shown to start"][:cols])
     t.verticalHeader().hide()
     t.setEditTriggers(QAbstractItemView.NoEditTriggers)
     t.setSelectionMode(QAbstractItemView.NoSelection)
@@ -789,8 +793,13 @@ def label_sizes_table(sizes, rot=None, as_set=(), more=()):
         c.setObjectName("label_readable_" + k)
         c.setChecked(k not in as_set)
         t.setCellWidget(r, 3, c)
+        if show is not None:
+            c = QCheckBox()
+            c.setObjectName("label_shown_" + k)
+            c.setChecked(k in shown)
+            t.setCellWidget(r, 4, c)
     t.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-    for c in (1, 2, 3):
+    for c in range(1, cols):
         t.horizontalHeader().setSectionResizeMode(c, QHeaderView.ResizeToContents)
     # (four lines shown, the rest scrolled to: the window fits a small screen)
     t.setFixedHeight(t.horizontalHeader().sizeHint().height() + 2 * t.frameWidth() +
@@ -800,8 +809,21 @@ def label_sizes_table(sizes, rot=None, as_set=(), more=()):
                  "footprint's own direction, so a copy turned 90 degrees keeps its lines as "
                  "they are on the part; automatic, read across (or upward on a part turned "
                  "sideways). Keep readable: a line that would read upside down or from the "
-                 "left is drawn facing you. A copy can have its own (its attributes window).")
+                 "left is drawn facing you. A copy can have its own (its attributes window)." +
+                 ("" if show is None else " Shown to start: the lines a copy you place shows; "
+                  "none ticked, the project's New footprints show (Project properties)."))
     return t
+
+
+def table_label_shown(t):
+    """The Shown to start lines of a Label lines table, as a copy's label keeps them
+    ("tag,IP"; none ticked: "")."""
+    out = []
+    for r in range(t.rowCount()):
+        k = t.item(r, 0).data(Qt.UserRole)
+        if t.columnCount() > 4 and t.cellWidget(r, 4).isChecked():
+            out.append(k.lower() if k.lower() in M.LABELS else k)
+    return ",".join(out)
 
 
 def table_label_sizes(t):
@@ -842,7 +864,8 @@ def block_with_details(defn, details):
         d["phases"] = details.get("phases", d.get("phases", ""))
         d["no_fp"] = bool(details.get("no_fp", d.get("no_fp", False)))
         d["holes"] = int(details.get("holes", d.get("holes", 0)) or 0)
-        for k in ("label_sizes", "label_rot", "label_as_set", "label_joins", "label_at"):
+        for k in ("label_sizes", "label_rot", "label_as_set", "label_joins", "label_at",
+                  "label_show"):
             d.pop(k, None)                  # (a footprint's)
         if d.get("tag_pos") is None and defn.kind != "symbol" and defn.entities:
             # (a footprint becoming a symbol: its tag above its drawing, as Make block puts it)
@@ -859,6 +882,8 @@ def block_with_details(defn, details):
             d["label_as_set"] = list(details.get("label_as_set", ()))
         if "label_joins" in details:
             d["label_joins"] = dict(details["label_joins"])
+        if "label_show" in details:
+            d["label_show"] = details["label_show"]
     pin_map = {}
     names = details.get("pin_names") or []
     if d["kind"] == "symbol" and len(names) == len(defn.pins):
