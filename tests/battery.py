@@ -8086,8 +8086,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # such, the family it heads)
             if n in made:
                 continue
-            pre = [n[:k] for k in range(1, len(n)) if n[:k] in nums and
-                   TAP_END.fullmatch(n[k:])]
+            # (off a wire leaving a terminal, a tap a level down: the other kind bare, 103-31
+            # off 103-3 out of TB15-3 in the "a" style, whose first tap of 103 is 103a; read
+            # as the 31st tap of 103, the quick battery's seed 12, step 49, Dec 8 2026)
+            pre = [n[:k] for k in range(1, len(n)) if n[:k] in nums and (
+                TAP_END.fullmatch(n[k:]) or (n[:k] in made and re.fullmatch(
+                    r"\d+[a-z0-9]*|[a-z]+[a-z0-9]*", n[k:])))]
             if jtap.get(n) in nums:
                 pre = sorted(set(pre) | {jtap[n]}, key=len)
             if not pre:
