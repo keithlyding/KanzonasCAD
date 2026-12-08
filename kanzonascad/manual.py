@@ -126,8 +126,8 @@ then "Motors-3"; "480 Distribution - 1" becomes "480 Distribution - 2"), on a pa
 original's was typed). Its devices get tags of its page (CR201 becomes CR301), its wires new
 numbers, and its off-sheet connectors and arrows no name (so it isn't joined to the original's
 wires): a source arrow then takes its new wire's number, the others show ? until you name
-them. What was typed (a locked tag or wire number) is left blank for you to type, as any copy
-does (see Device tags). One step, so Undo takes it back.</li>
+them. A tag you typed (locked) is left blank for you to type, and a wire number you typed gets
+the next number instead, as any copy does (see Device tags). One step, so Undo takes it back.</li>
 <li><b>Delete sheet</b> removes the sheet shown, or, with several selected in the Sheets panel
 (the one shown among them), all of them in one step (Undo brings them back). A project keeps at
 least one sheet.</li>
@@ -1119,11 +1119,13 @@ to <b>four-digit tag counts</b> (CR1001 becomes CR10001; the new one CR11000). W
 sheet) get their own tag; a device pasted onto another page takes that page's number (CR601
 pasted on page 7 becomes CR701 when that's free). A tag you typed (locked) isn't copied: the
 copy is left without one, shown CR?, still locked, for you to type (numbering leaves it so),
-so a copy never repeats a typed tag. The same goes for a wire number you typed: the copy's
-wire has none (no label) until you type one, and numbering doesn't fill it; a wire drawn on to
-it is part of that blank wire too. A copied source arrow takes its new wire's number; a copied
+so a copy never repeats a typed tag. A wire number you typed isn't copied either: the copy's
+wire is numbered as any new wire (the next number; before 0.34.13 it was left blank and
+locked, and numbering skipped it: such wires in a project opened now are numbered). A copied source arrow takes its new wire's number; a copied
 destination arrow or off-sheet connector has no name (it shows ?) and isn't joined to the
-original's. Saved circuits keep what was typed in them (a power rail's L1), as part of the
+original's. A copied <b>footprint</b> is the next schematic device of its catalog number with
+no footprint yet (as Insert offers it); with none left it is no device's (it shows ?:
+double-click it to link it). A terminal's footprint keeps its strip. Saved circuits keep what was typed in them (a power rail's L1), as part of the
 circuit.</li>
 <li>When a sheet's <b>page number changes</b> (typed in Sheet properties, or by moving sheets
 around, or a sheet added before it), its tags follow, keeping their numbers: CR601 becomes
@@ -1509,7 +1511,8 @@ counts them; while the panel is open the list follows your changes, and <b>Check
 makes it again at once.</p>
 <ul>
 <li><b>Errors</b>: duplicate device tags; duplicate wire numbers (on wires that aren't one
-wire); two source arrows of one name; duplicate terminal numbers on a strip; more outlets than
+wire); two source arrows of one name; duplicate terminal numbers on a strip; two footprints of
+one device; more outlets than
 a power distribution block has, or more wires than jumpered terminals have holes; a contact
 whose device isn't in the project; a destination arrow with no source arrow of its name, or an
 off-sheet connector with no other end. The duplicates are the ones also framed in red on the
@@ -2036,8 +2039,15 @@ named 9003": a wire has one source and its destinations), marked red at each. So
 strip's <b>terminal number used twice</b> ("duplicate terminal TB901-3"): among its schematic
 terminals (each terminal of a terminal block of several counted), and apart from them among
 its terminal footprints ("TB901-3 (panel)"); a schematic terminal and its footprint sharing a
-number is how they are matched, not a duplicate. Not
-duplicates: a contact or footprint showing its device's tag, wires joined by off-sheet
+number is how they are matched, not a duplicate. Two <b>footprints of one device</b> (or of
+one tag) are a duplicate too ("2 footprints of CR201"), marked red at each (not a terminal's
+footprints: they share their strip's tag). A <b>footprint tagged with what no schematic device
+has</b> (a terminal's: no strip of that tag) gets an <b>orange</b> frame instead (red is for
+duplicates, orange for what doesn't exist, as for a device without a footprint; Project
+properties' orange marks setting turns both off), and the command line says so ("Footprint
+CR9: no device CR9 on the schematics"), until a device takes that tag or the
+footprint is linked to one (double-click it). Not
+duplicates: a contact or a footprint showing its device's tag, wires joined by off-sheet
 connectors or one source and its destination arrows (one wire, on any sheets; a source beside
 a destination of its name carries the wire on), a number kept with "No: just the same number",
 and the blanks a copy leaves for you to type.</li>

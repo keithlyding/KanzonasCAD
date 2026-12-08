@@ -1155,18 +1155,12 @@ def _sync_pass(ed, project, renumber):
             if got:
                 taken.setdefault(got[0], set()).add(got[1])
     outputs = tap_outputs(dist, tapped, info)
-    # groups left blank for the user to type (a copy of a wire whose number was typed: locked
-    # with no number, the owner, 0.30.8, "Blank, type them"): no number, whatever numbering
-    # would give them; "" in want
-    blank = {g for g, nodes in gs.items() if g not in fixed and any(
-        w.num_lock and not w.num for _s, ws in nodes for w in ws)}
     want = dict(fixed)
     if by_io_address(project):
         want.update(io_numbers(io, fixed, info))
         for g in io:
             if g not in fixed:
                 outputs.pop(g, None)
-    want.update({g: "" for g in blank})
     # groups keep a number of theirs when it's right (of their page, a count from 01, not taken
     # earlier)
     todo = []
@@ -1255,13 +1249,13 @@ def _sync_pass(ed, project, renumber):
         changed = False
         given = set()
         for o, how in outputs.items():
-            if o in fixed or o in blank:
+            if o in fixed:
                 continue
             src = how[0]
             base = want.get(src)
             if base == "":
-                # (a tap or an outlet of a blank wire, or of one left unnumbered with no count
-                # left on its page: none either, till it is typed or a count frees up)
+                # (a tap or an outlet of a wire left unnumbered with no count left on its
+                # page: none either, till it is typed or a count frees up)
                 if want.get(o) != "":
                     want[o] = ""
                     changed = True
@@ -1302,8 +1296,7 @@ def _sync_pass(ed, project, renumber):
         if num is None:
             continue
         if num == "":
-            # (blank: a group left for the user to type, or one with no count left on its
-            # page; its numbers cleared, unlocked)
+            # (blank: a group with no count left on its page; its numbers cleared, unlocked)
             for s, ws in nodes:
                 for w in ws:
                     if w.num:
@@ -1349,8 +1342,7 @@ def over(project, width):
     """[pages] (in the project's order) whose groups numbering numbers by page don't fit
     width digits: more of them, with the counts locked numbers hold there, than width digits
     count (99 for two). Project properties refuses to go down to width while there are some
-    (the owner, Nov 30 2026). A group left blank for the user to type (locked with no number,
-    sync's blank) takes no count."""
+    (the owner, Nov 30 2026)."""
     gs, info, dist, tapped, _conns, io, _unnamed = _assemble_all(project)
     outputs = tap_outputs(dist, tapped, info)
     ios = set(io) if by_io_address(project) else set()
@@ -1361,8 +1353,6 @@ def over(project, width):
             got = split(locked, width)
             if got:
                 held.setdefault(got[0], set()).add(got[1])
-        elif any(w.num_lock and not w.num for _s, ws in gs[g] for w in ws):
-            continue
         elif g not in outputs and g not in ios:
             pg = project.sheet_number(info[g][1])
             need[pg] = need.get(pg, 0) + 1

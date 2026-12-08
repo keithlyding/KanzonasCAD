@@ -6,6 +6,20 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.13
+
+**Fixed**
+- A copied panel footprint no longer takes its original's tag. It becomes the next schematic
+  device of the same catalog number that has no footprint yet, or shows ? when there's none
+  (double-click it to link it).
+- Two footprints of one device are now flagged: a red frame on each, a message on the command
+  line, and a line in Check project.
+- A footprint tagged with a tag no schematic device has gets an orange frame and is named on
+  the command line as soon as it happens, not only in Check project. Red frames stay for
+  duplicates.
+- A copied wire whose number was typed gets the next number instead of being left blank.
+  Blank wires left by earlier versions are numbered when you open the project.
+
 ## 0.34.11
 
 **New**
