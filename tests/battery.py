@@ -3067,10 +3067,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
             ka2 = wirenums.group_of(p, s, got)
             assert ka2 is None or len(sources_on(ka2[1])) <= 1, \
                 "wire %s has %d source arrows" % (num, len(sources_on(ka2[1])))
+        if how == "destination" and src_b is None and len(new) == 1 and len(theirs) > 1:
+            # (several wires with that number, not joined, one leaving through a source arrow:
+            # the program may join the wire to that one, with one destination of its name,
+            # seed 7452 step 529)
+            src_b = [x for ws_ in theirs for x in sources_on(ws_)] or None
         if how == "destination" and src_b:
             # (the other wire leaves through its source already: one destination of its name)
             assert len(new) == 1 and new[0].block == wirenums.ARROWS[1] and \
-                new[0].attrs["TAG"] == src_b[0][1].attrs["TAG"] and \
+                new[0].attrs["TAG"] in {e.attrs["TAG"] for _sh, e in src_b} and \
                 any(G.dist(q, r) < 1e-9 for _n, q in new[0].pin_points()
                     for r in (got.points[0], got.points[-1])), \
                 "a destination of %s's source: %r" % (num, [(e.block, e.attrs.get("TAG"))
