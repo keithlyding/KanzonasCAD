@@ -1529,7 +1529,9 @@ rectangle) drawn on a layer named PANEL, ENCLOSURE or BACKPANEL, in any case. A 
 touching its edge from inside is fine. A panel sheet with no such outline isn't checked.</li>
 <li><b>Information</b>: a device with no catalog number (its own CAT, or its symbol's).</li>
 <li><b>Text too small</b> is measured as it prints: a text's height on paper at its sheet's
-scale (0.4" drawn on a 1:4 sheet prints 0.1"). The minimum is 0.08" to start.</li>
+scale (0.4" drawn on a 1:4 sheet prints 0.1"). The minimum is 0.08" to start. A text inside
+a detail view's window that the detail view prints at the minimum or more isn't listed: it can
+be read there (a panel's terminal labels, shown larger in a detail).</li>
 <li><b>Checks</b> (the button at the head of the panel) ticks each check on or off for this
 project, and sets <b>Minimum text height</b>. Both are kept in the project, and each change
 is one step to undo.</li>
