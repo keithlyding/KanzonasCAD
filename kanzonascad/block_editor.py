@@ -162,7 +162,8 @@ def open_block(defn):
         put(M.Text(at(defn.tag_pos), (defn.prefix + "?") if defn.prefix else "TAG",
                    defn.tag_height, 0.0, "center", layer=LAYER_TAG), ("tag", 0))
     elif defn.kind == "footprint":
-        # where its label goes (Footprint label): left alone, the middle of the drawing
+        # where its label goes (Footprint label): where Make block put it (one made before
+        # 0.34.11, or with none set: the middle of the drawing)
         put(M.Text(at(defn.label_point()), LABEL_TEXT, PIN_HEIGHT * n, 0.0, "center", "middle",
                    layer=LAYER_TAG), ("tag", 0))
     for i, a in enumerate(defn.attr_texts):

@@ -124,7 +124,7 @@ class BlockWorkflowTest(unittest.TestCase):
                         "description": "", "role": "device", "contact": "", "prefix": "",
                         "pin_names": [], "replace": True}
         v.run(C.MakeBlockCmd)
-        type_in(v, "1,1")
+        type_in(v, "1,1", "")     # (Enter: its label above)
         fp = self.win.library.get("footprint", "Contactor 45mm")
         self.assertEqual(fp.pins, [])
         self.assertAlmostEqual(fp.extents()[2], 45 / 25.4)

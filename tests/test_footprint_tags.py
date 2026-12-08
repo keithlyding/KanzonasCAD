@@ -58,8 +58,9 @@ class FootprintTagTest(unittest.TestCase):
         self.assertEqual(a.attrs["TAG"], last)
         b = self.place("9,5", "N")
         self.assertNotIn("TAG", b.attrs)
-        self.assertEqual(b.label, "name")                   # (no tag: its block's name)
-        self.assertEqual(b.label_value(), self.fp.name)
+        # (no tag: its tag still, "?" until it has one; its block's name up to 0.34.10)
+        self.assertEqual(b.label, "tag")
+        self.assertEqual(b.label_value(), "?")
 
     def test_the_list(self):
         self.win.pick_parent = lambda cands: cands[-1]
