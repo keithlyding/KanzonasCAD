@@ -3414,3 +3414,82 @@ def title_blocks_dialog(parent, lib):
     if dlg.exec() != QDialog.Accepted:
         return None
     return got.get("name")
+
+
+def _on(settings, key, default):
+    v = settings.value(key, default) if settings is not None else default
+    return str(v).lower() not in ("false", "0", "")
+
+
+def simplify_dialog(parent, count, show, settings=None):
+    """Modify > Simplify... (0.35): duplicates and overlaps, small details under a size, only
+    the outline and its mounting holes. show(opts) works it out and selects what would go
+    (a Plan), each time a choice changes. Returns the options for simplify.plan, or None.
+    The choices are kept for next time (settings)."""
+    dlg = QDialog(parent)
+    dlg.setWindowTitle("Simplify")
+    form = QFormLayout(dlg)
+    form.addRow(QLabel("Removes detail from the %d selected object(s), such as a drawing from a "
+                       "manufacturer's website. What would go is selected on the drawing. "
+                       "Blocks and wires are left alone. Undo puts it all back." % count))
+    dupes = QCheckBox("Duplicates and overlaps (the picture doesn't change)")
+    dupes.setToolTip("Lines, polylines, arcs and circles drawn twice keep one; lines lying over "
+                     "each other or along one line become one line; pieces of no size go.")
+    dupes.setChecked(_on(settings, "simplify_dupes", True))
+    form.addRow("", dupes)
+    small = QCheckBox("Small details, smaller than")
+    small.setToolTip("Pieces joined end to end make a part; a part or circle smaller than this, "
+                     "both across and up and down, goes: screw threads, tiny fillets, logos, "
+                     "small holes. A curve brought in as many short lines counts as one part.")
+    small.setChecked(_on(settings, "simplify_small", False))
+    size = QDoubleSpinBox()
+    size.setDecimals(3)
+    size.setRange(0.001, 1000.0)
+    size.setSuffix(" in")
+    try:
+        size.setValue(float(settings.value("simplify_size", 0.1)) if settings is not None
+                      else 0.1)
+    except (TypeError, ValueError):     # (a setting that isn't a number: the default)
+        size.setValue(0.1)
+    row = QHBoxLayout()
+    row.addWidget(small)
+    row.addWidget(size)
+    form.addRow("", row)
+    outline = QCheckBox("Outline only (keeps the outside shape and its mounting holes)")
+    outline.setToolTip("Keeps what can be seen from outside the drawing, and circles near its "
+                       "edge with nothing drawn inside them (mounting holes); removes the rest "
+                       "inside it, lines, texts and hatches. For a panel footprint.")
+    outline.setChecked(_on(settings, "simplify_outline", False))
+    form.addRow("", outline)
+    offer = QCheckBox("Offer after each Import DXF or PDF")
+    offer.setChecked(_on(settings, "simplify_after_import", True))
+    form.addRow("", offer)
+    said = QLabel()
+    form.addRow(said)
+
+    def opts():
+        return {"dupes": dupes.isChecked(),
+                "small": size.value() if small.isChecked() else None,
+                "outline": outline.isChecked()}
+
+    def again(*_a):
+        got = show(opts())
+        n = len(got.remove) - len(got.add)
+        said.setText("Removes %d of %d object(s)%s" % (
+            n, count, (": " + got.say()) if got.say() else ""))
+    for w in (dupes, small, outline):
+        w.toggled.connect(again)
+    size.valueChanged.connect(again)
+    again()
+    form.addRow(_buttons(dlg))
+    ok = dlg.exec() == QDialog.Accepted
+    if settings is not None:
+        settings.setValue("simplify_after_import", offer.isChecked())
+    if not ok:
+        return None
+    if settings is not None:
+        settings.setValue("simplify_dupes", dupes.isChecked())
+        settings.setValue("simplify_small", small.isChecked())
+        settings.setValue("simplify_size", size.value())
+        settings.setValue("simplify_outline", outline.isChecked())
+    return opts()
