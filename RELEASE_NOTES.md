@@ -6,6 +6,19 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.11
+
+**New**
+- Make block asks where a footprint's label goes. Press Enter to put it just above the part,
+  so you no longer have to open Edit block to move it every time.
+- A footprint made from a drawing sitting on a DIN rail keeps its place on the rail: its rail
+  point is where the rail crosses the drawing, not the middle of the drawing.
+- A footprint shows its tag to start (? until it has one), not its block's name.
+
+**Fixed**
+- Object snap on dimensions: the ends and middle of a dimension's line, the ends of its
+  extension lines and its text now snap, so you can put text right at a dimension.
+
 ## 0.34.10
 
 **Fixed**

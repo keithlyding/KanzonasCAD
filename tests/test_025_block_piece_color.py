@@ -228,7 +228,7 @@ class BlockPieceColorTest(unittest.TestCase):
             "kind": "footprint", "name": NAME + " made", "category": "", "description": "",
             "role": "device", "contact": "", "prefix": "", "pin_names": [], "replace": True}
         self.v.run(C.MakeBlockCmd)
-        type_in(self.v, "8,8")
+        type_in(self.v, "8,8", "")     # (Enter: its label above)
         try:
             made = self.lib.get("footprint", NAME + " made")
             self.assertTrue(made.own_colors)

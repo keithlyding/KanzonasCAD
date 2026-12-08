@@ -148,7 +148,7 @@ class SameNameBlocksTest(unittest.TestCase):
             "kind": "footprint", "name": "Starter", "category": "", "description": "",
             "role": "device", "contact": "", "prefix": "", "pin_names": [], "replace": True}
         self.v.run(C.MakeBlockCmd)
-        type_in(self.v, "1,1")
+        type_in(self.v, "1,1", "")     # (Enter: its label above)
         self.assertEqual(self.sch.entities[s.id].defn.kind, "symbol", "the symbol was replaced")
         self.assertEqual(width(self.sch.entities[s.id]), 0.5)
         made = self.panel.inserts()[0]
@@ -160,7 +160,7 @@ class SameNameBlocksTest(unittest.TestCase):
             r = ed.add(self.panel, M.Polyline([(6, 1), (7, 1), (7, 2), (6, 2)], True))
         self.v.set_selection({r.id})
         self.v.run(C.MakeBlockCmd)
-        type_in(self.v, "6,1")
+        type_in(self.v, "6,1", "")     # (Enter: its label above)
         self.assertEqual(self.kinds(), {"Starter": "symbol", "Starter (footprint)": "footprint"})
         self.assertEqual({width(e) for e in self.panel.inserts()}, {1.0})
 
