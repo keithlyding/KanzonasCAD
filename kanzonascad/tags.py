@@ -637,21 +637,40 @@ def retag_copies(project, sheet, ents, links=True, keep_typed=False):
     page (its count kept when that's free here, so CR601 pasted on page 7 becomes CR701) and
     every copy a new hidden id. What was typed is not copied (the owner, 0.30.8: "they need to
     either be blank or ask what they should be", then "Blank, type them"): a device with a
-    locked tag gets none (CR?), locked, for you to type; a wire with a locked number none,
-    locked (blank: numbering leaves its group without one, wirenums.sync); with links, an
+    locked tag gets none (CR?), locked, for you to type; a wire with a typed number none, and
+    numbering gives it the next (the owner, Dec 8 2026: copied wires left blank, Renumber
+    leaving them so); with links, an
     off-sheet connector or arrow no name and no source it was linked to, so it joins nothing
-    (circuits name theirs anew). A blank copied stays blank. keep_typed: a saved circuit placed
+    (circuits name theirs anew). A footprint (not a terminal's) becomes the next device of its
+    catalog number with no footprint yet, else no device's ("?"). A blank copied stays blank. keep_typed: a saved circuit placed
     keeps what was typed in it, as a part of its design (L1, a power rail's name)."""
     page = project.sheet_number(sheet)
     planned = {}                                   # prefix -> counts given in this batch
+    free = None                     # (devices with no footprint yet, worked out once a batch)
     out = []
     for e in ents:
         if isinstance(e, Wire):
             if e.num_lock and not keep_typed:
-                e = e.copy(num=None, num_lock=True)
+                e = e.copy(num=None, num_lock=False)
         elif links and isinstance(e, Insert) and e.defn is not None and \
                 e.defn.wiring == "link":
             attrs = {k: v for k, v in e.attrs.items() if k not in ("TAG", "FROM")}
+            e = e.copy(attrs=attrs)
+        elif is_footprint(e) and not keep_typed and not _terminal_block(e.defn) and \
+                (e.attrs.get("PARENT") or e.attrs.get("TAG")):
+            # (the owner, Dec 8 2026: "When copying panel footprints, the new one takes the
+            # same tag number": a copy is the next device of its catalog number with no
+            # footprint yet, as Insert offers it, else no device: "?", double-click to link)
+            if free is None:
+                free = footprint_candidates(project)
+            attrs = {k: v for k, v in e.attrs.items()
+                     if k not in ("PARENT", "TAG") and k not in LINKED_ATTRS}
+            cat = (e.attrs.get("CAT") or own_default(e.defn, "CAT")).strip().upper()
+            got = next((x for x in free if cat and
+                        (x[1].attrs.get("CAT") or "").strip().upper() == cat), None)
+            if got is not None:
+                free.remove(got)
+                attrs = link_footprint(attrs, got[1], e.defn)
             e = e.copy(attrs=attrs)
         elif is_device(e):
             attrs = dict(e.attrs, DEV=uuid.uuid4().hex[:12])
@@ -693,6 +712,11 @@ def retag_copies(project, sheet, ents, links=True, keep_typed=False):
 def is_child(e):
     d = getattr(e, "defn", None)
     return isinstance(e, Insert) and d is not None and d.kind == "symbol" and d.role == "child"
+
+
+def _terminal_block(defn):
+    from .panelwiring import terminal_block
+    return terminal_block(defn)
 
 
 def is_footprint(e):

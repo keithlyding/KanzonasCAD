@@ -2717,6 +2717,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if not sel:
             return
         before = {i: e.points for i, e in s.entities.items() if isinstance(e, M.Wire)}
+        from kanzonascad import panelwiring
+
+        def fp_tags(sheet_ents):
+            return [(e.attrs.get("TAG") or "").strip().upper() for e in sheet_ents
+                    if tags_mod.is_footprint(e) and not panelwiring.terminal_block(e.defn)]
+        had = set(s.entities)
+        fps_before = {(sh.id, e.id) for sh in p.sheets for e in sh.inserts()
+                      if tags_mod.is_footprint(e)}
+        tags_before = {t for sh in p.sheets for t in fp_tags(sh.inserts())}
         v.set_selection({e.id for e in sel})
         v.run(cls)
         if v.cmd is not None:
@@ -2726,6 +2735,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 v.input_text(fmt((a[0] + rnd.choice([-1, 0, 1]) * 0.5,
                                   a[1] + rnd.choice([-1, 0, 1]) * 0.5)))
         finish()
+        if cls is C.CopyCmd:
+            # (the owner, Dec 8 2026: a footprint copied kept its device's tag, two footprints
+            # of one device): each copy is a device with no footprint before, or none's
+            new = fp_tags(e for i, e in s.entities.items() if i not in had and
+                          (s.id, i) not in fps_before)
+            named = [t for t in new if t and "?" not in t]
+            assert not set(named) & tags_before and len(set(named)) == len(named), \
+                "a footprint copied is a device that has one: %r (before %r)" % (
+                    named, sorted(tags_before)[:6])
+            if new:
+                BC.CHECKED["a footprint copied is a device with no footprint yet"] += 1
         # (Move and Copy put a wire end they leave a hair from a pin or another wire on it, as
         # Stretch does: the long battery, seed 5052 at step 1723, a copied end 0.0037" from a
         # wire; such a near miss is the program's doing whatever geometry it is near)
@@ -9415,6 +9435,51 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert listed == want, "Check project's duplicate tags: %s listed, %s not" % (
                 sorted(listed - want)[:3], sorted(want - listed)[:3])
             BC.CHECKED["check project: duplicate tags as the devices say"] += 1
+        if "dup_footprints" not in off:
+            from kanzonascad import panelwiring
+            by = {}
+            for sh in p.sheets:
+                for e in sh.inserts():
+                    t = (e.attrs.get("TAG") or "").strip().upper()
+                    if t and "?" not in t and tags_mod.is_footprint(e) and \
+                            not panelwiring.terminal_block(e.defn):
+                        by.setdefault(t, set()).add((sh.id, e.id))
+            want = {i for ids in by.values() if len(ids) > 1 for i in ids}
+            listed = {(x.sheet.id, i) for x in rows if x.check == "dup_footprints"
+                      for i in x.ids}
+            assert listed == want, "Check project's two footprints of a device: %s listed, " \
+                "%s not" % (sorted(listed - want)[:3], sorted(want - listed)[:3])
+            BC.CHECKED["check project: two footprints of a device, as the footprints say"] += 1
+        if "lost_device" not in off:
+            # (a footprint tagged as no schematic device or strip, the owner, Dec 8 2026: also
+            # framed orange on the drawing, with the orange marks on)
+            devs = {e.attrs["DEV"]: e for sh in p.sheets for e in sh.inserts()
+                    if tags_mod.is_device(e) and e.attrs.get("DEV")}
+            names = {(e.attrs.get("TAG") or "").strip().upper() or e.block
+                     for e in devs.values()}
+            names |= {(e.attrs.get("TAG") or "").strip().upper() or e.block
+                      for sh in p.sheets if sh.kind != "panel" for e in sh.inserts()
+                      if strips_mod.is_terminal(e)}
+            want = set()
+            for sh in p.sheets:
+                if sh.kind != "panel":
+                    continue
+                for e in sh.inserts():
+                    t = (e.attrs.get("TAG") or "").strip().upper()
+                    if tags_mod.is_footprint(e) and t and "?" not in t and t not in names and \
+                            e.attrs.get("PARENT") not in devs:
+                        want.add((sh.id, e.id))
+            listed = {(x.sheet.id, i) for x in rows if x.check == "lost_device" for i in x.ids}
+            assert listed == want, "Check project's footprints of no device: %s listed, %s " \
+                "not" % (sorted(listed - want)[:3], sorted(want - listed)[:3])
+            from kanzonascad import missing_fp
+            for sh in p.sheets:
+                boxes = set(missing_fp.marks(p, sh))
+                assert not missing_fp.marks_on(p) or all(
+                    sh.entities[i].bbox() in boxes for sid, i in want if sid == sh.id), \
+                    "a footprint of no device not framed orange"
+            if want:
+                BC.CHECKED["check project: footprints of no device, framed orange"] += 1
         if "outside" not in off:
             # (worked out with Qt's own path: the largest closed outline on those layers, by
             # its area, and each footprint's box, 0.01" on paper in from its edges, wholly in it)

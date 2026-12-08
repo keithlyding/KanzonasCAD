@@ -256,10 +256,11 @@ class WireDigitsTest(unittest.TestCase):
 
 
 class BlankWiresTest(unittest.TestCase):
-    def test_a_blank_wire_takes_no_count(self):
-        """A wire left blank for the user to type (a copy of a typed number, 0.30.8: locked
-        with no number) gets no count from numbering, so it doesn't stop Project properties
-        going down to fewer digits: 99 numbered wires and a blank one fit two."""
+    def test_no_number_is_never_locked(self):
+        """A wire with no number is never locked (0.30.8 to 0.34 left a copy of a typed number
+        so, blank for the user to type, and numbering skipped it; the owner, Dec 8 2026:
+        "wires are not automatically renumbering"): it is numbered as a new wire, so 99
+        numbered wires and it don't fit two digits."""
         p = M.Project.new()
         p.settings["wire_digits"] = 3
         s = p.sheets[0]
@@ -270,13 +271,10 @@ class BlankWiresTest(unittest.TestCase):
             blank = ed.add(s, M.Wire([(1.0, 9.0), (3.0, 9.0)])).id
         with p.edit("blank") as ed:
             ed.change(s, s.entities[blank].copy(num=None, num_lock=True))
-        self.assertEqual((s.entities[blank].num, s.entities[blank].num_lock), (None, True))
-        self.assertEqual(WN.over(p, 2), [])
-        with p.edit("two digits") as ed:
-            WN.set_digits(ed, p, 2)
-        self.assertEqual(sorted(s.entities[i].num for i in ids),
-                         ["1%02d" % n for n in range(1, 100)])
-        self.assertEqual((s.entities[blank].num, s.entities[blank].num_lock), (None, True))
+        w = s.entities[blank]
+        self.assertTrue(w.num and not w.num_lock, (w.num, w.num_lock))
+        self.assertEqual(len({s.entities[i].num for i in ids} | {w.num}), 100)
+        self.assertTrue(WN.over(p, 2))
 
 
 if __name__ == "__main__":

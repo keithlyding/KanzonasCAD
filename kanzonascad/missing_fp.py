@@ -144,11 +144,14 @@ def marks_on(project):
 
 
 def marks(project, sheet):
-    """[(x0, y0, x1, y1)]: the boxes of the devices on sheet without a footprint (none when
-    the marks are off)."""
+    """[(x0, y0, x1, y1)]: the boxes of the devices on sheet without a footprint, and of the
+    footprints there tagged as no device (dupes.lost_footprints: the owner, Dec 8 2026,
+    "Orange is for non existent"); none when the marks are off."""
     if not marks_on(project):
         return []
-    return [e.bbox() for e in find(project).by_sheet.get(sheet.id, ())]
+    from . import dupes
+    return [e.bbox() for e in find(project).by_sheet.get(sheet.id, ())] + [
+        e.bbox() for s, e, _t, _w in dupes.lost_footprints(project) if s is sheet]
 
 
 def describe(n):

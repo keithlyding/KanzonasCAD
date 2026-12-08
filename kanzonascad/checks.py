@@ -26,6 +26,7 @@ CHECKS = [
     ("dup_wires", "Duplicate wire numbers", ERROR),
     ("dup_sources", "Two source arrows of one name", ERROR),
     ("dup_terminals", "Duplicate terminal numbers", ERROR),
+    ("dup_footprints", "Two footprints of one device", ERROR),
     ("outlets", "More outlets or wires than a block or terminal has", ERROR),
     ("lost_parent", "Contacts whose device isn't in the project", ERROR),
     ("lost_source", "Arrows and connectors with no other end", ERROR),
@@ -146,6 +147,14 @@ def _dup_terminals(project, level):
         for s, e in got:
             yield Problem(level, "dup_terminals", "Terminal %s is used %d times" % (n, len(got)),
                           s, e.bbox(), (e.id,))
+
+
+def _dup_footprints(project, level):
+    from . import dupes
+    for n, got in sorted(dupes.footprints(project).items()):
+        for s, e in got:
+            yield Problem(level, "dup_footprints", "%d footprints are %s" % (len(got), n), s,
+                          e.bbox(), (e.id,))
 
 
 def _outlets(project, level):
@@ -277,26 +286,10 @@ def _no_footprint(project, level):
 
 
 def _lost_device(project, level):
-    from . import strips, tags
-    from .panelwiring import terminal_block
-    devs = tags.devices(project)
-    by_tag = {_name(e) for _s, e in devs.values()}
-    # (a terminal footprint belongs to a strip: its tag is one of the schematics' strips)
-    by_tag |= {_name(e) for s in project.sheets if s.kind != "panel" for e in s.inserts()
-               if strips.is_terminal(e)}
-    for s in project.sheets:
-        if s.kind != "panel":
-            continue
-        for e in s.inserts():
-            if not tags.is_footprint(e):
-                continue
-            t = (e.attrs.get("TAG") or "").strip().upper()
-            par = e.attrs.get("PARENT")
-            if par and par in devs or not t or "?" in t or t in by_tag:
-                continue
-            what = "strip" if e.defn is not None and terminal_block(e.defn) else "device"
-            yield Problem(level, "lost_device", "Footprint %s: no %s %s on the schematics"
-                          % (t, what, t), s, _tag_box(e), (e.id,))
+    from . import dupes
+    for s, e, t, what in dupes.lost_footprints(project):
+        yield Problem(level, "lost_device", "Footprint %s: no %s %s on the schematics"
+                      % (t, what, t), s, _tag_box(e), (e.id,))
 
 
 def _local_box(d):
@@ -438,7 +431,7 @@ def _inches(v):
 
 
 _FIND = {"dup_tags": _dup_tags, "dup_wires": _dup_wires, "dup_sources": _dup_sources,
-         "dup_terminals": _dup_terminals, "outlets": _outlets, "lost_parent": _lost_parent,
+         "dup_terminals": _dup_terminals, "dup_footprints": _dup_footprints, "outlets": _outlets, "lost_parent": _lost_parent,
          "lost_source": _lost_source, "near_miss": _near_miss, "open_ends": _open_ends,
          "no_footprint": _no_footprint, "lost_device": _lost_device, "overlap": _overlap,
          "outside": _outside,
