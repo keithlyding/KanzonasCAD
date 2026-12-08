@@ -1543,10 +1543,14 @@ def missing_right(win, project):
     v = win.view()
     s = v.sheet()
     boxes = missing_fp.marks(project, s)
-    mine = sorted(s.entities[i].bbox() for sid, i in want if sid == s.id)
+    from kanzonascad import dupes
+    # (and the footprints there tagged as no device, Dec 8 2026: Check project's list of them
+    # is checked against the drawing in tests/battery.py)
+    mine = sorted([s.entities[i].bbox() for sid, i in want if sid == s.id] +
+                  [e.bbox() for sh, e, _t, _w in dupes.lost_footprints(project) if sh is s])
     assert sorted(boxes) == (mine if missing_fp.marks_on(project) else []), \
-        "%d orange marks on the sheet, %d devices without a footprint there" % (
-            len(boxes), len(mine))
+        "%d orange marks on the sheet, %d devices without a footprint or footprints of no " \
+        "device there" % (len(boxes), len(mine))
     CHECKED["devices without a footprint"] += 1
 
 
@@ -2952,7 +2956,11 @@ def panel_wiring_right(project):
                 continue
             if d.role in ("device", "parent") and d.prefix and e.attrs.get("DEV"):
                 devs[e.attrs["DEV"]] = (s, e)
-            if not d.pins or d.wiring == "link":
+            # (an arrow to or from outside the project is where its wire lands, "to CABINET B"
+            # / "from PLANT POWER": its typed EXT, the owner, Dec 8 2026)
+            if not d.pins or d.wiring == "link" and not (
+                    e.block in ("Source arrow", "Destination arrow")
+                    and (e.attrs.get("EXT") or "").strip()):
                 continue
             if (s.id, e.id) in jt:
                 for g in {find(groups[(s.id, w.id)]) for w in on_pin(s, jt[(s.id, e.id)])}:
@@ -3010,7 +3018,12 @@ def panel_wiring_right(project):
         for s, x, pin in lands.get(g, ()):
             if s is me[0] and x is me[1] and pin == me[2]:
                 continue
-            n = pull.landing_name(x, pin)
+            ext = (x.attrs.get("EXT") or "").strip() if x.defn.wiring == "link" else ""
+            if ext:
+                n = ("to " if x.block == "Source arrow" else "from ") + ext
+                CHECKED["wiring list: a wire to or from outside the project"] += 1
+            else:
+                n = pull.landing_name(x, pin)
             there = pull.location_of(s, x)
             out.add(n + (" (%s)" % there if there and there != loc else ""))
         # (as written: a block's name may hold a comma, "PLC ... module, points 8-15"; two
@@ -3476,7 +3489,8 @@ def copies_blank(project, ed):
     "Blank, type them") After a step that copies (Copy, Ctrl+drag, Paste, Array, Mirror, Edit
     array, Duplicate sheet), worked out from what it added: a device copied with a locked tag
     has none; a wire with a locked number has it only when joined to a wire that isn't new
-    with that number typed (pasted onto the original itself), else none; a destination
+    with that number typed (pasted onto the original itself), any other wire numbering's
+    number (Dec 8 2026); a destination
     arrow or an off-sheet connector added has no name and no source it was linked to; a source
     arrow either none or its own wire's number, never the name of another source on a wire of
     its own. So no copy duplicates a typed tag, wire number or arrow name."""
@@ -3519,6 +3533,11 @@ def copies_blank(project, ed):
                 assert not (e.attrs.get("TAG") or "").strip(), \
                     "a copy of a device with a typed tag took %r" % e.attrs.get("TAG")
                 CHECKED["a copy of a typed tag left blank"] += 1
+            elif isinstance(e, M.Wire) and not e.num:
+                # (the owner, Dec 8 2026: a copy of a typed number was left blank and locked,
+                # and Renumber left it so: never locked, numbering's to number)
+                assert not e.num_lock, "a copied wire left blank and locked"
+                CHECKED["a copied wire with no number isn't locked"] += 1
             elif isinstance(e, M.Wire) and e.num_lock and wirenums.enabled(project):
                 if e.num:
                     if roots is None:
@@ -3585,8 +3604,6 @@ def copies_blank(project, ed):
                                 "it"] += 1
                         continue
                     assert e.num in held, "a copied wire took the typed number %s" % e.num
-                else:
-                    CHECKED["a copy of a typed wire number left blank"] += 1
             elif isinstance(e, M.Insert) and e.defn is not None and e.defn.wiring == "link":
                 name = (e.attrs.get("TAG") or "").strip().upper()
                 assert not e.attrs.get("FROM"), "a copied destination kept its link"

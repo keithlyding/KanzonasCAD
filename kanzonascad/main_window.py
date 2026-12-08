@@ -1423,12 +1423,16 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         over = dupes.over_outlets(d.project)
         srcs = dupes.sources(d.project)
         terms = dupes.terminals(d.project)
+        fps = dupes.footprints(d.project)
+        lost = dupes.lost_footprints(d.project)
         near = nearmiss.in_project(d.project)
 
         def spot(s, m):
             return ("near", s.id, round(m[0][0], 4), round(m[0][1], 4))
         now = {("tag", t) for t in dup_tags} | {("num", n) for n in dup_nums} | {
             ("src", n) for n in srcs} | {("term", n) for n in terms} | {
+            ("fp", n, len(g)) for n, g in fps.items()} | {
+            ("lost", s.id, e.id, t) for s, e, t, _w in lost} | {
             ("over", t, tuple(sorted(e.attrs["OUTLET"] for _s, e in g[1])))
             for t, g in over.items()} | {
             spot(s, m) for s, got in near.items() for m in got} | {
@@ -1449,8 +1453,14 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                                   {n: g for n, g in srcs.items() if ("src", n) in new},
                                   {n: g for n, g in terms.items() if ("term", n) in new},
                                   {n: g for n, g in full.items()
-                                   if ("holes", n, g[1]) in new})
-            self._say(text + " (marked red on the drawing)", 10000)
+                                   if ("holes", n, g[1]) in new},
+                                  {n: g for n, g in fps.items() if ("fp", n, len(g)) in new})
+            gone = dupes.describe_lost(d.project, [x for x in lost
+                                                   if ("lost", x[0].id, x[1].id, x[2]) in new])
+            text = "; ".join(t for t in (text and text + " (marked red on the drawing)",
+                                         gone and gone + " (marked orange)") if t)
+            if text:
+                self._say(text, 10000)
         self._say_slotless(d)
 
     def _say_slotless(self, d):

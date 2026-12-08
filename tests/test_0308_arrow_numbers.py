@@ -1,6 +1,8 @@
-"""Copies of what was typed are blank, to type (the owner, 0.30.8: "When copying wires and
+"""Copies of what was typed don't repeat it (the owner, 0.30.8: "When copying wires and
 components and sources, the new components and wires etc need to not take on the same tag
-numbers and wire numbers", then "Blank, type them"); a source arrow that isn't typed follows
+numbers and wire numbers", then "Blank, type them"): a device's typed tag is left blank to
+type; a wire's typed number is left off and numbering gives the copy the next (the owner, Dec
+8 2026: copied wires stayed blank, and Renumber left them so); a source arrow that isn't typed follows
 its wire's number ("The source arrow, when not locked ... needs to take on the wire number of
 what it's attached to"); two sources of one name on two wires are a duplicate (the owner's
 photo: a rung copied with its source arrow 9003, the copy's wire numbered 9003, no warning)."""
@@ -220,35 +222,44 @@ class TypedCopiesBlankTest(Base):
             self.assertEqual(cb.attrs.get("TAG_LOCK"), "1", how)
             self.assertTrue(cb.attrs.get("DEV") and cb.attrs["DEV"] != "cb903", how)
             self.assertEqual(cb.tag_text().text, "CB?", how)
-            # the wire: no number, and numbering leaves it so
-            self.assertEqual((w.num, w.num_lock), (None, True), how)
-            # its source arrow: no name (shown ?)
-            self.assertFalse(a.attrs.get("TAG"), how)
-            self.assertIn("?", shown(self.p, self.s, a), how)
+            # the wire: not the typed number, nor locked: numbering's next
+            self.assertTrue(w.num and w.num != "9003", (how, w.num))
+            self.assertFalse(w.num_lock, how)
+            # its source arrow: its new wire's number, not the typed one's
+            self.assertEqual(self.now(a).attrs.get("TAG"), self.now(w).num, how)
             self.no_duplicates()
-        # Update numbers and Renumber sheet leave the blanks blank
+        # Renumber sheet numbers them too
         self.win.renumber_sheet()
-        blank = [e for e in self.s.wires() if e.id != self.w.id]
-        self.assertTrue(blank and all(e.num is None for e in blank))
+        copies = [e for e in self.s.wires() if e.id != self.w.id]
+        self.assertTrue(copies and all(e.num for e in copies))
         # typed: taken
         with self.p.edit("type it") as ed:
-            wirenums.set_number(ed, self.p, self.s, blank[0], "9010")
-        self.assertEqual(self.s.entities[blank[0].id].num, "9010")
+            wirenums.set_number(ed, self.p, self.s, copies[0], "9010")
+        self.assertEqual(self.s.entities[copies[0].id].num, "9010")
 
-    def test_a_blank_wire_saved_and_opened(self):
+    def test_a_blank_wire_of_an_older_version_opened_is_numbered(self):
+        # (0.30.8 to 0.34 left such a copy locked with no number, which numbering skipped:
+        # opened now, it isn't locked, and the next change numbers it)
         self.lock_all()
         got = self.copy("copy")
-        q = M.Project.from_dict(json.loads(json.dumps(self.p.to_dict())))
-        w = q.sheets[0].entities[got["Wire"].id]
-        self.assertEqual((w.num, w.num_lock), (None, True))
+        d = json.loads(json.dumps(self.p.to_dict()))
+        for x in d["sheets"][0]["entities"]:
+            if x.get("id") == got["Wire"].id:
+                x["num"], x["num_lock"] = None, True
+        q = M.Project.from_dict(d)
+        s = q.sheets[0]
+        self.assertEqual((s.entities[got["Wire"].id].num_lock), False)
+        with q.edit("w") as ed:
+            ed.add(s, M.Wire([(30.0, 1.0), (31.0, 1.0)]))
+        self.assertTrue(s.entities[got["Wire"].id].num)
 
-    def test_a_wire_drawn_onto_a_blank_one_is_blank_too(self):
+    def test_a_wire_drawn_onto_a_copy_takes_its_number(self):
         self.lock_all()
         got = self.copy("copy")
         end = got["Wire"].points[0]
         with self.p.edit("tap") as ed:
             n = ed.add(self.s, M.Wire([end, (end[0], end[1] - 1.0)]))
-        self.assertIsNone(self.s.entities[n.id].num)
+        self.assertEqual(self.s.entities[n.id].num, self.s.entities[got["Wire"].id].num)
 
     def test_destination_copied_is_unlinked(self):
         self.lock_all()
@@ -324,7 +335,7 @@ class TypedCopiesBlankTest(Base):
             self.v.cmd.enter()
         new = [e for i, e in self.s.entities.items() if i not in before and
                isinstance(e, M.Wire)]
-        self.assertEqual([(e.num, e.num_lock) for e in new], [(name, True)])
+        self.assertEqual([e.num for e in new], [name])
         BC.copies_blank(self.p, self.p.undo_stack[-1])
 
     def test_retag_copies(self):
@@ -333,7 +344,7 @@ class TypedCopiesBlankTest(Base):
                                                   self.now(self.w).copy(),
                                                   self.now(self.src).copy()])
         self.assertNotIn("TAG", made[0].attrs)
-        self.assertEqual((made[1].num, made[1].num_lock), (None, True))
+        self.assertEqual((made[1].num, made[1].num_lock), (None, False))
         self.assertNotIn("TAG", made[2].attrs)
 
 
