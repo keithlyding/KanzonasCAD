@@ -7820,6 +7820,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         reach.add(i)
                         grow = True
             return any(ws[i].num == m for i in reach)
+        def deeper(n, m):
+            # (n numbered off m as a tap is: -1, a, -a...; or, off a number that already ends
+            # in a tap's letter, a bare number, as the numbering marks the wire leaving a
+            # terminal with no number of its own a second time: 2104, 2104-a out of TB2,
+            # 2104-a1 out of TB7, seed 911, step 174)
+            rest = n[len(m):]
+            return n.startswith(m) and bool(rest) and (
+                bool(TAP_END.fullmatch(rest)) or
+                (m[-1].islower() and rest.isdigit() and bool(TAP_END.search(m))))
         if wirenums.terminal_mode(p) == "suffix":
             for sh in p.sheets:
                 sw = list(sh.wires())
@@ -7831,9 +7840,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         here = {w.num for w in sw if w.num for n in pole
                                 if n in at and w.touches(at[n], 1e-6)}
                         for n in here:
-                            if any(n != m and (n.startswith(m) and
-                                               TAP_END.fullmatch(n[len(m):]) or
-                                               through(n, m, t))
+                            if any(n != m and (deeper(n, m) or through(n, m, t))
                                    and not meet(sw, n, m, here) for m in here):
                                 made.add(n)
             if made:
@@ -7950,6 +7957,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # each row a family (its number and its taps), headed by the number the others are -1,
         # -2... of (two wires each tapping the other, an outlet's 1006A and 1006A-1: shown the
         # other way round up to 0.22.2, the seed 12)
+        def meets_any(n, nums_):
+            # (a wire numbered n has an end on a wire of one of nums_, or one of theirs on it)
+            for sh in p.sheets:
+                ws = [w for w in sh.wires() if w.num == n]
+                if not ws:
+                    continue
+                os_ = [w for w in sh.wires() if w.num in nums_ and w.num != n]
+                if any(x.touches(q, 1e-6) for x in ws for y in os_
+                       for q in (y.points[0], y.points[-1])) or any(
+                        y.touches(q, 1e-6) for x in ws for y in os_
+                        for q in (x.points[0], x.points[-1])):
+                    return True
+            return False
         want_fams = [{b} | v for b, v in tapped.items()]
         heads = {frozenset({b} | v): b for b, v in tapped.items()}
         extra = 0
@@ -7980,6 +8000,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert hs <= addrs, "Terminal count: %s's row holds the families of %s" % (
                     r[0], sorted(hs))
                 BC.CHECKED["terminal count: a PLC address tap tapped in turn"] += 1
+            # (a wire leaving a terminal, drawn on onto a wire of the row, joining it directly:
+            # one net, numbered from the terminal it leaves; Terminal count puts it in the row
+            # it joins: 226 into X205-2, 226-2 out, run on past X205-1 with 210 starting on
+            # it, seed 911, step 49)
+            joined = {n for n in odd & made if meets_any(n, named)}
+            if joined:
+                odd -= joined
+                BC.CHECKED["terminal count: a terminal's output joining another's row"] += 1
             assert not odd, \
                 "Terminal count: %s's taps %s neither -1, -2... nor a PLC address" % (
                     r[0], sorted(odd))
