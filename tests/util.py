@@ -30,11 +30,19 @@ def _terminal_unanswered(self, name, where, free):
                          "to answer" % (name, where, free))
 
 
+def _simplify_unanswered(self, count, show):
+    """MainWindow.ask_simplify with nobody to answer (the window offered after every Import
+    DXF or PDF would wait for ever): Cancel, nothing changed. A test of Simplify answers it
+    (win.ask_simplify = ...)."""
+    return None
+
+
 def window():
     from kanzonascad.main_window import MainWindow
     if not getattr(MainWindow, "_asks_guarded", False):
         MainWindow._asks_guarded = True
         MainWindow.ask_terminal_taken = _terminal_unanswered
+        MainWindow.ask_simplify = _simplify_unanswered
         MainWindow.ask_tag_digits = _no_answer(MainWindow.ask_tag_digits)
         MainWindow.ask_wire_digits = _no_answer(MainWindow.ask_wire_digits)
     w = MainWindow()

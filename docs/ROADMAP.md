@@ -660,6 +660,15 @@ nobody understands).
   ending on a fan marker shows its number just past the marker, over its line; fans.RUN made
   half an inch so the number fits before the lines turn). Same day, for 0.32.3: Move refuses
   leaving a wire's run through a pin ("B").
+- Simplify (0.35; owner, Dec 8 2026: "when I pull drawings from manufacturers websites, some
+  of their drawings have so much unneeded detail. I have to manually go in and delete lines and
+  stuff"). Asked what goes: duplicates and overlaps, small details, inside detail (outline
+  only); not text, dimensions and hatching on their own. Asked how it starts: a command, and
+  offered after Import DXF or PDF ("Command + after import"). Decided here: a mounting hole is a
+  circle near the outline's edge (its center within a quarter of the outline's short side),
+  at most a quarter of that side across, with nothing drawn inside it; slots aren't found as
+  holes yet. Several views in one selection each keep their own outline. Blocks and wires are
+  never removed. simplify.py, commands.SimplifyCmd, dialogs.simplify_dialog.
 
 ## Owner's list after 0.21.4 (Nov 2026), in order
 1. Ladder references (0.22, above).

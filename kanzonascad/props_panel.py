@@ -273,6 +273,13 @@ def block_fields(win, project, sheet, ents):
                      alone=tag_alone, refuse=tag_refuse,
                      tip="Its device tag; typed, it is locked (numbering leaves it alone)"
                      if not fp else "The device it is: typed, the device with that tag"))
+    from . import outside
+    out.append(Field(outside.KEY, "Comes from / Goes to", "text",
+                     lambda e: e.attrs.get(outside.KEY, "") if e.block in wirenums.ARROWS
+                     else NA, _attr_put(win, project, outside.KEY),
+                     tip="Where the wire comes from or goes beyond these drawings (PLANT "
+                     "POWER MDP-1, CABINET B SW1 PORT 4): shown on the arrow, which then "
+                     "needs no other half here", blank="(in this project)"))
     out.append(Field("parent", "Belongs to", "info",
                      lambda e: (e.attrs.get("TAG", "") or "?") if tags.is_child(e) else NA,
                      tip="A contact's device (its attributes window chooses it)"))

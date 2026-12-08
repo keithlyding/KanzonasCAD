@@ -2297,6 +2297,104 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert back, "two lines or polylines left end to end alone at %r: not joined" % (qa,)
         BC.CHECKED["Join leaves nothing it could join"] += 1
 
+    def op_simplify():
+        # (0.35: Simplify, through its command, as a user would, on a part drawn with LINE and
+        # CIRCLE off on its own: a 4 x 2 outline, a line drawn again over part of its bottom
+        # edge, a line inside it, a hole near a corner and a speck beside it; then those picked
+        # and simplified with random options.) What Simplify must do, worked out from the
+        # objects: one step; nothing not picked changes; only lines, polylines, arcs and circles
+        # go; what remains covers every outline edge and keeps the hole; with duplicates only,
+        # every piece taken away lies on what is left; with small details, only pieces smaller
+        # than the size go (or duplicates); with the outline, the line inside goes; and Undo
+        # puts back exactly what was there
+        k = world["k"]
+        q = clear_of_drawing(k)
+        if q is None:
+            return
+        before = set(s.entities)
+        w, h = 4.0 * k, 2.0 * k
+        corners = [q, (q[0] + w, q[1]), (q[0] + w, q[1] + h), (q[0], q[1] + h), q]
+        v.run(C.LineCmd)
+        type_in(v, *[fmt(c) for c in corners])
+        finish()
+        v.run(C.LineCmd)
+        type_in(v, fmt((q[0] + 0.5 * k, q[1])), fmt((q[0] + 2.0 * k, q[1])))
+        finish()
+        inner = (q[0] + 1.0 * k, q[1] + 1.0 * k), (q[0] + 3.0 * k, q[1] + 1.0 * k)
+        v.run(C.LineCmd)
+        type_in(v, fmt(inner[0]), fmt(inner[1]))
+        finish()
+        hole = (q[0] + 0.3 * k, q[1] + 0.3 * k)
+        v.run(C.CircleCmd)
+        type_in(v, fmt(hole), "%.12g" % (0.1 * k))
+        finish()
+        speck = (q[0] + w + 1.0 * k, q[1])
+        v.run(C.LineCmd)
+        type_in(v, fmt(speck), fmt((speck[0] + 0.03 * k, speck[1])))
+        finish()
+        drawn = [i for i in s.entities if i not in before]
+        picked = {i for i in drawn if not v.layer_locked(s.entities[i].layer)}
+        if len(picked) != len(drawn) or len(drawn) < 8:
+            BC.CHECKED["Simplify part not drawn whole: skipped"] += 1
+            return
+        opts = {"dupes": rnd.random() < 0.7, "small": rnd.choice([None, 0.1 * k]),
+                "outline": rnd.random() < 0.5}
+        was = {i: e for i, e in s.entities.items()}
+        v.set_selection(picked)
+        n = len(p.undo_stack)
+        win.ask_simplify = lambda _count, _show: dict(opts)
+        try:
+            v.run(C.SimplifyCmd)
+            finish()
+        finally:
+            del win.ask_simplify
+        assert len(p.undo_stack) <= n + 1, "Simplify took more than one step"
+        gone = [i for i in was if i not in s.entities]
+        for i, e in was.items():
+            if i in s.entities:
+                assert s.entities[i].to_dict() == e.to_dict(), "Simplify changed an object"
+        assert all(i in picked and was[i].kind in ("line", "polyline", "arc", "circle")
+                   for i in gone), "Simplify took away an object it must keep"
+        left = [s.entities[i] for i in picked if i in s.entities] + \
+            [e for i, e in s.entities.items() if i not in was]
+        tol = 1e-6 * max(1.0, k)
+
+        def on_left(pt_):
+            return min((e.distance(pt_) for e in left), default=1.0) <= tol
+        for a, b in zip(corners, corners[1:]):
+            for t in (0.0, 0.1, 0.5, 0.9):
+                at = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+                assert on_left(at), "Simplify lost the outline at %r" % (at,)
+        assert any(e.kind == "circle" and G.dist(e.center, hole) <= tol for e in left), \
+            "Simplify took away a hole"
+        BC.CHECKED["Simplify keeps the outline and its holes"] += 1
+        if opts["dupes"] and not opts["small"] and not opts["outline"]:
+            for i in gone:
+                e = was[i]
+                ps = [e.p1, e.p2] if e.kind == "line" else []
+                for a in ps + [((ps[0][0] + ps[1][0]) / 2, (ps[0][1] + ps[1][1]) / 2)] * bool(ps):
+                    assert on_left(a), "Simplify took away a piece that wasn't a duplicate"
+            BC.CHECKED["Simplify (duplicates) takes only what is drawn twice"] += 1
+        if opts["small"] and not opts["outline"]:
+            for i in gone:
+                bb = was[i].bbox()
+                small_ = max(bb[2] - bb[0], bb[3] - bb[1]) < opts["small"]
+                assert small_ or opts["dupes"], "Simplify took away a piece not small"
+            assert not any(G.dist(was[i].p1, speck) <= tol for i in picked
+                           if i in s.entities and s.entities[i].kind == "line"), \
+                "Simplify left a small detail"
+            BC.CHECKED["Simplify (small details) takes the small ones"] += 1
+        if opts["outline"]:
+            assert not any(e.kind == "line" and e.distance(((inner[0][0] + inner[1][0]) / 2,
+                                                             inner[0][1])) <= tol for e in left), \
+                "Simplify (outline) left a line inside"
+            BC.CHECKED["Simplify (outline) takes what is inside"] += 1
+        if gone and rnd.random() < 0.5:
+            v.undo()
+            assert {i: e.to_dict() for i, e in s.entities.items()} == \
+                {i: e.to_dict() for i, e in was.items()}, "Undo of Simplify didn't put it back"
+            BC.CHECKED["Undo of Simplify puts it back"] += 1
+
     def op_bus_swap():
         # (0.26: a bus from one symbol's three pins to another's with W, phases 1 and 3
         # swapped). The same bus without W first, undone: then with W the first wire lands
@@ -3010,10 +3108,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
             ka2 = wirenums.group_of(p, s, got)
             assert ka2 is None or len(sources_on(ka2[1])) <= 1, \
                 "wire %s has %d source arrows" % (num, len(sources_on(ka2[1])))
+        if how == "destination" and src_b is None and len(new) == 1 and len(theirs) > 1:
+            # (several wires with that number, not joined, one leaving through a source arrow:
+            # the program may join the wire to that one, with one destination of its name,
+            # seed 7452 step 529)
+            src_b = [x for ws_ in theirs for x in sources_on(ws_)] or None
         if how == "destination" and src_b:
             # (the other wire leaves through its source already: one destination of its name)
             assert len(new) == 1 and new[0].block == wirenums.ARROWS[1] and \
-                new[0].attrs["TAG"] == src_b[0][1].attrs["TAG"] and \
+                new[0].attrs["TAG"] in {e.attrs["TAG"] for _sh, e in src_b} and \
                 any(G.dist(q, r) < 1e-9 for _n, q in new[0].pin_points()
                     for r in (got.points[0], got.points[-1])), \
                 "a destination of %s's source: %r" % (num, [(e.block, e.attrs.get("TAG"))
@@ -4787,7 +4890,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return e.layer
         if key == "color":
             return e.color
-        if key in ("TAG", "DESC", "MFR", "CAT", "LOC"):
+        if key in ("TAG", "DESC", "MFR", "CAT", "LOC", "EXT"):
             return e.attrs.get(key, "")
         if key.startswith("attr_"):
             return e.attrs.get(key[5:], "")
@@ -4833,6 +4936,54 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if key == "rotation":
             return e.angle
         return UNREAD
+
+    def op_outside():
+        # (the owner, Dec 8 2026: an arrow to or from outside the project, "Ethernet from a
+        # different cabinet or power coming in from plant power") its Comes from / Goes to
+        # typed in the Properties panel: kept as typed; an arrow of a name no other arrow has
+        # shows it where its other half's place would be, and Check project doesn't ask for
+        # its other half; one Undo puts it back
+        from kanzonascad import checks, outside, xrefs
+        arrows = [e for e in s.inserts() if e.block in wirenums.ARROWS]
+        if not arrows:
+            return
+        a = rnd.choice(arrows)
+        was = a.attrs.get(outside.KEY, "")
+        value = rnd.choice(["PLANT POWER MDP-%d CKT %d" % (rnd.randint(1, 9),
+                                                            rnd.randint(1, 42)),
+                            "CABINET %s SW1 PORT %d" % (rnd.choice("BCD"), rnd.randint(1, 24)),
+                            ""])
+        if value == was:
+            return
+        props_fill([a.id])
+        n_undo = len(p.undo_stack)
+        props_set(outside.KEY, value)
+        got = s.entities[a.id]
+        assert got.attrs.get(outside.KEY, "") == value, "Comes from / Goes to: %r kept, not " \
+            "%r" % (got.attrs.get(outside.KEY), value)
+        assert len(p.undo_stack) == n_undo + 1, "Comes from / Goes to: not one step"
+        name = (got.attrs.get("TAG") or "").strip().upper()
+        alone = not name or not any(
+            (e.attrs.get("TAG") or "").strip().upper() == name and e.defn is not None and
+            e.defn.wiring == "link" for sh in p.sheets for e in sh.inserts()
+            if (sh.id, e.id) != (s.id, a.id))
+        if value and alone:
+            bb = got.bbox()
+            k = 3.0 * s.k()
+            near = [t[2] for t in xrefs.shown(p, s) if bb[0] - k <= t[0] <= bb[2] + k and
+                    bb[1] - k <= t[1] <= bb[3] + k]
+            assert any(value in t for t in near), "an arrow going outside doesn't show %r " \
+                "(%r beside it)" % (value, near)
+            lost = [x for x in checks.run(p, only={"lost_source"}) if x.sheet is s and
+                    a.id in x.ids]
+            assert not lost, "Check project asks for the other half of an arrow going " \
+                "outside: %s" % lost[0].text
+            BC.CHECKED["an arrow going outside shows where, and needs no other half"] += 1
+        p.undo()
+        assert s.entities[a.id].attrs.get(outside.KEY, "") == was, \
+            "Undo didn't put Comes from / Goes to back"
+        if rnd.random() < 0.5:
+            p.redo()
 
     def op_props_panel():
         # (0.25) the Properties panel as a user works it: objects selected (one, a few of a
@@ -8021,11 +8172,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # (n numbered off m as a tap is: -1, a, -a...; or, off a number that already ends
             # in a tap's letter, a bare number, as the numbering marks the wire leaving a
             # terminal with no number of its own a second time: 2104, 2104-a out of TB2,
-            # 2104-a1 out of TB7, seed 911, step 174)
+            # 2104-a1 out of TB7, seed 911, step 174; or off a terminal's output, one level
+            # down whichever kind ends it: 103-6 out of TB3-6, 103-61 out of an unnumbered
+            # TB9 in the "a" style, the long battery's seed 7601, step 24)
             rest = n[len(m):]
             return n.startswith(m) and bool(rest) and (
                 bool(TAP_END.fullmatch(rest)) or
-                (m[-1].islower() and rest.isdigit() and bool(TAP_END.search(m))))
+                (bool(re.fullmatch(r"\d+|[a-z]+", rest)) and bool(TAP_END.search(m))))
         if wirenums.terminal_mode(p) == "suffix":
             for sh in p.sheets:
                 sw = list(sh.wires())
@@ -8074,8 +8227,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # such, the family it heads)
             if n in made:
                 continue
-            pre = [n[:k] for k in range(1, len(n)) if n[:k] in nums and
-                   TAP_END.fullmatch(n[k:])]
+            # (off a wire leaving a terminal, a tap a level down: the other kind bare, 103-31
+            # off 103-3 out of TB15-3 in the "a" style, whose first tap of 103 is 103a; read
+            # as the 31st tap of 103, the quick battery's seed 12, step 49, Dec 8 2026)
+            pre = [n[:k] for k in range(1, len(n)) if n[:k] in nums and (
+                TAP_END.fullmatch(n[k:]) or (n[:k] in made and re.fullmatch(
+                    r"\d+[a-z0-9]*|[a-z]+[a-z0-9]*", n[k:])))]
             if jtap.get(n) in nums:
                 pre = sorted(set(pre) | {jtap[n]}, key=len)
             if not pre:
@@ -9795,7 +9952,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
-             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
+             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
@@ -9804,7 +9961,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
-             (op_dash_poly, 2), (op_join, 3), (op_bus_swap, 2), (op_fp_label_hidden, 2),
+             (op_dash_poly, 2), (op_join, 3), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2), (op_terminal_numbers, 2),

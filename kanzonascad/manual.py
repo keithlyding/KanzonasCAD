@@ -22,7 +22,7 @@ and reports come next.</i></p>
 <b>Block</b> while you edit a block; each
 group of buttons has its name under it (Rail and duct, Dimensions, Numbering...). Move, Copy,
 Rotate, Mirror, Stretch and Erase are on the Schematic and Panel tabs too (Modify), not only Home;
-the Home tab's Modify group also has <b>Join</b> and <b>Explode</b>.
+the Home tab's Modify group also has <b>Join</b>, <b>Simplify</b> and <b>Explode</b>.
 The Schematic and Panel tabs are laid out alike: what you draw first (Wire and Bus; DIN rail and
 Wire duct), then placing parts (Symbols; Footprints: the same buttons in the same order), Modify,
 Dimensions, the tab's own groups, and Parts, Layers and Settings at the right end. Double-click a
@@ -2030,6 +2030,14 @@ A wire has one source arrow: when the other wire leaves through one already, Des
 just a Destination arrow of its name on this wire (it arrives from there), and Source is
 refused with a message; when this wire has a source arrow already, both are refused (type its
 number on the other wire instead, and answer Destination).</li>
+<li><b>Wires to or from outside these drawings</b> (an Ethernet cable from another cabinet,
+power coming in from the plant's panel): put a Source arrow where the wire leaves, or a
+Destination arrow where it comes in, and type where it goes in its <b>Comes from / Goes to</b>
+field in the Properties panel ("CABINET B SW1 PORT 4", "PLANT POWER MDP-1 CKT 12"). The arrow
+shows that text under it in place of its other half's place, Check project doesn't ask for its
+other half, and the Wire list and the Device wiring list name it as where the wire goes: "to
+CABINET B SW1 PORT 4" for a source arrow, "from PLANT POWER MDP-1 CKT 12" for a destination.
+Clear the field to make it an ordinary arrow again.</li>
 <li><b>Duplicates are marked.</b> A device tag two devices have, or a wire number two wires
 that aren't joined have, anywhere in the project, gets a <b>red frame</b> round it on the
 drawing, on every sheet it is on, until you fix it (on the screen only: it doesn't print). When
@@ -2604,6 +2612,10 @@ next row down (texts lined up on their insertion points make a column or a row, 
 each is). The number <b>replaces</b> the text, or goes in front of it or after it. The
 window shows what it gives and remembers your choices; one Undo puts the texts back.</td></tr>
 <tr><td>Erase</td><td>ERASE, E, or Delete</td><td>Removes the selected objects.</td></tr>
+<tr><td>Simplify...</td><td>SIMPLIFY, SIMP</td><td>Removes detail you don't need from the
+selected objects, such as a drawing from a manufacturer's website (Modify menu, Home tab):
+duplicates and overlaps, small details, or everything but the outline. See <b>Simplify</b>
+under Files.</td></tr>
 <tr><td>Join</td><td>JOIN, J</td><td>As AutoCAD's JOIN: the selected lines, arcs and
 polylines that touch end to end become one object, in one step of Undo. Lines in a line become
 one line; arcs of one circle, one arc (a circle when they go all the way round); any other
@@ -3205,6 +3217,31 @@ objects) but whose layouts (paper space) hold more is read from its layouts inst
 manufacturers' and older drawings keep their geometry there; the command line says so.
 Opening a DXF or DWG reads it the same way. It opens in the folder you last imported from
 (manufacturers' drawings usually sit together).</li>
+<li><b>Simplify</b> (since 0.35; Modify &gt; <b>Simplify...</b>, the Home tab's Modify group,
+SIMPLIFY or SIMP): removes the detail you don't need from the selected objects, typically a
+drawing from a manufacturer's website. It opens by itself after <b>Import DXF or DWG into this
+sheet...</b> and <b>Import PDF into this sheet...</b> (and a DXF dropped on the drawing), on
+what came in; untick <b>Offer after each Import DXF or PDF</b> in it to stop that, and run it
+from the Modify menu when you want it. Its choices, each on or off:
+<ul>
+<li><b>Duplicates and overlaps</b> (the picture doesn't change): lines, polylines, arcs and
+circles drawn twice (even the other way round) keep one; a line along a stretch another line or
+a polyline already draws goes; lines lying over each other, or end to end along one line,
+become one line (only lines of the same layer and color); an arc on a circle drawn whole goes;
+pieces of no size go.</li>
+<li><b>Small details, smaller than</b> a size (inches as drawn): pieces joined end to end make
+a part, and a part or a circle smaller than the size both across and up and down goes: screw
+threads, tiny fillets, logos, small holes. A curve a PDF brings in as many short lines is one
+part, so it stays when the whole curve is big.</li>
+<li><b>Outline only</b>: keeps what can be seen from outside the drawing (looking at it from
+the left, right, top or bottom, and along each straight edge, so a slot open at the edge keeps
+its sides) and its mounting holes: circles near the outline's edge, small beside it, with
+nothing drawn inside them. Everything else inside goes, texts and hatches too. Several views
+side by side (front, side, top; or many parts) each keep their own outline.</li>
+</ul>
+What would go is selected on the drawing while the window is open, and the window counts it.
+Blocks and wires are never removed, and objects on locked layers are left out. The command line
+says what went; one Undo puts it all back. Its choices are kept for next time.</li>
 <li><b>Import PDF into this sheet...</b> (File menu, Output tab) brings in the lines and text
 of a page of a PDF: one a CAD program made or printed, or a schematic or drawing someone sent
 you as PDF, so there is less to draw by hand. A window asks which page, and how big:
