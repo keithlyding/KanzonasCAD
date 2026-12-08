@@ -3903,6 +3903,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
         finish()
 
     def op_dim():
+        # (0.34.10: now and then with its layer off, as the owner's drawing had it: placed, the
+        # dimension turns it on, or it vanished as it was placed)
+        off = rnd.random() < 0.4 and "DIMENSIONS" in p.layers and not \
+            p.layers["DIMENSIONS"].locked
+        if off:
+            before = p.layers["DIMENSIONS"].to_dict()
+            if before.get("visible", True):
+                with p.edit("layer off") as ed:
+                    ed.layer("DIMENSIONS", before, dict(before, visible=False))
+        had = {e.id for e in s.entities.values() if e.kind == "dimension"}
         v.run(C.DimLinearCmd)
         a = pt()
         if rnd.random() < 0.5 and v.cmd is not None:
@@ -3925,6 +3935,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if v.cmd is not None:
                 v.input_text(fmt(q))
         finish()
+        if off and any(e.kind == "dimension" and e.id not in had for e in s.entities.values()):
+            assert p.layers["DIMENSIONS"].visible, "a dimension placed on its layer left off"
+            BC.CHECKED["a dimension placed turns its layer on"] += 1
 
     def op_arrow_pair():
         # (0.18.5: a destination arrow paired with a chosen source from the list: it takes

@@ -2949,8 +2949,10 @@ dimensions already drawn too, unless you untick <b>Change the dimensions already
 too</b>. The second point follows Ortho and Polar from the first, as any point
 does, except that an object snap at the mouse is taken first (so a corner off the Ortho line
 still snaps). Their grips move the measured points
-and the line; they go on layer DIMENSIONS (its color: Project properties, Panel). Dimension
-text height: Project properties.</li>
+and the line; they go on layer DIMENSIONS (its color: Project properties, Panel). When that
+layer is off, placing a dimension turns it on (the command line says so; Undo turns it off
+again with the dimension), so the dimension doesn't vanish as it's placed. The same goes for a
+leader, and for a duct or rail on its layer. Dimension text height: Project properties.</li>
 <li><b>Dimension units</b> (DIMUNITS, DU; Modify menu, and Dimensions on the Home, Schematic and
 Panel tabs): the selected dimensions, or dimensions you click (Enter when done), read
 <b>D</b> decimal or <b>F</b> fractional (to the project's precision, 1/16 unless it says
