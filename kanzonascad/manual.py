@@ -805,7 +805,11 @@ when your drawing already has them as text). Block properties changes it later (
 blocks from library brings it to a project), and on one copy it is <b>Pin names</b> in the
 attributes window's Shown on the drawing (or Show or hide attributes).</li>
 <li>For a symbol, click each <b>pin</b> in order and press Enter, then click where the
-<b>tag</b> goes (Enter puts it above).</li>
+<b>tag</b> goes (Enter puts it above). For a footprint, click where its <b>label</b> goes
+(Enter puts it just above the drawing, at the middle of its top edge). A footprint made from
+a drawing that sits on a DIN rail takes its rail point where the rail's centerline crosses
+the drawing, so it lands on a rail as it was drawn on one (with no rail under it, the middle
+of the drawing).</li>
 </ol>
 <p>It is saved to your library and, unless you untick it, the selected objects become the
 block (a device symbol's copy tagged as Insert tags one: CR601 on page 6). <b>New part...</b> then links a manufacturer and catalog number to the symbol and the
@@ -962,11 +966,12 @@ block's tab, the ribbon goes back to the tab it was on. A footprint has a pink
 across the part where the rail's centerline runs) is the middle of the part's rail clip. Move
 it to where the rail's center crosses the part (its height on the part is what counts on a
 rail across; snap to the clip's drawing if it has one) and the part sits right on the rail
-when placed; left where it opened, it stays the middle of the drawing (also when the drawing
-changes); erased, it goes back to that. Saving a changed rail point offers to keep the
+when placed; left where it opened, it stays as it was: where a DIN rail crossed the drawing
+when Make block made it, else the middle of the drawing (which follows the drawing when it
+changes); erased, it goes back to the middle. Saving a changed rail point offers to keep the
 copies already on a DIN rail on it (below). The blue <b>LABEL</b> text on layer BLOCK TAG is
-where its <b>Footprint label</b> goes, the same way: left where it opened, the middle of the
-drawing; moved, that spot. <b>Save block</b>
+where its <b>Footprint label</b> goes: where Make block put it (one made before 0.34.11,
+the middle of the drawing); moved, that spot. <b>Save block</b>
 (Library menu, the ribbon's Block tab, or Save, Ctrl+S, in that tab) puts it back in your library: the
 pins keep their order (or the one set in Pins...), new ones come after, and the block's tab
 closes, back to the drawing it was opened from. Closing the tab with changes not saved asks
@@ -2670,9 +2675,11 @@ picks them as usual, and Shift+click is a click as ever.</li>
 a yellow marker in AutoCAD's shape and the snap's name show which. The snaps:
 <b>Endpoint</b> (END), <b>Midpoint</b> (MID), <b>Center</b> (CEN), <b>Geometric center</b>
 (GCE: the middle of a closed polyline), <b>Node</b> (NOD: symbol pins, dimension points),
+a dimension's line snapping at its ends (Endpoint, as its extension lines' outer ends) and
+middle (Midpoint),
 <b>Quadrant</b> (QUA), <b>Intersection</b> (INT: where two lines, arcs or edges cross, a
 footprint's lines and the edges of wire duct and DIN rail included), <b>Insertion</b> (INS:
-blocks and text),
+blocks and text, a dimension's text too),
 <b>Perpendicular</b> (PER: square to a line, or on a circle in line with its center, from the
 last point), <b>Tangent</b> (TAN: touching a circle or arc, from the last point) and
 <b>Nearest</b> (NEA: the closest point on any object). And three that follow what the cursor
@@ -2838,7 +2845,8 @@ with footprints selected): what the selected footprints show written on them. <b
 none), <b>Show description</b> and <b>Show block name</b> each turn that line on, and picked
 again, off: a footprint can show several at once, one under the other (a tick shows what
 every selected footprint shows). <b>No label</b> takes them all off. A footprint you place
-shows its tag to start (one with no tag, its part number or block name): Project properties,
+shows its tag to start (one with no tag yet shows ?, and its tag once it has one; the copy
+Make block puts back too): Project properties,
 Panel, <b>New footprints show</b> picks another. Select one or many, pick one: one step, Undo
 takes it back. Double-click a footprint for the rest: <b>Shown on it</b> lists everything it
 can show, its device's ratings too (see below). The lines are centered on the part (or at its
