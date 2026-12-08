@@ -3079,7 +3079,7 @@ from one corner toward the other is a window from where you pressed to where you
 to right or right to left as above; once the drag has bent away from that straight line, it
 is a lasso until you let go, whatever its shape (a thin loop along a slanting row of devices
 too).</li>
-<li>While a window or lasso is open, the objects it would select light up.</li>
+<li>While a window or lasso is open, the objects it would select light up (with up to 25,000 objects within its reach; past that, the window works the same, and shows what it selected when you click).</li>
 <li><b>Select all</b> (Ctrl+A); Esc clears the selection.</li>
 <li>Selected objects show blue <b>grips</b>. Click a grip, then click where it goes, to stretch
 that end, corner, radius or text position (a symbol: its insertion point, its tag, an
