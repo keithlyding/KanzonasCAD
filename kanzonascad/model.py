@@ -1361,7 +1361,18 @@ class Dimension(Composite):
         return out
 
     def _compute_snaps(self):
-        return [("node", self.p1), ("node", self.p2)]               # (definition points)
+        # (its definition points as nodes; and, as AutoCAD's, the ends and middle of its
+        # dimension line, the outer ends of its extension lines and its text's insertion point:
+        # with only the nodes, text couldn't be put at a dimension, the owner, 0.34.11)
+        ps = self.parts()
+        out = [("node", self.p1), ("node", self.p2)]
+        line = ps[0]
+        mid = ((line.p1[0] + line.p2[0]) / 2, (line.p1[1] + line.p2[1]) / 2)
+        out += [("end", line.p1), ("end", line.p2), ("mid", mid)]
+        out += [("end", e.p2) for e in ps[1:] if isinstance(e, Line) and e.p1 not in
+                (line.p1, line.p2)]
+        out += [("insert", e.pos) for e in ps if isinstance(e, Text)]
+        return out
 
     def grips(self):
         return [self.p1, self.p2, self.loc]

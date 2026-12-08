@@ -3382,7 +3382,8 @@ SWAP_ROOM = "Swap 1 and 3: the bus needs %s\" of straight run before the pins to
 
 class MakeBlockCmd(Command):
     """BLOCK: selected objects become a symbol or footprint in your library: base point, the
-    details (name, kind...), then for a symbol its pins in order and where its tag goes."""
+    details (name, kind...), then for a symbol its pins in order and where its tag goes, for a
+    footprint where its label goes."""
     name, title = "BLOCK", "Make block"
     selects = True
     repeatable = False
@@ -3405,7 +3406,10 @@ class MakeBlockCmd(Command):
                 self.step = "pins"
                 self._pin_prompt()
             else:
-                self._make(None)
+                # (the owner, 0.34.11: a new footprint's label in the middle meant going back
+                # into Edit block every time to move it)
+                self.step = "tag"
+                self.ctx.prompt("Pick where the label goes (Enter: above the footprint)")
         elif self.step == "pins":
             self.pins.append(p)
             self._pin_prompt()
@@ -3458,12 +3462,17 @@ class MakeBlockCmd(Command):
                           own_colors=any(c.color is not None for c in ents),
                           phases=d.get("phases", ""),
                           no_fp=d["kind"] == "symbol" and bool(d.get("no_fp", False)))
-        if d["kind"] == "symbol":
-            if tag_pt is not None:
-                defn.tag_pos = (tag_pt[0] - bx, tag_pt[1] - by)
-            else:
-                x0, _y0, x1, y1 = defn.extents()
-                defn.tag_pos = ((x0 + x1) / 2, y1 + 0.06)
+        if tag_pt is not None:
+            defn.tag_pos = (tag_pt[0] - bx, tag_pt[1] - by)
+        elif d["kind"] == "symbol":
+            x0, _y0, x1, y1 = defn.extents()
+            defn.tag_pos = ((x0 + x1) / 2, y1 + 0.06)
+        else:
+            defn.tag_pos = self._label_above(defn)
+        if d["kind"] == "footprint":
+            on = self._rail_under(defn)
+            if on is not None:
+                defn.rail_pos = (on[0] - bx, on[1] - by)
         if not self.ctx.host.save_block_to_library(defn):
             self.finish()
             return
@@ -3483,16 +3492,61 @@ class MakeBlockCmd(Command):
                 # 0.25 it had neither, so nothing could link to it as its device)
                 from . import tags
                 pdef = project.blocks[pname]
-                ins = ed.add(sheet, M.Insert(
+                ins = M.Insert(
                     pname, self.base_pt, defn=pdef,
                     attrs=tags.new_attrs(project, sheet, pdef, {}),
                     tag_h=project.settings.get("tag_height") * sheet.k()
                     if pdef.kind == "symbol" else None,
-                    layer=self.ents[0].layer if self.ents else "0"))
+                    layer=self.ents[0].layer if self.ents else "0")
+                show = project.settings.get("footprint_label", "tag")
+                if pdef.kind == "footprint" and show:
+                    # (its label as a footprint placed shows it: its tag to start, "?" until
+                    # it has one; Project properties, New footprints show)
+                    ins = ins.copy(label=show, tag_h=self._label_h())
+                ins = ed.add(sheet, ins)
             self.ctx.set_selection({ins.id})
         self.ctx.message("Saved %s %s to your library" % (
             "symbol" if d["kind"] == "symbol" else "footprint", defn.name))
         self.finish()
+
+    def _label_h(self):
+        """A footprint label's height on this sheet (Panel settings' size on paper)."""
+        return float(self.ctx.project.settings.get("fp_label_height", 0.08)) * \
+            self.ctx.sheet().k()
+
+    def _label_above(self, defn):
+        """A footprint's label spot to start (Enter): just above the middle of its top edge,
+        in the block's coordinates."""
+        x0, _y0, x1, y1 = defn.extents()
+        return ((x0 + x1) / 2, y1 + 0.75 * self._label_h())
+
+    def _rail_under(self, defn):
+        """Where the DIN rail under the drawing crosses it, on the sheet: the middle of the
+        drawing taken square onto the centerline of a rail (not one of the objects made into
+        the block) that runs across the drawing's box, the nearest when several; None with no
+        rail there. The block's rail point then sits where the rail was, and the part lands
+        on a rail as it was drawn on one (the owner, 0.34.11: its middle wasn't the rail's)."""
+        bx, by = self.base_pt
+        m = defn.middle()
+        m = (m[0] + bx, m[1] + by)
+        x0, y0, x1, y1 = defn.extents()
+        box = (x0 + bx, y0 + by, x1 + bx, y1 + by)
+        mine = {e.id for e in self.ents}
+        best = None
+        for e in self.ctx.sheet().query(box):
+            if not isinstance(e, M.Rail) or e.id in mine:
+                continue
+            (ux, uy), (nx, ny) = e.axes()
+            vx, vy = m[0] - e.p1[0], m[1] - e.p1[1]
+            s, t = vx * ux + vy * uy, vx * nx + vy * ny
+            if s < 0 or s > e.length():
+                continue
+            q = (m[0] - nx * t, m[1] - ny * t)
+            if not (box[0] <= q[0] <= box[2] and box[1] <= q[1] <= box[3]):
+                continue
+            if best is None or abs(t) < best[0]:
+                best = (abs(t), q)
+        return best[1] if best is not None else None
 
 
 PAIR_LIST, PAIR_PICK = "*LIST", "*PICK"     # (an arrow's pairing buttons: no name is either)
@@ -4245,11 +4299,10 @@ class InsertCmd(Command):
             ins = self._make(p, defn, self.placed_mirror).copy(attrs=attrs)
             ins = ins.copy(attrs=tags.new_attrs(project, sheet, defn, ins.attrs))
             if defn.kind == "footprint":
-                # its label to start (Panel settings): its tag, or with none its part number,
-                # or its block's name
+                # its label to start (Project properties, New footprints show): its tag, "?"
+                # until it has one (the owner, 0.34.11: one with no tag showed its block's name,
+                # and kept showing it once tagged)
                 show = project.settings.get("footprint_label", "tag")
-                if show == "tag" and not ins.attrs.get("TAG"):
-                    show = "cat" if (ins.attrs.get("CAT") or defn.catalog) else "name"
                 if show:
                     ins = ins.copy(label=show, tag_h=float(project.settings.get(
                         "fp_label_height", 0.08)) * sheet.k())

@@ -3938,6 +3938,23 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if off and any(e.kind == "dimension" and e.id not in had for e in s.entities.values()):
             assert p.layers["DIMENSIONS"].visible, "a dimension placed on its layer left off"
             BC.CHECKED["a dimension placed turns its layer on"] += 1
+        for d in [e for e in s.entities.values() if e.kind == "dimension" and e.id not in had]:
+            # (0.34.11: text couldn't be put at a dimension, only its definition points
+            # snapped) its text's spot snaps, and so do both ends and the middle of the line
+            # it draws through its spot (worked out from its pieces): every snap on it
+            snaps = d.snap_points()
+            texts = [e for e in d.parts() if e.kind == "text"]
+            assert texts and all(("insert", e.pos) in snaps for e in texts), \
+                "a dimension's text doesn't snap"
+            lines = [e for e in d.parts() if e.kind == "line"]
+            through = [e for e in lines if e.distance(d.loc) <= 1e-9 * max(1.0, world["k"])]
+            for e in through[:1]:
+                for q in (e.p1, e.p2, ((e.p1[0] + e.p2[0]) / 2, (e.p1[1] + e.p2[1]) / 2)):
+                    assert any(G.dist(q, r) <= 1e-9 for _k, r in snaps), \
+                        "a dimension's line doesn't snap at %r" % (q,)
+            assert all(d.distance(q) <= 1e-6 * max(1.0, world["k"]) or kind == "node"
+                       for kind, q in snaps), "a dimension snaps off itself"
+            BC.CHECKED["a dimension snaps at its line and text"] += 1
 
     def op_arrow_pair():
         # (0.18.5: a destination arrow paired with a chosen source from the list: it takes
@@ -8089,6 +8106,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 finish()
             finally:
                 win.ask_block_details = real
+            made = [e for i, e in s.entities.items() if i not in before and
+                    isinstance(e, M.Insert)]
+            if kind == "footprint" and made:
+                # (0.34.11) a footprint made is asked where its label goes (Enter: just above
+                # its drawing, not in its middle), and its copy shows its tag to start
+                top = made[0].defn.extents()[3]
+                assert made[0].defn.label_point()[1] > top, "a footprint made: label not above"
+                show = p.settings.get("footprint_label", "tag")
+                assert not show or made[0].label == show, \
+                    "a footprint made: its copy doesn't show its label"
+                BC.CHECKED["a footprint made has its label above"] += 1
         else:
             win.library_panel.insertRequested.emit(lib.get(kind, BC.TWIN), {})
             if v.cmd is not None:
