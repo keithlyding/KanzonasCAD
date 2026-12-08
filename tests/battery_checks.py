@@ -2742,6 +2742,63 @@ def block_poles(e):
     return out if len(out) > 1 else []
 
 
+def _arrow_reach(sheet, ins, wires=None):
+    """The symbols (not connectors or arrows) the wire on a connector's or arrow's pin reaches
+    on its sheet, worked out wire by wire: {id}."""
+    wires = list(sheet.wires()) if wires is None else wires
+    q = ins.pin_points()[0][1]
+    group = _wire_group(wires, [w for w in wires if w.touches(q, TOL)])
+    ws = [w for w in wires if w.id in group]
+    out = set()
+    for x in sheet.inserts():
+        d = x.defn
+        if d is None or d.kind != "symbol" or not d.pins or d.wiring == "link":
+            continue
+        if any(w.touches(xq, TOL) for _pn, xq in x.pin_points() for w in ws):
+            out.add(x.id)
+    return out
+
+
+def _branch_past_arrows(project, s, e, r, wires, at, j):
+    """A terminal on a junction whose branch ends on a named destination or source arrow (or
+    off-sheet connector): its branch side lands on what the wire reaches past each other one
+    of that name (the owner's TB902-2, Dec 8 2026: its branch to a destination arrow from
+    ETH101's page listed as landing nowhere). The branch is the wire at the junction whose
+    number is on that side alone; its wires are followed up to the junction, not through it."""
+    for w in at:
+        if not w.num or w.num not in r.outside.wires or \
+                (r.inside is not None and w.num in r.inside.wires):
+            continue
+        rest = [o for o in wires if o is w or not o.touches(j, TOL)]
+        group = _wire_group(rest, [w])
+        ws = [o for o in rest if o.id in group]
+        names = set()
+        for x in s.inserts():
+            if x.defn is not None and x.defn.wiring == "link" and \
+                    (x.attrs.get("TAG") or "").strip() and \
+                    any(o.touches(x.pin_points()[0][1], TOL) for o in ws):
+                names.add(x.attrs["TAG"].strip().upper())
+        if not names:
+            continue
+        want = set()
+        for s2 in project.sheets:
+            w2 = None
+            for b in s2.inserts():
+                if b.defn is None or b.defn.wiring != "link" or not b.defn.pins or \
+                        (b.attrs.get("TAG") or "").strip().upper() not in names:
+                    continue
+                if s2 is s and any(o.touches(b.pin_points()[0][1], TOL) for o in ws):
+                    continue                    # (the branch's own arrow)
+                w2 = list(s2.wires()) if w2 is None else w2
+                want |= {(s2.id, i) for i in _arrow_reach(s2, b, w2)
+                         if not (s2 is s and i == e.id)}
+        got = {(sh.id, x.id) for sh, x, _pn in r.outside.to}
+        assert want <= got, "terminal %s on a junction: its branch %s past arrow %s reaches " \
+            "%s, its side lands on %s" % (r.num, w.num, sorted(names), sorted(want - got),
+                                         sorted(got))
+        CHECKED["a terminal's branch through an arrow: what it reaches past it"] += 1
+
+
 def _strip_row_right(project, s, e, st, r, poles, devs, wires, many, numbered):
     """strips_right for terminal e's row r on strip st (a pole of a terminal block of several,
     poles block_poles(e): its own pins alone)."""
@@ -2796,6 +2853,8 @@ def _strip_row_right(project, s, e, st, r, poles, devs, wires, many, numbered):
                         linked = True
                     else:
                         lands.add((x.id, pn))
+        if linked and numbered and r.outside is not None:
+            _branch_past_arrows(project, s, e, r, wires, at, j)
         got = {(x.id, pn) for side in mine for sh, x, pn in side.to if sh is s}
         assert linked or got <= lands, \
             "terminal %s-%s on a junction lands on %s, its wires reach %s" % (
