@@ -9385,9 +9385,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 for e in sh.inserts():
                     t = (e.attrs.get("TAG") or "").strip().upper()
                     if t and "?" not in t and tags_mod.is_device(e):
-                        by.setdefault(t, set()).add(e.id)
+                        # (by sheet and id: an id is a sheet's own, and two devices of one tag
+                        # on two sheets may have the same one, P1248 both 4 on sheets 11 and
+                        # 12, the nightly's seed 202612081, step 1299)
+                        by.setdefault(t, set()).add((sh.id, e.id))
             want = {i for ids in by.values() if len(ids) > 1 for i in ids}
-            listed = {i for x in rows if x.check == "dup_tags" for i in x.ids}
+            listed = {(x.sheet.id, i) for x in rows if x.check == "dup_tags" for i in x.ids}
             assert listed == want, "Check project's duplicate tags: %s listed, %s not" % (
                 sorted(listed - want)[:3], sorted(want - listed)[:3])
             BC.CHECKED["check project: duplicate tags as the devices say"] += 1
@@ -9422,9 +9425,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     r = QRectF(b[0] + eps, b[1] + eps, max(b[2] - b[0] - 2 * eps, 1e-9),
                                max(b[3] - b[1] - 2 * eps, 1e-9))
                     if not best.contains(r):
-                        want.add(e.id)
+                        want.add((sh.id, e.id))     # (an id is its sheet's own)
                 BC.CHECKED["check project: footprints outside the enclosure, by Qt's path"] += 1
-            listed = {i for x in rows if x.check == "outside" for i in x.ids}
+            listed = {(x.sheet.id, i) for x in rows if x.check == "outside" for i in x.ids}
             assert listed == want, "Check project's footprints outside: %s listed, %s not" % (
                 sorted(listed - want)[:3], sorted(want - listed)[:3])
         on_sheet = [(i, x) for i, x in enumerate(rows) if x.sheet is not None]
