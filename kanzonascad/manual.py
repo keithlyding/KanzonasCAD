@@ -2923,7 +2923,16 @@ under From its device, kept the same on both, and offered under Shown on it, off
 An attribute added to the footprint block itself is offered under Shown on it as well:
 ticked, it is written on the footprint as a label line, at the label's size (Footprint label
 height), and no longer at its own spot in the block, where on a 1:8 panel it printed an
-eighth of its size. (Up to 0.34.14 neither could be shown as a label line.) On the bill of materials the device and its
+eighth of its size. (Up to 0.35 neither could be shown as a label line.)
+<b>Joined lines:</b> a line made of several attributes, as an IP address from the network's
+first three numbers and each drive's own: in the footprint block's <b>Properties...</b>,
+<b>Joined lines</b>, type one a line, a name, =, then the attributes in braces with what goes
+between them: <code>IP = {{IPNET}}.{{IPHOST}}</code>. Add the attributes to the block (Edit
+block, Add attribute), then type their values on the copies: select all the drives' footprints
+and type IPNET once in the Properties panel, then each one's IPHOST. Each copy offers IP under
+Shown on it, off to start; ticked, it shows 192.168.10.21 from its own values (? for one not
+typed yet; no line while none is), and its IPNET and IPHOST are no longer drawn at their spots.
+The block keeps only the pattern, never the values. On the bill of materials the device and its
 footprint are one part. Typing another tag on a footprint (double-click it) makes it that
 device's footprint, or, if no device has that tag, a footprint of its own showing it.</li>
 <li><b>Footprints snap onto DIN rail.</b> While you place a footprint (Insert), move it,

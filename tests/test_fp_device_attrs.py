@@ -9,7 +9,7 @@ off to start; ticked, written on the footprint at the label's size, not also at 
 import unittest
 from unittest import mock
 
-from PySide6.QtWidgets import QCheckBox, QDialog, QLineEdit
+from PySide6.QtWidgets import QCheckBox, QDialog, QLineEdit, QMessageBox, QPlainTextEdit
 
 from tests.util import APP, window
 
@@ -129,6 +129,116 @@ class DeviceAttrs(unittest.TestCase):
         # (at the label's size, paper inches times the sheet's scale, like its tag)
         self.assertAlmostEqual(got["OWNIPA"].height, got["tag"].height)
         self.assertEqual(fp.attr_spots(), [])                # (not also at its spot)
+
+
+IPFP = "Test drive 0835 networked"
+
+
+class JoinedLines(unittest.TestCase):
+    """A footprint block's joined label lines (the owner, Dec 8 2026: "IPA first three octets
+    as one attribute, then the address as another but mash them together to make it look like
+    a full ip address ... don't store the attribute values in the block, because I can just
+    select all the footprints and edit them at the same time")."""
+
+    def setUp(self):
+        self.win, self.v = window()
+        self.p = self.v.project
+        fp = M.BlockDef(IPFP, "footprint", [M.Polyline([(0, 0), (3, 0), (3, 4), (0, 4)], True)],
+                        tag_pos=(1.5, 2.0),
+                        attr_texts=[{"attr": "IPNET", "pos": (0.0, -4.0), "height": 0.08},
+                                    {"attr": "IPHOST", "pos": (0.0, -4.2), "height": 0.08}],
+                        label_joins={"ip": "{IPNET}.{iphost}"})
+        with self.p.edit("blocks") as ed:
+            ed.block(fp)
+            self.panel = ed.add_sheet(self.p.make_sheet("Panel", "panel"))
+        with self.p.edit("footprints") as ed:
+            self.a = ed.add(self.panel, M.Insert(IPFP, (10, 10), defn=self.p.blocks[IPFP],
+                                                 attrs={"TAG": "VFD201"}, label="tag"))
+            self.b = ed.add(self.panel, M.Insert(IPFP, (20, 10), defn=self.p.blocks[IPFP],
+                                                 attrs={"TAG": "VFD202"}, label="tag"))
+        self.v.show_sheet(self.panel.id)
+
+    def tearDown(self):
+        self.p.saved_at = len(self.p.undo_stack)
+        self.win.close()
+        self.assertTrue(APP)
+
+    def now(self, e):
+        return self.panel.entities[e.id]
+
+    def test_kept_with_the_block(self):
+        d = self.p.blocks[IPFP]
+        self.assertEqual(d.label_joins, {"IP": "{IPNET}.{iphost}"})
+        self.assertEqual(M.BlockDef.from_dict(d.to_dict()).label_joins, d.label_joins)
+        self.assertEqual(M.join_parts(d.label_joins["IP"]), ["IPNET", "IPHOST"])
+        self.assertEqual(M.footprint_attrs(d), ["IPNET", "IPHOST", "IP"])
+        # (Block properties' text: one a line; a line naming nothing, or itself, left out)
+        got = M.parse_label_joins("ip = {IPNET}.{IPHOST}\nNOPE = plain\nX = {X}\n= {A}")
+        self.assertEqual(got, {"IP": "{IPNET}.{IPHOST}"})
+        self.assertEqual(M.parse_label_joins(M.format_label_joins(got)), got)
+
+    def test_typed_on_all_at_once_and_shown(self):
+        self.v.set_selection({self.a.id, self.b.id})
+        self.win.props_fill()
+        fields = props_panel.fields_for(self.win, self.p, self.panel,
+                                        [self.now(self.a), self.now(self.b)])
+        by_key = {f.key: f for _t, fs in fields for f, _v, _x in fs}
+        self.win.props_apply(by_key["attr_IPNET"], "192.168.10")
+        self.assertEqual([self.now(e).attrs.get("IPNET") for e in (self.a, self.b)],
+                         ["192.168.10", "192.168.10"])
+        # (not kept in the block)
+        self.assertNotIn("192.168.10", str(self.p.blocks[IPFP].to_dict()))
+        # offered on both, off to start; ticked on both at once
+        self.assertIn("label_IP", by_key)
+        self.win.props_apply(by_key["label_IP"], True)
+        for e, host in ((self.a, "21"), (self.b, "")):
+            if host:
+                with self.p.edit("host") as ed:
+                    ed.change(self.panel, self.now(e).copy(
+                        attrs=dict(self.now(e).attrs, IPHOST=host)))
+        lines = dict(self.now(self.a).label_texts())
+        self.assertEqual(lines["IP"].text, "192.168.10.21")
+        self.assertAlmostEqual(lines["IP"].height, lines["tag"].height)
+        # (a part not typed yet shows ?)
+        self.assertEqual(dict(self.now(self.b).label_texts())["IP"].text, "192.168.10.?")
+        # (its parts not also at their spots)
+        self.assertEqual(self.now(self.a).attr_spots(), [])
+        # unticked: the parts at their spots again, as before
+        with self.p.edit("off") as ed:
+            ed.change(self.panel, self.now(self.a).copy(label="tag"))
+        self.assertEqual(sorted(n for n, *_x in self.now(self.a).attr_spots()),
+                         ["IPHOST", "IPNET"])
+
+    def test_none_typed_no_line(self):
+        with self.p.edit("on") as ed:
+            ed.change(self.panel, self.now(self.a).copy(label="tag,IP"))
+        self.assertEqual([k for k, _t in self.now(self.a).label_texts()], ["tag"])
+
+    def test_block_properties(self):
+        from kanzonascad import library_panel as LP
+        d = self.p.blocks[IPFP]
+        new, _pins = LP.block_with_details(d, {"kind": "footprint",
+                                               "label_joins": {"ADDR_IP": "{IPNET}.{IPHOST}"}})
+        self.assertEqual(new.label_joins, {"ADDR_IP": "{IPNET}.{IPHOST}"})
+        # (the window: Joined lines, one a line, saved with the block, its copies updated)
+        self.win.library.save_block(d)
+        seen = {}
+
+        def answer(dlg):
+            box = dlg.findChild(QPlainTextEdit, "label_joins")
+            seen["text"] = box.toPlainText()
+            box.setPlainText("IP = {IPNET}.{IPHOST}\nNET = {IPNET}.0")
+            return QDialog.Accepted
+        with mock.patch.object(QDialog, "exec", answer), \
+                mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+            got = self.win.block_properties("footprint", IPFP)
+        self.assertEqual(seen["text"], "IP = {IPNET}.{iphost}")
+        self.assertEqual(got.label_joins, {"IP": "{IPNET}.{IPHOST}", "NET": "{IPNET}.0"})
+        self.assertEqual(self.p.blocks[IPFP].label_joins, got.label_joins)
+        self.assertIn("NET", M.footprint_attrs(self.now(self.a).defn))
+        # (a footprint made a symbol leaves them)
+        sym, _pins = LP.block_with_details(d, {"kind": "symbol"})
+        self.assertEqual(sym.label_joins, {})
 
 
 if __name__ == "__main__":

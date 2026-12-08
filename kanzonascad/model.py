@@ -2701,7 +2701,7 @@ class BlockDef:
                  builtin=False, wiring="", attr_texts=(), manufacturer="", family="",
                  series="", catalog="", rail_pos=None, own_colors=False, show_pins=False,
                  phases="", label_sizes=None, label_rot=None, label_as_set=(), no_fp=False,
-                 holes=0):
+                 holes=0, label_joins=None):
         self.name = str(name)
         self.kind = kind if kind in BLOCK_KINDS else "symbol"
         self.entities = list(entities)
@@ -2786,6 +2786,12 @@ class BlockDef:
                 self.holes = 0
         except (TypeError, ValueError):     # (a hand-edited file: as unset)
             self.holes = 0
+        # a footprint's joined label lines (Block properties, Joined lines: the owner, Dec 8
+        # 2026, "IPA first three octets as one attribute, then the address as another but
+        # mash them together to make it look like a full ip address"): {KEY: pattern, its
+        # attributes in braces, "{IPNET}.{IPHOST}"}, each a line its copies can show, filled
+        # from each copy's own values (none kept here)
+        self.label_joins = clean_label_joins(label_joins)
         # what a copy of it with no tag yet shows before its "?": "" its prefix (CR?), or the
         # letter its project's tags are made of (K? in a project of IEC 60617 symbols). Not
         # kept in the file: set by the project it is in (Project.sync_tag_letters)
@@ -2812,7 +2818,8 @@ class BlockDef:
                     {"label_rot": dict(self.label_rot)} if self.label_rot else {}) | (
                     {"label_as_set": sorted(self.label_as_set)} if self.label_as_set else {}) | (
                     {"no_fp": True} if self.no_fp else {}) | (
-                    {"holes": self.holes} if self.holes else {})
+                    {"holes": self.holes} if self.holes else {}) | (
+                    {"label_joins": dict(self.label_joins)} if self.label_joins else {})
 
     @classmethod
     def from_dict(cls, d, builtin=False):
@@ -2825,7 +2832,8 @@ class BlockDef:
                    d.get("series", ""), d.get("catalog", ""), d.get("rail_pos"),
                    d.get("own_colors", False), d.get("show_pins", False),
                    d.get("phases", ""), d.get("label_sizes"), d.get("label_rot"),
-                   d.get("label_as_set", ()), d.get("no_fp", False), d.get("holes", 0))
+                   d.get("label_as_set", ()), d.get("no_fp", False), d.get("holes", 0),
+                   d.get("label_joins"))
 
     @property
     def shown_name(self):
@@ -3062,6 +3070,60 @@ def clean_label_sizes(sizes):
     return out
 
 
+_JOIN_PART = re.compile(r"\{([A-Za-z][A-Za-z0-9_]*)\}")
+
+
+def join_parts(pattern):
+    """The attributes a joined line's pattern is made of, in order: "{IPNET}.{IPHOST}" ->
+    ["IPNET", "IPHOST"]."""
+    out = []
+    for m in _JOIN_PART.finditer(pattern or ""):
+        k = m.group(1).upper()
+        if k not in out:
+            out.append(k)
+    return out
+
+
+def join_value(pattern, attrs):
+    """A joined line's text: its pattern with each {NAME} the attribute's value ("?" for one
+    empty while another has one); None when all are empty (no line, as an empty rating)."""
+    parts = join_parts(pattern)
+    vals = {k: (attrs.get(k) or "").strip() for k in parts}
+    if not any(vals.values()):
+        return None
+    return _JOIN_PART.sub(lambda m: vals.get(m.group(1).upper()) or "?", pattern)
+
+
+def clean_label_joins(joins):
+    """{KEY: pattern} as kept: keys an attribute name (upper case, not one of the label's own
+    lines, TAG, CAT, DESC), patterns with at least one {NAME} and not naming their own key."""
+    out = {}
+    for k, v in (joins or {}).items():
+        k = str(k).strip().upper()
+        v = str(v or "").strip()
+        parts = join_parts(v)
+        if _LABEL_ATTR.match(k) and k not in LABELS.values() and k != "TERM" and parts and \
+                k not in parts:
+            out[k] = v
+    return out
+
+
+def parse_label_joins(text):
+    """Block properties' Joined lines, one a line, "IP = {IPNET}.{IPHOST}": {KEY: pattern}
+    (a line without "=" or a {NAME} left out)."""
+    out = {}
+    for line in str(text or "").splitlines():
+        k, eq, v = line.partition("=")
+        if eq:
+            out[k.strip().upper()] = v.strip()
+    return clean_label_joins(out)
+
+
+def format_label_joins(joins):
+    """{KEY: pattern} as Block properties' Joined lines shows them, one a line."""
+    return "\n".join("%s = %s" % (k, v) for k, v in (joins or {}).items())
+
+
 def clean_label_rot(rot):
     """{key: degrees} as kept: keys upper case, angles 0 to 360, none at 0 (0: not turned)."""
     out = {}
@@ -3104,7 +3166,7 @@ def footprint_attrs(defn):
         k = a["attr"]
         if _LABEL_ATTR.match(k) and k not in LABELS.values() and k != "TERM" and k not in out:
             out.append(k)
-    return out
+    return out + [k for k in defn.label_joins if k not in out]
 
 
 def label_name(key):
@@ -3375,7 +3437,11 @@ class Insert(Entity):
         out, k = [], 0
         # (a footprint's attribute shown as a line of its label is drawn there, at the label's
         # size, not also at its spot: the owner, Dec 8 2026, IPA on a 1:8 panel was 0.01")
-        on_label = set(label_keys(self.label)) if d.kind == "footprint" else ()
+        on_label = set(label_keys(self.label)) if d.kind == "footprint" else set()
+        # (and the attributes a shown joined line is made of: IPNET and IPHOST under IP)
+        for k in list(on_label):
+            if k in d.label_joins:
+                on_label.update(join_parts(d.label_joins[k]))
         for a in d.attr_texts:
             name = a["attr"]
             if not self.attrs.get(name, "") or name in self.hidden or name in on_label:
@@ -3499,6 +3565,8 @@ class Insert(Entity):
                 v = self.attrs["TERM"].strip() if self.attrs.get("STRIPGRP") else \
                     "%s-%s" % (v, self.attrs["TERM"].strip())
             return v or "?"
+        if key in d.label_joins:
+            return join_value(d.label_joins[key], self.attrs)
         v = self.attrs.get(key, "")
         return attr_display(key, v) if v.strip() else None
 

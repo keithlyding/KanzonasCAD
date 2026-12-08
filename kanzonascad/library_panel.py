@@ -632,10 +632,22 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
                      "it a schematic symbol.")
     # a footprint's label lines' text sizes (the owner, 0.24.1: "I need to be able to edit
     # footprint rating font sizes ... in the footprint block itself")
-    sizes = None
+    sizes = joins = None
     if defn is not None:
-        sizes = label_sizes_table(defn.label_sizes, defn.label_rot, defn.label_as_set)
+        sizes = label_sizes_table(defn.label_sizes, defn.label_rot, defn.label_as_set,
+                                  M.footprint_attrs(defn))
         form.addRow("Label lines", sizes)
+        # (lines made of its attributes: the owner, Dec 8 2026, an IP address from its
+        # network's first three numbers and each drive's own)
+        joins = QPlainTextEdit(M.format_label_joins(defn.label_joins))
+        joins.setObjectName("label_joins")
+        joins.setPlaceholderText("IP = {IPNET}.{IPHOST}")
+        joins.setFixedHeight(joins.fontMetrics().lineSpacing() * 3 + 12)
+        joins.setToolTip("Label lines made of its attributes, one a line: a name, =, then the "
+                         "attributes in braces with anything between them. Each copy shows "
+                         "its own values, and can show the line like any other (its "
+                         "attributes window, Shown on it).")
+        form.addRow("Joined lines", joins)
     form.addRow(sym_note)
     if defn is None:
         form.addRow("", replace)
@@ -658,6 +670,7 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
         sym_note.setVisible(not sym)
         if sizes is not None:
             sizes.setEnabled(not sym)
+            joins.setEnabled(not sym)
             lab = form.labelForField(sizes)
             if lab is not None:
                 lab.setEnabled(not sym)
@@ -715,13 +728,15 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     if sizes is not None:
         out["label_sizes"] = table_label_sizes(sizes)
         out["label_rot"], out["label_as_set"] = table_label_turns(sizes)
+        out["label_joins"] = M.parse_label_joins(joins.toPlainText())
     return out
 
 
 def label_size_lines(keys=()):
     """The label lines a footprint's sizes are offered for (Block properties, Label text
     sizes; a copy's attributes window): tag, part number, description, block name, the
-    ratings a linked device gives it, then any other key given."""
+    ratings a linked device gives it, then any other key given (its block's own attributes and
+    joined lines, footprint_attrs)."""
     from .tags import LINKED_ATTRS
     out = [M.label_size_key(k) for k in list(M.LABELS) + list(LINKED_ATTRS)]
     out += [k for k in (M.label_size_key(k) for k in keys) if k not in out]
@@ -741,13 +756,13 @@ def _size_box(name, value, blank):
     return b
 
 
-def label_sizes_table(sizes, rot=None, as_set=()):
+def label_sizes_table(sizes, rot=None, as_set=(), more=()):
     """Block properties' Label lines: a line for each label line a footprint can show, with
     its size (paper inches; blank: the project's Footprint label height), its angle (degrees
     from the footprint's own direction; blank: read across, or upward on a part turned
     sideways) and Keep readable."""
     rot = rot or {}
-    keys = label_size_lines(list(sizes) + list(rot) + list(as_set))
+    keys = label_size_lines(list(more) + list(sizes) + list(rot) + list(as_set))
     t = QTableWidget(len(keys), 4)
     t.setObjectName("label_sizes")
     t.setHorizontalHeaderLabels(["Label line", "Text size", "Angle", "Keep readable"])
@@ -827,7 +842,7 @@ def block_with_details(defn, details):
         d["phases"] = details.get("phases", d.get("phases", ""))
         d["no_fp"] = bool(details.get("no_fp", d.get("no_fp", False)))
         d["holes"] = int(details.get("holes", d.get("holes", 0)) or 0)
-        for k in ("label_sizes", "label_rot", "label_as_set"):
+        for k in ("label_sizes", "label_rot", "label_as_set", "label_joins"):
             d.pop(k, None)                  # (a footprint's)
         if d.get("tag_pos") is None and defn.kind != "symbol" and defn.entities:
             # (a footprint becoming a symbol: its tag above its drawing, as Make block puts it)
@@ -842,6 +857,8 @@ def block_with_details(defn, details):
         if "label_rot" in details:
             d["label_rot"] = dict(details["label_rot"])
             d["label_as_set"] = list(details.get("label_as_set", ()))
+        if "label_joins" in details:
+            d["label_joins"] = dict(details["label_joins"])
     pin_map = {}
     names = details.get("pin_names") or []
     if d["kind"] == "symbol" and len(names) == len(defn.pins):
