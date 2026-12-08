@@ -1046,7 +1046,7 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
         if device is not None:
             dform = QFormLayout()
             names = [a["attr"] for a in (device.defn.attr_texts if device.defn else [])]
-            for k in tags.LINKED_ATTRS:
+            for k in tags.linked_keys(device):
                 if k not in names and not device.attrs.get(k):
                     continue
                 e = QLineEdit(device.attrs.get(k, ""))
@@ -1075,8 +1075,10 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
             tform.addRow("Terminal number", e)
             v.addLayout(tform)
         keys = M.label_keys(ins.label)
-        offer = list(M.LABELS) + [k for k in tags.LINKED_ATTRS
-                                  if k in edits or ins.attrs.get(k)]
+        linked = tags.linked_keys(device) if device is not None else tags.LINKED_ATTRS
+        offer = list(M.LABELS) + [k for k in linked if k in edits or ins.attrs.get(k)]
+        # (its block's own attributes, Add attribute: lines it can show too, off to start)
+        offer += [k for k in M.footprint_attrs(ins.defn) if k not in offer]
         offer += [k for k in keys if k not in offer]
         box = QGroupBox("Shown on it")
         bl = QGridLayout(box)
@@ -1196,7 +1198,8 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
         shown["label_readable"] = {k: r.isChecked() for k, r in readable.items()}
         if device is not None:
             # (the ratings typed here are the device's: edit_attributes puts them there)
-            shown["device"] = {k: out.get(k, "") for k in tags.LINKED_ATTRS if k in edits}
+            shown["device"] = {k: out.get(k, "") for k in tags.linked_keys(device)
+                               if k in edits}
     if shown is not None:
         shown["hidden"] = frozenset(n for n, c in show_boxes.items() if not c.isChecked()) | \
             frozenset(h for h in ins.hidden if h not in show_boxes)

@@ -3094,6 +3094,19 @@ def label_sizes_to(others, before, after):
     return out
 
 
+def footprint_attrs(defn):
+    """A footprint block's own attributes (Add attribute) its copies can show as label lines:
+    their names, in its order (none for a block that isn't a footprint)."""
+    if defn is None or defn.kind != "footprint":
+        return []
+    out = []
+    for a in defn.attr_texts:
+        k = a["attr"]
+        if _LABEL_ATTR.match(k) and k not in LABELS.values() and k != "TERM" and k not in out:
+            out.append(k)
+    return out
+
+
 def label_name(key):
     """A label key as the menus and windows name it (Tag, Part number, Horsepower)."""
     if key in LABEL_NAMES:
@@ -3360,9 +3373,12 @@ class Insert(Entity):
             if abs(dx) > abs(dy):
                 across = (a0, math.hypot(dx, dy))
         out, k = [], 0
+        # (a footprint's attribute shown as a line of its label is drawn there, at the label's
+        # size, not also at its spot: the owner, Dec 8 2026, IPA on a 1:8 panel was 0.01")
+        on_label = set(label_keys(self.label)) if d.kind == "footprint" else ()
         for a in d.attr_texts:
             name = a["attr"]
-            if not self.attrs.get(name, "") or name in self.hidden:
+            if not self.attrs.get(name, "") or name in self.hidden or name in on_label:
                 continue
             at = self.attr_at.get(name)
             if at:

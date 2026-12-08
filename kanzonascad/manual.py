@@ -2917,7 +2917,13 @@ schematic and the panel's labels change with it. It has the device's ratings too
 (horsepower, volts, amps, full-load amps, VA, primary and secondary volts, rating): its
 window (double-click it) lists them under <b>From its device</b>, and they are the same on
 both: change one there or on the symbol and the other has it (one step for Undo). Tick them
-under <b>Shown on it</b> to write them on the footprint (5HP, 480V). On the bill of materials the device and its
+under <b>Shown on it</b> to write them on the footprint (5HP, 480V). An attribute you add to
+the device's block (Edit block, Add attribute: IPA on a drive) is one of these too: listed
+under From its device, kept the same on both, and offered under Shown on it, off to start.
+An attribute added to the footprint block itself is offered under Shown on it as well:
+ticked, it is written on the footprint as a label line, at the label's size (Footprint label
+height), and no longer at its own spot in the block, where on a 1:8 panel it printed an
+eighth of its size. (Up to 0.34.14 neither could be shown as a label line.) On the bill of materials the device and its
 footprint are one part. Typing another tag on a footprint (double-click it) makes it that
 device's footprint, or, if no device has that tag, a footprint of its own showing it.</li>
 <li><b>Footprints snap onto DIN rail.</b> While you place a footprint (Insert), move it,
