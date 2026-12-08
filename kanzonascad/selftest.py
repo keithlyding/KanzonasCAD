@@ -1290,7 +1290,10 @@ def run(log_path):
                 x, y = 1.0 + (i % 50) * 0.32, 1.0 + (i // 50) * 0.24
                 ed.add(s, M.DashPolygon([(x, y), (x + .3, y), (x + .3, y + .1), (x + .15, y + .1),
                                          (x + .15, y + .2), (x, y + .2)],
-                                        text="F%d" % i if i % 2 else "", height=0.03))
+                                        text="F%d" % i if i % 2 else "", height=0.03,
+                                        # (half drawn thick, with taller text: Dec 2026)
+                                        weight=0.01 if i % 2 == 0 else 0.0,
+                                        text_h=0.05 if i % 4 == 1 else None))
         d = w.add_document(p)
         v = d.view
         v.zoom("extents")

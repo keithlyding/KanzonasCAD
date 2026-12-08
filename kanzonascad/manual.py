@@ -1286,7 +1286,12 @@ device like a contact (its zone). Its grips: the four corners (it stays a rectan
 and the tag (drag them anywhere). Double-click it to change its note or what it belongs to.
 Its text and dashes are paper-sized (the tag height in Project properties), it goes on layer
 NOTES, and it moves, copies, turns, prints and exports to DXF (as dashes and texts) like any
-object.</li>
+object. Select one (or several, dashed polygons too) and the Properties panel's <b>Text height
+(on paper)</b> sets the height of its note and tag, its dashes keeping their length, and
+<b>Line thickness (on paper)</b> how thick its dashes are drawn and printed, in inches on paper
+(0.02 is about half a millimeter; blank: the thin line everything else is drawn with). Both
+keep their size on paper when the sheet's scale changes, and a DXF gets the thickness as its
+dashes' lineweight.</li>
 <li><b>Dashed polygon</b> (DASHPOLY, DPOLY, DP; Draw menu, beside Dashed box, and the
 Schematic tab: Draw, the Dashed box button's menu): a dashed box of any shape, for a field
 device, an assembly or a part of a drawing that isn't a rectangle. Click its corners one by

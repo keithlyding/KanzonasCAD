@@ -2116,6 +2116,47 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["dashed box belongs to a device"] += 1
         BC.CHECKED["dashed box"] += 1
 
+    def op_dash_props():
+        # (the owner, Dec 8 2026: "the size of the text for dashed boxes and dashed
+        # polylines", "the thickness of the dashed lines both poly and rectangle") dashed
+        # boxes and polygons selected together, their Text height and Line thickness set in
+        # the Properties panel, in inches on paper (a thickness left blank: thin): each one's
+        # note and tag that tall and its dashes that thick in the sheet's units, its dashes
+        # where they were, each a step of its own
+        from kanzonascad import props_panel
+        boxes = [e for e in s.entities.values() if isinstance(e, M.DashBox) and
+                 not v.layer_locked(e.layer)]
+        if not boxes:
+            return
+        picked = rnd.sample(boxes, min(len(boxes), rnd.randint(1, 3)))
+        k = 1.0 if all(e.fixed for e in picked) else (s.k() or 1.0)
+        if any(e.fixed for e in picked) and not all(e.fixed for e in picked):
+            return
+        th = rnd.choice([0.06, 0.1, 0.15, 0.25])
+        wt = rnd.choice([None, 0.01, 0.02, 0.04])
+        dashes = {e.id: e.dash_pieces() for e in picked}
+        v.set_selection({e.id for e in picked})
+        win.props_fill()
+        by_key = {fl.key: fl for _t, fls in props_panel.fields_for(win, p, s, picked)
+                  for fl, _v, _x in fls}
+        assert "dash_text_h" in by_key and "dash_weight" in by_key, \
+            "no text height or thickness offered for %d dashed boxes" % len(picked)
+        n = len(p.undo_stack)
+        win.props_apply(by_key["dash_text_h"], th)
+        win.props_apply(by_key["dash_weight"], wt)
+        v.set_selection(set())
+        assert len(p.undo_stack) <= n + 2, "more than a step each"
+        for e in picked:
+            now = s.entities[e.id]
+            hs = {t.height for t in now.parts() if isinstance(t, M.Text)}
+            assert all(abs(h - th * k) <= 1e-9 * max(1.0, th * k) for h in hs), \
+                "its text %r tall, set to %r on paper at %r" % (sorted(hs), th, k)
+            want = (wt or 0.0) * k
+            assert abs(now.weight - want) <= 1e-9 * max(1.0, want), \
+                "its dashes %r thick, set to %r on paper at %r" % (now.weight, wt, k)
+            assert now.dash_pieces() == dashes[e.id], "its dashes moved"
+            BC.CHECKED["dashed box: text height and thickness set"] += 1
+
     def op_dash_poly():
         # (0.26: a dashed polygon through its command and window: its corners clicked one by
         # one, closed with C or Enter; a note, belonging to nothing or to a device from the
@@ -9709,7 +9750,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -10080,8 +10121,9 @@ def mixed_project(win):
         ed.add(s, M.Polyline([(17, 1), (19, 1), (19, 2), (17, 2)], True))
         ed.add(s, M.Hatch([[(17, 1), (19, 1), (19, 2), (17, 2)]], "ANSI31", 45.0, 0.125))
         ed.add(s, M.Hatch([[(17, 3), (18, 3), (18, 4), (17, 4)]], "SOLID", 0.0, 0.125))
+        # (Dec 8 2026: its note taller than its dashes, drawn thick)
         ed.add(s, M.DashBox.from_corners((20, 1), (24, 4), text="FIELD WIRING\nBY OTHERS",
-                                         height=0.1))
+                                         height=0.1, text_h=0.15, weight=0.02))
         # (0.26: a dashed polygon, an L round two devices)
         ed.add(s, M.DashPolygon([(25, 1), (29, 1), (29, 2.5), (27, 2.5), (27, 4), (25, 4)],
                                 text="BY OTHERS", height=0.1))

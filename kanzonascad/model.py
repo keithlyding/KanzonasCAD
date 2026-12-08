@@ -1792,12 +1792,17 @@ class DashBox(Composite):
     belongs to a device (attrs PARENT, the device's hidden id, and TAG, its tag, as a
     contact's), that tag above its first corner. height: the text height and the dashes'
     length come from it, in drawing units (paper-sized, as a leader's). note_at, tag_at: where
-    the note and the tag were dragged to (None: their own places)."""
+    the note and the tag were dragged to (None: their own places). text_h: its note's and tag's
+    height when set apart from its dashes' (None: height); weight: its dashes' thickness (0:
+    the thin line everything else is drawn with), both in drawing units, paper-sized (the
+    owner, Dec 8 2026: "I need to be able to edit the size of the text for dashed boxes and
+    dashed polylines", "the thickness of the dashed lines both poly and rectangle")."""
     kind = "dashbox"
-    __slots__ = ("points", "text", "height", "attrs", "note_at", "tag_at", "_parts")
+    __slots__ = ("points", "text", "height", "attrs", "note_at", "tag_at", "text_h", "weight",
+                 "_parts")
 
     def __init__(self, points, text="", height=0.1, attrs=None, note_at=None, tag_at=None,
-                 **kw):
+                 text_h=None, weight=0.0, **kw):
         kw.setdefault("layer", "NOTES")
         super().__init__(**kw)
         self.points = [_pt(q) for q in points]
@@ -1806,6 +1811,10 @@ class DashBox(Composite):
         self.attrs = {k: str(v) for k, v in (attrs or {}).items() if v not in (None, "")}
         self.note_at = _pt(note_at) if note_at is not None else None
         self.tag_at = _pt(tag_at) if tag_at is not None else None
+        th = float(text_h) if text_h is not None else 0.0
+        self.text_h = th if math.isfinite(th) and th > 0 else None
+        w = float(weight or 0.0)
+        self.weight = w if math.isfinite(w) and w > 0 else 0.0
         self._parts = None
 
     @classmethod
@@ -1826,13 +1835,21 @@ class DashBox(Composite):
             d["note_at"] = list(self.note_at)
         if self.tag_at is not None:
             d["tag_at"] = list(self.tag_at)
+        if self.text_h is not None:
+            d["text_h"] = self.text_h
+        if self.weight:
+            d["weight"] = self.weight
         return d
 
     @classmethod
     def _from(cls, d):
         return cls(d["points"], d.get("text", ""), d.get("height", 0.1), d.get("attrs"),
-                   d.get("note_at"), d.get("tag_at"), layer=d.get("layer", "NOTES"),
-                   color=d.get("color"), id=d.get("id"))
+                   d.get("note_at"), d.get("tag_at"), d.get("text_h"), d.get("weight", 0.0),
+                   layer=d.get("layer", "NOTES"), color=d.get("color"), id=d.get("id"))
+
+    def note_height(self):
+        """Its note's and tag's height (drawing units): its own, else its dashes'."""
+        return self.text_h or self.height
 
     def tag(self):
         """What the box shows as its device's: its tag ("" when it belongs to none)."""
@@ -1889,7 +1906,7 @@ class DashBox(Composite):
     def parts(self):
         if self._parts is not None:
             return self._parts
-        h = self.height
+        h = self.note_height()
         out = [Line(a, b) for a, b in self.dash_pieces()]
         if self.text:
             x, y = self.note_point()
@@ -3849,6 +3866,10 @@ def paper_scaled(e, f):
     if isinstance(e, Detail):
         # (its frame and what it shows keep their size on paper, as its title)
         return e.copy(height=e.height * f, factor=e.factor * f)
+    if isinstance(e, DashBox):
+        # (its note's own height and its dashes' thickness too)
+        return e.copy(height=e.height * f, text_h=e.text_h * f if e.text_h else None,
+                      weight=e.weight * f)
     return e.copy(height=e.height * f)
 
 
