@@ -230,7 +230,9 @@ class BlockEditing:
                "point. Save block puts it back in the library."
                % (defn.name, ", the blue text is where its tag goes" if
                   defn.kind == "symbol" else ", the pink DIN RAIL text is the middle of its "
-                  "rail clip (move it to where the rail's centerline crosses the part)"))
+                  "rail clip (move it to where the rail's centerline crosses the part), the "
+                  "purple texts (TAG...) are where each label line goes on every copy (left "
+                  "in their column under LABEL, they stack at the label)"))
         if lib is None:
             msg += " (It wasn't in your library: Save block adds it.)"
         self._say(msg, 12000)

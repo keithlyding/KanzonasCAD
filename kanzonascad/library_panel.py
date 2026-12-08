@@ -842,7 +842,7 @@ def block_with_details(defn, details):
         d["phases"] = details.get("phases", d.get("phases", ""))
         d["no_fp"] = bool(details.get("no_fp", d.get("no_fp", False)))
         d["holes"] = int(details.get("holes", d.get("holes", 0)) or 0)
-        for k in ("label_sizes", "label_rot", "label_as_set", "label_joins"):
+        for k in ("label_sizes", "label_rot", "label_as_set", "label_joins", "label_at"):
             d.pop(k, None)                  # (a footprint's)
         if d.get("tag_pos") is None and defn.kind != "symbol" and defn.entities:
             # (a footprint becoming a symbol: its tag above its drawing, as Make block puts it)
