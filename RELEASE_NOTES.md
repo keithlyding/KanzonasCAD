@@ -6,6 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.12
+
+**Fixed**
+- A window or lasso over a big drawing (one from a manufacturer, with thousands of lines) now
+  lights everything it would select. Past 3,000 objects the glow stopped showing, though the
+  click still selected them all. It now lights up to 25,000.
+
 ## 0.34.11
 
 **New**

@@ -58,6 +58,7 @@ from kanzonascad import block_editor as BE  # noqa: E402
 from kanzonascad import commands as C  # noqa: E402
 from kanzonascad import model as M  # noqa: E402
 from kanzonascad import geometry as G  # noqa: E402
+from kanzonascad import view as V  # noqa: E402
 
 # a tap's ending on the number it taps: -1, a or -a, and off a tap more of the other kind
 # (2007-1a, 2007a1, 2007-a1a; 0.22.4), lowercase (a distribution outlet's 1006A isn't one, nor
@@ -562,14 +563,33 @@ def _release(v, q, button=None):
     APP.processEvents()
 
 
-def _drag_path(v, a, b, steps=24, button=None):
+def _drag_path(v, a, b, steps=24, button=None, before_release=None):
     Qt, QPoint, QPointF, QTest = _qt()
     button = Qt.LeftButton if button is None else button
     _press(v, a, button)
     for i in range(1, steps + 1):
         _move(v, QPoint(round(a.x() + (b.x() - a.x()) * i / steps),
                         round(a.y() + (b.y() - a.y()) * i / steps)), button)
+    if before_release is not None:
+        before_release()
     _release(v, b, button)
+
+
+def lights_what_it_selects(v, want):
+    """With the window or lasso at its last corner, what it lights is what it then selects
+    (0.34.12: past 3,000 objects in its reach it lit nothing, the owner, Dec 8 2026), as long
+    as no more than view.PREVIEW_LIMIT objects are in its reach (past that it waits)."""
+    w = v._window
+    if w is None:
+        return
+    if w.get("pending"):
+        v._preview_due()                    # (a slow preview, worked out a moment later)
+    if v._window_ids(v.cursor, limit=V.PREVIEW_LIMIT) is None:
+        BC.CHECKED["a window past the preview limit: not lit"] += 1
+        return
+    assert set(v._preview) == set(want), "the window lights %d, selects %d" % (
+        len(v._preview), len(want))
+    BC.CHECKED["a window lights what it selects"] += 1
 
 
 def mouse_window(v, rnd, click_click=False):
@@ -593,10 +613,11 @@ def mouse_window(v, rnd, click_click=False):
         _release(v, a)
         _move(v, b)
         assert v._window is not None, "a click on an empty spot didn't start a window"
+        lights_what_it_selects(v, want)
         _press(v, b)
         _release(v, b)
     else:
-        _drag_path(v, a, b)
+        _drag_path(v, a, b, before_release=lambda: lights_what_it_selects(v, want))
     got = v.selection()
     assert got == want, "%s %s selected %d, not %d (extra %s, missing %s)" % (
         "click-click" if click_click else "dragged",
@@ -10517,6 +10538,24 @@ def speed_imported(log, out):
         _drag_path(v, a, b, steps=20)
     window_all = time.perf_counter() - t
     whole = len(v.sel)
+    # (0.34.12) more on it, past the 3,000 objects at which a window stopped lighting what it
+    # would select (a maker's drawing of 4,509 pieces, the owner, Dec 8 2026); after the
+    # timings, so they measure the drawing as before: a window around it all lights it all
+    v.set_selection(set())
+    timed_on = len(s.entities)
+    x0, y0 = v.to_world(QPointF(20, v.height() - 20))
+    x1, y1 = v.to_world(QPointF(v.width() - 20, 20))
+    with v.project.edit("more") as ed:
+        for _i in range(2500):
+            x, y = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
+            ed.add(s, M.Line((x, y), (x + (x1 - x0) / 500, y)))
+    v.repaint()
+    every = BC.expected_window(v, v.to_world(QPointF(a)), v.to_world(QPointF(b)))
+    assert len(every) > 3000, "only %d objects in the window" % len(every)
+    assert v.pick_entity(v.to_world(QPointF(a))) is None, "the window's corner is on an object"
+    _drag_path(v, a, b, steps=20, before_release=lambda: lights_what_it_selects(v, every))
+    assert v.sel == every, "a window around it all selected %d of %d" % (len(v.sel), len(every))
+    v.set_selection(set())
     res = [("open and draw", opened, 8.0), ("hover", hover, 0.03), ("snap move", snap, 0.03),
            ("lasso move", lasso, 0.03), ("lasso pick", pick, 1.0),
            ("window around it", window_all, 2.0), ("pan or zoom step", step, 0.016)]
@@ -10524,9 +10563,10 @@ def speed_imported(log, out):
     win.close()
     assert caught > 50, "the lasso caught %d objects" % caught
     slow = [r for r in res if r[1] > r[2]]
-    text = "%d objects: " % len(s.entities) + "; ".join(
+    text = "%d objects: " % timed_on + "; ".join(
         "%s %.1f ms" % (nm, d * 1000) if d < 1 else "%s %.2f s" % (nm, d) for nm, d, _b in res) \
-        + "; lasso caught %d, window %d" % (caught, whole)
+        + "; lasso caught %d, window %d; with %d more, a window lit and selected %d" % (
+            caught, whole, len(s.entities) - timed_on, len(every))
     assert not slow, "over budget: " + "; ".join("%s %.3f s (budget %.3f)" % r for r in slow)
     return text
 
