@@ -8033,11 +8033,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # (n numbered off m as a tap is: -1, a, -a...; or, off a number that already ends
             # in a tap's letter, a bare number, as the numbering marks the wire leaving a
             # terminal with no number of its own a second time: 2104, 2104-a out of TB2,
-            # 2104-a1 out of TB7, seed 911, step 174)
+            # 2104-a1 out of TB7, seed 911, step 174; or off a terminal's output, one level
+            # down whichever kind ends it: 103-6 out of TB3-6, 103-61 out of an unnumbered
+            # TB9 in the "a" style, the long battery's seed 7601, step 24)
             rest = n[len(m):]
             return n.startswith(m) and bool(rest) and (
                 bool(TAP_END.fullmatch(rest)) or
-                (m[-1].islower() and rest.isdigit() and bool(TAP_END.search(m))))
+                (bool(re.fullmatch(r"\d+|[a-z]+", rest)) and bool(TAP_END.search(m))))
         if wirenums.terminal_mode(p) == "suffix":
             for sh in p.sheets:
                 sw = list(sh.wires())
