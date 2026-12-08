@@ -4787,7 +4787,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return e.layer
         if key == "color":
             return e.color
-        if key in ("TAG", "DESC", "MFR", "CAT", "LOC"):
+        if key in ("TAG", "DESC", "MFR", "CAT", "LOC", "EXT"):
             return e.attrs.get(key, "")
         if key.startswith("attr_"):
             return e.attrs.get(key[5:], "")
@@ -4833,6 +4833,54 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if key == "rotation":
             return e.angle
         return UNREAD
+
+    def op_outside():
+        # (the owner, Dec 8 2026: an arrow to or from outside the project, "Ethernet from a
+        # different cabinet or power coming in from plant power") its Comes from / Goes to
+        # typed in the Properties panel: kept as typed; an arrow of a name no other arrow has
+        # shows it where its other half's place would be, and Check project doesn't ask for
+        # its other half; one Undo puts it back
+        from kanzonascad import checks, outside, xrefs
+        arrows = [e for e in s.inserts() if e.block in wirenums.ARROWS]
+        if not arrows:
+            return
+        a = rnd.choice(arrows)
+        was = a.attrs.get(outside.KEY, "")
+        value = rnd.choice(["PLANT POWER MDP-%d CKT %d" % (rnd.randint(1, 9),
+                                                            rnd.randint(1, 42)),
+                            "CABINET %s SW1 PORT %d" % (rnd.choice("BCD"), rnd.randint(1, 24)),
+                            ""])
+        if value == was:
+            return
+        props_fill([a.id])
+        n_undo = len(p.undo_stack)
+        props_set(outside.KEY, value)
+        got = s.entities[a.id]
+        assert got.attrs.get(outside.KEY, "") == value, "Comes from / Goes to: %r kept, not " \
+            "%r" % (got.attrs.get(outside.KEY), value)
+        assert len(p.undo_stack) == n_undo + 1, "Comes from / Goes to: not one step"
+        name = (got.attrs.get("TAG") or "").strip().upper()
+        alone = not name or not any(
+            (e.attrs.get("TAG") or "").strip().upper() == name and e.defn is not None and
+            e.defn.wiring == "link" for sh in p.sheets for e in sh.inserts()
+            if (sh.id, e.id) != (s.id, a.id))
+        if value and alone:
+            bb = got.bbox()
+            k = 3.0 * s.k()
+            near = [t[2] for t in xrefs.shown(p, s) if bb[0] - k <= t[0] <= bb[2] + k and
+                    bb[1] - k <= t[1] <= bb[3] + k]
+            assert any(value in t for t in near), "an arrow going outside doesn't show %r " \
+                "(%r beside it)" % (value, near)
+            lost = [x for x in checks.run(p, only={"lost_source"}) if x.sheet is s and
+                    a.id in x.ids]
+            assert not lost, "Check project asks for the other half of an arrow going " \
+                "outside: %s" % lost[0].text
+            BC.CHECKED["an arrow going outside shows where, and needs no other half"] += 1
+        p.undo()
+        assert s.entities[a.id].attrs.get(outside.KEY, "") == was, \
+            "Undo didn't put Comes from / Goes to back"
+        if rnd.random() < 0.5:
+            p.redo()
 
     def op_props_panel():
         # (0.25) the Properties panel as a user works it: objects selected (one, a few of a
@@ -9656,7 +9704,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
-             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
+             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),

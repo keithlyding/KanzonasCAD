@@ -47,6 +47,9 @@ def landing_name(ins, pin):
     """A wire's landing: a terminal by its strip and number (TB1-12, TB1 when it has no number
     yet; TB?-12, X?-12 in an IEC project, on no strip yet: no_strip); anything else by its tag and pin (CR1:A1, a contact by its own number, CR1:13; the
     block's name when it has no tag)."""
+    from . import outside
+    if outside.ext(ins):
+        return outside.landing(ins)       # ("to CABINET B": an arrow out of the project)
     tag = (ins.attrs.get("TAG", "") or "").strip()
     if is_terminal(ins):
         term = (ins.attrs.get("TERM", "") or "").strip()
