@@ -2276,6 +2276,104 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert back, "two lines or polylines left end to end alone at %r: not joined" % (qa,)
         BC.CHECKED["Join leaves nothing it could join"] += 1
 
+    def op_simplify():
+        # (0.35: Simplify, through its command, as a user would, on a part drawn with LINE and
+        # CIRCLE off on its own: a 4 x 2 outline, a line drawn again over part of its bottom
+        # edge, a line inside it, a hole near a corner and a speck beside it; then those picked
+        # and simplified with random options.) What Simplify must do, worked out from the
+        # objects: one step; nothing not picked changes; only lines, polylines, arcs and circles
+        # go; what remains covers every outline edge and keeps the hole; with duplicates only,
+        # every piece taken away lies on what is left; with small details, only pieces smaller
+        # than the size go (or duplicates); with the outline, the line inside goes; and Undo
+        # puts back exactly what was there
+        k = world["k"]
+        q = clear_of_drawing(k)
+        if q is None:
+            return
+        before = set(s.entities)
+        w, h = 4.0 * k, 2.0 * k
+        corners = [q, (q[0] + w, q[1]), (q[0] + w, q[1] + h), (q[0], q[1] + h), q]
+        v.run(C.LineCmd)
+        type_in(v, *[fmt(c) for c in corners])
+        finish()
+        v.run(C.LineCmd)
+        type_in(v, fmt((q[0] + 0.5 * k, q[1])), fmt((q[0] + 2.0 * k, q[1])))
+        finish()
+        inner = (q[0] + 1.0 * k, q[1] + 1.0 * k), (q[0] + 3.0 * k, q[1] + 1.0 * k)
+        v.run(C.LineCmd)
+        type_in(v, fmt(inner[0]), fmt(inner[1]))
+        finish()
+        hole = (q[0] + 0.3 * k, q[1] + 0.3 * k)
+        v.run(C.CircleCmd)
+        type_in(v, fmt(hole), "%.12g" % (0.1 * k))
+        finish()
+        speck = (q[0] + w + 1.0 * k, q[1])
+        v.run(C.LineCmd)
+        type_in(v, fmt(speck), fmt((speck[0] + 0.03 * k, speck[1])))
+        finish()
+        drawn = [i for i in s.entities if i not in before]
+        picked = {i for i in drawn if not v.layer_locked(s.entities[i].layer)}
+        if len(picked) != len(drawn) or len(drawn) < 8:
+            BC.CHECKED["Simplify part not drawn whole: skipped"] += 1
+            return
+        opts = {"dupes": rnd.random() < 0.7, "small": rnd.choice([None, 0.1 * k]),
+                "outline": rnd.random() < 0.5}
+        was = {i: e for i, e in s.entities.items()}
+        v.set_selection(picked)
+        n = len(p.undo_stack)
+        win.ask_simplify = lambda _count, _show: dict(opts)
+        try:
+            v.run(C.SimplifyCmd)
+            finish()
+        finally:
+            del win.ask_simplify
+        assert len(p.undo_stack) <= n + 1, "Simplify took more than one step"
+        gone = [i for i in was if i not in s.entities]
+        for i, e in was.items():
+            if i in s.entities:
+                assert s.entities[i].to_dict() == e.to_dict(), "Simplify changed an object"
+        assert all(i in picked and was[i].kind in ("line", "polyline", "arc", "circle")
+                   for i in gone), "Simplify took away an object it must keep"
+        left = [s.entities[i] for i in picked if i in s.entities] + \
+            [e for i, e in s.entities.items() if i not in was]
+        tol = 1e-6 * max(1.0, k)
+
+        def on_left(pt_):
+            return min((e.distance(pt_) for e in left), default=1.0) <= tol
+        for a, b in zip(corners, corners[1:]):
+            for t in (0.0, 0.1, 0.5, 0.9):
+                at = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+                assert on_left(at), "Simplify lost the outline at %r" % (at,)
+        assert any(e.kind == "circle" and G.dist(e.center, hole) <= tol for e in left), \
+            "Simplify took away a hole"
+        BC.CHECKED["Simplify keeps the outline and its holes"] += 1
+        if opts["dupes"] and not opts["small"] and not opts["outline"]:
+            for i in gone:
+                e = was[i]
+                ps = [e.p1, e.p2] if e.kind == "line" else []
+                for a in ps + [((ps[0][0] + ps[1][0]) / 2, (ps[0][1] + ps[1][1]) / 2)] * bool(ps):
+                    assert on_left(a), "Simplify took away a piece that wasn't a duplicate"
+            BC.CHECKED["Simplify (duplicates) takes only what is drawn twice"] += 1
+        if opts["small"] and not opts["outline"]:
+            for i in gone:
+                bb = was[i].bbox()
+                small_ = max(bb[2] - bb[0], bb[3] - bb[1]) < opts["small"]
+                assert small_ or opts["dupes"], "Simplify took away a piece not small"
+            assert not any(G.dist(was[i].p1, speck) <= tol for i in picked
+                           if i in s.entities and s.entities[i].kind == "line"), \
+                "Simplify left a small detail"
+            BC.CHECKED["Simplify (small details) takes the small ones"] += 1
+        if opts["outline"]:
+            assert not any(e.kind == "line" and e.distance(((inner[0][0] + inner[1][0]) / 2,
+                                                             inner[0][1])) <= tol for e in left), \
+                "Simplify (outline) left a line inside"
+            BC.CHECKED["Simplify (outline) takes what is inside"] += 1
+        if gone and rnd.random() < 0.5:
+            v.undo()
+            assert {i: e.to_dict() for i, e in s.entities.items()} == \
+                {i: e.to_dict() for i, e in was.items()}, "Undo of Simplify didn't put it back"
+            BC.CHECKED["Undo of Simplify puts it back"] += 1
+
     def op_bus_swap():
         # (0.26: a bus from one symbol's three pins to another's with W, phases 1 and 3
         # swapped). The same bus without W first, undone: then with W the first wire lands
@@ -9501,7 +9599,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
-             (op_dash_poly, 2), (op_join, 3), (op_bus_swap, 2), (op_fp_label_hidden, 2),
+             (op_dash_poly, 2), (op_join, 3), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2), (op_terminal_numbers, 2),

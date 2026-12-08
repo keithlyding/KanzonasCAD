@@ -80,6 +80,9 @@ BUDGET = {
     "detail_follow": 0.5,       # a line added on the first sheet, the second drawn again
     "join": 1.0,                # 4,000 lines in 1,000 chains (and 1,000 gaps) joined, then drawn
     "join_undo": 1.0,           # that undone, then drawn
+    "simplify": 4.0,            # 200 manufacturers' parts (20,400 objects) simplified with every
+                                # choice: duplicates, small details, outline only; then drawn
+    "simplify_undo": 1.5,       # that undone, then drawn
     "pull": 1.0,                # cables between locations: 2,000 wires from terminals to
                                 # 2,000 devices, half of them in the field
     # (0.31.18: Fan in/out, a new command and kind of object) two sheets, MCP and FIELD, of
@@ -1349,6 +1352,63 @@ def run(log_path):
                 "%.2f s; Join of 5,000 objects into 1,000 polylines %.2f s, undone %.2f s"
                 % (do, dz, dm, du, dj, dju))
     log.check("speed budget (dashed polygons, Join)", dash_polygons)
+
+    def simplify_speed():
+        # (0.35) 200 parts as a manufacturer draws them, 10 x 20, each 102 objects: an outline
+        # of 40 short pieces (a PDF's), 10 lines drawn twice, 30 lines inside, a screw thread
+        # of 12 tiny lines, 4 mounting holes, 6 circles inside
+        w = state["win"]
+        p = M.Project.new()
+        s = p.sheets[0]
+        with p.edit("Parts") as ed:
+            ids = set()
+            for n in range(200):
+                x0, y0 = (n % 10) * 7.0, (n // 10) * 5.0
+                pts = [(x0 + 0.5 * i, y0) for i in range(11)] + \
+                    [(x0 + 5, y0 + 0.4 * i) for i in range(1, 11)] + \
+                    [(x0 + 5 - 0.5 * i, y0 + 4) for i in range(1, 11)] + \
+                    [(x0, y0 + 4 - 0.4 * i) for i in range(1, 10)]
+                ents = [M.Line(a, b) for a, b in zip(pts, pts[1:] + pts[:1])]
+                ents += [M.Line((x0 + 1 + 0.1 * i, y0 + 1), (x0 + 1 + 0.1 * i, y0 + 3))
+                         for i in range(30)]
+                ents += [M.Line((x0 + 1 + 0.1 * i, y0 + 3), (x0 + 1 + 0.1 * i, y0 + 1))
+                         for i in range(10)]
+                ents += [M.Line((x0 + 4 + 0.02 * i, y0 + 2), (x0 + 4.01 + 0.02 * i, y0 + 2.05))
+                         for i in range(12)]
+                ents += [M.Circle((x0 + cx, y0 + cy), 0.1) for cx, cy in
+                         ((0.3, 0.3), (4.7, 0.3), (0.3, 3.7), (4.7, 3.7))]
+                ents += [M.Circle((x0 + 1.5 + 0.4 * i, y0 + 2), 0.15) for i in range(6)]
+                for e in ents:
+                    ids.add(ed.add(s, e).id)
+        d = w.add_document(p)
+        v = d.view
+        v.zoom("extents")
+        v.repaint()
+        v.set_selection(ids)
+        asked = w.ask_simplify
+        w.ask_simplify = lambda count, show: {"dupes": True, "small": 0.1, "outline": True}
+        try:
+            t = time.perf_counter()
+            v.run(C.SimplifyCmd)
+            v.repaint()
+            ds = time.perf_counter() - t
+        finally:
+            w.ask_simplify = asked
+        kinds = {}
+        for e in s.entities.values():
+            kinds[e.kind] = kinds.get(e.kind, 0) + 1
+        assert kinds == {"line": 800, "circle": 800}, "Simplify left %r" % kinds
+        assert ds < BUDGET["simplify"], "20,400 objects simplified in %.2f s" % ds
+        t = time.perf_counter()
+        p.undo()
+        v.repaint()
+        du = time.perf_counter() - t
+        assert len(s.entities) == len(ids), "Simplify undone: %d objects" % len(s.entities)
+        assert du < BUDGET["simplify_undo"], "Simplify undone in %.2f s" % du
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        return "Simplify of 20,400 objects (200 parts) %.2f s, undone %.2f s" % (ds, du)
+    log.check("speed budget (Simplify)", simplify_speed)
 
     def detail_views():
         from . import details

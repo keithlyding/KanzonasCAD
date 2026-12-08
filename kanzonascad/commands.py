@@ -5128,6 +5128,57 @@ class JoinCmd(Command):
         self.finish()
 
 
+class SimplifyCmd(Command):
+    """SIMPLIFY (0.35; the owner, Dec 8 2026: manufacturers' drawings "have so much unneeded
+    detail"): the selected objects simplified as the Simplify window says (simplify.py):
+    duplicates and overlaps, small details, or only the outline and its mounting holes. What
+    would go is selected while the window is open; one step of Undo."""
+    name, title = "SIMPLIFY", "Simplify"
+    selects = True
+
+    def begin(self):
+        ents = [e for e in _selected(self.ctx) if not self.ctx.layer_locked(e.layer)]
+        if not ents:
+            self.ctx.message("Nothing to simplify: select the drawing's lines first")
+            self.finish()
+            return
+        simplify_objects(self.ctx, ents)
+        self.finish()
+
+
+def simplify_objects(ctx, ents):
+    """Asks the window (host.ask_simplify) how, then simplifies ents in one edit. Returns the
+    Plan, or None when cancelled."""
+    from . import simplify
+    host = getattr(ctx, "host", None)
+    ask = getattr(host, "ask_simplify", None)
+    keep = set(ctx.selection())
+
+    def show(opts):
+        got = simplify.plan(ents, **opts)
+        ctx.set_selection(set(got.remove))
+        return got
+    opts = ask(len(ents), show) if ask is not None else None
+    if opts is None:
+        ctx.set_selection(keep)
+        ctx.message("Simplify: nothing changed")
+        return None
+    got = simplify.plan(ents, **opts)
+    if not got.remove and not got.add:
+        ctx.set_selection(keep)
+        ctx.message("Simplify: nothing to remove")
+        return got
+    sheet = ctx.sheet()
+    with ctx.edit("Simplify") as ed:
+        for i in got.remove:
+            ed.remove(sheet, i)
+        new = {ed.add(sheet, e).id for e in got.add}
+    ctx.set_selection(new)
+    ctx.message("Simplified: %d object(s) fewer, of %d (%s)" % (
+        len(got.remove) - len(got.add), len(ents), got.say()))
+    return got
+
+
 def _fmt(v):
     return ("%.4f" % v).rstrip("0").rstrip(".")
 
@@ -7572,6 +7623,7 @@ COMMANDS = {
     "BUS": (BusCmd, ["BU"]),
     "EXPLODE": (ExplodeCmd, ["X"]),
     "JOIN": (JoinCmd, ["J"]),
+    "SIMPLIFY": (SimplifyCmd, ["SIMP"]),
     "DIMLINEAR": (DimLinearCmd, ["DLI", "DIM"]),
     "HATCH": (HatchCmd, ["H", "BHATCH", "BH", "FILL"]),
     "MTEXT": (MTextCmd, ["MT", "T2", "NOTE"]),
