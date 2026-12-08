@@ -58,28 +58,47 @@ def labels(count, sequence="number", start="1", step=1, digits=0, prefix="", suf
             for i in range(count)]
 
 
+# (a block's attributes Number texts or attributes doesn't offer: its identity and links,
+# numbered by their own commands)
+NOT_NUMBERED = ("TAG", "DEV", "PARENT", "TAG_LOCK", "TAGLINK", "PINS", "XREF", "FROM", "XDEV",
+                "TERM", "STRIPGRP")
+
+
 def _middle(e):
     """Where a text is for ordering: its insertion point (texts in a column line up on it,
-    however long each is: their middles don't), else the middle of its box."""
+    however long each is: their middles don't), else the middle of its box (a block's: its
+    insertion point can be anywhere on it, a corner of one footprint, the middle of another)."""
     pos = getattr(e, "pos", None)
-    if pos is not None:
+    if pos is not None and hasattr(e, "height"):
         return pos
     bb = e.bbox()
     return ((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2)
+
+
+def _size(e, k):
+    """How big a thing is for lining up: a text's height; a block's width (k 0, a column) or
+    height (k 1, a row): footprints of a row, drives on a rail, are one row though their tops
+    differ by more than a text's height (the owner, Dec 8 2026, numbering their IP addresses)."""
+    h = getattr(e, "height", None)
+    if h is not None:
+        return h or 0.1
+    bb = e.bbox()
+    return ((bb[2] - bb[0]) if k == 0 else (bb[3] - bb[1])) or 0.1
 
 
 def ordered(texts, order="down"):
     """The texts in numbering order. down: columns left to right, each top to bottom;
     across: rows top to bottom, each left to right. Texts whose middles are within half the
     usual text height of each other across (or up and down) are one column (or row), by their
-insertion points."""
+insertion points; blocks (numbering an attribute) within half the usual block's width (or
+height), by the middles of their boxes."""
     texts = list(texts)
     if not texts:
         return []
-    hs = sorted(getattr(e, "height", 0.1) or 0.1 for e in texts)
+    k = 0 if order == "down" else 1             # (what makes a column, or a row)
+    hs = sorted(_size(e, k) for e in texts)
     tol = hs[len(hs) // 2] * 0.5
     mids = {id(e): _middle(e) for e in texts}
-    k = 0 if order == "down" else 1             # (what makes a column, or a row)
     keyed = sorted(texts, key=lambda e: (mids[id(e)][k] if k == 0 else -mids[id(e)][k]))
     groups, cur, last = [], [], None
     for e in keyed:
