@@ -5183,6 +5183,22 @@ def _fmt(v):
     return ("%.4f" % v).rstrip("0").rstrip(".")
 
 
+def _layer_shown(ctx, ed, name, color=None):
+    """In edit ed, the layer an object about to be added goes on: made when the project has
+    none, turned on when it is off, said on the command line (0.34.10, the owner: "They
+    disappear when I click on where to put the measurement": the drawing's DIMENSIONS layer
+    was off, so each dimension vanished as it was placed). One Undo step with the object."""
+    lay = ctx.project.layers.get(name)
+    if lay is None:
+        ed.layer(name, None, M.Layer(name, color).to_dict() if color else
+                 M.Layer(name).to_dict())
+        return
+    before = lay.to_dict()
+    if not before.get("visible", True):
+        ed.layer(name, before, dict(before, visible=True))
+        ctx.message("Layer %s was off: turned on to show it" % name)
+
+
 # name -> (class, aliases); the command line accepts the name or any alias
 class DimLinearCmd(Command):
     """DIMLINEAR: a dimension across or up and down. Pick the two points it measures, then
@@ -5217,8 +5233,7 @@ class DimLinearCmd(Command):
             d = M.Dimension(self.pts[0], self.pts[1], p, self.mode, self._height(),
                             units=self._units())
             with self.ctx.edit(self.title) as ed:
-                if d.layer not in self.ctx.project.layers:
-                    ed.layer(d.layer, None, M.Layer(d.layer, "#00c8c8").to_dict())
+                _layer_shown(self.ctx, ed, d.layer, "#00c8c8")
                 ed.add(self.ctx.sheet(), d)
             self.ctx.message("%s %s" % (self.title, d.label()))
             self.finish()
@@ -5534,8 +5549,7 @@ class LeaderCmd(Command):
     def _make(self, text, balloon):
         ld = M.Leader(self.pts, text, balloon, self._height())
         with self.ctx.edit(self.title) as ed:
-            if ld.layer not in self.ctx.project.layers:
-                ed.layer(ld.layer, None, M.Layer(ld.layer, "#00c8c8").to_dict())
+            _layer_shown(self.ctx, ed, ld.layer, "#00c8c8")
             ed.add(self.ctx.sheet(), ld)
         self.ctx.message("Leader with %s" % ("balloon %s" % text if balloon
                                              else ("note \"%s\"" % text if text else "no text")))
@@ -5586,8 +5600,7 @@ class _RunCmd(Command):
             return
         e = self.place(self.p1, p)
         with self.ctx.edit(self.title) as ed:
-            if e.layer not in self.ctx.project.layers:
-                ed.layer(e.layer, None, M.Layer(e.layer).to_dict())
+            _layer_shown(self.ctx, ed, e.layer)
             ed.add(self.ctx.sheet(), e)
         self.ctx.message("%s, %s long" % (e.name(), M.fmt_inches(e.length())))
         self.finish()
