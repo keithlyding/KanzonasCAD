@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.9
+
+**New**
+- Selector switch 2-position NC in the Library (JIC/Pushbuttons and switches): a selector
+  switch drawn normally closed, closed in OFF. It is a device, tagged by itself (SS901), and
+  contact blocks can belong to it. A selector switch's NC contact block placed on its own has
+  no tag of its own (it shows SS?), so use this one for a switch with a single NC contact.
+
 ## 0.34.8
 
 **Fixed**
