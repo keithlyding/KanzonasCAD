@@ -6,6 +6,15 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.14
+
+**New**
+- Wires that leave these drawings or come in from outside them (an Ethernet cable from another
+  cabinet, power from the plant's panel): type where they go in a Source or Destination
+  arrow's "Comes from / Goes to" field in the Properties panel. The arrow shows it, Check
+  project no longer asks for its other half, and the Wire list and the Device wiring list say
+  "to ..." or "from ...".
+
 ## 0.34.11
 
 **New**

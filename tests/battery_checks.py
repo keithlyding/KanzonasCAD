@@ -2952,7 +2952,11 @@ def panel_wiring_right(project):
                 continue
             if d.role in ("device", "parent") and d.prefix and e.attrs.get("DEV"):
                 devs[e.attrs["DEV"]] = (s, e)
-            if not d.pins or d.wiring == "link":
+            # (an arrow to or from outside the project is where its wire lands, "to CABINET B"
+            # / "from PLANT POWER": its typed EXT, the owner, Dec 8 2026)
+            if not d.pins or d.wiring == "link" and not (
+                    e.block in ("Source arrow", "Destination arrow")
+                    and (e.attrs.get("EXT") or "").strip()):
                 continue
             if (s.id, e.id) in jt:
                 for g in {find(groups[(s.id, w.id)]) for w in on_pin(s, jt[(s.id, e.id)])}:
@@ -3010,7 +3014,12 @@ def panel_wiring_right(project):
         for s, x, pin in lands.get(g, ()):
             if s is me[0] and x is me[1] and pin == me[2]:
                 continue
-            n = pull.landing_name(x, pin)
+            ext = (x.attrs.get("EXT") or "").strip() if x.defn.wiring == "link" else ""
+            if ext:
+                n = ("to " if x.block == "Source arrow" else "from ") + ext
+                CHECKED["wiring list: a wire to or from outside the project"] += 1
+            else:
+                n = pull.landing_name(x, pin)
             there = pull.location_of(s, x)
             out.add(n + (" (%s)" % there if there and there != loc else ""))
         # (as written: a block's name may hold a comma, "PLC ... module, points 8-15"; two

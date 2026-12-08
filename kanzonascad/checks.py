@@ -185,10 +185,15 @@ def _lost_parent(project, level):
 
 
 def _lost_source(project, level):
-    from . import wirenums
+    from . import outside, wirenums
     src, dst = wirenums.ARROWS
     for name, got in sorted(wirenums.connectors(project).items()):
         kinds = [e.block for _s, e in got]
+        # (an arrow to or from outside the project has its other half there: outside.py; it
+        # still pairs with the arrows of its name here)
+        got = [(s, e) for s, e in got if not outside.ext(e)]
+        if not got:
+            continue
         if src in kinds or dst in kinds:
             if src not in kinds:
                 for s, e in got:

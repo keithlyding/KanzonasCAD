@@ -2027,6 +2027,14 @@ A wire has one source arrow: when the other wire leaves through one already, Des
 just a Destination arrow of its name on this wire (it arrives from there), and Source is
 refused with a message; when this wire has a source arrow already, both are refused (type its
 number on the other wire instead, and answer Destination).</li>
+<li><b>Wires to or from outside these drawings</b> (an Ethernet cable from another cabinet,
+power coming in from the plant's panel): put a Source arrow where the wire leaves, or a
+Destination arrow where it comes in, and type where it goes in its <b>Comes from / Goes to</b>
+field in the Properties panel ("CABINET B SW1 PORT 4", "PLANT POWER MDP-1 CKT 12"). The arrow
+shows that text under it in place of its other half's place, Check project doesn't ask for its
+other half, and the Wire list and the Device wiring list name it as where the wire goes: "to
+CABINET B SW1 PORT 4" for a source arrow, "from PLANT POWER MDP-1 CKT 12" for a destination.
+Clear the field to make it an ordinary arrow again.</li>
 <li><b>Duplicates are marked.</b> A device tag two devices have, or a wire number two wires
 that aren't joined have, anywhere in the project, gets a <b>red frame</b> round it on the
 drawing, on every sheet it is on, until you fix it (on the screen only: it doesn't print). When
