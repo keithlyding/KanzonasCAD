@@ -227,6 +227,12 @@ def iec_symbols():
                   "Pushbuttons and switches", o, "parent", "NO", "SS",
                   description="Selector switch, turned, make contact, stays put"))
     o = []
+    _break(o)
+    _turn(o, _actuator(o, nc=True))
+    S.append(_iec("Selector switch 2-position NC", "Selector switch 2-position NC",
+                  "Pushbuttons and switches", o, "parent", "NC", "SS",
+                  description="Selector switch, turned, break contact, stays put"))
+    o = []
     _make(o)
     S.append(_iec("Pushbutton contact NO", "Pushbutton contact NO", "Pushbuttons and switches",
                   o, "child", "NO", "PB",

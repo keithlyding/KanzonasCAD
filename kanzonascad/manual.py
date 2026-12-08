@@ -1207,7 +1207,10 @@ no device in the project to offer. A Starter 3-pole is a device of its own with 
 <b>Pushbutton contact NC</b>, <b>Selector switch contact NO</b>, <b>Selector switch contact
 NC</b>): more contacts of one pushbutton, emergency stop or selector switch, on other rungs (an
 E-stop's second NC for another circuit, an NO to a PLC input). They belong to it as any contact
-does (PB or SS: the nearest pushbutton or switch is offered). Placed in its column on its sheet
+does (PB or SS: the nearest pushbutton or switch is offered). A block has no tag of its
+own, so for a switch standing alone with a normally closed contact, place <b>Selector switch
+2-position NC</b> (since 0.34.9; closed in OFF, open in ON): a device, tagged by itself as
+<b>Selector switch 2-position</b> is (SS901 on page 9), and contact blocks can belong to it. Placed in its column on its sheet
 (straight above or below it), they are joined to it by a <b>dashed line</b> drawn by itself, from
 the operator through the farthest block, as one operator works them all; it follows them when
 they move, and a block moved out of the column leaves it. Blocks joined by the line show no

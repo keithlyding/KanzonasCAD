@@ -424,6 +424,16 @@ def builtin_symbols():
           Text((0.17, 0.2), "ON", 0.045, align="center")]
     S.append(_sym("Selector switch 2-position", "JIC/Pushbuttons and switches", o, "parent",
                   "NO", "SS", tag=TAG, description="Two-position selector switch"))
+    # (0.34.9, the owner: a switch of its own with a normally closed contact, closed in OFF;
+    # before, only its contact block was NC, which takes the tag of a switch it belongs to)
+    o = []
+    _pb_terminals(o)
+    o += [Line((-0.125, -0.03125), (0.15625, -0.0625)),
+          Text((-0.17, 0.2), "OFF", 0.045, align="center"),
+          Text((0.17, 0.2), "ON", 0.045, align="center")]
+    S.append(_sym("Selector switch 2-position NC", "JIC/Pushbuttons and switches", o, "parent",
+                  "NC", "SS", tag=TAG, description="Two-position selector switch, normally "
+                                                   "closed (closed in OFF)"))
 
     # contact blocks: more contacts of a pushbutton, an emergency stop or a selector switch,
     # belonging to it (its tag, listed under it); one in the same column on its sheet is joined
