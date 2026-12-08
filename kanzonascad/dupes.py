@@ -13,6 +13,11 @@ message on the command line when one appears, over the whole project).
   destinations (the owner's photo, 0.30.8: a rung copied with its source arrow, the copy's
   wire numbered as the original's, no warning).
 
+- Two footprints of one device (or of one tag), not a terminal's (footprints).
+
+- A footprint tagged with what no schematic device or strip has (lost_footprints): not a
+  duplicate, so framed orange with the devices without a footprint (missing_fp.marks).
+
 - A power distribution block with more outlets drawn than it has (its OUTLETS, as on its part:
   "1:18" or 18 per phase): the outlets past that number (the owner's count warning).
 
@@ -179,6 +184,70 @@ def terminals(project):
     return got
 
 
+def footprints(project):
+    """{"CR201": [(sheet, footprint)]}: two footprints of one device, or of one tag (the owner,
+    Dec 8 2026: a footprint copied kept its device's tag, "and there's no indication that it's
+    duplicated"). A terminal's footprints share their strip's tag (terminals() checks their
+    numbers); a footprint with no tag, or "?", is no device's yet."""
+    sig = tuple((s.id, s.version) for s in project.sheets)
+    if _cache.get("fp_sig") == sig:
+        return _cache["fp"]
+    from .panelwiring import terminal_block
+    by = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if not tags.is_footprint(e) or terminal_block(e.defn):
+                continue
+            tag = (e.attrs.get("TAG") or "").strip().upper()
+            if tag and "?" not in tag:
+                by.setdefault(tag, []).append((s, e))
+    got = {t: v for t, v in by.items() if len(v) > 1}
+    _cache["fp_sig"], _cache["fp"] = sig, got
+    return got
+
+
+def lost_footprints(project):
+    """[(sheet, footprint, its tag, "device" or "strip")]: footprints on panel sheets tagged
+    with what no schematic device (a terminal's: no strip) has, not linked to a device in the
+    project (the owner, Dec 8 2026: "some sort of notification if I have tagged a footprint
+    that doesn't belong to a schematic symbol"; Check project listed them, now framed orange,
+    "Red is for duplicates. Orange is for non existent", and said too)."""
+    sig = tuple((s.id, s.version, s.kind) for s in project.sheets)
+    if _cache.get("lost_sig") == sig:
+        return _cache["lost"]
+    from . import strips
+    from .panelwiring import terminal_block
+
+    def name(e):
+        return (e.attrs.get("TAG") or "").strip().upper() or e.block
+    devs = tags.devices(project)
+    by_tag = {name(e) for _s, e in devs.values()}
+    # (a terminal footprint belongs to a strip: its tag is one of the schematics' strips)
+    by_tag |= {name(e) for s in project.sheets if s.kind != "panel" for e in s.inserts()
+               if strips.is_terminal(e)}
+    got = []
+    for s in project.sheets:
+        if s.kind != "panel":
+            continue
+        for e in s.inserts():
+            if not tags.is_footprint(e):
+                continue
+            t = (e.attrs.get("TAG") or "").strip().upper()
+            par = e.attrs.get("PARENT")
+            if par and par in devs or not t or "?" in t or t in by_tag:
+                continue
+            got.append((s, e, t, "strip" if terminal_block(e.defn) else "device"))
+    _cache["lost_sig"], _cache["lost"] = sig, got
+    return got
+
+
+def describe_lost(project, lost):
+    """A line for the command line naming footprints of no device (lost_footprints)."""
+    out = ["Footprint %s: no %s %s on the schematics (sheet %s)"
+           % (t, what, t, project.sheet_number(s)) for s, _e, t, what in lost]
+    return "; ".join(out[:4]) + (" and %d more" % (len(out) - 4) if len(out) > 4 else "")
+
+
 def _holes_of_one(places):
     """Is a terminal number drawn on several junctions of one wire on one sheet, no more times
     than its holes? Then it is one terminal taking a drop in each of its holes (holes.py, 0.32:
@@ -204,7 +273,7 @@ def _inches(d):
 
 
 def describe(project, dup_tags, dup_nums, over=None, near=None, srcs=None, terms=None,
-             holes_over=None):
+             holes_over=None, fps=None):
     """A line for the command line naming them: "Duplicate tag CR201 (sheets 2, 5); duplicate
     wire number 2004 (sheet 2)"; near: {sheet: [(point, what, how far, what does)]}
     (nearmiss.found)."""
@@ -219,6 +288,8 @@ def describe(project, dup_tags, dup_nums, over=None, near=None, srcs=None, terms
             for n, got in sorted((srcs or {}).items())]
     out += ["duplicate terminal %s (%s)" % (n, where(s for s, _e in got))
             for n, got in sorted((terms or {}).items())]
+    out += ["%d footprints of %s (%s)" % (len(got), n, where(s for s, _e in got))
+            for n, got in sorted((fps or {}).items())]
     out += ["%s has %d outlet(s) a phase, but outlet %s is drawn (%s)"
             % (t, n, ", ".join(sorted({e.attrs["OUTLET"] for _s, e in past}, key=int)),
                where(s for s, _e in past))
@@ -255,6 +326,8 @@ def marks(project, sheet):
                 t = e.tag_text()
                 out.append(t.bbox() if t is not None else e.bbox())
     for got in terminals(project).values():
+        out += [e.bbox() for s, e in got if s is sheet]
+    for got in footprints(project).values():
         out += [e.bbox() for s, e in got if s is sheet]
     for _n, past in over_outlets(project).values():
         for s, e in past:

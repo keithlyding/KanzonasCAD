@@ -58,6 +58,7 @@ from kanzonascad import block_editor as BE  # noqa: E402
 from kanzonascad import commands as C  # noqa: E402
 from kanzonascad import model as M  # noqa: E402
 from kanzonascad import geometry as G  # noqa: E402
+from kanzonascad import view as V  # noqa: E402
 
 # a tap's ending on the number it taps: -1, a or -a, and off a tap more of the other kind
 # (2007-1a, 2007a1, 2007-a1a; 0.22.4), lowercase (a distribution outlet's 1006A isn't one, nor
@@ -562,14 +563,33 @@ def _release(v, q, button=None):
     APP.processEvents()
 
 
-def _drag_path(v, a, b, steps=24, button=None):
+def _drag_path(v, a, b, steps=24, button=None, before_release=None):
     Qt, QPoint, QPointF, QTest = _qt()
     button = Qt.LeftButton if button is None else button
     _press(v, a, button)
     for i in range(1, steps + 1):
         _move(v, QPoint(round(a.x() + (b.x() - a.x()) * i / steps),
                         round(a.y() + (b.y() - a.y()) * i / steps)), button)
+    if before_release is not None:
+        before_release()
     _release(v, b, button)
+
+
+def lights_what_it_selects(v, want):
+    """With the window or lasso at its last corner, what it lights is what it then selects
+    (0.34.12: past 3,000 objects in its reach it lit nothing, the owner, Dec 8 2026), as long
+    as no more than view.PREVIEW_LIMIT objects are in its reach (past that it waits)."""
+    w = v._window
+    if w is None:
+        return
+    if w.get("pending"):
+        v._preview_due()                    # (a slow preview, worked out a moment later)
+    if v._window_ids(v.cursor, limit=V.PREVIEW_LIMIT) is None:
+        BC.CHECKED["a window past the preview limit: not lit"] += 1
+        return
+    assert set(v._preview) == set(want), "the window lights %d, selects %d" % (
+        len(v._preview), len(want))
+    BC.CHECKED["a window lights what it selects"] += 1
 
 
 def mouse_window(v, rnd, click_click=False):
@@ -593,10 +613,11 @@ def mouse_window(v, rnd, click_click=False):
         _release(v, a)
         _move(v, b)
         assert v._window is not None, "a click on an empty spot didn't start a window"
+        lights_what_it_selects(v, want)
         _press(v, b)
         _release(v, b)
     else:
-        _drag_path(v, a, b)
+        _drag_path(v, a, b, before_release=lambda: lights_what_it_selects(v, want))
     got = v.selection()
     assert got == want, "%s %s selected %d, not %d (extra %s, missing %s)" % (
         "click-click" if click_click else "dragged",
@@ -2696,6 +2717,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if not sel:
             return
         before = {i: e.points for i, e in s.entities.items() if isinstance(e, M.Wire)}
+        from kanzonascad import panelwiring
+
+        def fp_tags(sheet_ents):
+            return [(e.attrs.get("TAG") or "").strip().upper() for e in sheet_ents
+                    if tags_mod.is_footprint(e) and not panelwiring.terminal_block(e.defn)]
+        had = set(s.entities)
+        fps_before = {(sh.id, e.id) for sh in p.sheets for e in sh.inserts()
+                      if tags_mod.is_footprint(e)}
+        tags_before = {t for sh in p.sheets for t in fp_tags(sh.inserts())}
         v.set_selection({e.id for e in sel})
         v.run(cls)
         if v.cmd is not None:
@@ -2705,6 +2735,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 v.input_text(fmt((a[0] + rnd.choice([-1, 0, 1]) * 0.5,
                                   a[1] + rnd.choice([-1, 0, 1]) * 0.5)))
         finish()
+        if cls is C.CopyCmd:
+            # (the owner, Dec 8 2026: a footprint copied kept its device's tag, two footprints
+            # of one device): each copy is a device with no footprint before, or none's
+            new = fp_tags(e for i, e in s.entities.items() if i not in had and
+                          (s.id, i) not in fps_before)
+            named = [t for t in new if t and "?" not in t]
+            assert not set(named) & tags_before and len(set(named)) == len(named), \
+                "a footprint copied is a device that has one: %r (before %r)" % (
+                    named, sorted(tags_before)[:6])
+            if new:
+                BC.CHECKED["a footprint copied is a device with no footprint yet"] += 1
         # (Move and Copy put a wire end they leave a hair from a pin or another wire on it, as
         # Stretch does: the long battery, seed 5052 at step 1723, a copied end 0.0037" from a
         # wire; such a near miss is the program's doing whatever geometry it is near)
@@ -9442,6 +9483,51 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert listed == want, "Check project's duplicate tags: %s listed, %s not" % (
                 sorted(listed - want)[:3], sorted(want - listed)[:3])
             BC.CHECKED["check project: duplicate tags as the devices say"] += 1
+        if "dup_footprints" not in off:
+            from kanzonascad import panelwiring
+            by = {}
+            for sh in p.sheets:
+                for e in sh.inserts():
+                    t = (e.attrs.get("TAG") or "").strip().upper()
+                    if t and "?" not in t and tags_mod.is_footprint(e) and \
+                            not panelwiring.terminal_block(e.defn):
+                        by.setdefault(t, set()).add((sh.id, e.id))
+            want = {i for ids in by.values() if len(ids) > 1 for i in ids}
+            listed = {(x.sheet.id, i) for x in rows if x.check == "dup_footprints"
+                      for i in x.ids}
+            assert listed == want, "Check project's two footprints of a device: %s listed, " \
+                "%s not" % (sorted(listed - want)[:3], sorted(want - listed)[:3])
+            BC.CHECKED["check project: two footprints of a device, as the footprints say"] += 1
+        if "lost_device" not in off:
+            # (a footprint tagged as no schematic device or strip, the owner, Dec 8 2026: also
+            # framed orange on the drawing, with the orange marks on)
+            devs = {e.attrs["DEV"]: e for sh in p.sheets for e in sh.inserts()
+                    if tags_mod.is_device(e) and e.attrs.get("DEV")}
+            names = {(e.attrs.get("TAG") or "").strip().upper() or e.block
+                     for e in devs.values()}
+            names |= {(e.attrs.get("TAG") or "").strip().upper() or e.block
+                      for sh in p.sheets if sh.kind != "panel" for e in sh.inserts()
+                      if strips_mod.is_terminal(e)}
+            want = set()
+            for sh in p.sheets:
+                if sh.kind != "panel":
+                    continue
+                for e in sh.inserts():
+                    t = (e.attrs.get("TAG") or "").strip().upper()
+                    if tags_mod.is_footprint(e) and t and "?" not in t and t not in names and \
+                            e.attrs.get("PARENT") not in devs:
+                        want.add((sh.id, e.id))
+            listed = {(x.sheet.id, i) for x in rows if x.check == "lost_device" for i in x.ids}
+            assert listed == want, "Check project's footprints of no device: %s listed, %s " \
+                "not" % (sorted(listed - want)[:3], sorted(want - listed)[:3])
+            from kanzonascad import missing_fp
+            for sh in p.sheets:
+                boxes = set(missing_fp.marks(p, sh))
+                assert not missing_fp.marks_on(p) or all(
+                    sh.entities[i].bbox() in boxes for sid, i in want if sid == sh.id), \
+                    "a footprint of no device not framed orange"
+            if want:
+                BC.CHECKED["check project: footprints of no device, framed orange"] += 1
         if "outside" not in off:
             # (worked out with Qt's own path: the largest closed outline on those layers, by
             # its area, and each footprint's box, 0.01" on paper in from its edges, wholly in it)
@@ -10602,6 +10688,24 @@ def speed_imported(log, out):
         _drag_path(v, a, b, steps=20)
     window_all = time.perf_counter() - t
     whole = len(v.sel)
+    # (0.34.12) more on it, past the 3,000 objects at which a window stopped lighting what it
+    # would select (a maker's drawing of 4,509 pieces, the owner, Dec 8 2026); after the
+    # timings, so they measure the drawing as before: a window around it all lights it all
+    v.set_selection(set())
+    timed_on = len(s.entities)
+    x0, y0 = v.to_world(QPointF(20, v.height() - 20))
+    x1, y1 = v.to_world(QPointF(v.width() - 20, 20))
+    with v.project.edit("more") as ed:
+        for _i in range(2500):
+            x, y = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
+            ed.add(s, M.Line((x, y), (x + (x1 - x0) / 500, y)))
+    v.repaint()
+    every = BC.expected_window(v, v.to_world(QPointF(a)), v.to_world(QPointF(b)))
+    assert len(every) > 3000, "only %d objects in the window" % len(every)
+    assert v.pick_entity(v.to_world(QPointF(a))) is None, "the window's corner is on an object"
+    _drag_path(v, a, b, steps=20, before_release=lambda: lights_what_it_selects(v, every))
+    assert v.sel == every, "a window around it all selected %d of %d" % (len(v.sel), len(every))
+    v.set_selection(set())
     res = [("open and draw", opened, 8.0), ("hover", hover, 0.03), ("snap move", snap, 0.03),
            ("lasso move", lasso, 0.03), ("lasso pick", pick, 1.0),
            ("window around it", window_all, 2.0), ("pan or zoom step", step, 0.016)]
@@ -10609,9 +10713,10 @@ def speed_imported(log, out):
     win.close()
     assert caught > 50, "the lasso caught %d objects" % caught
     slow = [r for r in res if r[1] > r[2]]
-    text = "%d objects: " % len(s.entities) + "; ".join(
+    text = "%d objects: " % timed_on + "; ".join(
         "%s %.1f ms" % (nm, d * 1000) if d < 1 else "%s %.2f s" % (nm, d) for nm, d, _b in res) \
-        + "; lasso caught %d, window %d" % (caught, whole)
+        + "; lasso caught %d, window %d; with %d more, a window lit and selected %d" % (
+            caught, whole, len(s.entities) - timed_on, len(every))
     assert not slow, "over budget: " + "; ".join("%s %.3f s (budget %.3f)" % r for r in slow)
     return text
 

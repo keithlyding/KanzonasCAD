@@ -531,11 +531,12 @@ class Wire(Polyline):
         kw.setdefault("layer", "WIRES")
         super().__init__(points, False, **kw)
         # its wire number (every wire of a connected group has the same: wirenums.py) and
-        # whether it was typed (locked: numbering leaves it alone); locked with no number:
-        # blank, the user's to type (a copy of a wire whose number was typed, tags.retag_copies:
-        # the owner, 0.30.8, "Blank, type them"), numbering leaves its group without one
+        # whether it was typed (locked: numbering leaves it alone). No number is never locked:
+        # 0.30.8 to 0.34 left a copy of a typed number blank and locked for you to type, and
+        # numbering skipped it (the owner, Dec 8 2026: "wires are not automatically
+        # renumbering... I copied wires"); such a wire opened now is numbered as any new one
         self.num = str(num) if num else None
-        self.num_lock = bool(num_lock)
+        self.num_lock = bool(num_lock) and self.num is not None
         # a wire tapped off another (its end on the other's middle) with a number of its own:
         # not one group with it for numbering (the owner, 0.17.2: "when I tap off a wire, I
         # can either change the wire number or leave as is")
@@ -571,7 +572,7 @@ class Wire(Polyline):
         if self.num:
             d["num"] = self.num
         if self.num_lock:
-            d["num_lock"] = True             # (with no number: blank, to type)
+            d["num_lock"] = True
         if self.own_num:
             d["own_num"] = True
         if self.same_num:
