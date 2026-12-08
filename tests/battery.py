@@ -8014,9 +8014,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # its own: 116 tapped by I:1/8, I:1/8-1 off that, one net headed by 116 (seed
                 # 563, step 99). Only so: every family in the row headed by a real address)
                 odd -= {r[0]}
-                assert hs <= addrs, "Terminal count: %s's row holds the families of %s" % (
-                    r[0], sorted(hs))
-                BC.CHECKED["terminal count: a PLC address tap tapped in turn"] += 1
+                if r[0] in made and meets_any(r[0], named):
+                    # (or headed by a wire leaving a terminal, wired straight onto another
+                    # terminal's output and its taps: one net of two numbers, ii005-1 and
+                    # ii004-1 joined at a drive's T2 and T3, seed 8702, step 174)
+                    BC.CHECKED["terminal count: a terminal's output joining another's row"] += 1
+                else:
+                    assert hs <= addrs, "Terminal count: %s's row holds the families of %s" % (
+                        r[0], sorted(hs))
+                    BC.CHECKED["terminal count: a PLC address tap tapped in turn"] += 1
             # (a wire leaving a terminal, drawn on onto a wire of the row, joining it directly:
             # one net, numbered from the terminal it leaves; Terminal count puts it in the row
             # it joins: 226 into X205-2, 226-2 out, run on past X205-1 with 210 starting on
