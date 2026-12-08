@@ -243,3 +243,20 @@ class JoinedLines(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StackedRatingsBeside(unittest.TestCase):
+    def test_a_line_on_the_label_beside_stacked_ratings(self):
+        # (an attribute on the label of a footprint whose block also stacks ratings: the
+        # stack's count was reused for the label's keys, and drawing it failed)
+        fp = M.BlockDef("Stacked 0835", "footprint",
+                        [M.Polyline([(0, 0), (3, 0), (3, 4), (0, 4)], True)],
+                        attr_texts=[{"attr": "HP", "pos": (1.5, -0.2), "height": 0.08,
+                                     "stack": True},
+                                    {"attr": "FLA", "pos": (1.5, -0.4), "height": 0.08,
+                                     "stack": True},
+                                    {"attr": "IPA", "pos": (0.0, -1.0), "height": 0.08}])
+        e = M.Insert(fp.name, (0, 0), defn=fp, label="tag,IPA",
+                     attrs={"TAG": "VFD1", "HP": "5", "FLA": "7.6", "IPA": "10.0.0.5"})
+        self.assertEqual([s[0] for s in e.attr_spots()], ["HP", "FLA"])
+        self.assertEqual([t.text for _k, t in e.label_texts()], ["VFD1", "10.0.0.5"])

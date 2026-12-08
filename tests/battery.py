@@ -10130,17 +10130,25 @@ def mixed_project(win):
     # (0.24.1) a footprint whose label lines have sizes of their own, in its block and on the
     # copy, one turned and drawn as set (Keep readable off), on the 1:4 panel sheet; (0.31.1)
     # its block turning the tag 90 degrees and HP to 180 as set, the copy turned 90
+    # (Dec 8 2026: two ratings of its own stacked besides, drawn with the attribute lines on
+    # its label; their count was reused for the label's keys, and drawing it failed)
     fpn = sorted(n for n, d in lib.blocks("footprint")[0].items() if d.builtin)[0]
-    fpd = M.BlockDef.from_dict(dict(lib.get("footprint", fpn).to_dict(),
-                                    label_sizes={"TAG": 0.12}, label_rot={"TAG": 90.0,
-                                                                          "HP": 180.0},
+    fp0 = lib.get("footprint", fpn).to_dict()
+    fpd = M.BlockDef.from_dict(dict(fp0, label_sizes={"TAG": 0.12}, label_rot={"TAG": 90.0,
+                                                                               "HP": 180.0},
                                     label_as_set=["HP"],
-                                    label_joins={"NETIP": "{NET}.{HOST}"}))
+                                    label_joins={"NETIP": "{NET}.{HOST}"},
+                                    attr_texts=list(fp0.get("attr_texts", [])) + [
+                                        {"attr": "BATFLA", "pos": [0.0, -0.3], "height": 0.08,
+                                         "stack": True},
+                                        {"attr": "BATKW", "pos": [0.0, -0.45], "height": 0.08,
+                                         "stack": True}]))
     with p.edit("a footprint with sized label lines") as ed:
         ed.block(fpd)
         fpi = ed.add(panel, M.Insert(fpn, (20, 20), defn=p.blocks[fpn],
                                      attrs={"TAG": "M9", "CAT": "100-C09", "HP": "5",
-                                            "NET": "192.168.10", "HOST": "21"},
+                                            "NET": "192.168.10", "HOST": "21",
+                                            "BATFLA": "7.6", "BATKW": "3.7"},
                                      tag_h=0.08 * panel.k(), label="tag,cat,HP,NETIP",
                                      label_sizes={"HP": 0.2}, label_as_set=["CAT"],
                                      attr_rot={"@CAT": 180.0}, angle=90.0))
@@ -10151,6 +10159,7 @@ def mixed_project(win):
         "tag": 0.0, "cat": 270.0, "HP": 270.0}
     # (Dec 8 2026: a joined line, its block's pattern filled from the copy's own values)
     assert dict(fpi.label_texts())["NETIP"].text == "192.168.10.21"
+    assert [a[0] for a in fpi.attr_spots()][-2:] == ["BATFLA", "BATKW"]
     # (0.31.1) three terminals of a strip butted side by side: its tag once over them, a number
     # on each
     tbd = lib.get("footprint", "Terminal block 2.5 mm2 (#12 AWG)")

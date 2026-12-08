@@ -3439,9 +3439,9 @@ class Insert(Entity):
         # size, not also at its spot: the owner, Dec 8 2026, IPA on a 1:8 panel was 0.01")
         on_label = set(label_keys(self.label)) if d.kind == "footprint" else set()
         # (and the attributes a shown joined line is made of: IPNET and IPHOST under IP)
-        for k in list(on_label):
-            if k in d.label_joins:
-                on_label.update(join_parts(d.label_joins[k]))
+        for key in list(on_label):
+            if key in d.label_joins:
+                on_label.update(join_parts(d.label_joins[key]))
         for a in d.attr_texts:
             name = a["attr"]
             if not self.attrs.get(name, "") or name in self.hidden or name in on_label:
