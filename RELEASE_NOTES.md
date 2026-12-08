@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.34.10
+
+**Fixed**
+- A dimension no longer vanishes when you click where its line goes. It was placed, but on the
+  DIMENSIONS layer, which was turned off in the drawing. Placing a dimension now turns its
+  layer on and says so on the command line; Undo takes the dimension away and turns the layer
+  off again. Leaders, ducts and rails do the same.
+
 ## 0.34.9
 
 **New**
