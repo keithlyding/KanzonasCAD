@@ -54,6 +54,11 @@ def _bends(path, a, b, limit=LASSO_BEND):
 
 
 GLOW_LIMIT = 6000           # path elements past which the hover glow is drawn plainly
+# (objects a window or lasso may reach while its preview still lights what it would select:
+# 3,000 up to 0.34.11, under a maker's drawing of 4,509 pieces, so the glow stopped partway
+# across it, the owner, Dec 8 2026; 22,000 pieces take a lasso 0.1-0.2 s, and the preview
+# waits a moment between updates when it is slow, so the mouse keeps up)
+PREVIEW_LIMIT = 25000
 LIT_KEEP = 3                # lit pictures kept (each the size of the view)
 
 
@@ -1032,7 +1037,7 @@ class CadView(QWidget):
                 QTimer.singleShot(max(1, int((w["quiet_until"] - now) * 1000)),
                                   self._preview_due)
             return
-        ids = self._window_ids(self.cursor, limit=3000)
+        ids = self._window_ids(self.cursor, limit=PREVIEW_LIMIT)
         self._preview = ids if ids is not None else set()
         took = time.perf_counter() - now
         if took > 0.02:
