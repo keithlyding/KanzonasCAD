@@ -87,6 +87,23 @@ class CopyAcrossPinTest(unittest.TestCase):
         drag(self.v, [(1.5, 5.0), (3.0, 4.0), (4.5, 2.0)], mods=Qt.ControlModifier)
         self.assertEqual(len(self.s.wires()), 2)          # (clear of it: copied)
 
+    def test_dragged_across_a_pin(self):
+        # (a plain drag, no Ctrl, refuses it as Move does: the owner, Dec 9 2026)
+        y = self.pins[0][1]
+        self.v.set_selection({self.w.id})
+        steps = len(self.p.undo_stack)
+        drag(self.v, [(1.5, 5.0), (3.0, 6.5), (4.5, y)])
+        self.assertEqual(self.through(), [])
+        self.assertEqual(self.s.entities[self.w.id].points, self.w.points)
+        self.assertEqual(len(self.p.undo_stack), steps)
+        self.assertTrue(any("Moved there" in t and "would pass through pin" in t
+                            for t in self.said), self.said)
+        drag(self.v, [(1.5, 5.0), (3.0, 4.0), (4.5, 2.0)])
+        start = self.s.entities[self.w.id].points[0]                      # (clear: moved)
+        self.assertAlmostEqual(start[0], 4.0)
+        self.assertAlmostEqual(start[1], 2.0)
+        self.assertEqual(len(self.s.wires()), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

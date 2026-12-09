@@ -6,6 +6,17 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.35.8
+
+**New**
+- Press in an empty spot and drag: it is a lasso from the first move, with no wait for the
+  drag to bend, however straight or fast. For a rectangle window, click one corner, let go,
+  and click the other.
+
+**Fixed**
+- Dragging the selection (without Ctrl) no longer leaves a wire running through a pin it
+  didn't touch: the move isn't made and the command line names the pin, as Move does.
+
 ## 0.35.7
 
 **New**
