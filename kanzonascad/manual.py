@@ -2602,7 +2602,7 @@ the last one), pick the object, click the side; it goes on with the same distanc
 Enter. <b>T</b> (Through) instead of a distance: the copy passes through the point you click.
 A shape offset inward past its middle is refused (it would turn inside out); wires aren't
 offset (draw a bus).</td></tr>
-<tr><td>Number texts</td><td>NUMBER, NUM, TCOUNT</td><td>Numbers the selected texts (single-
+<tr><td>Number texts or attributes</td><td>NUMBER, NUM, TCOUNT</td><td>Numbers the selected texts (single-
 and multi-line) in order, as AutoCAD's TCOUNT: <b>1, 2, 3</b>; <b>A, B, C</b> (Z, then AA,
 AB); <b>a, b, c</b>; or <b>A1, B2, C3</b> (the letter and the number together), from the start
 you give (a number, or a letter), by the step (2: 1, 3, 5), with as many digits as you ask
@@ -2610,7 +2610,15 @@ you give (a number, or a letter), by the step (2: 1, 3, 5), with as many digits 
 <b>order</b>: top to bottom, then the next column to the right; or left to right, then the
 next row down (texts lined up on their insertion points make a column or a row, however long
 each is). The number <b>replaces</b> the text, or goes in front of it or after it. The
-window shows what it gives and remembers your choices; one Undo puts the texts back.</td></tr>
+window shows what it gives and remembers your choices; one Undo puts the texts back.
+<b>An attribute of blocks:</b> with blocks selected (footprints or symbols) whose block has
+attributes, the window's <b>Number</b> picks one of them instead of the texts (IPHOST of the
+22 selected blocks), and each block that has it gets the next number in the order: blocks
+side by side whose boxes' middles are within half a block's height make a row (within half its
+width, a column), wherever each one's insertion point is, so drives of different sizes on one
+rail are one row. Each is changed as its attributes window would change it (a footprint's
+attribute linked to its device's changes on the device too); one Undo puts them back. (Before
+0.35.2 the command was Number texts and numbered only texts.)</td></tr>
 <tr><td>Erase</td><td>ERASE, E, or Delete</td><td>Removes the selected objects.</td></tr>
 <tr><td>Simplify...</td><td>SIMPLIFY, SIMP</td><td>Removes detail you don't need from the
 selected objects, such as a drawing from a manufacturer's website (Modify menu, Home tab):

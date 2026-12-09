@@ -2756,17 +2756,32 @@ def dash_box_dialog(parent, project, box):
         return {"text": text, "device": device, "pick": False}
 
 
-def numbering_dialog(parent, count, last=None):
+def numbering_dialog(parent, count, last=None, attrs=None):
     """How to number count selected texts (NumberCmd): {"sequence", "start", "step",
-    "digits", "prefix", "suffix", "letter_start", "order", "mode"}, or None. last: the
-    answers given last time (the window starts with them)."""
+    "digits", "prefix", "suffix", "letter_start", "order", "mode", "attr"}, or None. last: the
+    answers given last time (the window starts with them). attrs: {attribute name: how many
+    selected blocks have it} to number one of them instead (the owner, Dec 8 2026: an IP
+    address's last number on 22 drives' footprints); "attr" is the one picked, or None for
+    the texts."""
     from . import numbering as N
     last = dict(last or {})
+    attrs = dict(attrs or {})
     dlg = QDialog(parent)
-    dlg.setWindowTitle("Number texts")
+    title = "Number texts or attributes" if attrs else "Number texts"
+    dlg.setWindowTitle(title)
     lay = QVBoxLayout(dlg)
-    lay.addWidget(QLabel("%d text%s selected." % (count, "" if count == 1 else "s")))
     form = QFormLayout()
+    what = QComboBox()
+    what.setObjectName("number_what")
+    if count:
+        what.addItem("The %d selected text%s" % (count, "" if count == 1 else "s"), None)
+    for name, n in attrs.items():
+        what.addItem("%s of the %d selected block%s" % (name, n, "" if n == 1 else "s"), name)
+    what.setCurrentIndex(max(what.findData(last.get("attr")), 0))
+    if attrs:
+        form.addRow("Number", what)
+    else:
+        lay.addWidget(QLabel("%d text%s selected." % (count, "" if count == 1 else "s")))
     seq = QComboBox()
     for key, label in (("number", "1, 2, 3 ..."), ("letter", "A, B, C ..."),
                        ("lower", "a, b, c ..."), ("letter_number", "A1, B2, C3 ...")):
@@ -2792,14 +2807,15 @@ def numbering_dialog(parent, count, last=None):
     suffix = QLineEdit(last.get("suffix", ""))
     form.addRow("After each (suffix)", suffix)
     order = QComboBox()
+    order.setObjectName("number_order")
     order.addItem("Top to bottom, then left to right", "down")
     order.addItem("Left to right, then top to bottom", "across")
     order.setCurrentIndex(max(order.findData(last.get("order", "down")), 0))
     form.addRow("Order", order)
     mode = QComboBox()
-    mode.addItem("Replaces the text", "replace")
-    mode.addItem("Goes in front of the text", "before")
-    mode.addItem("Goes after the text", "after")
+    mode.addItem("Replaces what is there", "replace")
+    mode.addItem("Goes in front of what is there", "before")
+    mode.addItem("Goes after what is there", "after")
     mode.setCurrentIndex(max(mode.findData(last.get("mode", "replace")), 0))
     form.addRow("The number", mode)
     lay.addLayout(form)
@@ -2811,7 +2827,11 @@ def numbering_dialog(parent, count, last=None):
         return {"sequence": seq.currentData(), "start": start.text().strip() or "1",
                 "step": step.value(), "digits": digits.value(), "prefix": prefix.text(),
                 "suffix": suffix.text(), "letter_start": letter_start.text().strip() or "A",
-                "order": order.currentData(), "mode": mode.currentData()}
+                "order": order.currentData(), "mode": mode.currentData(),
+                "attr": what.currentData()}
+
+    def how_many():
+        return attrs.get(what.currentData(), count) if what.currentData() else count
 
     def problem(a):
         if a["sequence"] in ("number", "letter_number"):
@@ -2839,10 +2859,11 @@ def numbering_dialog(parent, count, last=None):
         if why:
             preview.setText(why)
             return
-        got = N.labels(min(count, 6), a["sequence"], a["start"], a["step"], a["digits"],
+        n = how_many()
+        got = N.labels(min(n, 6), a["sequence"], a["start"], a["step"], a["digits"],
                        a["prefix"], a["suffix"], a["letter_start"])
-        preview.setText("Gives: %s%s" % (", ".join(got), " ..." if count > 6 else ""))
-    for w in (seq, order, mode):
+        preview.setText("Gives: %s%s" % (", ".join(got), " ..." if n > 6 else ""))
+    for w in (seq, order, mode, what):
         w.currentIndexChanged.connect(lambda *_a: refresh())
     for w in (prefix, start, letter_start, suffix):
         w.textChanged.connect(lambda *_a: refresh())
@@ -2860,7 +2881,7 @@ def numbering_dialog(parent, count, last=None):
         why = problem(a)
         if why is None:
             return a
-        QMessageBox.warning(dlg, "Number texts", why)
+        QMessageBox.warning(dlg, title, why)
 
 
 class PinsDialog(QDialog):

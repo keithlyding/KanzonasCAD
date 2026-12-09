@@ -542,7 +542,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self._cmd_act("array", "Arra&y", C.ArrayCmd, "Array")
         self._cmd_act("array_edit", "Edit arra&y", C.ArrayEditCmd, "Edit array")
         self._cmd_act("offset", "O&ffset", C.OffsetCmd, "Offset")
-        self._cmd_act("number", "&Number texts", C.NumberCmd, "Number texts")
+        self._cmd_act("number", "&Number texts or attributes", C.NumberCmd,
+                      "Number texts or attributes")
         self._cmd_act("erase", "&Erase", C.EraseCmd, "Erase")
         self._cmd_act("trim", "&Trim", C.TrimCmd, "Trim")
         self._cmd_act("join", "&Join", C.JoinCmd, "Join")
@@ -4459,9 +4460,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self._update_ui()
 
     # ---- dashed boxes, and devices picked on the drawing ----------------------------------
-    def ask_numbering(self, count):
-        """Number texts' window, starting with the answers given last time."""
-        got = dialogs.numbering_dialog(self, count, getattr(self, "_numbering", None))
+    def ask_numbering(self, count, attrs=None):
+        """Number texts or attributes' window, starting with the answers given last time
+        (attrs: {name: how many selected blocks have it})."""
+        got = dialogs.numbering_dialog(self, count, getattr(self, "_numbering", None), attrs)
         if got is not None:
             self._numbering = got
         return got

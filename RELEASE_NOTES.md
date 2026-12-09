@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.35.2
+
+New:
+- Number texts is now Number texts or attributes (Modify menu, NUMBER): with blocks
+  selected, it can number one of their attributes instead of texts, such as the last part of
+  each drive's IP address, left to right or top to bottom. Drives of different sizes on one
+  rail count as one row. One Undo puts them back.
+
 ## 0.35.1
 
 **New**

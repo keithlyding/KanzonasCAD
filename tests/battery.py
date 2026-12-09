@@ -2725,17 +2725,38 @@ def _random_editing(log, out, ops, seed, drawing=None):
 
     def op_number():
         # (0.16.6: texts on a grid of rows and columns, numbered: each takes the number its
-        # place in the order gives it, worked out from the grid the battery made)
+        # place in the order gives it, worked out from the grid the battery made; Dec 8 2026:
+        # or an attribute of blocks on such a grid, two blocks of different sizes and base
+        # points mixed, lined up by the middles of their boxes, the owner's drives' IP
+        # addresses)
         from kanzonascad import numbering as N
         rows, cols = rnd.randint(1, 4), rnd.randint(1, 3)
         a = pt()
+        on_blocks = rnd.random() < 0.4
         dx, dy = rnd.choice([1.0, 1.5, 2.0]), rnd.choice([0.25, 0.5])
+        if on_blocks:
+            dy = rnd.choice([0.75, 1.0])
         grid = {}
         with p.edit("texts to number") as ed:
+            if on_blocks:
+                for name, x0, y0, w, h in (("Battery numbered big", 0.0, 0.0, 0.6, 0.45),
+                                           ("Battery numbered small", -0.2, -0.15, 0.4, 0.3)):
+                    if name not in p.blocks:
+                        ed.block(M.BlockDef(name, "symbol", [M.Polyline(
+                            [(x0, y0), (x0 + w, y0), (x0 + w, y0 + h), (x0, y0 + h)], True)],
+                            attr_texts=[{"attr": "BATN", "pos": (x0, y0 - 0.1),
+                                         "height": 0.05}], role="parent"))
             for r in range(rows):
                 for c in range(cols):
                     word = rnd.choice(["X", "TERM", "Relay 1 Common", "1"])
-                    t = ed.add(s, M.Text((a[0] + c * dx, a[1] - r * dy), word, 0.1))
+                    mid = (a[0] + c * dx, a[1] - r * dy)
+                    if on_blocks:
+                        big = rnd.random() < 0.5
+                        d = p.blocks["Battery numbered big" if big else "Battery numbered small"]
+                        at_ = (mid[0] - 0.3, mid[1] - 0.225) if big else mid
+                        t = ed.add(s, M.Insert(d.name, at_, defn=d, attrs={"BATN": word}))
+                    else:
+                        t = ed.add(s, M.Text(mid, word, 0.1))
                     grid[t.id] = (r, c, word)
         how = {"sequence": rnd.choice(N.SEQUENCES), "prefix": rnd.choice(["", "S", "TB1-"]),
                "suffix": rnd.choice(["", "A"]), "start": "1", "step": rnd.choice([1, 2]),
@@ -2743,7 +2764,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                "order": rnd.choice(N.ORDERS), "mode": rnd.choice(N.MODES)}
         if how["sequence"] in ("letter", "lower"):
             how["start"] = "A" if how["sequence"] == "letter" else "a"
-        win.ask_numbering = lambda n: dict(how)
+        if on_blocks:
+            how["attr"] = "BATN"
+        win.ask_numbering = lambda n, attrs=None: dict(how)
         try:
             v.set_selection(set(grid))
             v.run(C.NumberCmd)
@@ -2755,10 +2778,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         for i, (r, c, word) in grid.items():
             k = c * rows + r if how["order"] == "down" else r * cols + c
             want = N.apply_to(word, names[k], how["mode"])
-            got = s.entities[i].text
-            assert got == want, "Number texts gave row %d column %d %r, not %r (%s)" % (
-                r, c, got, want, how["order"])
-        BC.CHECKED["number texts"] += 1
+            got = s.entities[i].attrs.get("BATN") if on_blocks else s.entities[i].text
+            assert got == want, "Number %s gave row %d column %d %r, not %r (%s)" % (
+                "BATN" if on_blocks else "texts", r, c, got, want, how["order"])
+        BC.CHECKED["number an attribute of blocks" if on_blocks else "number texts"] += 1
 
     def op_line():
         v.run(C.LineCmd)
