@@ -1575,6 +1575,66 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                                              w.points)
         if new:
             BC.CHECKED["%s clear of pins" % what] += 1
+        if what == "bus":
+            # (nor does one lie along another circuit's wire that was there, for any length:
+            # worked out from each pair of runs and the wires as they were before; seed 8362,
+            # a drive's T1-T3 bused out along their motor leads, one over another pole's lead.
+            # A wire whose circuit then reached no pin but those the bus wire's did, its own
+            # lead or a stub joined to nothing, may be: Clean up takes it in, 0.30's off-grid
+            # bus onto a stub)
+            def on_old(q, pts):
+                return any(G.dist_to_segment(q, c, d) <= 1e-6 for c, d in zip(pts, pts[1:]))
+
+            def old_circuit(points):
+                got = {k for k, pts in enumerate(old) if any(on_old(q, pts) for q in points)}
+                todo = list(got)
+                while todo:
+                    pts = old[todo.pop()]
+                    for k, o in enumerate(old):
+                        if k not in got and (on_old(o[0], pts) or on_old(o[-1], pts) or
+                                             on_old(pts[0], o) or on_old(pts[-1], o)):
+                            got.add(k)
+                            todo.append(k)
+                return got
+
+            def pins_at(points):
+                out = set()
+                for q in points:
+                    for e in s.query((q[0] - 1e-6, q[1] - 1e-6, q[0] + 1e-6, q[1] + 1e-6)):
+                        if isinstance(e, M.Insert):
+                            out |= {(e.id, n) for n, x in e.pin_points() if G.dist(x, q) <= 1e-6}
+                return out
+
+            def circuit_pins(ks, points=()):
+                return pins_at(list(points) + [q for k in ks for q in (old[k][0], old[k][-1])])
+
+            for w in new:
+                if w.id not in s.entities:
+                    continue
+                mine = None
+                for a, b in zip(w.points, w.points[1:]):
+                    L = G.dist(a, b)
+                    if L <= 1e-9 or was_there(a, b):
+                        continue
+                    ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+                    for k, o in enumerate(old):
+                        for c, d in zip(o, o[1:]):
+                            off = [abs((q[0] - a[0]) * uy - (q[1] - a[1]) * ux) for q in (c, d)]
+                            if max(off) > 1e-6:
+                                continue
+                            t = sorted((q[0] - a[0]) * ux + (q[1] - a[1]) * uy for q in (c, d))
+                            if min(t[1], L) - max(t[0], 0.0) <= 1e-6:
+                                continue
+                            if mine is None:
+                                ends = (w.points[0], w.points[-1])
+                                mine = circuit_pins(old_circuit(ends), ends)
+                            theirs = circuit_pins(old_circuit([o[0]]))
+                            assert theirs <= mine, \
+                                "a bus wire %r lies along a wire of another circuit %r " \
+                                "(its pins %s)" % (w.points, o, sorted(theirs - mine))
+                            BC.CHECKED["bus along a wire of its own circuit only"] += 1
+            if new:
+                BC.CHECKED["bus lies along no wire"] += 1
 
     def op_bus_land():
         # (0.16.3: a bus from one symbol's pins ended on another's lands wire for wire, each
@@ -2913,8 +2973,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert len(p.undo_stack) == n_steps + 1, "Number tags took %d steps" % (
             len(p.undo_stack) - n_steps)
         now = {k: sh.entities[t.id] for k, (sh, t) in targets.items()}
-        assert sorted(x.attrs.get("TAG") for x in now.values()) == sorted(names), \
-            "Number tags gave %s, not %s" % (sorted(x.attrs.get("TAG") for x in now.values()),
+
+        def given(x):
+            # (a terminal given NT878-8 is strip NT878's terminal 8, as typing it is:
+            # strips.typed_terminal; seed 9101, step 117)
+            tag, term = x.attrs.get("TAG") or "", (x.attrs.get("TERM") or "").strip()
+            if tag in names or not term:
+                return tag
+            BC.CHECKED["number tags: a terminal's as its strip and number"] += 1
+            return "%s-%s" % (tag, term)
+        assert sorted(given(x) for x in now.values()) == sorted(names), \
+            "Number tags gave %s, not %s" % (sorted(given(x) for x in now.values()),
                                              sorted(names))
         for k, x in now.items():
             if tags_mod.is_device(x):
@@ -3001,16 +3070,45 @@ def _random_editing(log, out, ops, seed, drawing=None):
         fps_before = {(sh.id, e.id) for sh in p.sheets for e in sh.inserts()
                       if tags_mod.is_footprint(e)}
         tags_before = {t for sh in p.sheets for t in fp_tags(sh.inserts())}
-        v.set_selection({e.id for e in sel})
-        v.run(cls)
-        if v.cmd is not None:
-            a = pt()
-            v.input_text(fmt(a))
+        msgs = []
+        v.messaged.connect(msgs.append)
+        try:
+            v.set_selection({e.id for e in sel})
+            v.run(cls)
             if v.cmd is not None:
-                v.input_text(fmt((a[0] + rnd.choice([-1, 0, 1]) * 0.5,
-                                  a[1] + rnd.choice([-1, 0, 1]) * 0.5)))
-        finish()
+                a = pt()
+                v.input_text(fmt(a))
+                if v.cmd is not None:
+                    v.input_text(fmt((a[0] + rnd.choice([-1, 0, 1]) * 0.5,
+                                      a[1] + rnd.choice([-1, 0, 1]) * 0.5)))
+            finish()
+        finally:
+            v.messaged.disconnect(msgs.append)
         if cls is C.CopyCmd:
+            # (a copied wire runs through no pin of a symbol that was there, anywhere but its
+            # own ends: the Wire command refuses that, and Copy does too; worked out here from
+            # every pin, not from the program's own test. Seed 8421: a motor lead copied half
+            # an inch over, across a terminal's pin, numbered a tap of the wire beyond it)
+            olds = [e for i, e in s.entities.items() if i in had and isinstance(e, M.Insert)
+                    and e.defn is not None]
+            for w in s.wires():
+                if w.id in had:
+                    continue
+                x0, y0, x1, y1 = w.bbox()
+                for e in olds:
+                    for n, q in e.pin_points():
+                        if not (x0 - 1e-6 <= q[0] <= x1 + 1e-6 and y0 - 1e-6 <= q[1] <= y1 + 1e-6):
+                            continue
+                        assert not (w.distance(q) <= 1e-6 and
+                                    G.dist(q, w.points[0]) > 1e-6 and
+                                    G.dist(q, w.points[-1]) > 1e-6), \
+                            "a copied wire %r runs through pin %s of %s" % (
+                                w.points, n, e.attrs.get("TAG") or e.block)
+                BC.CHECKED["a copied wire runs through no pin"] += 1
+            if any("would pass through pin" in m for m in msgs):
+                assert not [i for i in s.entities if i not in had], \
+                    "a copy refused across a pin left something copied"
+                BC.CHECKED["a copy across a pin refused whole"] += 1
             # (the owner, Dec 8 2026: a footprint copied kept its device's tag, two footprints
             # of one device): each copy is a device with no footprint before, or none's
             new = fp_tags(e for i, e in s.entities.items() if i not in had and
@@ -9324,7 +9422,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         if rnd.random() < 0.3:
             with p.edit("Project properties") as ed:
-                ed.project_settings({"terminal_numbers": rnd.choice(["suffix", "own"])})
+                ed.project_settings({"terminal_numbers": rnd.choice(["suffix", "own"]),
+                                     "hole_order": rnd.choice(["drawn", "order"])})
         k = s.k()
         ts, ids = [], []
         for x in (2.0, 4.0):
@@ -10198,6 +10297,20 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert v.sel == {j for j in x.ids if j in v.sheet().entities}, \
                 "a row clicked didn't select what it is about"
             BC.CHECKED["check project: a row clicked goes to it"] += 1
+        if rows:
+            # (a row marked OK: no longer listed, one step; Undo lists it again)
+            x = rnd.choice(rows)
+            n_undo = len(p.undo_stack)
+            assert win.mark_ok([x], True), "a row marked OK changed nothing"
+            assert len(p.undo_stack) == n_undo + 1, "marked OK: not one step"
+            assert x.ok_key() not in [y.ok_key() for y in checks.run(p)], \
+                "a row marked OK still listed: %s" % x.text
+            assert x.ok_key() in [y.ok_key() for y in checks.run(p, marked=True) if y.ok], \
+                "a row marked OK not among those marked"
+            p.undo()
+            assert x.ok_key() in [y.ok_key() for y in checks.run(p)], \
+                "Undo of Mark as OK didn't list it again: %s" % x.text
+            BC.CHECKED["check project: a row marked OK, one Undo step"] += 1
         key = rnd.choice([k for k, _t, _l in checks.CHECKS])
         n_undo = len(p.undo_stack)
         if win.set_check(key, key in off):
@@ -10208,7 +10321,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             else:
                 # (on, it lists what it finds by itself: maybe nothing, seed 8212 at step 2799)
                 level = next(lv for k, _t, lv in checks.CHECKS if k == key)
-                alone = list(checks._FIND[key](p, level))
+                alone = [x for x in checks._FIND[key](p, level) if not checks.is_ok(p, x)]
                 assert len(now) == len(alone), "a check turned on lists %d of its %d" % (
                     len(now), len(alone))
             p.undo()
@@ -10384,6 +10497,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.footprints_follow(p)
                 BC.footprint_label_heights(p)
                 BC.strip_groups_right(p)
+                BC.holes_right(p)
                 BC.arrows_follow(p)
                 BC.missing_right(win, p)
                 BC.twins_apart(p)

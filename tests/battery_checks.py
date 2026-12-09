@@ -3320,6 +3320,49 @@ def panel_wiring_right(project):
             CHECKED["terminal wire labels as the wires and pins say"] += 1
 
 
+def holes_right(project):
+    """(0.35.7) The wires of every jumpered group in its terminals' holes: no hole holds two,
+    each wire in a hole its terminal has, as many in holes as there are holes for. With the
+    project's hole_order "order", the holes filled in order, terminal by terminal; with
+    "drawn" (the owner, Dec 2026: "I want the hole plan and the wire numbers to agree"), a
+    wire not in a hole of the terminal it is drawn on only when that terminal's holes all hold
+    wires drawn on it, and the source in the first hole of its own."""
+    from kanzonascad import holes
+    drawn = project.settings.get("hole_order", "order") == "drawn"
+    for g in holes.groups(project):
+        name = "%s (%s)" % (g.strip.tag, ", ".join(r.num for r in g.rows))
+        cap = {r.num: holes.of_row(r) for r in g.rows}
+        row_of = {(s.id, e.id): r.num for r in g.rows for s, e in r.places}
+        placed = [x.hole for x in g.entries if x.hole is not None]
+        assert len(set(placed)) == len(placed), "%s: two wires in one hole %s" % (name, placed)
+        assert all(1 <= k <= cap.get(n, 0) for n, k in placed), \
+            "%s: a wire in a hole its terminal hasn't %s" % (name, placed)
+        assert len(placed) == min(len(g.entries), sum(cap.values())), \
+            "%s: %d wires in holes, %d wires for %d holes" % (
+                name, len(placed), len(g.entries), sum(cap.values()))
+        if not drawn:
+            order = [(r.num, k + 1) for r in g.rows for k in range(cap[r.num])]
+            assert placed == order[:len(placed)] and \
+                [x.hole for x in g.entries[:len(placed)]] == placed, \
+                "%s: holes not in order %s" % (name, placed)
+            CHECKED["holes: in order"] += 1
+            continue
+        at = {x.hole: x for x in g.entries if x.hole is not None}
+        for x in g.entries:
+            own = row_of[(x.place[0].id, x.place[1].id)]
+            if x.hole is None or x.hole[0] != own:
+                held = [at.get((own, k + 1)) for k in range(cap[own])]
+                assert all(y is not None and row_of[(y.place[0].id, y.place[1].id)] == own
+                           for y in held), \
+                    "%s: a wire drawn on %s-%s in hole %s, while that terminal has room" % (
+                        name, g.strip.tag, own, x.hole)
+                CHECKED["holes: a full terminal's wire elsewhere"] += 1
+            if x.source:
+                assert x.hole == (own, 1), "%s: the source in hole %s, not the first of %s" % (
+                    name, x.hole, own)
+        CHECKED["holes: on the terminal drawn"] += 1
+
+
 def strip_groups_right(project):
     """(0.31.1) A strip's tag once over a group of its terminals side by side, worked out here
     from each terminal footprint's own drawing (not stripgroups.py's rows): with Panel settings'

@@ -152,6 +152,12 @@ DEFAULT_SETTINGS = {
     # Dec 7 2026: "tb902-11 needs to be 2011-11", "should follow the last tb"; on for new
     # projects, a project from before keeps "own")
     "terminal_numbers": "suffix",
+    # the wires on jumpered terminals (holes.py): "drawn" each in a hole of the terminal it is
+    # drawn on (the rest in the group's free holes), "order" in the group's holes in order,
+    # terminal by terminal (the owner, Dec 2026: "For future drawings, I want the hole plan
+    # and the wire numbers to agree"; on for new projects, a project from before keeps "order",
+    # its wires already run in the field)
+    "hole_order": "drawn",
     "wire_number_height": 0.08,
     "dim_height": 0.1,          # dimension text, paper inches
     # the border with its zones and the title block drawn and printed on every sheet that
@@ -1230,7 +1236,7 @@ class Composite(Entity):
         return best if best is not None else float("inf")      # (nothing drawn: far)
 
     def crosses(self, rect):
-        return any(e.crosses(rect) for e in self.parts())
+        return any(e.crosses(rect) for e in self.parts() if G.bbox_overlaps(e.bbox(), rect))
 
     def pieces(self):
         return []                           # (trim and intersections pass them by)
@@ -3808,7 +3814,8 @@ class Insert(Entity):
         return min(ds) if ds else G.dist(p, self.pos)
 
     def crosses(self, rect):
-        return any(e.crosses(rect) for e in self.world_entities())
+        return any(e.crosses(rect) for e in self.world_entities()
+                   if G.bbox_overlaps(e.bbox(), rect))
 
     def pieces(self):
         out = []
@@ -5246,6 +5253,8 @@ class Project:
             p.settings["wire_layer_start"] = "most"     # (from before 0.34.7: see the default)
         if "terminal_numbers" not in (d.get("settings") or {}):
             p.settings["terminal_numbers"] = "own"  # (from before 0.34.4: numbers as they were)
+        if "hole_order" not in (d.get("settings") or {}):
+            p.settings["hole_order"] = "order"      # (from before 0.35.7: holes as they were)
         if "wire_digits" not in (d.get("settings") or {}):
             p.settings["wire_digits"] = 3           # (from before 0.31: 6001, as they were)
         old_order = "number_order" not in (d.get("settings") or {})

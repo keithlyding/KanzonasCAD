@@ -2,8 +2,9 @@
 errors first, in a panel docked at the bottom of the window as Trace is. A click on a row (or
 Enter, or Up and Down through them) goes there: its sheet shown, what it is about selected and
 centered. The Checks button turns each check on or off (kept in the project, one Undo step)
-and sets the smallest text height not warned about. While it is open the list follows the
-project, made again shortly after each change. A mixin of MainWindow (main_window.py), as
+and sets the smallest text height not warned about. A row's right-click menu marks its problem
+OK (meant as drawn: no longer listed) or, shown again through the Checks button, not OK. While
+it is open the list follows the project, made again shortly after each change. A mixin of MainWindow (main_window.py), as
 trace_panel.py is."""
 
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -19,19 +20,45 @@ NAME = "Check project"
 COLUMNS = ("Level", "Where", "Problem")
 REFRESH_MS = 300                # the list made again this long after the last change
 COLORS = {checks.ERROR: "#d32f2f", checks.WARNING: "#e08a00", checks.INFO: "#1976d2"}
+OK_COLOR = "#808080"
 
 
 class ProblemTable(QTreeWidget):
     """The problems, one a row; a click, Enter, or moving to a row with the keys asks to go
     to it."""
     goRequested = Signal(object)
+    markRequested = Signal(object, bool)    # ([Problem], OK or not)
 
     def __init__(self):
         super().__init__()
         set_up_rows(self, COLUMNS, (90, 150))
+        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.customContextMenuRequested.connect(self._context)
         self.itemClicked.connect(lambda it, _c: self.goRequested.emit(it.data(0, Qt.UserRole)))
         self._keyed = False
         self.currentItemChanged.connect(self._moved)
+
+    def context_menu(self, it):
+        """The menu of a row: Mark as OK, or Not OK for one marked."""
+        m = QMenu(self)
+        p = it.data(0, Qt.UserRole)
+        if p is None:
+            return m
+        if p.ok:
+            a = m.addAction("Not OK (list it again)")
+            a.setObjectName("check_not_ok")
+        else:
+            a = m.addAction("Mark as OK")
+            a.setObjectName("check_mark_ok")
+        a.setToolTip("Meant as drawn: no longer listed (Checks, Show problems marked OK "
+                     "shows it again)")
+        a.triggered.connect(lambda _c=False, p=p: self.markRequested.emit([p], not p.ok))
+        return m
+
+    def _context(self, pos):
+        it = self.itemAt(pos)
+        if it is not None:
+            self.context_menu(it).exec(self.viewport().mapToGlobal(pos))
 
     def _moved(self, it, _was):
         if self._keyed and it is not None:
@@ -75,24 +102,31 @@ class ChecksPanel(QWidget):
         self.table = ProblemTable()
         lay.addWidget(self.table, 1)
 
-    def show_problems(self, project, problems):
+    def show_problems(self, project, problems, n_ok=0):
+        """The rows (problems marked OK among them, grayed, when shown); n_ok: how many are
+        marked OK, shown or not."""
         n = checks.counts(problems)
-        if not problems:
-            self.head.setText("No problems found")
+        ok = ", %d marked OK" % n_ok if n_ok else ""
+        if not any(not p.ok for p in problems):
+            self.head.setText("No problems found" + ok)
         else:
             parts = [(n[checks.ERROR], "error"), (n[checks.WARNING], "warning"),
                      (n[checks.INFO], "information")]
             self.head.setText(", ".join("%d %s%s" % (c, w, "s" if c != 1 and w != "information"
-                                                     else "") for c, w in parts))
+                                                     else "") for c, w in parts) + ok)
         t = self.table
         t.setUpdatesEnabled(False)
         try:
             t.clear()
             rows = []
             for p in problems:
-                it = QTreeWidgetItem([checks.LEVEL_NAMES[p.level], checks.where(project, p.sheet,
-                                                                                p.box), p.text])
-                it.setForeground(0, QBrush(QColor(COLORS[p.level])))
+                level = checks.LEVEL_NAMES[p.level] + (" (OK)" if p.ok else "")
+                it = QTreeWidgetItem([level, checks.where(project, p.sheet, p.box), p.text])
+                if p.ok:
+                    for c in range(len(COLUMNS)):
+                        it.setForeground(c, QBrush(QColor(OK_COLOR)))
+                else:
+                    it.setForeground(0, QBrush(QColor(COLORS[p.level])))
                 it.setData(0, Qt.UserRole, p)
                 it.setToolTip(2, "%s: %s" % (checks.TITLES[p.check], p.text))
                 rows.append(it)
@@ -108,6 +142,8 @@ class Checking:
     def _build_checks(self):
         self.checks_panel = ChecksPanel()
         self.checks_panel.table.goRequested.connect(self.checks_go)
+        self.checks_panel.table.markRequested.connect(self.mark_ok)
+        self.checks_show_ok = False         # (the problems marked OK listed too, grayed)
         self.checks_panel.again.clicked.connect(self.checks_refresh)
         self.checks_panel.menu.aboutToShow.connect(self._checks_menu)
         dock = self.checks_dock = QDockWidget(NAME, self)
@@ -145,9 +181,11 @@ class Checking:
             self.checks_panel.head.setText("No project open")
             return []
         p = v.project
-        got = checks.run(p)
+        every = checks.run(p, marked=True)
+        got = [x for x in every if not x.ok]
         self._checks_project = p
-        self.checks_panel.show_problems(p, got)
+        self.checks_panel.show_problems(p, every if self.checks_show_ok else got,
+                                        len(every) - len(got))
         return got
 
     def _checks_changed(self, project):
@@ -176,6 +214,11 @@ class Checking:
             a.setObjectName("check_" + key)
             a.toggled.connect(lambda on, k=key: self.set_check(k, on))
         m.addSeparator()
+        a = m.addAction("Show problems marked OK (%d)" % len(checks.marked_ok(v.project)))
+        a.setCheckable(True)
+        a.setChecked(self.checks_show_ok)
+        a.setObjectName("check_show_ok")
+        a.toggled.connect(self.show_marked_ok)
         a = m.addAction("Minimum text height (%s\")..." % (
             "%g" % checks.min_text(v.project)))
         a.setObjectName("check_min_text")
@@ -192,6 +235,30 @@ class Checking:
         off = off - {key} if on else off | {key}
         with v.project.edit("Checks: %s %s" % (checks.TITLES[key], "on" if on else "off")) as ed:
             ed.project_settings({"checks_off": sorted(off)})
+        self.checks_refresh()
+        return True
+
+    def show_marked_ok(self, on):
+        """The problems marked OK listed too (grayed, to be marked not OK) or not."""
+        self.checks_show_ok = bool(on)
+        self.checks_refresh()
+
+    def mark_ok(self, problems, ok=True):
+        """Problems marked OK (no longer listed) or not OK, in the project shown (one Undo
+        step). Returns whether anything changed."""
+        v = self.view()
+        if v is None or v.project.read_only or not problems:
+            return False
+        was = checks.marked_ok(v.project)
+        now = checks.with_marks(v.project, problems, ok)
+        if now == was:
+            return False
+        with v.project.edit("Check project: %s" % ("marked OK" if ok else "not OK")) as ed:
+            ed.project_settings({"checks_ok": now})
+        self._say("%d problem%s %s" % (len(problems), "" if len(problems) == 1 else "s",
+                                       "marked OK: no longer listed (Checks, Show problems "
+                                       "marked OK lists them again)" if ok
+                                       else "listed again"))
         self.checks_refresh()
         return True
 

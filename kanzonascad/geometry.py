@@ -198,6 +198,11 @@ def bbox_overlaps(a, b):
 def segment_hits_rect(a, b, rect):
     """Does segment a-b touch the rectangle (x0, y0, x1, y1)?"""
     x0, y0, x1, y1 = rect
+    # (wholly off to one side: no edge test; a window dragged over a panel tests thousands of
+    # block pieces on each mouse move, the owner, Dec 2026: "I still have to pause")
+    if max(a[0], b[0]) < x0 - EPS or min(a[0], b[0]) > x1 + EPS or \
+            max(a[1], b[1]) < y0 - EPS or min(a[1], b[1]) > y1 + EPS:
+        return False
     if x0 <= a[0] <= x1 and y0 <= a[1] <= y1:
         return True
     if x0 <= b[0] <= x1 and y0 <= b[1] <= y1:
