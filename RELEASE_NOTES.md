@@ -6,9 +6,15 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.35.3
+
+**Fixed**
+- Security: updated Qt, the library KanzonasCAD draws its windows with, to 6.12.1, which
+  fixes security problems in how it reads pictures and files.
+
 ## 0.35.2
 
-New:
+**New**
 - Number texts is now Number texts or attributes (Modify menu, NUMBER): with blocks
   selected, it can number one of their attributes instead of texts, such as the last part of
   each drive's IP address, left to right or top to bottom. Drives of different sizes on one
