@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.35.4
+
+**Fixed**
+- A terminal on a junction whose branch goes on through a destination or source arrow (or an
+  off-sheet connector) now shows where the wire really lands, such as ETH101's pin on another
+  page, in the terminal plan, the hole plan and the Device wiring list. It showed as landing
+  nowhere.
+
 ## 0.35.3
 
 **Fixed**

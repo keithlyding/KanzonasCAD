@@ -1952,7 +1952,7 @@ run keeps its number, the branch takes it with the terminal's, 2011-31. Renumber
 and its wire follows. A branch that goes on through a destination or source arrow (or an
 off-sheet connector) lands where the wire past its other arrows of that name lands: the
 terminal plan's External to, the hole plan and the Device wiring list name that device
-(TB902-2 to ETH101's pin on another page), not the arrow. (Up to 0.35 such a branch showed
+(TB902-2 to ETH101's pin on another page), not the arrow. (Up to 0.35.3 such a branch showed
 as landing nowhere.) The wire feeding a terminal is the one of its wires first in the
 numbering order (across and down: the one to the left or above). On a terminal block of
 several poles each pole is a terminal of its own, with its pole's number. Two wires off one
