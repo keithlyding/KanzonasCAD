@@ -8,6 +8,13 @@ build fails without them.
 
 ## 0.35.5
 
+**New**
+- Edit block on a footprint shows a purple marker for each line of its label (TAG, CAT, IP...).
+  Move a marker and that line goes there on every copy of the footprint.
+- Block properties: a "Shown to start" column picks which label lines new copies show.
+- Dashed boxes and dashed polygons: set their text height and line thickness in the
+  Properties panel. The thickness prints and goes into PDF and DXF.
+
 **Fixed**
 - Check project no longer lists a small text as too small when a detail view shows it large
   enough to read, such as a panel's terminal labels shown larger in a detail.

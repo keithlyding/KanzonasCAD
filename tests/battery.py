@@ -9445,8 +9445,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # branch from ETH101's page; the terminal's branch lands past the arrow,
         # _branch_past_arrows. Every time: this step finds a junction only now and then)
         far = clear_of_drawing(k)
+        arrow_drop = past = None
         if far is not None:
             i = rnd.choice(picked)
+            arrow_drop = i
             name = "BX%d" % rnd.randint(100, 999)
 
             def put(ed, sym, pin_at, low=True, tag=None):
@@ -9459,7 +9461,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 return ed.add(s, ins.copy(pos=(pin_at[0] - q[0], pin_at[1] - q[1])))
             with p.edit("arrows") as ed:
                 put(ed, "Destination arrow", at((i + 1) * k, k), tag=name)
-                ed.add(s, M.Wire([far, (far[0] + 2 * k, far[1])]))
+                past = ed.add(s, M.Wire([far, (far[0] + 2 * k, far[1])])).id
                 put(ed, "Source arrow", far, tag=name)
                 put(ed, "Pilot light", (far[0] + 2 * k, far[1]))
         tag = "TB" + str(rnd.randint(10, 19))
@@ -9492,14 +9494,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
         for e in new:
             (_n1, p1), (_n2, p2) = e.pin_points()
             at_[(round((p1[0] + p2[0]) / 2, 6), round((p1[1] + p2[1]) / 2, 6))] = e
+        # (the bus's start: with its own ends on nothing, the end of a drop on a symbol, the
+        # source; here the destination arrow's drop, where its wire comes from another page
+        # (0.35.4), else the bus's own first end: the junctions go by their distance from it
+        # along the wires, those as far by reading order, here the drop nearer at(0) first)
+        if arrow_drop is not None:
+            along = sorted(picked, key=lambda j: (abs(j - arrow_drop), j))
+        else:
+            along = list(picked)
         nums = []
-        for i in picked:
+        for i in along:
             q = at((i + 1) * k)
             e = at_.get((round(q[0], 6), round(q[1], 6)))
             assert e is not None, "no terminal centered on junction %r" % (q,)
             assert (e.attrs.get("TAG") or "").upper() == tag or e.attrs.get("PARENT"), \
                 "a terminal of %r, not %s" % (e.attrs.get("TAG"), tag)
             nums.append(int(e.attrs["TERM"]))
+        if arrow_drop is not None and along != picked:
+            BC.CHECKED["terminals on junctions: numbered from a drop's arrow"] += 1
         # (0.32: as many drops a terminal as its holes, the source in the first hole of the
         # first: the j-th drop along this new bus in terminal (j + 1) // holes)
         # (1 hole reads as 2: a terminal has a wire on each side at least)
@@ -9522,10 +9534,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                       w.touches(at(0.0), wires.TOL) and w.touches(at((n + 1) * k), wires.TOL))
         for i in picked:
             q = at((i + 1) * k)
+            # (the wire past the arrow carries the branch's number on: the branch's, 0.35.5,
+            # the short battery, seed 11, step 68)
             junction_numbers(before_wires, after_wires, at_[(round(q[0], 6), round(q[1], 6))],
-                             {bus_id}, {drops[i].id}, "bus",
+                             {bus_id}, {drops[i].id} | ({past} if i == arrow_drop and past
+                                                        else set()), "bus",
                              loose={x.id for j, x in enumerate(drops) if j not in picked},
-                             others={x.id for j, x in enumerate(drops) if j in picked and j != i})
+                             others={x.id for j, x in enumerate(drops) if j in picked and j != i}
+                             | ({past} if past and i != arrow_drop else set()))
         if len(set(nums)) > 1:
             st = next((x for x in strips.find(p) if x.tag.upper() == tag), None)
             assert st is not None and any({str(x) for x in nums} <= set(g)
