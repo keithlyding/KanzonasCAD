@@ -755,12 +755,31 @@ def footprint_candidates(project, cat=""):
 # "once linked, I should be able to see and show the attributes from the linked schematic
 # device"; asked: edit from either): its ratings
 LINKED_ATTRS = tuple(RATING_FIELDS) + ("RATING",)
+# (a device's attributes that are its identity, place or wiring: never its footprint's)
+_NOT_LINKED = ("TAG", "DEV", "PARENT", "MFR", "CAT", "DESC", "LOC", "TERM", "OUTLET", "ADDR",
+               "PINS", "XREF", "FROM", "XDEV", "TAG_LOCK")
+_ATTR_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
+
+
+def linked_keys(device):
+    """The attributes a device's footprint has too: its ratings, then each attribute its block
+    defines beyond them (the owner, Dec 8 2026: "I added IPA to the VFDs, but I can't make it
+    displayable": Add attribute on its symbol), in the block's order."""
+    keys = list(LINKED_ATTRS)
+    d = device.defn
+    for a in (d.attr_texts if d is not None else ()):
+        k = a["attr"]
+        if k not in keys and _ATTR_NAME.match(k) and \
+                not any(k == n or k.startswith(n) and k[len(n):].isdigit() for n in _NOT_LINKED):
+            keys.append(k)
+    return keys
 
 
 def linked_values(attrs, device):
-    """attrs with the device's ratings (LINKED_ATTRS): its values, none where it has none."""
+    """attrs with the device's ratings and other attributes (linked_keys): its values, none
+    where it has none."""
     out = dict(attrs or {})
-    for k in LINKED_ATTRS:
+    for k in linked_keys(device):
         v = device.attrs.get(k, "")
         if v:
             out[k] = v

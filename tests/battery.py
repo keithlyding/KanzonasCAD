@@ -4663,7 +4663,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         f = s.entities[f.id]
         got = tags.parent_of(p, f)
         if got is not None:
-            for k in tags.LINKED_ATTRS:
+            for k in tags.linked_keys(got[1]):
                 assert f.attrs.get(k, "") == got[1].attrs.get(k, ""), \
                     "a linked footprint's %s is %r, its device's %r" % (
                         k, f.attrs.get(k), got[1].attrs.get(k))
@@ -5437,6 +5437,145 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     h = set(e.hidden)
                     (h.add if hide else h.discard)(name)
                     ed.change(s, e.copy(hidden=sorted(h)))
+
+    def op_fp_device_attr():
+        # (the owner, Dec 8 2026: "I added IPA to the VFDs, but I can't make it displayable")
+        # an attribute added to a footprinted device's block or to the footprint's own (as
+        # Save block brings it in), typed in that one's attributes window, then ticked or
+        # unticked under the footprint's Shown on it: the footprint has the value, shown on
+        # its label when ticked
+        from PySide6.QtWidgets import QDialog, QCheckBox, QLineEdit
+        from kanzonascad import library_panel, tags
+        pairs = []
+        for fs in p.sheets:
+            for f in fs.inserts():
+                got = tags.parent_of(p, f) if tags.is_footprint(f) else None
+                if got is not None and got[1].defn is not None:
+                    pairs.append((fs, f, got[0], got[1]))
+        if not pairs:
+            return
+        fs, f, ds, dev = rnd.choice(pairs)
+        # (on the device's block, or the footprint's own: the owner's IPA was on the drive's
+        # footprint block, shown only at its spot at the block's size)
+        own = rnd.random() < 0.5
+        name = "BATOWN" if own else "BATIPA"
+        holder = f if own else dev
+        if name not in [a["attr"] for a in holder.defn.attr_texts]:
+            d = M.BlockDef.from_dict(holder.defn.to_dict())
+            d.attr_texts = list(d.attr_texts) + [{"attr": name, "pos": (0.0, -0.4),
+                                                  "height": 0.08}]
+            with p.edit("Save block") as ed:
+                ed.block(d)
+        typed = rnd.choice(["13.2", "25A", ""])
+        tick = rnd.random() < 0.6
+        real = library_panel.QDialog.exec
+        try:
+            hs = fs if own else ds
+            v.show_sheet(hs.id)
+
+            def type_it(dlg):
+                dlg.findChild(QLineEdit, "attr_" + name).setText(typed)
+                return QDialog.Accepted
+            library_panel.QDialog.exec = type_it
+            win.edit_attributes(hs.entities[holder.id])
+            v.show_sheet(fs.id)
+
+            def tick_it(dlg):
+                box = dlg.findChild(QCheckBox, "label_" + name)
+                if typed:
+                    assert box is not None, "%s typed on %s: not offered on its footprint" % (
+                        name, dev.attrs.get("TAG"))
+                if box is not None:
+                    box.setChecked(tick)
+                return QDialog.Accepted
+            library_panel.QDialog.exec = tick_it
+            win.edit_attributes(fs.entities[f.id])
+        finally:
+            library_panel.QDialog.exec = real
+            v.show_sheet(s.id)
+        f2, d2 = fs.entities[f.id], ds.entities[dev.id]
+        if own:
+            assert f2.attrs.get(name, "") == typed, "%s typed %r: the footprint has %r" % (
+                name, typed, f2.attrs.get(name))
+        else:
+            assert f2.attrs.get(name, "") == d2.attrs.get(name, "") == typed, \
+                "%s typed %r on %s: the device has %r, its footprint %r" % (
+                    name, typed, d2.attrs.get("TAG"), d2.attrs.get(name), f2.attrs.get(name))
+        shown = [t.text for k, t in f2.label_texts() if k == name]
+        assert shown == ([typed] if typed and tick else []), \
+            "%s %r %s on the footprint: it shows %r" % (
+                name, typed, "ticked" if tick else "unticked", shown)
+        # (shown on its label: not also at its spot)
+        spot = [n for n, *_x in f2.attr_spots() if n == name]
+        assert not (shown and spot), "%s shown on the label and at its spot too" % name
+        BC.CHECKED["an added attribute on a footprint" + (" (its own)" if own else "")] += 1
+
+    def op_fp_joined_line():
+        # (the owner, Dec 8 2026: an IP address "first three octets as one attribute, then the
+        # address as another but mash them together", typed with "all the footprints" selected)
+        # a joined line on a footprint block, both its attributes typed in the Properties
+        # panel on all its copies on a sheet selected together, then the line ticked or not on
+        # one: shown as the pattern with each copy's own values, its parts not also at their
+        # spots
+        from PySide6.QtWidgets import QDialog, QCheckBox
+        from kanzonascad import library_panel, props_panel
+        fps = [(fs, f) for fs in p.sheets for f in fs.inserts()
+               if f.defn is not None and f.defn.kind == "footprint"]
+        if not fps:
+            return
+        fs, f = rnd.choice(fps)
+        if "BATIP" not in f.defn.label_joins:
+            d = M.BlockDef.from_dict(f.defn.to_dict())
+            have = [a["attr"] for a in d.attr_texts]
+            d.attr_texts = list(d.attr_texts) + [
+                {"attr": n, "pos": (0.0, -0.2 * (i + 2)), "height": 0.08}
+                for i, n in enumerate(("BATNET", "BATHOST")) if n not in have]
+            d.label_joins = dict(d.label_joins, BATIP="{BATNET}.{BATHOST}")
+            with p.edit("Block properties") as ed:
+                ed.block(d)
+        same = [x for x in fs.inserts() if x.defn is not None and x.defn.name == f.defn.name]
+        net = rnd.choice(["192.168.10", "10.0.0", ""])
+        tick = rnd.random() < 0.6
+        real = library_panel.QDialog.exec
+        try:
+            v.show_sheet(fs.id)
+            v.set_selection({x.id for x in same})
+            win.props_fill()
+            ents = [fs.entities[x.id] for x in same]
+            by_key = {fl.key: fl for _t, fls in props_panel.fields_for(win, p, fs, ents)
+                      for fl, _v, _x in fls}
+            assert "attr_BATNET" in by_key, "BATNET not offered for %d footprints" % len(ents)
+            win.props_apply(by_key["attr_BATNET"], net)
+            for i, x in enumerate(same):
+                with p.edit("host") as ed:
+                    cur = fs.entities[x.id]
+                    ed.change(fs, cur.copy(attrs=dict(cur.attrs, BATHOST=str(21 + i))))
+
+            def tick_it(dlg):
+                box = dlg.findChild(QCheckBox, "label_BATIP")
+                assert box is not None, "the joined line BATIP not offered on %s" % (
+                    f.attrs.get("TAG"),)
+                box.setChecked(tick)
+                return QDialog.Accepted
+            library_panel.QDialog.exec = tick_it
+            win.edit_attributes(fs.entities[f.id])
+        finally:
+            library_panel.QDialog.exec = real
+            v.set_selection(set())
+            v.show_sheet(s.id)
+        got = [fs.entities[x.id].attrs.get("BATNET", "") for x in same]
+        assert got == [net] * len(same), "BATNET typed %r on %d at once: %r" % (
+            net, len(same), got)
+        f2 = fs.entities[f.id]
+        host = f2.attrs.get("BATHOST", "")
+        want = "%s.%s" % (net or "?", host) if tick else None
+        shown = [t.text for k, t in f2.label_texts() if k == "BATIP"]
+        assert shown == ([want] if want else []), "BATIP %s: shows %r, want %r" % (
+            "ticked" if tick else "unticked", shown, want)
+        spots = {n for n, *_x in f2.attr_spots()}
+        assert not (shown and spots & {"BATNET", "BATHOST"}), \
+            "BATIP shown, its parts at their spots too: %r" % sorted(spots)
+        BC.CHECKED["a joined line on footprints typed on all at once"] += 1
 
     def op_ratings():
         # (0.17.5) a symbol's attributes window, as a double-click opens it: its ratings typed
@@ -9818,7 +9957,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -10148,22 +10287,36 @@ def mixed_project(win):
     # (0.24.1) a footprint whose label lines have sizes of their own, in its block and on the
     # copy, one turned and drawn as set (Keep readable off), on the 1:4 panel sheet; (0.31.1)
     # its block turning the tag 90 degrees and HP to 180 as set, the copy turned 90
+    # (Dec 8 2026: two ratings of its own stacked besides, drawn with the attribute lines on
+    # its label; their count was reused for the label's keys, and drawing it failed)
     fpn = sorted(n for n, d in lib.blocks("footprint")[0].items() if d.builtin)[0]
-    fpd = M.BlockDef.from_dict(dict(lib.get("footprint", fpn).to_dict(),
-                                    label_sizes={"TAG": 0.12}, label_rot={"TAG": 90.0,
-                                                                          "HP": 180.0},
-                                    label_as_set=["HP"]))
+    fp0 = lib.get("footprint", fpn).to_dict()
+    fpd = M.BlockDef.from_dict(dict(fp0, label_sizes={"TAG": 0.12}, label_rot={"TAG": 90.0,
+                                                                               "HP": 180.0},
+                                    label_as_set=["HP"],
+                                    label_joins={"NETIP": "{NET}.{HOST}"},
+                                    attr_texts=list(fp0.get("attr_texts", [])) + [
+                                        {"attr": "BATFLA", "pos": [0.0, -0.3], "height": 0.08,
+                                         "stack": True},
+                                        {"attr": "BATKW", "pos": [0.0, -0.45], "height": 0.08,
+                                         "stack": True}]))
     with p.edit("a footprint with sized label lines") as ed:
         ed.block(fpd)
         fpi = ed.add(panel, M.Insert(fpn, (20, 20), defn=p.blocks[fpn],
-                                     attrs={"TAG": "M9", "CAT": "100-C09", "HP": "5"},
-                                     tag_h=0.08 * panel.k(), label="tag,cat,HP",
+                                     attrs={"TAG": "M9", "CAT": "100-C09", "HP": "5",
+                                            "NET": "192.168.10", "HOST": "21",
+                                            "BATFLA": "7.6", "BATKW": "3.7"},
+                                     tag_h=0.08 * panel.k(), label="tag,cat,HP,NETIP",
                                      label_sizes={"HP": 0.2}, label_as_set=["CAT"],
                                      attr_rot={"@CAT": 180.0}, angle=90.0))
     assert {k: t.height for k, t in fpi.label_texts()} == {
-        "tag": 0.12 * panel.k(), "cat": 0.08 * panel.k(), "HP": 0.2 * panel.k()}
-    assert {k: t.angle for k, t in fpi.label_texts()} == {"tag": 0.0, "cat": 270.0,
-                                                          "HP": 270.0}
+        "tag": 0.12 * panel.k(), "cat": 0.08 * panel.k(), "HP": 0.2 * panel.k(),
+        "NETIP": 0.08 * panel.k()}
+    assert {k: t.angle for k, t in fpi.label_texts() if k != "NETIP"} == {
+        "tag": 0.0, "cat": 270.0, "HP": 270.0}
+    # (Dec 8 2026: a joined line, its block's pattern filled from the copy's own values)
+    assert dict(fpi.label_texts())["NETIP"].text == "192.168.10.21"
+    assert [a[0] for a in fpi.attr_spots()][-2:] == ["BATFLA", "BATKW"]
     # (0.31.1) three terminals of a strip butted side by side: its tag once over them, a number
     # on each
     tbd = lib.get("footprint", "Terminal block 2.5 mm2 (#12 AWG)")
