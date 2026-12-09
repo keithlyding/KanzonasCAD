@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.35.5
+
+**Fixed**
+- Check project no longer lists a small text as too small when a detail view shows it large
+  enough to read, such as a panel's terminal labels shown larger in a detail.
+
 ## 0.35.4
 
 **Fixed**
