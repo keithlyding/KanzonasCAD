@@ -3154,7 +3154,9 @@ cursor's square fills in: that is what a click selects. A hatch with a pattern g
 outline, its pattern lines lit with a thin bright line.</li>
 <li>Over an object that is <b>already selected</b>, a four-way arrow shows beside the square:
 press there and <b>drag</b> to move the selection, and let go where it goes (on the snap grid,
-and straight with Ortho). Hold <b>Ctrl</b> when you let go to leave the originals and drop a
+and straight with Ortho). A move that would leave a wire running through a pin it didn't
+touch isn't made, as Move refuses it, and the command line says which pin: drop it elsewhere.
+Hold <b>Ctrl</b> when you let go to leave the originals and drop a
 <b>copy</b> (a + shows); a copy that would leave a wire running through a pin isn't dropped, as
 Copy objects refuses it. Undo puts it back. For exact distances use Move or Copy objects.</li>
 <li><b>Ctrl+arrow keys</b> move the selection one snap step (Drafting settings, 1/8 inch to
@@ -3167,18 +3169,19 @@ a click there starts stretching it.</li>
 <li>Click an object to add it to the selection; <b>Shift</b>+click removes it. Hold
 <b>Shift</b> for a window or lasso too, and what it catches is removed from the selection
 instead of added (as in AutoCAD).</li>
-<li><b>Window</b>: click in an empty spot, move, and click again. <b>Left to right</b> (blue)
-selects what is wholly inside; <b>right to left</b> (green, dashed) also selects what it
-crosses.</li>
-<li><b>Lasso</b>: press, hold the button and draw around the objects, then let go: in an empty
-spot or on an object not selected (it is picked when pressed, and let go of again once you
-drag on), however fast the mouse goes; let go with no move between, away from where you
-pressed, and it is the window between the two. Dragged first to the <b>right</b> it is a window lasso (blue: what is wholly inside); to
-the <b>left</b>, a crossing lasso (green: what it touches too). A quick drag nearly straight
-from one corner toward the other is a window from where you pressed to where you let go, left
-to right or right to left as above; once the drag has bent away from that straight line, it
-is a lasso until you let go, whatever its shape (a thin loop along a slanting row of devices
-too).</li>
+<li><b>Window</b>: click in an empty spot, let go, move, and click again. <b>Left to
+right</b> (blue) selects what is wholly inside; <b>right to left</b> (green, dashed) also
+selects what it crosses.</li>
+<li><b>Lasso</b>: press in an empty spot, hold the button and draw around the objects, then
+let go: it is a lasso from the moment you drag, however fast the mouse goes and however
+straight the drag (as in AutoCAD; for a rectangle, click corner to corner as above). Dragged
+first to the <b>right</b> it is a window lasso (blue: what is wholly inside); to the
+<b>left</b>, a crossing lasso (green: what it touches too). Let go with no move between, away
+from where you pressed, and it is the window between the two. Pressed on an object not
+selected, it is picked when pressed and let go of again once you drag on: a quick drag nearly
+straight from there is a window from where you pressed to where you let go, left to right or
+right to left as above, and once the drag bends away from that straight line it is a lasso
+until you let go, whatever its shape.</li>
 <li>While a window or lasso is open, the objects it would select light up (with up to 25,000 objects within its reach; past that, the window works the same, and shows what it selected when you click).</li>
 <li><b>Select all</b> (Ctrl+A); Esc clears the selection.</li>
 <li>Selected objects show blue <b>grips</b>. Click a grip, then click where it goes, to stretch

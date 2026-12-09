@@ -88,14 +88,17 @@ class TraceToggleTest(unittest.TestCase):
         self.settle()
 
     def drag_window(self, a, b):
-        """A window dragged from drawing point a to b, left to right (what is wholly inside)."""
+        """A window clicked from drawing point a to b, left to right (what is wholly inside);
+        a drag from an empty spot is a lasso at once (the owner, Dec 9 2026)."""
         pa, pb = self.v.to_screen(a), self.v.to_screen(b)
         send(self.v, "move", pa, Qt.NoButton, Qt.NoButton)
         self.assertIsNone(self.v.pick_entity(a))
         send(self.v, "press", pa, Qt.LeftButton, Qt.LeftButton)
+        send(self.v, "release", pa, Qt.LeftButton, Qt.NoButton)
         for i in range(1, 13):
             q = QPointF(pa.x() + (pb.x() - pa.x()) * i / 12, pa.y() + (pb.y() - pa.y()) * i / 12)
-            send(self.v, "move", q, Qt.NoButton, Qt.LeftButton)
+            send(self.v, "move", q, Qt.NoButton, Qt.NoButton)
+        send(self.v, "press", pb, Qt.LeftButton, Qt.LeftButton)
         send(self.v, "release", pb, Qt.LeftButton, Qt.NoButton)
         self.settle()
 

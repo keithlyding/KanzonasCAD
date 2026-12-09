@@ -482,8 +482,8 @@ class SelectionFeelTest(unittest.TestCase):
         self.assertEqual(v.sel, set())
         v.set_selection(set(both))
         right = [(1.5 + 0.38 * i, 1.0 + 0.32 * i) for i in range(6)]
-        drag(v, right, mods=Qt.ShiftModifier)                    # a quick drag: a window
-        self.assertEqual(v.sel, {self.b.id})
+        drag(v, right, mods=Qt.ShiftModifier)    # straight, from an empty spot: a lasso
+        self.assertEqual(v.sel, both)            # with nothing inside, nothing taken out
         v.set_selection(set(both))
         click(v, (1.5, 1.0), mods=Qt.ShiftModifier)              # click, click window
         click(v, (3.4, 2.6), mods=Qt.ShiftModifier)
@@ -492,16 +492,25 @@ class SelectionFeelTest(unittest.TestCase):
         click(v, (3.4, 2.6))
         self.assertEqual(v.sel, both)
 
-    def test_quick_drag_is_a_window(self):
-        # (the owner: "if I ... move my mouse too quickly, the select doesn't take": a fast
-        # drag gives a few points nearly on a line, a lasso with nothing inside it)
+    def test_drag_from_an_empty_spot_is_a_lasso_at_once(self):
+        # (the owner, Dec 9 2026: "if there's a click without clicking on a device, wire,
+        # etc, it should automatically go to lasso mode": no wait for the drag to bend)
         right = [(1.5 + 0.38 * i, 1.0 + 0.32 * i + (0.02 if i % 2 else 0)) for i in range(6)]
-        drag(self.v, right)                                     # left to right: window
-        self.assertEqual(self.v.sel, {self.a.id})
-        self.v.set_selection(set())
+        drag(self.v, right)                     # a window lasso with nothing inside it
+        self.assertEqual(self.v.sel, set())
         left = [(3.4 - 0.3 * i, 2.6 - 0.24 * i + (0.02 if i % 2 else 0)) for i in range(6)]
-        drag(self.v, left)                                      # right to left: crossing
-        self.assertEqual(self.v.sel, {self.a.id, self.b.id})
+        drag(self.v, left)                      # a crossing lasso: what its line crosses
+        self.assertEqual(self.v.sel, {self.a.id})
+
+    def test_quick_drag_from_an_object_is_a_window(self):
+        # (the owner: "if I ... move my mouse too quickly, the select doesn't take": a fast
+        # drag started on a wire gives a few points nearly on a line; until it bends it is
+        # the window from where it was pressed)
+        with self.v.project.edit("c") as ed:
+            c = ed.add(self.v.sheet(), M.Line((5, 3), (5.5, 3)))
+        right = [(4.8 + 0.24 * i, 1.5 + 0.38 * i + (0.02 if i % 2 else 0)) for i in range(6)]
+        drag(self.v, right)                     # pressed on b, not selected: a window
+        self.assertEqual(self.v.sel, {c.id})
 
     def test_hover_and_window_preview_light_up(self):
         from PySide6.QtCore import QPointF
