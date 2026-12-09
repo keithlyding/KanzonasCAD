@@ -971,7 +971,13 @@ when Make block made it, else the middle of the drawing (which follows the drawi
 changes); erased, it goes back to the middle. Saving a changed rail point offers to keep the
 copies already on a DIN rail on it (below). The blue <b>LABEL</b> text on layer BLOCK TAG is
 where its <b>Footprint label</b> goes: where Make block put it (one made before 0.34.11,
-the middle of the drawing); moved, that spot. <b>Save block</b>
+the middle of the drawing); moved, that spot. The purple texts on layer BLOCK LABEL LINES
+are its label's lines, each named by its key: <b>TAG</b>, each attribute of the block's own
+(Add attribute) and each joined line (<b>IP</b>...). Move one and that line goes there on
+every copy of the footprint, turning and flipping with it, while the other lines close up at
+the label spot; a line dragged to a place of its own on a copy keeps it. Left in their column
+under LABEL, or erased, a line stays in the label's stack. To place another line (the part
+number, a rating), copy a purple text and type its key: CAT, DESC, HP... <b>Save block</b>
 (Library menu, the ribbon's Block tab, or Save, Ctrl+S, in that tab) puts it back in your library: the
 pins keep their order (or the one set in Pins...), new ones come after, and the block's tab
 closes, back to the drawing it was opened from. Closing the tab with changes not saved asks
@@ -2886,7 +2892,8 @@ Make block puts back too): Project properties,
 Panel, <b>New footprints show</b> picks another. Select one or many, pick one: one step, Undo
 takes it back. Double-click a footprint for the rest: <b>Shown on it</b> lists everything it
 can show, its device's ratings too (see below). The lines are centered on the part (or at its
-block's label spot, set in Edit block), turned up the page or reading from the right as the
+block's label spot, set in Edit block, each line where the block places it), turned up the
+page or reading from the right as the
 part is turned. Each shown line has a grip: select the footprint and drag a line's grip to put
 that line anywhere; it then stays there on the part, moving and turning with it. They are
 <b>0.08"</b> tall on paper to start: Panel settings, <b>Footprint label height</b>, sets it
@@ -2897,6 +2904,13 @@ for every footprint in the project (projects made before 0.18.1 take 0.08" when 
 labels were the tag height). An empty tag or description shows "?"; an empty rating shows no
 line. It prints and goes into PDF and DXF exports. Changing the tag, part number or
 description (double-click the footprint) changes the label.
+<b>Lines shown to start:</b> Block properties..., <b>Label lines</b>, has a <b>Shown to
+start</b> tick for each line (in a block's tab too). A copy of the footprint you place then
+shows the lines ticked (a drive's Tag and IP, say); with none ticked it shows what the
+project's <b>New footprints show</b> says (Project properties). A joined line typed in
+Joined lines is listed there once the block is saved (open Block properties again). Saving
+the block with its copies updated then asks whether the copies already placed show those lines
+too: Yes replaces each one's own choice of lines, in the same step (Undo takes it back).
 <b>A size for each line:</b> a footprint block can give each of its label lines a text size
 of its own (Block properties..., <b>Label lines</b>: a size beside Tag, Part number, each
 rating and the rest, in inches on paper; blank takes the project's Footprint label height),

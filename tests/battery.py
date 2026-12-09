@@ -5605,6 +5605,159 @@ def _random_editing(log, out, ops, seed, drawing=None):
             "BATIP shown, its parts at their spots too: %r" % sorted(spots)
         BC.CHECKED["a joined line on footprints typed on all at once"] += 1
 
+    def op_fp_label_spot():
+        # (the owner, Dec 8 2026: "For each label line in block editing, I would like the
+        # attributes placed separately so all copies follow") a footprint's label line marker
+        # moved in Edit block (or erased, or left), saved, its copies updated or not: on each
+        # copy updated, a shown line it hasn't dragged is at the block's new spot, turned,
+        # flipped and sized with the copy (worked out here from the copy's place, angle,
+        # mirror and scale); with No, no copy's line moved
+        from unittest import mock
+        names = sorted({e.defn.name for _sh, e in
+                        ((sh, e) for sh in p.sheets for e in sh.inserts())
+                        if e.defn is not None and e.defn.kind == "footprint" and
+                        lib.get("footprint", M.library_block_name(e.defn.name, "footprint"))})
+        if not names:
+            return
+        name = rnd.choice(names)
+        shown = M.library_block_name(name, "footprint")
+        d = win.edit_block("footprint", shown)
+        if d is None:
+            return
+        bs = d.view.sheet()
+        marks = [e for e in bs.entities.values() if e.layer == BE.LAYER_LINES]
+        assert any(m.text == "TAG" for m in marks), "no TAG line marker for %s" % shown
+        m = rnd.choice(marks)
+        key = m.text
+        how = rnd.choice(["move", "move", "move", "erase", "keep"])
+        with d.project.edit("label line") as ed:
+            if how == "move":
+                ed.change(bs, m.moved(rnd.choice([-0.5, 0.0, 0.25, 1.0]),
+                                      rnd.choice([-0.75, 0.5, 1.5])))
+            elif how == "erase":
+                ed.remove(bs, m.id)
+        ox, oy = d.block_session.offset
+        after = bs.entities.get(m.id)
+        update = QMessageBox.Yes if rnd.random() < 0.8 else QMessageBox.No
+        was = {(sh.id, e.id): {k: t.pos for k, t in e.label_texts()}
+               for sh, e in BE.copies(p, name)}
+        old_at = p.blocks[name].label_at.get(key)
+        with mock.patch.object(QMessageBox, "question", return_value=update):
+            assert win.save_block(), "Save block failed"
+        if how == "move":
+            want = (after.pos[0] - ox, after.pos[1] - oy)
+        elif how == "erase":
+            want = None
+        else:
+            want = old_at
+        got = lib.get("footprint", shown).label_at.get(key)
+        assert (got is None) == (want is None) and (want is None or G.dist(got, want) < 1e-9), \
+            "%s's %s line saved at %r, its marker at %r" % (shown, key, got, want)
+        for sh, e in BE.copies(p, name):
+            now = {k: t.pos for k, t in e.label_texts()}
+            if update == QMessageBox.No:
+                assert now == was.get((sh.id, e.id), now), \
+                    "a copy of %s not updated moved its label lines" % shown
+                BC.CHECKED["label line spots: copies not updated stay"] += 1
+                continue
+            line = next((k for k in now if M.label_size_key(k) == key), None)
+            if want is None or line is None or "@" + key in e.attr_at:
+                continue
+            x, y = want[0] * e.scale, want[1] * e.scale
+            if e.mirror:
+                y = -y
+            a = math.radians(e.angle)
+            q = (e.pos[0] + x * math.cos(a) - y * math.sin(a),
+                 e.pos[1] + x * math.sin(a) + y * math.cos(a))
+            assert G.dist(now[line], q) <= 1e-6 * max(1.0, abs(q[0]), abs(q[1])), \
+                "%s's %s line at %r on a copy, the block places it at %r" % (
+                    shown, key, now[line], q)
+            BC.CHECKED["label line spots: every copy follows its block"] += 1
+
+    def op_fp_shown_to_start():
+        # (the owner, Dec 8 2026: "so I can specify which attributes are shown by default")
+        # a footprint's Shown to start lines ticked at random in Block properties, saved, its
+        # copies updated or not and offered the lines or not: the library keeps the lines
+        # ticked, in the table's order; the copies show them after Yes to both, keep their own
+        # otherwise; a copy then placed shows them (none ticked: the project's New
+        # footprints show)
+        from unittest import mock
+        from PySide6.QtWidgets import QCheckBox, QDialog, QTableWidget
+        from kanzonascad import library_panel
+        names = sorted(n for n, d in lib.blocks("footprint")[0].items())
+        if not names:
+            return
+        # (mostly one with copies in the project, to offer them the lines)
+        placed_names = [n for n in names if BE.copies(p, M.project_block_name(
+            p, n, "footprint"))]
+        shown = rnd.choice(placed_names if placed_names and rnd.random() < 0.8 else names)
+        ticked = []
+
+        def tick(dlg):
+            t = dlg.findChild(QTableWidget, "label_sizes")
+            for r in range(t.rowCount()):
+                k = t.item(r, 0).data(library_panel.Qt.UserRole)
+                box = dlg.findChild(QCheckBox, "label_shown_" + k)
+                box.setChecked(rnd.random() < 0.3)
+                if box.isChecked():
+                    ticked.append(k.lower() if k.lower() in M.LABELS else k)
+            return QDialog.Accepted
+        update = QMessageBox.Yes if rnd.random() < 0.8 else QMessageBox.No
+        offer = rnd.choice([QMessageBox.Yes, QMessageBox.No])
+        asked = []
+
+        def answer(_parent, _title, text, *a, **k):
+            asked.append(text)
+            return offer if text.startswith("Show ") else update
+        pname = M.project_block_name(p, shown, "footprint")
+        had = pname in p.blocks
+        was = {(sh.id, e.id): e.label for sh, e in BE.copies(p, pname)} if had else {}
+        old = p.blocks[pname].label_show if pname in p.blocks else None
+        with mock.patch.object(QDialog, "exec", tick), \
+                mock.patch.object(QMessageBox, "question", side_effect=answer):
+            new = win.block_properties("footprint", shown)
+        if new is None:
+            return
+        want = ",".join(ticked)
+        assert lib.get("footprint", shown).label_show == want, \
+            "%s's Shown to start %r, ticked %r" % (shown, lib.get("footprint", shown).label_show,
+                                                  want)
+        # (a copy placed takes the project's block: the library's when it had none, else the
+        # one Update gave it)
+        take = not had or (was and update == QMessageBox.Yes)
+        offered = [q for q in asked if q.startswith("Show ")]
+        if not take:
+            assert not offered, "the copies offered lines with no update"
+            return
+        assert bool(offered) == bool(was and want and want != old), \
+            "the copies %s offered %r (was %r)" % ("were" if offered else "weren't", want, old)
+        for sh, e in BE.copies(p, pname):
+            got = e.label
+            if offered and offer == QMessageBox.Yes:
+                assert got == want, "a copy of %s shows %r after Yes, not %r" % (shown, got,
+                                                                                 want)
+                BC.CHECKED["Shown to start: the copies placed take it"] += 1
+            elif (sh.id, e.id) in was:
+                assert got == was[(sh.id, e.id)], "a copy of %s changed its lines: %r to %r" % (
+                    shown, was[(sh.id, e.id)], got)
+                BC.CHECKED["Shown to start: the copies keep their own"] += 1
+        o = clear_of_drawing(s.k())
+        if o is None:
+            return
+        before = set(s.entities)
+        v.run(C.InsertCmd, lib.get("footprint", shown), {})
+        if v.cmd is not None:
+            v.input_text(fmt(o))
+        finish()
+        placed = [e for i, e in s.entities.items() if i not in before and
+                  isinstance(e, M.Insert) and e.defn is not None and
+                  e.defn.kind == "footprint"]
+        if len(placed) == 1:
+            exp = want or p.settings.get("footprint_label", "tag")
+            assert (placed[0].label or "") == exp, "a copy of %s placed shows %r, not %r" % (
+                shown, placed[0].label, exp)
+            BC.CHECKED["Shown to start: a copy placed shows it"] += 1
+
     def op_ratings():
         # (0.17.5) a symbol's attributes window, as a double-click opens it: its ratings typed
         # (a plain number or words), one hidden or shown, one turned; the drawing shows each
@@ -10011,7 +10164,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -10349,6 +10502,7 @@ def mixed_project(win):
                                                                                "HP": 180.0},
                                     label_as_set=["HP"],
                                     label_joins={"NETIP": "{NET}.{HOST}"},
+                                    label_at={"CAT": [0.25, -0.5]},
                                     attr_texts=list(fp0.get("attr_texts", [])) + [
                                         {"attr": "BATFLA", "pos": [0.0, -0.3], "height": 0.08,
                                          "stack": True},
@@ -10371,6 +10525,8 @@ def mixed_project(win):
     # (Dec 8 2026: a joined line, its block's pattern filled from the copy's own values)
     assert dict(fpi.label_texts())["NETIP"].text == "192.168.10.21"
     assert [a[0] for a in fpi.attr_spots()][-2:] == ["BATFLA", "BATKW"]
+    # (its part number placed by its block, Edit block's label line spots: turned with it)
+    assert G.dist(dict(fpi.label_texts())["cat"].pos, (20.5, 20.25)) < 1e-9
     # (0.31.1) three terminals of a strip butted side by side: its tag once over them, a number
     # on each
     tbd = lib.get("footprint", "Terminal block 2.5 mm2 (#12 AWG)")

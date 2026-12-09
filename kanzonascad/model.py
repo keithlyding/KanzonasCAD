@@ -2701,7 +2701,7 @@ class BlockDef:
                  builtin=False, wiring="", attr_texts=(), manufacturer="", family="",
                  series="", catalog="", rail_pos=None, own_colors=False, show_pins=False,
                  phases="", label_sizes=None, label_rot=None, label_as_set=(), no_fp=False,
-                 holes=0, label_joins=None):
+                 holes=0, label_joins=None, label_at=None, label_show=""):
         self.name = str(name)
         self.kind = kind if kind in BLOCK_KINDS else "symbol"
         self.entities = list(entities)
@@ -2792,6 +2792,16 @@ class BlockDef:
         # attributes in braces, "{IPNET}.{IPHOST}"}, each a line its copies can show, filled
         # from each copy's own values (none kept here)
         self.label_joins = clean_label_joins(label_joins)
+        # where each of its label lines goes, set in Edit block (the owner, Dec 8 2026: "For
+        # each label line in block editing, I would like the attributes placed separately so
+        # all copies follow"): {KEY (label_size_key): (x, y) in the block}; a line not listed
+        # stacks at the label spot (label_point), and one dragged on a copy keeps its own
+        self.label_at = clean_label_at(label_at)
+        # the lines a copy placed shows to start (Block properties, Label lines, Shown to
+        # start: the owner, Dec 8 2026, "so I can specify which attributes are shown by
+        # default"), a label as a copy keeps it ("tag,IP"); "": the project's (New
+        # footprints show)
+        self.label_show = ",".join(label_keys(label_show))
         # what a copy of it with no tag yet shows before its "?": "" its prefix (CR?), or the
         # letter its project's tags are made of (K? in a project of IEC 60617 symbols). Not
         # kept in the file: set by the project it is in (Project.sync_tag_letters)
@@ -2819,7 +2829,10 @@ class BlockDef:
                     {"label_as_set": sorted(self.label_as_set)} if self.label_as_set else {}) | (
                     {"no_fp": True} if self.no_fp else {}) | (
                     {"holes": self.holes} if self.holes else {}) | (
-                    {"label_joins": dict(self.label_joins)} if self.label_joins else {})
+                    {"label_joins": dict(self.label_joins)} if self.label_joins else {}) | (
+                    {"label_at": {k: list(v) for k, v in self.label_at.items()}}
+                    if self.label_at else {}) | (
+                    {"label_show": self.label_show} if self.label_show else {})
 
     @classmethod
     def from_dict(cls, d, builtin=False):
@@ -2833,7 +2846,7 @@ class BlockDef:
                    d.get("own_colors", False), d.get("show_pins", False),
                    d.get("phases", ""), d.get("label_sizes"), d.get("label_rot"),
                    d.get("label_as_set", ()), d.get("no_fp", False), d.get("holes", 0),
-                   d.get("label_joins"))
+                   d.get("label_joins"), d.get("label_at"), d.get("label_show", ""))
 
     @property
     def shown_name(self):
@@ -3124,6 +3137,19 @@ def format_label_joins(joins):
     return "\n".join("%s = %s" % (k, v) for k, v in (joins or {}).items())
 
 
+def clean_label_at(at):
+    """{key: (x, y)} as kept: keys upper case (label_size_key), points of two finite numbers."""
+    out = {}
+    for k, v in (at or {}).items():
+        try:
+            x, y = float(v[0]), float(v[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if math.isfinite(x) and math.isfinite(y) and _LABEL_ATTR.match(label_size_key(k)):
+            out[label_size_key(k)] = (x, y)
+    return out
+
+
 def clean_label_rot(rot):
     """{key: degrees} as kept: keys upper case, angles 0 to 360, none at 0 (0: not turned)."""
     out = {}
@@ -3167,6 +3193,14 @@ def footprint_attrs(defn):
         if _LABEL_ATTR.match(k) and k not in LABELS.values() and k != "TERM" and k not in out:
             out.append(k)
     return out + [k for k in defn.label_joins if k not in out]
+
+
+def label_to_start(settings, defn):
+    """What a footprint placed shows to start: its block's Shown to start lines, else the
+    project's New footprints show ("" none)."""
+    if defn is not None and defn.kind == "footprint" and defn.label_show:
+        return defn.label_show
+    return settings.get("footprint_label", "tag")
 
 
 def label_name(key):
@@ -3588,15 +3622,19 @@ class Insert(Entity):
         bx, by = self.to_world(d.label_point())
         # (down the lines: below on a part read across, to the right on one read upward)
         down = (math.sin(math.radians(ang)), -math.cos(math.radians(ang)))
-        # (a line dragged to a place of its own keeps its place in the stack, as before)
-        offs = _stack_offsets(hs)
+        # (a line dragged to a place of its own keeps its place in the stack, as before; one
+        # its block places (Edit block) leaves it, the others closing up)
+        placed = [label_size_key(k) in d.label_at for k, _v in lines]
+        offs = iter(_stack_offsets([h for h, b in zip(hs, placed) if not b]))
         out = []
         for i, (k, v) in enumerate(lines):
             at = self.attr_at.get("@" + k.upper())
+            off = None if placed[i] else next(offs)
             if at:
                 q = self.to_world(at[:2])
+            elif placed[i]:
+                q = self.to_world(d.label_at[label_size_key(k)])
             else:
-                off = offs[i]
                 q = (bx + down[0] * off, by + down[1] * off)
             out.append((k, Text(q, v, hs[i], self.label_angle(k), "center", "middle")))
         return out
