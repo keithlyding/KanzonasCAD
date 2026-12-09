@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.35.9
+
+**Fixed**
+- The Print window starts as you last printed: Fit to paper or Actual size, and Black on white
+  or the layers' colors, as it already did for the printer and its paper.
+
 ## 0.35.8
 
 **New**
