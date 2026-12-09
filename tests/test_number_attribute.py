@@ -82,7 +82,8 @@ class NumberAttribute(unittest.TestCase):
     def test_left_to_right_then_top_to_bottom(self):
         steps = len(self.p.undo_stack)
         seen = self.number("across")
-        self.assertEqual(seen, {"texts": 1, "attrs": {"IPHOST": 6}})
+        # (footprints: their tags offered too, 0.35.6)
+        self.assertEqual(seen, {"texts": 1, "attrs": {"TAG": 6, "IPHOST": 6}})
         self.assertEqual(self.got(), {(0, 0): "21", (0, 1): "22", (0, 2): "23",
                                       (1, 0): "24", (1, 1): "25", (1, 2): "26"})
         self.assertEqual(self.panel.entities[self.note.id].text, "NOTE")

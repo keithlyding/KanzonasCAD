@@ -1926,6 +1926,35 @@ def _random_editing(log, out, ops, seed, drawing=None):
         rows = win.trace_panel.rows()
         assert rows, "Trace listed nothing for %r: %s" % (want, head)
         assert head.endswith("%d place%s" % (len(rows), "" if len(rows) == 1 else "s")), head
+        # (0.35.6: each row's Role in its kind's color, the kind worked out from the row's
+        # objects: wires and arrows, footprints, PLC points and modules, terminals, the rest of
+        # the schematic; the owner: "trying to determine between a footprint, a wire, and a
+        # schematic")
+        from kanzonascad import trace_panel as TP
+        table = win.trace_panel.table
+        for i in range(table.topLevelItemCount()):
+            it = table.topLevelItem(i)
+            r = it.data(0, _qt()[0].UserRole)
+            xs = [p.sheet_by_id(r.sheet_id).entities[j] for j in r.ids]
+            x = xs[0]
+            if all(isinstance(y, M.Wire) for y in xs) or isinstance(x, M.Insert) and \
+                    x.defn is not None and x.defn.wiring == "link":
+                kind = "Wire"
+            elif isinstance(x, M.DashBox) or not isinstance(x, M.Insert) or x.defn is None:
+                kind = "Other"
+            elif x.defn.kind == "footprint":
+                kind = "Footprint"
+            elif x.defn.prefix == "PLC" or wirenums.is_io_point_symbol(x.defn) or \
+                    r.name.endswith(tuple(" pin %s" % q for q in wirenums.io_points(x.defn))):
+                kind = "PLC"
+            elif x.defn.prefix == "TB" or tags_mod.number_attr(x) == "TERM":
+                kind = "Terminal"
+            else:
+                kind = "Schematic"
+            assert it.foreground(2).color() == TP.kind_color(kind), \
+                "Trace: %s's row (%s) in %s, not %s's color" % (
+                    r.name, r.role, it.foreground(2).color().name(), kind)
+            BC.CHECKED["trace: a row in its kind's color (%s)" % kind] += 1
         got = {(r.sheet_id, i) for r in rows for i in r.ids}
         if isinstance(e, M.Insert):
             dev, tag = e.attrs["DEV"], (e.attrs.get("TAG", "") or "").strip().upper()
@@ -2823,6 +2852,90 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert got == want, "Number %s gave row %d column %d %r, not %r (%s)" % (
                 "BATN" if on_blocks else "texts", r, c, got, want, how["order"])
         BC.CHECKED["number an attribute of blocks" if on_blocks else "number texts"] += 1
+
+    def op_number_tags():
+        # (0.35.6, the owner: "automatically number those devices in order... for tag names")
+        # devices on this sheet, or footprints standing for their devices, selected and their
+        # tags numbered as a user does it, through Number texts or attributes: worked out here,
+        # from the objects, not from numbering.py: each device (a footprint's, once) given one
+        # of the tags asked for, locked, its contacts and footprints showing it; refused,
+        # nothing changed, when one of those tags is another device's; and in the order asked
+        # when the picks are clearly apart up and down
+        from kanzonascad import numbering as N
+        if s is p.title_block:
+            return
+        devs = tags_mod.devices(p)
+        mine = [e for e in s.inserts() if tags_mod.is_device(e) and e.attrs.get("DEV") or
+                tags_mod.is_footprint(e)]
+        if not mine:
+            return
+        pick = rnd.sample(mine, min(len(mine), rnd.randint(1, 4)))
+        targets, key_of = {}, {}
+        for e in pick:
+            got = tags_mod.parent_of(p, e, devs) if tags_mod.is_footprint(e) else None
+            sh, t = got if got is not None else (s, e)
+            key_of[e.id] = t.attrs.get("DEV") or ("block", t.id)
+            targets.setdefault(key_of[e.id], (sh, t))
+        others = {x.attrs.get("TAG", "").upper(): (o, x) for o in p.sheets for x in o.inserts()
+                  if tags_mod.is_device(x) and x.attrs.get("DEV") not in targets
+                  and x.attrs.get("TAG")}
+        prefix = "NT%d-" % rnd.randint(100, 999)
+        start = rnd.randint(1, 9)
+        clash = others and rnd.random() < 0.2
+        if clash:
+            # (one of the tags asked for is another device's: refused)
+            name = rnd.choice(sorted(others))
+            m = re.fullmatch(r"(.*?)(\d+)", name)
+            if m is None or int(m.group(2)) < 1:
+                return
+            prefix, start = m.group(1), max(1, int(m.group(2)) - rnd.randint(0, len(targets) - 1))
+        how = {"attr": "TAG", "sequence": "number", "start": str(start), "step": 1,
+               "digits": 0, "prefix": prefix, "suffix": "", "letter_start": "A",
+               "order": rnd.choice(N.ORDERS), "mode": "replace"}
+        names = ["%s%d" % (prefix, start + i) for i in range(len(targets))]
+        refused = any(n.upper() in others for n in names)
+        before = {k: sh.entities[t.id].to_dict() for k, (sh, t) in targets.items()}
+        n_steps = len(p.undo_stack)
+        win.ask_numbering = lambda n, attrs=None: dict(how)
+        try:
+            v.set_selection({e.id for e in pick})
+            v.run(C.NumberCmd)
+        finally:
+            del win.ask_numbering
+            finish()
+        if refused:
+            assert len(p.undo_stack) == n_steps and all(
+                sh.entities[t.id].to_dict() == before[k] for k, (sh, t) in targets.items()), \
+                "Number tags: %s asked for, another device's, but something changed" % names
+            assert "Tags not numbered" in win.cmdline.history.toPlainText()
+            BC.CHECKED["number tags: another device's tag refused, said"] += 1
+            return
+        assert len(p.undo_stack) == n_steps + 1, "Number tags took %d steps" % (
+            len(p.undo_stack) - n_steps)
+        now = {k: sh.entities[t.id] for k, (sh, t) in targets.items()}
+        assert sorted(x.attrs.get("TAG") for x in now.values()) == sorted(names), \
+            "Number tags gave %s, not %s" % (sorted(x.attrs.get("TAG") for x in now.values()),
+                                             sorted(names))
+        for k, x in now.items():
+            if tags_mod.is_device(x):
+                assert tags_mod.locked(x), "a tag numbered isn't locked: %s" % x.attrs["TAG"]
+                for o in p.sheets:
+                    for c in o.inserts():
+                        if c.attrs.get("PARENT") == x.attrs["DEV"]:
+                            assert c.attrs.get("TAG") == x.attrs["TAG"], \
+                                "%s's %s shows %r" % (x.attrs["TAG"], c.block, c.attrs.get("TAG"))
+                            BC.CHECKED["number tags: a contact or footprint follows"] += 1
+        # (the order: rows first, so picks clearly apart up and down, one a target each, go
+        # top to bottom)
+        tops = sorted(pick, key=lambda e: -e.bbox()[3])
+        apart = all(x.bbox()[1] > y.bbox()[3] + 0.01 for x, y in zip(tops, tops[1:]))
+        if how["order"] == "across" and apart and len(tops) > 1 and \
+                len({key_of[e.id] for e in pick}) == len(pick):
+            got = [now[key_of[e.id]].attrs.get("TAG") for e in tops]
+            assert got == names, "Number tags top to bottom gave %s, not %s" % (got, names)
+            BC.CHECKED["number tags: in order down the sheet"] += 1
+        BC.CHECKED["number tags%s" % (" (footprints)" if any(
+            tags_mod.is_footprint(e) for e in pick) else "")] += 1
 
     def op_line():
         v.run(C.LineCmd)
@@ -10221,7 +10334,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),

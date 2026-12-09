@@ -6,6 +6,15 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.35.6
+
+**New**
+- Trace colors each row by what it is: schematic, footprint, wire, PLC, terminal or other,
+  with a key above the list. The colors are lighter in dark mode, and a selected row stays readable.
+- Number texts or attributes can number device tags: select devices (or their footprints on a
+  panel) and pick "Tag of the N selected devices". Each device is renamed in order, with its
+  contacts and footprints, in one Undo. A device name attribute is numbered the same way.
+
 ## 0.35.5
 
 **New**
