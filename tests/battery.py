@@ -5208,7 +5208,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # sources, numbered anew; seed 5809, 2202 to IX59 named 2204B)
             mine = any(isinstance(e, M.Insert) and e.block in wirenums.ARROWS and
                        (wirenums.number_at(s, e) or "").upper() == back.upper() for e in pick)
-            got = wirenums.split(back, wirenums.digits(p))
+            # (its root: a wire leaving a terminal, terminal_numbers "suffix", is the feeder's
+            # number, a dash and the terminal's, 930-B, and a tap's adds -1, a or -a; the
+            # short battery, 0.35.3, seed 775, step 932: 933 named 233 refused as 930-B)
+            root = re.match(r"[^-a-z]*", back).group(0)
+            got = wirenums.split(root, wirenums.digits(p))
             fresh = got is not None and \
                 got[0] == wirenums.page_of(p.sheet_number(s)) and any(
                     (x.attrs.get("TAG") or "").strip().upper() == value.strip().upper()
@@ -5217,7 +5221,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert mine or fresh, "Properties: %r refused as %r, no arrow's wire" % (
                 value, back)
             if not mine:
-                BC.CHECKED["properties: an arrow's name refused, two wires numbered anew"] += 1
+                BC.CHECKED["properties: an arrow's name refused, two wires numbered anew%s" % (
+                    " (a tap or terminal's)" if root != back else "")] += 1
             BC.CHECKED["properties: an arrow's name numbering puts back, refused, said"] += 1
             return
         now = [s.entities.get(e.id) for e in pick]
