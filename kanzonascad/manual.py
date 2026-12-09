@@ -2643,7 +2643,17 @@ side by side whose boxes' middles are within half a block's height make a row (w
 width, a column), wherever each one's insertion point is, so drives of different sizes on one
 rail are one row. Each is changed as its attributes window would change it (a footprint's
 attribute linked to its device's changes on the device too); one Undo puts them back. (Before
-0.35.2 the command was Number texts and numbered only texts.)</td></tr>
+0.35.2 the command was Number texts and numbered only texts.)
+<b>Tags of devices:</b> with devices selected (coils, pushbuttons, drives...), or footprints
+(each stands for its device), <b>Number</b> offers <b>Tag of the 5 selected devices</b>: each
+device is renamed in the order picked, as typing its tag in Properties renames it: the tag is
+locked (Renumber sheet leaves it), and its contacts and footprints show the new tag. Footprints
+selected on a panel sheet go in their order on the panel (VFD1, VFD2... left to right), however
+their devices lie on the schematic; two footprints of one device count once. A footprint of no
+device takes the tag itself. Nothing changes, and the command line says why, when a tag would be
+blank, two would get the same tag, or one is already another device's (tags the selected
+devices have now can be handed round among them). A device name or other attribute you added
+(DEVNAME...) is numbered the same way: pick it in <b>Number</b> instead.</td></tr>
 <tr><td>Erase</td><td>ERASE, E, or Delete</td><td>Removes the selected objects.</td></tr>
 <tr><td>Simplify...</td><td>SIMPLIFY, SIMP</td><td>Removes detail you don't need from the
 selected objects, such as a drawing from a manufacturer's website (Modify menu, Home tab):
