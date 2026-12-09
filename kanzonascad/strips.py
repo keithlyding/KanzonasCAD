@@ -499,21 +499,75 @@ def _side(ctx, s, ins, pin, q, wire_nets=None):
     return side
 
 
-def branch_to(s, ins, ws):
+def _arrows_on(sheet):
+    """{group root, taps kept apart: [named off-sheet connector or arrow on it]}, kept until
+    the sheet changes."""
+    got = getattr(sheet, "_strip_arrows", None)
+    if got is not None and got[0] == sheet.version:
+        return got[1]
+    roots = wirenums._sheet_groups(sheet, True)
+    out = {}
+    for ins in sheet.inserts():
+        d = ins.defn
+        if d is None or d.wiring != "link" or not (ins.attrs.get("TAG") or "").strip():
+            continue
+        for rs in wirenums._pin_groups(sheet, ins, roots).values():
+            for r in rs:
+                out.setdefault(r, []).append(ins)
+    sheet._strip_arrows = (sheet.version, out)
+    return out
+
+
+def _named(ctx, name):
+    """[(sheet, connector or arrow)] of a name (off-sheet connectors and source and
+    destination arrows), worked out once for a context."""
+    got = ctx.get("named")
+    if got is None:
+        got = ctx["named"] = {}
+        for sh in ctx["sheets"].values():
+            for b in sh.inserts():
+                if b.defn is not None and b.defn.wiring == "link":
+                    n = (b.attrs.get("TAG") or "").strip().upper()
+                    if n:
+                        got.setdefault(n, []).append((sh, b))
+    return got.get((name or "").strip().upper(), [])
+
+
+def branch_to(s, ins, ws, ctx=None):
     """[(sheet, symbol, pin)] the branch wires ws of a terminal on a junction land on, on
     sheet s, with taps kept apart (the branch's own group: its device, not every tap of the
-    wire it taps); the terminal itself left out."""
+    wire it taps); the terminal itself left out. A branch ending on a destination or source
+    arrow (or an off-sheet connector) goes on through it: with ctx (context), what the wire
+    lands on past its other half, on any sheet (the owner, Dec 8 2026: TB902-2's branch to a
+    destination arrow from ETH101's page was listed as landing nowhere)."""
     roots = wirenums._sheet_groups(s, True)
     land = _landings(s, True)
     out, seen = [], set()
+    arrows = _arrows_on(s) if ctx is not None else {}
+
+    def add(sh, x, xp):
+        if not (x is ins and sh is s) and \
+                not any(x is t[1] and xp == t[2] and sh is t[0] for t in out):
+            out.append((sh, x, xp))
     for w in ws:
         r = roots.get(w.id)
         if r is None or r in seen:
             continue
         seen.add(r)
         for x, xp in land.get(r, ()):
-            if x is not ins and not any(x is t[1] and xp == t[2] for t in out):
-                out.append((s, x, xp))
+            add(s, x, xp)
+        for a in arrows.get(r, ()):
+            # (past the arrow: what the wire lands on at each other arrow or connector of its
+            # name, on its own wire there; not the wire the terminal is on, which the name
+            # joins too)
+            for sh, b in _named(ctx, a.attrs["TAG"]):
+                if b is a:
+                    continue
+                broots = wirenums._sheet_groups(sh)
+                for rs in wirenums._pin_groups(sh, b, broots).values():
+                    for r2 in rs:
+                        for x, xp in _landings(sh).get(r2, ()):
+                            add(sh, x, xp)
     return out
 
 
@@ -658,7 +712,7 @@ def sides(ctx, strip, row):
             # (on a junction: run in, branch out, whatever the locations; the branch's side
             # goes to what the branch reaches, not the whole wire it taps)
             got = [_side(ctx, s, e, n, pts[n], with_nets(ctx, s, ws)) for n, ws in on]
-            got[1].to = branch_to(s, e, on[1][1])
+            got[1].to = branch_to(s, e, on[1][1], ctx)
         else:
             got = [_side(ctx, s, e, n, pts[n]) for n in names if n in pts]
         if not got:

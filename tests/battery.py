@@ -9246,6 +9246,28 @@ def _random_editing(log, out, ops, seed, drawing=None):
             for i in range(n):
                 drops.append(ed.add(s, M.Wire([at((i + 1) * k), at((i + 1) * k, k)])))
         picked = sorted(rnd.sample(range(n), rnd.randint(1, n)))
+        # (where there is room, a drop with a terminal ends on a destination arrow whose source
+        # is elsewhere, wired to a pilot light there: the owner's TB902-2, Dec 8 2026, its
+        # branch from ETH101's page; the terminal's branch lands past the arrow,
+        # _branch_past_arrows. Every time: this step finds a junction only now and then)
+        far = clear_of_drawing(k)
+        if far is not None:
+            i = rnd.choice(picked)
+            name = "BX%d" % rnd.randint(100, 999)
+
+            def put(ed, sym, pin_at, low=True, tag=None):
+                d = M.ensure_block(ed, p, M.project_block(p, sym, "symbol") or
+                                   lib.get("symbol", sym))
+                ins = M.Insert(d.name, (0.0, 0.0), 0.0, k, False, {"TAG": tag} if tag else {},
+                               d)
+                pts = sorted(q for _pn, q in ins.pin_points())
+                q = pts[0] if low else pts[-1]
+                return ed.add(s, ins.copy(pos=(pin_at[0] - q[0], pin_at[1] - q[1])))
+            with p.edit("arrows") as ed:
+                put(ed, "Destination arrow", at((i + 1) * k, k), tag=name)
+                ed.add(s, M.Wire([far, (far[0] + 2 * k, far[1])]))
+                put(ed, "Source arrow", far, tag=name)
+                put(ed, "Pilot light", (far[0] + 2 * k, far[1]))
         tag = "TB" + str(rnd.randint(10, 19))
         # (0.32: the terminal block's holes, set now and then as Block properties sets them)
         from kanzonascad import junction_terms as JT
@@ -9328,6 +9350,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 "holes of %s: %r, worked out %r" % (tag, [x.hole for x in mine], want)
             BC.CHECKED["jumpered terminals: the source and each drop in its hole"] += 1
         BC.CHECKED["terminals on junctions: centered, numbered along the bus, jumpered"] += 1
+        if far is not None:
+            # (its branch past the arrow, checked now, while what it reaches is there: later
+            # steps move and erase it)
+            BC.strips_right(p)
 
     def op_fan():
         # (the owner, Dec 2 2026) Fan in/out as a user runs it: parallel wires at a spot of

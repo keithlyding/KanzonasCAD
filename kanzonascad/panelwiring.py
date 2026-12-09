@@ -302,7 +302,7 @@ class Wiring:
                         end = by_net[net] = End()
                         pin.ends.append(end)
                         if branch:
-                            end.landings = strips.branch_to(s, e, on[name])
+                            end.landings = strips.branch_to(s, e, on[name], ctx)
                         else:
                             end.landings = [t for t in strips.net_landings(ctx, net)
                                             if not (t[1] is e and t[0] is s and
