@@ -22,7 +22,7 @@ and reports come next.</i></p>
 <b>Block</b> while you edit a block; each
 group of buttons has its name under it (Rail and duct, Dimensions, Numbering...). Move, Copy,
 Rotate, Mirror, Stretch and Erase are on the Schematic and Panel tabs too (Modify), not only Home;
-the Home tab's Modify group also has <b>Join</b> and <b>Explode</b>.
+the Home tab's Modify group also has <b>Join</b>, <b>Simplify</b> and <b>Explode</b>.
 The Schematic and Panel tabs are laid out alike: what you draw first (Wire and Bus; DIN rail and
 Wire duct), then placing parts (Symbols; Footprints: the same buttons in the same order), Modify,
 Dimensions, the tab's own groups, and Parts, Layers and Settings at the right end. Double-click a
@@ -2034,6 +2034,14 @@ A wire has one source arrow: when the other wire leaves through one already, Des
 just a Destination arrow of its name on this wire (it arrives from there), and Source is
 refused with a message; when this wire has a source arrow already, both are refused (type its
 number on the other wire instead, and answer Destination).</li>
+<li><b>Wires to or from outside these drawings</b> (an Ethernet cable from another cabinet,
+power coming in from the plant's panel): put a Source arrow where the wire leaves, or a
+Destination arrow where it comes in, and type where it goes in its <b>Comes from / Goes to</b>
+field in the Properties panel ("CABINET B SW1 PORT 4", "PLANT POWER MDP-1 CKT 12"). The arrow
+shows that text under it in place of its other half's place, Check project doesn't ask for its
+other half, and the Wire list and the Device wiring list name it as where the wire goes: "to
+CABINET B SW1 PORT 4" for a source arrow, "from PLANT POWER MDP-1 CKT 12" for a destination.
+Clear the field to make it an ordinary arrow again.</li>
 <li><b>Duplicates are marked.</b> A device tag two devices have, or a wire number two wires
 that aren't joined have, anywhere in the project, gets a <b>red frame</b> round it on the
 drawing, on every sheet it is on, until you fix it (on the screen only: it doesn't print). When
@@ -2598,7 +2606,7 @@ the last one), pick the object, click the side; it goes on with the same distanc
 Enter. <b>T</b> (Through) instead of a distance: the copy passes through the point you click.
 A shape offset inward past its middle is refused (it would turn inside out); wires aren't
 offset (draw a bus).</td></tr>
-<tr><td>Number texts</td><td>NUMBER, NUM, TCOUNT</td><td>Numbers the selected texts (single-
+<tr><td>Number texts or attributes</td><td>NUMBER, NUM, TCOUNT</td><td>Numbers the selected texts (single-
 and multi-line) in order, as AutoCAD's TCOUNT: <b>1, 2, 3</b>; <b>A, B, C</b> (Z, then AA,
 AB); <b>a, b, c</b>; or <b>A1, B2, C3</b> (the letter and the number together), from the start
 you give (a number, or a letter), by the step (2: 1, 3, 5), with as many digits as you ask
@@ -2606,8 +2614,20 @@ you give (a number, or a letter), by the step (2: 1, 3, 5), with as many digits 
 <b>order</b>: top to bottom, then the next column to the right; or left to right, then the
 next row down (texts lined up on their insertion points make a column or a row, however long
 each is). The number <b>replaces</b> the text, or goes in front of it or after it. The
-window shows what it gives and remembers your choices; one Undo puts the texts back.</td></tr>
+window shows what it gives and remembers your choices; one Undo puts the texts back.
+<b>An attribute of blocks:</b> with blocks selected (footprints or symbols) whose block has
+attributes, the window's <b>Number</b> picks one of them instead of the texts (IPHOST of the
+22 selected blocks), and each block that has it gets the next number in the order: blocks
+side by side whose boxes' middles are within half a block's height make a row (within half its
+width, a column), wherever each one's insertion point is, so drives of different sizes on one
+rail are one row. Each is changed as its attributes window would change it (a footprint's
+attribute linked to its device's changes on the device too); one Undo puts them back. (Before
+0.35.2 the command was Number texts and numbered only texts.)</td></tr>
 <tr><td>Erase</td><td>ERASE, E, or Delete</td><td>Removes the selected objects.</td></tr>
+<tr><td>Simplify...</td><td>SIMPLIFY, SIMP</td><td>Removes detail you don't need from the
+selected objects, such as a drawing from a manufacturer's website (Modify menu, Home tab):
+duplicates and overlaps, small details, or everything but the outline. See <b>Simplify</b>
+under Files.</td></tr>
 <tr><td>Join</td><td>JOIN, J</td><td>As AutoCAD's JOIN: the selected lines, arcs and
 polylines that touch end to end become one object, in one step of Undo. Lines in a line become
 one line; arcs of one circle, one arc (a circle when they go all the way round); any other
@@ -2921,7 +2941,22 @@ schematic and the panel's labels change with it. It has the device's ratings too
 (horsepower, volts, amps, full-load amps, VA, primary and secondary volts, rating): its
 window (double-click it) lists them under <b>From its device</b>, and they are the same on
 both: change one there or on the symbol and the other has it (one step for Undo). Tick them
-under <b>Shown on it</b> to write them on the footprint (5HP, 480V). On the bill of materials the device and its
+under <b>Shown on it</b> to write them on the footprint (5HP, 480V). An attribute you add to
+the device's block (Edit block, Add attribute: IPA on a drive) is one of these too: listed
+under From its device, kept the same on both, and offered under Shown on it, off to start.
+An attribute added to the footprint block itself is offered under Shown on it as well:
+ticked, it is written on the footprint as a label line, at the label's size (Footprint label
+height), and no longer at its own spot in the block, where on a 1:8 panel it printed an
+eighth of its size. (Up to 0.35 neither could be shown as a label line.)
+<b>Joined lines:</b> a line made of several attributes, as an IP address from the network's
+first three numbers and each drive's own: in the footprint block's <b>Properties...</b>,
+<b>Joined lines</b>, type one a line, a name, =, then the attributes in braces with what goes
+between them: <code>IP = {{IPNET}}.{{IPHOST}}</code>. Add the attributes to the block (Edit
+block, Add attribute), then type their values on the copies: select all the drives' footprints
+and type IPNET once in the Properties panel, then each one's IPHOST. Each copy offers IP under
+Shown on it, off to start; ticked, it shows 192.168.10.21 from its own values (? for one not
+typed yet; no line while none is), and its IPNET and IPHOST are no longer drawn at their spots.
+The block keeps only the pattern, never the values. On the bill of materials the device and its
 footprint are one part. Typing another tag on a footprint (double-click it) makes it that
 device's footprint, or, if no device has that tag, a footprint of its own showing it.</li>
 <li><b>Footprints snap onto DIN rail.</b> While you place a footprint (Insert), move it,
@@ -3194,6 +3229,31 @@ objects) but whose layouts (paper space) hold more is read from its layouts inst
 manufacturers' and older drawings keep their geometry there; the command line says so.
 Opening a DXF or DWG reads it the same way. It opens in the folder you last imported from
 (manufacturers' drawings usually sit together).</li>
+<li><b>Simplify</b> (since 0.35; Modify &gt; <b>Simplify...</b>, the Home tab's Modify group,
+SIMPLIFY or SIMP): removes the detail you don't need from the selected objects, typically a
+drawing from a manufacturer's website. It opens by itself after <b>Import DXF or DWG into this
+sheet...</b> and <b>Import PDF into this sheet...</b> (and a DXF dropped on the drawing), on
+what came in; untick <b>Offer after each Import DXF or PDF</b> in it to stop that, and run it
+from the Modify menu when you want it. Its choices, each on or off:
+<ul>
+<li><b>Duplicates and overlaps</b> (the picture doesn't change): lines, polylines, arcs and
+circles drawn twice (even the other way round) keep one; a line along a stretch another line or
+a polyline already draws goes; lines lying over each other, or end to end along one line,
+become one line (only lines of the same layer and color); an arc on a circle drawn whole goes;
+pieces of no size go.</li>
+<li><b>Small details, smaller than</b> a size (inches as drawn): pieces joined end to end make
+a part, and a part or a circle smaller than the size both across and up and down goes: screw
+threads, tiny fillets, logos, small holes. A curve a PDF brings in as many short lines is one
+part, so it stays when the whole curve is big.</li>
+<li><b>Outline only</b>: keeps what can be seen from outside the drawing (looking at it from
+the left, right, top or bottom, and along each straight edge, so a slot open at the edge keeps
+its sides) and its mounting holes: circles near the outline's edge, small beside it, with
+nothing drawn inside them. Everything else inside goes, texts and hatches too. Several views
+side by side (front, side, top; or many parts) each keep their own outline.</li>
+</ul>
+What would go is selected on the drawing while the window is open, and the window counts it.
+Blocks and wires are never removed, and objects on locked layers are left out. The command line
+says what went; one Undo puts it all back. Its choices are kept for next time.</li>
 <li><b>Import PDF into this sheet...</b> (File menu, Output tab) brings in the lines and text
 of a page of a PDF: one a CAD program made or printed, or a schematic or drawing someone sent
 you as PDF, so there is less to draw by hand. A window asks which page, and how big:

@@ -354,11 +354,14 @@ def _landings(sheet, split=False):
     got = getattr(sheet, attr, None)
     if got is not None and got[0] == sheet.version:
         return got[1]
+    from . import outside
     roots = wirenums._sheet_groups(sheet, split)
     out = {}
     for ins in sheet.inserts():
         d = ins.defn
-        if d is None or not d.pins or d.kind != "symbol" or d.wiring == "link":
+        # (an arrow to or from outside the project lands its wire there: outside.py)
+        if d is None or not d.pins or d.kind != "symbol" or \
+                d.wiring == "link" and not outside.ext(ins):
             continue
         got = junction_sides(sheet, ins)
         if got is not None:

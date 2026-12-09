@@ -2297,6 +2297,104 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert back, "two lines or polylines left end to end alone at %r: not joined" % (qa,)
         BC.CHECKED["Join leaves nothing it could join"] += 1
 
+    def op_simplify():
+        # (0.35: Simplify, through its command, as a user would, on a part drawn with LINE and
+        # CIRCLE off on its own: a 4 x 2 outline, a line drawn again over part of its bottom
+        # edge, a line inside it, a hole near a corner and a speck beside it; then those picked
+        # and simplified with random options.) What Simplify must do, worked out from the
+        # objects: one step; nothing not picked changes; only lines, polylines, arcs and circles
+        # go; what remains covers every outline edge and keeps the hole; with duplicates only,
+        # every piece taken away lies on what is left; with small details, only pieces smaller
+        # than the size go (or duplicates); with the outline, the line inside goes; and Undo
+        # puts back exactly what was there
+        k = world["k"]
+        q = clear_of_drawing(k)
+        if q is None:
+            return
+        before = set(s.entities)
+        w, h = 4.0 * k, 2.0 * k
+        corners = [q, (q[0] + w, q[1]), (q[0] + w, q[1] + h), (q[0], q[1] + h), q]
+        v.run(C.LineCmd)
+        type_in(v, *[fmt(c) for c in corners])
+        finish()
+        v.run(C.LineCmd)
+        type_in(v, fmt((q[0] + 0.5 * k, q[1])), fmt((q[0] + 2.0 * k, q[1])))
+        finish()
+        inner = (q[0] + 1.0 * k, q[1] + 1.0 * k), (q[0] + 3.0 * k, q[1] + 1.0 * k)
+        v.run(C.LineCmd)
+        type_in(v, fmt(inner[0]), fmt(inner[1]))
+        finish()
+        hole = (q[0] + 0.3 * k, q[1] + 0.3 * k)
+        v.run(C.CircleCmd)
+        type_in(v, fmt(hole), "%.12g" % (0.1 * k))
+        finish()
+        speck = (q[0] + w + 1.0 * k, q[1])
+        v.run(C.LineCmd)
+        type_in(v, fmt(speck), fmt((speck[0] + 0.03 * k, speck[1])))
+        finish()
+        drawn = [i for i in s.entities if i not in before]
+        picked = {i for i in drawn if not v.layer_locked(s.entities[i].layer)}
+        if len(picked) != len(drawn) or len(drawn) < 8:
+            BC.CHECKED["Simplify part not drawn whole: skipped"] += 1
+            return
+        opts = {"dupes": rnd.random() < 0.7, "small": rnd.choice([None, 0.1 * k]),
+                "outline": rnd.random() < 0.5}
+        was = {i: e for i, e in s.entities.items()}
+        v.set_selection(picked)
+        n = len(p.undo_stack)
+        win.ask_simplify = lambda _count, _show: dict(opts)
+        try:
+            v.run(C.SimplifyCmd)
+            finish()
+        finally:
+            del win.ask_simplify
+        assert len(p.undo_stack) <= n + 1, "Simplify took more than one step"
+        gone = [i for i in was if i not in s.entities]
+        for i, e in was.items():
+            if i in s.entities:
+                assert s.entities[i].to_dict() == e.to_dict(), "Simplify changed an object"
+        assert all(i in picked and was[i].kind in ("line", "polyline", "arc", "circle")
+                   for i in gone), "Simplify took away an object it must keep"
+        left = [s.entities[i] for i in picked if i in s.entities] + \
+            [e for i, e in s.entities.items() if i not in was]
+        tol = 1e-6 * max(1.0, k)
+
+        def on_left(pt_):
+            return min((e.distance(pt_) for e in left), default=1.0) <= tol
+        for a, b in zip(corners, corners[1:]):
+            for t in (0.0, 0.1, 0.5, 0.9):
+                at = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+                assert on_left(at), "Simplify lost the outline at %r" % (at,)
+        assert any(e.kind == "circle" and G.dist(e.center, hole) <= tol for e in left), \
+            "Simplify took away a hole"
+        BC.CHECKED["Simplify keeps the outline and its holes"] += 1
+        if opts["dupes"] and not opts["small"] and not opts["outline"]:
+            for i in gone:
+                e = was[i]
+                ps = [e.p1, e.p2] if e.kind == "line" else []
+                for a in ps + [((ps[0][0] + ps[1][0]) / 2, (ps[0][1] + ps[1][1]) / 2)] * bool(ps):
+                    assert on_left(a), "Simplify took away a piece that wasn't a duplicate"
+            BC.CHECKED["Simplify (duplicates) takes only what is drawn twice"] += 1
+        if opts["small"] and not opts["outline"]:
+            for i in gone:
+                bb = was[i].bbox()
+                small_ = max(bb[2] - bb[0], bb[3] - bb[1]) < opts["small"]
+                assert small_ or opts["dupes"], "Simplify took away a piece not small"
+            assert not any(G.dist(was[i].p1, speck) <= tol for i in picked
+                           if i in s.entities and s.entities[i].kind == "line"), \
+                "Simplify left a small detail"
+            BC.CHECKED["Simplify (small details) takes the small ones"] += 1
+        if opts["outline"]:
+            assert not any(e.kind == "line" and e.distance(((inner[0][0] + inner[1][0]) / 2,
+                                                             inner[0][1])) <= tol for e in left), \
+                "Simplify (outline) left a line inside"
+            BC.CHECKED["Simplify (outline) takes what is inside"] += 1
+        if gone and rnd.random() < 0.5:
+            v.undo()
+            assert {i: e.to_dict() for i, e in s.entities.items()} == \
+                {i: e.to_dict() for i, e in was.items()}, "Undo of Simplify didn't put it back"
+            BC.CHECKED["Undo of Simplify puts it back"] += 1
+
     def op_bus_swap():
         # (0.26: a bus from one symbol's three pins to another's with W, phases 1 and 3
         # swapped). The same bus without W first, undone: then with W the first wire lands
@@ -2627,17 +2725,38 @@ def _random_editing(log, out, ops, seed, drawing=None):
 
     def op_number():
         # (0.16.6: texts on a grid of rows and columns, numbered: each takes the number its
-        # place in the order gives it, worked out from the grid the battery made)
+        # place in the order gives it, worked out from the grid the battery made; Dec 8 2026:
+        # or an attribute of blocks on such a grid, two blocks of different sizes and base
+        # points mixed, lined up by the middles of their boxes, the owner's drives' IP
+        # addresses)
         from kanzonascad import numbering as N
         rows, cols = rnd.randint(1, 4), rnd.randint(1, 3)
         a = pt()
+        on_blocks = rnd.random() < 0.4
         dx, dy = rnd.choice([1.0, 1.5, 2.0]), rnd.choice([0.25, 0.5])
+        if on_blocks:
+            dy = rnd.choice([0.75, 1.0])
         grid = {}
         with p.edit("texts to number") as ed:
+            if on_blocks:
+                for name, x0, y0, w, h in (("Battery numbered big", 0.0, 0.0, 0.6, 0.45),
+                                           ("Battery numbered small", -0.2, -0.15, 0.4, 0.3)):
+                    if name not in p.blocks:
+                        ed.block(M.BlockDef(name, "symbol", [M.Polyline(
+                            [(x0, y0), (x0 + w, y0), (x0 + w, y0 + h), (x0, y0 + h)], True)],
+                            attr_texts=[{"attr": "BATN", "pos": (x0, y0 - 0.1),
+                                         "height": 0.05}], role="parent"))
             for r in range(rows):
                 for c in range(cols):
                     word = rnd.choice(["X", "TERM", "Relay 1 Common", "1"])
-                    t = ed.add(s, M.Text((a[0] + c * dx, a[1] - r * dy), word, 0.1))
+                    mid = (a[0] + c * dx, a[1] - r * dy)
+                    if on_blocks:
+                        big = rnd.random() < 0.5
+                        d = p.blocks["Battery numbered big" if big else "Battery numbered small"]
+                        at_ = (mid[0] - 0.3, mid[1] - 0.225) if big else mid
+                        t = ed.add(s, M.Insert(d.name, at_, defn=d, attrs={"BATN": word}))
+                    else:
+                        t = ed.add(s, M.Text(mid, word, 0.1))
                     grid[t.id] = (r, c, word)
         how = {"sequence": rnd.choice(N.SEQUENCES), "prefix": rnd.choice(["", "S", "TB1-"]),
                "suffix": rnd.choice(["", "A"]), "start": "1", "step": rnd.choice([1, 2]),
@@ -2645,7 +2764,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                "order": rnd.choice(N.ORDERS), "mode": rnd.choice(N.MODES)}
         if how["sequence"] in ("letter", "lower"):
             how["start"] = "A" if how["sequence"] == "letter" else "a"
-        win.ask_numbering = lambda n: dict(how)
+        if on_blocks:
+            how["attr"] = "BATN"
+        win.ask_numbering = lambda n, attrs=None: dict(how)
         try:
             v.set_selection(set(grid))
             v.run(C.NumberCmd)
@@ -2657,10 +2778,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         for i, (r, c, word) in grid.items():
             k = c * rows + r if how["order"] == "down" else r * cols + c
             want = N.apply_to(word, names[k], how["mode"])
-            got = s.entities[i].text
-            assert got == want, "Number texts gave row %d column %d %r, not %r (%s)" % (
-                r, c, got, want, how["order"])
-        BC.CHECKED["number texts"] += 1
+            got = s.entities[i].attrs.get("BATN") if on_blocks else s.entities[i].text
+            assert got == want, "Number %s gave row %d column %d %r, not %r (%s)" % (
+                "BATN" if on_blocks else "texts", r, c, got, want, how["order"])
+        BC.CHECKED["number an attribute of blocks" if on_blocks else "number texts"] += 1
 
     def op_line():
         v.run(C.LineCmd)
@@ -3010,10 +3131,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
             ka2 = wirenums.group_of(p, s, got)
             assert ka2 is None or len(sources_on(ka2[1])) <= 1, \
                 "wire %s has %d source arrows" % (num, len(sources_on(ka2[1])))
+        if how == "destination" and src_b is None and len(new) == 1 and len(theirs) > 1:
+            # (several wires with that number, not joined, one leaving through a source arrow:
+            # the program may join the wire to that one, with one destination of its name,
+            # seed 7452 step 529)
+            src_b = [x for ws_ in theirs for x in sources_on(ws_)] or None
         if how == "destination" and src_b:
             # (the other wire leaves through its source already: one destination of its name)
             assert len(new) == 1 and new[0].block == wirenums.ARROWS[1] and \
-                new[0].attrs["TAG"] == src_b[0][1].attrs["TAG"] and \
+                new[0].attrs["TAG"] in {e.attrs["TAG"] for _sh, e in src_b} and \
                 any(G.dist(q, r) < 1e-9 for _n, q in new[0].pin_points()
                     for r in (got.points[0], got.points[-1])), \
                 "a destination of %s's source: %r" % (num, [(e.block, e.attrs.get("TAG"))
@@ -4560,7 +4686,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         f = s.entities[f.id]
         got = tags.parent_of(p, f)
         if got is not None:
-            for k in tags.LINKED_ATTRS:
+            for k in tags.linked_keys(got[1]):
                 assert f.attrs.get(k, "") == got[1].attrs.get(k, ""), \
                     "a linked footprint's %s is %r, its device's %r" % (
                         k, f.attrs.get(k), got[1].attrs.get(k))
@@ -4787,7 +4913,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return e.layer
         if key == "color":
             return e.color
-        if key in ("TAG", "DESC", "MFR", "CAT", "LOC"):
+        if key in ("TAG", "DESC", "MFR", "CAT", "LOC", "EXT"):
             return e.attrs.get(key, "")
         if key.startswith("attr_"):
             return e.attrs.get(key[5:], "")
@@ -4833,6 +4959,54 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if key == "rotation":
             return e.angle
         return UNREAD
+
+    def op_outside():
+        # (the owner, Dec 8 2026: an arrow to or from outside the project, "Ethernet from a
+        # different cabinet or power coming in from plant power") its Comes from / Goes to
+        # typed in the Properties panel: kept as typed; an arrow of a name no other arrow has
+        # shows it where its other half's place would be, and Check project doesn't ask for
+        # its other half; one Undo puts it back
+        from kanzonascad import checks, outside, xrefs
+        arrows = [e for e in s.inserts() if e.block in wirenums.ARROWS]
+        if not arrows:
+            return
+        a = rnd.choice(arrows)
+        was = a.attrs.get(outside.KEY, "")
+        value = rnd.choice(["PLANT POWER MDP-%d CKT %d" % (rnd.randint(1, 9),
+                                                            rnd.randint(1, 42)),
+                            "CABINET %s SW1 PORT %d" % (rnd.choice("BCD"), rnd.randint(1, 24)),
+                            ""])
+        if value == was:
+            return
+        props_fill([a.id])
+        n_undo = len(p.undo_stack)
+        props_set(outside.KEY, value)
+        got = s.entities[a.id]
+        assert got.attrs.get(outside.KEY, "") == value, "Comes from / Goes to: %r kept, not " \
+            "%r" % (got.attrs.get(outside.KEY), value)
+        assert len(p.undo_stack) == n_undo + 1, "Comes from / Goes to: not one step"
+        name = (got.attrs.get("TAG") or "").strip().upper()
+        alone = not name or not any(
+            (e.attrs.get("TAG") or "").strip().upper() == name and e.defn is not None and
+            e.defn.wiring == "link" for sh in p.sheets for e in sh.inserts()
+            if (sh.id, e.id) != (s.id, a.id))
+        if value and alone:
+            bb = got.bbox()
+            k = 3.0 * s.k()
+            near = [t[2] for t in xrefs.shown(p, s) if bb[0] - k <= t[0] <= bb[2] + k and
+                    bb[1] - k <= t[1] <= bb[3] + k]
+            assert any(value in t for t in near), "an arrow going outside doesn't show %r " \
+                "(%r beside it)" % (value, near)
+            lost = [x for x in checks.run(p, only={"lost_source"}) if x.sheet is s and
+                    a.id in x.ids]
+            assert not lost, "Check project asks for the other half of an arrow going " \
+                "outside: %s" % lost[0].text
+            BC.CHECKED["an arrow going outside shows where, and needs no other half"] += 1
+        p.undo()
+        assert s.entities[a.id].attrs.get(outside.KEY, "") == was, \
+            "Undo didn't put Comes from / Goes to back"
+        if rnd.random() < 0.5:
+            p.redo()
 
     def op_props_panel():
         # (0.25) the Properties panel as a user works it: objects selected (one, a few of a
@@ -5034,7 +5208,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # sources, numbered anew; seed 5809, 2202 to IX59 named 2204B)
             mine = any(isinstance(e, M.Insert) and e.block in wirenums.ARROWS and
                        (wirenums.number_at(s, e) or "").upper() == back.upper() for e in pick)
-            got = wirenums.split(back, wirenums.digits(p))
+            # (its root: a wire leaving a terminal, terminal_numbers "suffix", is the feeder's
+            # number, a dash and the terminal's, 930-B, and a tap's adds -1, a or -a; the
+            # short battery, 0.35.3, seed 775, step 932: 933 named 233 refused as 930-B)
+            root = re.match(r"[^-a-z]*", back).group(0)
+            got = wirenums.split(root, wirenums.digits(p))
             fresh = got is not None and \
                 got[0] == wirenums.page_of(p.sheet_number(s)) and any(
                     (x.attrs.get("TAG") or "").strip().upper() == value.strip().upper()
@@ -5043,7 +5221,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert mine or fresh, "Properties: %r refused as %r, no arrow's wire" % (
                 value, back)
             if not mine:
-                BC.CHECKED["properties: an arrow's name refused, two wires numbered anew"] += 1
+                BC.CHECKED["properties: an arrow's name refused, two wires numbered anew%s" % (
+                    " (a tap or terminal's)" if root != back else "")] += 1
             BC.CHECKED["properties: an arrow's name numbering puts back, refused, said"] += 1
             return
         now = [s.entities.get(e.id) for e in pick]
@@ -5286,6 +5465,145 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     h = set(e.hidden)
                     (h.add if hide else h.discard)(name)
                     ed.change(s, e.copy(hidden=sorted(h)))
+
+    def op_fp_device_attr():
+        # (the owner, Dec 8 2026: "I added IPA to the VFDs, but I can't make it displayable")
+        # an attribute added to a footprinted device's block or to the footprint's own (as
+        # Save block brings it in), typed in that one's attributes window, then ticked or
+        # unticked under the footprint's Shown on it: the footprint has the value, shown on
+        # its label when ticked
+        from PySide6.QtWidgets import QDialog, QCheckBox, QLineEdit
+        from kanzonascad import library_panel, tags
+        pairs = []
+        for fs in p.sheets:
+            for f in fs.inserts():
+                got = tags.parent_of(p, f) if tags.is_footprint(f) else None
+                if got is not None and got[1].defn is not None:
+                    pairs.append((fs, f, got[0], got[1]))
+        if not pairs:
+            return
+        fs, f, ds, dev = rnd.choice(pairs)
+        # (on the device's block, or the footprint's own: the owner's IPA was on the drive's
+        # footprint block, shown only at its spot at the block's size)
+        own = rnd.random() < 0.5
+        name = "BATOWN" if own else "BATIPA"
+        holder = f if own else dev
+        if name not in [a["attr"] for a in holder.defn.attr_texts]:
+            d = M.BlockDef.from_dict(holder.defn.to_dict())
+            d.attr_texts = list(d.attr_texts) + [{"attr": name, "pos": (0.0, -0.4),
+                                                  "height": 0.08}]
+            with p.edit("Save block") as ed:
+                ed.block(d)
+        typed = rnd.choice(["13.2", "25A", ""])
+        tick = rnd.random() < 0.6
+        real = library_panel.QDialog.exec
+        try:
+            hs = fs if own else ds
+            v.show_sheet(hs.id)
+
+            def type_it(dlg):
+                dlg.findChild(QLineEdit, "attr_" + name).setText(typed)
+                return QDialog.Accepted
+            library_panel.QDialog.exec = type_it
+            win.edit_attributes(hs.entities[holder.id])
+            v.show_sheet(fs.id)
+
+            def tick_it(dlg):
+                box = dlg.findChild(QCheckBox, "label_" + name)
+                if typed:
+                    assert box is not None, "%s typed on %s: not offered on its footprint" % (
+                        name, dev.attrs.get("TAG"))
+                if box is not None:
+                    box.setChecked(tick)
+                return QDialog.Accepted
+            library_panel.QDialog.exec = tick_it
+            win.edit_attributes(fs.entities[f.id])
+        finally:
+            library_panel.QDialog.exec = real
+            v.show_sheet(s.id)
+        f2, d2 = fs.entities[f.id], ds.entities[dev.id]
+        if own:
+            assert f2.attrs.get(name, "") == typed, "%s typed %r: the footprint has %r" % (
+                name, typed, f2.attrs.get(name))
+        else:
+            assert f2.attrs.get(name, "") == d2.attrs.get(name, "") == typed, \
+                "%s typed %r on %s: the device has %r, its footprint %r" % (
+                    name, typed, d2.attrs.get("TAG"), d2.attrs.get(name), f2.attrs.get(name))
+        shown = [t.text for k, t in f2.label_texts() if k == name]
+        assert shown == ([typed] if typed and tick else []), \
+            "%s %r %s on the footprint: it shows %r" % (
+                name, typed, "ticked" if tick else "unticked", shown)
+        # (shown on its label: not also at its spot)
+        spot = [n for n, *_x in f2.attr_spots() if n == name]
+        assert not (shown and spot), "%s shown on the label and at its spot too" % name
+        BC.CHECKED["an added attribute on a footprint" + (" (its own)" if own else "")] += 1
+
+    def op_fp_joined_line():
+        # (the owner, Dec 8 2026: an IP address "first three octets as one attribute, then the
+        # address as another but mash them together", typed with "all the footprints" selected)
+        # a joined line on a footprint block, both its attributes typed in the Properties
+        # panel on all its copies on a sheet selected together, then the line ticked or not on
+        # one: shown as the pattern with each copy's own values, its parts not also at their
+        # spots
+        from PySide6.QtWidgets import QDialog, QCheckBox
+        from kanzonascad import library_panel, props_panel
+        fps = [(fs, f) for fs in p.sheets for f in fs.inserts()
+               if f.defn is not None and f.defn.kind == "footprint"]
+        if not fps:
+            return
+        fs, f = rnd.choice(fps)
+        if "BATIP" not in f.defn.label_joins:
+            d = M.BlockDef.from_dict(f.defn.to_dict())
+            have = [a["attr"] for a in d.attr_texts]
+            d.attr_texts = list(d.attr_texts) + [
+                {"attr": n, "pos": (0.0, -0.2 * (i + 2)), "height": 0.08}
+                for i, n in enumerate(("BATNET", "BATHOST")) if n not in have]
+            d.label_joins = dict(d.label_joins, BATIP="{BATNET}.{BATHOST}")
+            with p.edit("Block properties") as ed:
+                ed.block(d)
+        same = [x for x in fs.inserts() if x.defn is not None and x.defn.name == f.defn.name]
+        net = rnd.choice(["192.168.10", "10.0.0", ""])
+        tick = rnd.random() < 0.6
+        real = library_panel.QDialog.exec
+        try:
+            v.show_sheet(fs.id)
+            v.set_selection({x.id for x in same})
+            win.props_fill()
+            ents = [fs.entities[x.id] for x in same]
+            by_key = {fl.key: fl for _t, fls in props_panel.fields_for(win, p, fs, ents)
+                      for fl, _v, _x in fls}
+            assert "attr_BATNET" in by_key, "BATNET not offered for %d footprints" % len(ents)
+            win.props_apply(by_key["attr_BATNET"], net)
+            for i, x in enumerate(same):
+                with p.edit("host") as ed:
+                    cur = fs.entities[x.id]
+                    ed.change(fs, cur.copy(attrs=dict(cur.attrs, BATHOST=str(21 + i))))
+
+            def tick_it(dlg):
+                box = dlg.findChild(QCheckBox, "label_BATIP")
+                assert box is not None, "the joined line BATIP not offered on %s" % (
+                    f.attrs.get("TAG"),)
+                box.setChecked(tick)
+                return QDialog.Accepted
+            library_panel.QDialog.exec = tick_it
+            win.edit_attributes(fs.entities[f.id])
+        finally:
+            library_panel.QDialog.exec = real
+            v.set_selection(set())
+            v.show_sheet(s.id)
+        got = [fs.entities[x.id].attrs.get("BATNET", "") for x in same]
+        assert got == [net] * len(same), "BATNET typed %r on %d at once: %r" % (
+            net, len(same), got)
+        f2 = fs.entities[f.id]
+        host = f2.attrs.get("BATHOST", "")
+        want = "%s.%s" % (net or "?", host) if tick else None
+        shown = [t.text for k, t in f2.label_texts() if k == "BATIP"]
+        assert shown == ([want] if want else []), "BATIP %s: shows %r, want %r" % (
+            "ticked" if tick else "unticked", shown, want)
+        spots = {n for n, *_x in f2.attr_spots()}
+        assert not (shown and spots & {"BATNET", "BATHOST"}), \
+            "BATIP shown, its parts at their spots too: %r" % sorted(spots)
+        BC.CHECKED["a joined line on footprints typed on all at once"] += 1
 
     def op_ratings():
         # (0.17.5) a symbol's attributes window, as a double-click opens it: its ratings typed
@@ -7882,11 +8200,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # (n numbered off m as a tap is: -1, a, -a...; or, off a number that already ends
             # in a tap's letter, a bare number, as the numbering marks the wire leaving a
             # terminal with no number of its own a second time: 2104, 2104-a out of TB2,
-            # 2104-a1 out of TB7, seed 911, step 174)
+            # 2104-a1 out of TB7, seed 911, step 174; or off a terminal's output, one level
+            # down whichever kind ends it: 103-6 out of TB3-6, 103-61 out of an unnumbered
+            # TB9 in the "a" style, the long battery's seed 7601, step 24)
             rest = n[len(m):]
             return n.startswith(m) and bool(rest) and (
                 bool(TAP_END.fullmatch(rest)) or
-                (m[-1].islower() and rest.isdigit() and bool(TAP_END.search(m))))
+                (bool(re.fullmatch(r"\d+|[a-z]+", rest)) and bool(TAP_END.search(m))))
         if wirenums.terminal_mode(p) == "suffix":
             for sh in p.sheets:
                 sw = list(sh.wires())
@@ -7935,8 +8255,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # such, the family it heads)
             if n in made:
                 continue
-            pre = [n[:k] for k in range(1, len(n)) if n[:k] in nums and
-                   TAP_END.fullmatch(n[k:])]
+            # (off a wire leaving a terminal, a tap a level down: the other kind bare, 103-31
+            # off 103-3 out of TB15-3 in the "a" style, whose first tap of 103 is 103a; read
+            # as the 31st tap of 103, the quick battery's seed 12, step 49, Dec 8 2026)
+            pre = [n[:k] for k in range(1, len(n)) if n[:k] in nums and (
+                TAP_END.fullmatch(n[k:]) or (n[:k] in made and re.fullmatch(
+                    r"\d+[a-z0-9]*|[a-z]+[a-z0-9]*", n[k:])))]
             if jtap.get(n) in nums:
                 pre = sorted(set(pre) | {jtap[n]}, key=len)
             if not pre:
@@ -9682,16 +10006,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
-             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
+             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
-             (op_dash_poly, 2), (op_join, 3), (op_bus_swap, 2), (op_fp_label_hidden, 2),
+             (op_dash_poly, 2), (op_join, 3), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2), (op_terminal_numbers, 2),
@@ -10017,22 +10341,36 @@ def mixed_project(win):
     # (0.24.1) a footprint whose label lines have sizes of their own, in its block and on the
     # copy, one turned and drawn as set (Keep readable off), on the 1:4 panel sheet; (0.31.1)
     # its block turning the tag 90 degrees and HP to 180 as set, the copy turned 90
+    # (Dec 8 2026: two ratings of its own stacked besides, drawn with the attribute lines on
+    # its label; their count was reused for the label's keys, and drawing it failed)
     fpn = sorted(n for n, d in lib.blocks("footprint")[0].items() if d.builtin)[0]
-    fpd = M.BlockDef.from_dict(dict(lib.get("footprint", fpn).to_dict(),
-                                    label_sizes={"TAG": 0.12}, label_rot={"TAG": 90.0,
-                                                                          "HP": 180.0},
-                                    label_as_set=["HP"]))
+    fp0 = lib.get("footprint", fpn).to_dict()
+    fpd = M.BlockDef.from_dict(dict(fp0, label_sizes={"TAG": 0.12}, label_rot={"TAG": 90.0,
+                                                                               "HP": 180.0},
+                                    label_as_set=["HP"],
+                                    label_joins={"NETIP": "{NET}.{HOST}"},
+                                    attr_texts=list(fp0.get("attr_texts", [])) + [
+                                        {"attr": "BATFLA", "pos": [0.0, -0.3], "height": 0.08,
+                                         "stack": True},
+                                        {"attr": "BATKW", "pos": [0.0, -0.45], "height": 0.08,
+                                         "stack": True}]))
     with p.edit("a footprint with sized label lines") as ed:
         ed.block(fpd)
         fpi = ed.add(panel, M.Insert(fpn, (20, 20), defn=p.blocks[fpn],
-                                     attrs={"TAG": "M9", "CAT": "100-C09", "HP": "5"},
-                                     tag_h=0.08 * panel.k(), label="tag,cat,HP",
+                                     attrs={"TAG": "M9", "CAT": "100-C09", "HP": "5",
+                                            "NET": "192.168.10", "HOST": "21",
+                                            "BATFLA": "7.6", "BATKW": "3.7"},
+                                     tag_h=0.08 * panel.k(), label="tag,cat,HP,NETIP",
                                      label_sizes={"HP": 0.2}, label_as_set=["CAT"],
                                      attr_rot={"@CAT": 180.0}, angle=90.0))
     assert {k: t.height for k, t in fpi.label_texts()} == {
-        "tag": 0.12 * panel.k(), "cat": 0.08 * panel.k(), "HP": 0.2 * panel.k()}
-    assert {k: t.angle for k, t in fpi.label_texts()} == {"tag": 0.0, "cat": 270.0,
-                                                          "HP": 270.0}
+        "tag": 0.12 * panel.k(), "cat": 0.08 * panel.k(), "HP": 0.2 * panel.k(),
+        "NETIP": 0.08 * panel.k()}
+    assert {k: t.angle for k, t in fpi.label_texts() if k != "NETIP"} == {
+        "tag": 0.0, "cat": 270.0, "HP": 270.0}
+    # (Dec 8 2026: a joined line, its block's pattern filled from the copy's own values)
+    assert dict(fpi.label_texts())["NETIP"].text == "192.168.10.21"
+    assert [a[0] for a in fpi.attr_spots()][-2:] == ["BATFLA", "BATKW"]
     # (0.31.1) three terminals of a strip butted side by side: its tag once over them, a number
     # on each
     tbd = lib.get("footprint", "Terminal block 2.5 mm2 (#12 AWG)")
