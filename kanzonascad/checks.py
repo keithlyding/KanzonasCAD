@@ -399,13 +399,43 @@ def _outside(project, level):
                               "enclosure" % _name(e), s, bb, (e.id,))
 
 
+def _magnified(project):
+    """{sheet id: [(shape, window, paper inches per drawing unit)]}: where each sheet is shown
+    larger in a detail view (on this sheet or another), and how large it prints there."""
+    from .model import Detail
+    out = {}
+    for s in project.sheets:
+        k = s.k()
+        for e in s.entities.values():
+            if isinstance(e, Detail) and e.src is not None:
+                out.setdefault(e.src, []).append((e.shape, e.box, e.factor / k))
+    return out
+
+
+def _in_window(shape, box, q):
+    x0, y0, x1, y1 = box
+    if shape == "circle":
+        r = (x1 - x0) / 2
+        return (q[0] - (x0 + x1) / 2) ** 2 + (q[1] - (y0 + y1) / 2) ** 2 <= r * r
+    return x0 <= q[0] <= x1 and y0 <= q[1] <= y1
+
+
 def _small_text(project, level):
     from .model import MText, Text
     least = min_text(project)
+    shown = _magnified(project)
     for s in project.sheets:
         k = s.k()
         for e in s.entities.values():
             if isinstance(e, (Text, MText)) and e.height / k < least - 1e-9:
+                # (readable where a detail view shows it larger: the owner, Dec 8 2026, a
+                # panel's 0.03" terminal labels "readable in the detailed view on pp vi and
+                # vii")
+                b = e.bbox()
+                mid = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+                if any(e.height * f >= least - 1e-9 and _in_window(sh, w, mid)
+                       for sh, w, f in shown.get(s.id, ())):
+                    continue
                 yield Problem(level, "small_text", "Text \"%s\" prints %s tall (minimum %s)"
                               % (_short(e.text), _inches(e.height / k), _inches(least)), s,
                               e.bbox(), (e.id,))

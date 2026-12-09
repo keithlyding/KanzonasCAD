@@ -11,6 +11,10 @@ The sheet holds:
     BLOCK ATTRIBUTES, their text the attribute's name (TERM, ADDR...);
   - a footprint's label spot (Footprint label) as the text LABEL on layer BLOCK TAG,
     automatic (the middle of the drawing) while it stays where it opened;
+  - a footprint's label lines (its tag, its own attributes and joined lines, any line placed
+    before) as texts on layer BLOCK LABEL LINES, their text the line's key (TAG, IP, CAT...):
+    one moved goes there on every copy; one left where it opened (in a column under LABEL)
+    stays in the label's stack, as does one deleted;
   - a footprint's DIN rail point (the middle of its rail clip, which lines up with the rail's
     centerline) as the text DIN RAIL on layer BLOCK DIN RAIL: its insertion point is the
     point. Left where it opened on a footprint that had none, it stays automatic (the middle
@@ -32,8 +36,9 @@ LAYER_PINS = "BLOCK PINS"
 LAYER_TAG = "BLOCK TAG"
 LAYER_ATTRS = "BLOCK ATTRIBUTES"
 LAYER_RAIL = "BLOCK DIN RAIL"
+LAYER_LINES = "BLOCK LABEL LINES"
 MARKER_LAYERS = {LAYER_BASE: "#808080", LAYER_PINS: "#2f9e44", LAYER_TAG: "#00a0ff",
-                 LAYER_ATTRS: "#c08000", LAYER_RAIL: "#d0308f"}
+                 LAYER_ATTRS: "#c08000", LAYER_RAIL: "#d0308f", LAYER_LINES: "#7048e8"}
 RAIL_TEXT = "DIN RAIL"
 LABEL_TEXT = "LABEL"
 PIN_HEIGHT = 0.06
@@ -166,6 +171,17 @@ def open_block(defn):
         # 0.34.11, or with none set: the middle of the drawing)
         put(M.Text(at(defn.label_point()), LABEL_TEXT, PIN_HEIGHT * n, 0.0, "center", "middle",
                    layer=LAYER_TAG), ("tag", 0))
+        # each line: where the block places it, else in a column under LABEL
+        lx, ly = defn.label_point()
+        k = 0
+        for key in label_line_keys(defn):
+            if key in defn.label_at:
+                q = defn.label_at[key]
+            else:
+                k += 1
+                q = (lx, ly - k * M.LABEL_LINE * 1.5 * PIN_HEIGHT * n)
+            put(M.Text(at(q), key, PIN_HEIGHT * n, 0.0, "center", "middle",
+                       layer=LAYER_LINES), ("line", key))
     for i, a in enumerate(defn.attr_texts):
         # (shown as it is set: its alignment and angle, so changing them sticks; the owner,
         # 0.18.5, a rating set to middle center went back to baseline)
@@ -200,6 +216,7 @@ def to_block(project, sess):
     def back(q):
         return (_round(q[0] - ox), _round(q[1] - oy))
     ents, pins, attrs, tags, rails = [], [], [], [], []
+    lines = {}
     warnings = []
     measured = 0
     for eid, e in s.entities.items():
@@ -217,8 +234,21 @@ def to_block(project, sess):
         # (a marker only renamed or resized keeps its point exactly)
         stays = got is not None and isinstance(e, M.Text) and got[0].get("pos") == list(e.pos)
         marker = isinstance(e, M.Text) and e.layer in (LAYER_PINS, LAYER_TAG, LAYER_ATTRS,
-                                                       LAYER_RAIL)
-        if marker and e.layer == LAYER_RAIL:
+                                                       LAYER_RAIL, LAYER_LINES)
+        if marker and e.layer == LAYER_LINES:
+            if old.kind != "footprint":
+                continue
+            key = M.label_size_key(e.text.strip())
+            if not M.clean_label_at({key: (0.0, 0.0)}):
+                warnings.append("a label line marker %r isn't a line's key: left out" % e.text)
+            elif key in lines:
+                warnings.append("%s: two label line markers, the first one was used" % key)
+            elif what and what[0] == "line" and what[1] == key and stays:
+                # (left where it opened: as it was, placed or in the stack)
+                lines[key] = (eid, old.label_at.get(key))
+            else:
+                lines[key] = (eid, back(e.pos))
+        elif marker and e.layer == LAYER_RAIL:
             if old.kind != "footprint":
                 continue
             # left where it opened: as it was (automatic stays automatic)
@@ -336,6 +366,9 @@ def to_block(project, sess):
     else:
         defn.tag_pos = None
     defn.rail_pos = M._pt(rails[0][2]) if rails and rails[0][2] is not None else None
+    defn.label_at = M.clean_label_at({k: q for k, (_eid, q) in lines.items() if q is not None})
+    for key, (eid, _q) in lines.items():
+        base[eid] = (s.entities[eid].to_dict(), ("line", key))
     if rails:
         base[rails[0][1]] = (s.entities[rails[0][1]].to_dict(), ("rail", 0))
     defn.attr_texts = []
@@ -346,6 +379,13 @@ def to_block(project, sess):
         base[a[2]] = (s.entities[a[2]].to_dict(), ("attr", k))
     defn.builtin = False
     return Result(defn, pin_map, warnings, base)
+
+
+def label_line_keys(defn):
+    """The label lines a footprint's block editor shows a marker for, as kept (TAG, IP...):
+    the tag, the block's own attributes and joined lines, and any line it places."""
+    out = ["TAG"] + [M.label_size_key(k) for k in M.footprint_attrs(defn)]
+    return list(dict.fromkeys(out + list(defn.label_at)))
 
 
 def _join_stack(attrs):

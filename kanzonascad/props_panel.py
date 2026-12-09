@@ -642,6 +642,36 @@ def detail_fields(win, project, sheet, ents):
                   tip="The detail's scale to real size: 2:1, 1:4, 0.5, or 3x the sheet's")]
 
 
+def dash_fields(win, project, sheet, ents):
+    """A dashed box's or polygon's: its note's text height and its dashes' thickness, on paper
+    (the owner, Dec 8 2026: "I need to be able to edit the size of the text for dashed boxes
+    and dashed polylines", "the thickness of the dashed lines both poly and rectangle")."""
+    k = sheet.k() or 1.0
+
+    def per(e):
+        return 1.0 if e.fixed else k
+
+    def text_h_put(ed, s, cur, value):
+        h = value * per(cur)
+        if abs(cur.note_height() - h) > 1e-12:
+            ed.change(s, cur.copy(text_h=h))
+
+    def weight_put(ed, s, cur, value):
+        w = (value or 0.0) * per(cur)
+        if abs(cur.weight - w) > 1e-12:
+            ed.change(s, cur.copy(weight=w))
+    return [
+        Field("dash_text_h", "Text height (on paper)", "number",
+              lambda e: round(e.note_height() / per(e), 4), text_h_put, lo=0.001, hi=100.0,
+              step=0.025, suffix=" in", tip="Its note's and its tag's height on paper; its "
+              "dashes keep their length"),
+        Field("dash_weight", "Line thickness (on paper)", "size",
+              lambda e: round(e.weight / per(e), 4) if e.weight else None, weight_put,
+              blank="thin", tip="How thick its dashes print, in inches on paper (0.02 is "
+              "about half a millimeter); blank: the thin line everything else is drawn with"),
+    ]
+
+
 GROUPS = {"symbol": ("Symbol", block_fields, symbol_lines),
           "footprint": ("Footprint", block_fields, footprint_lines),
           "wire": ("Wire", wire_fields, None),
@@ -649,7 +679,9 @@ GROUPS = {"symbol": ("Symbol", block_fields, symbol_lines),
           "mtext": ("Text", text_fields, None),
           "line": ("Line", line_fields, None),
           "circle": ("Circle", circle_fields, None),
-          "detail": ("Detail view", detail_fields, None)}
+          "detail": ("Detail view", detail_fields, None),
+          "dashbox": ("Dashed box", dash_fields, None),
+          "dashpoly": ("Dashed polygon", dash_fields, None)}
 
 
 def fields_for(win, project, sheet, ents):
@@ -674,6 +706,8 @@ def fields_for(win, project, sheet, ents):
             groups.append(("Text lines", shown(lines(win, project, sheet, ents))))
     elif kinds == {"text", "mtext"}:
         groups.append(("Text", shown(text_fields(win, project, sheet, ents))))
+    elif kinds == {"dashbox", "dashpoly"}:
+        groups.append(("Dashed boxes", shown(dash_fields(win, project, sheet, ents))))
     return [(t, fs) for t, fs in groups if fs]
 
 

@@ -3498,7 +3498,7 @@ class MakeBlockCmd(Command):
                     tag_h=project.settings.get("tag_height") * sheet.k()
                     if pdef.kind == "symbol" else None,
                     layer=self.ents[0].layer if self.ents else "0")
-                show = project.settings.get("footprint_label", "tag")
+                show = M.label_to_start(project.settings, pdef)
                 if pdef.kind == "footprint" and show:
                     # (its label as a footprint placed shows it: its tag to start, "?" until
                     # it has one; Project properties, New footprints show)
@@ -4302,7 +4302,7 @@ class InsertCmd(Command):
                 # its label to start (Project properties, New footprints show): its tag, "?"
                 # until it has one (the owner, 0.34.11: one with no tag showed its block's name,
                 # and kept showing it once tagged)
-                show = project.settings.get("footprint_label", "tag")
+                show = M.label_to_start(project.settings, defn)
                 if show:
                     ins = ins.copy(label=show, tag_h=float(project.settings.get(
                         "fp_label_height", 0.08)) * sheet.k())

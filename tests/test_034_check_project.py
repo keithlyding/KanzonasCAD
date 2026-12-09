@@ -210,6 +210,32 @@ class CheckProjectTest(unittest.TestCase):
         self.assertTrue(self.win.set_min_text(0.04))
         self.assertEqual([x.ids for x in self.found("small_text")], [])
 
+    def test_small_text_shown_larger_in_a_detail_view(self):
+        # (the owner, Dec 8 2026: the panel's small labels "are readable in the detailed view
+        # on pp vi and vii": a text a detail view prints at the minimum or more isn't listed)
+        sheet2 = self.p.make_sheet("Panel")
+        sheet2.scale = 0.125                    # (1:8: 0.24" drawn prints 0.03")
+        with self.p.edit("sheet") as ed:
+            ed.add_sheet(sheet2)
+            label = ed.add(sheet2, M.Text((20, 7), "TB201", 0.24))
+            far = ed.add(sheet2, M.Text((60, 60), "TB999", 0.24))
+        self.assertEqual({x.ids for x in self.found("small_text")}, {(label.id,), (far.id,)})
+        # (a detail of the labels at 2.7 times on a 1:1 sheet: 0.24 x 2.7 = 0.65" printed)
+        with self.p.edit("detail") as ed:
+            ed.add(sheet2, M.Callout("rect", (15, 5, 25, 10), "A", 1, height=0.8))
+            det = ed.add(self.s, M.Detail("rect", (15, 5, 25, 10), (8, 8), 2.7, "A", 1,
+                                          src=sheet2.id))
+        self.assertEqual([x.ids for x in self.found("small_text")], [(far.id,)])
+        # (a detail that still prints it too small: listed, as in a circle that misses it)
+        with self.p.edit("smaller") as ed:
+            ed.change(self.s, self.s.entities[det.id].copy(factor=0.3))
+        self.assertEqual({x.ids for x in self.found("small_text")}, {(label.id,), (far.id,)})
+        with self.p.edit("circle") as ed:
+            call = [e for e in sheet2.entities.values() if isinstance(e, M.Callout)][0]
+            ed.change(sheet2, call.copy(shape="circle", box=(40, 40, 50, 50)))
+            ed.change(self.s, self.s.entities[det.id].copy(factor=2.7))
+        self.assertEqual({x.ids for x in self.found("small_text")}, {(label.id,), (far.id,)})
+
     def test_no_catalog_number_is_information(self):
         coil = self.place("Relay coil", (3, 9))
         if (coil.attrs.get("CAT") or "").strip() or (coil.defn.catalog or "").strip():
