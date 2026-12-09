@@ -287,6 +287,28 @@ class DialogTest(Base):
         self.p.undo()
         self.assertEqual(self.heights(), {"tag": 0.08, "HP": 0.08, "VOLTS": 0.08})
 
+    def test_block_properties_offers_lines_only_the_copies_show(self):
+        # (battery seeds 8803, 8804: a device's attribute, or a line joined in the project,
+        # shown on the drawing's copy but not listed by the library's block had no size)
+        self.lib.save_block(block())
+        with self.p.edit("label") as ed:
+            ed.change(self.s, self.now().copy(attrs=dict(self.now().attrs, IPA="10.0.0.5"),
+                                              label="tag,IPA"))
+        seen = {}
+
+        def answer(dlg):
+            b = dlg.findChild(QDoubleSpinBox, "label_size_IPA")
+            seen["ipa"] = b is not None and b.isEnabled()
+            if b is not None:
+                b.setValue(0.2)
+            return QDialog.Accepted
+        with mock.patch.object(QDialog, "exec", answer), \
+                mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+            new = self.win.block_properties("footprint", NAME)
+        self.assertTrue(seen["ipa"])
+        self.assertEqual(new.label_sizes, {"IPA": 0.2})
+        self.assertEqual(self.heights()["IPA"], 0.2)
+
     def test_block_properties_blank_means_the_projects(self):
         self.lib.save_block(block({"HP": 0.15}))
 

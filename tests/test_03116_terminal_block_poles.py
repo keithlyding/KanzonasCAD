@@ -68,6 +68,26 @@ class TerminalBlockPolesTest(unittest.TestCase):
             u = w.fp_unit[(self.panel.id, f.id)]
             self.assertEqual(u.name, "TB201-%s" % f.attrs["TERM"])
 
+    def test_a_second_block_of_the_tag_on_an_earlier_sheet(self):
+        # (the sweep, 0.36, seed 8812: footprints carrying only the tag and a number found the
+        # pole on the first block of that tag in sheet order; a second block, poles 9 to 12,
+        # on an earlier sheet took their labels away)
+        first = self.p.make_sheet("Before")
+        with self.p.edit("another") as ed:
+            ed.add_sheet(first, 0)
+            tb2 = ed.add(first, M.Insert(self.d.name, (10.0, 5.0), 0.0, 1.0, False,
+                                         {"TAG": "TB201"}, self.p.blocks[self.d.name], 0.1))
+            ed.change(first, tb2.copy(attrs=dict(
+                tb2.attrs, TERMS=reports.parse_pole_numbers(tb2, "9, 10, 11, 12"))))
+        self.assertIs(self.p.sheets[0], first)
+        w = PW.wiring(self.p)
+        for f in self.fps:
+            u = w.fp_unit[(self.panel.id, f.id)]
+            self.assertEqual(u.name, "TB201-%s" % f.attrs["TERM"])
+        self.assertNotIn(PW.NO_FOOTPRINT, [r[-1] for r in self.wiring()
+                                           if r[0] in ("TB201-1", "TB201-2", "TB201-3",
+                                                       "TB201-4")])
+
     def test_numbers_typed_for_the_poles(self):
         with self.assertRaises(ValueError):
             reports.parse_pole_numbers(self.tb, "5, 6, 7")

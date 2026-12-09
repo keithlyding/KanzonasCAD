@@ -22,6 +22,16 @@ build fails without them.
 - Switching sheets with Ctrl+Tab or a shortcut no longer leaves the sheet before highlighted
   in the Sheets panel too: only the sheet shown is, unless you pick several with Ctrl or
   Shift.
+- Block properties offers a size and angle for every label line the drawing's footprints
+  show, including an attribute of their device or a line joined in the project.
+- Number could count a block clearly above another as in its row, numbering them out of
+  order, when a much bigger block was selected with them.
+- A terminal block of several poles drawn twice under one tag (on two sheets) took the wire
+  labels away from footprints numbered as the other one's poles.
+- With one pole of a terminal block of several poles jumpered, the footprints of its other
+  poles lost their wire labels.
+- A dimension whose line sat exactly half its text height from its points could lose or gain
+  two snap points after being moved away and back.
 
 ## 0.35.8
 

@@ -533,11 +533,13 @@ def part_dialog(parent, library, part=None, symbol=None, footprint=None, manufac
     return p
 
 
-def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help=None):
+def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help=None,
+                         shown=()):
     """What Make block asks after the base point; with defn, a library block's Properties...
     (filled in from it, its kind fixed, no "replace" box; the pin names rename its pins in
-    order). on_help(anchor): opens the user manual there (the "?" button). Returns a dict or
-    None."""
+    order). on_help(anchor): opens the user manual there (the "?" button). shown: label lines
+    the drawing's copies show that the block doesn't list (a device's attribute, a line joined
+    in the project), offered a size too. Returns a dict or None."""
     title = "Make block" if defn is None else "%s: properties" % defn.name
     dlg = QDialog(parent)
     dlg.setWindowTitle(title)
@@ -635,7 +637,7 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     sizes = joins = None
     if defn is not None:
         sizes = label_sizes_table(defn.label_sizes, defn.label_rot, defn.label_as_set,
-                                  M.footprint_attrs(defn), defn.label_show)
+                                  M.footprint_attrs(defn) + list(shown), defn.label_show)
         form.addRow("Label lines", sizes)
         # (lines made of its attributes: the owner, Dec 8 2026, an IP address from its
         # network's first three numbers and each drive's own)

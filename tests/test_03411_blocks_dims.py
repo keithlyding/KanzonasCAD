@@ -33,6 +33,20 @@ class DimensionSnaps(unittest.TestCase):
         ext = [q for k, q in got if k == "end" and abs(q[1] - (1.0 + 0.75 * 0.125)) < 1e-9]
         self.assertEqual(sorted(ext), [(0.0, 1.09375), (4.0, 1.09375)])   # (extension lines)
 
+    def test_a_gaps_length_off_keeps_its_points_moved_away_and_back(self):
+        # (the sweep, 0.36, seed 8807: the dimension line a gap's length (half its height)
+        # from its points; moved (0.3, 0.7) and back, 8.0 came back 7.999999999999999 and the
+        # extension lines' outer ends showed up as two more snap points)
+        d = M.Dimension((14.75, 8.5), (16.75, 8.5), (15.75, 8.0), height=1.0)
+        back = d.moved(0.3, 0.7).moved(-0.3, -0.7)
+        self.assertNotEqual(back.loc, d.loc)              # (the rounding is there)
+        self.assertEqual([k for k, _q in back.snap_points()], [k for k, _q in d.snap_points()])
+        for (_k, q), (_k2, r) in zip(d.snap_points(), back.snap_points()):
+            self.assertAlmostEqual(q[0], r[0], places=9)
+            self.assertAlmostEqual(q[1], r[1], places=9)
+        # (its extension lines' outer ends are snaps, as at any other distance)
+        self.assertIn(("end", (14.75, 7.25)), d.snap_points())
+
     def test_view_snaps_to_its_text(self):
         win, v = window()
         try:

@@ -3176,8 +3176,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         apart = all(x.bbox()[1] > y.bbox()[3] + 0.01 for x, y in zip(tops, tops[1:]))
         if how["order"] == "across" and apart and len(tops) > 1 and \
                 len({key_of[e.id] for e in pick}) == len(pick):
-            got = [now[key_of[e.id]].attrs.get("TAG") for e in tops]
-            assert got == names, "Number tags top to bottom gave %s, not %s" % (got, names)
+            # (a terminal's as its strip and number, as above: NT949 terminal 10 is NT949-10;
+            # main's sweep, Dec 9 2026, seeds 8801, 8806, 8810)
+            got = [given(now[key_of[e.id]]) for e in tops]
+            assert got == names, "Number tags top to bottom gave %s, not %s (boxes %s)" % (
+                got, names, [(e.block, tuple(round(c, 3) for c in e.bbox())) for e in tops])
             BC.CHECKED["number tags: in order down the sheet"] += 1
         BC.CHECKED["number tags%s" % (" (footprints)" if any(
             tags_mod.is_footprint(e) for e in pick) else "")] += 1
@@ -5636,11 +5639,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # short battery, 0.35.3, seed 775, step 932: 933 named 233 refused as 930-B)
             root = re.match(r"[^-a-z]*", back).group(0)
             got = wirenums.split(root, wirenums.digits(p))
+            # (a source picked with other arrows takes the name too and pairs them: main's
+            # sweep, Dec 9 2026, seed 8811, step 2165: source 2360-1 and destination 9015
+            # picked, 2360-1 typed, the destination's wire and the source's numbered anew)
+            lone_pick = {e.id for e in pick} if len(pick) == 1 else set()
             fresh = got is not None and \
                 got[0] == wirenums.page_of(p.sheet_number(s)) and any(
                     (x.attrs.get("TAG") or "").strip().upper() == value.strip().upper()
                     for sh in p.sheets for x in sh.inserts()
-                    if x.block == wirenums.ARROWS[0] and x.id not in {e.id for e in pick})
+                    if x.block == wirenums.ARROWS[0] and x.id not in lone_pick)
             assert mine or fresh, "Properties: %r refused as %r, no arrow's wire" % (
                 value, back)
             if not mine:
@@ -7432,13 +7439,37 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 return
             if to is not sh:
                 v.show_sheet(to.id)
-            win.paste()
-            assert isinstance(v.cmd, C.PasteCmd), "Ctrl+V didn't start pasting"
-            if how == "paste":
-                type_in(v, fmt(o))
-            else:
-                QTest.keyClick(v, Qt.Key_Return)
-            finish()
+            doc = norm(p.to_dict())
+            msgs = []
+            v.messaged.connect(msgs.append)
+            try:
+                win.paste()
+                assert isinstance(v.cmd, C.PasteCmd), "Ctrl+V didn't start pasting"
+                if how == "paste":
+                    type_in(v, fmt(o))
+                else:
+                    QTest.keyClick(v, Qt.Key_Return)
+                finish()
+            finally:
+                v.messaged.disconnect(msgs.append)
+            if how == "paste in place" and any("would pass through pin" in m for m in msgs):
+                # (refused: a paste leaves no wire's run through a pin, as Move, the owner,
+                # Dec 4 2026; main's sweep, Dec 9 2026, seed 8804, step 1321. Worked out
+                # here: a wire of it, where it was, runs through a pin of a symbol on that
+                # sheet or of its own, not at its ends; and nothing changed)
+                assert norm(p.to_dict()) == doc, "paste in place refused, yet the drawing changed"
+                tol = 1e-6 * max(1.0, k)
+                pins = [q for x in list(to.inserts()) + [sh.entities[i] for i in ids
+                                                          if isinstance(sh.entities[i], M.Insert)]
+                        for _n, q in x.pin_points()]
+                hit = any(G.dist_to_segment(q, a, b) <= tol and all(
+                    G.dist(q, y) > tol for y in (w.points[0], w.points[-1]))
+                    for i in ids if isinstance(sh.entities[i], M.Wire)
+                    for w in (sh.entities[i],) for a, b in zip(w.points, w.points[1:])
+                    for q in pins)
+                assert hit, "paste in place refused through a pin, yet no wire runs through one"
+                BC.CHECKED["UDT paste in place refused: a wire's run through a pin"] += 1
+                return
         new = [g for g in to.udts if g not in was["gids"]]
         if not any(isinstance(sh.entities.get(i), M.Insert) for i in ids):
             # (its symbols all erased by hand, wires left: those copy as plain wires, as a
@@ -10459,8 +10490,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     b = checks.fp_box(e) if tags_mod.is_footprint(e) else None
                     if b is None:
                         continue
-                    r = QRectF(b[0] + eps, b[1] + eps, max(b[2] - b[0] - 2 * eps, 1e-9),
-                               max(b[3] - b[1] - 2 * eps, 1e-9))
+                    # (a footprint narrower than the two margins is its middle: main's sweep,
+                    # Dec 9 2026, seed 8801, step 730, a 0.4" terminal on a 1:73 sheet, the
+                    # margin 0.73", its box shrunk past itself and off the enclosure)
+                    x0, x1 = (b[0] + eps, b[2] - eps) if b[2] - b[0] > 2 * eps else \
+                        ((b[0] + b[2]) / 2,) * 2
+                    y0, y1 = (b[1] + eps, b[3] - eps) if b[3] - b[1] > 2 * eps else \
+                        ((b[1] + b[3]) / 2,) * 2
+                    r = QRectF(x0, y0, max(x1 - x0, 1e-9), max(y1 - y0, 1e-9))
                     if not best.contains(r):
                         want.add((sh.id, e.id))     # (an id is its sheet's own)
                 BC.CHECKED["check project: footprints outside the enclosure, by Qt's path"] += 1

@@ -1491,8 +1491,12 @@ class Dimension(Composite):
         line = ps[0]
         mid = ((line.p1[0] + line.p2[0]) / 2, (line.p1[1] + line.p2[1]) / 2)
         out += [("end", line.p1), ("end", line.p2), ("mid", mid)]
-        out += [("end", e.p2) for e in ps[1:] if isinstance(e, Line) and e.p1 not in
-                (line.p1, line.p2)]
+        # (the extension lines follow the dimension line, one for each point off it, as
+        # parts draws them; told apart from the arrowheads by that count, not by where they
+        # start: one starting a gap's length off its point starts on the dimension line, and
+        # moved away and back it was an arrowhead or not by 1e-16; the sweep, 0.36, seed 8807)
+        n = sum(1 for p, q in ((self.p1, line.p1), (self.p2, line.p2)) if G.dist(p, q) > 1e-9)
+        out += [("end", e.p2) for e in ps[1:1 + n]]
         out += [("insert", e.pos) for e in ps if isinstance(e, Text)]
         return out
 

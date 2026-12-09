@@ -2693,7 +2693,8 @@ attributes, the window's <b>Number</b> picks one of them instead of the texts (I
 22 selected blocks), and each block that has it gets the next number in the order: blocks
 side by side whose boxes' middles are within half a block's height make a row (within half its
 width, a column), wherever each one's insertion point is, so drives of different sizes on one
-rail are one row. Each is changed as its attributes window would change it (a footprint's
+rail are one row; a block wholly above another (their boxes not side by side at all) is never
+in its row, however big the others selected are. Each is changed as its attributes window would change it (a footprint's
 attribute linked to its device's changes on the device too); one Undo puts them back. (Before
 0.35.2 the command was Number texts and numbered only texts.)
 <b>Tags of devices:</b> with devices selected (coils, pushbuttons, drives...), or footprints
@@ -2988,7 +2989,9 @@ the block with its copies updated then asks whether the copies already placed sh
 too: Yes replaces each one's own choice of lines, in the same step (Undo takes it back).
 <b>A size for each line:</b> a footprint block can give each of its label lines a text size
 of its own (Block properties..., <b>Label lines</b>: a size beside Tag, Part number, each
-rating and the rest, in inches on paper; blank takes the project's Footprint label height),
+rating and the rest, and any other line the drawing's copies show, such as an attribute of their
+device or a line joined in the project; in inches on paper; blank takes the project's Footprint
+label height),
 and a placed copy can have its own over its block's: double-click it, and in <b>Shown on
 it</b> set a line's <b>Text size</b> (blank: the block's, its size shown greyed, else the
 project's). A line takes its copy's size, then its block's, then the project's: changing the

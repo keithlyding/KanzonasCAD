@@ -208,7 +208,7 @@ class Wiring:
                 dev_tags.setdefault(t, dev)
         by_key = {}
         order = {}
-        pole_tags = {}          # a terminal block of several poles' tag: what its poles go by
+        pole_tags = {}          # a terminal block of several poles' tag: what their poles go by
         strip_poles = {}        # ("term", strip, number): the pole of a block on that strip
         for i, s in enumerate(project.sheets):
             for e in s.inserts():
@@ -218,7 +218,7 @@ class Wiring:
                 poles = block_poles(e)
                 if poles:
                     tag = (e.attrs.get("TAG") or "").strip() or pull.no_strip(e)
-                    pole_tags.setdefault(tag.upper(), _block_base(s, e))
+                    pole_tags.setdefault(tag.upper(), []).append(_block_base(s, e))
                     for num, pins in poles:
                         key = ("pole", _block_base(s, e), num)
                         u = by_key.get(key)
@@ -262,7 +262,11 @@ class Wiring:
                 tag = (e.attrs.get("TAG") or "").strip().upper()
                 if key not in by_key and term and not e.attrs.get("PARENT") and \
                         tag in pole_tags:
-                    key = ("pole", pole_tags[tag], term)    # (by its tag alone)
+                    # (by its tag alone: the pole of that number on any block of that tag, not
+                    # only the first one's; the sweep, 0.36, seed 8812: a second block of the
+                    # tag on an earlier sheet took its footprint's labels away)
+                    key = next((("pole", b, term) for b in pole_tags[tag]
+                                if ("pole", b, term) in by_key), key)
                 if key not in by_key and key in strip_poles:
                     key = strip_poles[key]                  # (a pole of a block on the strip)
                 if key in by_key:
@@ -343,13 +347,22 @@ class Wiring:
         if labels_on(sheet):
             from . import holes
             h = label_height(self.project) * sheet.k()
-            in_group = holes.by_terminal(self.project)
+            # (a terminal block of several poles is one symbol, each pole a row of its own: a
+            # pole's footprints take the row of the pole's number, never another pole's; the
+            # sweep, 0.36, seed 8808: pole 1 jumpered, pole 2's footprints lost their labels)
+            in_group = {}
+            for g in holes.cached(self.project):
+                for r in g.rows:
+                    for s, x in r.places:
+                        in_group[(s.id, x.id, r.num)] = (g, r)
+                        in_group.setdefault((s.id, x.id, None), (g, r))
             for e in sheet.inserts():
                 u = self.fp_unit.get((sheet.id, e.id))
                 if u is None:
                     continue
-                got = next((in_group[(s.id, x.id)] for s, x in u.symbols
-                            if (s.id, x.id) in in_group), None)
+                num = u.key[2] if u.pole is not None else None
+                got = next((in_group[(s.id, x.id, num)] for s, x in u.symbols
+                            if (s.id, x.id, num) in in_group), None)
                 if got is not None:
                     # (a terminal of a jumpered group: its footprint's terminals are its holes,
                     # in the block's order, each labeled with the wire in it: 0.32)
