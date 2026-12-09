@@ -2618,7 +2618,7 @@ side by side whose boxes' middles are within half a block's height make a row (w
 width, a column), wherever each one's insertion point is, so drives of different sizes on one
 rail are one row. Each is changed as its attributes window would change it (a footprint's
 attribute linked to its device's changes on the device too); one Undo puts them back. (Before
-0.35.1 the command was Number texts and numbered only texts.)</td></tr>
+0.35.2 the command was Number texts and numbered only texts.)</td></tr>
 <tr><td>Erase</td><td>ERASE, E, or Delete</td><td>Removes the selected objects.</td></tr>
 <tr><td>Simplify...</td><td>SIMPLIFY, SIMP</td><td>Removes detail you don't need from the
 selected objects, such as a drawing from a manufacturer's website (Modify menu, Home tab):
