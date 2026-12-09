@@ -86,7 +86,7 @@ def _entries(ctx, strip, g):
                 on_branch = strips.with_nets(ctx, s, branch)
                 if on_branch:
                     side = strips._side(ctx, s, e, bp, pts.get(bp), on_branch)
-                    side.to = strips.branch_to(s, e, branch)
+                    side.to = strips.branch_to(s, e, branch, ctx)
                     g.entries.append(Entry(side, (s, e, bp)))
                 continue
             for name in strips.place_pins(r, e):

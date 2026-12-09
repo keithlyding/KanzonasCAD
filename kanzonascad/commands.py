@@ -5047,35 +5047,70 @@ class OffsetCmd(Command):
 
 class NumberCmd(Command):
     """NUMBER: the selected texts numbered in order (numbering.py; the owner, 0.16: "select
-    whatever text boxes and then choose 1,2,3...; A,B,C...; S1, S2, S3...; A1, B2,C3..."): a
-    window says how (the sequence, its start and step, a prefix and suffix, top to bottom or
-    left to right, replacing the text or put before or after it); one edit, one Undo."""
-    name, title = "NUMBER", "Number texts"
+    whatever text boxes and then choose 1,2,3...; A,B,C...; S1, S2, S3...; A1, B2,C3..."), or
+    an attribute of the selected blocks (the owner, Dec 8 2026: an IP address's last number on
+    22 drives' footprints, "either left to right, top to bottom or top to bottom, left to
+    right"): a window says how (what to number, the sequence, its start and step, a prefix and
+    suffix, the order, replacing what is there or put before or after it); one edit, one
+    Undo."""
+    name, title = "NUMBER", "Number texts or attributes"
     selects = True
 
     def begin(self):
         from . import numbering as N
-        texts = [e for e in _selected(self.ctx) if isinstance(e, (M.Text, M.MText))]
-        if not texts:
-            self.ctx.message("Select texts to number (single-line or multi-line texts)")
+        sel = _selected(self.ctx)
+        texts = [e for e in sel if isinstance(e, (M.Text, M.MText))]
+        blocks = [e for e in sel if isinstance(e, M.Insert) and e.defn is not None]
+        attrs = {}
+        for e in blocks:
+            for a in e.defn.attr_texts:
+                n = a["attr"]
+                if n not in N.NOT_NUMBERED:
+                    attrs[n] = attrs.get(n, 0) + 1
+        if not texts and not attrs:
+            self.ctx.message("Select texts to number (single-line or multi-line texts), or "
+                             "blocks with an attribute to number")
             self.finish()
             return
         host = self.ctx.host
-        how = host.ask_numbering(len(texts)) if host is not None else None
+        how = None
+        if host is not None:
+            how = host.ask_numbering(len(texts), attrs) if attrs else \
+                host.ask_numbering(len(texts))
         if how is None:
             self.finish()
             return
-        texts = N.ordered(texts, how.get("order", "down"))
-        names = N.labels(len(texts), how.get("sequence", "number"), how.get("start", "1"),
+        name = how.get("attr")
+        if name:
+            things = [e for e in blocks if any(a["attr"] == name for a in e.defn.attr_texts)]
+        else:
+            things = texts
+        things = N.ordered(things, how.get("order", "down"))
+        names = N.labels(len(things), how.get("sequence", "number"), how.get("start", "1"),
                          int(how.get("step", 1)), int(how.get("digits", 0)),
                          how.get("prefix", ""), how.get("suffix", ""),
                          how.get("letter_start", "A"))
         sheet = self.ctx.sheet()
+        mode = how.get("mode", "replace")
+        if name:
+            # (through the attributes window's own steps: a footprint's linked rating goes
+            # to its device too)
+            with self.ctx.edit("Number %s" % name) as ed:
+                for e, label in zip(things, names):
+                    cur = sheet.entities[e.id]
+                    attrs_ = dict(cur.attrs)
+                    attrs_[name] = N.apply_to(cur.attrs.get(name, ""), label, mode)
+                    for sh, x in host.attribute_changes(self.ctx.project, sheet, cur, attrs_,
+                                                        {}):
+                        ed.change(sh, x)
+            self.ctx.message("Numbered %s on %d blocks: %s ... %s" % (
+                name, len(things), names[0], names[-1]))
+            self.finish()
+            return
         with self.ctx.edit("Number texts") as ed:
-            for e, label in zip(texts, names):
-                ed.change(sheet, e.copy(text=N.apply_to(e.text, label, how.get("mode",
-                                                                               "replace"))))
-        self.ctx.message("Numbered %d texts: %s ... %s" % (len(texts), names[0], names[-1]))
+            for e, label in zip(things, names):
+                ed.change(sheet, e.copy(text=N.apply_to(e.text, label, mode)))
+        self.ctx.message("Numbered %d texts: %s ... %s" % (len(things), names[0], names[-1]))
         self.finish()
 
 
@@ -5179,6 +5214,57 @@ class JoinCmd(Command):
             self.ctx.message(line)
         self.ctx.set_selection(new)
         self.finish()
+
+
+class SimplifyCmd(Command):
+    """SIMPLIFY (0.35; the owner, Dec 8 2026: manufacturers' drawings "have so much unneeded
+    detail"): the selected objects simplified as the Simplify window says (simplify.py):
+    duplicates and overlaps, small details, or only the outline and its mounting holes. What
+    would go is selected while the window is open; one step of Undo."""
+    name, title = "SIMPLIFY", "Simplify"
+    selects = True
+
+    def begin(self):
+        ents = [e for e in _selected(self.ctx) if not self.ctx.layer_locked(e.layer)]
+        if not ents:
+            self.ctx.message("Nothing to simplify: select the drawing's lines first")
+            self.finish()
+            return
+        simplify_objects(self.ctx, ents)
+        self.finish()
+
+
+def simplify_objects(ctx, ents):
+    """Asks the window (host.ask_simplify) how, then simplifies ents in one edit. Returns the
+    Plan, or None when cancelled."""
+    from . import simplify
+    host = getattr(ctx, "host", None)
+    ask = getattr(host, "ask_simplify", None)
+    keep = set(ctx.selection())
+
+    def show(opts):
+        got = simplify.plan(ents, **opts)
+        ctx.set_selection(set(got.remove))
+        return got
+    opts = ask(len(ents), show) if ask is not None else None
+    if opts is None:
+        ctx.set_selection(keep)
+        ctx.message("Simplify: nothing changed")
+        return None
+    got = simplify.plan(ents, **opts)
+    if not got.remove and not got.add:
+        ctx.set_selection(keep)
+        ctx.message("Simplify: nothing to remove")
+        return got
+    sheet = ctx.sheet()
+    with ctx.edit("Simplify") as ed:
+        for i in got.remove:
+            ed.remove(sheet, i)
+        new = {ed.add(sheet, e).id for e in got.add}
+    ctx.set_selection(new)
+    ctx.message("Simplified: %d object(s) fewer, of %d (%s)" % (
+        len(got.remove) - len(got.add), len(ents), got.say()))
+    return got
 
 
 def _fmt(v):
@@ -7638,6 +7724,7 @@ COMMANDS = {
     "BUS": (BusCmd, ["BU"]),
     "EXPLODE": (ExplodeCmd, ["X"]),
     "JOIN": (JoinCmd, ["J"]),
+    "SIMPLIFY": (SimplifyCmd, ["SIMP"]),
     "DIMLINEAR": (DimLinearCmd, ["DLI", "DIM"]),
     "HATCH": (HatchCmd, ["H", "BHATCH", "BH", "FILL"]),
     "MTEXT": (MTextCmd, ["MT", "T2", "NOTE"]),

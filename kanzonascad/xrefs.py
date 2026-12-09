@@ -294,6 +294,7 @@ def _worked_out(project):
             y -= hh * LINE
     # off-sheet connectors: where the same name's other ends are
     from .wirenums import connectors, ARROWS, number_at
+    from . import outside
     from .fans import MARKER as FAN_MARKER
     for name, ends in connectors(project).items():
         pairs = arrow_pairs(project, ends) if any(c.block in ARROWS for _s, c in ends) else {}
@@ -309,7 +310,8 @@ def _worked_out(project):
                 # 0.19.5: "the exact previous or next wire")
                 pair = pairs.get(id(c), [])
             others = [_where(project, os_, oc) for os_, oc in pair]
-            text = ", ".join(others) if others else "?"
+            # (an arrow to or from outside the project: where it goes there, outside.py)
+            text = ", ".join(others) if others else (outside.ext(c) or "?")
             parts = [(t, _aim(os_, oc)) for t, (os_, oc) in zip(others, pair)]
             if c.block not in ARROWS:
                 # (outside the connector, away from its wire, whichever way it is turned: the
@@ -359,7 +361,8 @@ def _worked_out(project):
                 aims[s.id].append([])
                 continue
             num = number_at(s, c)
-            for item in _arrow_lines(s, c, ["%s / ?" % num if num else "?"], hh):
+            far = outside.ext(c) or "?"
+            for item in _arrow_lines(s, c, ["%s / %s" % (num, far) if num else far], hh):
                 out[s.id].append(item)
                 aims[s.id].append([])
     for s, c in contacts:

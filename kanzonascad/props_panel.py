@@ -183,8 +183,8 @@ def _attr_put(win, project, k):
         if k == "TAG" and tags.is_device(cur) and attrs.get("TAG") != cur.attrs.get("TAG"):
             attrs["TAG_LOCK"] = "1"         # (a tag typed is meant: as in the window)
         shown = {}
-        if k in tags.LINKED_ATTRS and tags.is_footprint(cur) and \
-                tags.parent_of(project, cur) is not None:
+        par = tags.parent_of(project, cur) if tags.is_footprint(cur) else None
+        if par is not None and k in tags.linked_keys(par[1]):
             shown["device"] = {k: value}    # (a linked footprint's rating is its device's)
         if k == "TAG" and wirenums.renumbers(project, s, cur, value) is not None:
             # (a source arrow's name renumbers its wire, a step of its own: tag_alone, with
@@ -273,6 +273,13 @@ def block_fields(win, project, sheet, ents):
                      alone=tag_alone, refuse=tag_refuse,
                      tip="Its device tag; typed, it is locked (numbering leaves it alone)"
                      if not fp else "The device it is: typed, the device with that tag"))
+    from . import outside
+    out.append(Field(outside.KEY, "Comes from / Goes to", "text",
+                     lambda e: e.attrs.get(outside.KEY, "") if e.block in wirenums.ARROWS
+                     else NA, _attr_put(win, project, outside.KEY),
+                     tip="Where the wire comes from or goes beyond these drawings (PLANT "
+                     "POWER MDP-1, CABINET B SW1 PORT 4): shown on the arrow, which then "
+                     "needs no other half here", blank="(in this project)"))
     out.append(Field("parent", "Belongs to", "info",
                      lambda e: (e.attrs.get("TAG", "") or "?") if tags.is_child(e) else NA,
                      tip="A contact's device (its attributes window chooses it)"))
@@ -309,7 +316,7 @@ def block_fields(win, project, sheet, ents):
             got = tags.parent_of(project, e)
             if got is None:
                 continue
-            for k in tags.LINKED_ATTRS:
+            for k in tags.linked_keys(got[1]):
                 if k not in seen and (got[1].attrs.get(k) or any(
                         a["attr"] == k for a in (got[1].defn.attr_texts if got[1].defn
                                                  else []))):
@@ -432,10 +439,10 @@ def footprint_lines(win, project, sheet, ents):
     offer = list(M.LABELS)
     for e in ents:
         got = tags.parent_of(project, e)
-        for k in tags.LINKED_ATTRS:
+        for k in (tags.linked_keys(got[1]) if got is not None else tags.LINKED_ATTRS):
             if k not in offer and (e.attrs.get(k) or (got is not None and got[1].attrs.get(k))):
                 offer.append(k)
-        for k in M.label_keys(e.label):
+        for k in M.footprint_attrs(e.defn) + M.label_keys(e.label):
             if k not in offer:
                 offer.append(k)
     proj_h = float(project.settings.get("fp_label_height", 0.08))

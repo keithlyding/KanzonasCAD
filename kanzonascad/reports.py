@@ -41,7 +41,7 @@ def wire_rows(project):
             table = pull._sheet_landings(s)
             roots = wirenums._sheet_groups(s)
             for r in sorted({roots[w.id] for w in ws}):
-                for ins, pin in table.get(r, ()):
+                for ins, pin in list(table.get(r, ())) + _outside_on(s, roots).get(r, []):
                     name = "%s (%s)" % (pull.landing_name(ins, pin), _where(project, s, ins))
                     if name not in lands:
                         lands.append(name)
@@ -54,6 +54,23 @@ def wire_rows(project):
         out.append([num, ", ".join(sizes), ", ".join(sorted(lands, key=pull._natural)),
                     ", ".join(sheets)])
     out.sort(key=lambda r: pull._natural(r[0]))
+    return out
+
+
+def _outside_on(sheet, roots):
+    """{sheet-local wire group root: [(arrow, pin)]} of the arrows to or from outside the
+    project on a sheet (outside.py), kept until the sheet changes."""
+    from . import outside
+    got = getattr(sheet, "_outside_lands", None)
+    if got is not None and got[0] == sheet.version:
+        return got[1]
+    out = {}
+    for ins in sheet.inserts():
+        if outside.ext(ins):
+            for pin, rs in wirenums._pin_groups(sheet, ins, roots).items():
+                for r in rs:
+                    out.setdefault(r, []).append((ins, pin))
+    sheet._outside_lands = (sheet.version, out)
     return out
 
 
