@@ -1374,6 +1374,13 @@ isn't one of these (a line, a text), leaves the list as it is.</li>
 <b>Wire 6001 &mdash; 3 places</b>, <b>PLC input I:3/0 &mdash; 4 places</b>.</li>
 <li>Each row gives <b>Where</b> (the zone, 6-D1, or the rung on a sheet by ladder),
 <b>Sheet</b> (its number and title), <b>Role</b>, <b>Name</b> and <b>Description</b>.</li>
+<li><b>Colored by kind:</b> each row's Role, and the square at the start of the row, is in the
+color of what the row is: <b>Schematic</b> (blue: coils, contacts, pushbuttons, lamps, other
+devices), <b>Footprint</b> (orange: on panel sheets), <b>Wire</b> (green: wires, and the arrows
+and off-sheet connectors on them), <b>PLC</b> (purple: modules and their inputs and outputs),
+<b>Terminal</b> (teal: terminals and terminal strips). Dashed boxes are gray. The key at the
+top right names the colors (where the panel is wide enough); in dark mode the colors are
+lighter.</li>
 <li><b>A device</b> (a coil, a pushbutton, a terminal strip, a PLC module...): the device
 itself, each of its contacts (Role: <b>NO contact 13-14</b>, <b>NC contact 21-22</b>, with its
 pin numbers), its terminals and
@@ -1389,7 +1396,8 @@ with the address).</li>
 <li><b>A PLC point</b> (a PLC input or PLC output symbol, or one point of a module: hold the
 mouse over its terminal and press Ctrl+E): the point, input or output, with its address and
 its I/O list text, its module, and every place of its wire.</li>
-<li><b>Double-click</b> a row, or press <b>Enter</b> on it, to go there: its sheet is shown,
+<li><b>Double-click</b> a row, or press <b>Enter</b> on it, to go there (resting the
+pointer on the list says so): its sheet is shown,
 the object selected and centered, zoomed so you can read it. <b>Up</b> and <b>Down</b> move
 through the rows; after Ctrl+E they are ready for the keys.</li>
 <li>It never holds up the drawing: a click is handled at once, and the list is worked out

@@ -21,9 +21,12 @@ import math
 import time
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import (QDockWidget, QHBoxLayout, QHeaderView, QLabel, QTreeWidget,
+from PySide6.QtGui import QBrush, QColor, QIcon, QPainter, QPalette, QPixmap
+from PySide6.QtWidgets import (QDockWidget, QHBoxLayout, QHeaderView, QLabel, QStyle,
+                               QStyledItemDelegate, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget, QAbstractItemView)
 
+from . import theme
 from . import where_used as WU
 from .model import Insert
 
@@ -34,6 +37,58 @@ FOLLOW_MS = 40                  # a pick followed this long after the last selec
 REFRESH_MS = 150                # the list made again this long after the last edit
 SLICE = 0.004                   # seconds of lookup at a time, then the event loop's turn
 ROWS_AT_ONCE = 200              # rows put in the table at a time
+
+
+# each kind's color (where_used.KINDS), on a light and on a dark background: the Role column
+# written in it and a square of it in the first column
+KIND_COLORS = {
+    "Schematic": ("#1c64c8", "#6ea8ff"),
+    "Footprint": ("#c25a00", "#ffa14a"),
+    "Wire": ("#1e7d32", "#5fd068"),
+    "PLC": ("#7b2fbf", "#c38bff"),
+    "Terminal": ("#00838f", "#4dd0e1"),
+    "Other": ("#666666", "#a8a8a8"),
+}
+_icons = {}
+
+
+def kind_color(kind, dark=None):
+    """The color of rows of kind, for the light or dark theme (the current one by default)."""
+    light, night = KIND_COLORS.get(kind, KIND_COLORS["Other"])
+    return QColor(night if (theme.is_dark() if dark is None else dark) else light)
+
+
+def kind_icon(kind):
+    """A small square of kind's color with a white edge, seen on the selected row's highlight
+    too (made once a theme)."""
+    key = (kind, theme.is_dark())
+    if key not in _icons:
+        pm = QPixmap(12, 12)
+        pm.fill(QColor("white"))
+        qp = QPainter(pm)
+        qp.fillRect(1, 1, 10, 10, kind_color(kind))
+        qp.end()
+        _icons[key] = QIcon(pm)
+    return _icons[key]
+
+
+class _SelectedPlain(QStyledItemDelegate):
+    """The selected row written in the highlight's own text color (white on blue): a Role in
+    its kind's color, blue above all, can't be read on the highlight; the row's square still
+    says its kind."""
+
+    def initStyleOption(self, opt, index):
+        super().initStyleOption(opt, index)
+        if opt.state & QStyle.State_Selected:
+            text = opt.palette.brush(QPalette.HighlightedText)
+            opt.palette.setBrush(QPalette.Text, text)
+            opt.palette.setBrush(QPalette.WindowText, text)
+
+
+def key_text():
+    """The key above the rows: each kind's name in its color."""
+    return "  ".join('<span style="color:%s">&#9632; %s</span>' % (kind_color(k).name(), k)
+                     for k in WU.KINDS if k != "Other")
 
 
 def set_up_rows(t, columns, widths):
@@ -60,6 +115,8 @@ class RowTable(QTreeWidget):
     def __init__(self):
         super().__init__()
         set_up_rows(self, COLUMNS, (60, 140, 100, 110))
+        self._plain = _SelectedPlain(self)
+        self.setItemDelegateForColumn(2, self._plain)
         self.itemDoubleClicked.connect(lambda it, _c: self.goRequested.emit(it.data(0, Qt.UserRole)))
 
     def keyPressEvent(self, e):
@@ -85,20 +142,37 @@ class TracePanel(QWidget):
         f = self.header.font()
         f.setBold(True)
         self.header.setFont(f)
-        tip = QLabel("Double-click or Enter: go there")
-        tip.setEnabled(False)
+        self.key = QLabel()
+        self.key.setObjectName("trace_key")
+        self.key.setTextFormat(Qt.RichText)
+        self.key.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.key.setText(key_text())
+        # (the key never makes the panel wider: shown only where it fits beside the header,
+        # _fit_key; how to go to a row is said when the pointer rests on the list)
+        self.key.setMinimumWidth(1)
+        self.key.setToolTip("The color of each row's Role: what kind of object it is")
         top.addWidget(self.header, 1)
-        top.addWidget(tip)
+        top.addWidget(self.key)
         lay.addLayout(top)
         self.table = RowTable()
+        self.table.setToolTip("Double-click or Enter: go there")
         lay.addWidget(self.table, 1)
 
         self._src = None            # (the rows list being shown, and those shown of it)
         self._shown = []
 
+    def _fit_key(self):
+        room = self.width() - self.header.sizeHint().width() - 24
+        self.key.setVisible(room >= self.key.sizeHint().width())
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit_key()
+
     def begin(self, header):
         """An empty list under header."""
         self.header.setText(header)
+        self._fit_key()
         self.table.clear()
         self._src, self._shown = None, []
 
@@ -116,9 +190,15 @@ class TracePanel(QWidget):
         t, n = self.table, len(self._shown)
         new = rows[n:n + most]
         items = []
+        self.key.setText(key_text())
+        self._fit_key()
         for r in new:
             it = QTreeWidgetItem([r.where, r.sheet, r.role, r.name, r.desc])
             it.setData(0, Qt.UserRole, r)
+            kind = WU.kind_of(r.role)
+            it.setIcon(0, kind_icon(kind))
+            it.setForeground(2, QBrush(kind_color(kind)))
+            it.setToolTip(2, kind)
             it.setToolTip(4, r.desc)
             items.append(it)
         t.addTopLevelItems(items)

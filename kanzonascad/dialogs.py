@@ -2776,6 +2776,9 @@ def numbering_dialog(parent, count, last=None, attrs=None):
     if count:
         what.addItem("The %d selected text%s" % (count, "" if count == 1 else "s"), None)
     for name, n in attrs.items():
+        if name == "TAG":           # (devices' tags: a device renamed, as typed in Properties)
+            what.addItem("Tag of the %d selected device%s" % (n, "" if n == 1 else "s"), name)
+            continue
         what.addItem("%s of the %d selected block%s" % (name, n, "" if n == 1 else "s"), name)
     what.setCurrentIndex(max(what.findData(last.get("attr")), 0))
     if attrs:

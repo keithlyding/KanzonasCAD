@@ -5058,10 +5058,15 @@ class NumberCmd(Command):
 
     def begin(self):
         from . import numbering as N
+        from . import tags
         sel = _selected(self.ctx)
         texts = [e for e in sel if isinstance(e, (M.Text, M.MText))]
         blocks = [e for e in sel if isinstance(e, M.Insert) and e.defn is not None]
-        attrs = {}
+        # (devices, and footprints standing for theirs: their tags in order; the owner, Dec 9
+        # 2026: "a lot of footprint naming conventions and tag naming conventions go in
+        # sequential order")
+        tagged = [e for e in blocks if tags.is_device(e) or tags.is_footprint(e)]
+        attrs = {"TAG": len(tagged)} if tagged else {}
         for e in blocks:
             for a in e.defn.attr_texts:
                 n = a["attr"]
@@ -5081,6 +5086,10 @@ class NumberCmd(Command):
             self.finish()
             return
         name = how.get("attr")
+        if name == "TAG":
+            self._number_tags(N.ordered(tagged, how.get("order", "down")), how)
+            self.finish()
+            return
         if name:
             things = [e for e in blocks if any(a["attr"] == name for a in e.defn.attr_texts)]
         else:
@@ -5112,6 +5121,61 @@ class NumberCmd(Command):
                 ed.change(sheet, e.copy(text=N.apply_to(e.text, label, mode)))
         self.ctx.message("Numbered %d texts: %s ... %s" % (len(things), names[0], names[-1]))
         self.finish()
+
+
+    def _number_tags(self, things, how):
+        """things' tags (devices, and footprints standing for their devices) numbered in their
+        order: each device renamed as typing its tag in Properties renames it (locked, its
+        contacts and footprints following it); a footprint of no device gets the tag itself.
+        Refused, said, when a tag would be blank, given twice, or is another device's."""
+        from . import numbering as N
+        from . import tags
+        p, sheet, host = self.ctx.project, self.ctx.sheet(), self.ctx.host
+        index = tags.devices(p)
+        targets, seen = [], set()
+        for e in things:
+            got = tags.parent_of(p, e, index) if tags.is_footprint(e) else None
+            s_, t = got if got is not None else (sheet, e)
+            key = t.attrs.get("DEV") or ("block", t.id)
+            if key not in seen:             # (two footprints of one device: numbered once)
+                seen.add(key)
+                targets.append((s_, t))
+        names = N.labels(len(targets), how.get("sequence", "number"), how.get("start", "1"),
+                         int(how.get("step", 1)), int(how.get("digits", 0)),
+                         how.get("prefix", ""), how.get("suffix", ""),
+                         how.get("letter_start", "A"))
+        mode = how.get("mode", "replace")
+        new = [N.apply_to(t.attrs.get("TAG", ""), label, mode).strip()
+               for (_s, t), label in zip(targets, names)]
+        why = None
+        mine = {t.attrs.get("DEV") for _s, t in targets if t.attrs.get("DEV")}
+        if any(not n for n in new):
+            why = "a tag would be blank"
+        elif len({n.upper() for n in new}) < len(new):
+            why = "two would get the same tag"
+        else:
+            for n in new:
+                got = tags.find_tag(p, n)
+                if got is not None and got[1].attrs.get("DEV") not in mine:
+                    why = "%s is already a device's tag (sheet %s)" % (
+                        got[1].attrs.get("TAG"), p.sheet_number(got[0]))
+                    break
+        if why:
+            self.ctx.message("Tags not numbered: " + why)
+            return
+        # (devices first: a footprint of no device given a tag looks for a device of it, and
+        # must not find one that is being renamed away from it)
+        steps = sorted(zip(targets, new), key=lambda st: not tags.is_device(st[0][1]))
+        with self.ctx.edit("Number tags") as ed:
+            for (s_, t), n in steps:
+                cur = s_.entities[t.id]
+                attrs = dict(cur.attrs, TAG=n)
+                if tags.is_device(cur):
+                    attrs["TAG_LOCK"] = "1"     # (a tag given is meant, as one typed)
+                for sh, x in host.attribute_changes(p, s_, cur, attrs, {}):
+                    ed.change(sh, x)
+        self.ctx.message("Numbered the tags of %d device%s: %s ... %s" % (
+            len(new), "" if len(new) == 1 else "s", new[0], new[-1]))
 
 
 class PickWindowCmd(Command):

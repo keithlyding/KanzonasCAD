@@ -240,6 +240,26 @@ def _found(out, row):
     return len(out) % BATCH == 0
 
 
+# What a row stands for, for the Trace panel's colors (the owner, Dec 9 2026: "it's kind of
+# hard to determine which cross reference is what... a footprint, a wire, and a schematic")
+KINDS = ("Schematic", "Footprint", "Wire", "PLC", "Terminal", "Other")
+
+
+def kind_of(role):
+    """The kind (one of KINDS) of a row of the given role."""
+    if role == "Footprint":
+        return "Footprint"
+    if role == "Wire" or role in wirenums.ARROWS or role == "Off-sheet connector":
+        return "Wire"
+    if role.startswith("PLC"):
+        return "PLC"
+    if role.startswith("Terminal"):
+        return "Terminal"
+    if role in ("Dashed box", "Block"):
+        return "Other"
+    return "Schematic"
+
+
 def _sheet_text(project, s):
     n = project.sheet_number(s)
     return ("%s  %s" % (n, s.title)).strip() if s.title else n
