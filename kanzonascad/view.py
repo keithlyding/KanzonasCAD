@@ -1064,12 +1064,16 @@ class CadView(QWidget):
 
     def _start_drag_window(self, w, start_px, pos):
         """A press dragged on: a window or lasso from where it was pressed (to the right a
-        window, to the left a crossing); a pick made by the press undone."""
+        window, to the left a crossing); a pick made by the press undone. Pressed in an empty
+        spot it is a lasso at once, however straight the drag (the owner, Dec 9 2026: no wait
+        for it to bend); pressed on an object, a window until it bends (_bends)."""
         w["lasso"] = [w["start"]]
         w["crossing"] = pos.x() < start_px.x()
         if w.get("picked"):
             w["picked"] = False
             self.set_selection(w["before"])
+        else:
+            w["bent"] = True
 
     def _finish_window(self, end, shift=False):
         """The window or lasso done: what it caught is added to the selection, or, with
@@ -1313,11 +1317,23 @@ class CadView(QWidget):
                                 # (a placed UDT copied whole: one of its own, 0.30)
                                 udts.adopt_copies(ed, self.project, sheet, found, made)
                             else:
+                                # (a moved wire run across a pin: refused, as Move refuses
+                                # it; the owner, Dec 9 2026)
+                                olds = {ent.id: ent for ent in d["ents"]
+                                        if isinstance(ent, M.Wire)}
+                                was = C.pins_met(sheet, olds)
                                 for c in moved:
                                     ed.change(sheet, c)
                                     new.add(c.id)
+                                hit = C._pins_crossed(sheet, olds, was)
+                                if hit:
+                                    raise C._CrossesPin(hit[0])
                     except C._CrossesPin as why:
-                        C.say_crossed(self, why.args[0], "drop the copy elsewhere", "Copied")
+                        if copy:
+                            C.say_crossed(self, why.args[0], "drop the copy elsewhere", "Copied")
+                        else:
+                            C.say_crossed(self, why.args[0], "drop it elsewhere, or to one "
+                                          "side of the pin")
                         self.update()
                         return
                     self.set_selection(new)

@@ -563,6 +563,16 @@ def _release(v, q, button=None):
     APP.processEvents()
 
 
+def _click_window(v, a, b, before_click=None):
+    """A window clicked corner to corner, at pixels a and b (a drag from an empty spot is a
+    lasso at once: the owner, Dec 9 2026); before_click() with the cursor at b."""
+    _click(v, a)
+    _move(v, b)
+    if before_click is not None:
+        before_click()
+    _click(v, b)
+
+
 def _drag_path(v, a, b, steps=24, button=None, before_release=None):
     Qt, QPoint, QPointF, QTest = _qt()
     button = Qt.LeftButton if button is None else button
@@ -617,13 +627,27 @@ def mouse_window(v, rnd, click_click=False):
         _press(v, b)
         _release(v, b)
     else:
-        _drag_path(v, a, b, before_release=lambda: lights_what_it_selects(v, want))
+        # (dragged from an empty spot, however straight: a lasso at once, the owner, Dec 9
+        # 2026, "it should automatically go to lasso mode"; what it selects worked out from
+        # the lasso's own points, a few nearly on a line: the window between its ends only
+        # while it has fewer than three)
+        def lasso_now():
+            w = v._window
+            assert w is not None and w.get("bent"), \
+                "a drag from an empty spot is a window, not a lasso"
+            lasso = list(w["lasso"] or [])
+            if len(lasso) >= 3:
+                want.clear()
+                want.update(BC.expected_lasso(v, lasso + [wb], w["crossing"]))
+            lights_what_it_selects(v, want)
+        _drag_path(v, a, b, before_release=lasso_now)
     got = v.selection()
     assert got == want, "%s %s selected %d, not %d (extra %s, missing %s)" % (
         "click-click" if click_click else "dragged",
         "crossing" if wb[0] < wa[0] else "window", len(got), len(want),
         sorted(got - want)[:5], sorted(want - got)[:5])
-    BC.CHECKED["click-click window" if click_click else "dragged window"] += 1
+    BC.CHECKED["click-click window" if click_click else "a straight drag from an empty spot: "
+               "a lasso"] += 1
     v.set_selection(set())
 
 
@@ -722,6 +746,28 @@ def mouse_lasso(v, rnd):
     v.set_selection(set())
 
 
+def moved_through_pin(s, before, d):
+    """Worked out from the objects: True when a wire of before ({id: the object before a
+    Move or drag of them by d}) moved by d runs through a symbol's pin (one moved with it, or
+    left) that it didn't touch before, not at its own ends."""
+    k = s.k()
+    pins = []
+    for x in s.inserts():
+        dd = d if x.id in before else (0.0, 0.0)
+        pins += [((q[0] + dd[0], q[1] + dd[1]), q) for _n, q in x.pin_points()]
+
+    def lies_on(pts, q, ends=True):
+        return any(G.dist_to_segment(q, a, b) <= 1e-6 * max(1.0, k) for a, b in
+                   zip(pts, pts[1:])) and (ends or all(
+                       G.dist(q, y) > 1e-6 * max(1.0, k) for y in (pts[0], pts[-1])))
+    for w in before.values():
+        if isinstance(w, M.Wire):
+            moved = [(x + d[0], y + d[1]) for x, y in w.points]
+            if any(lies_on(moved, q, False) and not lies_on(w.points, q0) for q, q0 in pins):
+                return True
+    return False
+
+
 def mouse_drag(v, rnd):
     """Selected objects dragged by one of them move exactly as far as the mouse did (with Snap
     on, that rounded to whole snap steps)."""
@@ -789,10 +835,26 @@ def mouse_drag(v, rnd):
             v.snap_on = was
             v.set_selection(set())
             return
+    ents_before = {i: s.entities[i] for i in v.sel}
+    crosses = moved_through_pin(s, ents_before, d)
+    doc = norm(v.project.to_dict())
+    msgs = []
+    v.messaged.connect(msgs.append)
     try:
         _drag_path(v, start, end, steps=10)
     finally:
         v.snap_on = was
+        v.messaged.disconnect(msgs.append)
+    # (a plain drag refuses a wire's run through a pin, as Move does: the owner, Dec 9 2026;
+    # worked out here from the objects, not from the program's answer)
+    refused = any("would pass through pin" in m for m in msgs)
+    assert refused == crosses, "a drag %s, yet a dragged wire %s through a pin" % (
+        "refused" if refused else "made", "runs" if crosses else "doesn't run")
+    if refused:
+        assert norm(v.project.to_dict()) == doc, "a drag refused, yet the drawing changed"
+        BC.CHECKED["drag refused: a wire's run through a pin"] += 1
+        v.set_selection(set())
+        return
     tol = 1e-6 * max(1.0, max(abs(c) for b in before.values() for c in b))
     regrouped = False
     for i, b in before.items():
@@ -1937,8 +1999,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                          for q in (a_px, b_px))
             if inside and v.pick_entity(wa) is None and v.grip_at(a_px) is None:
                 before = set(v.sel)
-                _drag_path(v, QPoint(round(a_px.x()), round(a_px.y())),
-                           QPoint(round(b_px.x()), round(b_px.y())), steps=12)
+                _click_window(v, QPoint(round(a_px.x()), round(a_px.y())),
+                              QPoint(round(b_px.x()), round(b_px.y())))
                 wa = v.to_world(QPointF(QPoint(round(a_px.x()), round(a_px.y()))))
                 wb = v.to_world(QPointF(QPoint(round(b_px.x()), round(b_px.y()))))
                 caught = BC.expected_window(v, wa, wb)
@@ -3295,24 +3357,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # through a pin it didn't touch, of a symbol moved with it or left, not at its
             # ends; and nothing changed)
             assert norm(p.to_dict()) == doc, "Move refused, yet the drawing changed"
-            pins = []
-            for x in s.inserts():
-                dd = d if x.id in sel else (0.0, 0.0)
-                pins += [(x.id, n, (q[0] + dd[0], q[1] + dd[1]), q) for n, q in x.pin_points()]
-
-            def lies_on(pts, q, ends=True):
-                return any(G.dist_to_segment(q, a, b) <= 1e-6 * max(1.0, k) for a, b in
-                           zip(pts, pts[1:])) and (ends or all(
-                               G.dist(q, y) > 1e-6 * max(1.0, k) for y in (pts[0], pts[-1])))
-            hit = False
-            for i in sel:
-                w = before[i]
-                if not isinstance(w, M.Wire):
-                    continue
-                moved = [(x + d[0], y + d[1]) for x, y in w.points]
-                hit = hit or any(lies_on(moved, q, False) and not lies_on(w.points, q0)
-                                 for _x, _n, q, q0 in pins)
-            assert hit, "Move refused through a pin, yet no wire moved as typed runs through one"
+            assert moved_through_pin(s, before, d), \
+                "Move refused through a pin, yet no wire moved as typed runs through one"
             BC.CHECKED["Move refused: a wire's run through a pin"] += 1
             return
         for i, e in before.items():
@@ -8706,7 +8752,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if not t or not re.fullmatch(r".+-" + re.escape(t) + r"[a-z]*", n):
                 return False
             base = n[:n.rindex("-" + t)]
-            return m == base or (m.startswith(base) and TAP_END.fullmatch(m[len(base):]))
+            # (or an output of base already found, whatever its terminal's number: 219 into
+            # TB4-X815, 219-X815 into TB6-30, 219-30 out, the build's seed 787, step 149)
+            return m == base or (m.startswith(base) and TAP_END.fullmatch(m[len(base):])) or (
+                m in made and m.startswith(base + "-"))
 
         def meet(sw, n, m, here):
             # (joined, directly or through other wires of the numbers on that pole: 106-11a2
@@ -8738,19 +8787,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 bool(TAP_END.fullmatch(rest)) or
                 (bool(re.fullmatch(r"\d+|[a-z]+", rest)) and bool(TAP_END.search(m))))
         if wirenums.terminal_mode(p) == "suffix":
-            for sh in p.sheets:
-                sw = list(sh.wires())
-                for e in sh.inserts():
-                    if not BC._has_term(e) or e.defn is None or e.defn.kind != "symbol":
-                        continue
-                    at = dict(e.pin_points())
-                    for pole, t in zip(terminal_poles(e), pole_numbers(e)):
-                        here = {w.num for w in sw if w.num for n in pole
-                                if n in at and w.touches(at[n], 1e-6)}
-                        for n in here:
-                            if any(n != m and (deeper(n, m) or through(n, m, t))
-                                   and not meet(sw, n, m, here) for m in here):
-                                made.add(n)
+            # (again until nothing new: an output found feeds the next terminal's)
+            grown = True
+            while grown:
+                grown = False
+                for sh in p.sheets:
+                    sw = list(sh.wires())
+                    for e in sh.inserts():
+                        if not BC._has_term(e) or e.defn is None or e.defn.kind != "symbol":
+                            continue
+                        at = dict(e.pin_points())
+                        for pole, t in zip(terminal_poles(e), pole_numbers(e)):
+                            here = {w.num for w in sw if w.num for n in pole
+                                    if n in at and w.touches(at[n], 1e-6)}
+                            for n in here - made:
+                                if any(n != m and (deeper(n, m) or through(n, m, t))
+                                       and not meet(sw, n, m, here) for m in here):
+                                    made.add(n)
+                                    grown = True
             if made:
                 BC.CHECKED["terminal count: wires leaving a terminal aren't taps"] += 1
         # (0.34.4: a branch off a strip's terminal on a junction is numbered by the run and
@@ -11585,7 +11639,7 @@ def speed_imported(log, out):
     t = time.perf_counter()
     a, b = QPoint(3, 3), QPoint(v.width() - 3, v.height() - 3)
     if v.pick_entity(v.to_world(QPointF(a))) is None:
-        _drag_path(v, a, b, steps=20)
+        _click_window(v, a, b)
     window_all = time.perf_counter() - t
     whole = len(v.sel)
     # (0.34.12) more on it, past the 3,000 objects at which a window stopped lighting what it
@@ -11603,7 +11657,7 @@ def speed_imported(log, out):
     every = BC.expected_window(v, v.to_world(QPointF(a)), v.to_world(QPointF(b)))
     assert len(every) > 3000, "only %d objects in the window" % len(every)
     assert v.pick_entity(v.to_world(QPointF(a))) is None, "the window's corner is on an object"
-    _drag_path(v, a, b, steps=20, before_release=lambda: lights_what_it_selects(v, every))
+    _click_window(v, a, b, before_click=lambda: lights_what_it_selects(v, every))
     assert v.sel == every, "a window around it all selected %d of %d" % (len(v.sel), len(every))
     v.set_selection(set())
     res = [("open and draw", opened, 8.0), ("hover", hover, 0.03), ("snap move", snap, 0.03),
