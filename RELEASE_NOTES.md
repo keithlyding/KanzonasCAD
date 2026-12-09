@@ -6,6 +6,23 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36
+
+**New**
+- Dashed lines and wires, by layer as in AutoCAD. Click a layer's Line type in Layers (or
+  Project properties, Wire layers) to switch it between Continuous and Dashed: everything on
+  it follows, such as a "Field wiring" wire layer whose wires are all dashed.
+- Any wire, line, polyline, rectangle, arc or circle can have its own Line type in the
+  Properties panel: ByLayer, Continuous or Dashed. The dashes match the links between the
+  poles of the built-in disconnects, so a 4th pole's link added in Edit block looks like the
+  rest. Thanks to Benji for finding this.
+- Dashed lines and wires stay dashed in print, PDF and DXF.
+
+**Fixed**
+- Switching sheets with Ctrl+Tab or a shortcut no longer leaves the sheet before highlighted
+  in the Sheets panel too: only the sheet shown is, unless you pick several with Ctrl or
+  Shift.
+
 ## 0.35.8
 
 **New**
