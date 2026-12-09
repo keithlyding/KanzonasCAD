@@ -1345,7 +1345,7 @@ class LayersDialog(QDialog):
     """Add, rename, recolor, hide and lock layers (each change is one undoable step). With
     wires_only, the wire layers alone (New makes one), as a part of another window
     (embedded: Project properties' Wire layers); changed is called after every change."""
-    COLS = ["Name", "Color", "On", "Locked", "AWG", "Wire color", "Gauge shown"]
+    COLS = ["Name", "Color", "Line type", "On", "Locked", "AWG", "Wire color", "Gauge shown"]
     GAUGES = ["22", "20", "18", "16", "14", "12", "10", "8", "6", "4", "3", "2", "1", "1/0",
               "2/0", "3/0", "4/0", "250 kcmil", "350 kcmil", "500 kcmil"]
     WIRE_COLORS = ["BLK", "WHT", "RED", "BLU", "GRN", "GRN/YEL", "BRN", "ORG", "YEL", "GRY",
@@ -1391,7 +1391,9 @@ class LayersDialog(QDialog):
             b.clicked.connect(slot)
             row.addWidget(b)
         v.addLayout(row)
-        note = QLabel("Click the bulb (On) or the padlock (Locked) to switch it. Double-click a name to make it the "
+        note = QLabel("Click the bulb (On), the padlock (Locked) or the Line type (Continuous / "
+                      "Dashed: for its objects that are ByLayer) to switch it. Double-click a "
+                      "name to make it the "
                       "current layer (new objects go on it). Double-click AWG or Wire color to "
                       "give a wire layer its wire's gauge and color: its wires show them (a "
                       "color of two, BLU/WHT, draws them striped); click Gauge shown to show it beside "
@@ -1403,7 +1405,8 @@ class LayersDialog(QDialog):
             note.setText("The layers wires go on. New makes one; Add preset adds the 480 V, "
                          "120 V, 24 VDC and Ethernet ones. Double-click AWG or Wire color to "
                          "give a layer its wire's gauge and color (BLU/WHT draws them "
-                         "striped); click the bulb (On), the padlock (Locked) or Gauge shown to switch it. Changes "
+                         "striped); click the Line type (Dashed: field wiring, say), the bulb "
+                         "(On), the padlock (Locked) or Gauge shown to switch it. Changes "
                          "here are made at once (Undo takes them back).")
         note.setWordWrap(True)
         note.setStyleSheet("color: gray;")
@@ -1429,6 +1432,11 @@ class LayersDialog(QDialog):
             c = QTableWidgetItem("by theme" if lay.color in (None, M.ADAPTIVE) else lay.color)
             c.setIcon(_swatch(lay.color))
             t.setItem(r, 1, c)
+            # (its objects' line type when theirs is ByLayer, as AutoCAD's Linetype column)
+            lt = QTableWidgetItem(lay.linetype.capitalize())
+            lt.setToolTip("Click to switch Continuous / Dashed: the line type of its wires, "
+                          "lines, polylines, arcs and circles that are ByLayer")
+            t.setItem(r, 2, lt)
             # (a bulb, lit when the layer is on, and a padlock, as AutoCAD's layer list shows
             # them: the owner, Dec 2026, "on/off bulbs ... just the layer properties")
             on = QTableWidgetItem("Yes" if lay.visible else "No")
@@ -1436,15 +1444,15 @@ class LayersDialog(QDialog):
                 "lightbulb-off-outline"))
             on.setToolTip("On: click to turn it off" if lay.visible else
                           "Off: click to turn it on")
-            t.setItem(r, 2, on)
+            t.setItem(r, 3, on)
             locked = QTableWidgetItem("Yes" if lay.locked else "No")
             locked.setIcon(theme.icon_named("lock" if lay.locked else "lock-open-variant-outline"))
             locked.setToolTip("Locked: click to unlock it" if lay.locked else
                               "Unlocked: click to lock it")
-            t.setItem(r, 3, locked)
-            t.setItem(r, 4, QTableWidgetItem(lay.awg))
-            t.setItem(r, 5, QTableWidgetItem(lay.wire_color))
-            t.setItem(r, 6, QTableWidgetItem(("Yes" if lay.gauge_shown else "No")
+            t.setItem(r, 4, locked)
+            t.setItem(r, 5, QTableWidgetItem(lay.awg))
+            t.setItem(r, 6, QTableWidgetItem(lay.wire_color))
+            t.setItem(r, 7, QTableWidgetItem(("Yes" if lay.gauge_shown else "No")
                                              if (lay.awg or lay.wire_color) else ""))
         if self.changed is not None:
             self.changed()
@@ -1469,11 +1477,14 @@ class LayersDialog(QDialog):
     def _clicked(self, r, c):
         name = self.table.item(r, 0).data(Qt.UserRole)
         lay = self.project.layers[name]
-        if c == 2:
+        col = self.COLS[c]
+        if col == "Line type":
+            self._change(name, linetype="continuous" if lay.linetype == "dashed" else "dashed")
+        elif col == "On":
             self._change(name, visible=not lay.visible)
-        elif c == 3:
+        elif col == "Locked":
             self._change(name, locked=not lay.locked)
-        elif c == 6 and (lay.awg or lay.wire_color):
+        elif col == "Gauge shown" and (lay.awg or lay.wire_color):
             self._change(name, gauge_shown=not lay.gauge_shown)
 
     def _double(self, r, c):
@@ -1482,8 +1493,8 @@ class LayersDialog(QDialog):
             self._fill()
         elif c == 1:
             self._color()
-        elif c in (4, 5):
-            self._wire(self.table.item(r, 0).data(Qt.UserRole), c == 4)
+        elif self.COLS[c] in ("AWG", "Wire color"):
+            self._wire(self.table.item(r, 0).data(Qt.UserRole), self.COLS[c] == "AWG")
 
     def _wire(self, name, gauge):
         """A wire layer's gauge (AWG) or insulation color: picked from the usual ones or

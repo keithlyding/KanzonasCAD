@@ -71,6 +71,14 @@ BUDGET = {
     "dpoly_zoom": 2.0,          # ten zoomed repaints
     "dpoly_move": 1.0,          # all moved in one edit, then drawn
     "dpoly_undo": 1.0,          # that undone, then drawn
+    # (0.36: Line type Dashed, measured as a new kind of object) a sheet of 4,000 dashed
+    # objects (2,000 lines, 1,000 arcs, 500 circles, 500 polylines) and 2,000 wires on a
+    # dashed layer (ByLayer), about 38,000 dashes:
+    "dline_open": 2.0,          # added and drawn
+    "dline_zoom": 2.0,          # ten zoomed repaints
+    "dline_move": 1.0,          # all moved in one edit, then drawn
+    "dline_undo": 1.0,          # that undone, then drawn
+    "dline_layer": 1.0,         # the wires' layer switched to Continuous, then drawn
     # (0.33: detail views, a new command and kind of object) a sheet of 20,000 lines, 1,000
     # windows of it (callouts) shown on a second sheet at 2:1:
     "detail_open": 2.0,         # the 1,000 pairs added and the second sheet drawn
@@ -1355,6 +1363,75 @@ def run(log_path):
                 "%.2f s; Join of 5,000 objects into 1,000 polylines %.2f s, undone %.2f s"
                 % (do, dz, dm, du, dj, dju))
     log.check("speed budget (dashed polygons, Join)", dash_polygons)
+
+    def dashed_lines():
+        w = state["win"]
+        p = M.Project.new()
+        s = p.sheets[0]
+        dash = M.DASH_PAPER
+        # (2,000 wires on one page: more than three digits number, so not numbered here; the
+        # dashes are what's measured)
+        p.settings["wire_numbers"] = False
+        t = time.perf_counter()
+        with p.edit("Dashed lines") as ed:
+            ed.layer("FIELD", None, M.Layer("FIELD", wire=True, linetype="dashed").to_dict())
+            for i in range(2000):
+                x, y = 1.0 + (i % 40) * 0.8, 30.0 + (i // 40) * 0.2
+                ed.add(s, M.Wire([(x, y), (x + 0.7, y)], layer="FIELD"))
+            for i in range(4000):
+                x, y = 1.0 + (i % 40) * 0.8, 1.0 + (i // 40) * 0.2
+                if i % 8 < 4:
+                    e = M.Line((x, y), (x + 0.7, y + 0.15), dash=dash)
+                elif i % 8 < 6:
+                    e = M.Arc((x + 0.35, y), 0.3, 0.0, 150.0, dash=dash)
+                elif i % 8 == 6:
+                    e = M.Circle((x + 0.35, y), 0.09, dash=dash)
+                else:
+                    e = M.Polyline([(x, y), (x + 0.3, y), (x + 0.3, y + 0.15), (x + 0.7, y + 0.15)],
+                                   dash=dash)
+                ed.add(s, e)
+        d = w.add_document(p)
+        v = d.view
+        v.zoom("extents")
+        v.repaint()
+        app.processEvents()
+        do = time.perf_counter() - t
+        pieces = sum(len(M.dash_runs(e, M.dash_length(e, p.layers, s.k())))
+                     for e in s.entities.values() if M.can_dash(e))
+        assert do < BUDGET["dline_open"], "6,000 dashed objects added and drawn in %.2f s" % do
+        t = time.perf_counter()
+        for _k in range(10):
+            v.zoom_at(1.25, None)
+            v._moving_until = 0.0
+            v.repaint()
+        dz = time.perf_counter() - t
+        assert dz < BUDGET["dline_zoom"], "ten zoomed repaints took %.2f s" % dz
+        v.zoom("extents")
+        t = time.perf_counter()
+        with p.edit("Move") as ed:
+            for e in list(s.entities.values()):
+                ed.change(s, e.moved(0.25, 0.0))
+        v.repaint()
+        dm = time.perf_counter() - t
+        assert dm < BUDGET["dline_move"], "6,000 dashed objects moved in %.2f s" % dm
+        t = time.perf_counter()
+        p.undo()
+        v.repaint()
+        du = time.perf_counter() - t
+        assert du < BUDGET["dline_undo"], "the move undone in %.2f s" % du
+        t = time.perf_counter()
+        with p.edit("Layer") as ed:
+            before = p.layers["FIELD"].to_dict()
+            ed.layer("FIELD", before, dict(before, linetype="continuous"))
+        v.repaint()
+        dl = time.perf_counter() - t
+        assert dl < BUDGET["dline_layer"], "the wires' layer made Continuous in %.2f s" % dl
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        return ("4,000 dashed objects and 2,000 wires on a dashed layer (%d dashes): drawn %.2f "
+                "s, 10 zooms %.2f s, moved %.2f s, undone %.2f s, the layer made Continuous "
+                "%.2f s" % (pieces, do, dz, dm, du, dl))
+    log.check("speed budget (dashed lines)", dashed_lines)
 
     def simplify_speed():
         # (0.35) 200 parts as a manufacturer draws them, 10 x 20, each 102 objects: an outline

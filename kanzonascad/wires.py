@@ -988,7 +988,8 @@ def break_under(ed, sheet, ins, skip=()):
         # (both pieces keep its number to start: numbering gives the second its own)
         keep = dict(layer=w.layer, color=w.color, num=w.num, num_lock=w.num_lock,
                     own_num=w.own_num, same_num=w.same_num, awg=w.awg,
-                    show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style)
+                    show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style,
+                    dash=w.dash)
         ed.remove(sheet, w.id)
         if lo > TOL:
             ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, lo), **_cut_keeps(w, 0.0, lo),
@@ -1596,7 +1597,8 @@ def trim_wire(sheet, w, click):
     hi = min([s for s in cuts if s0 + TOL < s < total - TOL], default=total)
     keep = dict(layer=w.layer, color=w.color, num=w.num, num_lock=w.num_lock,
                 own_num=w.own_num, same_num=w.same_num, awg=w.awg,
-                    show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style)
+                    show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style,
+                    dash=w.dash)
     # (cut where it only crossed a wire: its ends stop short of that wire, unjoined; a piece
     # shorter than that goes)
     lo = stop_short(sheet, w, pts, cum, cuts, lo, -1)
@@ -1803,7 +1805,8 @@ def split_corner_taps(ed, sheet, ws):
             at = cum[i]
             keep = dict(layer=o.layer, color=o.color, num=o.num, num_lock=o.num_lock,
                         own_num=o.own_num, same_num=o.same_num, awg=o.awg,
-                        show_color=o.show_color, pin_tap=o.pin_tap, tap_style=o.tap_style)
+                        show_color=o.show_color, pin_tap=o.pin_tap, tap_style=o.tap_style,
+                        dash=o.dash)
             ed.remove(sheet, o.id)
             a = ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, at), **_cut_keeps(o, 0.0, at),
                                    **keep))

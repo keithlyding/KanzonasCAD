@@ -165,8 +165,12 @@ def solid_fills(e):
     return []
 
 
-def add_entity(path, e):
-    """Add an entity's outline to a stroke path (texts go to fill paths: see _Chunk)."""
+def add_entity(path, e, dash=None):
+    """Add an entity's outline to a stroke path (texts go to fill paths: see _Chunk); dash:
+    its dashes' length as drawn (M.dash_length: by its layer), else its own line type (a
+    block's pieces: by theirs)."""
+    if dash is None:
+        dash = M.dash_length(e) if M.can_dash(e) else 0.0
     if isinstance(e, M.Hatch):
         for lp in e.loops:
             path.moveTo(lp[0][0], lp[0][1])
@@ -180,6 +184,18 @@ def add_entity(path, e):
         for w in (e.world_entities() if isinstance(e, M.Insert) else e.parts()):
             if not isinstance(w, M.Text):
                 add_entity(path, w)
+    elif dash:
+        # (Line type: Dashed, its dashes worked out in drawing units: they print and zoom as
+        # drawn, on screen, on paper and in a PDF alike)
+        for run in M.dash_runs(e, dash):
+            if run[0] == "seg":
+                path.moveTo(run[1][0], run[1][1])
+                path.lineTo(run[2][0], run[2][1])
+            else:
+                _c, c, r, a0, a1 = run
+                q = G.polar(c, r, a0)
+                path.moveTo(q[0], q[1])
+                path.arcTo(QRectF(c[0] - r, c[1] - r, 2 * r, 2 * r), -a0, -(a1 - a0))
     elif isinstance(e, M.Line):
         path.moveTo(e.p1[0], e.p1[1])
         path.lineTo(e.p2[0], e.p2[1])
@@ -374,7 +390,7 @@ class SheetRenderer:
             self._frame = None
 
     def _layer_sig(self):
-        return tuple((n, l.color, l.visible, l.wire_color)
+        return tuple((n, l.color, l.visible, l.wire_color, l.linetype)
                      for n, l in self.project.layers.items())
 
     def values(self):
@@ -485,6 +501,7 @@ class SheetRenderer:
     def _fill_chunk(self, ch, ents):
         from . import wirelayers
         layers = self.project.layers
+        k = self.sheet.k() or 1.0               # (ByLayer dashes 1/16" on paper)
         # (a wire layer of two colors, BLU/WHT: its wires striped in the second; not when
         # everything is printed in the ink color)
         striped = {} if self.pal.mono else {
@@ -535,14 +552,15 @@ class SheetRenderer:
                 p = ch.strokes.get(key)
                 if p is None:
                     p = ch.strokes[key] = PathList()
-                add_entity(p, e)
+                d = M.dash_length(e, layers, k)
+                add_entity(p, e, d)
                 if striped and e.layer in striped and isinstance(e, M.Wire) and \
                         e.color is None:
                     k2 = striped[e.layer]
                     p = ch.stripes.get(k2)
                     if p is None:
                         p = ch.stripes[k2] = PathList()
-                    add_entity(p, e)
+                    add_entity(p, e, d)
 
     def _keeps(self, box):
         """Is something in box (x0, y0, x1, y1) drawn? (A detail view's: only what reaches

@@ -5,7 +5,7 @@ import json
 import os
 import sys
 
-from PySide6.QtCore import Qt, QMimeData, QTimer, QByteArray, QPoint
+from PySide6.QtCore import Qt, QMimeData, QTimer, QByteArray, QPoint, QItemSelectionModel
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QGuiApplication
 from PySide6.QtWidgets import (QMainWindow, QTabWidget, QDockWidget, QListWidget,
                                QListWidgetItem, QFileDialog, QMessageBox, QLabel, QToolBar,
@@ -3108,11 +3108,16 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # (nothing to rebuild, only the highlight to move: a list rebuilt under the mouse
             # loses the second click of a double-click, and Sheet properties never opened,
             # the owner, 0.18.7)
+            # (another sheet shown, by Ctrl+Tab, a shortcut or a link: it alone highlighted,
+            # the one before let go; Qt's own setCurrentItem kept every sheet shown so far
+            # selected, the owner, Dec 9 2026: "the old sheet stays highlighted on the left in
+            # addition to the one I switch to". Sheets picked with Ctrl or Shift stay picked
+            # while the sheet shown stays the same)
             lst.blockSignals(True)
             for i in range(lst.count()):
                 if lst.item(i).data(Qt.UserRole) == v.sheet_id and \
                         lst.currentItem() is not lst.item(i):
-                    lst.setCurrentItem(lst.item(i))
+                    lst.setCurrentItem(lst.item(i), QItemSelectionModel.ClearAndSelect)
             lst.blockSignals(False)
             return
         lst.blockSignals(True)
@@ -3129,8 +3134,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 lst.addItem(it)
                 items.append(it)
                 if s.id == v.sheet_id:
-                    lst.setCurrentItem(it)
-            if len(picked) > 1:         # (several picked, for Print: still picked)
+                    lst.setCurrentItem(it, QItemSelectionModel.ClearAndSelect)
+            if len(picked) > 1 and v.sheet_id in picked:
+                # (several picked, for Print: still picked, while the one shown is among them)
                 for it in items:
                     if it.data(Qt.UserRole) in picked:
                         it.setSelected(True)
