@@ -168,7 +168,8 @@ class LibraryTest(Model):
         with mock.patch.object(QDialog, "exec", answer), \
                 mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
             new = self.win.block_properties("footprint", NAME)
-        self.assertEqual(seen["head"], ["Label line", "Text size", "Angle", "Keep readable"])
+        self.assertEqual(seen["head"], ["Label line", "Text size", "Angle", "Keep readable",
+                                         "Shown to start"])
         self.assertEqual(seen["blank"], "automatic")
         self.assertEqual((new.label_rot, new.label_as_set), ({"TAG": 90.0}, {"HP"}))
         got = self.lib.get("footprint", NAME)

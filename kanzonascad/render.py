@@ -330,12 +330,13 @@ def paint_pictures(painter, pictures, view=None):
 
 
 class _Chunk:
-    __slots__ = ("strokes", "fills", "areas", "texts", "stripes", "pictures")
+    __slots__ = ("strokes", "fills", "areas", "texts", "stripes", "pictures", "thick")
 
     def __init__(self):
         self.pictures = []      # (pictures: drawn first, under everything)
         self.stripes = {}       # rgba -> PathList: two-color wires' stripes (BLU/WHT)
         self.strokes = {}       # rgba -> PathList
+        self.thick = {}         # (rgba, width) -> PathList: dashed boxes given a thickness
         self.fills = {}         # (leaders' arrowheads)
         self.areas = {}         # (solid hatches: drawn first, under the lines, as AutoCAD's)
         self.texts = {}         # rgba -> [(placement, string)] (draw_texts)
@@ -451,7 +452,7 @@ class SheetRenderer:
                 self._field_chunks.discard(k)
             ch = _Chunk()
             self._fill_chunk(ch, ents)
-            if ch.strokes or ch.fills or ch.areas or ch.texts or ch.pictures:
+            if ch.strokes or ch.thick or ch.fills or ch.areas or ch.texts or ch.pictures:
                 self.chunks[k] = ch
             else:
                 self.chunks.pop(k, None)
@@ -525,6 +526,11 @@ class SheetRenderer:
                         p.addPath(hatch_path(h))
             if isinstance(e, M.Text):
                 ch.texts.setdefault(key, []).append(text_item(e))
+            elif isinstance(e, M.DashBox) and e.weight:
+                p = ch.thick.get((key, e.weight))
+                if p is None:
+                    p = ch.thick[(key, e.weight)] = PathList()
+                add_entity(p, e)
             else:
                 p = ch.strokes.get(key)
                 if p is None:
@@ -787,6 +793,15 @@ class SheetRenderer:
                 for path in paths:
                     painter.drawPath(path)
             painter.setRenderHint(QPainter.Antialiasing, smooth)   # text stays smooth
+            for (rgba, width), paths in ch.thick.items():
+                # (a thickness in drawing units, as wide on paper as it was set; never thinner
+                # than the ink everything else is printed with)
+                pen = QPen(QColor.fromRgba(rgba), max(width, pen_width))
+                pen.setCapStyle(Qt.FlatCap)
+                pen.setJoinStyle(Qt.MiterJoin)
+                painter.setPen(pen)
+                for path in paths:
+                    painter.drawPath(path)
             painter.setPen(Qt.NoPen)
             for rgba, paths in ch.fills.items():
                 painter.setBrush(QBrush(QColor.fromRgba(rgba)))

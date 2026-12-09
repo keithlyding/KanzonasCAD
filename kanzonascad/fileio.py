@@ -56,6 +56,7 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
     msp = doc.modelspace()
     ents = []
     placed = []                         # (block references written as INSERTs, blocks True)
+    weights = {}                        # (id of a line written: its DXF lineweight)
     from . import crossings
     jumps = crossings.jumps(project, sheet)
     r = crossings.size(sheet)
@@ -79,7 +80,12 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
             placed.append(e)
             continue
         # block references go out as their lines and texts, on the reference's layer
-        ents.extend(e.exploded() if isinstance(e, (M.Insert, M.Composite)) else [e])
+        parts = e.exploded() if isinstance(e, (M.Insert, M.Composite)) else [e]
+        ents.extend(parts)
+        if isinstance(e, M.DashBox) and e.weight:
+            # (a dashed box's thickness: its dashes' lineweight, on paper)
+            lw = dxf_lineweight(e.weight / (1.0 if e.fixed else (sheet.k() or 1.0)))
+            weights.update((id(x), lw) for x in parts if isinstance(x, M.Line))
         if isinstance(e, M.Detail):
             # (what a detail view shows: its callout's sheet cut at the window, as plain
             # lines and texts; 0.33)
@@ -138,7 +144,9 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
             pictures += 1
             _write_picture(doc, msp, e, path, pictures)
             continue
-        _write(msp, e)
+        ent = _write(msp, e)
+        if ent is not None and id(e) in weights:
+            ent.dxf.lineweight = weights[id(e)]
     names = {}
     # (a block placed flipped somewhere: AutoCAD flips the texts of its drawing with it, so
     # they go out as attributes, each placed readable on every copy, as the program draws them)
@@ -369,6 +377,17 @@ def _layer_color(dl, color):
             dl.rgb = _true_color(color)
         except (ValueError, IndexError):
             dl.color = 7
+
+
+DXF_LINEWEIGHTS = (5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120,
+                   140, 158, 200, 211)
+
+
+def dxf_lineweight(inches):
+    """The DXF lineweight (hundredths of a millimeter, one of those DXF allows) nearest a
+    thickness on paper in inches."""
+    mm100 = inches * 2540.0
+    return min(DXF_LINEWEIGHTS, key=lambda w: abs(w - mm100))
 
 
 def _write(msp, e):
