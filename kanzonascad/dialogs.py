@@ -819,6 +819,18 @@ def project_properties(parent, project, tab=0):
                      "A terminal with no number yet: -1, "
                      "-2..., as taps end. A number typed on a wire stays.")
     form.addRow("Wires leaving a terminal are numbered", terms)
+    hole_order = QComboBox()
+    hole_order.setObjectName("hole_order")
+    for key, label in (("drawn", "On the terminal each is drawn on"),
+                       ("order", "In order, filling each terminal before the next")):
+        hole_order.addItem(label, key)
+    hole_order.setCurrentIndex(max(hole_order.findData(st.get("hole_order", "order")), 0))
+    hole_order.setToolTip("Where the terminal plan puts the wires of jumpered terminals: in "
+                          "a hole of the terminal the schematic draws each on (the plan and "
+                          "the wire numbers agree; a terminal with more wires than holes "
+                          "sends the rest to the group's free holes), or in the group's "
+                          "holes in order, the source first.")
+    form.addRow("Wires on jumpered terminals go", hole_order)
     tstyle = QComboBox()
     tstyle.setObjectName("tap_style")
     for key, label in TAP_STYLE_LABELS:
@@ -1189,6 +1201,7 @@ def project_properties(parent, project, tab=0):
     settings["wire_order_tags"] = worder.isChecked()
     settings["tap_numbers"] = taps.currentData()
     settings["terminal_numbers"] = terms.currentData()
+    settings["hole_order"] = hole_order.currentData()
     settings["tap_style"] = tstyle.currentData()
     settings["wire_crossing"] = cross.currentData()
     settings["wire_jump"] = jump.currentData()
@@ -1316,6 +1329,12 @@ def project_properties(parent, project, tab=0):
     return True
 
 
+def layer_on_icon():
+    """A layer's lit bulb: yellow, as AutoCAD's, in either theme."""
+    from . import theme
+    return theme.icon_named("lightbulb-on", "#f2b705")
+
+
 def _swatch(color):
     pm = QPixmap(14, 14)
     pm.fill(QColor("#808080") if color in (None, M.ADAPTIVE) else QColor(color))
@@ -1372,7 +1391,7 @@ class LayersDialog(QDialog):
             b.clicked.connect(slot)
             row.addWidget(b)
         v.addLayout(row)
-        note = QLabel("Click On or Locked to switch it. Double-click a name to make it the "
+        note = QLabel("Click the bulb (On) or the padlock (Locked) to switch it. Double-click a name to make it the "
                       "current layer (new objects go on it). Double-click AWG or Wire color to "
                       "give a wire layer its wire's gauge and color: its wires show them (a "
                       "color of two, BLU/WHT, draws them striped); click Gauge shown to show it beside "
@@ -1384,7 +1403,7 @@ class LayersDialog(QDialog):
             note.setText("The layers wires go on. New makes one; Add preset adds the 480 V, "
                          "120 V, 24 VDC and Ethernet ones. Double-click AWG or Wire color to "
                          "give a layer its wire's gauge and color (BLU/WHT draws them "
-                         "striped); click On, Locked or Gauge shown to switch it. Changes "
+                         "striped); click the bulb (On), the padlock (Locked) or Gauge shown to switch it. Changes "
                          "here are made at once (Undo takes them back).")
         note.setWordWrap(True)
         note.setStyleSheet("color: gray;")
@@ -1397,7 +1416,7 @@ class LayersDialog(QDialog):
         self.table.resizeColumnsToContents()
 
     def _fill(self):
-        from . import wirelayers
+        from . import theme, wirelayers
         t = self.table
         names = (wirelayers.wire_layers(self.project) if self.wires_only
                  else list(self.project.layers))
@@ -1410,8 +1429,19 @@ class LayersDialog(QDialog):
             c = QTableWidgetItem("by theme" if lay.color in (None, M.ADAPTIVE) else lay.color)
             c.setIcon(_swatch(lay.color))
             t.setItem(r, 1, c)
-            t.setItem(r, 2, QTableWidgetItem("Yes" if lay.visible else "No"))
-            t.setItem(r, 3, QTableWidgetItem("Yes" if lay.locked else "No"))
+            # (a bulb, lit when the layer is on, and a padlock, as AutoCAD's layer list shows
+            # them: the owner, Dec 2026, "on/off bulbs ... just the layer properties")
+            on = QTableWidgetItem("Yes" if lay.visible else "No")
+            on.setIcon(layer_on_icon() if lay.visible else theme.icon_named(
+                "lightbulb-off-outline"))
+            on.setToolTip("On: click to turn it off" if lay.visible else
+                          "Off: click to turn it on")
+            t.setItem(r, 2, on)
+            locked = QTableWidgetItem("Yes" if lay.locked else "No")
+            locked.setIcon(theme.icon_named("lock" if lay.locked else "lock-open-variant-outline"))
+            locked.setToolTip("Locked: click to unlock it" if lay.locked else
+                              "Unlocked: click to lock it")
+            t.setItem(r, 3, locked)
             t.setItem(r, 4, QTableWidgetItem(lay.awg))
             t.setItem(r, 5, QTableWidgetItem(lay.wire_color))
             t.setItem(r, 6, QTableWidgetItem(("Yes" if lay.gauge_shown else "No")

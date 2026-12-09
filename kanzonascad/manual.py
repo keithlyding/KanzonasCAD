@@ -299,7 +299,8 @@ are on one layer with one size.</p>
 it (the box shows their layer, empty when they are on several); with nothing selected it
 becomes the current layer. A hidden layer isn't drawn, printed or picked; a locked one
 is drawn but its objects can't be selected or changed. <b>Layers...</b> lists them all (On,
-Locked, color, current layer). Quicker, on the Home tab's Layers group (the layer box, the
+Locked, color, current layer): On shows a light bulb, yellow when the layer is on, and Locked a
+padlock, shut when it is locked; click either to switch it. Quicker, on the Home tab's Layers group (the layer box, the
 layer list, Layers..., Color and the buttons below; the Panel tab has the layer box, the layer
 list, Layers..., Color, Hide layer and Show all too; the Schematic tab the same with the wire
 layer box in place of the layer box) and the Modify menu:</p>
@@ -1539,7 +1540,10 @@ drawing.</li>
 <li><b>Warnings</b>: a wire end or pin almost touching a wire, wire end or pin without joining
 it (also framed in red); a wire end joined to nothing (no wire, no pin: an incoming supply
 drawn that way shows here too); a device without a footprint (see Devices without a
-footprint); a footprint on a panel sheet with no device or strip of its tag on the
+footprint); a device with no tag (a symbol with two pins or more, its tag blank: often a block
+of your own made without a tag prefix; give it one in its properties, or a tag prefix in Block
+properties; terminals, arrows, fan in/out markers and grounds aren't listed); a footprint on a
+panel sheet with no device or strip of its tag on the
 schematics; footprints overlapping each other on a panel sheet (side by side, touching, is
 fine); a footprint not wholly inside the enclosure (see below); text printing smaller than the
 minimum; a source arrow with no destination.</li>
@@ -1551,6 +1555,12 @@ touching its edge from inside is fine. A panel sheet with no such outline isn't 
 scale (0.4" drawn on a 1:4 sheet prints 0.1"). The minimum is 0.08" to start. A text inside
 a detail view's window that the detail view prints at the minimum or more isn't listed: it can
 be read there (a panel's terminal labels, shown larger in a detail).</li>
+<li><b>Mark as OK</b> (right-click a row) is for a problem that is meant: PLC modules that
+interlock, so their footprints overlap. It is no longer listed (the head of the panel counts
+those marked OK), however the objects it is about are moved or retagged; a mark of objects
+erased goes away. <b>Checks</b>, <b>Show problems marked OK</b> lists them again, grayed
+with (OK) after their level; right-click one and <b>Not OK (list it again)</b> takes the mark
+off. Each mark is kept in the project and is one step to undo.</li>
 <li><b>Checks</b> (the button at the head of the panel) ticks each check on or off for this
 project, and sets <b>Minimum text height</b>. Both are kept in the project, and each change
 is one step to undo.</li>
@@ -1617,7 +1627,11 @@ ever joined to each other: a click that would turn the bus back into its own wid
 wires ending on another) isn't taken either, nor one where a wire of it would pass a hair
 (under 1/32" on paper, never more than a quarter of the bus's own spacing, and for a pin
 under 1/32" at its symbol's own size) beside a pin or another wire's end without joining it:
-it would look joined and isn't. <b>Start it on a symbol's pin</b> (a disconnect's L1, L2 or L3, a breaker's T1...)
+it would look joined and isn't. Nor one where a wire of it would lie along another circuit's wire
+already there (another pole's lead, where the drive's leads already leave the way the bus goes,
+say): the two would look like one wire and join, and the command line names the wire; click a
+point that keeps clear of it. Along a wire of its own circuit (its pin's own lead) or a loose
+wire joined to nothing, it is drawn and Clean up makes them one. <b>Start it on a symbol's pin</b> (a disconnect's L1, L2 or L3, a breaker's T1...)
 and it takes that side of the symbol: as many wires as it has pins there, as far apart as they
 are, the first from its first pin and the others from the others, whichever way you head off
 (the first leg leaves the pins square); whichever pin you start on, the next clicks are where
@@ -2382,8 +2396,13 @@ their holes, as many a terminal as its block has (<b>Holes per terminal</b> in t
 3 or 4 on multi-hole blocks).
 The source (the wire the terminals sit on) goes in the first hole of the first terminal, once:
 between the terminals the jumper carries it, so it takes no other hole. Then each terminal's
-other wires (on a junction, its drop) fill the holes in order, terminal by terminal in the
-strip's order. One terminal number may be drawn on several junctions of its wire, up to its
+other wires (on a junction, its drop) go in the holes of the terminal they are drawn on, so the
+plan agrees with the schematic and the wire numbers (2011-19 in a hole of TB902-19); a terminal
+drawn with more wires than holes sends the rest to the group's free holes, in the strip's order.
+That is Project properties, Schematic, <b>Wires on jumpered terminals go</b>: <b>On the terminal each is
+drawn on</b> for new projects; a project from before 0.35.7 keeps <b>In order, filling each
+terminal before the next</b>, where the wires fill the holes in order, terminal by terminal in
+the strip's order (as wires already run in the field are). One terminal number may be drawn on several junctions of its wire, up to its
 holes: each place is a wire in its holes, not a duplicate terminal. More wires than the group's
 holes is said on the command line and the terminal holding the extra wire is marked red
 (<b>Jumpered terminals TB5 (1, 2) have 4 hole(s) for 5 wires</b>); renumber a drop onto
@@ -2592,7 +2611,9 @@ which pin: move it less far, or to one side of the pin. An end put on a pin stil
 there.</td></tr>
 <tr><td>Copy objects</td><td>COPY, CO, CP</td><td>Select, base point, then as many copies as
 you place (Enter ends). A copied wire end less than 0.01" from a pin or another wire is put on
-it.</td></tr>
+it. A copy that would leave a wire running through a pin (joining it to that pin, as the Wire
+command never draws one) isn't placed, and the command line says which pin: place it
+elsewhere.</td></tr>
 <tr><td>Rotate</td><td>ROTATE, RO</td><td>Select, base point, angle (a point or degrees).</td></tr>
 <tr><td>Scale</td><td>SCALE, SC</td><td>Select, base point, factor. Or <b>Reference</b> (R): pick
 two points of a length as drawn (or type it), then type the length it should be: this brings a
@@ -3134,7 +3155,8 @@ outline, its pattern lines lit with a thin bright line.</li>
 <li>Over an object that is <b>already selected</b>, a four-way arrow shows beside the square:
 press there and <b>drag</b> to move the selection, and let go where it goes (on the snap grid,
 and straight with Ortho). Hold <b>Ctrl</b> when you let go to leave the originals and drop a
-<b>copy</b> (a + shows). Undo puts it back. For exact distances use Move or Copy objects.</li>
+<b>copy</b> (a + shows); a copy that would leave a wire running through a pin isn't dropped, as
+Copy objects refuses it. Undo puts it back. For exact distances use Move or Copy objects.</li>
 <li><b>Ctrl+arrow keys</b> move the selection one snap step (Drafting settings, 1/8 inch to
 start) left, right, up or down; <b>Ctrl+Shift+arrow</b> a tenth of a step, for fine placement.
 Each press is one Undo; wires on a moved symbol's pins come along, and objects on locked
@@ -3225,7 +3247,8 @@ and after KanzonasCAD is closed and started again. Their layers come with them: 
 project you paste into doesn't have is added as it was (its color, line type, wire size and
 color); a layer it already has keeps its own. As with every copy, tags and wire numbers you
 typed are left blank in what you paste, for you to type, and arrows aren't joined to the
-originals (Device tags, Copies).</li>
+originals (Device tags, Copies). As with Copy objects, a paste that would leave a wire running
+through a pin isn't placed, and the command line says which: click elsewhere.</li>
 <li><b>Delete</b> erases the selection.</li>
 </ul>
 

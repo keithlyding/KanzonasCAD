@@ -1013,7 +1013,8 @@ class CadView(QWidget):
             if not self.layer_visible(e.layer) or self.layer_locked(e.layer):
                 continue
             if poly is None:
-                hit = (e.crosses(rect) or e.inside(rect)) if crossing else e.inside(rect)
+                # (inside first: a box test, where crosses walks every piece)
+                hit = (e.inside(rect) or e.crosses(rect)) if crossing else e.inside(rect)
             elif crossing:
                 hit = poly.touches(self._drag_outline(e), e.bbox())
             else:
@@ -1291,25 +1292,34 @@ class CadView(QWidget):
                 dx, dy = self._drag_delta(d, self.to_world(e.position()), copy)
                 if abs(dx) > 1e-12 or abs(dy) > 1e-12:
                     sheet = self.sheet()
-                    with self.edit("Copy" if copy else "Move") as ed:
-                        new = set()
-                        moved = [ent.moved(dx, dy) for ent in d["ents"]]
-                        if copy:
-                            from .tags import retag_copies
-                            from . import udts
-                            found = udts.copied(sheet, [ent.id for ent in d["ents"]])
-                            made = {}
-                            for ent, c in zip(d["ents"], retag_copies(self.project, sheet,
-                                                                      moved)):
-                                c.id = None
-                                made[ent.id] = ed.add(sheet, c)
-                                new.add(made[ent.id].id)
-                            # (a placed UDT copied whole: one of its own, 0.30)
-                            udts.adopt_copies(ed, self.project, sheet, found, made)
-                        else:
-                            for c in moved:
-                                ed.change(sheet, c)
-                                new.add(c.id)
+                    try:
+                        with self.edit("Copy" if copy else "Move") as ed:
+                            new = set()
+                            moved = [ent.moved(dx, dy) for ent in d["ents"]]
+                            if copy:
+                                from .tags import retag_copies
+                                from . import udts
+                                found = udts.copied(sheet, [ent.id for ent in d["ents"]])
+                                made = {}
+                                for ent, c in zip(d["ents"], retag_copies(self.project, sheet,
+                                                                          moved)):
+                                    c.id = None
+                                    made[ent.id] = ed.add(sheet, c)
+                                    new.add(made[ent.id].id)
+                                # (a copied wire across a pin: refused, as Copy refuses it)
+                                hit = C.copies_cross(sheet, list(made.values()))
+                                if hit:
+                                    raise C._CrossesPin(hit)
+                                # (a placed UDT copied whole: one of its own, 0.30)
+                                udts.adopt_copies(ed, self.project, sheet, found, made)
+                            else:
+                                for c in moved:
+                                    ed.change(sheet, c)
+                                    new.add(c.id)
+                    except C._CrossesPin as why:
+                        C.say_crossed(self, why.args[0], "drop the copy elsewhere", "Copied")
+                        self.update()
+                        return
                     self.set_selection(new)
                     self.messaged.emit("%s %d object(s)" % ("Copied" if copy else "Moved",
                                                             len(new)))

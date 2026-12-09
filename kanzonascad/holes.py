@@ -13,6 +13,12 @@ number may be drawn on several junctions of its wire: each one is another wire i
 More wires than the group's holes: those past the last hole have none, and the group is said
 on the command line and marked red (over), as a distribution block with too many outlets.
 
+With the project's hole_order "drawn" (Project settings, Wires on jumpered terminals go; new
+projects), each wire takes the first free hole of the terminal it is drawn on, so the plan
+and the wire numbers agree (2011-19 in a hole of TB902-19); a terminal drawn with more wires
+than holes sends the rest, in order, to the group's free holes. "order" (projects from
+before 0.35.7) fills the group's holes in order, terminal by terminal.
+
 A terminal on no jumper is left as before (one wire on each side)."""
 
 from . import strips
@@ -37,7 +43,8 @@ class Entry:
     terminal drawn where it is (sheet, insert, pin name), whether it is the source, and its
     hole: (row number, hole 1...) or None past the last."""
 
-    def __init__(self, side, place, source=False):
+    def __init__(self, side, place, source=False, row=None):
+        self.row = row
         self.numbers = list(side.wires)
         self.to = list(side.to)
         self.place = place
@@ -79,7 +86,7 @@ def _entries(ctx, strip, g):
                 if key not in seen_runs:
                     seen_runs.add(key)
                     side = strips._side(ctx, s, e, rp, pts.get(rp), nets)
-                    g.entries.append(Entry(side, (s, e, rp), source=not g.entries))
+                    g.entries.append(Entry(side, (s, e, rp), source=not g.entries, row=r.num))
                 else:
                     g.jumpered.add((s.id, e.id, rp))
                 # (a wire in a hole whether or not it is numbered or lands anywhere)
@@ -87,21 +94,38 @@ def _entries(ctx, strip, g):
                 if on_branch:
                     side = strips._side(ctx, s, e, bp, pts.get(bp), on_branch)
                     side.to = strips.branch_to(s, e, branch, ctx)
-                    g.entries.append(Entry(side, (s, e, bp)))
+                    g.entries.append(Entry(side, (s, e, bp), row=r.num))
                 continue
             for name in strips.place_pins(r, e):
                 if name is None or name not in pts or not strips.pin_wires(ctx, s, pts[name]):
                     continue
                 side = strips._side(ctx, s, e, name, pts[name])
-                g.entries.append(Entry(side, (s, e, name), source=not g.entries))
+                g.entries.append(Entry(side, (s, e, name), source=not g.entries, row=r.num))
 
 
-def _fill(g):
+def _fill(g, drawn=False):
     holes = [(r.num, k + 1) for r in g.rows for k in range(of_row(r))]
-    for i, x in enumerate(g.entries):
-        if i < len(holes):
-            x.hole = holes[i]
-            g.at[holes[i][0]][holes[i][1]] = x
+    if not drawn:
+        for i, x in enumerate(g.entries):
+            if i < len(holes):
+                x.hole = holes[i]
+                g.at[holes[i][0]][holes[i][1]] = x
+        return
+    free = {}
+    for h in holes:
+        free.setdefault(h[0], []).append(h)
+    rest = []
+    for x in g.entries:
+        mine = free.get(x.row)
+        if mine:
+            x.hole = mine.pop(0)
+            g.at[x.hole[0]][x.hole[1]] = x
+        else:
+            rest.append(x)
+    spare = [h for h in holes if h in free.get(h[0], ())]
+    for x, h in zip(rest, spare):
+        x.hole = h
+        g.at[h[0]][h[1]] = x
 
 
 def groups(project, found=None):
@@ -119,7 +143,7 @@ def groups(project, found=None):
                 ctx = strips.context(project)
             g = Group(st, rows)
             _entries(ctx, st, g)
-            _fill(g)
+            _fill(g, project.settings.get("hole_order", "order") == "drawn")
             out.append(g)
     return out
 
@@ -127,6 +151,7 @@ def groups(project, found=None):
 def _signature(project):
     return (tuple((s.id, s.version) for s in project.sheets),
             repr(project.settings.get(strips.SETTING)),
+            project.settings.get("hole_order"),
             tuple(sorted((b.name, b.holes) for b in project.blocks.values()
                          if getattr(b, "holes", 0))))
 

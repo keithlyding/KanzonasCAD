@@ -6,6 +6,25 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.35.7
+
+**New**
+- Check project: right-click a row and pick Mark as OK for a problem that is meant, such as
+  PLC modules whose footprints interlock. It stops being listed; Checks, Show problems marked
+  OK lists those again.
+- Check project warns about a device with no tag, such as a block of your own made without a
+  tag prefix.
+- Layers...: the On column shows a light bulb (lit when on) and Locked a padlock.
+- Project properties, Schematic: "Wires on jumpered terminals go" puts each wire in a hole of
+  the terminal the schematic draws it on, so the terminal plan agrees with the wire numbers.
+  New projects start with it; projects made before keep their holes as they were.
+
+**Fixed**
+- Copy, Paste and Ctrl+drag no longer put a wire across a terminal's or device's pin,
+  joining it to the wire; they say so and let you place it elsewhere, as Move and Wire do.
+- Bus no longer draws a wire lying along another circuit's wire, which joined the two.
+- A window or lasso over a busy panel keeps up with the mouse better.
+
 ## 0.35.6
 
 **New**

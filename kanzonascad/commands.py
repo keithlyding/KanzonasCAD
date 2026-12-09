@@ -800,17 +800,24 @@ class CopyCmd(_TwoPoint):
         sheet = self.ctx.sheet()
         from . import udts
         found = udts.copied(sheet, [e.id for e in self.ents])
-        with self.ctx.edit("Copy") as ed:
-            made = [ed.add(sheet, e) for e in retag_copies(self.ctx.project, sheet,
-                                                           self.result(p))]
-            _cut_under(self.ctx, ed, sheet, made)
-            # (a copied wire's end left a hair from a pin or another wire is put on it, as
-            # Stretch does: the long battery, seed 5052, 0.0037" from a wire)
-            pull_on(ed, sheet, [(e.id, i) for e in made if isinstance(e, M.Wire)
-                                for i in (0, -1)])
-            # (a placed UDT copied whole: a placed UDT of its own, 0.30)
-            udts.adopt_copies(ed, self.ctx.project, sheet, found,
-                              {e.id: c for e, c in zip(self.ents, made)})
+        try:
+            with self.ctx.edit("Copy") as ed:
+                made = [ed.add(sheet, e) for e in retag_copies(self.ctx.project, sheet,
+                                                               self.result(p))]
+                _cut_under(self.ctx, ed, sheet, made)
+                # (a copied wire's end left a hair from a pin or another wire is put on it, as
+                # Stretch does: the long battery, seed 5052, 0.0037" from a wire)
+                pull_on(ed, sheet, [(e.id, i) for e in made if isinstance(e, M.Wire)
+                                    for i in (0, -1)])
+                hit = copies_cross(sheet, made)
+                if hit:
+                    raise _CrossesPin(hit)
+                # (a placed UDT copied whole: a placed UDT of its own, 0.30)
+                udts.adopt_copies(ed, self.ctx.project, sheet, found,
+                                  {e.id: c for e, c in zip(self.ents, made)})
+        except _CrossesPin as why:
+            say_crossed(self.ctx, why.args[0], "place the copy elsewhere", "Copied")
+            return
         self.last = p
 
 
@@ -1243,13 +1250,31 @@ def _write_drag(ctx, name, sheet, got, olds, line, then=None):
     return True
 
 
-def say_crossed(ctx, hit, what):
+def copies_cross(sheet, made):
+    """(symbol, pin name) of the first pin a copied or pasted wire (made: what the step
+    placed) runs through, anywhere but its own two ends, of a symbol that was there before,
+    or None. The Wire command refuses such a wire; a copied one lay along the wire on that
+    pin and wired the two together (the battery, seed 8421: a motor lead copied half an inch
+    over, across a terminal's pin, numbered a tap of the wire on the terminal's other side)."""
+    from .wires import _met
+    mine = {e.id for e in made}
+    for w in made:
+        cur = sheet.entities.get(w.id)
+        if not isinstance(cur, M.Wire):
+            continue
+        for key in sorted(_met(sheet, [tuple(q) for q in cur.points], cur.id), key=str):
+            if key[0] == "pin" and key[1] not in mine and key[1] in sheet.entities:
+                return sheet.entities[key[1]], key[2]
+    return None
+
+
+def say_crossed(ctx, hit, what, done="Moved"):
     """Says why a move was refused: hit, (symbol, pin name), a pin a moved wire's run would
     pass through and so join to it (the owner, Dec 4 2026: Move refuses that, as grip drags
     do, rather than leave a run lying on a pin); what: what to do instead."""
     e, n = hit
-    ctx.message("Moved there, the wire would pass through pin %s of %s and join it to the "
-                "wire: %s" % (n, e.attrs.get("TAG") or e.block, what))
+    ctx.message("%s there, the wire would pass through pin %s of %s and join it to the "
+                "wire: %s" % (done, n, e.attrs.get("TAG") or e.block, what))
 
 
 def _drags_clear(ed, sheet, olds, line=None):
@@ -1426,43 +1451,51 @@ class PasteCmd(Command):
     def point(self, p):
         sheet = self.ctx.sheet()
         ids = set()
-        with self.ctx.edit("Paste") as ed:
-            project = self.ctx.project
-            # (their layers the project doesn't have, as they were where they were copied:
-            # color, line type, wire size...; a layer it has keeps its own, the owner, 0.18.4)
-            used = {e.layer for e in self.ents}
-            for e in self.ents:
-                if isinstance(e, M.Insert) and e.block in self.blocks:
-                    used.update(x.layer for x in self.blocks[e.block].entities)
-            for name in sorted(used):
-                if name and name not in project.layers:
-                    d = self.layers.get(name)
-                    ed.layer(name, None, M.Layer.from_dict(d).to_dict() if d is not None
-                             else M.Layer(name).to_dict())
-            names = {}
-            for e in self.ents:
-                if isinstance(e, M.Insert) and e.block in self.blocks:
-                    # (a footprint pasted where a symbol has its name: kept apart, 0.18)
-                    d = self.blocks[e.block]
-                    pname = M.project_block_name(project, e.block, d.kind)
-                    names[e.block] = pname
-                    if pname not in project.blocks:
-                        ed.block(M.renamed_block(d, pname))
-            from .tags import retag_copies
-            placed = []
-            for e in self.result(p):
-                if isinstance(e, M.Insert):
-                    e.block = names.get(e.block, e.block)
-                    e.defn = project.blocks.get(e.block, e.defn)
-                    e._world = None
-                placed.append(e)
-            made = [ed.add(sheet, e) for e in retag_copies(self.ctx.project, sheet, placed)]
-            ids.update(e.id for e in made)
-            _cut_under(self.ctx, ed, sheet, made)
-            # (a placed UDT copied whole: a placed UDT of its own here, 0.30)
-            from .udts import adopt_copies
-            adopt_copies(ed, self.ctx.project, sheet, self.udts,
-                         {e.id: c for e, c in zip(self.ents, made) if e.id is not None})
+        try:
+            with self.ctx.edit("Paste") as ed:
+                project = self.ctx.project
+                # (their layers the project doesn't have, as they were where they were copied:
+                # color, line type, wire size...; a layer it has keeps its own, the owner, 0.18.4)
+                used = {e.layer for e in self.ents}
+                for e in self.ents:
+                    if isinstance(e, M.Insert) and e.block in self.blocks:
+                        used.update(x.layer for x in self.blocks[e.block].entities)
+                for name in sorted(used):
+                    if name and name not in project.layers:
+                        d = self.layers.get(name)
+                        ed.layer(name, None, M.Layer.from_dict(d).to_dict() if d is not None
+                                 else M.Layer(name).to_dict())
+                names = {}
+                for e in self.ents:
+                    if isinstance(e, M.Insert) and e.block in self.blocks:
+                        # (a footprint pasted where a symbol has its name: kept apart, 0.18)
+                        d = self.blocks[e.block]
+                        pname = M.project_block_name(project, e.block, d.kind)
+                        names[e.block] = pname
+                        if pname not in project.blocks:
+                            ed.block(M.renamed_block(d, pname))
+                from .tags import retag_copies
+                placed = []
+                for e in self.result(p):
+                    if isinstance(e, M.Insert):
+                        e.block = names.get(e.block, e.block)
+                        e.defn = project.blocks.get(e.block, e.defn)
+                        e._world = None
+                    placed.append(e)
+                made = [ed.add(sheet, e) for e in retag_copies(self.ctx.project, sheet,
+                                                               placed)]
+                ids.update(e.id for e in made)
+                _cut_under(self.ctx, ed, sheet, made)
+                hit = copies_cross(sheet, made)
+                if hit:
+                    raise _CrossesPin(hit)
+                # (a placed UDT copied whole: a placed UDT of its own here, 0.30)
+                from .udts import adopt_copies
+                adopt_copies(ed, self.ctx.project, sheet, self.udts,
+                             {e.id: c for e, c in zip(self.ents, made) if e.id is not None})
+        except _CrossesPin as why:
+            say_crossed(self.ctx, why.args[0], "paste it elsewhere", "Pasted")
+            return
         self.ctx.set_selection(ids)
         self.finish()
 
@@ -2018,6 +2051,48 @@ def _ends_on_each_other(paths):
                 if i != j and any(G.dist_to_segment(e, a, b) <= 1e-9 for a, b in zip(r, r[1:])):
                     return True
     return False
+
+
+BUS_ALONG_WHY = "a wire of it would lie along wire %s (the two would look like one wire): " \
+    "click a point that keeps it clear first"
+BUS_ALONG = "Not drawn: " + BUS_ALONG_WHY
+
+
+def _bus_along(sheet, paths):
+    """The number (or "?") of the first wire already there that a wire of the bus would lie
+    along for some length, joining another circuit to it, or None. From pins whose wires
+    already leave that way, the bus ran over another circuit's wire, and Clean up made the two
+    circuits one (the battery, seed 8362: a drive's T1-T3 bused out along their own motor
+    leads, one crossing another's lead). A wire whose circuit reaches no pin but those the bus
+    wire's own does (its lead from the same pin, or a stub joined to nothing) is left to Clean
+    up: it joins nothing new."""
+    from .wires import along, joined
+    for q in paths:
+        q = [tuple(x) for x in q]
+        mine = None
+        for o in along(sheet, q):
+            if mine is None:
+                ids = joined(sheet, q[0]) | joined(sheet, q[-1])
+                mine = (ids, _circuit_pins(sheet, ids, (q[0], q[-1])))
+            if o.id in mine[0]:
+                continue
+            if _circuit_pins(sheet, joined(sheet, o.points[0])) - mine[1]:
+                return o.num or "?"
+    return None
+
+
+def _circuit_pins(sheet, ids, more=()):
+    """{(insert id, pin name)} at the ends of the wires ids (and at the points more)."""
+    from .wires import pins_on
+    out = set()
+    pts = list(more)
+    for i in ids:
+        w = sheet.entities.get(i)
+        if isinstance(w, M.Wire):
+            pts += [w.points[0], w.points[-1]]
+    for q in pts:
+        out |= {(e.id, name) for e, name in pins_on(sheet, q)}
+    return out
 
 
 def _bus_near_miss(sheet, paths, spacing=None):
@@ -3147,6 +3222,9 @@ class BusCmd(Command):
         if near is not None:
             return "a wire of it would pass %s %s off without joining it (it would look " \
                 "joined): click a point that keeps it clear first" % (near[0], _fmt(near[1]))
+        over = _bus_along(sheet, paths)
+        if over is not None:
+            return BUS_ALONG_WHY % over
         return None
 
     def _why_not_landed(self, sheet, p):
@@ -3237,12 +3315,15 @@ class BusCmd(Command):
             into = hit is None and not back and _ends_on_each_other(paths)
             near = None if hit is not None or back or into else \
                 _bus_near_miss(sheet, paths, self.spacing if len(paths) > 1 else None)
-            if hit is not None or back or into or near is not None:
+            over = None if hit is not None or back or into or near is not None else \
+                _bus_along(sheet, paths)
+            if hit is not None or back or into or near is not None or over is not None:
                 # (back over the wires it carries on, whichever way it was drawn: onto wires
                 # side by side too; the battery, 0.22.4, seed 468)
                 self.ctx.message(_through_message(hit) if hit is not None else
                                  BACK_OVER_OWN if back else BUS_INTO_ITSELF if into else
-                                 BUS_NEAR_MISS % (near[0], _fmt(near[1])))
+                                 BUS_NEAR_MISS % (near[0], _fmt(near[1])) if near is not None
+                                 else BUS_ALONG % over)
                 if closing:
                     self.finish()               # (Esc: nothing drawn)
                     return

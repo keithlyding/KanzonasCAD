@@ -155,10 +155,10 @@ class _GlyphEngine(QIconEngine):
         return _GlyphEngine(self.char, self.color)
 
 
-def icon_named(name):
-    """Icon by Material Design Icons name, tinted for the current theme (empty icon if the
-    icon font isn't available)."""
-    color = _icon_color()
+def icon_named(name, color=None):
+    """Icon by Material Design Icons name, tinted for the current theme, or in color (a lit
+    layer's bulb); an empty icon if the icon font isn't available."""
+    color = color or _icon_color()
     if _load_font():
         code = _font["chars"].get(name)
         if code:

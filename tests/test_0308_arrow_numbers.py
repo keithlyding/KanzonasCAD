@@ -318,13 +318,15 @@ class TypedCopiesBlankTest(Base):
     def test_the_battery_check_a_copy_dropped_across_a_destination(self):
         # (the long battery, 0.31.3, seed 202611302, step 1387: a wire with a typed number
         # copied across a destination arrow's pin joins its source's wire and takes its number,
-        # the same conductor: BC.copies_blank took it for a copy keeping a typed number)
+        # the same conductor: BC.copies_blank took it for a copy keeping a typed number. Since
+        # 0.35.7 a copy across a pin is refused, as a wire drawn across one is: the copy here
+        # ends on the arrow's pin, joining it the same way)
         from tests import battery_checks as BC
         self.lock_all()
         name = self.now(self.src).attrs["TAG"]
         self.place(DST, (12.0, 3.0), name)
         with self.p.edit("w") as ed:
-            w3 = ed.add(self.s, M.Wire([(11.5, 5.0), (12.5, 5.0)]))
+            w3 = ed.add(self.s, M.Wire([(12.0, 5.0), (13.0, 5.0)]))
         with self.p.edit("n") as ed:
             wirenums.set_number(ed, self.p, self.s, self.s.entities[w3.id], "9077")
         before = set(self.s.entities)

@@ -2,7 +2,9 @@
 miss"): every problem found in the project in one list, each an error, a warning or
 information, with its sheet, grid zone and what it is about; a click on one goes to it (the
 Check project panel, checks_panel.py). Each check can be turned off, kept in the project
-(settings "checks_off").
+(settings "checks_off"). A problem meant as drawn (PLC modules interlocking, so their
+footprints overlap) can be marked OK (settings "checks_ok", ok_key): it is no longer listed
+unless the panel shows those too.
 
 Most of what it lists is already worked out once per change for the red marks on the drawing
 (dupes.py, nearmiss.py, holes.py) or the status bar (missing_fp.py); this module only reads
@@ -33,6 +35,7 @@ CHECKS = [
     ("near_miss", "Wire ends and pins almost touching without joining", WARNING),
     ("open_ends", "Wire ends joined to nothing", WARNING),
     ("no_footprint", "Devices without a footprint", WARNING),
+    ("no_tag", "Devices without a tag", WARNING),
     ("lost_device", "Footprints with no schematic device", WARNING),
     ("overlap", "Footprints overlapping each other", WARNING),
     ("outside", "Footprints not wholly inside the enclosure", WARNING),
@@ -46,14 +49,54 @@ class Problem:
     """One line of the list: its level, the check that found it, what it says, the sheet
     (None for the whole project), a box on that sheet to show and the ids to select."""
 
-    __slots__ = ("level", "check", "text", "sheet", "box", "ids")
+    __slots__ = ("level", "check", "text", "sheet", "box", "ids", "ok")
 
     def __init__(self, level, check, text, sheet=None, box=None, ids=()):
+        self.ok = False
         self.level, self.check, self.text = level, check, text
         self.sheet, self.box, self.ids = sheet, box, tuple(ids)
 
     def key(self):
         return (self.check, self.text, self.sheet.id if self.sheet is not None else "")
+
+    def ok_key(self):
+        """What a mark as OK keeps: the check, the sheet and the ids it is about (so it stays
+        when they are moved or retagged), or its text when it is about no object."""
+        sheet = self.sheet.id if self.sheet is not None else ""
+        what = sorted(self.ids) if self.ids else self.text
+        return [self.check, sheet, what]
+
+
+def marked_ok(project):
+    """The ok_key()s of the problems marked OK in this project."""
+    out = []
+    for k in project.settings.get("checks_ok") or ():
+        if isinstance(k, (list, tuple)) and len(k) == 3:
+            out.append([k[0], k[1], list(k[2]) if isinstance(k[2], (list, tuple)) else k[2]])
+    return out
+
+
+def is_ok(project, problem, marks=None):
+    return problem.ok_key() in (marked_ok(project) if marks is None else marks)
+
+
+def with_marks(project, problems, ok):
+    """The project's "checks_ok" with problems marked OK (ok) or not; marks of objects gone
+    from the project dropped."""
+    keep = []
+    for k in marked_ok(project):
+        sheet = project.sheet_by_id(k[1]) if k[1] != "" else None
+        if isinstance(k[2], list) and (sheet is None or
+                                       not any(i in sheet.entities for i in k[2])):
+            continue
+        keep.append(k)
+    for p in problems:
+        k = p.ok_key()
+        if ok and k not in keep:
+            keep.append(k)
+        elif not ok and k in keep:
+            keep.remove(k)
+    return keep
 
 
 def checks_off(project):
@@ -93,16 +136,19 @@ def _name(e):
     return (e.attrs.get("TAG") or "").strip().upper() or e.block
 
 
-def run(project, only=None):
+def run(project, only=None, marked=False):
     """[Problem] for every check on (or the checks in only), errors first, then by check and
-    sheet order."""
+    sheet order; those marked OK left out (marked: listed too, their ok set)."""
     off = checks_off(project)
+    marks = marked_ok(project)
     out = []
     for key, _title, level in CHECKS:
         if key in off or (only is not None and key not in only):
             continue
         for p in _FIND[key](project, level):
-            out.append(p)
+            p.ok = bool(marks) and is_ok(project, p, marks)
+            if marked or not p.ok:
+                out.append(p)
     order = {s.id: i for i, s in enumerate(project.sheets)}
     rank = {k: i for i, (k, _t, _l) in enumerate(CHECKS)}
     out.sort(key=lambda p: (LEVELS.index(p.level), rank[p.check],
@@ -290,6 +336,28 @@ def _no_footprint(project, level):
                       % _name(e), s, _tag_box(e), (e.id,))
 
 
+def no_tag(e):
+    """A device on a schematic sheet with no tag where it should have one: a symbol of a
+    device (two pins or more; not a terminal, an arrow or a fan in/out marker), its TAG blank.
+    A block of one's own made without a tag prefix is one (the owner's IO-Link master, Dec
+    2026); a ground, one pin, is not."""
+    from . import fans, strips
+    d = e.defn
+    return (d is not None and d.kind == "symbol" and d.role in ("device", "parent") and
+            len(d.pins) >= 2 and d.wiring != "link" and not fans.is_marker(e) and
+            not strips.is_terminal(e) and not (e.attrs.get("TAG") or "").strip())
+
+
+def _no_tag(project, level):
+    for s in project.sheets:
+        if s.kind == "panel":
+            continue
+        for e in s.inserts():
+            if no_tag(e):
+                yield Problem(level, "no_tag", "Device %s has no tag" % e.block, s, e.bbox(),
+                              (e.id,))
+
+
 def _lost_device(project, level):
     from . import dupes
     for s, e, t, what in dupes.lost_footprints(project):
@@ -468,14 +536,15 @@ def _inches(v):
 _FIND = {"dup_tags": _dup_tags, "dup_wires": _dup_wires, "dup_sources": _dup_sources,
          "dup_terminals": _dup_terminals, "dup_footprints": _dup_footprints, "outlets": _outlets, "lost_parent": _lost_parent,
          "lost_source": _lost_source, "near_miss": _near_miss, "open_ends": _open_ends,
-         "no_footprint": _no_footprint, "lost_device": _lost_device, "overlap": _overlap,
+         "no_footprint": _no_footprint, "no_tag": _no_tag, "lost_device": _lost_device, "overlap": _overlap,
          "outside": _outside,
          "small_text": _small_text, "no_catalog": _no_catalog}
 
 
 def counts(problems):
-    """{level: how many}."""
+    """{level: how many} of the problems not marked OK."""
     out = {lv: 0 for lv in LEVELS}
     for p in problems:
-        out[p.level] += 1
+        if not p.ok:
+            out[p.level] += 1
     return out

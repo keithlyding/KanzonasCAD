@@ -121,7 +121,34 @@ def _near_misses(sheet, pts, wid):
 def _overlaps(sheet, pts, wid):
     """How many runs of other wires lie along the path's own (drawn over one another, two
     wires look like one)."""
-    n = 0
+    return sum(1 for _o in along(sheet, pts, wid))
+
+
+def joined(sheet, p, skip=(), tol=TOL):
+    """The ids of the wires joined to point p through wires alone (end to end, or an end on
+    another's middle; not through a symbol's pins): its circuit on the sheet, as drawn.
+    skip: wire ids left out."""
+    todo = [w for w in _near(sheet, p, tol)
+            if isinstance(w, Wire) and w.id not in skip and w.distance(p) <= tol]
+    out = {w.id for w in todo}
+    while todo:
+        w = todo.pop()
+        ends = (w.points[0], w.points[-1])
+        bb = w.bbox()
+        for o in sheet.query((bb[0] - tol, bb[1] - tol, bb[2] + tol, bb[3] + tol)):
+            if not isinstance(o, Wire) or o.id in out or o.id in skip:
+                continue
+            if any(o.distance(q) <= tol for q in ends) or \
+                    any(w.distance(q) <= tol for q in (o.points[0], o.points[-1])):
+                out.add(o.id)
+                todo.append(o)
+    return out
+
+
+def along(sheet, pts, wid=None):
+    """The other wires (not wid) with a run lying along the path's own for some length (drawn
+    over one another, two wires look like one), once for each such run, in the path's
+    order."""
     for a, b in zip(pts, pts[1:]):
         L = G.dist(a, b)
         if L <= TOL:
@@ -143,8 +170,7 @@ def _overlaps(sheet, pts, wid):
                 t0, t1 = sorted(((c[0] - a[0]) * ux + (c[1] - a[1]) * uy,
                                  (d[0] - a[0]) * ux + (d[1] - a[1]) * uy))
                 if min(t1, L) - max(t0, 0.0) > TOL:
-                    n += 1
-    return n
+                    yield o
 
 
 def stretch_ends(sheet, settings, w, ends, skip=()):
