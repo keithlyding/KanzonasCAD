@@ -6,6 +6,30 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.35.1
+
+**New**
+- A footprint's own attributes (added with Add attribute, like IPA on a drive) can be shown on
+  its label: double-click the footprint and tick it under Shown on it. It's written at the
+  label's size. Attributes added to a device's symbol come over to its footprint too.
+- Joined lines (Block properties): make one label line from two attributes, such as
+  IP = {IPNET}.{IPHOST}. Type the network part once with all the drives selected in the
+  Properties panel, then each drive's own number.
+
+**Fixed**
+- A footprint with stacked ratings and an attribute shown on its label could fail to draw.
+
+## 0.35
+
+**New**
+- Simplify (Modify menu, Home tab, or type SIMPLIFY): removes the detail you don't need from a
+  drawing, such as one from a manufacturer's website. Choose what goes: duplicates and overlaps
+  (the picture doesn't change), small details under a size you set (screw threads, logos, tiny
+  fillets), or everything but the outline and its mounting holes. What would go is selected on
+  the drawing before you say OK, and one Undo puts it all back.
+- Simplify opens by itself after Import DXF or Import PDF, on what came in. Untick "Offer after
+  each Import DXF or PDF" in it to stop that.
+
 ## 0.34.14
 
 **New**

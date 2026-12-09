@@ -547,6 +547,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self._cmd_act("erase", "&Erase", C.EraseCmd, "Erase")
         self._cmd_act("trim", "&Trim", C.TrimCmd, "Trim")
         self._cmd_act("join", "&Join", C.JoinCmd, "Join")
+        self._cmd_act("simplify", "Simplif&y...", C.SimplifyCmd, "Simplify")
         self._cmd_act("scoot", "Sc&oot", C.ScootCmd, "Scoot")
         self._cmd_act("align_dev", "&Align devices", C.AlignDevicesCmd, "Align")
         self._cmd_act("align_obj", "Align ob&jects", C.AlignObjectsCmd, "Align")
@@ -911,7 +912,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 m.addSeparator() if k is None else m.addAction(a[k])
         m = mb.addMenu("&Modify")
         for k in ("properties", None, "move", "copy", "rotate", "scale", "mirror", "stretch",
-                  "array", "array_edit", "offset", "erase", "trim", "join", "number", None,
+                  "array", "array_edit", "offset", "erase", "trim", "join", "simplify", "number", None,
                   "scoot", "align_dev", "align_obj", "distribute", None, "trim_wire", "wire_label", "wire_size", "wire_color", "del_wire", "del_dot", "clean_wires", "del_comp", None,
                   "dim_units", "object_color", "FPLABEL", None, "lay_off", "lay_iso",
                   "lay_on", "lay_lock", "lay_unlock"):
@@ -1002,7 +1003,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                                a["arc"], a["text"], a["mtext"], a["hatch"], a["number"]]),
             ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["scale"], a["mirror"],
                                  a["stretch"], a["array"], a["array_edit"], a["offset"],
-                                 a["erase"], a["trim"], a["join"], a["explode"]]),
+                                 a["erase"], a["trim"], a["join"], a["simplify"],
+                                 a["explode"]]),
             ("Clipboard", "small", [a["cut"], a["copy_clip"], a["paste"], a["select_all"]]),
             # (the owner, 0.17.4: "I also need the measuring tool repeated in home and
             # schematic tabs")
@@ -2106,6 +2108,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             return
         self._dxf_report(rep)
         d.view.zoom("extents")
+        self.offer_simplify(d.view, rep.get("ids"))
 
     def import_picture(self, path=None, at=None):
         """Import picture or SVG into this sheet...: a picture kept in the project, 2" wide on
@@ -2149,6 +2152,25 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self._say(msg)
         return rep["ids"]
 
+    def ask_simplify(self, count, show):
+        """The Simplify window: how to simplify count objects; show(opts) works it out and
+        selects what would go (a Plan). Returns the options for simplify.plan, or None (a
+        test replaces it)."""
+        from .dialogs import simplify_dialog
+        return simplify_dialog(self, count, show, self.settings)
+
+    def offer_simplify(self, view, ids):
+        """After Import DXF or PDF (0.35; the owner: "Command + after import"): the Simplify
+        window on what came in, unless it was turned off in it ("Offer after each import")."""
+        if not ids or str(self.settings.value("simplify_after_import", True)).lower() in (
+                "false", "0"):
+            return
+        sheet = view.sheet()
+        ents = [sheet.entities[i] for i in ids if i in sheet.entities]
+        if any(e.kind in ("line", "polyline", "arc", "circle") for e in ents):
+            C.simplify_objects(view, ents)
+            view.update()
+
     def ask_pdf_import(self, path, pages, k):
         """The Import PDF window: {"page", "scale", "filled"} or None (a test replaces it)."""
         from .dialogs import pdf_import_dialog
@@ -2189,6 +2211,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             if at is None:
                 d.view.zoom("extents")
         d.view.update()
+        self.offer_simplify(d.view, rep["ids"])
         return rep["ids"]
 
     def _pdf_report(self, rep):
@@ -2260,6 +2283,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         Open... does. A project opens."""
         d = self.doc()
         imported = []
+        dropped = []                    # (DXFs and DWGs: Simplify offered once for all)
         for path in paths:
             if path.lower().endswith(fileio.PICTURE_TYPES + (".svg",)):
                 if d is not None:
@@ -2296,6 +2320,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             self.settings.setValue("import_dir", os.path.dirname(path))
             self._dxf_report(rep)
             imported += rep["ids"]
+            dropped += rep["ids"]
             bb = rep.get("bbox")
             if bb is not None:
                 # the next file goes beside this one, not on top of it
@@ -2307,6 +2332,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if imported:
             d.view.set_selection(set(imported))
             d.view.update()
+        if dropped:
+            self.offer_simplify(d.view, dropped)
         return imported
 
     def _dxf_report(self, rep):
@@ -5308,7 +5335,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                   "line", "polyline", "rect", "circle", "circle_d", "circle_2p", "circle_3p",
                   "circle_ttr", "arc", "text", "move", "copy", "rotate",
                   "scale", "mirror", "array", "array_edit", "offset", "dash_box", "dash_poly", "detail", "ladder", "number",
-                  "erase", "trim", "join", "paste",
+                  "erase", "trim", "join", "simplify", "paste",
                   "scoot", "align_dev", "align_obj", "distribute", "trim_wire", "wire_label", "wire_size", "wire_color", "del_wire", "del_dot",
                   "clean_wires", "del_comp", "wire_layers"):
             a[k].setEnabled(has)
