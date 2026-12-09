@@ -8627,7 +8627,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if not t or not re.fullmatch(r".+-" + re.escape(t) + r"[a-z]*", n):
                 return False
             base = n[:n.rindex("-" + t)]
-            return m == base or (m.startswith(base) and TAP_END.fullmatch(m[len(base):]))
+            # (or an output of base already found, whatever its terminal's number: 219 into
+            # TB4-X815, 219-X815 into TB6-30, 219-30 out, the build's seed 787, step 149)
+            return m == base or (m.startswith(base) and TAP_END.fullmatch(m[len(base):])) or (
+                m in made and m.startswith(base + "-"))
 
         def meet(sw, n, m, here):
             # (joined, directly or through other wires of the numbers on that pole: 106-11a2
@@ -8659,19 +8662,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 bool(TAP_END.fullmatch(rest)) or
                 (bool(re.fullmatch(r"\d+|[a-z]+", rest)) and bool(TAP_END.search(m))))
         if wirenums.terminal_mode(p) == "suffix":
-            for sh in p.sheets:
-                sw = list(sh.wires())
-                for e in sh.inserts():
-                    if not BC._has_term(e) or e.defn is None or e.defn.kind != "symbol":
-                        continue
-                    at = dict(e.pin_points())
-                    for pole, t in zip(terminal_poles(e), pole_numbers(e)):
-                        here = {w.num for w in sw if w.num for n in pole
-                                if n in at and w.touches(at[n], 1e-6)}
-                        for n in here:
-                            if any(n != m and (deeper(n, m) or through(n, m, t))
-                                   and not meet(sw, n, m, here) for m in here):
-                                made.add(n)
+            # (again until nothing new: an output found feeds the next terminal's)
+            grown = True
+            while grown:
+                grown = False
+                for sh in p.sheets:
+                    sw = list(sh.wires())
+                    for e in sh.inserts():
+                        if not BC._has_term(e) or e.defn is None or e.defn.kind != "symbol":
+                            continue
+                        at = dict(e.pin_points())
+                        for pole, t in zip(terminal_poles(e), pole_numbers(e)):
+                            here = {w.num for w in sw if w.num for n in pole
+                                    if n in at and w.touches(at[n], 1e-6)}
+                            for n in here - made:
+                                if any(n != m and (deeper(n, m) or through(n, m, t))
+                                       and not meet(sw, n, m, here) for m in here):
+                                    made.add(n)
+                                    grown = True
             if made:
                 BC.CHECKED["terminal count: wires leaving a terminal aren't taps"] += 1
         # (0.34.4: a branch off a strip's terminal on a junction is numbered by the run and
