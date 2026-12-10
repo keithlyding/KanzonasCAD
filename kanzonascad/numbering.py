@@ -61,7 +61,7 @@ def labels(count, sequence="number", start="1", step=1, digits=0, prefix="", suf
 # (a block's attributes Number texts or attributes doesn't offer: its identity and links,
 # numbered by their own commands)
 NOT_NUMBERED = ("TAG", "DEV", "PARENT", "TAG_LOCK", "TAGLINK", "PINS", "XREF", "FROM", "XDEV",
-                "TERM", "STRIPGRP")
+                "TERM", "STRIPGRP", "PINS_TYPED")
 
 
 def _middle(e):

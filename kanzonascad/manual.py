@@ -1286,7 +1286,10 @@ takes the next free pair (a copy of 13-14 on the same coil is 23-24, or 33-34 wh
 taken too); the same when a contact is linked to another device (Belongs to) or links itself
 to a device that took its tag. Type your own in its <b>Pin numbers</b> (double-click it, or the
 Properties panel): two numbers, <code>13-14</code> or <code>13 14</code>; they are kept as
-typed, and left blank it shows its block's (1-2). Contactor power contacts (L1-T3), coils
+typed, and left blank it shows its block's (1-2). Rename a contact block's pins (Block
+properties) and its copies numbered by the program show the new names; numbers you typed stay
+as they are (so do numbers of a making the program never gives, such as A1-A2, in a drawing
+made before 0.36.1). Contactor power contacts (L1-T3), coils
 (A1, A2) and terminals keep their own names. Drawings made before 0.28 keep their contacts'
 1 and 2: nothing is renumbered when they are opened, moved or edited.</li>
 <li><b>Dashed box</b> (DB; Draw menu and the Schematic tab, Draw): a dashed outline around

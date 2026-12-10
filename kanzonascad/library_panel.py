@@ -1298,7 +1298,7 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
     if pin_nums is not None:
         nums = pinnumbers.parse(pin_nums.text())
         if nums is not None:                # (not two numbers: left as they were)
-            out = pinnumbers.with_numbers(out, nums)
+            out = pinnumbers.typed(out, nums)
     if part_id[0]:
         out["PART"] = part_id[0]
     if lock.isChecked():

@@ -4962,6 +4962,9 @@ class Edit:
         old = p.blocks.get(defn.name)
         self.ops.append(["block", defn.name, old.to_dict() if old else None, defn.to_dict()])
         p._set_block(defn.name, defn.to_dict())
+        if old is not None and old.pins != defn.pins:
+            from .pinnumbers import follow_block
+            follow_block(self, p, old, p.blocks.get(defn.name))
 
     def drop_block(self, name):
         """Take a block definition out of the project (its references, if any are left, show
