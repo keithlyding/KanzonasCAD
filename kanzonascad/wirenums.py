@@ -940,6 +940,110 @@ def _assemble_all(project):
     return gs, info, dist, tapped, conns, io, unnamed
 
 
+# ---- numbered by device (a wire layer's Named by device) ----------------------------------------
+# between the two devices' tags of a cable joining two (VFD201 / VFD202)
+TAG_SEP = " / "
+# a device with this many cables of such layers is a hub (an Ethernet switch): a cable to it is
+# named by the device at its other end alone
+HUB_CABLES = 3
+
+
+def tag_named(project, w):
+    """Is the wire w on a layer whose wires are named by device (Layer.tag_numbers)?"""
+    lay = project.layers.get(w.layer)
+    return lay is not None and lay.tag_numbers
+
+
+def device_ends(project, gs):
+    """{group: [the tags of the devices it lands on, in the order met]} of the groups (gs, as
+    _assemble_all gives them) with a wire on a layer named by device. A contact, port or
+    footprint carries its device's tag: its tag is the device's."""
+    from . import pull
+    out = {}
+    seen = {}
+    for g, nodes in gs.items():
+        if not any(tag_named(project, w) for _s, ws in nodes for w in ws):
+            continue
+        tags = []
+        for s, ws in nodes:
+            if s.id not in seen:
+                seen[s.id] = (pull._sheet_landings(s), _sheet_groups(s))
+            table, roots = seen[s.id]
+            for r in sorted({roots[w.id] for w in ws}):
+                for ins, _pin in table.get(r, ()):
+                    t = (ins.attrs.get("TAG") or "").strip()
+                    if t and t not in tags:
+                        tags.append(t)
+        out[g] = tags
+    return out
+
+
+def device_numbers(project, gs, fixed, info):
+    """{group: its number} of the groups on layers named by device (the owner, Dec 10 2026: the
+    team marked each drive's Ethernet cable with the drive's tag at both ends, "I actually
+    like that idea"), those with a locked number (fixed) left out:
+    - a cable on one device, or from one to a hub (a device with HUB_CABLES or more such
+      cables: an Ethernet switch), takes the device's tag: VFD201;
+    - a cable between two devices that aren't hubs (drives in a daisy chain or a ring), or
+      two hubs, takes both: VFD201 / VFD202, each end shown with its own device first
+      (labels);
+    - a cable on no device numbers as any other wire.
+    The same number for two cables (a drive with two cables to the switch): -1, -2 after it, in
+    numbering order."""
+    ends = device_ends(project, gs)
+    count = {}
+    for tags in ends.values():
+        for t in tags:
+            count[t] = count.get(t, 0) + 1
+    names = {}
+    from .pull import _natural
+    for g in sorted(ends, key=lambda g: info[g][0]):
+        tags = ends[g]
+        if g in fixed or not tags:
+            continue
+        if len(tags) == 1:
+            names[g] = tags[0]
+            continue
+        plain = [t for t in tags if count[t] < HUB_CABLES]
+        if len(plain) == 1:
+            names[g] = plain[0]
+        else:
+            two = sorted(plain if len(plain) >= 2 else tags, key=_natural)[:2]
+            names[g] = TAG_SEP.join(two)
+    taken = set(fixed.values())
+    by = {}
+    for g, n in names.items():
+        by.setdefault(n, []).append(g)
+    out = {}
+    for n, groups in by.items():
+        if len(groups) == 1 and n not in taken:
+            out[groups[0]] = n
+            continue
+        k = 0
+        for g in groups:
+            k += 1
+            while "%s-%d" % (n, k) in taken:
+                k += 1
+            out[g] = "%s-%d" % (n, k)
+    return out
+
+
+def end_label(num, tag):
+    """A cable's number as shown at its end on the device tagged tag: that device first
+    (VFD202 / VFD201 at VFD202's end of VFD201 / VFD202), or num as it is."""
+    parts = num.split(TAG_SEP)
+    if len(parts) != 2:
+        return num
+    a, b = parts
+    rest = ""
+    m = re.match(r"^(.*?)(-\d+)$", b)
+    if m is not None:
+        b, rest = m.group(1), m.group(2)
+    if tag == b:
+        return b + TAG_SEP + a + rest
+    return num
+
+
 # ---- numbering -------------------------------------------------------------------------------
 def io_numbers(io, fixed, info):
     """{group: its number} of the groups on PLC points (io: {group: [addresses]}), those with
@@ -1161,6 +1265,11 @@ def _sync_pass(ed, project, renumber):
         for g in io:
             if g not in fixed:
                 outputs.pop(g, None)
+    # (wires on a layer named by device: by the devices they connect; an I/O address first)
+    for g, n in device_numbers(project, gs, fixed, info).items():
+        if g not in want:
+            want[g] = n
+            outputs.pop(g, None)
     # groups keep a number of theirs when it's right (of their page, a count from 01, not taken
     # earlier)
     todo = []
@@ -1772,7 +1881,7 @@ def labels(project, sheet):
     got = getattr(sheet, "_num_labels", None)
     ends_at = float(project.settings.get("wire_label_ends", 6.0) or 0.0)
     sig = (sheet.version, sheet.scale, project.settings.get("wire_number_height", 0.08),
-           ends_at)
+           ends_at, tuple(sorted(n for n, lay in project.layers.items() if lay.tag_numbers)))
     if got is not None and got[0] == sig:
         return got[1]
     k = sheet.k()
@@ -1902,7 +2011,39 @@ def labels(project, sheet):
                 taken.append(t.bbox())
                 return True
         return False
+    def by_device_ends(num, ws):
+        """A cable between two devices (VFD201 / VFD202, a layer named by device): near each
+        end on a device, its number with that device first (the owner, Dec 10 2026: "the
+        side it starts on would be vfd201, vfd202. Then the finishing side of vfd202 would
+        say vfd202, vfd201"), however short the cable is."""
+        done = False
+        for w in ws:
+            L = w.length()
+            d = min(1.0 * k, L / 4.0)
+            for q, t in ((w.points[0], d), (w.points[-1], L - d)):
+                tag = None
+                for o in sheet.query_point(q, TOL):
+                    if o.kind == "insert" and o.defn is not None and o.defn.pins and \
+                            any(_same_pt(pq, q) for _n, pq in o.pin_points()):
+                        tag = (o.attrs.get("TAG") or "").strip()
+                        break
+                if not tag:
+                    continue
+                at, _i = w.at_length(t)
+                place(end_label(num, tag), [w], around=at)
+                done = True
+        return done
     for (_r, num), ws in parts.items():
+        # (where Wire number label put one, on any wire: a cable between two devices too, the
+        # battery, 0.36.4, seed 36401)
+        for w in ws:
+            for t in w.labels:
+                if t <= w.length() + 1e-9:
+                    q, i = w.at_length(t)
+                    put(num, q, w.points[i], w.points[i + 1])
+        if TAG_SEP in num and any(tag_named(project, w) for w in ws) and \
+                by_device_ends(num, ws):
+            continue
         ended = False
         if ends_at > 0:
             for w in ws:
@@ -1915,11 +2056,6 @@ def labels(project, sheet):
                     q, i = w.at_length(t)
                     place(num, [w], around=q)
                 ended = True
-        for w in ws:
-            for t in w.labels:
-                if t <= w.length() + 1e-9:
-                    q, i = w.at_length(t)
-                    put(num, q, w.points[i], w.points[i + 1])
         if ended or by_fan(num, ws):
             continue
         place(num, ws)

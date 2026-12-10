@@ -264,7 +264,8 @@ that hasn't one of its own (WIRES to start); <b>A sheet starts on</b>, the wire 
 starts on (see Colors and layers); and the project's wire layers in a list, as in
 Layers...: <b>New</b> makes a wire layer of any name (CONTROL, say), <b>Add preset...</b> adds
 the 480 V, 120 V, 24 VDC and Ethernet ones, and Rename, Color..., Delete, the gauge (AWG), wire
-color and Gauge shown work as in Layers.... Changes in the list are made at once (Undo takes
+color, Gauge shown and Named by device (Yes: its wires numbered by the devices they connect,
+as Ethernet cables) work as in Layers.... Changes in the list are made at once (Undo takes
 them back), even if you then click Cancel. Drag a divider between the column titles to widen
 or narrow a column, or double-click it to fit the column to its longest text (as in Excel;
 Layers... too).</li>
@@ -385,7 +386,8 @@ stripes.</li>
 <li><b>Ethernet</b>: ETHERNET, green, a cable with no gauge.</li>
 </ul>
 <p>A layer the project has already keeps its own color, gauge and wire color. Change any of
-them in Layers... as usual.</p>
+them in Layers... as usual. ETHERNET's cables are named by the devices they connect (VFD201;
+see <b>Ethernet cables named by device</b>).</p>
 <h3 id="wire-size">Wire size</h3>
 <p><b>Wire size</b> (WIRESIZE, WSZ; Modify menu, Schematic tab: Edit wires): give the selected
 wires, or wires you click one by one (Enter when done), a gauge of their own in place of their
@@ -2485,6 +2487,29 @@ terminal) both take it and are marked as duplicates, never joined. Changing
 the setting, a SLOT or an address renumbers them with that change; turned off, they take
 page numbers again.</li>
 <li>Wire numbers go into PDF and DXF exports as text.</li>
+</ul>
+
+<h3 id="ethernet-cables-by-device">Ethernet cables named by device</h3>
+<p class="where">Layers...; Project properties, Wire layers tab</p>
+<p>A wire layer can number its wires by the tags of the devices they connect instead of by
+page: <b>Named by device</b> in Layers... (or Project properties, Wire layers), clicked to
+switch it Yes or No. The <b>ETHERNET</b> layer that <b>Add preset</b> adds has it on; a
+layer a project had already keeps what it had. On such a layer:</p>
+<ul>
+<li>A cable from a device to a <b>switch</b> takes the device's tag: the cable from VFD201 to
+the switch is <b>VFD201</b>, at both ends. A switch is a device with three or more cables on
+such layers; nothing needs setting for it.</li>
+<li>A cable between two devices that aren't switches (drives in a daisy chain or a ring)
+takes both tags, from and to: <b>VFD201 / VFD202</b>. Each end shows its own device first:
+<b>VFD201 / VFD202</b> at VFD201's end, <b>VFD202 / VFD201</b> at VFD202's, however short
+the cable. The wire list and the reports list it as <b>VFD201 / VFD202</b>.</li>
+<li>Two cables that would take the same name (a drive with two cables to the switch) take
+<b>-1</b> and <b>-2</b> after it: VFD201-1, VFD201-2.</li>
+<li>Rename a device and its cables follow. A number typed on a cable (locked) stays. A
+cable on no device is numbered by page, as any other wire.</li>
+<li>A cable on any port or contact of a device takes that device's tag. A cable that goes
+on to another sheet through source and destination arrows is one cable, named by the devices
+at its two ends.</li>
 </ul>
 
 <h2 id="wire-list-and-terminal-strip-list">Wire list and terminal strip list</h2>

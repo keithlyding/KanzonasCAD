@@ -6,6 +6,15 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.4
+
+**New**
+- Ethernet cables are numbered by the devices they connect: the cable from VFD201 to the
+  switch is VFD201 at both ends, and a cable between two drives is VFD201 / VFD202, each
+  end showing its own drive first (VFD202 / VFD201 at VFD202). Renaming a drive renames its
+  cables. It's the new Named by device column in Layers..., on for the Ethernet layer the
+  preset adds; turn it on for an Ethernet layer you already have.
+
 ## 0.36.2
 
 **New**

@@ -246,6 +246,12 @@ nobody understands).
   - **Dashed polygon** (DASHPOLY): a dashed box of any shape; decided here: the same object
     as a dashed box (a subclass, kind "dashpoly"), its window, layer and settings, a corner
     grip moving that corner alone.
+  - **Ethernet cables named by device** (0.36.4; the owner, Dec 10 2026: his team marked
+    each drive's Ethernet cable with the drive's tag at both ends, and he asked for it
+    automated): a wire layer's Named by device (on for the preset's ETHERNET). The owner's
+    answers: a cable to the switch takes the other end's tag (the switch found by itself: a
+    device with 3 or more such cables); between two drives from and to, each end its own
+    device first (VFD201 / VFD202, VFD202 / VFD201); the tag, not a DEVNAME.
   - **Line type: Dashed** (0.36; found by Benji drawing a 4th pole's link, Dec 9 2026; the
     owner the same day: "Both wires and lines need to be able to be dashed. I'd like it to be
     like auto cad where I set the layer but can override the color and line type"): decided
