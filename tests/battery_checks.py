@@ -2769,7 +2769,12 @@ def _branch_past_arrows(project, s, e, r, wires, at, j):
         if not w.num or w.num not in r.outside.wires or \
                 (r.inside is not None and w.num in r.inside.wires):
             continue
-        rest = [o for o in wires if o is w or not o.touches(j, TOL)]
+        # (its own wires, those of its number: a wire it ends on the middle of, numbered
+        # otherwise, is one it taps, kept apart as a branch's group is everywhere, a
+        # branch's device and not the tapped wire's; the sweep, 0.36, seed 9104, step 2174:
+        # 1333-2a, trimmed onto 1333-1 going to an arrow, its terminal's branch read as
+        # landing past that arrow)
+        rest = [o for o in wires if (o is w or not o.touches(j, TOL)) and o.num == w.num]
         group = _wire_group(rest, [w])
         ws = [o for o in rest if o.id in group]
         names = set()
