@@ -4067,9 +4067,17 @@ def gauge_text(g):
     return g if "KCMIL" in g.upper() or "MCM" in g.upper() else "%s AWG" % g
 
 
+def _named_by_device(op):
+    """Does a layer op (Edit.layer) switch the layer's Named by device, or add or remove a
+    layer that has it (its wires numbered again)?"""
+    _k, _name, before, after = op
+    return bool((before or {}).get("tag_numbers")) != bool((after or {}).get("tag_numbers"))
+
+
 class Layer:
     def __init__(self, name, color=ADAPTIVE, visible=True, locked=False, awg="",
-                 wire_color="", gauge_shown=True, wire=False, linetype="continuous"):
+                 wire_color="", gauge_shown=True, wire=False, linetype="continuous",
+                 tag_numbers=False):
         self.name = name
         self.color = color
         self.visible = bool(visible)
@@ -4087,6 +4095,10 @@ class Layer:
         # the line type its objects take when theirs is ByLayer: "continuous" or "dashed"
         # (a "Field wiring" wire layer drawn dashed, its wires with it)
         self.linetype = linetype if linetype in LINETYPES else "continuous"
+        # its wires numbered by the devices they connect, not by page (Layers: Named by
+        # device; an Ethernet cable from VFD201 to the switch is VFD201, from VFD201 to VFD202
+        # VFD201 / VFD202: the owner, Dec 10 2026, wirenums.device_numbers)
+        self.tag_numbers = bool(tag_numbers)
 
     def wire_label(self):
         """What its wires show: "14 AWG BLK", "14 AWG", "BLK", or ""."""
@@ -4107,6 +4119,8 @@ class Layer:
             d["wire"] = True
         if self.linetype != "continuous":
             d["linetype"] = self.linetype
+        if self.tag_numbers:
+            d["tag_numbers"] = True
         return d
 
     @classmethod
@@ -4114,7 +4128,7 @@ class Layer:
         return cls(d["name"], d.get("color", ADAPTIVE), d.get("visible", True),
                    d.get("locked", False), d.get("awg", ""), d.get("wire_color", ""),
                    d.get("gauge_shown", True), d.get("wire", False),
-                   d.get("linetype", "continuous"))
+                   d.get("linetype", "continuous"), d.get("tag_numbers", False))
 
 
 def row_letters(n, start=0):
@@ -5610,8 +5624,10 @@ class _EditContext:
             from .ladders import sync as number_rungs
             number_rungs(ed, ed.project)
         if sheets or "insert" in kinds or "wire" in kinds or any(
-                op[0] == "settings" for op in ed.ops):
-            # wires drawn, cut, joined or moved, symbols placed on them: wire numbers
+                op[0] == "settings" or (op[0] == "layer" and _named_by_device(op))
+                for op in ed.ops):
+            # wires drawn, cut, joined or moved, symbols placed on them, a wire layer's Named
+            # by device switched: wire numbers
             from .wirenums import sync as number_wires
             number_wires(ed, ed.project)
         if any(s.views for s in ed.project.sheets):

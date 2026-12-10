@@ -35,6 +35,9 @@ PRESET = [
                 ("24VDC BLU-WHT", "#3070ff", "16", "BLU/WHT")]),   # (common: striped)
     ("Ethernet", [("ETHERNET", "#00b050", "", "")]),        # (a cable: no size)
 ]
+# the preset's groups whose wires are numbered by the devices they connect (Layers: Named by
+# device; the owner, Dec 10 2026: the team marked each Ethernet cable with its drive's tag)
+TAG_NUMBERED = ("Ethernet",)
 PRESET_NAMES = frozenset(name for _g, lays in PRESET for name, _c, _a, _w in lays)
 
 
@@ -54,7 +57,9 @@ def add_preset(ed, project, groups=None):
         for name, color, awg, wire_color in lays:
             if name in project.layers:
                 continue
-            ed.layer(name, None, Layer(name, color, awg=awg, wire_color=wire_color).to_dict())
+            # (Ethernet cables named by the devices they connect: VFD201, VFD201 / VFD202)
+            ed.layer(name, None, Layer(name, color, awg=awg, wire_color=wire_color,
+                                       tag_numbers=g in TAG_NUMBERED).to_dict())
             added.append(name)
     return added
 

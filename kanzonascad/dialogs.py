@@ -1345,7 +1345,8 @@ class LayersDialog(QDialog):
     """Add, rename, recolor, hide and lock layers (each change is one undoable step). With
     wires_only, the wire layers alone (New makes one), as a part of another window
     (embedded: Project properties' Wire layers); changed is called after every change."""
-    COLS = ["Name", "Color", "Line type", "On", "Locked", "AWG", "Wire color", "Gauge shown"]
+    COLS = ["Name", "Color", "Line type", "On", "Locked", "AWG", "Wire color", "Gauge shown",
+            "Named by device"]
     GAUGES = ["22", "20", "18", "16", "14", "12", "10", "8", "6", "4", "3", "2", "1", "1/0",
               "2/0", "3/0", "4/0", "250 kcmil", "350 kcmil", "500 kcmil"]
     WIRE_COLORS = ["BLK", "WHT", "RED", "BLU", "GRN", "GRN/YEL", "BRN", "ORG", "YEL", "GRY",
@@ -1406,8 +1407,10 @@ class LayersDialog(QDialog):
                          "120 V, 24 VDC and Ethernet ones. Double-click AWG or Wire color to "
                          "give a layer its wire's gauge and color (BLU/WHT draws them "
                          "striped); click the Line type (Dashed: field wiring, say), the bulb "
-                         "(On), the padlock (Locked) or Gauge shown to switch it. Changes "
-                         "here are made at once (Undo takes them back).")
+                         "(On), the padlock (Locked), Gauge shown or Named by device (Yes: its "
+                         "wires numbered by the devices they connect, VFD201, as for Ethernet "
+                         "cables) to switch it. Changes here are made at once (Undo takes them "
+                         "back).")
         note.setWordWrap(True)
         note.setStyleSheet("color: gray;")
         v.addWidget(note)
@@ -1454,6 +1457,14 @@ class LayersDialog(QDialog):
             t.setItem(r, 6, QTableWidgetItem(lay.wire_color))
             t.setItem(r, 7, QTableWidgetItem(("Yes" if lay.gauge_shown else "No")
                                              if (lay.awg or lay.wire_color) else ""))
+            # (its wires numbered by the devices they connect: an Ethernet cable VFD201, or
+            # VFD201 / VFD202 between two drives; wire layers only)
+            dev = QTableWidgetItem(("Yes" if lay.tag_numbers else "No")
+                                   if wirelayers.is_wire_layer(self.project, name) else "")
+            dev.setToolTip("Click to switch: Yes numbers its wires by the tags of the devices "
+                           "they connect (VFD201; VFD201 / VFD202 between two devices), not "
+                           "by page")
+            t.setItem(r, 8, dev)
         if self.changed is not None:
             self.changed()
 
@@ -1475,6 +1486,7 @@ class LayersDialog(QDialog):
         self._fill()
 
     def _clicked(self, r, c):
+        from . import wirelayers
         name = self.table.item(r, 0).data(Qt.UserRole)
         lay = self.project.layers[name]
         col = self.COLS[c]
@@ -1486,6 +1498,8 @@ class LayersDialog(QDialog):
             self._change(name, locked=not lay.locked)
         elif col == "Gauge shown" and (lay.awg or lay.wire_color):
             self._change(name, gauge_shown=not lay.gauge_shown)
+        elif col == "Named by device" and wirelayers.is_wire_layer(self.project, name):
+            self._change(name, tag_numbers=not lay.tag_numbers)
 
     def _double(self, r, c):
         if c == 0:

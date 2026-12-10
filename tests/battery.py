@@ -7141,6 +7141,84 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     return True
         return False
 
+    def op_by_device():
+        # (0.36.4: a wire layer's Named by device, the owner's Ethernet cables, Dec 10 2026:
+        # a cable drawn between two new devices, neither a switch, is named by both tags, in
+        # order, each end showing its own device first; a device renamed, it follows; the
+        # setting off, the cable takes a page number, and on again, the tags; worked out here
+        # from the two devices drawn)
+        from kanzonascad.pull import _natural as pull_natural
+        k = s.k()
+        o = clear_of_drawing(k)
+        if o is None or not wirenums.enabled(p):
+            return
+        if "ETHERNET" not in p.layers:
+            with p.edit("preset") as ed:
+                wirelayers.add_preset(ed, p, ["Ethernet"])
+        lay = p.layers["ETHERNET"]
+        if not lay.tag_numbers:
+            with p.edit("Layer") as ed:
+                ed.layer("ETHERNET", lay.to_dict(), dict(lay.to_dict(), tag_numbers=True))
+        made = []
+        for i in range(2):
+            before = set(s.entities)
+            v.run(C.InsertCmd, lib.get("symbol", "Relay coil"), {})
+            v.input_text(fmt((o[0] + 4.0 * i * k, o[1] + 6.0 * k)))
+            finish()
+            made += [e for j, e in s.entities.items() if j not in before and
+                     isinstance(e, M.Insert)]
+        if len(made) != 2 or not all(e.attrs.get("TAG") for e in made):
+            return
+        a = max(made[0].pin_points(), key=lambda t: t[1][0])[1]
+        b = min(made[1].pin_points(), key=lambda t: t[1][0])[1]
+        if abs(a[1] - b[1]) > 1e-9:
+            return
+        before = set(s.entities)
+        with p.edit("cable") as ed:
+            w = ed.add(s, M.Wire([a, b], layer="ETHERNET"))
+        tags = [e.attrs["TAG"].strip() for e in made]
+        if not all(tags) or tags[0] == tags[1] or wirenums.TAG_SEP in "".join(tags):
+            return
+
+        def named(want):
+            got = s.entities[w.id].num if w.id in s.entities else None
+            assert got is not None and (got == want or re.match(
+                r"^%s-\d+$" % re.escape(want), got)), \
+                "a cable between %s on Named by device is %r, not %r" % (tags, got, want)
+            return got
+
+        def want_for(t):
+            return wirenums.TAG_SEP.join(sorted(t, key=pull_natural))
+        got = named(want_for(tags))
+        texts = {t.text for t in wirenums.labels(p, s)}
+        a_end = got if got.startswith(tags[0] + wirenums.TAG_SEP) else \
+            wirenums.end_label(got, tags[0])
+        assert a_end in texts and wirenums.end_label(got, tags[1]) in texts, \
+            "the ends of cable %s show %s" % (got, sorted(t for t in texts if tags[0] in t))
+        BC.CHECKED["Named by device: a cable between two devices, from and to"] += 1
+        # (one of them renamed: the cable follows)
+        new_tag = tags[1] + "X"
+        e = s.entities[made[1].id]
+        with p.edit("Properties") as ed:
+            ed.change(s, e.copy(attrs=dict(e.attrs, TAG=new_tag, TAG_LOCK="1")))
+        if w.id not in s.entities:
+            return
+        named(want_for([tags[0], new_tag]))
+        BC.CHECKED["Named by device: a renamed device's cable follows"] += 1
+        # (off: a page number; on: the tags again)
+        lay = p.layers["ETHERNET"]
+        with p.edit("Layer") as ed:
+            ed.layer("ETHERNET", lay.to_dict(), dict(lay.to_dict(), tag_numbers=False))
+        n = s.entities[w.id].num
+        full = BC.wire_page_full(p, p.sheet_number(s))
+        assert (n and wirenums.split(TAP_TAIL.sub("", n), wirenums.digits(p))) or \
+            (n is None and full), "Named by device off, the cable is %r" % n
+        lay = p.layers["ETHERNET"]
+        with p.edit("Layer") as ed:
+            ed.layer("ETHERNET", lay.to_dict(), dict(lay.to_dict(), tag_numbers=True))
+        named(want_for([tags[0], new_tag]))
+        BC.CHECKED["Named by device: switched off and on"] += 1
+
     def op_io_numbers():
         # (0.21: Number wires on PLC I/O points by their address, turned on and off as the
         # owner would in Schematic settings, on a module with wires on some of its points:
@@ -10802,7 +10880,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -11100,6 +11178,21 @@ def mixed_project(win):
         wirelayers.add_preset(ed, p)
         ed.add(v.sheet(), M.Wire([(1.0, 0.5), (4.0, 0.5)], layer="24VDC BLU-WHT"))
         ed.add(v.sheet(), M.Wire([(9.0, 0.5), (12.0, 0.5)], layer="480V BLK", awg="10"))
+    # (0.36.4) an Ethernet cable named by the two devices it joins (Named by device)
+    coil_def = win.library.get("symbol", "Relay coil")
+    with p.edit("drives on Ethernet") as ed:
+        if coil_def.name not in p.blocks:
+            ed.block(coil_def)
+        ends = []
+        for x, tag in ((15.0, "VFD201"), (19.0, "VFD202")):
+            e = ed.add(v.sheet(), M.Insert(coil_def.name, (x, 0.5), defn=p.blocks[coil_def.name],
+                                           attrs={"TAG": tag, "TAG_LOCK": "1"}))
+            ends.append(e)
+    a = max(ends[0].pin_points(), key=lambda t: t[1][0])[1]
+    b = min(ends[1].pin_points(), key=lambda t: t[1][0])[1]
+    with p.edit("Ethernet cable") as ed:
+        ed.add(v.sheet(), M.Wire([a, (a[0], a[1] - 0.25), (b[0], a[1] - 0.25), b],
+                                 layer="ETHERNET"))
     # (0.18) a pair of source and destination arrows through the command
     with p.edit("wires for arrows") as ed:
         wa = ed.add(v.sheet(), M.Wire([(1.0, 1.0), (4.0, 1.0)]))
