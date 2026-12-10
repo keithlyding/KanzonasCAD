@@ -513,9 +513,12 @@ class BlockEditing:
     def update_blocks_from_library(self):
         """Update blocks from library: the project's own copies of blocks that the library
         has differently (a symbol of the program's whose tag now sits at one height with the
-        others, one of yours changed since it was placed) take the library's, after asking,
-        in one undoable step. Each copy keeps its tag, attributes and place; wires stay on
-        its pins (matched by name). Returns how many blocks were updated."""
+        others, one of yours changed since it was placed) are listed, with how many copies
+        each has and what differs, each ticked; the ticked ones take the library's in one
+        undoable step, the others keep the project's. Each copy keeps its tag, attributes and
+        place; wires stay on its pins (matched by name). Returns how many blocks were
+        updated."""
+        from .dialogs import update_blocks_dialog
         d = self.doc()
         if d is None or is_block_doc(d):
             return 0
@@ -527,31 +530,29 @@ class BlockEditing:
             ldef = lib.get(pdef.kind, M.library_block_name(name, pdef.kind))
             if ldef is not None:
                 ldef = M.renamed_block(ldef, name)
-            if ldef is not None and not ldef.same_as(pdef) and BE.copies(p, name):
-                changed.append(ldef)
+            n = len(BE.copies(p, name)) if ldef is not None and not ldef.same_as(pdef) else 0
+            if n:
+                changed.append((ldef, n, M.block_changes(pdef, ldef)))
         if not changed:
             QMessageBox.information(self, "Update blocks", "The blocks in %s are the same as "
                                     "the library's." % d.name())
             return 0
-        names = ["%s (%s)" % (b.shown_name, b.kind) for b in changed]
-        r = QMessageBox.question(
-            self, "Update blocks", "%d block(s) in %s differ from the library's:\n\n%s\n\n"
-            "Update them to the library's? Each copy keeps its tag, attributes and place, "
-            "and its wires stay on its pins (Undo takes it back)." % (
-                len(changed), d.name(), "\n".join(names[:20]) + (
-                    "\n..." if len(names) > 20 else "")),
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
-        if r != QMessageBox.Yes:
+        picked = update_blocks_dialog(self, d.name(), [(b.shown_name, b.kind, n, what)
+                                                       for b, n, what in changed])
+        if not picked:
             return 0
+        chosen = [changed[i][0] for i in picked]
         count = stranded = 0
         with p.edit("Update blocks from library") as ed:
-            for ldef in changed:
+            for ldef in chosen:
                 c, st = BE.update_copies(ed, p, M.BlockDef.from_dict(ldef.to_dict()))
                 count += c
                 stranded += st
-        msg = "Updated %d block(s), %d cop%s" % (len(changed), count,
+        msg = "Updated %d block(s), %d cop%s" % (len(chosen), count,
                                                  "ies" if count != 1 else "y")
+        if len(chosen) < len(changed):
+            msg += "; %d left as the project has them" % (len(changed) - len(chosen))
         if stranded:
             msg += "; %d wire(s) stay where they were: their pin is gone" % stranded
         self._say(msg)
-        return len(changed)
+        return len(chosen)

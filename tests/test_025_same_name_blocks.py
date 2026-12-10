@@ -204,14 +204,14 @@ class SameNameBlocksTest(unittest.TestCase):
         # the library's footprint changed: Update blocks from library takes it for the
         # footprint only, then the symbol's for the symbol only
         self.lib.save_block(fp(w=4.0))
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+        with mock.patch("PySide6.QtWidgets.QDialog.exec", return_value=1):
             self.assertEqual(self.win.update_blocks_from_library(), 1)
         self.assertEqual(width(self.panel.entities[f.id]), 4.0)
         self.assertEqual(width(self.sch.entities[s.id]), 0.5)
         wide = sym()
         wide.entities = [M.Line((0, 0), (0.75, 0))]
         self.lib.save_block(wide)
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+        with mock.patch("PySide6.QtWidgets.QDialog.exec", return_value=1):
             self.assertEqual(self.win.update_blocks_from_library(), 1)
         self.assertEqual(width(self.sch.entities[s.id]), 0.75)
         self.assertEqual(width(self.panel.entities[f.id]), 4.0)

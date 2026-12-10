@@ -4,8 +4,9 @@ their tags at one height above the wire for each kind (three-pole: TAG3_Y over L
 TAG_Y), clear of the tallest drawing; Library > Update blocks from library... gives a project
 that holds the old copies the library's, keeping the copies' tags, places and wires."""
 import unittest
+from unittest import mock
 
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QDialog, QMessageBox, QTableWidget
 
 from tests.util import APP, window, type_in
 
@@ -87,14 +88,14 @@ class TagsLineUpTest(unittest.TestCase):
         tags = {e.id: e.attrs.get("TAG") for e in s.inserts()}
         places = {e.id: e.pos for e in s.inserts()}
         asked = []
-        saved = QMessageBox.question
-        QMessageBox.question = staticmethod(lambda *a, **k: asked.append(a[2]) or
-                                            QMessageBox.Yes)
-        try:
+
+        def ok(dlg):
+            t = dlg.findChild(QTableWidget, "blocks")
+            asked.extend((t.item(i, 0).text(), t.item(i, 3).text()) for i in range(t.rowCount()))
+            return QDialog.Accepted
+        with mock.patch.object(QDialog, "exec", ok):
             self.assertEqual(self.win.update_blocks_from_library(), 2)
-        finally:
-            QMessageBox.question = saved
-        self.assertIn("Disconnect 3-pole", asked[0])
+        self.assertEqual(asked, [("Disconnect 3-pole", "tag"), ("Fuses 3-pole", "tag")])
         self.assertTrue(self.p.blocks["Disconnect 3-pole"].same_as(lib_ds))
         self.assertEqual(s.entities[ds.id].tag_text().pos[1], s.entities[fu.id].tag_text().pos[1])
         self.assertEqual(s.entities[ds.id].tag_text().pos[1], 8.0 - 0.5 + J.TAG3_Y)
