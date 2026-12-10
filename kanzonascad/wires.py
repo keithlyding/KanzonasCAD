@@ -1668,9 +1668,17 @@ def _joined_labels(a, a_reversed, b, b_reversed, gap=0.0, attr="labels"):
 
 
 def _cut_keeps(w, lo, hi):
-    """What a piece of w cut from lo to hi along it keeps of its placed labels."""
+    """What a piece of w cut from lo to hi along it keeps of its placed labels, and its cable's
+    Named by device and end texts (Properties)."""
     return dict(labels=_labels_between(w, lo, hi),
-                gauge_at=_labels_between(w, lo, hi, "gauge_at"))
+                gauge_at=_labels_between(w, lo, hi, "gauge_at"),
+                by_device=w.by_device, end_texts=dict(w.end_texts))
+
+
+def _joined_named(a, b):
+    """The Named by device and end texts of the wire a and b joined make: a's, then b's."""
+    return dict(by_device=a.by_device if a.by_device is not None else b.by_device,
+                end_texts=dict(b.end_texts, **a.end_texts))
 
 
 def join_at(ed, sheet, points):
@@ -1715,7 +1723,8 @@ def join_at(ed, sheet, points):
                                 None else b.show_color,
                                 labels=_joined_labels(a, ia != -1, b, ib != 0),
                                 gauge_at=_joined_labels(a, ia != -1, b, ib != 0,
-                                                        attr="gauge_at")))
+                                                        attr="gauge_at"),
+                                **_joined_named(a, b)))
         n += 1
     return n
 
@@ -1977,7 +1986,8 @@ def heal(ed, sheet, ins):
             labels = [total - t for t in labels]
             gauge = [total - t for t in gauge]
         ed.remove(sheet, wb.id)
-        ed.change(sheet, wa.copy(points=merged, labels=labels, gauge_at=gauge))
+        ed.change(sheet, wa.copy(points=merged, labels=labels, gauge_at=gauge,
+                                 **_joined_named(wa, wb)))
         used.update((a, b))
         n += 1
     return n

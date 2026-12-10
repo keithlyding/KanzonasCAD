@@ -7236,6 +7236,31 @@ def _random_editing(log, out, ops, seed, drawing=None):
             ed.layer("ETHERNET", lay.to_dict(), dict(lay.to_dict(), tag_numbers=True))
         named(want_for([tags[0], new_tag]))
         BC.CHECKED["Named by device: switched off and on"] += 1
+        # (0.36.5, the owner: "individually overwrittable": this cable's own No, a page
+        # number with its layer still on; As its layer, the tags again)
+        with p.edit("Properties") as ed:
+            ed.change(s, s.entities[w.id].copy(by_device=False))
+        n = s.entities[w.id].num
+        assert (n and wirenums.split(TAP_TAIL.sub("", n), wirenums.digits(p))) or \
+            (n is None and full), "a cable set to No is %r" % n
+        with p.edit("Properties") as ed:
+            ed.change(s, s.entities[w.id].copy(by_device=None))
+        got = named(want_for([tags[0], new_tag]))
+        BC.CHECKED["Named by device: one cable's own No"] += 1
+        # (its own text at one end: shown there, the other end as before)
+        mine = "%s PORT %d" % (tags[0], rnd.randint(1, 9))
+        with p.edit("Properties") as ed:
+            ed.change(s, s.entities[w.id].copy(end_texts={str(made[0].id): mine}))
+        texts = [t.text for t in wirenums.labels(p, s)]
+        assert mine in texts and wirenums.end_label(got, new_tag) in texts, \
+            "cable %s with %r at %s's end shows %s" % (got, mine, tags[0],
+                                                    sorted(t for t in texts if tags[0] in t))
+        assert s.entities[w.id].num == got, "an end's own text changed the cable's name"
+        BC.CHECKED["Named by device: an end's own text"] += 1
+        if rnd.random() < 0.5:
+            # (or left on, for the edits after to cut, join, copy, save and undo)
+            with p.edit("Properties") as ed:
+                ed.change(s, s.entities[w.id].copy(end_texts={}))
 
     def op_io_numbers():
         # (0.21: Number wires on PLC I/O points by their address, turned on and off as the
@@ -11210,7 +11235,8 @@ def mixed_project(win):
     b = min(ends[1].pin_points(), key=lambda t: t[1][0])[1]
     with p.edit("Ethernet cable") as ed:
         ed.add(v.sheet(), M.Wire([a, (a[0], a[1] - 0.25), (b[0], a[1] - 0.25), b],
-                                 layer="ETHERNET"))
+                                 layer="ETHERNET", by_device=True,
+                                 end_texts={str(ends[1].id): "VFD202 PORT 2"}))
     # (0.18) a pair of source and destination arrows through the command
     with p.edit("wires for arrows") as ed:
         wa = ed.add(v.sheet(), M.Wire([(1.0, 1.0), (4.0, 1.0)]))

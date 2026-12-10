@@ -21,6 +21,18 @@ build fails without them.
   Explode, Tag side, Delete dot, Clean up wires, Lock numbers, Dimension units...). The
   Panel tab's Arrange group is gone: Align and Distribute are under Modify's More.
 
+## 0.36.5
+
+**New**
+- One Ethernet cable can differ from its layer: in Properties (Ctrl+1), Named by device is
+  As its layer, Yes or No, and each end on a device has its own Label at field (VFD201,
+  PLC1401...) where you can type the text shown at that end. Blank keeps the automatic one.
+
+**Fixed**
+- A PLC's cable to the Ethernet switch is named by the PLC alone (PLC1401), not
+  ETH102 / PLC1401. A PLC with three or more cables was taken for a switch; a switch is now
+  a device whose block or description says "switch" with Ethernet, network or port.
+
 ## 0.36.4
 
 **New**
