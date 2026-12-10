@@ -614,14 +614,18 @@ def run_legs_clear(sheet, settings, old, new, line):
     a way clear of them instead, as a symbol's stretched wire does (_stretch_clear: from the
     run's end to the rest of the wire on that side; the long battery, 0.31.1, seed 603: a run
     dragged far sideways ran its top leg through a breaker's pin L1, two circuits made one),
-    and still on every pin and wire end the drag kept it on (keeps). new when every way would
-    join something, or nothing needs it."""
+    and still on every pin and wire end the drag kept it on (keeps); so does one that would pass
+    just short of them (_near_misses). new when every way would join something, or nothing
+    needs it."""
     pts = [tuple(q) for q in new.points]
     olds = [tuple(q) for q in old.points]
     if len(pts) < 2 or len(olds) < 2:
         return new
     met = _met(sheet, olds, old.id, inner=False)
-    if not (_met(sheet, pts, old.id) - met):
+    # (or passing just short of a pin or a wire's end, looking joined and not: the long
+    # battery, 0.36, seed 7952, a run stretched 0.0094" past an IO-Link master's pins)
+    if not (_met(sheet, pts, old.id) - met) and \
+            _near_misses(sheet, pts, old.id) <= _near_misses(sheet, olds, old.id):
         return new
     kept = keeps(sheet, old, pts)
     fresh = [not any(_same(q, o) for o in olds) for q in pts]
