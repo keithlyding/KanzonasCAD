@@ -12,6 +12,8 @@ from unittest import mock
 
 from PySide6.QtWidgets import QCheckBox, QDialog, QDoubleSpinBox, QMessageBox, QTableWidget
 
+from PySide6.QtCore import Qt
+
 from tests.util import APP, window
 
 from kanzonascad import model as M
@@ -308,6 +310,33 @@ class DialogTest(Base):
         self.assertTrue(seen["ipa"])
         self.assertEqual(new.label_sizes, {"IPA": 0.2})
         self.assertEqual(self.heights()["IPA"], 0.2)
+
+    def test_a_line_from_several_places_is_listed_once(self):
+        # (battery seed 9012: a line the block shows to start, the copies show and the block
+        # has was listed three times, and only the first row's Shown to start was kept)
+        from kanzonascad import library_panel
+        self.assertEqual(library_panel.label_size_lines(["IPA", "IPA", "tag", "IPA"]).count(
+            "IPA"), 1)
+        b = block()
+        b.label_show = "tag,IPA"            # (shown to start, and on the copy)
+        self.lib.save_block(b)
+        with self.p.edit("label") as ed:
+            ed.change(self.s, self.now().copy(attrs=dict(self.now().attrs, IPA="10.0.0.5"),
+                                              label="tag,IPA"))
+        rows = []
+
+        def answer(dlg):
+            t = dlg.findChild(QTableWidget, "label_sizes")
+            rows.extend(t.item(r, 0).data(Qt.UserRole) for r in range(t.rowCount()))
+            for r in range(t.rowCount()):
+                if t.item(r, 0).data(Qt.UserRole) == "IPA":
+                    t.cellWidget(r, 4).setChecked(True)
+            return QDialog.Accepted
+        with mock.patch.object(QDialog, "exec", answer), \
+                mock.patch.object(QMessageBox, "question", return_value=QMessageBox.No):
+            new = self.win.block_properties("footprint", NAME)
+        self.assertEqual(rows.count("IPA"), 1)
+        self.assertEqual(new.label_show, "tag,IPA")
 
     def test_block_properties_blank_means_the_projects(self):
         self.lib.save_block(block({"HP": 0.15}))

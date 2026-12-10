@@ -17,13 +17,17 @@ build fails without them.
   poles of the built-in disconnects, so a 4th pole's link added in Edit block looks like the
   rest. Thanks to Benji for finding this.
 - Dashed lines and wires stay dashed in print, PDF and DXF.
+- Tags are always in capitals: one typed in lowercase turns to capitals as you type, and a
+  drawing's lowercase tags are put in capitals when it is opened (cr601 becomes CR601). Tags
+  on a page numbered ii are CRII01.
 
 **Fixed**
 - Switching sheets with Ctrl+Tab or a shortcut no longer leaves the sheet before highlighted
   in the Sheets panel too: only the sheet shown is, unless you pick several with Ctrl or
   Shift.
 - Block properties offers a size and angle for every label line the drawing's footprints
-  show, including an attribute of their device or a line joined in the project.
+  show, including an attribute of their device or a line joined in the project, each listed
+  once.
 - Number could count a block clearly above another as in its row, numbering them out of
   order, when a much bigger block was selected with them.
 - A terminal block of several poles drawn twice under one tag (on two sheets) took the wire

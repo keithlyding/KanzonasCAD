@@ -168,7 +168,8 @@ def split(tag, prefix, width=2):
 
 
 def make(prefix, page, count, width=2):
-    return "%s%s%0*d" % (prefix, page, width, count)
+    """A tag, in capitals (a page numbered ii: CRII01; tags are always in capitals)."""
+    return ("%s%s%0*d" % (prefix, page, width, count)).upper()
 
 
 def give(project, prefix, page, count):

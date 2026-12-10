@@ -106,7 +106,7 @@ its Sheet properties too. So adding,
 removing or moving a panel page never changes a schematic page's number, nor its wire numbers
 and tags. The Roman page is everywhere a page number is: grid references and cross-references
 (ii-D1), the title block, the Sheets panel, reports and the wire numbers and tags numbering
-gives on a panel page (ii01, CRii01). The title block's {{Sheets}} still counts every sheet;
+gives on a panel page (ii01, CRII01). The title block's {{Sheets}} still counts every sheet;
 <code>{{Sheet}} OF {{Last sheet}}</code> gives the last page's number instead. A page number typed in Sheet
 properties stays as typed. Turning it on or off renumbers the pages it changes, and their
 unlocked wire numbers and tags follow, in one step (Undo takes it back). The printed set and
@@ -1083,6 +1083,9 @@ page, below; four past 999). On page 6 that's <b>CR601</b>, CR602, <b>M601</b>, 
 page 12, CR1201. The <code>CR?</code> you may have seen before means a device still waiting
 for a number (Renumber sheet gives it one); in an IEC project it shows its letter, <code>K?</code>.
 A contact not yet linked to a device shows the same.</p>
+<p><b>Tags are always in capitals.</b> A tag typed in lowercase (in the attributes window or
+the Properties panel) turns to capitals as you type, and one in a drawing opened or pasted is
+put in capitals too: cr601 becomes CR601.</p>
 <p><b>IEC 81346 letters</b>: in a project whose <b>Symbol standard</b> is IEC 60617 (Project
 properties, Schematic), the tag is made of the device's IEC 81346-2 class letter instead of its
 symbol's prefix, by what the device does: <b>K</b> control relays, timing relays and PLC

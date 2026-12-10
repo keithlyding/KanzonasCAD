@@ -255,6 +255,12 @@ def check_sheet(sheet):
             assert math.isfinite(v), (e.kind, e.bbox())
         found = {o.id for o in sheet.query((x0 - 1e-6, y0 - 1e-6, x1 + 1e-6, y1 + 1e-6))}
         assert eid in found, "entity %s (%s) missing from the index" % (eid, e.kind)
+        if M.caps_tagged(e):
+            # (tags are always in capitals, an arrow's name excepted: the owner, Dec 10 2026)
+            tag = e.attrs.get("TAG", "")
+            assert tag == tag.upper(), "the tag %r isn't in capitals" % tag
+            if tag:
+                BC.CHECKED["tags in capitals"] += 1
         if isinstance(e, M.Wire):
             assert len(e.points) >= 2, e.points
             for a, b in zip(e.points, e.points[1:]):
@@ -1997,12 +2003,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
             a_px, b_px = v.to_screen(wa), v.to_screen(wb)
             inside = all(2 <= q.x() <= v.width() - 2 and 2 <= q.y() <= v.height() - 2
                          for q in (a_px, b_px))
-            if inside and v.pick_entity(wa) is None and v.grip_at(a_px) is None:
+            # (the corners as clicked, whole pixels: the first must be an empty spot there,
+            # not only before rounding; seed 9011 step 1094 picked a symbol by its edge)
+            a_px = QPoint(round(a_px.x()), round(a_px.y()))
+            b_px = QPoint(round(b_px.x()), round(b_px.y()))
+            wa, wb = v.to_world(QPointF(a_px)), v.to_world(QPointF(b_px))
+            if inside and v.pick_entity(wa) is None and v.grip_at(QPointF(a_px)) is None:
                 before = set(v.sel)
-                _click_window(v, QPoint(round(a_px.x()), round(a_px.y())),
-                              QPoint(round(b_px.x()), round(b_px.y())))
-                wa = v.to_world(QPointF(QPoint(round(a_px.x()), round(a_px.y()))))
-                wb = v.to_world(QPointF(QPoint(round(b_px.x()), round(b_px.y()))))
+                _click_window(v, a_px, b_px)
                 caught = BC.expected_window(v, wa, wb)
                 assert v.sel == before | caught, "the window around %r selected %d, not %d" % (
                     e, len(v.sel), len(before | caught))
@@ -4700,8 +4708,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     assert (e.label_color or "") == want, \
                         "a footprint's labels are %r, the setting %r" % (e.label_color, want)
                     if want and e.label_texts():
-                        assert {w.color for w in e.world_entities() if isinstance(w, M.Text)
-                                and w.text in {t.text for _k, t in e.label_texts()}} == {want}
+                        # (the label's own lines, by text and place: a terminal's number can
+                        # read as its tag, seed 9008, and keeps its own color)
+                        lines = {(t.text, tuple(round(c, 9) for c in t.pos))
+                                 for _k, t in e.label_texts()}
+                        got = {w.color for w in e.world_entities() if isinstance(w, M.Text)
+                               and (w.text, tuple(round(c, 9) for c in w.pos)) in lines}
+                        assert got == {want}, "a footprint's label lines are %r, the setting " \
+                            "%r" % (sorted(map(str, got)), want)
                     BC.CHECKED["footprint label color as set"] += 1
 
     def op_xref_device():
@@ -5511,7 +5525,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             value = rnd.choice(["", "0.06", "0.15"])
             want = float(value) if value else None
         elif isinstance(w, PP._Text):
-            value = {"TAG": "CR%d" % rnd.randint(900, 999), "LOC": rnd.choice(
+            value = {"TAG": rnd.choice(["CR", "cr", "Cr"]) + str(rnd.randint(900, 999)),
+                     "LOC": rnd.choice(
                          ["", "FIELD", "MCP", "JB-1"]),
                      "gauge": rnd.choice(["", "12", "14", "1/0"]),
                      "wire_num": "9%03d" % rnd.randint(0, 999),
@@ -5528,6 +5543,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if key == "text" and not value:
                 return
             want = M.gauge_text(value) if key == "gauge" else value
+            if key == "TAG" and all(M.caps_tagged(x) for x in pick):
+                want = value.upper()    # (tags are always in capitals, the owner, Dec 10 2026)
             if key == "TAG" and PP.kind_of(pick[0]) == "footprint":
                 return                  # (linking a footprint: op_missing_fp)
             names = sorted({c.attrs["TAG"].upper() for sh in p.sheets for c in sh.inserts()
@@ -5606,7 +5623,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 "Properties: source arrow named %r; its wire is %r (locked %r)" % (
                     value, wire.num, wire.num_lock)
             got = [sh.entities[i].attrs.get("TAG") for sh, i in dests if i in sh.entities]
-            assert all(t == value for t in got), \
+            # (arrows' names are in capitals, as tags are; its wire's number as typed)
+            assert all(t == value.strip().upper() for t in got), \
                 "Properties: source arrow named %r; its destinations show %r" % (value, got)
             assert len(p.undo_stack) == n + 1 + yes_since(mark), \
                 "Properties: a source arrow's name took %d steps" % (len(p.undo_stack) - n)

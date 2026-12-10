@@ -79,7 +79,7 @@ class PanelPagesTest(unittest.TestCase):
         self.roman_on()
         self.assertEqual(self.pages(), ["1", "i", "2"])
         self.assertEqual(self.numbers(self.s2), (["201"], ["CR201"]))
-        self.assertEqual(self.numbers(self.pn), (["i01"], ["CRi01"]))
+        self.assertEqual(self.numbers(self.pn), (["i01"], ["CRI01"]))
         self.p.undo()                                   # (one step: all back)
         self.assertEqual(self.pages(), ["1", "2", "3"])
         self.assertEqual(self.numbers(self.s2), (["301"], ["CR301"]))
@@ -90,7 +90,7 @@ class PanelPagesTest(unittest.TestCase):
         self.add("panel", "Panel B", at=0)
         self.assertEqual(self.pages(), ["i", "1", "ii", "2"])
         self.assertEqual((self.numbers(self.s1), self.numbers(self.s2)), before)
-        self.assertEqual(self.numbers(self.pn), (["ii01"], ["CRii01"]))
+        self.assertEqual(self.numbers(self.pn), (["ii01"], ["CRII01"]))
 
     def test_grid_references_and_title_block(self):
         self.roman_on()

@@ -5250,7 +5250,7 @@ class NumberCmd(Command):
         with self.ctx.edit("Number tags") as ed:
             for (s_, t), n in steps:
                 cur = s_.entities[t.id]
-                attrs = dict(cur.attrs, TAG=n)
+                attrs = dict(cur.attrs, TAG=n.upper() if M.caps_tagged(cur) else n)
                 if tags.is_device(cur):
                     attrs["TAG_LOCK"] = "1"     # (a tag given is meant, as one typed)
                 for sh, x in host.attribute_changes(p, s_, cur, attrs, {}):

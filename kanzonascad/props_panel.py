@@ -199,6 +199,8 @@ def _attr_put(win, project, k):
     def put(ed, s, cur, value):
         attrs = dict(cur.attrs)
         value = (value or "").strip()
+        if k == "TAG" and M.caps_tagged(cur):
+            value = value.upper()           # (tags are always in capitals)
         attrs[k] = value
         if k == "LOC" and not value:
             attrs.pop(k)

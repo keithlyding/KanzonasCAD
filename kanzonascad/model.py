@@ -4762,8 +4762,27 @@ class Sheet:
         s = cls(id=d.get("id"))
         s.set_meta(d)
         for ed in d.get("entities", []):
-            s._put(Entity.from_dict(ed, blocks))
+            s._put(caps_tag(Entity.from_dict(ed, blocks)))
         return s
+
+
+def caps_tagged(ent):
+    """Whether a placed block's tag is kept in capitals (caps_tag): any but an arrow's or
+    off-sheet connector's (and one whose block is missing)."""
+    return isinstance(ent, Insert) and ent.defn is not None and ent.defn.wiring != "link"
+
+
+def caps_tag(ent):
+    """ent with its tag in capitals, before it goes on a sheet (added, changed or opened): tags
+    are always in capitals, however they came (the owner, Dec 10 2026: "Tag names need to
+    always be in caps"). Not an off-sheet arrow's or connector's name (a block whose wiring is
+    "link"): wire numbering names those, after its wire's number."""
+    if caps_tagged(ent):
+        tag = ent.attrs.get("TAG")
+        if tag and tag != tag.upper():
+            ent.attrs["TAG"] = tag.upper()
+            ent._world = ent._bbox = ent._snaps = ent._body = None
+    return ent
 
 
 def today_text():
@@ -4825,7 +4844,7 @@ class Edit:
         if isinstance(old, Insert) and isinstance(ent, Insert):
             self.pin_moves.append((sheet, pin_keys(old.pin_points()), pin_keys(ent.pin_points())))
         op = self._remember(sheet, ent.id)
-        sheet._put(ent)
+        sheet._put(caps_tag(ent))
         op[4] = ent.to_dict()
         return ent
 
