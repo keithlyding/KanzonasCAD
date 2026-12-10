@@ -1005,6 +1005,20 @@ def random_editing(log, out, ops, seed, drawing=None):
             setattr(MainWindow, k, f)
 
 
+def _kept_asked_outside_a_step(win):
+    """MainWindow.ask_terminal_taken answering "keep", checking it is never asked with a step
+    open: the box waits for an answer, and a step left half done while it does is how the
+    owner's program may have closed on him twice (0.36.9: the Properties panel asked from
+    inside its step)."""
+    def ask(_name, _where, _free):
+        v = win.view()
+        assert v is None or not v.project._edits_open, \
+            "asked whether to keep terminal number %s with a step open" % _name
+        BC.CHECKED["a used terminal number asked with no step open"] += 1
+        return "keep"
+    return ask
+
+
 def _random_editing(log, out, ops, seed, drawing=None):
     rnd = random.Random(seed)
     crnd = random.Random(seed * 7919 + 1)
@@ -1012,7 +1026,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
     win, v = window()
     # (0.34.6: a terminal number typed that its strip holds asks whether to take the lowest
     # free one instead; kept, as before, outside op_terminal_taken, which answers each way)
-    win.ask_terminal_taken = lambda _name, _where, _free: "keep"
+    win.ask_terminal_taken = _kept_asked_outside_a_step(win)
     # (0.30.x: numbering past 99 devices of a letter on a page asks whether to switch the
     # project to three-digit tag counts; answered at random, with numbers of its own so the
     # steps stay as they were, and its outcome checked in op_tag_digits and as it comes)
@@ -5234,6 +5248,81 @@ def _random_editing(log, out, ops, seed, drawing=None):
             else:
                 BC.CHECKED["footprint takes a device with no tag yet"] += 1
 
+    def op_fp_before_device():
+        # (0.36.9, the owner, Dec 10 2026: fuse blocks FU908 to FU911 placed before their
+        # fuses were drawn stayed footprints of their own, without the fuses' ratings; "Yes
+        # absolutely" to linking them) a footprint placed as one of its own (N), given a tag no
+        # device has, as its window takes it; then a fuse drawn on a schematic sheet with that
+        # tag: the footprint is the fuse's, with its rating, in the same step; Undo leaves it
+        # its own again
+        from kanzonascad import tags
+        sch = [sh for sh in p.sheets if sh.kind != "panel" and not sh.report]
+        if not sch:
+            return
+        panels = [sh for sh in p.sheets if sh.kind == "panel"]
+        if not panels:
+            # (a panel sheet added, as New sheet with its kind Panel)
+            ps = p.make_sheet("Panel")
+            ps.kind = "panel"
+            with p.edit("New sheet") as ed:
+                ed.add_sheet(ps)
+            panels = [ps]
+
+        def spot(sh):
+            # (off on its own, past the right of what the sheet has drawn)
+            bb = sh.extents()
+            return (round(((bb[2] if bb is not None else 0.0) + 20.0 * sh.k()) / 0.25) * 0.25,
+                    round((bb[1] if bb is not None else 0.0) / 0.25) * 0.25)
+        ps = rnd.choice(panels)
+        v.show_sheet(ps.id)
+        a = spot(ps)
+        used = {(e.attrs.get("TAG") or "").strip().upper() for sh in p.sheets
+                for e in sh.inserts()}
+        tag = next((t for t in ("FU9%02d" % n for n in rnd.sample(range(100), 100))
+                    if t not in used), None)
+        if tag is None:
+            return
+        from kanzonascad.panelwiring import terminal_block
+        # (not a terminal block's: it carries its strip's tag, never linked to a device so)
+        plain = [n for n in fps if not terminal_block(lib.get("footprint", n))]
+        before = set(ps.entities)
+        v.run(C.InsertCmd, lib.get("footprint", rnd.choice(plain)), {})
+        if v.cmd is not None:
+            v.input_text(fmt(a))
+        if v.cmd is not None:
+            v.input_text("N")
+        finish()
+        new = [e for i, e in ps.entities.items() if i not in before and isinstance(e, M.Insert)]
+        if len(new) != 1 or new[0].attrs.get("PARENT"):
+            return
+        f = new[0]
+        with p.edit("Attributes") as ed:
+            for sh, e in win.attribute_changes(p, ps, f, dict(f.attrs, TAG=tag), {}):
+                ed.change(sh, e)
+        assert not ps.entities[f.id].attrs.get("PARENT"), \
+            "footprint %s linked to a device though none has its tag" % tag
+        sh = rnd.choice(sch)
+        fuse = lib.get("symbol", "Fuse")
+        rating = rnd.choice(["4A", "10A", ""])
+        n = len(p.undo_stack)
+        with p.edit("Fuse") as ed:
+            d = M.ensure_block(ed, p, fuse)
+            dev = ed.add(sh, M.Insert(d.name, spot(sh), defn=d, attrs=tags.new_attrs(
+                p, sh, d, dict({"TAG": tag, "TAG_LOCK": "1"}, **(
+                    {"RATING": rating} if rating else {})))))
+        got = ps.entities[f.id].attrs
+        assert got.get("PARENT") == dev.attrs["DEV"], \
+            "footprint %s not linked to fuse %s drawn after it" % (tag, tag)
+        assert (got.get("RATING") or "") == rating, \
+            "footprint %s linked with rating %r, its fuse's %r" % (tag, got.get("RATING"), rating)
+        assert len(p.undo_stack) == n + 1, "the link not in the fuse's step"
+        BC.CHECKED["a footprint placed first: its device's when one takes its tag"] += 1
+        if rnd.random() < 0.3:
+            win.undo()
+            assert not ps.entities[f.id].attrs.get("PARENT"), \
+                "Undo of the fuse left footprint %s linked" % tag
+            BC.CHECKED["a footprint placed first: Undo leaves it its own"] += 1
+
     def op_fp_labels():
         # (0.18.1) a footprint's label as the Footprint label menu and grips change it: a line
         # shown or not (several at once), or one dragged; then what it shows is what it says
@@ -5670,7 +5759,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
             value = rnd.choice(["", "0.06", "0.15"])
             want = float(value) if value else None
         elif isinstance(w, PP._Text):
+            # (a terminal's number: half the time one its strip already holds, which asks, as
+            # the owner typed it, kept as typed; asked with no step open, 0.36.9)
+            tag = (pick[0].attrs.get("TAG") or "").strip().upper() \
+                if isinstance(pick[0], M.Insert) else ""
+            held = sorted({(c.attrs.get("TERM") or "").strip() for sh in p.sheets
+                           for c in sh.inserts() if c.id != pick[0].id and
+                           (c.attrs.get("TAG") or "").strip().upper() == tag and
+                           c.defn is not None and c.defn.kind == pick[0].defn.kind} - {""}) \
+                if key in ("TERM", "attr_TERM") and tag and isinstance(pick[0], M.Insert) and \
+                pick[0].defn is not None else []
             value = {"TAG": rnd.choice(["CR", "cr", "Cr"]) + str(rnd.randint(900, 999)),
+                     "attr_TERM": rnd.choice(held) if held and rnd.random() < 0.5 else
+                     rnd.choice(["", "5", "12"]),
                      "LOC": rnd.choice(
                          ["", "FIELD", "MCP", "JB-1"]),
                      "gauge": rnd.choice(["", "12", "14", "1/0"]),
@@ -9881,7 +9982,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 v.cancel()
             finish()
         finally:
-            win.ask_terminal_taken = lambda _name, _where, _free: "keep"
+            win.ask_terminal_taken = _kept_asked_outside_a_step(win)
         new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
         if how == "taken":
             assert asked == [("%s-%s" % (tag, num), lowest)], \
@@ -9912,6 +10013,78 @@ def _random_editing(log, out, ops, seed, drawing=None):
             "alone": "the strip's tag alone, its lowest free", "free": "a free one as typed",
             "taken": "a used one, %s" % ("the lowest free" if answer == "free" else
                                          "kept as typed")}[how]] += 1
+    def op_props_terminal_taken():
+        # (0.36.9, the owner, Dec 10 2026: the program closed on him twice after typing, in the
+        # Properties panel, a terminal number its strip held, and choosing the next free one)
+        # a schematic terminal of one pole, its Terminal number typed in the panel as one
+        # another terminal of its strip holds: asked once, before the step starts (no step
+        # open), with the strip's lowest free number worked out here; the free one taken, the
+        # number as typed kept, or nothing changed when cancelled; one step, undone exactly
+        terms = [e for e in s.inserts() if e.defn is not None and e.defn.kind == "symbol" and
+                 BC._has_term(e) and not BC.block_poles(e) and
+                 re.fullmatch(r"[A-Za-z]+[0-9]+", (e.attrs.get("TAG") or "").strip()) and
+                 not v.layer_locked(e.layer)]
+        # (a strip's tag alone, TB907: a tag holding a number, TB907-3, is read as the strip
+        # TB907's terminal 3 when that strip exists, a case of its own)
+        if not terms:
+            return
+        t = rnd.choice(terms)
+        tag = t.attrs["TAG"].strip().upper()
+        others = set()
+        for sh in p.sheets:
+            for e in sh.inserts():
+                if e.id == t.id or e.defn is None or e.defn.kind != "symbol" or \
+                        not BC._has_term(e) or (e.attrs.get("TAG") or "").strip().upper() != tag:
+                    continue
+                poles = BC.block_poles(e)
+                nums = BC.block_pole_numbers(e, len(poles)) if poles else \
+                    [(e.attrs.get("TERM") or "").strip()]
+                others.update(n.upper() for n in nums if n)
+        mine = (t.attrs.get("TERM") or "").strip().upper()
+        held = sorted(n for n in others if n.isdigit() and n != mine)
+        if not held:
+            return
+        num = rnd.choice(held)
+        ints = {int(n) for n in others if n.isdigit()}
+        lowest = str(min(n for n in range(1, len(ints) + 2) if n not in ints))
+        answer = rnd.choice(["free", "keep", None])
+        asked = []
+
+        def ask(name, _where, free):
+            assert not p._edits_open, \
+                "asked whether to keep terminal number %s with a step open" % name
+            asked.append((name, free))
+            return answer
+        props_fill([t.id])
+        if props_widget("attr_TERM") is None:
+            return
+        before, n = t.to_dict(), len(p.undo_stack)
+        win.ask_terminal_taken = ask
+        try:
+            props_set("attr_TERM", num)
+        finally:
+            win.ask_terminal_taken = _kept_asked_outside_a_step(win)
+        assert asked == [("%s-%s" % (tag, num), lowest)], \
+            "terminal %s typed %s in the panel (the strip's others %s): asked %r, the " \
+            "lowest free %s" % (tag, num, sorted(others), asked, lowest)
+        got = s.entities[t.id]
+        if answer is None:
+            assert got.to_dict() == before and len(p.undo_stack) == n, \
+                "a used terminal number cancelled in the panel changed something"
+            BC.CHECKED["Properties panel: a used terminal number cancelled"] += 1
+            return
+        want = lowest if answer == "free" else num
+        assert (got.attrs.get("TERM") or "").strip() == want, \
+            "terminal %s typed %s, answered %s: %s, not %s" % (
+                tag, num, answer, got.attrs.get("TERM"), want)
+        if want != mine:
+            assert len(p.undo_stack) == n + 1, "a terminal number set in more than one step"
+            win.undo()
+            assert s.entities[t.id].to_dict() == before, "Undo didn't give the terminal back"
+            win.redo()
+        BC.CHECKED["Properties panel: a used terminal number asked before the step (%s)" %
+                   answer] += 1
+
     def op_terminal_numbers():
         # (0.34.4, the owner, Dec 7 2026: "come off a tb and the wires be the feeder wire -1,
         # -2, -3", then "whatever terminal it lands on needs to be the -wire number. For
@@ -10191,8 +10364,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             with p.edit("holes") as ed:
                 d = M.ensure_block(ed, p, tb)
                 ed.block(M.BlockDef.from_dict(dict(d.to_dict(), holes=rnd.choice([0, 1, 3, 4]))))
+        # (the strip's schematic terminals: its footprints in the panel are numbered apart, a
+        # footprint TB11-19 placed before a schematic terminal 19 exists is that terminal's
+        # once drawn (strips.held, the owner, Dec 7 2026); seed 36962, step 1080)
         had = {(e.attrs.get("TERM") or "").strip() for sh in p.sheets for e in sh.inserts()
-               if (e.attrs.get("TAG") or "").upper() == tag and e.attrs.get("TERM")}
+               if (e.attrs.get("TAG") or "").upper() == tag and e.attrs.get("TERM") and
+               not (e.defn is not None and e.defn.kind == "footprint")}
         before_wires = sorted((w.id, tuple(map(tuple, w.points)), w.num) for w in s.wires())
         before = set(s.entities)
         v.set_selection({drops[i].id for i in picked})
@@ -10955,13 +11132,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
-             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
+             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_fp_before_device, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
              (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
-             (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
+             (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_join, 3), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
@@ -10998,6 +11175,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.arrows_follow_sources(p)
             BC.bom_sheets_current(p)
             BC.sheets_follow_project(p)
+            BC.footprints_linked(p)
             BC.details_whole(p)
             check_sheet(s)
             blocks_known(p, s)

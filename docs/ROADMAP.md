@@ -593,8 +593,15 @@ nobody understands).
     tb, it doesn't automatically give me a terminal number"): a terminal known only by its
     strip's tag takes that strip's lowest free numbers when copied or pasted, as one linked
     to a strip already did. Not found: the crash the owner saw assigning a duplicate terminal
-    number and taking the next free one (tried in the Properties panel, the double-click
-    window and on the command line, on the owner's project: no crash here).
+    number in the Properties panel and taking the next free one (tried there, in the
+    double-click window and on the command line, on the owner's project: no crash here). The
+    panel now asks before the step starts, and a crash log (`crashlog.py`) names what a crash
+    was doing at the next start; if it happens again, ask for crash-last.log.
+  - **Footprints placed before their device** (0.36.9; the owner, Dec 10 2026, FU908 to
+    FU911 losing their rating): a footprint of its own becomes the device's once one has its
+    tag (only when exactly one footprint and one device share it, the device with no
+    footprint), also on opening a project (said, one Undo). Approved by the owner: "Yes
+    absolutely".
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

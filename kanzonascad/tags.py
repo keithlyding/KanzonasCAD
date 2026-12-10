@@ -979,10 +979,50 @@ def link_attrs(attrs, parent):
     return out
 
 
+def orphan_footprints(project, index=None):
+    """[(sheet, footprint, device)]: footprints linked to no device whose tag is a device's
+    that has no footprint yet, one footprint and one device of that tag (the owner, Dec 10
+    2026: fuse blocks FU908 to FU911 placed before their fuses were drawn stayed footprints of
+    their own, without the fuses' ratings; "Yes absolutely" to linking them). A strip's
+    terminal footprints are left out (they carry the strip's tag, not a device's)."""
+    from .panelwiring import terminal_block
+    index = devices(project) if index is None else index
+    by_tag = {}
+    for _dev, (_s, e) in index.items():
+        by_tag.setdefault(e.attrs.get("TAG", "").strip().upper(), []).append(e)
+    have = set()
+    alone = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if not is_footprint(e):
+                continue
+            if e.attrs.get("PARENT"):
+                have.add(e.attrs["PARENT"])
+            elif e.attrs.get("TAG", "").strip() and not terminal_block(e.defn):
+                alone.setdefault(e.attrs["TAG"].strip().upper(), []).append((s, e))
+    out = []
+    for tag, fps in alone.items():
+        devs = by_tag.get(tag, [])
+        if len(fps) == 1 and len(devs) == 1 and devs[0].attrs["DEV"] not in have:
+            out.append((fps[0][0], fps[0][1], devs[0]))
+    return out
+
+
+def link_orphans(ed, project, index=None):
+    """Links the footprints orphan_footprints finds to their devices (ratings and all);
+    returns them, [(sheet, footprint as it was, device)]."""
+    got = orphan_footprints(project, index)
+    for s, e, dev in got:
+        ed.change(s, e.copy(attrs=link_footprint(e.attrs, dev, e.defn)))
+    return got
+
+
 def sync_children(ed, project):
     """Contacts show their parent's tag; a contact with a tag and no parent (never linked, or
-    its device was deleted) links itself to a device that has that tag now."""
+    its device was deleted) links itself to a device that has that tag now; so does a
+    footprint linked to no device (link_orphans)."""
     index = devices(project)
+    link_orphans(ed, project, index)
     by_tag = {}
     for dev, (_s, e) in index.items():
         by_tag.setdefault(e.attrs.get("TAG", "").upper(), e)

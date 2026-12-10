@@ -3322,7 +3322,11 @@ shown.</li>
 footprint) asks which schematic device it is, as a contact asks which coil: <b>Enter</b> takes
 the one offered (the next device with no footprint yet, in page order; one with the
 footprint's catalog number first), a typed tag takes that device, <b>L</b> lists them, <b>N</b>
-leaves it a footprint of its own. It then carries the device's tag (and its manufacturer,
+leaves it a footprint of its own (until a device has its tag: a footprint of its own tagged
+FU908, placed before the schematic had a fuse FU908, becomes that fuse's footprint once one
+is drawn or tagged FU908, when it is the only footprint and the only device with that tag
+and the device has no footprint yet; a project opened with such footprints has them linked,
+and the command line names them: Undo takes it back). It then carries the device's tag (and its manufacturer,
 catalog number and description where neither it nor its footprint block has one: a
 footprint's own, typed on it or set in its block's <b>Properties...</b> in the library, come
 first; its window shows the block's greyed where the copy has none), shows it, and follows it: renumber the
@@ -3792,6 +3796,12 @@ folder (never over your own file, nor over a read-only project's; in the portabl
 <code>data\\recovery</code> beside
 the program). If KanzonasCAD doesn't close normally (a crash, a power
 cut), it offers to recover them the next time it starts.</li>
+<li><b>Crash log</b>: if KanzonasCAD closes unexpectedly, the next time it starts it says so
+and names the file that records what it was doing (<code>crash-last.log</code> in its data
+folder: on Windows %APPDATA%\\KanzonasCAD\\KanzonasCAD, ~/.local/share/KanzonasCAD/KanzonasCAD
+on Linux, the <b>data</b> folder in the portable version). An error it didn't expect is
+shown in a message naming its log, and the program keeps running. Send the log with a note of
+what you were doing, to have it fixed.</li>
 </ul>
 <h3 id="export-to-pdf">Export to PDF</h3>
 <ul>

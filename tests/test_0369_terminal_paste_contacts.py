@@ -107,3 +107,48 @@ class NearestFreeContactTest(Base):
         self.assertIn((tag + " (nearest)", tag), self.v._prompt[1])
         self.assertNotIn("no NO contact yet", self.v._prompt[0])
         self.v.cancel()
+
+
+class TerminalAskedBeforeTheStepTest(unittest.TestCase):
+    """A terminal number its strip already holds, typed in the Properties panel: asked before
+    the step starts, not from inside it (the owner, Dec 10 2026: the program closed on him
+    twice, typing a used number there and choosing the next free one; a box waiting for an
+    answer with a step half done)."""
+
+    def setUp(self):
+        from tests.test_025_properties_panel import Base
+        self.b = Base(methodName="run")
+        self.b.setUp()
+        self.p = self.b.p
+        self.asked = []
+        self.answer = "free"
+
+        def ask(name, where, free):
+            self.asked.append((name, free, self.p._edits_open))
+            return self.answer
+        self.b.win.ask_terminal_taken = ask
+        self.one = self.b.add(self.b.term, (5, 5), attrs={"TAG": "TB1", "TERM": "1"})
+        self.two = self.b.add(self.b.term, (8, 5), attrs={"TAG": "TB1", "TERM": "3"})
+        self.b.win.properties()
+        self.b.select(self.two)
+
+    def tearDown(self):
+        self.b.tearDown()
+
+    def test_the_next_free_number(self):
+        self.b.type("attr_TERM", "1")
+        self.assertEqual(self.asked, [("TB1-1", "2", 0)])
+        self.assertEqual(self.b.s.entities[self.two.id].attrs["TERM"], "2")
+
+    def test_kept_as_typed_asked_once(self):
+        self.answer = "keep"
+        self.b.type("attr_TERM", "1")
+        self.assertEqual(self.asked, [("TB1-1", "2", 0)])
+        self.assertEqual(self.b.s.entities[self.two.id].attrs["TERM"], "1")
+
+    def test_cancelled_nothing_changed(self):
+        self.answer = None
+        n = len(self.p.undo_stack)
+        self.b.type("attr_TERM", "1")
+        self.assertEqual(len(self.p.undo_stack), n)
+        self.assertEqual(self.b.s.entities[self.two.id].attrs["TERM"], "3")

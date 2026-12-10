@@ -13,6 +13,17 @@ build fails without them.
   Terminal strip symbol (it was left with no number).
 - Placing a contact offers the nearest device that doesn't have a contact of that kind yet,
   instead of the nearest one every time.
+- A footprint placed before its schematic device existed (tagged FU908, no fuse FU908 yet)
+  stayed a footprint of its own, so it lost the device's rating. It now becomes the device's
+  footprint once a device has that tag; projects opened with such footprints are linked, and
+  the command line says which.
+- Typing a terminal number its strip already has in the Properties panel asks before the
+  change starts, not halfway through it. This may stop a crash seen after choosing the next
+  free number; that crash couldn't be reproduced, so it isn't certain.
+
+**New**
+- If KanzonasCAD closes unexpectedly, the next start says so and names a log of what it was
+  doing; an unexpected error shows a message naming its log. Send the log to have it fixed.
 
 ## 0.36.6
 

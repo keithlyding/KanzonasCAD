@@ -23,6 +23,11 @@ def main(argv=None):
         from .selftest import run
         return run(args.selftest)
 
+    # (a crash or an error leaves a log in the data folder; the last run's, if it crashed,
+    # is pointed to once the window is up)
+    from . import crashlog, paths, __version__
+    crashlog.install(paths.data_dir(), __version__)
+    app.aboutToQuit.connect(crashlog.finish)
     from .main_window import MainWindow
     from . import filelock
     # (the lock notes of projects still open when it ends without closing them: taken away)
@@ -50,6 +55,10 @@ def main(argv=None):
         if os.path.exists(f) and win.open_path(f) is not None:
             opened = True
     win.show()
+    last_crash = crashlog.last_crash(paths.data_dir(), MainWindow.instances is not None and
+                                     MainWindow.instances.running_others())
+    if last_crash:
+        crashlog.say_last(win, last_crash)
     if win.offer_recovery():
         opened = True
     if not opened:

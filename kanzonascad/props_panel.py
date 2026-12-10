@@ -1204,6 +1204,15 @@ class Properties:
         ents = [s.entities[i] for i in self._props_ids if i in s.entities]
         if not ents:
             return
+        if f.key in ("attr_TERM", "attr_TAG") and len(ents) == 1 and \
+                not isinstance(value, ValueError):
+            # (a terminal number its strip already holds: asked here, before the step starts,
+            # not from inside it with the step half done; the owner, Dec 10 2026, the program
+            # closing on him twice after choosing the next free number in this panel)
+            value = self._terminal_asked(v.project, ents[0], f.key[5:], value)
+            if value is None:
+                self.props_fill()
+                return
         try:
             if isinstance(value, ValueError):
                 raise value
@@ -1222,4 +1231,27 @@ class Properties:
         except ValueError as ex:
             self._say("%s: %s" % (f.label, ex), 8000)
             self.statusBar().showMessage("%s: %s" % (f.label, ex), 8000)
+        finally:
+            self._terminal_settled = set()
         self.props_fill()
+
+    def _terminal_asked(self, project, cur, k, value):
+        """The value of attribute k (TERM, or TAG typed as TB1-4) to set on terminal cur once
+        a number its strip already holds has been asked about (MainWindow.
+        terminal_number_checked): the lowest free one, or as typed (noted in
+        _terminal_settled, so the step doesn't ask again); None: cancelled."""
+        from .strips import typed_terminal
+        text = (value or "").strip()
+        if k == "TAG" and M.caps_tagged(cur):
+            text = text.upper()
+        attrs = typed_terminal(project, cur, dict(cur.attrs, **{k: text}))
+        got = self.terminal_number_checked(project, cur, attrs)
+        if got is None:
+            return None
+        tag = (attrs.get("TAG") or "").strip().upper()
+        num = (got.get("TERM") or "").strip()
+        if num != (attrs.get("TERM") or "").strip():
+            # (the lowest free number taken: typed as TB1-4, the tag carries it)
+            return num if k == "TERM" else "%s-%s" % (attrs.get("TAG", "").strip(), num)
+        self._terminal_settled = {(cur.id, tag, num)}
+        return value
