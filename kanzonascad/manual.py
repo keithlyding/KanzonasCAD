@@ -422,15 +422,23 @@ are on one layer with one size.</p>
 <p><b>Layers</b>, as in AutoCAD: pick one in the layer box with objects selected and they go on
 it (the box shows their layer, empty when they are on several); with nothing selected it
 becomes the current layer. A hidden layer isn't drawn, printed or picked; a locked one
-is drawn but its objects can't be selected or changed. <b>Layers...</b> lists them all (On,
-Locked, color, current layer): On shows a light bulb, yellow when the layer is on, and Locked a
-padlock, shut when it is locked; click either to switch it. Quicker, on the Home tab's Layers group (the layer box, the
+is drawn but its objects can't be selected or changed; a layer not printed is drawn on the
+screen and can be picked and changed as any other, but is left out of prints and PDF exports
+(as AutoCAD's Plot): notes to yourself, construction lines, a layer of markups for checking.
+<b>Layers...</b> lists them all (On, Locked, Print, color, current layer): On shows a light
+bulb, yellow when the layer is on, Locked a padlock, shut when it is locked, and Print a
+printer, crossed out (<b>No</b>) when the layer isn't printed; click any of them to switch it.
+A layer starts printed. A hidden layer isn't printed whatever Print says. Wire numbers and
+gauge labels go with their wire's layer: hidden or not printed with it (an oval and label over
+wires of several layers stay while any of them is shown). A DXF export marks a layer not
+printed as not plotted, so AutoCAD doesn't plot it either. Quicker, on the Home tab's Layers group (the layer box, the
 layer list, Layers..., Color and the buttons below; the Panel tab has the layer box, the layer
 list, Layers..., Color, Hide layer and Show all too; the Schematic tab the same with the wire
 layer box in place of the layer box) and the Modify menu:</p>
 <ul>
 <li>The <b>layer list</b> button next to the current layer: every layer with its light bulb
-(click to hide or show it) and lock (click to lock or unlock it).</li>
+(click to hide or show it), lock (click to lock or unlock it) and printer (click to print it
+or leave it out of prints and PDFs).</li>
 <li><b>Hide layer</b> (LAYOFF): click an object, or select objects first: their layer hides.</li>
 <li><b>Show only this layer</b> (LAYISO): every other layer hides.</li>
 <li><b>Show all layers</b> (LAYON) and <b>Unlock all layers</b> (LAYULK).</li>
@@ -3792,7 +3800,8 @@ cut), it offers to recover them the next time it starts.</li>
 <ul>
 <li><b>Export to PDF...</b>: every sheet at its real size, vector lines. Its window asks for
 the file's name and, in <b>Save as type</b>, <b>PDF in black and white</b> (everything printed
-black on white) or <b>PDF in color</b> (each layer in its color on white paper). The pick is
+black on white) or <b>PDF in color</b> (each layer in its color on white paper). Layers that
+are hidden or not printed are left out (see Layers). The pick is
 remembered for the next export (it is also Export to PDF in the layers' colors in Edit &gt;
 Options..., General). Each cross-reference in the PDF is a link: click one in your PDF
 reader and it goes to the page of the sheet it names, zoomed in on what it names, with its
@@ -3853,7 +3862,8 @@ Opening a project already open in this KanzonasCAD window goes to its tab, as be
 opens the Print window. The <b>preview</b> on its right shows the page as it will print (the
 dashed line is the edge the printer can print to), and is drawn again as you change anything;
 <b>&lt;</b> and <b>&gt;</b> go through the pages. <b>Full preview...</b> shows them all
-bigger.</p>
+bigger. Layers that are hidden, or whose Print is off in <b>Layers...</b>, aren't printed (see
+Layers).</p>
 <ul>
 <li><b>Printer</b>: the printers your computer has, and <b>PDF file</b> (it asks for the
 file's name when you click Print). It starts with the printer you printed on last.
