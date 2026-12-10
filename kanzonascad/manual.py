@@ -1128,7 +1128,7 @@ where they are, off the rail's centerline. Copies not on a rail are never moved.
 edited from the Library with no drawing open has no copies to update or move.</p>
 <h3 id="update-blocks-from-library">Update blocks from library</h3>
 <p><b>Update blocks from library...</b> (Library menu) does the same for the blocks in the
-project in the drawing tab that the library has differently: one of yours changed since it
+project shown that the library has differently: one of yours changed since it
 was placed, or a JIC symbol a newer KanzonasCAD draws differently. It lists them, one row
 each: the block, its kind (symbol or footprint), how many copies the project has, and what
 differs (drawing, pins, tag, attributes, part, description, DIN rail point, settings). Every
