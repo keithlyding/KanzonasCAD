@@ -3837,6 +3837,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         out.add(num)
             return out
         given = {}
+        # (numbers given in this run to schematic terminals: a block's poles clash with any,
+        # single terminals only with a block's, as fpnumber.convert_dashed; the long battery,
+        # 0.36, seed 7961, step 852)
+        given_poles, given_one = {}, {}
         for sid, eid, head, num, kind in planted:
             sh = p.sheet_by_id(sid)
             e = sh.entities.get(eid) if sh is not None else None
@@ -3848,10 +3852,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert tag == "%s-%s" % (head, num) and not term, \
                     "answered No, %s-%s became %s / %s" % (head, num, tag, term)
                 continue
-            before = held(head, kind) | (given.get((head, kind), set()) if kind == "footprint"
-                                         else set())
             # (a terminal block of several poles needs a number for each pole from num on)
             k = len(BC.block_poles(e)) if kind == "symbol" else 0
+            before = held(head, kind) | (given.get((head, kind), set()) if kind == "footprint"
+                                         else given_poles.get(head, set()) |
+                                         (given_one.get(head, set()) if k > 1 else set()))
             if any(str(int(num) + i) in before for i in range(max(k, 1))):
                 assert tag == "%s-%s" % (head, num) and not term, \
                     "%s-%s converted, though %s was on its strip" % (head, num, num)
@@ -3860,6 +3865,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert tag == head and term == num, \
                     "%s-%s read as %s / %s" % (head, num, tag, term)
                 given.setdefault((head, kind), set()).add(num)
+                if kind == "symbol":
+                    (given_poles if k > 1 else given_one).setdefault(head, set()).update(
+                        str(int(num) + i) for i in range(max(k, 1)))
         BC.CHECKED["TB901-1 tags read as strip and number (Yes)" if yes else
                    "TB901-1 tags left (No)"] += 1
 
@@ -4666,8 +4674,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return                      # (not placed there: another pin took it, say)
         # (the source as it is now: it follows its wire's number, 0.18.6, and pairing can
         # renumber that wire)
+        # (in capitals, as destinations named after a source in Properties are: a source
+        # arrow's name is its wire's number as typed, Cr966, the nightly, seed 202612091)
         now = want[0].entities.get(want[1].id)
-        assert now is not None and got[0].attrs.get("TAG") == now.attrs["TAG"], (
+        assert now is not None and got[0].attrs.get("TAG") == now.attrs["TAG"].strip().upper(), (
             "a destination paired from the list took %r, not %r (was %r)" % (
                 got[0].attrs.get("TAG"), now and now.attrs["TAG"], want[1].attrs["TAG"]))
         BC.CHECKED["arrow paired as chosen"] += 1
