@@ -5689,6 +5689,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if isinstance(want, float) and isinstance(got, float):
                 ok = abs((got - want + 180.0) % 360.0 - 180.0) < 1e-6 if "angle" in key or \
                     key == "rotation" else abs(got - want) < 1e-6
+            elif key == "TAG" and isinstance(e, M.Insert) and e.defn is not None and \
+                    e.defn.wiring == "link" and isinstance(got, str) and isinstance(want, str):
+                # (an arrow's name: kept as typed but for its case, wire numbering naming
+                # arrows in capitals; the sweep, 0.36, seeds 9008 and 8808: cr988 typed on a
+                # source arrow, CR988 kept)
+                ok = got.upper() == want.upper()
             else:
                 ok = got == want
             assert ok, "Properties: %s set to %r on %d object(s); %s holds %r" % (

@@ -18,8 +18,7 @@ build fails without them.
   rest. Thanks to Benji for finding this.
 - Dashed lines and wires stay dashed in print, PDF and DXF.
 - Tags are always in capitals: one typed in lowercase turns to capitals as you type, and a
-  drawing's lowercase tags are put in capitals when it is opened (cr601 becomes CR601). Tags
-  on a page numbered ii are CRII01.
+  drawing's lowercase tags are put in capitals when it is opened (cr601 becomes CR601).
 
 **Fixed**
 - Switching sheets with Ctrl+Tab or a shortcut no longer leaves the sheet before highlighted
