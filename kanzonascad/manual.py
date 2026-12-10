@@ -15,7 +15,7 @@ the list of commands short. Drawings are in <b>inches</b> on ANSI sheets.</p>
 layers, and DXF/PDF in and out. Electrical symbols, wires, wire numbers, cross-references
 and reports come next.</i></p>
 
-<h2>The window</h2>
+<h2 id="the-window">The window</h2>
 <ul>
 <li><b>Menus and ribbon</b> along the top, as in KanzonasPDF. The ribbon's tabs are
 <b>Home</b>, <b>Schematic</b>, <b>Panel</b>, <b>Sheets</b>, <b>Output</b> and <b>View</b>, and
@@ -81,7 +81,7 @@ many devices have no footprint yet (<b>12 devices without a footprint</b>: click
 list; see <b>Devices without a footprint</b>).</li>
 </ul>
 
-<h2>Projects and sheets</h2>
+<h2 id="projects-and-sheets">Projects and sheets</h2>
 <p>A project (a <code>.kzcad</code> file) holds all its sheets. Each sheet is drawn on an
 ANSI sheet (A, B, C or D) with a border, a <b>grid of zones</b> (columns 1, 2, 3 ... along
 the top, rows A, B, C ... down the left side; nothing on the right or bottom, so the drawing
@@ -201,7 +201,7 @@ with objects selected, picking a layer moves them to it. The Schematic tab's box
 <b>wire layer</b> box (below).</li>
 </ul>
 
-<h2>Colors and layers</h2>
+<h2 id="colors-and-layers">Colors and layers</h2>
 <p>As in AutoCAD, every object takes its <b>layer's color</b> (ByLayer) unless you give it its
 own: select it and use <b>Color...</b> (Modify menu, or the Layers group of the Home,
 Schematic and Panel tabs) to pick a color, or to set it back to ByLayer. A symbol or footprint's lines follow the color of the
@@ -330,7 +330,7 @@ layer box in place of the layer box) and the Modify menu:</p>
 <p>The ribbon's <b>Schematic</b> and <b>Panel</b> tabs gather the tools for each kind of work.
 Both are always there: any sheet can hold a schematic, a panel layout, or both.</p>
 
-<h2>The title block</h2>
+<h2 id="the-title-block">The title block</h2>
 <p>The title block is a small drawing of its own, the same on every sheet of the project.
 <b>Edit title block</b> (Sheets menu and Sheets tab) opens it in a tab of its own, as Edit
 block opens a block, with the <b>Title block</b> ribbon tab: draw, move, trim, erase and type
@@ -387,7 +387,7 @@ those texts in Edit title block, newest on top.</li>
 <li>Any other name, like <code>{{Job number}}</code>, becomes a field of your own: it appears
 in Project properties to fill in.</li>
 </ul>
-<h3>Revisions</h3>
+<h3 id="revisions">Revisions</h3>
 <p><b>New revision...</b> (Sheets menu and Sheets tab) adds the next revision to the drawing's
 history: numbered 0 for the first, then 1, 2..., dated today (11/05/2026), by the project's
 Drawn by, for all sheets; type its description and click OK. <b>Revisions...</b> shows the
@@ -459,7 +459,7 @@ back, edits and all, not a ready-made one (going to the strip and back to the co
 your own corner title block). Ticking the box without changing the position gives a fresh
 ready-made one. On a panel sheet with a scale the strip stays its size on paper.</p>
 
-<h2>Symbols, footprints and parts (the library)</h2>
+<h2 id="library">Symbols, footprints and parts (the library)</h2>
 <p>Your <b>library</b> is a folder of its own (<code>Documents\\KanzonasCAD Library</code> to
 start, or <code>data\\Library</code> beside the program in the portable version; <b>Library
 folder...</b> picks another, a OneDrive folder say). <b>Second library folder...</b> (Library
@@ -661,7 +661,7 @@ spot, read across too. Select a symbol to see a grip on its tag (and on a Rating
 shows at one spot): drag it anywhere, and it stays there on that copy, following the symbol
 when it is moved or turned (Undo puts it back). In the Parts tab, Insert asks whether to place
 the part's symbol or its footprint.</p>
-<h3>Saved circuits</h3>
+<h3 id="saved-circuits">Saved circuits</h3>
 <p>A circuit you draw again and again (a motor starter rung, a 3-wire control, an E-stop
 string, a pilot light) can be kept in the library and placed whole, as AutoCAD Electrical's
 circuit builder does:</p>
@@ -694,7 +694,7 @@ off-sheet connectors and source and destination arrows take new names, the same 
 circuit, so a pair in it stays a pair and none joins a wire of the drawing by accident; its
 terminals number themselves on their strips; its tags and footprint labels take this
 project's heights; and the sheet's wires under its symbols are cut to them, as Paste does. A block the project already has keeps its own drawing.</p>
-<h3>UDTs</h3>
+<h3 id="udts">UDTs</h3>
 <p>A <b>UDT</b> (a user-defined type, as in PLCs and Ignition) is a circuit type: a whole motor
 circuit, say, with <b>choices</b> (a manual motor starter or fuses), <b>optional parts</b> (a
 line reactor, a load reactor), <b>values</b> (horsepower, volts, phase, the motor's FLA) and
@@ -799,7 +799,7 @@ horsepower of one changes only that one. Tick <b>Apply these values and ratings 
 other placed ...</b> to give every other placed UDT of the same name this one's values, rules
 and overridden ratings; what will change is listed first, and it is one step. Their own
 overridden ratings stay unless <b>Also replace the ratings overridden on those</b> is ticked.</p>
-<h3>Making your own</h3>
+<h3 id="making-your-own">Making your own</h3>
 <ol>
 <li>Draw it, or open the manufacturer's DXF and copy the view you want into your drawing
 (Copy, then Paste).</li>
@@ -875,8 +875,7 @@ project. <b>Explode</b> (X) turns placed
 blocks back into plain lines and texts. Delete in the Library panel removes your own symbols,
 footprints and parts (the built-in symbols and footprints stay).</p>
 
-<a name="manufacturer-family-series"></a>
-<h3>Manufacturer, family and series</h3>
+<h3 id="manufacturer-family-series">Manufacturer, family and series</h3>
 <p>Every symbol and footprint can say who makes it, in three optional fields (Make block asks
 for them; <b>Block properties...</b> changes them). They are only for finding and grouping
 blocks: nothing else depends on them, and you can leave any of them blank.</p>
@@ -919,7 +918,7 @@ copy's manufacturer (as a part does; a part's own manufacturer wins), and <b>New
 with a symbol or footprint selected in the Library starts the part with that block and its
 manufacturer.</p>
 
-<h3>Changing a library block</h3>
+<h3 id="changing-a-library-block">Changing a library block</h3>
 <p>Select a symbol or footprint in the Library popup (or one placed in the drawing) and use:</p>
 <ul>
 <li><b>Properties...</b> (a button in the Library popup, its right-click menu, or
@@ -1031,8 +1030,7 @@ attributes and place, its wires on its pins. A project keeps its own copy of eve
 uses, so it opens the same anywhere: this is how it takes a newer one.</p>
 
 
-<a name="import-blocks"></a>
-<h3>Bringing in your own blocks</h3>
+<h3 id="import-blocks">Bringing in your own blocks</h3>
 <p>Coming from AutoCAD or AutoCAD Electrical, the blocks you made there (your own symbols and
 footprints, each kept as a drawing of its own or many in one drawing) come into your library in
 one go with <b>Import blocks from folder...</b> (Library menu; the Output tab's Import group and
@@ -1088,7 +1086,7 @@ coil with contacts elsewhere, or a contact), contact type, tag prefix and pin na
 block...</b> to change its drawing, move or add pins (Add pin) and move its tag spot. Then
 <b>Save block</b>.</p>
 
-<h2>Device tags</h2>
+<h2 id="device-tags">Device tags</h2>
 <p>Every device you place gets its tag by itself: the symbol's prefix, the page number and a
 two-digit count on that page (three digits once the project is switched: more than 99 on a
 page, below; four past 999). On page 6 that's <b>CR601</b>, CR602, <b>M601</b>, PB601...; on
@@ -1217,7 +1215,7 @@ tag.</li>
 contacts, cross-references and panel footprints stay linked whatever the tag becomes.</li>
 </ul>
 
-<h2>Contacts and cross-references</h2>
+<h2 id="contacts-and-cross-references">Contacts and cross-references</h2>
 <p>A contact (a relay contact, a timed contact, an overload contact...) belongs to a device:
 a coil, a pushbutton or switch operator, a timer. It shows that device's tag and follows it:
 renumber or retag the coil, or move its sheet, and its contacts change with it.</p>
@@ -1376,7 +1374,7 @@ numbers and device tags as they are, use <b>Lock numbers...</b>.</li>
 <b>Cross-references out of date</b>, with the sheets in its tip; click it to update them.</li>
 </ul>
 
-<h3>{trace}: where a device or wire is used</h3>
+<h3 id="trace">{trace}: where a device or wire is used</h3>
 <p><b>{trace}</b> (Ctrl+E; Project menu) lists every place in the project, on every sheet, that
 a thing appears, as Studio 5000's Cross Reference tab does. Select a device, a wire or a PLC
 point (or just hold the mouse over one) and press <b>Ctrl+E</b>.</p>
@@ -1469,7 +1467,7 @@ editable in AutoCAD. When you open a DXF, lines drawn with a dashed line type (D
 CENTER or the drawing's own, set on the line or its layer) stay dashed, with the dash length
 the drawing gave them (its line type scales included).</p>
 
-<h2>The Properties panel</h2>
+<h2 id="the-properties-panel">The Properties panel</h2>
 <p><b>Properties</b> (Ctrl+1; Modify menu) opens a panel, as AutoCAD's Properties palette,
 showing everything about what is selected, so you don't have to double-click or right-click
 each time. It stays open while you work and follows the selection: click something and it
@@ -1530,7 +1528,7 @@ window, which stay (double-click, or right-click).</li>
 after, from what is selected only; while it is closed it does nothing.</li>
 </ul>
 
-<h2>Devices without a footprint</h2>
+<h2 id="devices-without-a-footprint">Devices without a footprint</h2>
 <p>Every schematic device that goes in a panel should have a footprint on a panel sheet. While
 one doesn't, KanzonasCAD marks it on the drawing with an <b>orange frame</b> and a dot at its
 corner (on the screen only: never printed), and the status bar says how many there are, in
@@ -1570,7 +1568,7 @@ orange marks off (the count stays). It is worked out once per change of the proj
 while you move the mouse.</li>
 </ul>
 
-<h2>Check project</h2>
+<h2 id="check-project">Check project</h2>
 <p><b>Check project</b> (View menu, and the Output tab's Reports) lists every problem
 KanzonasCAD finds in the project, in a panel docked at the bottom of the window: an
 <b>Error</b> (red: something wrong), a <b>Warning</b> (orange: very likely a mistake) or
@@ -1616,7 +1614,7 @@ project, and sets <b>Minimum text height</b>. Both are kept in the project, and 
 is one step to undo.</li>
 </ul>
 
-<h2>Wires</h2>
+<h2 id="wires">Wires</h2>
 <p><b>Wire</b> (W; Draw menu and the Schematic tab) draws a wire on layer WIRES (move wires
 to another layer afterward like any object: select them and pick the layer in the Layer box;
 they stay wires). Click where it
@@ -1840,7 +1838,7 @@ drag), Trim and Erase work on
 them (trimmed pieces stay wires), and they print and export (DXF) as polylines.</li>
 </ul>
 
-<h3>Editing wires</h3>
+<h3 id="editing-wires">Editing wires</h3>
 <p>The Schematic tab's <b>Edit wires</b> group (also on the Modify menu):</p>
 <ul>
 <li><b>Trim wire</b> (TRIMWIRE, AETRIM, TW), as AutoCAD Electrical's: click a piece of wire
@@ -1882,7 +1880,7 @@ Delete wire join the wires they leave meeting end to end. Turn it off with <b>Cl
 as they're drawn</b> (Project properties, Schematic).</li>
 </ul>
 
-<h3>Three-phase power, terminals and PLC I/O</h3>
+<h3 id="three-phase-terminals-plc">Three-phase power, terminals and PLC I/O</h3>
 <ul>
 <li><b>Three-pole symbols</b> (breaker, disconnect, fuses, contactor power contacts, overload
 heaters) have their poles 1/2 inch apart, top to bottom L1/T1, L2/T2, L3/T3, the spacing
@@ -2011,7 +2009,7 @@ them, P picks it on the drawing), shows that module's tag and CONTINUED at the t
 follows it when the module is renumbered or retagged.</li>
 </ul>
 
-<h2>Wire numbers</h2>
+<h2 id="wire-numbers">Wire numbers</h2>
 <p>Every wire gets its number by itself: the page number and a two-digit count, <b>601</b>,
 602... on page 6 (on page 12, 1201). A project with more than 99 wires on a page counts with
 three digits (<b>6001</b>, 6002...), past 999 with four (60001): see <b>More than 99 on a
@@ -2316,7 +2314,7 @@ page numbers again.</li>
 <li>Wire numbers go into PDF and DXF exports as text.</li>
 </ul>
 
-<h2>Wire list and terminal strip list</h2>
+<h2 id="wire-list-and-terminal-strip-list">Wire list and terminal strip list</h2>
 <p><b>Wire list...</b> (Reports menu, Output tab: Reports) lists every numbered wire in number
 order: its size and color (its layer's, or its own), what it lands on, each with where
 (<b>CR1:A1 (6-B3), TB1-4 (6-C1)</b>: terminals by strip and number, anything else by tag and
@@ -2387,7 +2385,7 @@ removed, moved, renamed or renumbered, or a revision changed, and it is drawn ag
 same step, taking as many pages as it needs. Only its table (layer REPORT) is redrawn:
 anything else you draw on its page stays.</p>
 
-<h2>Terminal strips</h2>
+<h2 id="terminal-strips">Terminal strips</h2>
 <p>A terminal strip is the terminals that share its tag (TB1): the <b>Terminals</b> placed on a
 <b>Terminal strip</b> symbol, or given its tag. Its terminals can be on any sheets; the same
 number drawn twice (on two sheets, say) is one terminal, with the wires of both places.</p>
@@ -2470,7 +2468,7 @@ with its wire) show the holes. A terminal on no jumper is as before: a wire on e
 jumpers drawn on the schematic. A strip on a panel sheet is its terminals' footprints on the
 rail, one Terminal block footprint for each terminal (Panel wiring, below).</p>
 
-<h2>Panel wiring</h2>
+<h2 id="panel-wiring">Panel wiring</h2>
 <p>What the panel builder needs to land every wire, worked out from the schematic each time
 (never kept, so it is never out of date): the <b>device wiring list</b>, and the <b>terminal
 wire labels</b> on the footprints of a panel sheet.</p>
@@ -2581,7 +2579,7 @@ locations (and Undo), print, and go into PDF and DXF exports (DXF: layer PANEL).
 on says on the command line how many terminals got a label and which footprints have no
 terminal positions.</p>
 
-<h2>Cables between panels</h2>
+<h2 id="cables-between-panels">Cables between panels</h2>
 <p><b>Cables between locations...</b> (Reports menu, Output tab: Reports) lists what has to be
 pulled between panels and boxes, and where every wire lands on both sides: the pull list.</p>
 <ul>
@@ -2611,7 +2609,7 @@ location and on a sheet or device with no location isn't listed; the window says
 there are.</li>
 </ul>
 
-<h2>Drawing</h2>
+<h2 id="drawing">Drawing</h2>
 <p>Start a command from the ribbon, the <b>Draw</b> and <b>Modify</b> menus, or by typing its
 name or alias on the command line and pressing <b>Enter</b> or <b>Space</b>. Enter on an
 empty command line repeats the last command. <b>Esc</b> cancels.</p>
@@ -2789,7 +2787,7 @@ standard size on the command line or type one, width x depth: <code>2x3</code> (
 <p>On the Home tab, <b>Circle</b> has an arrow beside it listing all its ways; the button then
 shows the way you used last, as in AutoCAD. The Draw menu has them under Circle.</p>
 
-<h3>Typing points</h3>
+<h3 id="typing-points">Typing points</h3>
 <ul>
 <li><code>3,4</code> - the point x=3, y=4 (inches from the sheet's lower left corner).</li>
 <li><code>@1,0</code> - 1 inch right of the last point.</li>
@@ -2812,7 +2810,7 @@ click only aims it). A right click enters it too. A click while a command select
 picks them as usual, and Shift+click is a click as ever.</li>
 </ul>
 
-<h3>Drafting aids</h3>
+<h3 id="drafting-aids">Drafting aids</h3>
 <ul>
 <li><b>Object snap</b> (F3, OSNAP), as AutoCAD's: near the cursor, points snap onto objects;
 a yellow marker in AutoCAD's shape and the snap's name show which. The snaps:
@@ -2880,7 +2878,7 @@ settings, <b>Crosshair size</b> makes it longer or shorter (1 to 100%), and <b>F
 crosshair</b> runs its lines across the whole view.</li>
 </ul>
 
-<h2>Panel sheets and dimensions</h2>
+<h2 id="panel-sheets-and-dimensions">Panel sheets and dimensions</h2>
 <p>A panel layout is drawn at <b>real size</b>: a 3 inch contactor is 3 inches in the drawing,
 on every sheet, forever. Each sheet has <b>one scale</b> that only sets how big it prints.</p>
 <ul>
@@ -3160,7 +3158,7 @@ Leaders and multileaders in a DXF or DWG come in as leaders (a multileader's not
 number with it; a DWG's multileaders aren't readable yet).</li>
 </ul>
 
-<h3>Detail views</h3>
+<h3 id="detail-views">Detail views</h3>
 <p>A <b>detail view</b> shows a part of a sheet bigger, on another sheet (or on the same one),
 and keeps showing it as that part is now: move a footprint, add a wire or renumber a terminal
 there and the detail shows it at once. Use it for a crowded corner of a panel, a terminal
@@ -3206,7 +3204,7 @@ layer NOTES. Printed and in PDFs a detail is drawn as you see it; in a DXF what 
 as plain lines and texts, cut at the frame (curves as short lines), with its frame and title.</li>
 </ul>
 
-<h2>Selecting and grips</h2>
+<h2 id="selecting-and-grips">Selecting and grips</h2>
 <ul>
 <li>The object under the cursor <b>lights up</b> (a bright line with a blue glow) and the
 cursor's square fills in: that is what a click selects. A hatch with a pattern glows along its
@@ -3258,7 +3256,7 @@ select, pressing Enter when done).</li>
 the modify commands.</li>
 </ul>
 
-<h2>Viewing</h2>
+<h2 id="viewing">Viewing</h2>
 <ul>
 <li>Mouse wheel zooms at the cursor; hold the <b>middle button</b> to pan; double-click the
 middle button for <b>Zoom extents</b>. While you pan or zoom, the picture on screen moves and
@@ -3294,7 +3292,7 @@ Panels group has them too). Ctrl+E (the Project menu's <b>{trace}</b>) only ever
 panel.</li>
 </ul>
 
-<h2>Edit menu</h2>
+<h2 id="edit-menu">Edit menu</h2>
 <ul>
 <li><b>Undo</b> (Ctrl+Z) and <b>Redo</b> (Ctrl+Y or Ctrl+Shift+Z): every change, including
 sheet and layer changes, can be undone. Their arrows also sit at the left end of the ribbon's
@@ -3314,7 +3312,7 @@ through a pin isn't placed, and the command line says which: click elsewhere.</l
 <li><b>Delete</b> erases the selection.</li>
 </ul>
 
-<h2>Files</h2>
+<h2 id="files">Files</h2>
 <ul>
 <li><b>New project</b> (Ctrl+N), <b>Open...</b> (Ctrl+O, a project, or a DXF or DWG drawing),
 <b>Open recent</b>, <b>Reopen for editing</b> (see Opening a project someone else has open,
@@ -3516,7 +3514,7 @@ that was there is left as it was (a PDF is written beside it first, then put in 
 an old PDF never passes for the new one.</li>
 </ul>
 
-<h3>Opening a project someone else has open</h3>
+<h3 id="project-open-elsewhere">Opening a project someone else has open</h3>
 <p>While a project is open for editing,
 KanzonasCAD keeps a small lock note beside it: a hidden file named <code>.~lock.</code><i>file
 name</i><code>#</code> (for Plant.kzcad, <code>.~lock.Plant.kzcad#</code>; the same name on
@@ -3552,7 +3550,7 @@ already there. A project in a folder where the note can't be written (a read-onl
 permission), or whose file is read-only, opens read-only and the command line says why.
 Opening a project already open in this KanzonasCAD window goes to its tab, as before.</p>
 
-<h2>Printing</h2>
+<h2 id="printing">Printing</h2>
 <p><b>Print...</b> (File menu, Ctrl+P, the Output tab, or right-click in the Sheets panel)
 opens the Print window. The <b>preview</b> on its right shows the page as it will print (the
 dashed line is the edge the printer can print to), and is drawn again as you change anything;
@@ -3601,7 +3599,7 @@ sheet). <b>Print anyway</b> prints; <b>Go back</b> opens the Print window again 
 doesn't fit selected (the command line lists it), so you can move it or use Fit. {{Print
 date}} in the title block is when you printed.</p>
 
-<h2>Windows and two screens</h2>
+<h2 id="windows-and-two-screens">Windows and two screens</h2>
 <p>Any sheet can have a window of its own, to put on another screen: the schematic on one
 screen and the panel layout on the other, say.</p>
 <ul>
@@ -3624,7 +3622,7 @@ KanzonasCAD started with) closes the others too.</li>
 window.</li>
 </ul>
 
-<h2>Project templates</h2>
+<h2 id="project-templates">Project templates</h2>
 <p>A <b>template</b> is an ordinary project that new projects start from: everything in it
 comes along, so set it up once. Its settings (Project properties), layers and their colors
 (wire colors too), the title block drawing and its field values (Drawn by, say), the zones, and
@@ -3645,7 +3643,7 @@ is never changed by it. To change a template, open it like any project, change i
 <b>Built-in</b> goes back to KanzonasCAD's own settings.</li>
 </ul>
 
-<h2>Options</h2>
+<h2 id="options">Options</h2>
 <p><b>Options...</b> (Edit menu) holds what belongs to you and this computer, for every project
 (<b>Project properties</b> holds what belongs to one project):</p>
 <ul>
@@ -3661,7 +3659,7 @@ autosaved (Off turns it off).</li>
 spacing, the crosshair, the running object snaps and polar tracking angles.</li>
 </ul>
 
-<h2>Keyboard shortcuts</h2>
+<h2 id="shortcuts">Keyboard shortcuts</h2>
 <table border="1" cellpadding="3" cellspacing="0">
 <tr><td>F1</td><td>User manual</td></tr>
 <tr><td>F3</td><td>Object snap on/off</td></tr>
@@ -3697,20 +3695,35 @@ ones before it (Shift+` back)</td></tr>
 <tr><td>Ctrl+Shift+Plus / Ctrl+Shift+Minus</td><td>Rotate sheet clockwise / counterclockwise</td></tr>
 </table>
 
-<h2>Help</h2>
-<p><b>User manual</b> (F1) opens this page in a window of its own: keep it open beside your
-drawing, or on another screen, while you work (F1 again brings it to the front). <b>Save as
-PDF...</b>, at its foot, saves the whole manual as a PDF to read or print away from the
-program. Its <b>chapters</b> are on the left (click one to go
-there; a chapter's sections under it) and a <b>search</b> box over it. Type in it: the chapters
-narrow to those that mention it, with how many times, every match lights up, and
-<b>Next</b> and <b>Previous</b> (Enter and Shift+Enter) go from one to the next ("3 of 17").
+<h2 id="help">Help</h2>
+<p><b>User manual</b> (F1) opens this manual in a window of its own: keep it open beside your
+drawing, or on another screen, while you work (F1 again brings it to the front).</p>
+<ul>
+<li><b>Contents</b>, on the left: the chapters, numbered, each with its topics under it (7.1,
+7.2...). Click one to go there; the one you are reading stays marked as you scroll. The page
+shows one chapter at a time, with links to the chapters before and after it at its end, and
+<b>Previous chapter</b> and <b>Next chapter</b> at the foot of the window.</li>
+<li><b>Search</b>, at the top (Ctrl+F), looks through every chapter as you type, ignoring
+capitals and accents: the whole phrase first, otherwise paragraphs with all the words. The
+places found replace the contents on the left (click one to go there), every place in the
+chapter shown is marked, and Enter or F3 goes to the next one, Shift+Enter or Shift+F3 to the
+one before ("3 of 17"), from chapter to chapter.</li>
+<li><b>Back</b> and <b>Forward</b> (Alt+Left, Alt+Right) go through the places you visited;
+<b>A&minus;</b> and <b>A+</b> (Ctrl+minus, Ctrl+plus, or Ctrl and the mouse wheel) change the
+text size, which is remembered.</li>
+<li><b>All commands</b>, the last chapter, lists every command: the command line's, with their
+short names, then each menu's, with its shortcut and what it does. It is made from the menus
+when the manual opens, so it always matches them.</li>
+<li>A <b>?</b> button in a window (Block properties, say) opens the manual at its topic.</li>
+</ul>
+<p><b>Save the user manual as PDF...</b> (Help menu) saves the whole manual as a PDF, to read
+or print away from the program.
 <b>About KanzonasCAD</b> shows the logo, the version, the license and where the source code is.
 KanzonasCAD is free to use, at home or at work, under the PolyForm Shield License 1.0.0
 (LICENSE.txt in the program's folder). Versions 0.20 and earlier were released under the MIT
 License.</p>
 
-<h2>Installing</h2>
+<h2 id="installing">Installing</h2>
 <p>On Windows, <b>KanzonasCAD-v&lt;version&gt;-setup.exe</b> from the Releases page installs
 KanzonasCAD for you (no administrator rights needed) or, if you pick it on the first page,
 for everyone on the PC (Windows asks for administrator rights), with a Start menu entry, an optional
@@ -3754,7 +3767,7 @@ run KanzonasCAD/KanzonasCAD (it doesn't update itself). A symbol's attributes wi
 drag them, off whatever they cover (on GNOME they used to drag the whole program along).</li>
 </ul>
 
-<h2>Updates</h2>
+<h2 id="updates">Updates</h2>
 <p>KanzonasCAD asks GitHub for new versions by itself, at most once a day (also while it stays
 open), quietly: nothing shows unless there is one. Then a notice at the bottom of the window
 (the status bar) says <b>KanzonasCAD 0.23 is available</b> (you have 0.22), with five buttons:
@@ -3809,32 +3822,23 @@ turns the daily check on or off.</p>
 
 
 def html():
-    """The manual, every chapter and section heading with an anchor of its own (chapters())."""
-    import re
-    out, n = [], 0
-    last = 0
-    text = _HTML.format(version=__version__, trace=TRACE)
-    for m in re.finditer(r"<h([23])>", text):
-        out.append(text[last:m.start()])
-        n += 1
-        out.append('<a name="ch-%d"></a>' % n)
-        last = m.start()
-    out.append(text[last:])
-    return "".join(out)
+    """The manual's HTML: a chapter for each <h2 id>, a topic for each <h3 id> (the Kanzonas
+    help window, help_window.py, numbers them when shown)."""
+    return _HTML.format(version=__version__, trace=TRACE)
 
 
 def chapters():
-    """[(level, title, anchor, its text)]: the manual's chapters (2) and their sections (3),
-    in order, each with the plain text under it up to the next heading (for Help's search)."""
+    """[(level, title, id, its text)]: the manual's chapters (2) and their topics (3), in
+    order, each with the plain text under it up to the next heading."""
     import re
     text = html()
-    heads = list(re.finditer(r'<a name="(ch-\d+)"></a><h([23])>(.*?)</h[23]>', text, re.S))
+    heads = list(re.finditer(r'<h([23]) id="([^"]+)">(.*?)</h[23]>', text, re.S))
     out = []
     for i, m in enumerate(heads):
         end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
         body = re.sub(r"<[^>]+>", " ", text[m.end():end])
         title = re.sub(r"<[^>]+>", "", m.group(3)).replace("&amp;", "&")
-        out.append((int(m.group(2)), title, m.group(1), _unescape(body)))
+        out.append((int(m.group(1)), title, m.group(2), _unescape(body)))
     return out
 
 

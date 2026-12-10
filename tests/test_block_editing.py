@@ -220,9 +220,10 @@ class BlockWindowTest(unittest.TestCase):
                                                                 ""))
         # the "?" anchor scrolls the manual to its section
         dlg = self.win.manual_dialog(LP.MAKER_ANCHOR)
+        self.assertEqual(dlg.chapters[dlg.current].id, "library")
         dlg.show()
         APP.processEvents()
-        bar = dlg.browser.verticalScrollBar()
+        bar = dlg.text.verticalScrollBar()
         self.assertGreater(bar.value(), 0)
         dlg.close()
         dlg.deleteLater()
