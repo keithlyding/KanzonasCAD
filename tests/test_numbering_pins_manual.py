@@ -155,7 +155,10 @@ class ManualTest(unittest.TestCase):
         self.assertGreater(len(ch), 25)
         self.assertEqual(ch[0][:3], (2, "The window", "the-window"))
         self.assertTrue(all('<h%d id="%s">' % (lv, a) in manual.html() for lv, _t, a, _b in ch))
-        wires = [b for _l, t, _a, b in ch if t == "Wires"][0]
+        # the Wires chapter with its topics (each topic's text is its own entry)
+        start = [k for k, (lv, t, _a, _b) in enumerate(ch) if lv == 2 and t == "Wires"][0]
+        end = next((k for k in range(start + 1, len(ch)) if ch[k][0] == 2), len(ch))
+        wires = "\n".join(b for _l, _t, _a, b in ch[start:end])
         self.assertIn("Bus", wires)
 
     def test_search_and_chapters_in_the_window(self):
