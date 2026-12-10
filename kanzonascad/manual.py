@@ -105,11 +105,11 @@ its kind's tick says), <b>i, ii, iii...</b> or <b>1, 2, 3...</b>. A sheet's kind
 its Sheet properties too. So adding,
 removing or moving a panel page never changes a schematic page's number, nor its wire numbers
 and tags. The Roman page is everywhere a page number is: grid references and cross-references
-(ii-D1), the title block, the Sheets panel, reports and the wire numbers numbering gives on a
-panel page (ii01). Tags never carry a Roman page: a device on a page numbered i, ii, iii... is
-numbered CR1, CR2... (the prefix and a count, shared by all the Roman pages of the project), so
-it never reads as a numbered page's tag (CR101 has the page, then two digits); Renumber sheet
-and Update numbers give a tag of an older project's Roman page (CRII01) such a number. The title block's {{Sheets}} still counts every sheet;
+(ii-D1), the title block, the Sheets panel, reports and the wire numbers given on a panel page
+(ii01). Tags never carry a Roman page: a device on a page numbered i, ii, iii... is tagged CR1,
+CR2... (the prefix and a count shared by all the project's Roman pages), so it never reads like
+a numbered page's tag (CR101 is page 1, then two digits). Renumber sheet and Update numbers
+change an older project's Roman-page tags (CRII01) to this form. The title block's {{Sheets}} still counts every sheet;
 <code>{{Sheet}} OF {{Last sheet}}</code> gives the last page's number instead. A page number typed in Sheet
 properties stays as typed. Turning it on or off renumbers the pages it changes, and their
 unlocked wire numbers and tags follow, in one step (Undo takes it back). The printed set and
@@ -234,15 +234,16 @@ new wire is still its own), and the rubber band shows it in that color as you dr
 joining wires of two different layers stays on the wire layer picked (or the default), and the command line warns
 that two conductors may be tied together. A wire on its own that starts on a symbol's pin (or, failing that, ends
 on one) first takes <b>the layer of the wire across</b>, when the current passes straight
-through the symbol: draw 480V BRN, 480V ORG and 480V YEL wires into a contactor's L1, L2 and L3,
-and the wires (or the bus) drawn out of T1, T2 and T3 come out brown, orange and yellow; the
-same from T1 back to L1, from a fuse's 1 to its 2, or out of a distribution block's outputs.
+through the symbol. Draw 480V BRN, 480V ORG and 480V YEL wires into a contactor's L1, L2 and L3,
+and the wires (or the bus) drawn out of T1, T2 and T3 come out brown, orange and yellow. The
+same goes from T1 back to L1, from a fuse's 1 to its 2, and out of a distribution block's
+outputs.
 It is on for contacts, fuses, breakers, disconnects, overloads, reactors, distribution blocks,
 terminals and starters, and set for each symbol in the Library's <b>Block properties...</b>:
 <b>Wire layer passes through (a wire drawn from a pin takes the layer of the wire on the pin
 across)</b>. It is never on for a transformer, a power supply, a drive or a PLC module (tag
-prefix T, PS, VFD or PLC), where the conductor changes, nor to start for a coil, a light, a
-solenoid or a motor. Otherwise the wire takes <b>the layer the pin gives</b>, whatever layer is picked: a PLC module's input or
+prefix T, PS, VFD or PLC), where the conductor changes, and it is off by default for a coil,
+a light, a solenoid or a motor. Otherwise the wire takes <b>the layer the pin gives</b>, whatever layer is picked: a PLC module's input or
 output point (an analog channel's V or I terminal too), or its supply (V, +VDC, DC-0(+), +24V
 dc, LA+), 24VDC BLU; its common (C, COM, DC COM 1, GND-0, RTN, RTN OUT-0, ANLG Com, dc NEUT,
 LA-, an analog return), 24VDC BLU-WHT; its NC, Not used and No Connect ones nothing; a motor's or
@@ -1295,10 +1296,10 @@ takes the next free pair (a copy of 13-14 on the same coil is 23-24, or 33-34 wh
 taken too); the same when a contact is linked to another device (Belongs to) or links itself
 to a device that took its tag. Type your own in its <b>Pin numbers</b> (double-click it, or the
 Properties panel): two numbers, <code>13-14</code> or <code>13 14</code>; they are kept as
-typed, and left blank it shows its block's (1-2). Rename a contact block's pins (Block
-properties) and its copies numbered by the program show the new names; numbers you typed stay
-as they are (so do numbers of a making the program never gives, such as A1-A2, in a drawing
-made before 0.36.1). Contactor power contacts (L1-T3), coils
+typed, and left blank it shows its block's (1-2). When you rename a contact block's pins
+(Block properties), its copies that the program numbered show the new names. Numbers you typed
+stay as they are, and so do numbers in a form the program never gives, such as A1-A2, in
+drawings made before 0.36.1. Contactor power contacts (L1-T3), coils
 (A1, A2) and terminals keep their own names. Drawings made before 0.28 keep their contacts'
 1 and 2: nothing is renumbered when they are opened, moved or edited.</li>
 <li><b>Dashed box</b> (DB; Draw menu and the Schematic tab, Draw): a dashed outline around
@@ -1717,12 +1718,12 @@ inch; 12mm works too), or <b>D</b> for the spacing alone. Then click the path as
 every click turns it 90 degrees, as many times as you need, and all the wires turn together,
 keeping their spacing. <b>S</b> runs it <b>straight</b> instead: each click goes straight
 across or straight up or down from the last point, with no corner (S again goes back to
-corners; the next bus remembers). Started anywhere but on a symbol's pins (in open space, or
-off another bus), wire 1 is on top when the bus heads across and on the left when it heads up
-or down (the way of your first click; off another bus, square off it), the others below it or
-to its right: L1, L2, L3 read top to bottom or left to right. After a corner the wires turn
-together, so the order follows the turn. <b>F</b> puts the others on the other side, at any
-time while you draw. Started on a symbol's pins, the others go where its other pins are. <b>W</b> (<b>Swap 1 and 3</b>) swaps phases 1 and 3 where
+corners; the next bus remembers). Started away from a symbol's pins (in open space, or off
+another bus), wire 1 is on top when the bus runs across and on the left when it runs up or
+down, so L1, L2, L3 read top to bottom or left to right. Your first click sets which way it
+runs; a bus started off another bus leaves it square. After a corner the wires turn together,
+so the order follows the turn. Press <b>F</b> at any time while drawing to put the other wires
+on the other side. Started on a symbol's pins, the other wires go where its other pins are. <b>W</b> (<b>Swap 1 and 3</b>) swaps phases 1 and 3 where
 the bus lands on a device's pins, to run a motor backward: L1 lands on its third pin and L3 on
 its first, L2 in the middle as it is. The two wires cross over just before the pins (or before
 the jogs onto pins spaced otherwise) in square steps an eighth of an inch apart on paper: L3
