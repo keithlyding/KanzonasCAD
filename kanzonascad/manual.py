@@ -108,6 +108,50 @@ many devices have no footprint yet (<b>12 devices without a footprint</b>: click
 list; see <b>Devices without a footprint</b>).</li>
 </ul>
 
+<h2 id="installing">Installing</h2>
+<p>On Windows, <b>KanzonasCAD-v&lt;version&gt;-setup.exe</b> from the Releases page installs
+KanzonasCAD for you (no administrator rights needed) or, if you pick it on the first page,
+for everyone on the PC (Windows asks for administrator rights), with a Start menu entry, an optional
+desktop shortcut, and <b>.kzcad</b> projects opening in KanzonasCAD with a double-click (DXF
+drawings get KanzonasCAD under <i>Open with</i>). It uninstalls from Windows Settings &gt;
+Apps; your projects and library are kept. From 0.31.17 the setup and KanzonasCAD.exe are
+code-signed (Properties, Digital Signatures on either shows it), so Windows names their
+publisher; while the signature is new, SmartScreen may still warn: <b>More info</b>, <b>Run
+anyway</b>.</p>
+<ul>
+<li><b>Without installing</b> (<b>KanzonasCAD-v&lt;version&gt;-windows.zip</b>): unzip it anywhere
+and run KanzonasCAD\\KanzonasCAD.exe. It keeps its settings on the computer, like the installed
+version.</li>
+<li><b>Portable version</b> (<b>KanzonasCAD-v&lt;version&gt;-portable.zip</b>): unzip the
+KanzonasCAD folder anywhere (a USB stick, a network drive) and run KanzonasCAD.exe. Because of
+the <b>portable.txt</b> file inside, your settings (<code>settings.ini</code>), your library
+(<code>Library</code>) and the autosave recovery copies (<code>recovery</code>) are kept in a
+<b>data</b> folder next to the program instead of the computer's registry and user folders, so
+they travel with the folder and nothing is left on the computer. The window title and Help
+&gt; About say <b>(portable)</b>. Keep the whole folder together; delete portable.txt to make it
+behave like the installed version. A library folder, template or recent project on the stick
+is found again when the stick gets another drive letter on another PC (E: here, F: there).</li>
+<li><b>PortableApps.com version</b> (KanzonasCAD Portable, for the PortableApps.com Platform):
+the same, with your files in the package's <b>Data</b> folder. The PortableApps.com Platform
+updates it, so KanzonasCAD doesn't check for updates by itself unless you tick Help &gt;
+<b>Check for updates automatically</b>, and then its notice has no Update now: Download
+opens the release page.</li>
+<li><b>Linux</b>: <b>KanzonasCAD-x86_64.AppImage</b> (64-bit PC; Ubuntu 22.04, Debian 12, Fedora
+36 or newer). Make it executable (right-click &gt; Properties &gt; Permissions &gt; Allow
+executing file as program, or <code>chmod +x KanzonasCAD-x86_64.AppImage</code>) and
+double-click it; no installation or administrator rights are needed. If it doesn't start and
+mentions FUSE or libfuse.so.2, install FUSE 2 (Ubuntu 22.04 and Debian 12: <code>sudo apt
+install libfuse2</code>; Ubuntu 24.04 and later: <code>sudo apt install libfuse2t64</code>;
+Fedora: <code>sudo dnf install fuse-libs</code>) or start it with
+<code>--appimage-extract-and-run</code>. Settings are kept in
+~/.config/KanzonasCAD/KanzonasCAD.conf, recovery copies in
+~/.local/share/KanzonasCAD/KanzonasCAD/recovery, the library in ~/Documents/KanzonasCAD
+Library. The
+same program is also a folder, <b>KanzonasCAD-v&lt;version&gt;-linux.tar.gz</b>: unpack it and
+run KanzonasCAD/KanzonasCAD (it doesn't update itself). A symbol's attributes window and Block properties move on their own when you
+drag them, off whatever they cover (on GNOME they used to drag the whole program along).</li>
+</ul>
+
 <h2 id="projects-and-sheets">Projects and sheets</h2>
 <p>A project (a <code>.kzcad</code> file) holds all its sheets. Each sheet is drawn on an
 ANSI sheet (A, B, C or D) with a border, a <b>grid of zones</b> (columns 1, 2, 3 ... along
@@ -3839,42 +3883,6 @@ autosaved (Off turns it off).</li>
 spacing, the crosshair, the running object snaps and polar tracking angles.</li>
 </ul>
 
-<h2 id="shortcuts">Keyboard shortcuts</h2>
-<table border="1" cellpadding="3" cellspacing="0">
-<tr><td>F1</td><td>User manual</td></tr>
-<tr><td>F3</td><td>Object snap on/off</td></tr>
-<tr><td>F7</td><td>Grid display on/off</td></tr>
-<tr><td>F8</td><td>Ortho mode on/off</td></tr>
-<tr><td>F9</td><td>Snap to grid on/off</td></tr>
-<tr><td>F10</td><td>Polar tracking on/off</td></tr>
-<tr><td>Ctrl+9</td><td>Command line on/off</td></tr>
-<tr><td>Ctrl+1</td><td>Properties: opens the Properties panel (or brings it to the front; it
-never closes it) with what is selected</td></tr>
-<tr><td>Ctrl+E</td><td>{trace}: opens the {trace} panel (or brings it to the front; it never
-closes it) with every place the selected device, wire or PLC point is used; Enter or a
-double-click on a row goes there</td></tr>
-<tr><td>Ctrl+F1</td><td>Collapse ribbon</td></tr>
-<tr><td>Enter / Space</td><td>Finish a step; repeat the last command (Insert: the same
-symbol; Insert circuit: the same circuit; Insert UDT: the same UDT, with the same choices)</td></tr>
-<tr><td>Esc</td><td>Cancel the command; clear the selection (anywhere in the window)</td></tr>
-<tr><td>Right-click</td><td>In a command: Enter (Bus: a menu of its options, Enter first); with
-none: the drawing's menu</td></tr>
-<tr><td>Delete</td><td>Erase the selection</td></tr>
-<tr><td>Ctrl+arrows / Ctrl+Shift+arrows</td><td>Move the selection one snap step / a tenth of one</td></tr>
-<tr><td>Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S</td><td>New / Open / Save / Save as</td></tr>
-<tr><td>Ctrl+W / Ctrl+Q</td><td>Close project / Exit</td></tr>
-<tr><td>Ctrl+P</td><td>Print...</td></tr>
-<tr><td>Ctrl+Shift+N</td><td>Open this sheet in a new window</td></tr>
-<tr><td>Ctrl+Tab / Ctrl+Shift+Tab</td><td>Next / previous sheet in page order (round from
-the last to the first)</td></tr>
-<tr><td>Ctrl+` / Ctrl+Shift+`</td><td>The sheet you were last on; hold Ctrl and tap ` for the
-ones before it (Shift+` back)</td></tr>
-<tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / Redo</td></tr>
-<tr><td>Ctrl+X / Ctrl+C / Ctrl+V / Ctrl+A</td><td>Cut / Copy / Paste / Select all</td></tr>
-<tr><td>Ctrl+Shift+E / Ctrl+0 / Ctrl+= / Ctrl+-</td><td>Zoom extents / sheet / in / out</td></tr>
-<tr><td>Ctrl+Shift+Plus / Ctrl+Shift+Minus</td><td>Rotate sheet clockwise / counterclockwise</td></tr>
-</table>
-
 <h2 id="help">Help</h2>
 <p><b>User manual</b> (F1) opens this manual in a window of its own: keep it open beside your
 drawing, or on another screen, while you work (F1 again brings it to the front).</p>
@@ -3902,50 +3910,6 @@ or print away from the program.
 KanzonasCAD is free to use, at home or at work, under the PolyForm Shield License 1.0.0
 (LICENSE.txt in the program's folder). Versions 0.20 and earlier were released under the MIT
 License.</p>
-
-<h2 id="installing">Installing</h2>
-<p>On Windows, <b>KanzonasCAD-v&lt;version&gt;-setup.exe</b> from the Releases page installs
-KanzonasCAD for you (no administrator rights needed) or, if you pick it on the first page,
-for everyone on the PC (Windows asks for administrator rights), with a Start menu entry, an optional
-desktop shortcut, and <b>.kzcad</b> projects opening in KanzonasCAD with a double-click (DXF
-drawings get KanzonasCAD under <i>Open with</i>). It uninstalls from Windows Settings &gt;
-Apps; your projects and library are kept. From 0.31.17 the setup and KanzonasCAD.exe are
-code-signed (Properties, Digital Signatures on either shows it), so Windows names their
-publisher; while the signature is new, SmartScreen may still warn: <b>More info</b>, <b>Run
-anyway</b>.</p>
-<ul>
-<li><b>Without installing</b> (<b>KanzonasCAD-v&lt;version&gt;-windows.zip</b>): unzip it anywhere
-and run KanzonasCAD\\KanzonasCAD.exe. It keeps its settings on the computer, like the installed
-version.</li>
-<li><b>Portable version</b> (<b>KanzonasCAD-v&lt;version&gt;-portable.zip</b>): unzip the
-KanzonasCAD folder anywhere (a USB stick, a network drive) and run KanzonasCAD.exe. Because of
-the <b>portable.txt</b> file inside, your settings (<code>settings.ini</code>), your library
-(<code>Library</code>) and the autosave recovery copies (<code>recovery</code>) are kept in a
-<b>data</b> folder next to the program instead of the computer's registry and user folders, so
-they travel with the folder and nothing is left on the computer. The window title and Help
-&gt; About say <b>(portable)</b>. Keep the whole folder together; delete portable.txt to make it
-behave like the installed version. A library folder, template or recent project on the stick
-is found again when the stick gets another drive letter on another PC (E: here, F: there).</li>
-<li><b>PortableApps.com version</b> (KanzonasCAD Portable, for the PortableApps.com Platform):
-the same, with your files in the package's <b>Data</b> folder. The PortableApps.com Platform
-updates it, so KanzonasCAD doesn't check for updates by itself unless you tick Help &gt;
-<b>Check for updates automatically</b>, and then its notice has no Update now: Download
-opens the release page.</li>
-<li><b>Linux</b>: <b>KanzonasCAD-x86_64.AppImage</b> (64-bit PC; Ubuntu 22.04, Debian 12, Fedora
-36 or newer). Make it executable (right-click &gt; Properties &gt; Permissions &gt; Allow
-executing file as program, or <code>chmod +x KanzonasCAD-x86_64.AppImage</code>) and
-double-click it; no installation or administrator rights are needed. If it doesn't start and
-mentions FUSE or libfuse.so.2, install FUSE 2 (Ubuntu 22.04 and Debian 12: <code>sudo apt
-install libfuse2</code>; Ubuntu 24.04 and later: <code>sudo apt install libfuse2t64</code>;
-Fedora: <code>sudo dnf install fuse-libs</code>) or start it with
-<code>--appimage-extract-and-run</code>. Settings are kept in
-~/.config/KanzonasCAD/KanzonasCAD.conf, recovery copies in
-~/.local/share/KanzonasCAD/KanzonasCAD/recovery, the library in ~/Documents/KanzonasCAD
-Library. The
-same program is also a folder, <b>KanzonasCAD-v&lt;version&gt;-linux.tar.gz</b>: unpack it and
-run KanzonasCAD/KanzonasCAD (it doesn't update itself). A symbol's attributes window and Block properties move on their own when you
-drag them, off whatever they cover (on GNOME they used to drag the whole program along).</li>
-</ul>
 
 <h2 id="updates">Updates</h2>
 <p>KanzonasCAD asks GitHub for new versions by itself, at most once a day (also while it stays
@@ -3998,6 +3962,42 @@ touched.</li>
 </ul>
 <p><b>Check for updates...</b> (Help menu) checks now. <b>Check for updates automatically</b>
 turns the daily check on or off.</p>
+<h2 id="shortcuts">Keyboard shortcuts</h2>
+<table border="1" cellpadding="3" cellspacing="0">
+<tr><td>F1</td><td>User manual</td></tr>
+<tr><td>F3</td><td>Object snap on/off</td></tr>
+<tr><td>F7</td><td>Grid display on/off</td></tr>
+<tr><td>F8</td><td>Ortho mode on/off</td></tr>
+<tr><td>F9</td><td>Snap to grid on/off</td></tr>
+<tr><td>F10</td><td>Polar tracking on/off</td></tr>
+<tr><td>Ctrl+9</td><td>Command line on/off</td></tr>
+<tr><td>Ctrl+1</td><td>Properties: opens the Properties panel (or brings it to the front; it
+never closes it) with what is selected</td></tr>
+<tr><td>Ctrl+E</td><td>{trace}: opens the {trace} panel (or brings it to the front; it never
+closes it) with every place the selected device, wire or PLC point is used; Enter or a
+double-click on a row goes there</td></tr>
+<tr><td>Ctrl+F1</td><td>Collapse ribbon</td></tr>
+<tr><td>Enter / Space</td><td>Finish a step; repeat the last command (Insert: the same
+symbol; Insert circuit: the same circuit; Insert UDT: the same UDT, with the same choices)</td></tr>
+<tr><td>Esc</td><td>Cancel the command; clear the selection (anywhere in the window)</td></tr>
+<tr><td>Right-click</td><td>In a command: Enter (Bus: a menu of its options, Enter first); with
+none: the drawing's menu</td></tr>
+<tr><td>Delete</td><td>Erase the selection</td></tr>
+<tr><td>Ctrl+arrows / Ctrl+Shift+arrows</td><td>Move the selection one snap step / a tenth of one</td></tr>
+<tr><td>Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S</td><td>New / Open / Save / Save as</td></tr>
+<tr><td>Ctrl+W / Ctrl+Q</td><td>Close project / Exit</td></tr>
+<tr><td>Ctrl+P</td><td>Print...</td></tr>
+<tr><td>Ctrl+Shift+N</td><td>Open this sheet in a new window</td></tr>
+<tr><td>Ctrl+Tab / Ctrl+Shift+Tab</td><td>Next / previous sheet in page order (round from
+the last to the first)</td></tr>
+<tr><td>Ctrl+` / Ctrl+Shift+`</td><td>The sheet you were last on; hold Ctrl and tap ` for the
+ones before it (Shift+` back)</td></tr>
+<tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / Redo</td></tr>
+<tr><td>Ctrl+X / Ctrl+C / Ctrl+V / Ctrl+A</td><td>Cut / Copy / Paste / Select all</td></tr>
+<tr><td>Ctrl+Shift+E / Ctrl+0 / Ctrl+= / Ctrl+-</td><td>Zoom extents / sheet / in / out</td></tr>
+<tr><td>Ctrl+Shift+Plus / Ctrl+Shift+Minus</td><td>Rotate sheet clockwise / counterclockwise</td></tr>
+</table>
+
 """
 
 
