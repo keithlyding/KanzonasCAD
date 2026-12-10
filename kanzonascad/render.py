@@ -361,10 +361,12 @@ class _Chunk:
 class SheetRenderer:
     """Keeps one sheet's paths; call paint() with the painter set to drawing units."""
 
-    def __init__(self, project, sheet, dark=False, mono=False):
+    def __init__(self, project, sheet, dark=False, mono=False, printing=False):
         self.project = project
         self.sheet = sheet
         self.pal = Palette(dark, mono)
+        # (a print or a PDF: the layers whose Print is off left out, Layer.printed)
+        self.printing = printing
         self.chunks = {}
         self._sig = None
         self._frame = None
@@ -390,8 +392,13 @@ class SheetRenderer:
             self._frame = None
 
     def _layer_sig(self):
-        return tuple((n, l.color, l.visible, l.wire_color, l.linetype)
+        return tuple((n, l.color, l.visible, l.wire_color, l.linetype, l.plot)
                      for n, l in self.project.layers.items())
+
+    def drawn(self, lay):
+        """Are a layer's objects drawn here (lay None: a layer the project hasn't)? On the
+        screen when it is on; on a print or a PDF when its Print is on too."""
+        return lay is None or (lay.printed() if self.printing else lay.visible)
 
     def values(self):
         """The field values this sheet's texts are filled in with now."""
@@ -508,8 +515,7 @@ class SheetRenderer:
             n: QColor(c).rgba() for n, c in
             ((n, wirelayers.stripe(lay.wire_color)) for n, lay in layers.items()) if c}
         for e in ents:
-            lay = layers.get(e.layer)
-            if lay is not None and not lay.visible:
+            if not self.drawn(layers.get(e.layer)):
                 continue
             if isinstance(e, M.Picture):
                 ch.pictures.append(e)
@@ -629,14 +635,20 @@ class SheetRenderer:
         if self._xrefs is None or self._xrefs[0] != (shown, nums):
             keep = self._keeps
             refs = [text_item(t) for t in (xrefs.text_item(x) for x in shown) if keep(t.bbox())]
-            items = [text_item(t) for t in wirenums.labels(self.project, self.sheet) +
-                     wirenums.gauge_labels(self.project, self.sheet) if keep(t.bbox())]
+            # (each with the layers it shows: a wire number its wire's, a gauge label its
+            # wires'; drawn while one of them is, hidden or left off a print with them)
+            items = [(text_item(t), (t.layer,))
+                     for t in wirenums.labels(self.project, self.sheet) if keep(t.bbox())]
+            items += [(text_item(t), lays) for t, lays in self._gauge_layers()
+                      if keep(t.bbox())]
             self._xrefs = ((shown, nums), (refs, items))
         refs, items = self._xrefs[1]
+        layers = self.project.layers
+        items = [it for it, lays in items if any(self.drawn(layers.get(n)) for n in lays)]
         # (the cross-references on their layer XREFS: its color, and hidden with it; a
         # project without one draws them as the symbols)
         lay = self.project.layers.get("XREFS")
-        if lay is None or lay.visible:
+        if self.drawn(lay):
             draw_texts(painter, refs, self.pal.color(self.project, M.Text(
                 (0, 0), "", 0.1, layer="XREFS" if lay is not None else "SYMBOLS")), outlines,
                 view)
@@ -657,9 +669,12 @@ class SheetRenderer:
             painter.setPen(pen)
             painter.setBrush(Qt.NoBrush)
             painter.drawPath(path)
+        hidden = {id(m) for _t, m, lays in self._gauge_owner_layers()
+                  if m is not None and not any(self.drawn(layers.get(n)) for n in lays)}
         rings = [g for g in wirenums.gauge_marks(self.project, self.sheet)
-                 if self._keeps(_box_of((g[0][0] - g[1], g[0][1] - g[1]),
-                                        (g[0][0] + g[1], g[0][1] + g[1]), *g[4]))]
+                 if id(g) not in hidden and
+                 self._keeps(_box_of((g[0][0] - g[1], g[0][1] - g[1]),
+                                     (g[0][0] + g[1], g[0][1] + g[1]), *g[4]))]
         if rings:
             # (a group's gauge: an oval round its wires and a leader out to the label)
             path = QPainterPath()
@@ -674,8 +689,9 @@ class SheetRenderer:
             painter.setPen(pen)
             painter.setBrush(Qt.NoBrush)
             painter.drawPath(path)
-        lead = [(a, b) for a, b in wirenums.label_leaders(self.project, self.sheet)
-                if self._keeps(_box_of(a, b))]
+        lead = [(a, b) for (a, b), n in zip(wirenums.label_leaders(self.project, self.sheet),
+                                            wirenums.leader_layers(self.project, self.sheet))
+                if self.drawn(layers.get(n)) and self._keeps(_box_of(a, b))]
         if lead:
             # (a number set off to the side of its wire: the little line back to it)
             path = QPainterPath()
@@ -687,6 +703,21 @@ class SheetRenderer:
             painter.setPen(pen)
             painter.setBrush(Qt.NoBrush)
             painter.drawPath(path)
+
+    def _gauge_owner_layers(self):
+        """[(gauge label, its oval or None, (layers of the wires it labels))]."""
+        from . import wirenums
+        ents = self.sheet.entities
+        return [(t, m, tuple({ents[i].layer for run in runs for i in run if i in ents}) or
+                 (t.layer,))
+                for t, m, runs in wirenums.gauge_owners(self.project, self.sheet)]
+
+    def _gauge_layers(self):
+        """[(gauge label, (layers of the wires it labels))] of every gauge label."""
+        from . import wirenums
+        got = {id(t): lays for t, _m, lays in self._gauge_owner_layers()}
+        return [(t, got.get(id(t), (t.layer,)))
+                for t in wirenums.gauge_labels(self.project, self.sheet)]
 
     def _paint_wiring(self, painter, outlines, view=None):
         """A panel sheet's terminal wire labels (panelwiring.py: worked out once per change of
@@ -732,8 +763,7 @@ class SheetRenderer:
             det = s.entities.get(eid)
             if not isinstance(det, M.Detail):
                 continue
-            lay = self.project.layers.get(det.layer)
-            if lay is not None and not lay.visible:
+            if not self.drawn(self.project.layers.get(det.layer)):
                 continue
             src = details.source(self.project, det)
             if src is None:
@@ -745,7 +775,7 @@ class SheetRenderer:
             r = self._details.get(eid)
             if r is None or r.sheet is not src or r.pal.dark != self.pal.dark or \
                     r.pal.mono != self.pal.mono:
-                r = DetailRenderer(self.project, src, self.pal)
+                r = DetailRenderer(self.project, src, self.pal, self.printing)
             keep[eid] = r
             x0, y0, x1, y1 = det.box
             painter.save()
@@ -900,8 +930,8 @@ class DetailRenderer(SheetRenderer):
     its border and title block, its callouts and detail views, or the screen's marks
     (duplicates, missing footprints). Its paths are made again when that sheet changes."""
 
-    def __init__(self, project, sheet, pal):
-        super().__init__(project, sheet, pal.dark, pal.mono)
+    def __init__(self, project, sheet, pal, printing=False):
+        super().__init__(project, sheet, pal.dark, pal.mono, printing)
         self.pal = pal
         self._key = None
         self._box = None

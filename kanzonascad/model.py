@@ -4147,7 +4147,7 @@ def _named_by_device(op):
 class Layer:
     def __init__(self, name, color=ADAPTIVE, visible=True, locked=False, awg="",
                  wire_color="", gauge_shown=True, wire=False, linetype="continuous",
-                 tag_numbers=False):
+                 tag_numbers=False, plot=True):
         self.name = name
         self.color = color
         self.visible = bool(visible)
@@ -4169,6 +4169,14 @@ class Layer:
         # device; an Ethernet cable from VFD201 to the switch is VFD201, from VFD201 to VFD202
         # VFD201 / VFD202: the owner, Dec 10 2026, wirenums.device_numbers)
         self.tag_numbers = bool(tag_numbers)
+        # printed: off, its objects are shown and edited on the screen but left out of a
+        # print and a PDF (Layers: Print, AutoCAD's Plot; the owner, Dec 10 2026: "Am I able
+        # to make a layer visible but not printable?")
+        self.plot = bool(plot)
+
+    def printed(self):
+        """Are its objects on a print or a PDF (on, and Print on)?"""
+        return self.visible and self.plot
 
     def wire_label(self):
         """What its wires show: "14 AWG BLK", "14 AWG", "BLK", or ""."""
@@ -4191,6 +4199,8 @@ class Layer:
             d["linetype"] = self.linetype
         if self.tag_numbers:
             d["tag_numbers"] = True
+        if not self.plot:
+            d["plot"] = False
         return d
 
     @classmethod
@@ -4198,7 +4208,8 @@ class Layer:
         return cls(d["name"], d.get("color", ADAPTIVE), d.get("visible", True),
                    d.get("locked", False), d.get("awg", ""), d.get("wire_color", ""),
                    d.get("gauge_shown", True), d.get("wire", False),
-                   d.get("linetype", "continuous"), d.get("tag_numbers", False))
+                   d.get("linetype", "continuous"), d.get("tag_numbers", False),
+                   d.get("plot", True))
 
 
 def row_letters(n, start=0):

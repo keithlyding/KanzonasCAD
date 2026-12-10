@@ -261,6 +261,13 @@ nobody understands).
     2026: "I can't edit the height of the labels for schematic symbols??"): the owner's
     answers: the tag and attributes (not the pin names), per symbol in the Properties panel,
     as footprints have it.
+  - **A layer shown but not printed** (0.36.7; the owner, Dec 10 2026: "Am I able to make a
+    layer visible but not printable?", then yes to a Print switch per layer, left out of PDFs
+    too): Layers' Print, as AutoCAD's Plot, in Layers... and the layer list; written to DXF
+    as the layer's plot flag (a DXF's own plot flags aren't read in yet). Not added: a
+    ready-made non-printing layer in new projects (recommended against, as a layer most
+    projects would never use; the owner can ask for one). Wire numbers and gauge labels follow their
+    wire's layer, hidden or not printed with it.
   - **Ethernet cables named by device** (0.36.4; the owner, Dec 10 2026: his team marked
     each drive's Ethernet cable with the drive's tag at both ends, and he asked for it
     automated): a wire layer's Named by device (on for the preset's ETHERNET). The owner's
