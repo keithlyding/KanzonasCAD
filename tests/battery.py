@@ -8809,6 +8809,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # its taps or outputs)
             if not t or not re.fullmatch(r".+-" + re.escape(t) + r"[a-z]*", n):
                 return False
+            if deeper(m, n):
+                # (m numbered off n: n feeds it, never the other way; 106-1 into TB101-1,
+                # 106-1-1 out, the terminal's number the tap's own: the build's seed 794,
+                # step 24)
+                return False
             base = n[:n.rindex("-" + t)]
             # (or an output of base already found, whatever its terminal's number: 219 into
             # TB4-X815, 219-X815 into TB6-30, 219-30 out, the build's seed 787, step 149)
