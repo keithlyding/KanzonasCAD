@@ -2506,7 +2506,7 @@ has it on; a layer a project had already keeps what it had. On such a layer:</p>
 <li>A cable from a device to a <b>switch</b> takes the device's tag: the cable from VFD201 to
 the switch is <b>VFD201</b>, at both ends; a PLC's is the PLC's tag, <b>PLC1401</b>. A
 switch is a device whose block name, block description or DESC attribute has the word
-<b>switch</b> with Ethernet, network, managed, port or PoE (such as 16-Port Ethernet Switch);
+<b>switch</b> with Ethernet, network, managed, port, PoE or LAN (such as 16-Port Ethernet Switch);
 a limit or selector switch is not one. A project with no such device takes a device
 with three or more cables on such layers for its switch.</li>
 <li>A cable between two devices that aren't switches (drives in a daisy chain or a ring)
