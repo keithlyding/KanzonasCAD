@@ -36,6 +36,12 @@ build fails without them.
 - A dimension whose line sat exactly half its text height from its points could lose or gain
   two snap points after being moved away and back.
 
+## 0.35.9
+
+**Fixed**
+- The Print window starts as you last printed: Fit to paper or Actual size, and Black on white
+  or the layers' colors, as it already did for the printer and its paper.
+
 ## 0.35.8
 
 **New**
