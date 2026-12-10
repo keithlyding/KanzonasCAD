@@ -602,6 +602,9 @@ nobody understands).
     tag (only when exactly one footprint and one device share it, the device with no
     footprint), also on opening a project (said, one Undo). Approved by the owner: "Yes
     absolutely".
+  - **A PLC module's footprint asks for its slot** (0.36.9; the owner, Dec 10 2026): the
+    module's SLOT, the next free one offered. Decided here: it is the schematic module's SLOT
+    (one value, what the addresses use), not a separate slot on the footprint.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

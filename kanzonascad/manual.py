@@ -3327,7 +3327,14 @@ once a device gets its tag. For example, a footprint tagged FU908 placed before 
 had a fuse FU908 links to that fuse once one is drawn or tagged FU908. That happens only when
 it is the only footprint and the device is the only one with that tag, with no footprint yet.
 A project opened with such footprints has them linked, and the command line names them; Undo
-takes it back. A footprint linked to its device carries the device's tag (and its manufacturer,
+takes it back. A footprint of a <b>PLC I/O module</b> (a module whose symbol has a SLOT) then
+asks for the module's slot: <code>Slot of PLC1501: Enter for 2, type its slot, or N to leave
+it without one</code>. Enter takes the slot offered (the module's own, else the lowest number
+from 1 that no other module has; 0 is the controller's), a number typed sets it, and N leaves
+the module as it is. The slot is the module's <b>SLOT</b>, the one its symbol shows and its
+points' addresses are made from (I:2/7), set in the same step as the footprint (one Undo); a
+slot another module has is allowed (another rack can have its own slot 2), and the command
+line says so. A footprint linked to its device carries the device's tag (and its manufacturer,
 catalog number and description where neither it nor its footprint block has one: a
 footprint's own, typed on it or set in its block's <b>Properties...</b> in the library, come
 first; its window shows the block's greyed where the copy has none), shows it, and follows it: renumber the

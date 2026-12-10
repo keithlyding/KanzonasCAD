@@ -22,8 +22,11 @@ build fails without them.
   free number; that crash couldn't be reproduced, so it isn't certain.
 
 **New**
+- Placing a PLC I/O module's footprint asks for the module's slot (Enter takes the next free
+  one). It sets the module's SLOT, which its I/O addresses are made from.
 - If KanzonasCAD closes unexpectedly, the next start says so and names a log of what it was
-  doing; an unexpected error shows a message naming its log. Send the log to have it fixed.
+  doing; an unexpected error shows a message naming its log. The log stays on your computer;
+  to report a crash, open an issue at github.com/keithlyding/KanzonasCAD/issues and attach it.
 
 ## 0.36.6
 

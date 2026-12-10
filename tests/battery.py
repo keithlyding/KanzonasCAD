@@ -5248,6 +5248,90 @@ def _random_editing(log, out, ops, seed, drawing=None):
             else:
                 BC.CHECKED["footprint takes a device with no tag yet"] += 1
 
+    def op_plc_slot():
+        # (0.36.9, the owner, Dec 10 2026: "When I place a plc io card footprint, it needs to
+        # prompt me for what slot number it is") a footprint placed for a PLC I/O module (a
+        # module drawn first when the project has none) asks its slot: Enter the module's own
+        # or else the lowest whole number from 1 no other module has, worked out here; a
+        # number typed; N the module as it was; set in the footprint's step, undone with it
+        from kanzonascad import tags
+        sch = [sh for sh in p.sheets if sh.kind != "panel" and not sh.report]
+        panels = [sh for sh in p.sheets if sh.kind == "panel"]
+        if not sch or not panels:
+            return
+
+        def has_slot(e):
+            return e.defn is not None and e.defn.kind == "symbol" and \
+                any(a.get("attr") == "SLOT" for a in e.defn.attr_texts)
+        linked = {e.attrs.get("PARENT") for sh in p.sheets for e in sh.inserts()
+                  if e.defn is not None and e.defn.kind == "footprint"}
+        mods = [(sh, e) for sh in sch for e in sh.inserts() if has_slot(e) and
+                (e.attrs.get("TAG") or "").strip() and e.attrs.get("DEV") not in linked and
+                tags.find_tag(p, e.attrs["TAG"]) is not None and
+                tags.find_tag(p, e.attrs["TAG"])[1].id == e.id]
+        if not mods:
+            sh = rnd.choice(sch)
+            bb = sh.extents()
+            at = (round(((bb[2] if bb is not None else 0.0) + 10.0 * sh.k()) / 0.25) * 0.25,
+                  round((bb[1] if bb is not None else 0.0) / 0.25) * 0.25)
+            with p.edit("PLC module") as ed:
+                d = M.ensure_block(ed, p, lib.get("symbol", rnd.choice(
+                    ["1734-IB8 module", "1734-OB8 module"])))
+                e = ed.add(sh, M.Insert(d.name, at, defn=d, attrs=tags.new_attrs(p, sh, d, {})))
+            if not (e.attrs.get("TAG") or "").strip():
+                return
+            mods = [(sh, e)]
+        ms, m = rnd.choice(mods)
+        own = (m.attrs.get("SLOT") or "").strip()
+        used = {int(x.attrs["SLOT"]) for sh in p.sheets for x in sh.inserts()
+                if x.id != m.id and x.defn is not None and x.defn.kind == "symbol" and
+                (x.attrs.get("SLOT") or "").strip().isdigit()}
+        lowest = next(n for n in range(1, len(used) + 2) if n not in used)
+        answer = rnd.choice(["", "N", str(rnd.randint(0, 9))])
+        want = own if answer == "N" else (own or str(lowest)) if not answer else answer
+        ps = rnd.choice(panels)
+        v.show_sheet(ps.id)
+        bb = ps.extents()
+        a = (round(((bb[2] if bb is not None else 0.0) + 20.0 * ps.k()) / 0.25) * 0.25,
+             round((bb[1] if bb is not None else 0.0) / 0.25) * 0.25)
+        before, n, was = set(ps.entities), len(p.undo_stack), m.to_dict()
+        v.run(C.InsertCmd, lib.get("footprint",
+                                   "1734 POINT I/O module on its base (approximate)"), {})
+        prompts = []
+
+        def heard(text, *_rest):
+            prompts.append(text)
+        v.promptChanged.connect(heard)
+        try:
+            if v.cmd is not None:
+                v.input_text(fmt(a))
+            if v.cmd is not None:
+                v.input_text(m.attrs["TAG"])
+            if v.cmd is not None:
+                if answer:
+                    v.input_text(answer)
+                else:
+                    v.cmd.enter()
+        finally:
+            v.promptChanged.disconnect(heard)
+        finish()
+        asked = [t for t in prompts if t.startswith("Slot of %s:" % m.attrs["TAG"])]
+        new = [e for i, e in ps.entities.items() if i not in before and isinstance(e, M.Insert)]
+        assert len(new) == 1 and new[0].attrs.get("PARENT") == m.attrs.get("DEV"), \
+            "a footprint placed for %s not linked to it" % m.attrs["TAG"]
+        assert asked, "a footprint of PLC module %s placed without asking its slot" % \
+            m.attrs["TAG"]
+        got = (ms.entities[m.id].attrs.get("SLOT") or "").strip()
+        assert got == want, "PLC module %s answered %r (its slot %r, others %s): slot %r, " \
+            "not %r" % (m.attrs["TAG"], answer, own, sorted(used), got, want)
+        assert len(p.undo_stack) == n + 1, "a footprint and its module's slot not one step"
+        BC.CHECKED["a PLC module's footprint asks its slot (%s)" % (
+            "Enter" if not answer else "N" if answer == "N" else "typed")] += 1
+        if rnd.random() < 0.3:
+            win.undo()
+            assert ms.entities[m.id].to_dict() == was, "Undo didn't put the module's slot back"
+            win.redo()
+
     def op_fp_before_device():
         # (0.36.9, the owner, Dec 10 2026: fuse blocks FU908 to FU911 placed before their
         # fuses were drawn stayed footprints of their own, without the fuses' ratings; "Yes
@@ -11132,7 +11216,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
-             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_fp_before_device, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
+             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_fp_before_device, 2), (op_plc_slot, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
