@@ -15,8 +15,8 @@ build fails without them.
 
 **Fixed**
 - A PLC's cable to the Ethernet switch is named by the PLC alone (PLC1401), not
-  ETH102 / PLC1401. A switch is now a device whose block or description says "switch"; a
-  PLC with three or more cables was taken for one.
+  ETH102 / PLC1401. A PLC with three or more cables was taken for a switch; a switch is now
+  a device whose block or description says "switch" with Ethernet, network or port.
 
 ## 0.36.4
 

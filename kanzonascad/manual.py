@@ -2497,8 +2497,8 @@ page numbers again.</li>
 <h3 id="ethernet-cables-by-device">Ethernet cables named by device</h3>
 <p class="where">Layers...; Project properties, Wire layers tab; Properties (one cable)</p>
 <p>A wire layer can number its wires by the tags of the devices they connect instead of by
-page: <b>Named by device</b> in Layers... (or Project properties, Wire layers), clicked to
-switch it Yes or No. Set it to <b>No</b> and the layer's cables are numbered by page again,
+page: <b>Named by device</b> in Layers... (or Project properties, Wire layers): click it to
+switch between Yes and No. Set it to <b>No</b> and the layer's cables are numbered by page again,
 as any other wire (Undo takes it back). The <b>ETHERNET</b> layer that <b>Add wire
 layers...</b> (Format menu) or <b>Add preset...</b> (Project properties, Wire layers) adds
 has it on; a layer a project had already keeps what it had. On such a layer:</p>
@@ -2506,7 +2506,8 @@ has it on; a layer a project had already keeps what it had. On such a layer:</p>
 <li>A cable from a device to a <b>switch</b> takes the device's tag: the cable from VFD201 to
 the switch is <b>VFD201</b>, at both ends; a PLC's is the PLC's tag, <b>PLC1401</b>. A
 switch is a device whose block name, block description or DESC attribute has the word
-<b>switch</b> in it (16-Port Ethernet Switch). A project with no such device takes a device
+<b>switch</b> with Ethernet, network, managed, port or PoE (such as 16-Port Ethernet Switch);
+a limit or selector switch is not one. A project with no such device takes a device
 with three or more cables on such layers for its switch.</li>
 <li>A cable between two devices that aren't switches (drives in a daisy chain or a ring)
 takes both tags, from and to: <b>VFD201 / VFD202</b>. Each end shows its own device first:
@@ -2525,8 +2526,8 @@ at its two ends.</li>
 <li><b>Named by device</b>: <b>As its layer</b>, <b>Yes</b> (named by its devices on any
 layer) or <b>No</b> (numbered by page on a layer named by device). It is set on every wire
 of the cable.</li>
-<li><b>Label at VFD201</b> (one field for each end of the selected wire on a device, named by
-its tag): the text shown at that end instead of the automatic one, such as <b>PLC1401
+<li><b>Label at</b> (one field for each end of the selected wire on a device, named by the
+device's tag, for example <b>Label at VFD201</b>): the text shown at that end instead of the automatic one, such as <b>PLC1401
 ENET2</b>. The other end keeps its automatic label, and the wire list and reports keep the
 cable's name. Clear the field to go back to the automatic label.</li>
 </ul>

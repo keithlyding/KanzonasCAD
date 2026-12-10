@@ -94,11 +94,19 @@ class SwitchByNameTest(Base):
             ed.block(M.BlockDef.from_dict(dict(d.to_dict(), name=self.SWITCH,
                                                description="Managed Ethernet switch")))
         self.assertTrue(wirenums.is_switch(self.s.entities[self.ids["ETH102"]]))
-        ins = M.Insert("Drive", (0, 0), defn=self.p.blocks["Drive"], attrs={"DESC": "switch"})
+        ins = M.Insert("Drive", (0, 0), defn=self.p.blocks["Drive"],
+                       attrs={"DESC": "network switch"})
         self.assertTrue(wirenums.is_switch(ins))
         self.assertFalse(wirenums.is_switch(self.s.entities[self.ids["PLC1401"]]))
-        self.assertFalse(wirenums.is_switch(
-            M.Insert("Drive", (0, 0), defn=self.p.blocks["Drive"], attrs={"DESC": "Switches"})))
+        # (the owner's footprint: "Switch 16-port")
+        self.assertTrue(wirenums.is_switch(
+            M.Insert("Drive", (0, 0), defn=self.p.blocks["Drive"], attrs={"DESC": "Switch 16-port"})))
+        # (a limit, selector or disconnect switch isn't one: the Kanzonas-Site review)
+        for desc in ("Limit switch", "Selector switch, 3 position", "Disconnect switch",
+                     "Switchgear"):
+            self.assertFalse(wirenums.is_switch(
+                M.Insert("Drive", (0, 0), defn=self.p.blocks["Drive"], attrs={"DESC": desc})),
+                desc)
 
 
 class CountedWhenNoneIsCalledASwitchTest(Base):

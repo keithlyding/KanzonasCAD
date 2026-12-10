@@ -947,10 +947,12 @@ TAG_SEP = " / "
 # such layers is a hub (an Ethernet switch): a cable to it is named by the device at its other
 # end alone
 HUB_CABLES = 3
-# a device whose block, its description or its DESC attribute says "switch" is an Ethernet
-# switch (the owner, Dec 10 2026: a PLC with three cables counted as one, and its cable to the
-# switch read ETH102 / PLC1401, "Eth shouldn't be on there")
-SWITCH_WORD = re.compile(r"\bswitch\b", re.I)
+# a device whose block, its description or its DESC attribute says "switch" with a network
+# word (Ethernet, network, managed, port...) is an Ethernet switch (the owner, Dec 10 2026: a
+# PLC with three cables counted as one, and its cable to the switch read ETH102 / PLC1401,
+# "Eth shouldn't be on there"); "switch" alone would take a limit or selector switch for one
+SWITCH_WORD = re.compile(r"\bswitch(es)?\b", re.I)
+NETWORK_WORD = re.compile(r"\b(ethernet|network|managed|unmanaged|ports?|poe|lan)\b", re.I)
 
 
 def tag_named(project, w):
@@ -972,11 +974,12 @@ def cable_named(project, ws):
 
 
 def is_switch(ins):
-    """Is the device of this insert an Ethernet switch (SWITCH_WORD in its block's name or
-    description or its DESC attribute)?"""
+    """Is the device of this insert an Ethernet switch (SWITCH_WORD and NETWORK_WORD in its
+    block's name, description and DESC attribute: 16-Port Ethernet Switch, Switch 16-port)?"""
     d = ins.defn
-    words = (ins.block, d.description if d is not None else "", ins.attrs.get("DESC") or "")
-    return any(SWITCH_WORD.search(t or "") for t in words)
+    words = " ".join(t or "" for t in (ins.block, d.description if d is not None else "",
+                                      ins.attrs.get("DESC") or ""))
+    return SWITCH_WORD.search(words) is not None and NETWORK_WORD.search(words) is not None
 
 
 def end_devices(sheet, w):
