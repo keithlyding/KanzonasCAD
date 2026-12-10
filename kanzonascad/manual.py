@@ -3322,11 +3322,12 @@ shown.</li>
 footprint) asks which schematic device it is, as a contact asks which coil: <b>Enter</b> takes
 the one offered (the next device with no footprint yet, in page order; one with the
 footprint's catalog number first), a typed tag takes that device, <b>L</b> lists them, <b>N</b>
-leaves it a footprint of its own (until a device has its tag: a footprint of its own tagged
-FU908, placed before the schematic had a fuse FU908, becomes that fuse's footprint once one
-is drawn or tagged FU908, when it is the only footprint and the only device with that tag
-and the device has no footprint yet; a project opened with such footprints has them linked,
-and the command line names them: Undo takes it back). It then carries the device's tag (and its manufacturer,
+leaves it a footprint of its own. A footprint of its own becomes a device's footprint later,
+once a device gets its tag. For example, a footprint tagged FU908 placed before the schematic
+had a fuse FU908 links to that fuse once one is drawn or tagged FU908. That happens only when
+it is the only footprint and the device is the only one with that tag, with no footprint yet.
+A project opened with such footprints has them linked, and the command line names them; Undo
+takes it back. A footprint linked to its device carries the device's tag (and its manufacturer,
 catalog number and description where neither it nor its footprint block has one: a
 footprint's own, typed on it or set in its block's <b>Properties...</b> in the library, come
 first; its window shows the block's greyed where the copy has none), shows it, and follows it: renumber the
@@ -3800,8 +3801,13 @@ cut), it offers to recover them the next time it starts.</li>
 and names the file that records what it was doing (<code>crash-last.log</code> in its data
 folder: on Windows %APPDATA%\\KanzonasCAD\\KanzonasCAD, ~/.local/share/KanzonasCAD/KanzonasCAD
 on Linux, the <b>data</b> folder in the portable version). An error it didn't expect is
-shown in a message naming its log, and the program keeps running. Send the log with a note of
-what you were doing, to have it fixed.</li>
+shown in a message naming its log, and the program keeps running. The log stays on your
+computer: KanzonasCAD never sends it anywhere. It holds the program's version, your Python and
+system versions, and for each error where in KanzonasCAD's own code it happened and the
+error's message, which can name a file you opened or saved, with its folder, or a text from
+your drawing (a tag, say); look it over before you send it. To report it, open a new issue at
+github.com/keithlyding/KanzonasCAD/issues, say what you were doing and attach the file, to help
+get it fixed.</li>
 </ul>
 <h3 id="export-to-pdf">Export to PDF</h3>
 <ul>
