@@ -264,6 +264,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
 
         self.cmdline = CommandLine()
         self.cmdline.otherCommand.connect(self._other_command)
+        self.cmdline.commands = self._command_entries
         dock = self.cmd_dock = QDockWidget("Command line", self)
         dock.setObjectName("command_line")
         dock.setWidget(self.cmdline)
@@ -399,7 +400,12 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         the keyboard back to the drawing (the owner, 0.16: after the ribbon, Esc never
         deselected until the drawing was clicked)."""
         v = self.view()
-        self.cmdline.edit.clear()
+        if self.cmdline.edit.text():
+            # (what was typed first, and the list of commands with it; Esc again cancels:
+            # help/SPEC.md in Kanzonas-Site)
+            self.cmdline.edit.clear()
+            self.cmdline.hide_list()
+            return
         if v is not None:
             v.escape()
             v.setFocus()
@@ -2649,6 +2655,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if v is not None:
             v.run(cls)
             v.setFocus()
+
+    def _command_entries(self):
+        """The commands the command line's list offers (command_help.entries)."""
+        from . import command_help
+        return command_help.entries(self)
 
     def _other_command(self, what):
         {"undo": self.undo, "redo": self.redo, "save": self.save, "open": self.open_dialog,

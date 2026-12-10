@@ -297,3 +297,63 @@ def chapter(win):
                                                 else ""), e(k), e(w))
                              for n, s, k, w, _key in rows]))
     return "".join(parts)
+
+
+# commands that close a window or take something out of the project: run from the command
+# line only when typed in full (help/SPEC.md, Safety), and listed only then
+DANGEROUS = {"quit", "close", "close_window", "sheet_del", "delete", "cut"}
+
+
+class Entry:
+    """A command the command line's list offers: a CAD command (cad: its name in
+    commands.COMMANDS) or a menu command (action)."""
+
+    def __init__(self, name, path="", shortcut="", cad=None, shorts=(), action=None, key=""):
+        self.name, self.path, self.shortcut = name, path, shortcut
+        self.cad, self.shorts, self.action, self.key = cad, tuple(shorts), action, key
+
+    @property
+    def dangerous(self):
+        return self.key in DANGEROUS
+
+    def enabled(self):
+        return self.action is None or self.action.isEnabled()
+
+    def row(self):
+        """What its row in the list shows."""
+        if self.cad:
+            return "%s   %s   (CAD)" % (self.name, self.shorts[0] if self.shorts else self.cad)
+        return "%s   (%s)%s" % (self.name, self.path,
+                                "   " + self.shortcut if self.shortcut else "")
+
+
+def entries(win):
+    """[Entry]: the CAD commands first, in their own order, named as their menus name them,
+    then every other menu command."""
+    from PySide6.QtGui import QKeySequence
+    keys = {id(a): k for k, a in win.acts.items()}
+    cad_action, menu = {}, []
+
+    def walk(m, path):
+        for a in m.actions():
+            if a.isSeparator():
+                continue
+            if a.menu() is not None:
+                walk(a.menu(), path + [_name(a)])
+                continue
+            cmd = cad_command(a)
+            if cmd is not None and cmd not in cad_action:
+                cad_action[cmd] = a
+                continue
+            menu.append(Entry(_name(a).rstrip(".").strip(), " > ".join(path),
+                              a.shortcut().toString(QKeySequence.NativeText), action=a,
+                              key=keys.get(id(a), "")))
+    for top in win.menuBar().actions():
+        if top.menu() is not None:
+            walk(top.menu(), [_name(top)])
+    out = []
+    for name, (_cls, aliases) in C.COMMANDS.items():
+        a = cad_action.get(name)
+        out.append(Entry(_name(a).rstrip(".").strip() if a is not None else name.title(),
+                         cad=name, shorts=sorted(aliases, key=len) + [name], action=a))
+    return out + menu

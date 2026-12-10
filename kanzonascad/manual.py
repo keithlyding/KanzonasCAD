@@ -66,7 +66,21 @@ list to unlock it (it says <b>Unlocked</b>) and drag a sheet, or several selecte
 it goes: one step, so Undo puts the order back. The lock is on to start, so a sheet isn't
 moved by a slip of the mouse, and it stays as you leave it. Move sheet up and Move sheet down
 work either way.</li>
-<li><b>Command line</b> along the bottom (Ctrl+9 shows or hides it).</li>
+<li><b>Command line</b> along the bottom (Ctrl+9 shows or hides it). Type a command's name
+or short name (L, CO, RO...) and press Enter or Space. From two letters typed, a <b>list of
+commands</b> opens above it: the commands whose name, or a word in it, starts with what you
+typed ("lay" finds Layers and Hide layer, never Ladder), capitals and accents ignored. The
+command-line commands come first ("Rotate   RO   (CAD)"), then the menus' commands, with their
+menu and shortcut ("Layers   (Project)"), those you used last first. Commands you can't use
+now are left out. Click a row to run it, or press Up or Down and then Enter. Without Up or
+Down, Enter runs only a sure match: a short name, a command's whole name, or with three letters
+or more the start of only one command's name; otherwise nothing runs, the text stays selected
+and the command line says why ("could be several commands"). Commands that close a window or
+take something out (Exit, Close project, Close this window, Delete sheet, Delete, Cut) run only
+when you type their whole name, and are listed only then. <b>Esc</b> clears what you typed (and
+the list); pressed again, it cancels the command running or what is selected. Enter on an
+empty line repeats the last command. The list doesn't show while a command asks for a point
+or a value.</li>
 <li><b>{trace}</b> panel (Ctrl+E opens it; the {trace} button shows or hides it): every place
 the device, wire or PLC point you select is in the project (see <b>{trace}: where a device or
 wire is used</b>). It opens above the command line; drag its title to the left or right side of
