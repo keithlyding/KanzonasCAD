@@ -1174,6 +1174,12 @@ class Arc(Entity):
 ALIGNS = ("left", "center", "right")
 VALIGNS = ("baseline", "bottom", "middle", "top")
 DESCENT = 0.3           # descenders reach this share of the text height under the baseline
+# a dashed box's note: where in it (DashBox.just), as a text's justification without the
+# baseline ones
+NOTE_JUSTIFY = ("TL", "TC", "TR", "ML", "MC", "MR", "BL", "BC", "BR")
+NOTE_JUSTIFY_NAMES = {"TL": "Top left", "TC": "Top center", "TR": "Top right",
+                      "ML": "Middle left", "MC": "Middle center", "MR": "Middle right",
+                      "BL": "Bottom left", "BC": "Bottom center", "BR": "Bottom right"}
 JUSTIFY = {             # AutoCAD's letters -> (align, valign)
     "L": ("left", "baseline"), "C": ("center", "baseline"), "R": ("right", "baseline"),
     "TL": ("left", "top"), "TC": ("center", "top"), "TR": ("right", "top"),
@@ -1921,13 +1927,16 @@ class DashBox(Composite):
     height when set apart from its dashes' (None: height); weight: its dashes' thickness (0:
     the thin line everything else is drawn with), both in drawing units, paper-sized (the
     owner, Dec 8 2026: "I need to be able to edit the size of the text for dashed boxes and
-    dashed polylines", "the thickness of the dashed lines both poly and rectangle")."""
+    dashed polylines", "the thickness of the dashed lines both poly and rectangle"). just:
+    where its note sits inside it, as a text's justification (NOTE_JUSTIFY: TL top left, the
+    first corner's, to BR bottom right; the owner, Dec 10 2026: "justify the text inside the
+    dashed polygon and box right/left/middle/top/bottom like other text")."""
     kind = "dashbox"
     __slots__ = ("points", "text", "height", "attrs", "note_at", "tag_at", "text_h", "weight",
-                 "_parts")
+                 "just", "_parts")
 
     def __init__(self, points, text="", height=0.1, attrs=None, note_at=None, tag_at=None,
-                 text_h=None, weight=0.0, **kw):
+                 text_h=None, weight=0.0, just="TL", **kw):
         kw.setdefault("layer", "NOTES")
         super().__init__(**kw)
         self.points = [_pt(q) for q in points]
@@ -1940,6 +1949,7 @@ class DashBox(Composite):
         self.text_h = th if math.isfinite(th) and th > 0 else None
         w = float(weight or 0.0)
         self.weight = w if math.isfinite(w) and w > 0 else 0.0
+        self.just = just if just in NOTE_JUSTIFY else "TL"
         self._parts = None
 
     @classmethod
@@ -1964,13 +1974,15 @@ class DashBox(Composite):
             d["text_h"] = self.text_h
         if self.weight:
             d["weight"] = self.weight
+        if self.just != "TL":
+            d["just"] = self.just
         return d
 
     @classmethod
     def _from(cls, d):
         return cls(d["points"], d.get("text", ""), d.get("height", 0.1), d.get("attrs"),
                    d.get("note_at"), d.get("tag_at"), d.get("text_h"), d.get("weight", 0.0),
-                   layer=d.get("layer", "NOTES"), color=d.get("color"), id=d.get("id"))
+                   d.get("just", "TL"), layer=d.get("layer", "NOTES"), color=d.get("color"), id=d.get("id"))
 
     def note_height(self):
         """Its note's and tag's height (drawing units): its own, else its dashes'."""
@@ -1981,10 +1993,29 @@ class DashBox(Composite):
         return self.attrs.get("TAG", "")
 
     def note_point(self):
-        """Where its note starts (the top left of its first line): dragged there, or inside
-        its first corner, a little in."""
+        """Where its note sits, the point its justification is about (top left: the top left
+        of its first line): dragged there, or inside it, a little in from its sides, at its
+        justification's place (top left: inside its first corner)."""
         if self.note_at is not None:
             return self.note_at
+        if self.just != "TL":
+            return self._just_point()
+        return self._first_point()
+
+    def _frame(self):
+        """(its first corner, the unit step along its top, the unit step down its left side,
+        its width, its height): what its note is justified in."""
+        a, b, d = self.points[0], self.points[1], self.points[-1]
+        return a, self._unit(a, b), self._unit(a, d), G.dist(a, b), G.dist(a, d)
+
+    def _just_point(self):
+        a, u, v, w, h = self._frame()
+        m = self.height * 0.6
+        s = {"L": m, "C": w / 2.0, "R": w - m}[self.just[1]]
+        t = {"T": m, "M": h / 2.0, "B": h - m}[self.just[0]]
+        return (a[0] + u[0] * s + v[0] * t, a[1] + u[1] * s + v[1] * t)
+
+    def _first_point(self):
         a, b, d = self.points[0], self.points[1], self.points[-1]
         m = self.height * 0.6
         ux, uy = self._unit(a, b)
@@ -2036,9 +2067,14 @@ class DashBox(Composite):
         if self.text:
             x, y = self.note_point()
             step = h * LINE_STEP
-            for i, line in enumerate(self.text.splitlines()):
+            lines = self.text.splitlines()
+            # (the lines as one block: its top at the point, its middle or its bottom)
+            block = h + (len(lines) - 1) * step
+            y += {"T": 0.0, "M": block / 2.0, "B": block}[self.just[0]]
+            align = {"L": "left", "C": "center", "R": "right"}[self.just[1]]
+            for i, line in enumerate(lines):
                 if line.strip():
-                    out.append(Text((x, y - i * step), line, h, 0.0, "left", "top"))
+                    out.append(Text((x, y - i * step), line, h, 0.0, align, "top"))
         if self.tag():
             out.append(Text(self.tag_point(), self.tag(), h, 0.0, "left", "baseline"))
         for e in out:
@@ -2146,9 +2182,13 @@ class DashPolygon(DashBox):
         return max(range(len(self.points)),
                    key=lambda i: (self.points[i][1], -self.points[i][0]))
 
-    def note_point(self):
-        if self.note_at is not None:
-            return self.note_at
+    def _frame(self):
+        """Its bounding box's (its note justified in it as in a box's)."""
+        xs = [q[0] for q in self.points]
+        ys = [q[1] for q in self.points]
+        return (min(xs), max(ys)), (1.0, 0.0), (0.0, -1.0), max(xs) - min(xs), max(ys) - min(ys)
+
+    def _first_point(self):
         n = len(self.points)
         i = self._top()
         a, b, d = self.points[i], self.points[(i + 1) % n], self.points[i - 1]

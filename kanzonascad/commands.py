@@ -4567,9 +4567,9 @@ def _ask_and_add_box(cmd, box):
         # (the device picked on the drawing, on any sheet: the box is made after)
         sheet_id = cmd.ctx.sheet().id
         host.pick_device_for(lambda dev: dev is not None and _add_box(
-            cmd.ctx, sheet_id, box, got["text"], dev))
+            cmd.ctx, sheet_id, box, got["text"], dev, got.get("just")))
         return
-    _add_box(cmd.ctx, cmd.ctx.sheet().id, box, got["text"], got.get("device"))
+    _add_box(cmd.ctx, cmd.ctx.sheet().id, box, got["text"], got.get("device"), got.get("just"))
 
 
 class LadderCmd(Command):
@@ -4714,15 +4714,16 @@ class LadderCmd(Command):
         return [self._ladder(max(1, int(round((self.a[1] - p[1]) / self.spacing)) + 1))]
 
 
-def _add_box(ctx, sheet_id, box, text, device):
-    """Add a dashed box (with its note, belonging to device or to none) to its sheet."""
+def _add_box(ctx, sheet_id, box, text, device, just=None):
+    """Add a dashed box (with its note, justified as just, belonging to device or to none) to
+    its sheet."""
     from . import tags
     project = ctx.project
     sheet = next((s for s in project.sheets if s.id == sheet_id), None)
     if sheet is None:
         return None
     attrs = tags.link_attrs({}, device) if device is not None else {}
-    b = box.copy(text=text or "", attrs=attrs)
+    b = box.copy(text=text or "", attrs=attrs, just=just or box.just)
     what = "Dashed polygon" if isinstance(box, M.DashPolygon) else "Dashed box"
     with ctx.edit(what) as ed:
         if b.layer not in project.layers:

@@ -33,6 +33,19 @@ again. When the window is too narrow for a tab, its groups shrink from the right
 buttons become small ones with their names beside them, then icons alone (the name shows
 when you hold the mouse over one); widen the window and they grow back. Only a tab that
 still doesn't fit as icons scrolls sideways (the mouse wheel over it).</li>
+<li>A button with an arrow beside it holds several commands; the arrow lists them all, and
+the button shows the one you used last (however you started it), even after KanzonasCAD
+restarts. Among them:
+<ul>
+<li><b>Linear dimension</b> and <b>Aligned dimension</b> (Home, Schematic and Panel tabs,
+Dimensions);</li>
+<li><b>Trim wire</b> and <b>Delete wire</b>; <b>Wire size</b> and <b>Wire color label</b>
+(Schematic tab, Edit wires);</li>
+<li><b>Dashed box</b> and <b>Dashed polygon</b> (Schematic tab, Draw, with Ladder; Panel
+tab, Rail and duct);</li>
+<li>Insert symbol with the circuits and UDTs, Circle's ways, and the lists on the Output
+tab.</li>
+</ul></li>
 <li><b>The menus</b>: File, Edit, View, Draw, Modify, then <b>Sheets</b> (adding, moving,
 turning and deleting sheets, Sheet properties, title blocks, revisions), <b>Project</b>
 (Project properties, the Schematic and Panel settings, layers and wire layers, numbering and
@@ -356,7 +369,7 @@ or No) for that layer's wires only: control power all of one gauge and color (24
 BLU-WHT), say, where the label would only crowd a breaker. A wire given a gauge of its own still
 shows it. The label shows the wire's insulation color too (<b>10 AWG BRN</b>) on every wire
 when <b>...and its color</b> under that setting is ticked (off to start). <b>Wire color
-label</b> (WIRECOLOR, WCL; Modify menu, Schematic tab: Edit wires) turns the color the other way
+label</b> (WIRECOLOR, WCL; Modify menu, Schematic tab: Edit wires, on Wire size's button) turns the color the other way
 on the wires you select or click: on where the project leaves it off, off where it shows it;
 again, and it goes back. A wire keeps that choice whatever the project setting says. Wires
 side by side of one gauge (within 3/4" of each other on paper, running along each other: a
@@ -389,7 +402,8 @@ stripes.</li>
 them in Layers... as usual. ETHERNET's cables are named by the devices they connect (VFD201;
 see <b>Ethernet cables named by device</b>).</p>
 <h3 id="wire-size">Wire size</h3>
-<p><b>Wire size</b> (WIRESIZE, WSZ; Modify menu, Schematic tab: Edit wires): give the selected
+<p><b>Wire size</b> (WIRESIZE, WSZ; Modify menu, Schematic tab: Edit wires, with Wire color
+label on its button): give the selected
 wires, or wires you click one by one (Enter when done), a gauge of their own in place of their
 layer's: type it (<b>10</b>, <b>1/0</b>, <b>250 kcmil</b>), or <b>L</b> to go back to the
 layer's. The gauge label beside them shows it (<b>10 AWG BLK</b>). A wire keeps its size when
@@ -1436,10 +1450,13 @@ drawings made before 0.36.1. Contactor power contacts (L1-T3), coils
 </ul>
 <h3 id="dashed-box-and-dashed-polygon">Dashed box and Dashed polygon</h3>
 <ul>
-<li><b>Dashed box</b> (DB; Draw menu and the Schematic tab, Draw): a dashed outline around
-anything, with a note in it, that can belong to a device or to nothing. Pick two opposite
-corners; its window asks for the <b>Note</b> (several lines, written inside its top left
-corner; or none) and what it <b>Belongs to</b>: <b>(nothing: a box with a note)</b>, a device
+<li><b>Dashed box</b> (DB; Draw menu, the Schematic tab's Draw group and the Panel tab's
+Rail and duct group): a dashed outline around anything, with a note in it, that can belong to
+a device or to nothing. Pick two opposite corners; its window asks for the <b>Note</b> (several
+lines; or none), its <b>Justification</b> (where the note sits in the box: <b>Top left</b>,
+the default, inside its top left corner; or top, middle or bottom with left, center or right,
+as for a text; <b>Middle center</b> centers it) and what it <b>Belongs
+to</b>: <b>(nothing: a box with a note)</b>, a device
 from the list (every device in the project, by page; type in the box to find one, or type a
 tag such as <code>PDB1</code> or <code>M101</code>), or <b>Pick on drawing...</b>: go to any
 sheet and click the device, and you come back with the box made. A box that belongs to a
@@ -1449,19 +1466,20 @@ device like a contact (its zone). Its grips: the four corners (it stays a rectan
 and the tag (drag them anywhere). Double-click it to change its note or what it belongs to.
 Its text and dashes are paper-sized (the tag height in Project properties), it goes on layer
 NOTES, and it moves, copies, turns, prints and exports to DXF (as dashes and texts) like any
-object. Select one (or several, dashed polygons too) and the Properties panel's <b>Text height
-(on paper)</b> sets the height of its note and tag, its dashes keeping their length, and
+object. Select one (or several, dashed polygons too) and the Properties panel's
+<b>Justification</b> moves the note, and <b>Text height (on paper)</b> sets the height of its note and tag, its dashes keeping their length, and
 <b>Line thickness (on paper)</b> how thick its dashes are drawn and printed, in inches on paper
 (0.02 is about half a millimeter; blank: the thin line everything else is drawn with). Both
 keep their size on paper when the sheet's scale changes, and a DXF gets the thickness as its
 dashes' lineweight.</li>
 <li><b>Dashed polygon</b> (DASHPOLY, DPOLY, DP; Draw menu, beside Dashed box, and the
-Schematic tab: Draw, the Dashed box button's menu): a dashed box of any shape, for a field
+Schematic and Panel tabs, the Dashed box button's menu): a dashed box of any shape, for a field
 device, an assembly or a part of a drawing that isn't a rectangle. Click its corners one by
 one, as for a polyline (<b>U</b> takes the last one back; the rubber band shows it closed),
 then press Enter or type <b>C</b> to close it: three corners at least, not all in a line. Its
-window is the Dashed box's (<b>Note</b>, <b>Belongs to</b>, <b>Pick on drawing...</b>); the
-note starts inside its top left corner and the tag of the device it belongs to sits above that
+window is the Dashed box's (<b>Note</b>, <b>Justification</b>, <b>Belongs to</b>, <b>Pick
+on drawing...</b>); the note starts inside its top left corner (justified otherwise, it sits
+as it would in the box around the polygon) and the tag of the device it belongs to sits above that
 corner. A corner's grip moves that corner alone; the note and tag drag anywhere; double-click
 it to change its note or what it belongs to. Everything else is a dashed box's: paper-sized,
 layer NOTES, listed under its device, and it moves, copies, turns, mirrors, stretches, prints
@@ -2004,7 +2022,7 @@ nearer. Where the piece left only crossed another wire (no dot there), its end s
 on paper short of that wire, so the two stay unconnected; where it met a wire at a junction or a
 pin, its end stays on it, still connected. Keep clicking; U takes back the last one, Enter
 ends.</li>
-<li><b>Delete wire</b> (DELWIRE, DW): with objects selected, only the wires among them go
+<li><b>Delete wire</b> (DELWIRE, DW; on Trim wire's button): with objects selected, only the wires among them go
 (window-select a whole area and the symbols stay); with nothing selected, click wires one by
 one.</li>
 <li><b>Delete component</b> (DELCOMP, AEERASECOMP; Schematic tab, Symbols group, and the
@@ -2997,7 +3015,8 @@ standard size on the command line or type one, width x depth: <code>2x3</code> (
 <p>Typed <b>Undo</b> (U) and <b>Redo</b> work on the command line too.</p>
 
 <p>On the Home tab, <b>Circle</b> has an arrow beside it listing all its ways; the button then
-shows the way you used last, as in AutoCAD. The Draw menu has them under Circle.</p>
+shows the way you used last, as in AutoCAD (as every button with an arrow: see Menus and
+ribbon). The Draw menu has them under Circle.</p>
 
 <h3 id="typing-points">Typing points</h3>
 <ul>
@@ -3344,7 +3363,7 @@ in.</li>
 <h3 id="dimensions">Dimensions</h3>
 <ul>
 <li><b>Linear dimension</b> (DLI) and <b>Aligned dimension</b> (DAL), Draw menu and the Home,
-Schematic and Panel tabs (Dimensions), measure the true distance, so they're right at any scale; they show inches with two
+Schematic and Panel tabs (Dimensions, one button: its arrow lists both), measure the true distance, so they're right at any scale; they show inches with two
 decimals (12.50") or, as Project properties, Panel, <b>Dimension units</b> says, fractional
 to the nearest 1/8, 1/16, 1/32 or 1/64 (1-9/16", 3/4"). Changing it there changes the
 dimensions already drawn too, unless you untick <b>Change the dimensions already drawn

@@ -390,6 +390,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
 
     def _cmd_act(self, key, text, cls, label=None):
         name = cls.name
+        self.__dict__.setdefault("_cmd_keys", {})[name] = key
         aliases = C.COMMANDS[name][1]
         tip = "%s (%s)" % (text.replace("&", ""), ", ".join([name] + aliases))
         return self._act(key, text, lambda: self._run(cls), tip=tip, label=label)
@@ -1018,8 +1019,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             ("Clipboard", "small", [a["cut"], a["copy_clip"], a["paste"], a["select_all"]]),
             # (the owner, 0.17.4: "I also need the measuring tool repeated in home and
             # schematic tabs")
-            ("Dimensions", "small", [a["dim_linear"], a["dim_aligned"], a["leader"],
-                                      a["dim_units"]]),
+            # (Linear and Aligned on one button, as on Schematic and Panel: the owner, Dec 10
+            # 2026, "combine linear and aligned dimensions")
+            ("Dimensions", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),
+                                      a["leader"], a["dim_units"]]),
             # (Color as on the Schematic and Panel tabs: the owner, Dec 2026, "Layer color not
             # in the home tab (needs to be), just like how it is in panel tab")
             ("Layers", "small", [self.layer_box, self.layer_states, a["layers"],
@@ -1061,10 +1064,15 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # follow)
             ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["mirror"], a["stretch"],
                                  a["erase"], a["align_obj"], a["distribute"]]),
-            ("Dimensions", "small", [a["dim_linear"], a["dim_aligned"], a["leader"],
-                                      a["dim_units"]]),
-            ("Edit wires", "large", [a["trim_wire"], a["wire_label"], a["wire_size"], a["wire_color"],
-                                     a["del_wire"], a["del_dot"], a["clean_wires"]]),
+            # (the owner, Dec 10 2026: "the schematic tab is getting really crowded... combine
+            # delete wire and trim wire, linear and aligned dimensions, and color label and wire
+            # size"; each button shows the one used last: SplitButton)
+            ("Dimensions", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),
+                                      a["leader"], a["dim_units"]]),
+            ("Edit wires", "large", [split_button([a["trim_wire"], a["del_wire"]]),
+                                     a["wire_label"],
+                                     split_button([a["wire_size"], a["wire_color"]]),
+                                     a["del_dot"], a["clean_wires"]]),
             ("On the wire", "large", [a["scoot"], a["align_dev"], a["term_junctions"],
                                      a["fan"]]),
             ("Numbering", "large", [a["update_numbers"], a["renumber"], a["lock_numbers"],
@@ -1077,7 +1085,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             ("Settings", "small", [a["schematic_settings"]]),
         ])
         r.add_tab("Panel", [
-            ("Rail and duct", "large", [a["rail"], a["duct"]]),
+            # (Dashed box and Dashed polygon on the panel too: the owner, Dec 10 2026)
+            ("Rail and duct", "large", [a["rail"], a["duct"],
+                                        split_button([a["dash_box"], a["dash_poly"]])]),
             ("Footprints", "small", [a["insert_footprint"], a["make_block"], a["edit_block"],
                                      a["block_props"], a["explode"], a["attr_vis"],
                                      split_button([a[k] for k in self.LABEL_KEYS])]),
@@ -1086,8 +1096,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # follow)
             ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["mirror"], a["stretch"],
                                  a["erase"], a["align_obj"], a["distribute"]]),
-            ("Dimensions", "small", [a["dim_linear"], a["dim_aligned"], a["leader"],
-                                      a["dim_units"]]),
+            ("Dimensions", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),
+                                      a["leader"], a["dim_units"]]),
             # (Detail view, 0.33: a blowup of a part of a panel, on this sheet or another)
             ("Real size", "small", [a["scale"], a["sheet_scale"], a["detail"]]),
             ("Arrange", "large", [a["align_obj"], a["distribute"]]),
@@ -1271,6 +1281,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         v.sheetChanged.connect(self._update_ui)
         v.sheetChanged.connect(lambda v=v: self._ribbon_for_sheet(v))
         v.commandChanged.connect(self._update_ui)
+        v.commandChanged.connect(lambda v=v: self._command_used(v))
         v.editTextRequested.connect(self.edit_text)
         v.detailPartnerRequested.connect(self.go_to_partner)
         v.titleBlockDoubleClicked.connect(self.project_properties)
@@ -2650,6 +2661,13 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
     # ============================================================================================
     # editing
     # ============================================================================================
+    def _command_used(self, v):
+        """A command started (typed, too): the ribbon's split buttons holding it show it."""
+        name = getattr(v.cmd, "name", None)
+        key = getattr(self, "_cmd_keys", {}).get(name)
+        if key is not None:
+            self.ribbon.used(self.acts[key])
+
     def _run(self, cls):
         v = self.view()
         if v is not None:
@@ -4513,7 +4531,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 attrs = tags.link_attrs(attrs, dev)
             with v.project.edit("Edit dashed polygon" if isinstance(cur, M.DashPolygon)
                                 else "Edit dashed box") as ed:
-                ed.change(sheet, cur.copy(text=got["text"], attrs=attrs))
+                ed.change(sheet, cur.copy(text=got["text"], attrs=attrs,
+                                          just=got.get("just") or cur.just))
         if got.get("pick"):
             # (Esc while picking leaves the box as it was)
             self.pick_device_for(lambda dev: dev is not None and apply(dev))

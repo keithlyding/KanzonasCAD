@@ -6,6 +6,16 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.6
+
+**New**
+- The note in a dashed box or dashed polygon can be justified like other text: top, middle
+  or bottom, and left, center or right (in its window and in Properties).
+- Dashed box and Dashed polygon are on the Panel tab too.
+- A less crowded ribbon: Trim wire and Delete wire share a button, as do Wire size and Wire
+  color label, and Linear and Aligned dimension. A shared button shows the command you used
+  last, and still does the next time you start KanzonasCAD.
+
 ## 0.36.4
 
 **New**

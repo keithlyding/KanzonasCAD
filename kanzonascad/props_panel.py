@@ -667,9 +667,10 @@ def detail_fields(win, project, sheet, ents):
 
 
 def dash_fields(win, project, sheet, ents):
-    """A dashed box's or polygon's: its note's text height and its dashes' thickness, on paper
-    (the owner, Dec 8 2026: "I need to be able to edit the size of the text for dashed boxes
-    and dashed polylines", "the thickness of the dashed lines both poly and rectangle")."""
+    """A dashed box's or polygon's: its note's justification (Dec 10 2026), and its note's text
+    height and its dashes' thickness, on paper (the owner, Dec 8 2026: "I need to be able to
+    edit the size of the text for dashed boxes and dashed polylines", "the thickness of the
+    dashed lines both poly and rectangle")."""
     k = sheet.k() or 1.0
 
     def per(e):
@@ -684,7 +685,15 @@ def dash_fields(win, project, sheet, ents):
         w = (value or 0.0) * per(cur)
         if abs(cur.weight - w) > 1e-12:
             ed.change(s, cur.copy(weight=w))
+
+    def just_put(ed, s, cur, value):
+        if cur.just != value:
+            ed.change(s, cur.copy(just=value))
     return [
+        Field("dash_just", "Justification", "choice", lambda e: e.just, just_put,
+              choices=tuple((M.NOTE_JUSTIFY_NAMES[c], c) for c in M.NOTE_JUSTIFY),
+              tip="Where its note sits inside it: top, middle or bottom; left, center or "
+                  "right"),
         Field("dash_text_h", "Text height (on paper)", "number",
               lambda e: round(e.note_height() / per(e), 4), text_h_put, lo=0.001, hi=100.0,
               step=0.025, suffix=" in", tip="Its note's and its tag's height on paper; its "

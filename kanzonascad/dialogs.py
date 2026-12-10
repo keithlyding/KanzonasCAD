@@ -2794,8 +2794,9 @@ def bus_layers(parent, project, count, current):
 def dash_box_dialog(parent, project, box):
     """A dashed box's note and the device it belongs to (the owner, 0.16: "I'd want to be able
     to type, select a dropdown of parents that are already in the drawing, or be able to
-    navigate to a sheet and select it"; and boxes with a note that belong to nothing).
-    Returns {"text", "device", "pick"} or None."""
+    navigate to a sheet and select it"; and boxes with a note that belong to nothing), and
+    where in it the note sits (Justification).
+    Returns {"text", "device", "pick", "just"} or None."""
     from PySide6.QtWidgets import QPlainTextEdit
     from . import tags
     dlg = QDialog(parent)
@@ -2808,6 +2809,12 @@ def dash_box_dialog(parent, project, box):
     note.setMinimumHeight(90)
     lay.addWidget(note)
     form = QFormLayout()
+    just = QComboBox()
+    just.setObjectName("dash_just")
+    for code in M.NOTE_JUSTIFY:
+        just.addItem("%s  (%s)" % (M.NOTE_JUSTIFY_NAMES[code], code), code)
+    just.setCurrentIndex(max(just.findData(box.just), 0))
+    form.addRow("Justification", just)
     belongs = QComboBox()
     belongs.setEditable(True)
     belongs.setInsertPolicy(QComboBox.NoInsert)
@@ -2844,8 +2851,9 @@ def dash_box_dialog(parent, project, box):
         if dlg.exec() != QDialog.Accepted:
             return None
         text = note.toPlainText().rstrip()
+        code = just.currentData()
         if picked["pick"]:
-            return {"text": text, "device": None, "pick": True}
+            return {"text": text, "device": None, "pick": True, "just": code}
         typed = belongs.currentText().strip()
         k = belongs.findText(typed)
         dev = belongs.itemData(k) if k >= 0 else None
@@ -2858,7 +2866,7 @@ def dash_box_dialog(parent, project, box):
                 QMessageBox.warning(dlg, what, "No device is tagged %s." % typed)
                 continue
             device = got[1]
-        return {"text": text, "device": device, "pick": False}
+        return {"text": text, "device": device, "pick": False, "just": code}
 
 
 def numbering_dialog(parent, count, last=None, attrs=None):
