@@ -52,6 +52,8 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
             dl.dxf.linetype = DXF_DASHED
         if not lay.visible:
             dl.off()
+        if not lay.plot:
+            dl.dxf.plot = 0             # (AutoCAD's Plot: shown, not plotted)
     if include_frame and not doc.layers.has_entry(FRAME_LAYER):
         # (DXF layer names don't depend on case: a drawing's own "Border" layer is BORDER;
         # up to 0.15.7 the export stopped with "LAYER 'BORDER' already exists")
@@ -1620,7 +1622,7 @@ def _write_pdf(project, tmp, path, sheets, line_width, mono, note, links):
             # stay paper widths)
             painter.scale(dpi * s.scale, -dpi * s.scale)
             with printing():            # ({Print date}: now)
-                SheetRenderer(project, s, dark=False, mono=mono).paint(
+                SheetRenderer(project, s, dark=False, mono=mono, printing=True).paint(
                     painter, pen_width=line_width * s.k())
     finally:
         if painter is not None and painter.isActive():

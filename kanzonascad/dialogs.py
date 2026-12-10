@@ -1357,8 +1357,8 @@ class LayersDialog(QDialog):
     """Add, rename, recolor, hide and lock layers (each change is one undoable step). With
     wires_only, the wire layers alone (New makes one), as a part of another window
     (embedded: Project properties' Wire layers); changed is called after every change."""
-    COLS = ["Name", "Color", "Line type", "On", "Locked", "AWG", "Wire color", "Gauge shown",
-            "Named by device"]
+    COLS = ["Name", "Color", "Line type", "On", "Locked", "Print", "AWG", "Wire color",
+            "Gauge shown", "Named by device"]
     GAUGES = ["22", "20", "18", "16", "14", "12", "10", "8", "6", "4", "3", "2", "1", "1/0",
               "2/0", "3/0", "4/0", "250 kcmil", "350 kcmil", "500 kcmil"]
     WIRE_COLORS = ["BLK", "WHT", "RED", "BLU", "GRN", "GRN/YEL", "BRN", "ORG", "YEL", "GRY",
@@ -1404,8 +1404,10 @@ class LayersDialog(QDialog):
             b.clicked.connect(slot)
             row.addWidget(b)
         v.addLayout(row)
-        note = QLabel("Click the bulb (On), the padlock (Locked) or the Line type (Continuous / "
-                      "Dashed: for its objects that are ByLayer) to switch it. Double-click a "
+        note = QLabel("Click the bulb (On), the padlock (Locked), the printer (Print: off, "
+                      "the layer is shown here but left out of a print and a PDF) or the Line "
+                      "type (Continuous / Dashed: for its objects that are ByLayer) to switch "
+                      "it. Double-click a "
                       "name to make it the "
                       "current layer (new objects go on it). Double-click AWG or Wire color to "
                       "give a wire layer its wire's gauge and color: its wires show them (a "
@@ -1419,7 +1421,8 @@ class LayersDialog(QDialog):
                          "120 V, 24 VDC and Ethernet ones. Double-click AWG or Wire color to "
                          "give a layer its wire's gauge and color (BLU/WHT draws them "
                          "striped); click the Line type (Dashed: field wiring, say), the bulb "
-                         "(On), the padlock (Locked), Gauge shown or Named by device (Yes: its "
+                         "(On), the padlock (Locked), the printer (Print), Gauge shown or Named "
+                         "by device (Yes: its "
                          "wires numbered by the devices they connect, VFD201, as for Ethernet "
                          "cables) to switch it. Changes here are made at once (Undo takes them "
                          "back).")
@@ -1465,9 +1468,17 @@ class LayersDialog(QDialog):
             locked.setToolTip("Locked: click to unlock it" if lay.locked else
                               "Unlocked: click to lock it")
             t.setItem(r, 4, locked)
-            t.setItem(r, 5, QTableWidgetItem(lay.awg))
-            t.setItem(r, 6, QTableWidgetItem(lay.wire_color))
-            t.setItem(r, 7, QTableWidgetItem(("Yes" if lay.gauge_shown else "No")
+            # (printed or not: off, shown and edited here but left out of a print and a PDF,
+            # as AutoCAD's Plot; the owner, Dec 10 2026)
+            pr = QTableWidgetItem("Yes" if lay.plot else "No")
+            pr.setIcon(theme.icon_named("printer-outline" if lay.plot else
+                                        "printer-off-outline"))
+            pr.setToolTip("Printed: click to leave it out of prints and PDFs" if lay.plot else
+                          "Not printed (shown on the screen only): click to print it")
+            t.setItem(r, 5, pr)
+            t.setItem(r, 6, QTableWidgetItem(lay.awg))
+            t.setItem(r, 7, QTableWidgetItem(lay.wire_color))
+            t.setItem(r, 8, QTableWidgetItem(("Yes" if lay.gauge_shown else "No")
                                              if (lay.awg or lay.wire_color) else ""))
             # (its wires numbered by the devices they connect: an Ethernet cable VFD201, or
             # VFD201 / VFD202 between two drives; wire layers only)
@@ -1476,7 +1487,7 @@ class LayersDialog(QDialog):
             dev.setToolTip("Click to switch: Yes numbers its wires by the tags of the devices "
                            "they connect (VFD201; VFD201 / VFD202 between two devices), not "
                            "by page")
-            t.setItem(r, 8, dev)
+            t.setItem(r, 9, dev)
         if self.changed is not None:
             self.changed()
 
@@ -1508,6 +1519,8 @@ class LayersDialog(QDialog):
             self._change(name, visible=not lay.visible)
         elif col == "Locked":
             self._change(name, locked=not lay.locked)
+        elif col == "Print":
+            self._change(name, plot=not lay.plot)
         elif col == "Gauge shown" and (lay.awg or lay.wire_color):
             self._change(name, gauge_shown=not lay.gauge_shown)
         elif col == "Named by device" and wirelayers.is_wire_layer(self.project, name):

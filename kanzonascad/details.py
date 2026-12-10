@@ -306,7 +306,9 @@ def plain_entities(project, det):
         pieces.extend(_plain(e))
     texts = [x for x in pieces if isinstance(x, M.Text)]
     texts += xrefs.texts(project, src)
-    texts += [t.copy() for t in wirenums.labels(project, src)]
+    # (a wire number as before, on layer 0; none for a wire on a layer that's off, as its wire)
+    texts += [t.copy(layer="0") for t in wirenums.labels(project, src)
+              if project.layers.get(t.layer) is None or project.layers[t.layer].visible]
     for x in pieces:
         if isinstance(x, M.Text) or isinstance(x, M.Picture):
             continue

@@ -50,6 +50,26 @@ build fails without them.
   doing; an unexpected error shows a message naming its log. The log stays on your computer;
   to report a crash, open an issue at github.com/keithlyding/KanzonasCAD/issues and attach it.
 
+## 0.36.8
+
+**New**
+- A schematic symbol's tag and attributes (ratings, terminal numbers...) can have sizes of
+  their own: select one or more symbols and type a **Text size** in the Properties panel's
+  Text lines. Leave it blank for the project's tag height or the block's size. A size of
+  its own stays the same on paper when the project's tag height or the sheet's scale changes.
+
+## 0.36.7
+
+**New**
+- A layer can be shown on the screen but left off prints and PDFs, as AutoCAD's Plot: click
+  its printer in **Layers...** (the new **Print** column) or in the layer list. Useful for
+  notes to yourself, construction lines or checking markups. A DXF export marks such a layer
+  as not plotted.
+
+**Fixed**
+- Wire numbers and gauge labels now hide, and stay off prints, with their wire's layer;
+  before, a hidden wire layer's numbers were still drawn and printed.
+
 ## 0.36.6
 
 **New**

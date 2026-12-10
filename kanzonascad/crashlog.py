@@ -104,16 +104,25 @@ def _say(value):
         "KanzonasCAD met an error it didn't expect:\n\n%s\n\nYour project is still open. "
         "The details are in\n%s\nTo report it, open a new issue at "
         "github.com/keithlyding/KanzonasCAD/issues with that file and a note of what you were "
-        "doing (look the file over first: it can name your files and folders)."
+        "doing (look the file over first: it can name your files and folders, your user name among them)."
         % (value, _state["path"]))
 
 
 def say_last(parent, last):
-    """Tells that the last run closed unexpectedly, and where its log is."""
+    """Tells that the last run closed unexpectedly, and where its log is, in a box that doesn't
+    block: KanzonasCAD can still be closed with it open (a box waiting for OK kept Update
+    now's setup from closing the copy running, code 5, after the run before it was ended from
+    outside: the Windows build's installer test, 0.36.9). Returns the box."""
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QMessageBox
-    QMessageBox.information(
-        parent, "KanzonasCAD closed unexpectedly",
-        "The last time, KanzonasCAD closed unexpectedly. What it was doing is saved in\n%s\n"
-        "To report it, open a new issue at github.com/keithlyding/KanzonasCAD/issues with that "
-        "file and a note of what you were doing (look the file over first: it can name your "
-        "files and folders)." % last)
+    box = QMessageBox(QMessageBox.Information, "KanzonasCAD closed unexpectedly",
+                      "The last time, KanzonasCAD closed unexpectedly. What it was doing is "
+                      "saved in\n%s\nTo report it, open a new issue at "
+                      "github.com/keithlyding/KanzonasCAD/issues with that file and a note of "
+                      "what you were doing (look the file over first: it can name your files "
+                      "and folders, your user name among them)." % last,
+                      QMessageBox.Ok, parent)
+    box.setWindowModality(Qt.NonModal)
+    box.setAttribute(Qt.WA_DeleteOnClose)
+    box.show()
+    return box

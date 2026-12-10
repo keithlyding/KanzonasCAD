@@ -2515,6 +2515,91 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.CHECKED["Line type of a wire set, its number and ends kept"] += 1
         BC.CHECKED["Line type set"] += 1
 
+    def op_layer_print():
+        # (0.36.7: a layer shown but not printed, the owner, Dec 10 2026: "Am I able to make a
+        # layer visible but not printable?") a layer's Print switched, as a user clicks it in
+        # Layers... or the layer list. Worked out from what the switch means, not the renderer's
+        # code: the screen is drawn exactly as before; a print of the sheet is exactly the
+        # print with that layer hidden when it is off (and, when on, as it was before it went
+        # off), and leaving a layer out adds no ink anywhere; one step, nothing else changed
+        from unittest import mock
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QImage, QPainter
+        from kanzonascad import dialogs, print_out
+        from kanzonascad import render as R
+        used = sorted({e.layer for e in s.entities.values() if e.layer in p.layers})
+        names = used or [n for n in p.layers if n != "0"] or ["0"]
+        name = rnd.choice(names)
+        old = p.layers[name]
+        w, h = s.paper()
+        dpi = 24
+
+        def picture(screen):
+            img = QImage(int(w * dpi), int(h * dpi), QImage.Format_ARGB32)
+            img.fill(Qt.white)
+            qp = QPainter(img)
+            if screen:
+                qp.scale(dpi, -dpi)
+                qp.translate(0, -h)
+                R.SheetRenderer(p, s, False, False).paint(qp)
+            else:
+                with mock.patch("kanzonascad.sheetframe.stamp_now", lambda: "12/10/2026"):
+                    print_out.paint_sheet(qp, p, s, w, h, dpi, mono=False)
+            qp.end()
+            return img
+
+        def hidden_print():
+            # (the layer hidden for a moment, outside any edit, as it would print hidden)
+            keep = p.layers[name]
+            p.layers[name] = M.Layer.from_dict(dict(keep.to_dict(), visible=False))
+            try:
+                return picture(False)
+            finally:
+                p.layers[name] = keep
+
+        screen0, print0 = picture(True), picture(False)
+        ents = {sh.id: {k: e.to_dict() for k, e in sh.entities.items()} for sh in p.sheets}
+        n = len(p.undo_stack)
+        if rnd.random() < 0.5:
+            dlg = dialogs.LayersDialog(win, p, "0")
+            row = next(r for r in range(dlg.table.rowCount())
+                       if dlg.table.item(r, 0).data(0x0100) == name)
+            dlg._clicked(row, dlg.COLS.index("Print"))
+            dlg.close()
+        else:
+            win._set_layer_state(name, plot=not old.plot)
+        now = p.layers[name]
+        assert now.plot == (not old.plot), "layer %s's Print not switched" % name
+        assert dict(now.to_dict(), plot=True) == dict(old.to_dict(), plot=True), \
+            "a layer's Print changed more of the layer"
+        assert len(p.undo_stack) == n + 1, "a layer's Print: not one step"
+        assert {sh.id: {k: e.to_dict() for k, e in sh.entities.items()}
+                for sh in p.sheets} == ents, "a layer's Print changed its objects"
+        assert picture(True) == screen0, "layer %s's Print changed the screen" % name
+        print1 = picture(False)
+        if now.visible:
+            # (the print with the layer left out is the print with it hidden, and has ink only
+            # where the print with it in has)
+            out, full = (print1, print0) if old.plot else (print0, print1)
+            assert out == hidden_print(), \
+                "layer %s not printed, but its print isn't the print with it hidden" % name
+            for y in range(0, out.height(), 2):
+                for x in range(0, out.width(), 2):
+                    if full.pixel(x, y) == 0xFFFFFFFF and out.pixel(x, y) != 0xFFFFFFFF:
+                        raise AssertionError("layer %s left out of the print: ink at %d, %d "
+                                             "where its print has none" % (name, x, y))
+            BC.CHECKED["a layer not printed: printed as if hidden"] += 1
+        else:
+            assert print1 == print0, "a hidden layer's Print changed the print"
+        # (undone and redone: each print exactly as it was)
+        win.undo()
+        assert p.layers[name].plot == old.plot and picture(False) == print0, \
+            "a layer's Print undone: not printed as before"
+        win.redo()
+        assert p.layers[name].plot == now.plot and picture(False) == print1, \
+            "a layer's Print redone: not printed as after"
+        BC.CHECKED["Print of a layer switched"] += 1
+
     def check_dashes(e, d):
         runs = M.dash_runs(e, d)
         assert runs, "a dashed %s drawn with no dash" % e.kind
@@ -5790,6 +5875,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return round(e.attr_angle(key[6:]), 2) % 360.0
         if key.startswith("label_size_"):
             return e.label_sizes.get(key[11:])
+        if key.startswith("size_"):
+            # (0.36.8: a symbol's tag's or attribute's own size; one it can't show: none)
+            return e.label_sizes.get(M.label_size_key(key[5:])) \
+                if key[5:] in e.shown_names() else UNREAD
         if key.startswith("label_angle_"):
             return round(e.attr_angle("@" + key[12:]), 2) % 360.0
         if key.startswith("label_readable_"):
@@ -6113,6 +6202,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 want = value + (was - round(was, 4))
             if key == "wire_lock" and not e.num:
                 continue
+            if key.startswith("size_") and got is UNREAD:
+                continue                # (a symbol that can't show that line: left alone)
             if key[5:] in tags_mod.NUMBER_ATTRS and key.startswith("attr_") and not value:
                 continue                # (left blank: numbered on its strip by itself)
             if isinstance(want, float) and isinstance(got, float):
@@ -6133,6 +6224,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 ok = got == want
             assert ok, "Properties: %s set to %r on %d object(s); %s holds %r" % (
                 key, value, len(pick), PP.kind_name(e), got)
+            if key.startswith("size_") and got is not UNREAD:
+                # (0.36.8: drawn at it, worked out from the copy: the size on paper times its
+                # sheet units (label_k), else the project's tag height or its block's spot,
+                # times its scale)
+                n_ = key[5:]
+                if n_ == "TAG":
+                    t = e.tag_text()
+                    hs = [t.height] if t is not None else []
+                    plain = (e.tag_h or e.defn.tag_height) * e.scale
+                else:
+                    hs = [a["height"] * e.scale for nm, _q, _g, a in e.attr_spots()
+                          if nm == n_]
+                    plain = [a["height"] for a in e.defn.attr_texts if a["attr"] == n_]
+                    plain = plain[0] * e.scale if plain else None
+                must = want * e.label_k if want else plain
+                assert not want or e.label_k, "a symbol's own size without its sheet units"
+                for h in hs:
+                    assert must is not None and abs(h - must) < 1e-9, \
+                        "%s's %s drawn %r high, not %r (size %r)" % (
+                            e.attrs.get("TAG"), n_, h, must, want)
+                    BC.CHECKED["properties: a symbol's text at its own size, or as before"] += 1
         for e in pick:
             if key == "TAG" and isinstance(e, M.Insert) and e.block in wirenums.ARROWS:
                 BC.CHECKED["properties: a %s renamed" % (
@@ -11348,7 +11460,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -11640,8 +11752,10 @@ def mixed_project(win):
     mtr = [e for e in v.sheet().inserts() if e.block == "Motor 3-phase"][-1]
     with p.edit("ratings") as ed:
         ed.change(v.sheet(), mtr.copy(attrs=dict(mtr.attrs, HP="5", VOLTS="460", FLA="7.6"),
-                                      hidden=["FLA"]).with_attr_angle("HP", 90.0)
-                  .with_attr_angle("TAG", 30.0))
+                                      hidden=["FLA"],
+                                      # (0.36.8: its tag and HP at sizes of their own)
+                                      label_sizes={"TAG": 0.16, "HP": 0.11})
+                  .with_attr_angle("HP", 90.0).with_attr_angle("TAG", 30.0))
     # (0.18.2) the wire layer preset, a striped 24 VDC common and a wire of its own size
     from kanzonascad import wirelayers
     with p.edit("wire layers") as ed:
@@ -11786,6 +11900,10 @@ def mixed_project(win):
         # edit closes)
         ed.layer("LADDER", None, M.Layer("LADDER", M.ADAPTIVE).to_dict())
         ed.add(s, M.Ladder((25, 10.5), (31, 10.5), rungs=8, spacing=0.5, height=0.1))
+        # (0.36.7: a layer shown but not printed, a note and a line on it)
+        ed.layer("CHECKING", None, M.Layer("CHECKING", "#ff8000", plot=False).to_dict())
+        ed.add(s, M.Text((25, 13), "CHECK THIS RUNG", 0.1, layer="CHECKING"))
+        ed.add(s, M.Line((25, 12.8), (28, 12.8), layer="CHECKING"))
     # (0.33) a detail view: the panel's footprints round (30, 20), on the first sheet at twice
     # the panel's scale; its texts filled in when the edit closes
     with p.edit("Detail view") as ed:
@@ -12142,6 +12260,14 @@ def files(log, out):
                 assert not ((ext[2] < 0) ^ bool(fl & 2) ^ bool(fl & 4)), \
                     "%r of %s reads mirrored in the DXF" % (t.dxf.text, ref.dxf.name)
                 BC.CHECKED["DXF block texts read right"] += 1
+        # (0.36.7: each layer plotted in AutoCAD only when it is printed here)
+        for lay in ezdxf.readfile(dxf).layers:
+            mine = p.layers.get(lay.dxf.name)
+            # (AutoCAD never plots Defpoints, whatever its flag; ezdxf writes it 0)
+            if mine is not None and mine.name.upper() != "DEFPOINTS":
+                assert bool(lay.dxf.get("plot", 1)) == mine.plot, \
+                    "layer %s's plot flag %r in the DXF" % (mine.name, lay.dxf.get("plot", 1))
+                BC.CHECKED["DXF layer plotted as printed"] += 1
     notes.append("DXF out and in (%d sheets, blocks as blocks)" % len(p.sheets))
     pdf = os.path.join(out, "mixed.pdf")
     n = fileio.export_pdf(p, pdf)
