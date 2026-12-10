@@ -1610,9 +1610,20 @@ def new_wire_layer(ctx, sheet, pts, warn=False, say=None):
     if len(got) == 1:
         return got[0]
     if not got:
-        # (started on a PLC point, a motor's terminal...: its voltage's layer, autolayer.py)
         from . import autolayer
         from .wires import TOL
+        # (out of a contactor's T1 with a brown wire on its L1: brown, Benji's ask, Dec 2026;
+        # Block properties, Wire layer passes through)
+        through = autolayer.through_layer(ctx.project, sheet, pts, TOL)
+        if through is not None:
+            if warn if say is None else say:
+                layer, ins, pin = through
+                ctx.message("On %s, as the wire on %s terminal %s across from it (Block "
+                            "properties: Wire layer passes through)"
+                            % (layer, ins.attrs.get("TAG") or ins.block_name,
+                               ins.pin_number(pin)))
+            return through[0]
+        # (started on a PLC point, a motor's terminal...: its voltage's layer, autolayer.py)
         auto = autolayer.layer_for(ctx.project, sheet, pts, TOL)
         if auto is not None:
             if warn if say is None else say:
@@ -2477,6 +2488,7 @@ class BusCmd(Command):
         self.from_wires = []            # started on a bus's open ends: its wires (_back_over_own)
         self.land_pins = []             # the pins a landed bus ends on, each wire ending on one
         self.tap_start = None           # started on wires side by side: (across, [lines])
+        self.first_to = None            # the end of its first click's leg or legs
         self.tap_end = None             # ...ended on them
         self.offset = (0.0, 0.0)        # started on a pin or end not the first: from it to
                                         # the first (later clicks are where the one clicked goes)
@@ -2653,18 +2665,29 @@ class BusCmd(Command):
 
     def _flip_for(self, pts):
         """Which side the other wires go: started on a symbol's pins, the side its other pins
-        are on, whichever way the bus heads off; started off wires side by side, at its first
-        corner the side it came from the far ones on, so no wire turns back across another
-        (F turns it the other way)."""
-        if self.tap_start is not None and len(pts) >= 3:
-            def unit(a, b):
-                L = G.dist(a, b)
-                return ((b[0] - a[0]) / L, (b[1] - a[1]) / L) if L > 1e-9 else (0.0, 0.0)
-            t1, t2 = unit(pts[0], pts[1]), unit(pts[1], pts[2])
-            right = t2[1] * t1[0] - t2[0] * t1[1]
-            if abs(right) > 1e-9:
-                return (right < 0) != self.flip
-            return self.flip
+        are on, whichever way the bus heads off; started anywhere else (in open space, or off
+        wires side by side), wire 1 on top when it heads across and on the left when it heads
+        up or down, the others below it or to its right, each corner after turning them with
+        it (the owner, Dec 10 2026: "by default always keep line 1 on top (or left) and line
+        3 on the bottom (or right)": his page 8 bus off another bus had L1 on the right going
+        down). Which way it heads: off wires, square off them; else toward its first click
+        (toward the pointer before it), so a route around a symbol doesn't turn it over. F
+        turns it the other way."""
+        if self.toward is None and len(pts) >= 2:
+            if self.tap_start is not None:
+                k = 1 if self.tap_start[0] else 0           # (square off the wires)
+                up_down, d = k == 1, pts[1][k] - pts[0][k]
+            else:
+                q = self.first_to if self.first_to is not None and len(self.points) >= 2 \
+                    else pts[-1]
+                dx, dy = q[0] - pts[0][0], q[1] - pts[0][1]
+                up_down = abs(dy) > abs(dx)
+                d = dy if up_down else dx
+            if abs(d) <= 1e-9:
+                return self.flip
+            # (bus_paths puts the others to the right of travel: flipped heading down, where
+            # that is the left, or heading left, where it is above)
+            return (d < 0) != self.flip
         if self.toward is not None and len(pts) >= 2:
             a, b = pts[0], pts[1]
             L = G.dist(a, b)
@@ -2756,6 +2779,8 @@ class BusCmd(Command):
                 self.ctx.message(BACK_OVER)
                 return
             if new:
+                if len(self.points) == 1:
+                    self.first_to = new[-1]     # (where the first click took it: _flip_for)
                 self.points += new
                 self.tap_end = (tap[0], tap[1])
                 self._make()
@@ -2773,6 +2798,8 @@ class BusCmd(Command):
             got = pin_side(sheet, clicked)
             new = self._land_route(sheet, clicked, got[0]) if got is not None else None
             if new and not doubles_back(self.points[-2:] + list(new)):
+                if len(self.points) == 1:
+                    self.first_to = new[-1]     # (where the first click took it: _flip_for)
                 self.points += new
                 self._make()
                 return
@@ -2805,6 +2832,8 @@ class BusCmd(Command):
                 "(N) or closer ones (D)" % (
                     e.attrs.get("TAG") or e.block_name, self.count, _fmt(self.spacing)))
             return
+        if len(self.points) == 1:
+            self.first_to = new[-1]     # (where the first click took it: _flip_for)
         self.points += new
         self.base = self.last = self.points[-1]
 
@@ -3542,7 +3571,8 @@ class MakeBlockCmd(Command):
                           show_pins=bool(d.get("show_pins", False)),
                           own_colors=any(c.color is not None for c in ents),
                           phases=d.get("phases", ""),
-                          no_fp=d["kind"] == "symbol" and bool(d.get("no_fp", False)))
+                          no_fp=d["kind"] == "symbol" and bool(d.get("no_fp", False)),
+                          pass_layer=d.get("pass_layer", "") if d["kind"] == "symbol" else "")
         if tag_pt is not None:
             defn.tag_pos = (tag_pt[0] - bx, tag_pt[1] - by)
         elif d["kind"] == "symbol":

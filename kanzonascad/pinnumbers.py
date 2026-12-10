@@ -36,6 +36,8 @@ SECOND = {"NC": ("1", "2"), "NO": ("3", "4"), "NCTO": ("5", "6"), "NCTC": ("5", 
 FIRST = {"NO": 1, "NC": 2}
 # an overload relay's contacts
 OVERLOAD = {"NC": ("95", "96"), "NO": ("97", "98")}
+# the attribute marking a copy's pin numbers as typed (0.36.1): kept whatever its block does
+TYPED = "PINS_TYPED"
 
 
 def attr(i):
@@ -74,6 +76,54 @@ def with_numbers(attrs, nums):
             if n:
                 out[attr(i)] = n
     return out
+
+
+def typed(attrs, nums):
+    """attrs with pin numbers nums typed: marked as typed when they differ from the numbers
+    it had (a window showing them and left alone leaves them as they were, given or typed),
+    the mark gone with them when blank."""
+    attrs = attrs or {}
+    before = [attrs.get(attr(i), "") for i in range(2)]
+    out = with_numbers(attrs, nums)
+    now = [out.get(attr(i), "") for i in range(2)]
+    if not all(now):
+        out.pop(TYPED, None)
+    elif now != before:
+        out[TYPED] = "1"
+    return out
+
+
+def given(e, defn=None):
+    """Whether a contact's own pin numbers are ones numbering gave it, not typed: unmarked
+    (TYPED) and made as numbering makes them (13-14, 21-22, 95-96... for its kind of contact;
+    the owner, Dec 10 2026, a drawing of before the mark: numbers of any other making are
+    taken for typed). defn: its block as it was, when it has changed."""
+    defn = defn if defn is not None else e.defn
+    got = own(e)
+    if got is None or e.attrs.get(TYPED) == "1" or defn is None:
+        return False
+    kind = defn.contact or ""
+    if kind not in SECOND:
+        return False
+    if tuple(got) in OVERLOAD.values():
+        return True
+    lo, hi = SECOND[kind]
+    a, b = got
+    return sequence(a) is not None and sequence(a) >= 1 and sequence(a) == sequence(b) and \
+        a.endswith(lo) and b.endswith(hi)
+
+
+def follow_block(ed, project, old, new):
+    """A block's pins renamed (old, new: its BlockDefs): its copies whose pin numbers
+    numbering gave (given) show the block's new names, those typed keep theirs (the owner, Dec
+    10 2026: "Any tag with overwritten numbers should keep their overwritten numbers"; a
+    contact's 13-14 won over the names Block properties gave its pins)."""
+    if old is None or [p["name"] for p in old.pins] == [p["name"] for p in new.pins]:
+        return
+    for s in project.sheets:
+        for e in list(s.inserts()):
+            if e.block == new.name and given(e, old):
+                ed.change(s, e.copy(attrs=with_numbers(e.attrs, [])))
 
 
 def parse(text):

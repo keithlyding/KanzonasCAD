@@ -160,16 +160,45 @@ def digits(project):
 
 
 def split(tag, prefix, width=2):
-    """(page, count) of a tag made as prefix + page + width digits, else None."""
+    """(page, count) of a tag made as prefix + page + width digits, else None; ("", count) of
+    one made on a page numbered in Roman numerals, prefix + a count of at most width digits
+    (CR7: make)."""
     m = re.fullmatch(re.escape(prefix) + r"(%s)(\d{%d})" % (PAGE_RE, width), tag or "")
-    if not m:
-        return None
-    return page_of(m.group(1)), int(m.group(2))
+    if m:
+        return page_of(m.group(1)), int(m.group(2))
+    m = re.fullmatch(re.escape(prefix) + r"([1-9]\d{0,%d})" % (width - 1), tag or "")
+    return ("", int(m.group(1))) if m else None
 
 
 def make(prefix, page, count, width=2):
-    """A tag, in capitals (a page numbered ii: CRII01; tags are always in capitals)."""
+    """A tag, in capitals: prefix, page and count in width digits (CR101); with no page (one
+    numbered in Roman numerals: tag_page) prefix and the count alone, CR1, CR2..., shorter
+    than any page's tag, so the two never meet."""
+    if not page:
+        return ("%s%d" % (prefix, count)).upper()
     return ("%s%s%0*d" % (prefix, page, width, count)).upper()
+
+
+def tag_page(project, sheet):
+    """The page a device's tag on sheet carries: the sheet's page number, or "" on a page
+    numbered in Roman numerals (i, ii, iii...), whose tags are counted across the project
+    without a page, CR1, CR2... (the owner, Dec 10 2026: "No tag should ever be tagged with
+    Roman numerals")."""
+    n = project.sheet_number(sheet)
+    return "" if is_roman(n) else n
+
+
+def typed_short(got, page):
+    """Is got (split's) a tag of no page, CB1, on a numbered page: typed so (numbering gives
+    one only on a Roman page), kept as it is when pages change."""
+    return got is not None and got[0] == "" and page != ""
+
+
+def is_roman(n):
+    """Is the page number n a Roman numeral (i, ii, IV...)?"""
+    from .model import page_key
+    n = (n or "").strip().lower()
+    return bool(n) and page_key(n)[0] == 0
 
 
 def give(project, prefix, page, count):
@@ -260,7 +289,7 @@ def new_attrs(project, sheet, defn, attrs):
         return out
     out.setdefault("DEV", uuid.uuid4().hex[:12])
     if not out.get("TAG"):
-        page = project.sheet_number(sheet)
+        page = tag_page(project, sheet)
         pre = prefix_for(project, defn)
         tag = give(project, pre, page, lowest_free(used_counts(project, pre, page)))
         if tag:
@@ -378,7 +407,7 @@ def renumber_sheet(ed, project, sheet):
     """Give the sheet's unlocked devices the counts 01, 02... per prefix (the project's: an IEC
     project's letters, prefix_for()), in the sheet's order. Locked tags keep theirs (and their
     numbers are skipped). Returns how many changed."""
-    page = project.sheet_number(sheet)
+    page = tag_page(project, sheet)
     key = order_key(sheet, project.number_order(sheet))
     devices = [e for e in sheet.entities.values() if is_device(e)]
     pos = {e.id: key(e.pos, [q for _n, q in e.pin_points()]) for e in devices}
@@ -427,7 +456,7 @@ def fix_sheet(ed, project, sheet, letters=False):
     sheet's page takes one (its count kept when free here, else the lowest free one). letters:
     only the devices whose tags are made of the other standard's letters (other_letters) are
     fixed, given the project's (retag_letters). Returns how many changed."""
-    page = project.sheet_number(sheet)
+    page = tag_page(project, sheet)
     w = digits(project)
     changed = 0
     key = order_key(sheet, project.number_order(sheet))
@@ -487,9 +516,9 @@ def digits_fit(project, width):
     for s in project.sheets:
         for e in s.inserts():
             if is_device(e):
-                got = _program_tag(project, e, w, project.sheet_number(s))
+                got = _program_tag(project, e, w, tag_page(project, s))
                 if got is not None and got[2] is not None and got[2] >= 10 ** width:
-                    out.add((got[0], project.sheet_number(s)))
+                    out.add((got[0], tag_page(project, s)))
     return sorted(out)
 
 
@@ -511,7 +540,7 @@ def set_digits(ed, project, width):
     plan = []                                   # (sheet, device, prefix, page, count or None)
     held = set()                                # the tags kept as typed, upper case
     for s in project.sheets:
-        page = project.sheet_number(s)
+        page = tag_page(project, s)
         key = order_key(s, project.number_order(s))
         devs = sorted((e for e in s.inserts() if is_device(e)),
                       key=lambda e: key(e.pos, [q for _n, q in e.pin_points()]))
@@ -578,14 +607,14 @@ def sync_pages(ed, project):
     # the sweep, 0.33, seed 7208)
     moving = set()
     for s in project.sheets:
-        page = project.sheet_number(s)
+        page = tag_page(project, s)
         for e in s.inserts():
             if is_device(e) and not locked(e):
                 got = split(e.attrs.get("TAG", ""), tag_prefix(project, e), w)
-                if got is not None and got[0] != page:
+                if got is not None and got[0] != page and not typed_short(got, page):
                     moving.add((s.id, e.id))
     for s in project.sheets:
-        page = project.sheet_number(s)
+        page = tag_page(project, s)
         for e in list(s.entities.values()):
             if not is_device(e):
                 continue
@@ -596,7 +625,7 @@ def sync_pages(ed, project):
                 continue
             pre = tag_prefix(project, e)
             got = split(e.attrs.get("TAG", ""), pre, w)
-            if got is None or got[0] == page:
+            if got is None or got[0] == page or typed_short(got, page):
                 continue
             moving.discard((s.id, e.id))
             taken = used_counts(project, pre, page, skip={e.id}, on=s, moving=moving)
@@ -645,7 +674,7 @@ def retag_copies(project, sheet, ents, links=True, keep_typed=False):
     (circuits name theirs anew). A footprint (not a terminal's) becomes the next device of its
     catalog number with no footprint yet, else no device's ("?"). A blank copied stays blank. keep_typed: a saved circuit placed
     keeps what was typed in it, as a part of its design (L1, a power rail's name)."""
-    page = project.sheet_number(sheet)
+    page = tag_page(project, sheet)
     planned = {}                                   # prefix -> counts given in this batch
     free = None                     # (devices with no footprint yet, worked out once a batch)
     out = []

@@ -545,7 +545,7 @@ def new_strip_tag(project, sheet):
     device or strip there has (TB101, X101 on page 1), as a new device's tag is made; "" when
     the page has no count left in the project's digits (tags.give)."""
     from . import tags
-    pre, page = strip_prefix(project), project.sheet_number(sheet)
+    pre, page = strip_prefix(project), tags.tag_page(project, sheet)
     w = tags.digits(project)
     taken = tags.used_counts(project, pre, page)
     for tag, _n in strip_tags(project):

@@ -1629,7 +1629,7 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
         assert any(n == k[0] and abs(x - k[1]) <= 1.5e-6 and abs(y - k[2]) <= 1.5e-6
                    for n, x, y in found), \
             "a symbol of the circuit isn't where it goes: %s (new: %s)" % (k, sorted(found))
-    page = project.sheet_number(sheet)
+    page = tag_page(project, sheet)
     devices = [e for s in project.sheets for e in s.inserts() if tags.is_device(e)]
     for e in new:
         if not tags.is_device(e):
@@ -2326,6 +2326,16 @@ def udt_others_alone(sheet, ed, was, now):
     return cut
 
 
+def tag_page(project, sheet):
+    """The page in the tags numbering gives on sheet: its page number, or none on a page
+    numbered in Roman numerals (0.36.1: CR1, CR2... across the project, the owner: "No tag
+    should ever be tagged with Roman numerals"), worked out here from the page's text."""
+    n = project.sheet_number(sheet)
+    low = (n or "").lower()
+    return "" if low and set(low) <= set("ivxlcdm") and M.roman(M.page_key(low)[1]) == low \
+        else n
+
+
 def page_full(project, prefix, page):
     """Every count of prefix on page is taken in the project's digits (01-99, or 001-999):
     numbering leaves a new device there with no tag (tags.give)."""
@@ -2340,13 +2350,28 @@ def tag_digits_right(project, sheet, only=None):
     100th CR before 0.30.x). Worked out from the tags' text here, not from tags.split's
     width."""
     from kanzonascad import tags
-    w, page = tags.digits(project), project.sheet_number(sheet)
+    w, page = tags.digits(project), tag_page(project, sheet)
+    roman = project.sheet_number(sheet) if not page else ""
     seen = set()
     for e in sheet.inserts():
         if not tags.is_device(e) or tags.locked(e) or not e.attrs.get("TAG") or \
                 (only is not None and e.id not in only):
             continue
         pre, tag = tags.tag_prefix(project, e), e.attrs["TAG"]
+        if roman:
+            # (0.36.1: a page numbered in Roman numerals: the prefix and a count of at most
+            # the project's digits, never the page, CRII01)
+            assert not tag.upper().startswith((pre + roman).upper()), \
+                "%s on page %s carries its Roman page" % (tag, roman)
+            rest = tag[len(pre):]
+            if not tag.startswith(pre) or not rest.isdigit():
+                continue                # (imported, or a tag of the other standard's)
+            assert re.fullmatch(r"[1-9]\d{0,%d}" % (w - 1), rest), \
+                "%s on page %s: not a count of at most %d digits" % (tag, roman, w)
+            CHECKED["tag digits: a Roman page's tags counted without the page"] += 1
+            assert tag not in seen, "%s twice on page %s" % (tag, roman)
+            seen.add(tag)
+            continue
         if not tag.startswith(pre + page):
             continue                    # (imported, or a tag of the other standard's)
         rest = tag[len(pre + page):]

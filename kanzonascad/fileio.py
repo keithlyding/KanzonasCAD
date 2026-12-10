@@ -166,7 +166,7 @@ TEXT_TAG = "KZTEXT"                 # (a flipped block's own texts, as locked AT
 
 # what a block's attributes carry out to AutoCAD (KanzonasCAD's own, internal ones stay home)
 _INTERNAL = {"DEV", "PARENT", "TAG_LOCK", "XREF", "XDEV", "FROM", "TAGLINK", "PART", "SLOT",
-             "NO_FP", "STRIPGRP"}
+             "NO_FP", "STRIPGRP", "PINS_TYPED"}
 
 
 def _write_picture(doc, msp, e, path, n):

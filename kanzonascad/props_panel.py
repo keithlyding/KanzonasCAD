@@ -384,7 +384,7 @@ def block_fields(win, project, sheet, ents):
         if nums is None:
             return                          # (not two numbers: left as they were)
         apply_changes(ed, win.attribute_changes(
-            project, s, cur, pinnumbers.with_numbers(cur.attrs, nums), {}))
+            project, s, cur, pinnumbers.typed(cur.attrs, nums), {}))
     out.append(Field("pin_numbers", "Pin numbers", "text",
                      lambda e: pinnumbers.text(e) if pinnumbers.numberable(e) else NA,
                      pins_put, blank="its block's: 1-2", single=True,

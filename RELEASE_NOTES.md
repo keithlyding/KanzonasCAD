@@ -6,6 +6,22 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.1
+
+**New**
+- A wire drawn out of a contact, fuse, breaker, disconnect, overload or terminal takes the
+  layer of the wire on the pin across from it: brown, orange and yellow wires into L1-L3 come
+  out of T1-T3 brown, orange and yellow. Set it for each symbol in Block properties (Wire
+  layer passes through). Never for transformers, power supplies, drives or PLC modules.
+  Thanks to Benji for the idea.
+
+**Fixed**
+- Tags on pages numbered in Roman numerals are now CR1, CR2... (no page number in them).
+  Renumber sheet or Update numbers changes tags given before.
+- A bus's wire 1 is on top or on the left by default; F flips it.
+- Pin numbers you type are kept. Numbers the program gave follow a block's pins when they
+  are renamed.
+
 ## 0.36
 
 **New**
