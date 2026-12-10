@@ -105,8 +105,11 @@ its kind's tick says), <b>i, ii, iii...</b> or <b>1, 2, 3...</b>. A sheet's kind
 its Sheet properties too. So adding,
 removing or moving a panel page never changes a schematic page's number, nor its wire numbers
 and tags. The Roman page is everywhere a page number is: grid references and cross-references
-(ii-D1), the title block, the Sheets panel, reports and the wire numbers and tags numbering
-gives on a panel page (ii01, CRII01). The title block's {{Sheets}} still counts every sheet;
+(ii-D1), the title block, the Sheets panel, reports and the wire numbers numbering gives on a
+panel page (ii01). Tags never carry a Roman page: a device on a page numbered i, ii, iii... is
+numbered CR1, CR2... (the prefix and a count, shared by all the Roman pages of the project), so
+it never reads as a numbered page's tag (CR101 has the page, then two digits); Renumber sheet
+and Update numbers give a tag of an older project's Roman page (CRII01) such a number. The title block's {{Sheets}} still counts every sheet;
 <code>{{Sheet}} OF {{Last sheet}}</code> gives the last page's number instead. A page number typed in Sheet
 properties stays as typed. Turning it on or off renumbers the pages it changes, and their
 unlocked wire numbers and tags follow, in one step (Undo takes it back). The printed set and
@@ -1702,8 +1705,12 @@ inch; 12mm works too), or <b>D</b> for the spacing alone. Then click the path as
 every click turns it 90 degrees, as many times as you need, and all the wires turn together,
 keeping their spacing. <b>S</b> runs it <b>straight</b> instead: each click goes straight
 across or straight up or down from the last point, with no corner (S again goes back to
-corners; the next bus remembers). The other wires go to the right of the direction you draw (F
-puts them on the other side). <b>W</b> (<b>Swap 1 and 3</b>) swaps phases 1 and 3 where
+corners; the next bus remembers). Started anywhere but on a symbol's pins (in open space, or
+off another bus), wire 1 is on top when the bus heads across and on the left when it heads up
+or down (the way of your first click; off another bus, square off it), the others below it or
+to its right: L1, L2, L3 read top to bottom or left to right. After a corner the wires turn
+together, so the order follows the turn. <b>F</b> puts the others on the other side, at any
+time while you draw. Started on a symbol's pins, the others go where its other pins are. <b>W</b> (<b>Swap 1 and 3</b>) swaps phases 1 and 3 where
 the bus lands on a device's pins, to run a motor backward: L1 lands on its third pin and L3 on
 its first, L2 in the middle as it is. The two wires cross over just before the pins (or before
 the jogs onto pins spaced otherwise) in square steps an eighth of an inch apart on paper: L3

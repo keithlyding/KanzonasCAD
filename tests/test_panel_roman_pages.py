@@ -79,7 +79,7 @@ class PanelPagesTest(unittest.TestCase):
         self.roman_on()
         self.assertEqual(self.pages(), ["1", "i", "2"])
         self.assertEqual(self.numbers(self.s2), (["201"], ["CR201"]))
-        self.assertEqual(self.numbers(self.pn), (["i01"], ["CRI01"]))
+        self.assertEqual(self.numbers(self.pn), (["i01"], ["CR1"]))
         self.p.undo()                                   # (one step: all back)
         self.assertEqual(self.pages(), ["1", "2", "3"])
         self.assertEqual(self.numbers(self.s2), (["301"], ["CR301"]))
@@ -90,7 +90,35 @@ class PanelPagesTest(unittest.TestCase):
         self.add("panel", "Panel B", at=0)
         self.assertEqual(self.pages(), ["i", "1", "ii", "2"])
         self.assertEqual((self.numbers(self.s1), self.numbers(self.s2)), before)
-        self.assertEqual(self.numbers(self.pn), (["ii01"], ["CRII01"]))
+        self.assertEqual(self.numbers(self.pn), (["ii01"], ["CR1"]))
+
+    def test_tags_on_roman_pages_count_across_the_project(self):
+        # (0.36.1, the owner, Dec 10 2026: "No tag should ever be tagged with Roman numerals":
+        # CR1, CR2... on every Roman page, never a page's CR101)
+        self.roman_on()
+        pb = self.add("panel", "Panel B")
+        self.circuit(pb)
+        self.assertEqual(self.pages(), ["1", "i", "2", "ii"])
+        self.assertEqual([self.numbers(s)[1] for s in (self.s1, self.pn, self.s2, pb)],
+                         [["CR101"], ["CR1"], ["CR201"], ["CR2"]])
+        self.assertEqual(tags.split("CR2", "CR", 2), ("", 2))
+        self.assertIsNone(tags.split("CR02", "CR", 2))
+        self.assertEqual(tags.split("CR201", "CR", 2), ("2", 1))
+
+    def test_an_old_roman_tag_is_renumbered_without_its_page(self):
+        self.roman_on()
+        e = next(iter(self.pn.inserts()))
+        with self.p.edit("old tag") as ed:
+            ed.change(self.pn, e.copy(attrs=dict(e.attrs, TAG="CRII01")))
+        self.v.show_sheet(self.pn.id)
+        with self.p.edit("Renumber sheet") as ed:
+            tags.renumber_sheet(ed, self.p, self.pn)
+        self.assertEqual(self.numbers(self.pn)[1], ["CR1"])
+        with self.p.edit("old tag") as ed:
+            ed.change(self.pn, self.pn.entities[e.id].copy(attrs=dict(e.attrs, TAG="CRII01")))
+        with self.p.edit("Update numbers") as ed:
+            tags.fix_sheet(ed, self.p, self.pn)
+        self.assertEqual(self.numbers(self.pn)[1], ["CR1"])
 
     def test_grid_references_and_title_block(self):
         self.roman_on()

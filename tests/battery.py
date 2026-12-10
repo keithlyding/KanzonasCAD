@@ -1803,7 +1803,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             tag = new[0].attrs.get("TAG", "")
             # (none when its page has no count left: page_full)
             assert tags_mod.split(tag, want, tags_mod.digits(p)) is not None or (
-                not tag and BC.page_full(p, want, p.sheet_number(s))), \
+                not tag and BC.page_full(p, want, BC.tag_page(p, s))), \
                 "%s placed tagged %s, not %s..." % (name, tag, want)
             BC.CHECKED["a new device tagged with the project's letters"] += 1
         if linked is not None and len(new) == 1:
@@ -3817,7 +3817,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # sweep, 0.33, seed 7610)
                 if sh is p.title_block or sh not in p.sheets:
                     continue
-                page = p.sheet_number(sh)
+                page = BC.tag_page(p, sh)
                 for e in sh.entities.values():
                     if tags_mod.is_device(e) and not tags_mod.locked(e):
                         # (a tag of the other standard's letters is kept: its own)
@@ -3839,7 +3839,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             for sh in o["sheets"]:
                 if sh is p.title_block or sh not in p.sheets:
                     continue
-                page = p.sheet_number(sh)
+                page = BC.tag_page(p, sh)
                 mine = [e for e in sh.entities.values()
                         if tags_mod.is_device(e) and not tags_mod.locked(e)]
                 # (by the project's prefixes: an IEC project's letters, K for its relays,
@@ -7911,7 +7911,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             digit_sheets.add(s.id)
         elif s is p.title_block or s.kind == "panel":
             return
-        page = p.sheet_number(s)
+        page = BC.tag_page(p, s)
         light = lib.get("symbol", "Pilot light")
         pre = tags_mod.prefix_for(p, light)
         with p.edit("99 pilot lights") as ed:
@@ -7936,7 +7936,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         mine |= {e.id for e in new}
         # (its page now: the 100th device can grow a bill of materials before it by a page, and
         # the sheet's page with it; the sweep, 0.33, seed 7912, step 289: page 16 became 17)
-        page = p.sheet_number(s)
+        page = BC.tag_page(p, s)
         assert len(new) == 1 and len(asked_digits) == n_asked + (0 if declined else 1), \
             "the 100th %s: asked %d times" % (pre, len(asked_digits) - n_asked)
         BC.CHECKED["tag digits: the 100th asks once" if not declined else
@@ -9525,7 +9525,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 pre = tags_mod.prefix_for(p, e.defn)
                 assert got[1] is False and (
                     tags_mod.split(got[0] or "", pre, tags_mod.digits(p)) is not None or
-                    (not got[0] and BC.page_full(p, pre, p.sheet_number(sh)))), \
+                    (not got[0] and BC.page_full(p, pre, BC.tag_page(p, sh)))), \
                     "%s not retagged with %s: %r" % (tag, pre, got)
             else:
                 # (or its page's number, a list drawn again with the new tags grown by a page

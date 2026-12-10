@@ -222,9 +222,38 @@ class BusMoreTest(Base):
         self.phases(1.0, 12.0)
         ws = self.bus("6,9", "6,5.5")
         ends = sorted(tuple(w.points[-1]) for w in ws)
-        self.assertEqual(ends, [(5.0, 5.0), (5.5, 5.5), (6.0, 6.0)])   # (each on its own)
-        self.assertEqual(wires.junctions(self.s), [(5.0, 5.0), (5.5, 5.5), (6.0, 6.0)])
+        # (each on its own; heading down, wire 1 on the left and the others to its right,
+        # 0.36.1)
+        self.assertEqual(ends, [(6.0, 6.0), (6.5, 5.5), (7.0, 5.0)])
+        self.assertEqual(wires.junctions(self.s), [(6.0, 6.0), (6.5, 5.5), (7.0, 5.0)])
         self.assertIsNone(self.v.cmd)                   # (done by itself)
+
+    def test_wire_1_on_the_left_going_down_off_another_bus(self):
+        # (the owner, Dec 10 2026, his page 8: a bus off L1, L2, L3 going down had L1 on the
+        # right; by default wire 1 is on the left heading up or down, on top heading across,
+        # F the other way)
+        self.phases(1.0, 12.0)
+        for flip, want in ((False, [6.0, 5.5, 5.0]), (True, [5.0, 5.5, 6.0])):
+            before = set(self.s.entities)
+            ws = self.bus(*(["8,5.5"] + (["F"] if flip else []) + ["8,2"]))
+            got = [w.points[0][1] for w in sorted(ws, key=lambda w: w.points[-1][0])]
+            self.assertEqual(got, want, flip)           # (left to right: L1, L2, L3)
+            with self.p.edit("undo it") as ed:
+                for i in list(self.s.entities):
+                    if i not in before:
+                        ed.remove(self.s, i)
+
+    def test_wire_1_on_top_heading_across_either_way(self):
+        for to in ("9,6", "1,6"):
+            before = set(self.s.entities)
+            ws = self.bus("5,6", to)
+            self.assertEqual(len(ws), 3, to)
+            ys = [w.points[0][1] for w in ws]
+            self.assertEqual(ys[0], max(ys), to)        # (wire 1 on top)
+            with self.p.edit("undo it") as ed:
+                for i in list(self.s.entities):
+                    if i not in before:
+                        ed.remove(self.s, i)
 
     def test_a_vertical_bus_off_horizontal_phases(self):
         self.phases(1.0, 12.0)

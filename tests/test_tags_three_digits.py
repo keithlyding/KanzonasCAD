@@ -29,7 +29,9 @@ class SplitMakeTest(unittest.TestCase):
         self.assertEqual(tags.make("CR", "10", 1, 3), "CR10001")
         self.assertEqual(tags.split("CR1005", "CR", 3), ("1", 5))
         self.assertEqual(tags.split("CR10001", "CR", 3), ("10", 1))
-        self.assertEqual(tags.split("CR105", "CR", 3), None)
+        # (no page: a Roman page's count, 0.36.1; kept as typed on a numbered page)
+        self.assertEqual(tags.split("CR105", "CR", 3), ("", 105))
+        self.assertTrue(tags.typed_short(tags.split("CR105", "CR", 3), "1"))
         # (why two digits can't go past 99: CR1100 is page 11's)
         self.assertEqual(tags.split("CR1100", "CR"), ("11", 0))
 

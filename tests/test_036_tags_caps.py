@@ -1,7 +1,7 @@
 """Tags are always in capitals (the owner, Dec 10 2026: "Tag names need to always be in caps"):
 a tag typed in lowercase in the attributes window or the Properties panel, given by Number tags,
-put on in any edit or read from a file is kept in capitals, and numbering on a page numbered in
-roman numerals writes them in capitals too (CRII01). An off-sheet arrow's name is its wire's
+put on in any edit or read from a file is kept in capitals (a tag of an old project's page
+numbered in Roman numerals read back as CRII01). An off-sheet arrow's name is its wire's
 number and stays as typed (a tap's letter lowercase: 2007a)."""
 import os
 import tempfile
@@ -90,9 +90,9 @@ class TagsInCapsTest(unittest.TestCase):
         self.assertEqual(sheet.entities[e.id].attrs["TAG"], "CR601")
         self.assertEqual(sheet.entities[a.id].attrs["TAG"], "2007a")
 
-    def test_roman_pages_number_in_capitals(self):
-        self.assertEqual(tags.make("CR", "ii", 1), "CRII01")
+    def test_an_old_roman_tag_reads_back_in_capitals(self):
         self.assertEqual(tags.split("CRII01", "CR", 2), ("ii", 1))
+        self.assertEqual(tags.make("CR", "", 7), "CR7")
 
 
 if __name__ == "__main__":
