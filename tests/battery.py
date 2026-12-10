@@ -3355,6 +3355,29 @@ def _random_editing(log, out, ops, seed, drawing=None):
         fps_before = {(sh.id, e.id) for sh in p.sheets for e in sh.inserts()
                       if tags_mod.is_footprint(e)}
         tags_before = {t for sh in p.sheets for t in fp_tags(sh.inserts())}
+
+        def by_tag(e):
+            # (0.36.9: a terminal of a strip known by its tag alone, one pole, numbered: a copy
+            # of it takes the strip's lowest free number, the owner, Dec 10 2026)
+            return isinstance(e, M.Insert) and tags_mod.number_attr(e) == "TERM" and \
+                not e.attrs.get("PARENT") and (e.attrs.get("TAG") or "").strip() and \
+                tags_mod.pole_count(e, "TERM") == 1
+
+        def strip_key(e):
+            return (e.defn.kind == "footprint", e.attrs["TAG"].strip().upper())
+        want_nums, blank, poles = {}, {}, set()
+        for e in sel:
+            if by_tag(e) and (e.attrs.get("TERM") or "").strip():
+                want_nums[strip_key(e)] = want_nums.get(strip_key(e), 0) + 1
+            elif by_tag(e):
+                blank[strip_key(e)] = blank.get(strip_key(e), 0) + 1   # (copied blank)
+            elif isinstance(e, M.Insert) and tags_mod.number_attr(e) == "TERM" and \
+                    (e.attrs.get("TAG") or "").strip():
+                poles.add(strip_key(e))     # (a block of several poles: a run, left out)
+        for k in poles:
+            want_nums.pop(k, None)
+        nums_before = {k: {int(n) for n in strips_mod.held(p, k[0], k[1]) if n.isdigit()}
+                       for k in want_nums}
         msgs = []
         v.messaged.connect(msgs.append)
         try:
@@ -3405,6 +3428,20 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert not [i for i in s.entities if i not in had], \
                     "a copy refused across a pin left something copied"
                 BC.CHECKED["a copy across a pin refused whole"] += 1
+            copied = [e for i, e in s.entities.items() if i not in had and by_tag(e)]
+            for k, n in want_nums.items():
+                got = sorted(int(e.attrs.get("TERM") or 0) for e in copied
+                             if strip_key(e) == k)
+                if not got:
+                    continue                        # (nothing copied: refused)
+                free, x = [0] * blank.get(k, 0), 1
+                while len(free) < n + blank.get(k, 0):
+                    if x not in nums_before[k]:
+                        free.append(x)
+                    x += 1
+                assert got == sorted(free), "terminals of %s copied numbered %s, not %s" % (
+                    k[1], got, free)
+                BC.CHECKED["a copied terminal by its strip's tag: the lowest free numbers"] += 1
             # (the owner, Dec 8 2026: a footprint copied kept its device's tag, two footprints
             # of one device): each copy is a device with no footprint before, or none's
             new = fp_tags(e for i, e in s.entities.items() if i not in had and

@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.9
+
+**Fixed**
+- A terminal copied or pasted takes its strip's next free number, also when the strip has no
+  Terminal strip symbol (it was left with no number).
+- Placing a contact offers the nearest device that doesn't have a contact of that kind yet,
+  instead of the nearest one every time.
+
 ## 0.36.6
 
 **New**

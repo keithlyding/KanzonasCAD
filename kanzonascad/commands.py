@@ -4352,7 +4352,7 @@ class InsertCmd(Command):
                 and not self.attrs.get("TAG"):
             from . import tags
             project = self.ctx.project
-            self.cands = tags.candidates(project, self.ctx.sheet(), d.prefix, p)
+            self.cands = tags.candidates(project, self.ctx.sheet(), d.prefix, p, d.contact)
             if self.cands:
                 # (Enter places it on its own: linking is a choice, the owner, 0.17: "I don't
                 # want parent symbols to try to be children by default"; the nearest device is
@@ -4362,9 +4362,14 @@ class InsertCmd(Command):
                 tag = e.attrs.get("TAG", "?")
                 # (the default in angle brackets, first among the options: with the nearest
                 # device first in the brackets, it read as the default, the owner, 1 Dec 2026)
+                # (the nearest with no contact of this kind yet, when there is one)
+                free = d.contact and not any(
+                    c.attrs.get("PARENT") == e.attrs.get("DEV") and tags.is_child(c) and
+                    c.defn.contact == d.contact for sh in project.sheets for c in sh.inserts())
                 self.ctx.prompt("Belongs to <on its own>: type a tag, or pick %s (%s, the "
-                                "nearest)" % (tag, project.zone_text(s, e.pos[0], e.pos[1])
-                                              or "?"),
+                                "nearest%s)" % (tag, project.zone_text(s, e.pos[0], e.pos[1])
+                                                or "?", " with no %s contact yet" % d.contact
+                                                if free else ""),
                                 [("On its own", ""), ("%s (nearest)" % tag, tag),
                                  ("List", "L"), ("Pick on drawing", "P")])
                 return

@@ -1285,7 +1285,10 @@ locked, and numbering skipped it: such wires in a project opened now are numbere
 destination arrow or off-sheet connector has no name (it shows ?) and isn't joined to the
 original's. A copied <b>footprint</b> is the next schematic device of its catalog number with
 no footprint yet (as Insert offers it); with none left it is no device's (it shows ?:
-double-click it to link it). A terminal's footprint keeps its strip. Saved circuits keep what was typed in them (a power rail's L1), as part of the
+double-click it to link it). A terminal's footprint keeps its strip. A schematic
+<b>terminal</b> known only by its strip's tag (TB5, with no Terminal strip symbol) takes the
+lowest numbers that strip doesn't hold yet, as one linked to a strip does (TB5-1 and TB5-2
+copied while the strip holds 1, 2 and 4: the copies are TB5-3 and TB5-5). Saved circuits keep what was typed in them (a power rail's L1), as part of the
 circuit.</li>
 <li>When a sheet's <b>page number changes</b> (typed in Sheet properties, or by moving sheets
 around, or a sheet added before it), its tags follow, keeping their numbers: CR601 becomes
@@ -1373,7 +1376,9 @@ renumber or retag the coil, or move its sheet, and its contacts change with it.<
 <ul>
 <li><b>Placing a contact</b>: after the click, the command line asks which device it belongs
 to. The nearest device with the contact's prefix (CR for a relay contact; on this sheet first)
-is offered as a button (or type its tag); type another tag (<code>M601</code>) to take that
+that has no contact of that kind yet is offered as a button, or type its tag (the prompt
+says so: <code>pick CR1602 (6-D1, the nearest with no NO contact yet)</code>; when every one
+already has one, the nearest is offered). Type another tag (<code>M601</code>) to take that
 device, or <b>L</b> for a list of them, or <b>P</b> to <b>pick it on the drawing</b>: go to any sheet
 (the Sheets panel) and click the device (the pick box lights a device as you go over it;
 wires and other objects don't light up, as they can't be picked); you come back and the

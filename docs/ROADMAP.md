@@ -585,6 +585,16 @@ nobody understands).
     strip's number isn't the block's, keep linking as before).
   - **Belongs to** shows its default as AutoCAD does, `Belongs to <on its own>`, with an On
     its own button first (the nearest device first in the brackets read as the default).
+    Since 0.36.9 it offers the nearest device with no contact of that kind yet (the owner,
+    Dec 10 2026: "It needs to ask me the nearest untaken option"); when every one has one,
+    the nearest. Decided here: "taken" means a contact of the same kind (NO, NC), as a relay
+    with an NO contact still has room for its NC.
+  - **Copied terminals numbered** (0.36.9; the owner, Dec 10 2026: "When I copy and paste a
+    tb, it doesn't automatically give me a terminal number"): a terminal known only by its
+    strip's tag takes that strip's lowest free numbers when copied or pasted, as one linked
+    to a strip already did. Not found: the crash the owner saw assigning a duplicate terminal
+    number and taking the next free one (tried in the Properties panel, the double-click
+    window and on the command line, on the owner's project: no crash here).
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the
