@@ -3531,6 +3531,8 @@ the page; past the printer's paper is cut off at the page's edges (its middle sh
 <li><b>Black on white</b> (to start), as Export to PDF; untick it to print the layers'
 colors.</li>
 </ul>
+<p>The Print window starts as you last printed: the printer, its paper, Fit to paper or Actual
+size, and Black on white or the layers' colors.</p>
 <p>When a scaled sheet's drawing doesn't fit on it (the status bar's <b>doesn't fit</b>),
 printing the whole sheet asks first, as Export to PDF does. The question names each sheet that
 doesn't fit by its number and title, says whether its drawing runs past the border or over the

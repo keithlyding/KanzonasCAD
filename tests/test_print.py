@@ -168,6 +168,40 @@ class PrintWindowTest(unittest.TestCase):
         from kanzonascad.print_dialog import PrintDialog
         return PrintDialog(self.win, self.p, self.v.sheet(), self.win.selected_sheet_ids())
 
+    def test_starts_as_printed_last(self):
+        # (the owner, Dec 9 2026: "printer settings need to remember if printed in color or
+        # black and white, as well as if actual size or fit to paper")
+        from kanzonascad import print_dialog as PD
+        st = PD._settings()
+        kept = {k: st.value(k) for k in (PD.LAST_FIT, PD.LAST_MONO)}
+        try:
+            for k in kept:
+                st.remove(k)
+            d = self.dialog()
+            self.assertTrue(d.fit.isChecked())          # (to start: Fit to paper, black)
+            self.assertTrue(d.mono.isChecked())
+            d.actual.setChecked(True)
+            d.mono.setChecked(False)
+            d.remember()
+            d.close()
+            d = self.dialog()
+            self.assertTrue(d.actual.isChecked())
+            self.assertFalse(d.mono.isChecked())
+            d.fit.setChecked(True)
+            d.mono.setChecked(True)
+            d.remember()
+            d.close()
+            d = self.dialog()
+            self.assertTrue(d.fit.isChecked())
+            self.assertTrue(d.mono.isChecked())
+            d.close()
+        finally:
+            for k, x in kept.items():
+                if x is None:
+                    st.remove(k)
+                else:
+                    st.setValue(k, x)
+
     def test_an_error_drawing_the_preview_leaves_no_painter_open(self):
         # (its picture is thrown away with the error: a painter still open on it crashed the
         # program; the sweep, 0.33, seed 7107, the same in the battery's own print check)

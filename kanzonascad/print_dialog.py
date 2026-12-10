@@ -81,11 +81,24 @@ class PagePreview(QWidget):
 
 
 LAST_PRINTER = "print/printer"
+LAST_FIT = "print/fit"          # (Fit to paper, else Actual size)
+LAST_MONO = "print/mono"        # (Black on white, else the layers' colors)
 
 
 def _settings():
     from . import paths
     return paths.settings()
+
+
+def _flag(key, default):
+    """A yes or no kept in the settings (QSettings gives "true" or "false" back from an .ini
+    file, a bool from the registry); default when it was never kept."""
+    v = _settings().value(key, None)
+    if v is None:
+        return default
+    if isinstance(v, str):
+        return v.strip().lower() in ("true", "1", "yes")
+    return bool(v)
 
 
 def paper_key(printer_name):
@@ -229,13 +242,15 @@ class PrintDialog(QDialog):
         self.fit = QRadioButton("Fit to paper (as big as the paper holds)")
         self.actual = QRadioButton("Actual size (as on the sheet's own paper; past the "
                                    "paper's edges is cut off)")
-        self.fit.setChecked(True)
+        # (as printed last: the owner, Dec 9 2026, "printer settings need to remember if
+        # printed in color or black and white, as well as if actual size or fit to paper")
+        (self.fit if _flag(LAST_FIT, True) else self.actual).setChecked(True)
         self.fit.toggled.connect(lambda _on: self._update())
         gl.addWidget(self.fit)
         gl.addWidget(self.actual)
         left.addWidget(g)
         self.mono = QCheckBox("Black on white (else in the layers' colors)")
-        self.mono.setChecked(True)
+        self.mono.setChecked(_flag(LAST_MONO, True))
         self.mono.toggled.connect(lambda _on: self._update())
         left.addWidget(self.mono)
         self.note = QLabel()
@@ -422,11 +437,14 @@ class PrintDialog(QDialog):
                                                page.width(), page.height())
 
     def remember(self):
-        """The printer and its paper, started with the next time (the owner, Dec 2026: the
-        paper went back to the driver's "Custom paper size" every time)."""
+        """The printer and its paper, Fit to paper or Actual size, and Black on white or the
+        layers' colors, started with the next time (the owner, Dec 2026: the paper went back to
+        the driver's "Custom paper size" every time; Dec 9, the size and the colors too)."""
         st = _settings()
         name = self.printer_box.currentText()
         st.setValue(LAST_PRINTER, name)
+        st.setValue(LAST_FIT, self.fit.isChecked())
+        st.setValue(LAST_MONO, self.mono.isChecked())
         ps = self.paper_box.currentData()
         if ps is not None:
             st.setValue(paper_key(name), paper_id(ps))
