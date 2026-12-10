@@ -3036,8 +3036,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         r.setCornerWidget(q, Qt.TopLeftCorner)
 
     def _fill_layer_states(self, menu=None):
-        """The layer list: a light bulb (shown) and a lock per layer, toggled with a click
-        (each click one undoable step)."""
+        """The layer list: a light bulb (shown), a lock and a printer (printed) per layer,
+        toggled with a click (each click one undoable step)."""
         from PySide6.QtWidgets import QWidgetAction, QCheckBox as _CB, QHBoxLayout as _HB
         menu = menu if menu is not None else self.layer_states_menu
         menu.clear()
@@ -3056,15 +3056,23 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             lk.setIcon(theme.icon("lay_lock" if lay.locked else "lay_unlock"))
             lk.setChecked(lay.locked)
             lk.setToolTip("Locked (objects on %s can't be selected or changed)" % name)
+            pr = _CB()
+            pr.setIcon(theme.icon_named("printer-outline" if lay.plot else
+                                        "printer-off-outline"))
+            pr.setChecked(lay.plot)
+            pr.setToolTip("Printed (untick to show %s on the screen only, not on a print or a "
+                          "PDF)" % name)
             label = QLabel(name)
             hb.addWidget(on)
             hb.addWidget(lk)
+            hb.addWidget(pr)
             sw = QLabel()
             sw.setPixmap(dialogs._swatch(lay.color).pixmap(14, 14))
             hb.addWidget(sw)
             hb.addWidget(label, 1)
             on.toggled.connect(lambda c, n=name: self._set_layer_state(n, visible=c))
             lk.toggled.connect(lambda c, n=name: self._set_layer_state(n, locked=c))
+            pr.toggled.connect(lambda c, n=name: self._set_layer_state(n, plot=c))
             act = QWidgetAction(menu)
             act.setDefaultWidget(row)
             menu.addAction(act)
@@ -3073,10 +3081,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         v = self.view()
         if v is None:
             return
+        words = {"visible": ("shown", "hidden"), "locked": ("locked", "unlocked"),
+                 "plot": ("printed", "not printed")}
         C.set_layers(v, "Layer %s %s" % (name, ", ".join(
-            ("shown" if val else "hidden") if k == "visible" else ("locked" if val else
-                                                                    "unlocked")
-            for k, val in change.items())), {name: change})
+            words[k][0 if val else 1] for k, val in change.items())), {name: change})
         self._fill_layers()
 
     def _layer_picked(self, i, box=None):

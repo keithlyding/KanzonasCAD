@@ -1940,19 +1940,22 @@ def labels(project, sheet):
             parts.setdefault((roots[w.id], w.num), []).append(w)
     out = []
     leaders = []
+    leader_layers = []                  # (each leader's wire's layer: hidden or not printed
+                                        # with it)
     taken = []                          # (the numbers placed so far: boxes)
     busy = _busy_points(sheet)
 
-    def text_at(num, q, a, b, side=1.0, off=0.4):
+    def text_at(num, q, a, b, side=1.0, off=0.4, layer="0"):
         """The number beside the piece a-b at q: over it (side 1) or under it (-1), left of
-        or right of it when it runs up and down, off text heights away."""
+        or right of it when it runs up and down, off text heights away; on the layer of the
+        wire it is on (not drawn when that layer is off, nor printed when its Print is off)."""
         if abs(a[1] - b[1]) > abs(a[0] - b[0]):
-            return Text((q[0] - side * h * off, q[1]), num, h, 90.0, "center")
+            return Text((q[0] - side * h * off, q[1]), num, h, 90.0, "center", layer=layer)
         return Text((q[0], q[1] + side * h * off - (h if side < 0 else 0.0)), num, h, 0.0,
-                    "center")
+                    "center", layer=layer)
 
-    def put(num, q, a, b):
-        t = text_at(num, q, a, b)
+    def put(num, q, a, b, layer):
+        t = text_at(num, q, a, b, layer=layer)
         out.append(t)
         taken.append(t.bbox())
 
@@ -1976,7 +1979,7 @@ def labels(project, sheet):
         (around: the point it should be near), over then under each; else set off to the side
         with a short line back to the wire; else where it always went."""
         own = {w.id for w in ws}
-        pieces = [(a, b) for w in ws for a, b in zip(w.points, w.points[1:])
+        pieces = [(a, b, w.layer) for w in ws for a, b in zip(w.points, w.points[1:])
                   if abs(a[0] - b[0]) + abs(a[1] - b[1]) > 1e-9]
         if not pieces:
             return
@@ -1986,7 +1989,7 @@ def labels(project, sheet):
             pieces.sort(key=lambda ab: _seg_dist(around, ab[0], ab[1]))
         pieces = pieces[:6]
         first = None
-        for a, b in pieces:
+        for a, b, lay in pieces:
             L = math.hypot(b[0] - a[0], b[1] - a[1])
             mid = _clear_spot(a, b, busy) if around is None else \
                 _closest_on(around, a, b)
@@ -1994,7 +1997,7 @@ def labels(project, sheet):
                              for f in (0.3, 0.7, 0.15, 0.85) if L * f > 2 * h]
             for q in spots:
                 for side in (1.0, -1.0):
-                    t = text_at(num, q, a, b, side)
+                    t = text_at(num, q, a, b, side, layer=lay)
                     if first is None:
                         first = t
                     if clear(t.bbox(), own):
@@ -2002,11 +2005,11 @@ def labels(project, sheet):
                         taken.append(t.bbox())
                         return
         # no room beside it: off to the side, a little line back to the wire
-        a, b = pieces[0]
+        a, b, lay = pieces[0]
         q = _clear_spot(a, b, busy) if around is None else _closest_on(around, a, b)
         for off in (2.5, 4.0, 6.0):
             for side in (1.0, -1.0):
-                t = text_at(num, q, a, b, side, off)
+                t = text_at(num, q, a, b, side, off, layer=lay)
                 if clear(t.bbox(), own):
                     out.append(t)
                     taken.append(t.bbox())
@@ -2017,6 +2020,7 @@ def labels(project, sheet):
                     else:
                         end = (q[0], tb[1]) if side > 0 else (q[0], tb[3])
                     leaders.append((tuple(q), end))
+                    leader_layers.append(lay)
                     return
         out.append(first)
         taken.append(first.bbox())
@@ -2084,7 +2088,7 @@ def labels(project, sheet):
             for t in w.labels:
                 if t <= w.length() + 1e-9:
                     q, i = w.at_length(t)
-                    put(num, q, w.points[i], w.points[i + 1])
+                    put(num, q, w.points[i], w.points[i + 1], w.layer)
         if ((TAG_SEP in num and cable_named(project, ws)) or
                 any(w.end_texts for w in ws)) and by_device_ends(num, ws):
             continue
@@ -2104,7 +2108,7 @@ def labels(project, sheet):
             continue
         place(num, ws)
     sheet._num_labels = (sig, out)
-    sheet._num_leaders = (sig, leaders)
+    sheet._num_leaders = (sig, leaders, leader_layers)
     return out
 
 
@@ -2114,6 +2118,13 @@ def label_leaders(project, sheet):
     labels(project, sheet)
     got = getattr(sheet, "_num_leaders", None)
     return got[1] if got is not None else []
+
+
+def leader_layers(project, sheet):
+    """The layer of the wire of each of label_leaders', in the same order."""
+    labels(project, sheet)
+    got = getattr(sheet, "_num_leaders", None)
+    return got[2] if got is not None and len(got) > 2 else []
 
 
 def _seg_dist(p, a, b):

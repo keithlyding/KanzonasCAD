@@ -6,6 +6,18 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.7
+
+**New**
+- A layer can be shown on the screen but left off prints and PDFs, as AutoCAD's Plot: click
+  its printer in **Layers...** (the new **Print** column) or in the layer list. Useful for
+  notes to yourself, construction lines or checking markups. A DXF export marks such a layer
+  as not plotted.
+
+**Fixed**
+- Wire numbers and gauge labels now hide, and stay off prints, with their wire's layer;
+  before, a hidden wire layer's numbers were still drawn and printed.
+
 ## 0.36.6
 
 **New**
