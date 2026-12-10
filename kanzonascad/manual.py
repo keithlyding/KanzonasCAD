@@ -1375,10 +1375,10 @@ renumber or retag the coil, or move its sheet, and its contacts change with it.<
 <h3 id="placing-a-contact">Placing a contact</h3>
 <ul>
 <li><b>Placing a contact</b>: after the click, the command line asks which device it belongs
-to. The nearest device with the contact's prefix (CR for a relay contact; on this sheet first)
-that has no contact of that kind yet is offered as a button, or type its tag (the prompt
-says so: <code>pick CR1602 (6-D1, the nearest with no NO contact yet)</code>; when every one
-already has one, the nearest is offered). Type another tag (<code>M601</code>) to take that
+to, and offers the nearest device with the contact's prefix (CR for a relay contact; this
+sheet first) that has no contact of that kind (NO or NC) yet, as a button:
+<code>pick CR1602 (6-D1, the nearest with no NO contact yet)</code>. When every one already
+has one, the nearest is offered. Type another tag (<code>M601</code>) to take that
 device, or <b>L</b> for a list of them, or <b>P</b> to <b>pick it on the drawing</b>: go to any sheet
 (the Sheets panel) and click the device (the pick box lights a device as you go over it;
 wires and other objects don't light up, as they can't be picked); you come back and the
