@@ -51,7 +51,7 @@ and pick one. They are on the menus too, with their shortcuts. Schematic tab: Sy
 (Explode, Tag side, New part...), Modify (Mirror, Align objects, Distribute objects),
 Dimensions (Dimension units), Edit wires (Delete dot, Clean up wires), Numbering (Lock
 numbers..., Numbering source) and Cross-references (Freeze cross-references, Update
-cross-references automatically). Panel tab: Modify (as the Schematic tab's), Annotate
+cross-references automatically). Panel tab: Modify (Mirror; Align objects and Distribute objects are shown there), Annotate
 (Dimension units, Dashed box, Dashed polygon) and Real size (Sheet scale...).</li>
 <li><b>The menus</b>: File, Edit, View, Draw, Modify, then <b>Sheets</b> (adding, moving,
 turning and deleting sheets, Sheet properties, title blocks, revisions), <b>Project</b>
@@ -3212,15 +3212,15 @@ have a SCALE cell; Edit title block adds it to one of your own).</li>
 </ul>
 <h3 id="align-and-distribute-objects">Align and Distribute objects</h3>
 <ul>
-<li><b>Align objects</b> (ALIGNOBJ, ALO; Modify menu; Schematic and Panel tabs:
+<li><b>Align objects</b> (ALIGNOBJ, ALO; Modify menu; Panel tab: Modify; Schematic tab:
 Modify, under More) lines up footprints, DIN rail, duct, symbols or anything else: select them, choose <b>Left</b>, <b>Center</b>, <b>Right</b>,
 <b>Top</b>, <b>Middle</b> or <b>Bottom</b> (L, C, R, T, M, B), then click the one to line
 them up with, or press Enter to line them up with the selection's own outer edge (or its
 middle). Each moves only straight across (Left, Center, Right) or straight up and down (Top,
 Middle, Bottom), by its outline, and wires on a moved symbol's pins follow, square; one Undo
 puts them back.</li>
-<li><b>Distribute objects</b> (DISTRIBUTE, DIST; Modify menu; Schematic and Panel
-tabs: Modify, under More) spreads three or more selected objects out evenly: <b>Horizontally</b> or <b>Vertically</b> (H, V). The two
+<li><b>Distribute objects</b> (DISTRIBUTE, DIST; Modify menu; Panel tab: Modify;
+Schematic tab: Modify, under More) spreads three or more selected objects out evenly: <b>Horizontally</b> or <b>Vertically</b> (H, V). The two
 outermost stay where they are and the others move straight across (or straight up and down)
 so the gaps between them are equal. With Snap on, each move is rounded to the snap spacing, so
 symbols' pins stay on the grid and wires still meet them (the gaps can then differ by up to

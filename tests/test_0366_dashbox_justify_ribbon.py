@@ -185,7 +185,7 @@ class InTheAppTest(unittest.TestCase):
                 ("Schematic", "Edit wires"): ("del_dot", "clean_wires"),
                 ("Schematic", "Numbering"): ("lock_numbers", "num_source"),
                 ("Schematic", "Cross-references"): ("xref_freeze", "xref_auto"),
-                ("Panel", "Modify"): ("mirror", "align_obj", "distribute"),
+                ("Panel", "Modify"): ("mirror",),
                 ("Panel", "Annotate"): ("dim_units", "dash_box", "dash_poly"),
                 ("Panel", "Real size"): ("sheet_scale",)}
         for (tab, group), keys in want.items():
@@ -205,6 +205,10 @@ class InTheAppTest(unittest.TestCase):
             row = {w.defaultAction() for w in self.groups(tab)["Modify"].widgets
                    if not isinstance(w, MoreButton)}
             self.assertIn(a["stretch"], row)
+        # (Align and Distribute shown on the Panel tab: "pretty helpful in a panel drawing too")
+        row = {w.defaultAction() for w in self.groups("Panel")["Modify"].widgets
+               if not isinstance(w, MoreButton)}
+        self.assertTrue({a["align_obj"], a["distribute"]} <= row)
         self.assertNotIn("Arrange", self.groups("Panel"))
         self.assertNotIn("Dimensions", self.groups("Panel"))
 

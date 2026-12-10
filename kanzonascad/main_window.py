@@ -1093,10 +1093,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # (Align objects and Distribute objects too: the owner, 0.21.2, "I need alignment
             # and distribution on the schematic sheet too"; wires on a moved symbol's pins
             # follow)
-            # (as on the Schematic tab; Align and Distribute only here now, the Arrange group
-            # that repeated them gone: the owner, Dec 10 2026)
+            # (Align and Distribute shown, not under More: the owner, Dec 10 2026, "Align and
+            # distribute are pretty helpful in a panel drawing too"; the Arrange group that
+            # repeated them gone)
             ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["stretch"], a["erase"],
-                                 more_button([a["mirror"], a["align_obj"], a["distribute"]])]),
+                                 a["align_obj"], a["distribute"], more_button([a["mirror"]])]),
             # (Dashed box and Dashed polygon on the panel too, under More with Units: the
             # owner, Dec 10 2026, "Annotate group")
             ("Annotate", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),

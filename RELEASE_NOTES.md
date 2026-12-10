@@ -19,7 +19,8 @@ build fails without them.
 - A **More** button, with its name on it, at the end of several groups on the Schematic and
   Panel tabs lists the commands used less often (Mirror, Align objects, Distribute objects,
   Explode, Tag side, Delete dot, Clean up wires, Lock numbers, Dimension units...). The
-  Panel tab's Arrange group is gone: Align and Distribute are under Modify's More.
+  Panel tab's Arrange group is gone: Align objects and Distribute objects are in its Modify
+  group.
 
 ## 0.36.5
 
