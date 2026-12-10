@@ -3366,12 +3366,24 @@ def holes_right(project):
     "drawn" (the owner, Dec 2026: "I want the hole plan and the wire numbers to agree"), a
     wire not in a hole of the terminal it is drawn on only when that terminal's holes all hold
     wires drawn on it, and the source in the first hole of its own."""
-    from kanzonascad import holes
+    from kanzonascad import holes, strips
     drawn = project.settings.get("hole_order", "order") == "drawn"
     for g in holes.groups(project):
         name = "%s (%s)" % (g.strip.tag, ", ".join(r.num for r in g.rows))
         cap = {r.num: holes.of_row(r) for r in g.rows}
+        # (the terminal a wire is drawn on: its pin's level; one block of several levels, a
+        # battery terminal, is a place of each of its rows: the battery, 0.36.6, seed 36604,
+        # read the block's last level for a wire on its second)
         row_of = {(s.id, e.id): r.num for r in g.rows for s, e in r.places}
+        for r in g.rows:
+            for s, e in r.places:
+                for pin in strips.place_pins(r, e):
+                    if pin is not None:
+                        row_of[(s.id, e.id, pin)] = r.num
+
+        def drawn_on(x):
+            return row_of.get((x.place[0].id, x.place[1].id, x.place[2]),
+                              row_of[(x.place[0].id, x.place[1].id)])
         placed = [x.hole for x in g.entries if x.hole is not None]
         assert len(set(placed)) == len(placed), "%s: two wires in one hole %s" % (name, placed)
         assert all(1 <= k <= cap.get(n, 0) for n, k in placed), \
@@ -3388,10 +3400,10 @@ def holes_right(project):
             continue
         at = {x.hole: x for x in g.entries if x.hole is not None}
         for x in g.entries:
-            own = row_of[(x.place[0].id, x.place[1].id)]
+            own = drawn_on(x)
             if x.hole is None or x.hole[0] != own:
                 held = [at.get((own, k + 1)) for k in range(cap[own])]
-                assert all(y is not None and row_of[(y.place[0].id, y.place[1].id)] == own
+                assert all(y is not None and drawn_on(y) == own
                            for y in held), \
                     "%s: a wire drawn on %s-%s in hole %s, while that terminal has room" % (
                         name, g.strip.tag, own, x.hole)

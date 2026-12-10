@@ -22,6 +22,12 @@ build fails without them.
   Panel tab's Arrange group is gone: Align objects and Distribute objects are in its Modify
   group.
 
+**Fixed**
+- Turning off Page numbers i, ii, iii... (for a kind of sheet, or for one sheet) left the
+  devices on those pages tagged as on a Roman page (CR7 on page 2). Their tags now follow the
+  page (CR207), as the manual says. A tag with no page that you typed on a numbered page
+  stays as you typed it.
+
 ## 0.36.5
 
 **New**

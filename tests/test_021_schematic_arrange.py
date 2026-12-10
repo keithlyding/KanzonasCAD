@@ -9,6 +9,7 @@ from tests.util import APP, window, type_in
 
 from kanzonascad import commands as C
 from kanzonascad import model as M
+from kanzonascad.ribbon import MoreButton
 
 
 class SchematicArrangeTest(unittest.TestCase):
@@ -51,6 +52,9 @@ class SchematicArrangeTest(unittest.TestCase):
         r = self.win.ribbon
         page = r.widget(r.tab_index("Schematic")).widget()
         acts = {b.defaultAction() for b in page.findChildren(QToolButton)}
+        # (a button, or in its group's More list: 0.36.6, the owner's list of the less used)
+        for m in page.findChildren(MoreButton):
+            acts |= set(m.menu().actions())
         self.assertIn(self.win.acts["align_obj"], acts)
         self.assertIn(self.win.acts["distribute"], acts)
 
