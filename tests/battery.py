@@ -4586,8 +4586,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return                      # (not placed there: another pin took it, say)
         # (the source as it is now: it follows its wire's number, 0.18.6, and pairing can
         # renumber that wire)
+        # (in capitals, as destinations named after a source in Properties are: a source
+        # arrow's name is its wire's number as typed, Cr966, the nightly, seed 202612091)
         now = want[0].entities.get(want[1].id)
-        assert now is not None and got[0].attrs.get("TAG") == now.attrs["TAG"], (
+        assert now is not None and got[0].attrs.get("TAG") == now.attrs["TAG"].strip().upper(), (
             "a destination paired from the list took %r, not %r (was %r)" % (
                 got[0].attrs.get("TAG"), now and now.attrs["TAG"], want[1].attrs["TAG"]))
         BC.CHECKED["arrow paired as chosen"] += 1
