@@ -42,7 +42,8 @@ restarts. Among them:
 tabs, Annotate on the Panel tab);</li>
 <li><b>Trim wire</b> and <b>Delete wire</b>; <b>Wire size</b> and <b>Wire color label</b>
 (Schematic tab, Edit wires);</li>
-<li><b>Dashed box</b> and <b>Dashed polygon</b> (Schematic tab, Draw, with Ladder);</li>
+<li><b>Dashed box</b>, <b>Dashed polygon</b> and <b>Ladder</b> (Schematic tab, Draw, one
+button);</li>
 <li>Insert symbol with the circuits and UDTs, Circle's ways, and the lists on the Output
 tab.</li>
 </ul></li>
@@ -51,8 +52,9 @@ and pick one. They are on the menus too, with their shortcuts. Schematic tab: Sy
 (Explode, Tag side, New part...), Modify (Mirror, Align objects, Distribute objects),
 Dimensions (Dimension units), Edit wires (Delete dot, Clean up wires), Numbering (Lock
 numbers..., Numbering source) and Cross-references (Freeze cross-references, Update
-cross-references automatically). Panel tab: Modify (Mirror; Align objects and Distribute objects are shown there), Annotate
-(Dimension units, Dashed box, Dashed polygon) and Real size (Sheet scale...).</li>
+cross-references automatically). Panel tab: Annotate (Dimension units, Dashed box, Dashed polygon) and Real size (Sheet
+scale...). On the Panel tab, Modify's More has only Mirror; Align objects and Distribute
+objects are on the group itself.</li>
 <li><b>The menus</b>: File, Edit, View, Draw, Modify, then <b>Sheets</b> (adding, moving,
 turning and deleting sheets, Sheet properties, title blocks, revisions), <b>Project</b>
 (Project properties, the Schematic and Panel settings, layers and wire layers, numbering and
@@ -1457,8 +1459,8 @@ drawings made before 0.36.1. Contactor power contacts (L1-T3), coils
 </ul>
 <h3 id="dashed-box-and-dashed-polygon">Dashed box and Dashed polygon</h3>
 <ul>
-<li><b>Dashed box</b> (DB; Draw menu, the Schematic tab's Draw group and the Panel tab's
-Annotate group, under More): a dashed outline around anything, with a note in it, that can belong to
+<li><b>Dashed box</b> (DB; Draw menu, the Schematic tab's Draw group on the button it shares with Dashed
+polygon and Ladder, and the Panel tab's Annotate group, under More): a dashed outline around anything, with a note in it, that can belong to
 a device or to nothing. Pick two opposite corners; its window asks for the <b>Note</b> (several
 lines; or none), its <b>Justification</b> (where the note sits in the box: <b>Top left</b>,
 the default, inside its top left corner; or top, middle or bottom with left, center or right,
@@ -1480,7 +1482,8 @@ object. Select one (or several, dashed polygons too) and the Properties panel's
 keep their size on paper when the sheet's scale changes, and a DXF gets the thickness as its
 dashes' lineweight.</li>
 <li><b>Dashed polygon</b> (DASHPOLY, DPOLY, DP; Draw menu, beside Dashed box, and the
-Schematic tab, the Dashed box button's menu; the Panel tab, Annotate's More): a dashed box of any shape, for a field
+Schematic tab's Draw group on the button it shares with Dashed box and Ladder, and the Panel
+tab's Annotate group, under More): a dashed box of any shape, for a field
 device, an assembly or a part of a drawing that isn't a rectangle. Click its corners one by
 one, as for a polyline (<b>U</b> takes the last one back; the rubber band shows it closed),
 then press Enter or type <b>C</b> to close it: three corners at least, not all in a line. Its
