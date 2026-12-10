@@ -192,7 +192,7 @@ class BlockPieceColorTest(unittest.TestCase):
         opath = os.path.join(tempfile.mkdtemp(), "other.kzcad")
         other.save(opath, backups=0)
         od = self.win.open_path(opath)
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+        with mock.patch("PySide6.QtWidgets.QDialog.exec", return_value=1):
             self.assertEqual(self.win.update_blocks_from_library(), 1)
         self.assertEqual(pieces(od.project.sheets[0].entities[1]),
                          {"line": None, "rect": GREEN})

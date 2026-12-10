@@ -1127,12 +1127,16 @@ both); their labels go with them and wires on their pins follow as on a Move. No
 where they are, off the rail's centerline. Copies not on a rail are never moved. A block
 edited from the Library with no drawing open has no copies to update or move.</p>
 <h3 id="update-blocks-from-library">Update blocks from library</h3>
-<p><b>Update blocks from library...</b> (Library menu) does the same for every block in the
+<p><b>Update blocks from library...</b> (Library menu) does the same for the blocks in the
 project in the drawing tab that the library has differently: one of yours changed since it
-was placed, or a JIC symbol a newer KanzonasCAD draws differently. It lists them and asks
-first; Yes updates them all in one step (Undo takes it back), each copy keeping its tag,
-attributes and place, its wires on its pins. A project keeps its own copy of every block it
-uses, so it opens the same anywhere: this is how it takes a newer one.</p>
+was placed, or a JIC symbol a newer KanzonasCAD draws differently. It lists them, one row
+each: the block, its kind (symbol or footprint), how many copies the project has, and what
+differs (drawing, pins, tag, attributes, part, description, DIN rail point, settings). Every
+row starts ticked; untick the ones to keep as the project has them, or use <b>Select
+all</b> and <b>Select none</b>. OK updates the ticked ones in one step (Undo takes it back),
+each copy keeping its tag, attributes and place, its wires on its pins; the ones left
+unticked are listed again next time. A project keeps its own copy of every block it uses, so
+it opens the same anywhere: this is how it takes a newer one.</p>
 
 
 <h3 id="import-blocks">Bringing in your own blocks</h3>

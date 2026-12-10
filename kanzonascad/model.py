@@ -3166,6 +3166,34 @@ def ensure_block(ed, project, defn):
     return project.blocks[pname]
 
 
+# what Update blocks from library calls each part of a block that differs (block_changes)
+_CHANGE_WORDS = (("drawing", ("entities", "own_colors")),
+                 ("pins", ("pins", "show_pins", "wiring", "phases", "pass_layer", "holes")),
+                 ("tag", ("tag_pos", "tag_height", "prefix")),
+                 ("attributes", ("attr_texts", "label_sizes", "label_rot", "label_as_set",
+                                 "label_joins", "label_at", "label_show")),
+                 ("part", MAKER_FIELDS),
+                 ("description", ("description", "category")),
+                 ("DIN rail point", ("rail_pos",)),
+                 ("settings", ("role", "contact", "no_fp", "kind")))
+
+
+def block_changes(old, new):
+    """What differs between two copies of a block, in words ("drawing", "pins", "tag",
+    "attributes", "part", "description", "DIN rail point", "settings", then "other" for
+    anything newer), for Update blocks from library's list. [] when they're the same."""
+    a, b = old.to_dict(), new.to_dict()
+    differ = {k for k in set(a) | set(b) if k != "name" and a.get(k) != b.get(k)}
+    out = []
+    for word, keys in _CHANGE_WORDS:
+        if differ & set(keys):
+            out.append(word)
+            differ -= set(keys)
+    if differ:
+        out.append("other")
+    return out
+
+
 def renamed_block(defn, name):
     """A copy of a block definition under another name."""
     return defn if defn.name == name else BlockDef.from_dict(dict(defn.to_dict(), name=name))

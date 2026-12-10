@@ -2686,6 +2686,56 @@ def attribute_visibility(parent, project, sheet, inserts):
     return True
 
 
+def update_blocks_dialog(parent, doc_name, rows):
+    """Update blocks from library's list: rows of (shown name, kind, copies, what differs), one
+    per block of the project that the library has differently, each ticked to start. Select
+    all / Select none, and OK updates the ticked ones. The row numbers ticked, or None on
+    Cancel."""
+    dlg = QDialog(parent)
+    dlg.setWindowTitle("Update blocks from library")
+    lay = QVBoxLayout(dlg)
+    lay.addWidget(QLabel("%d block(s) in %s differ from the library's. Tick the ones to update:"
+                         % (len(rows), doc_name)))
+    table = QTableWidget(len(rows), 4)
+    table.setObjectName("blocks")
+    table.setHorizontalHeaderLabels(["Block", "Kind", "Copies", "What differs"])
+    table.verticalHeader().hide()
+    table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+    table.setSelectionBehavior(QAbstractItemView.SelectRows)
+    for i, (name, kind, count, what) in enumerate(rows):
+        it = QTableWidgetItem(name)
+        it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+        it.setCheckState(Qt.Checked)
+        table.setItem(i, 0, it)
+        table.setItem(i, 1, QTableWidgetItem(kind))
+        c = QTableWidgetItem(str(count))
+        c.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        table.setItem(i, 2, c)
+        table.setItem(i, 3, QTableWidgetItem(", ".join(what)))
+    h = table.horizontalHeader()
+    for col in range(3):
+        h.setSectionResizeMode(col, QHeaderView.ResizeToContents)
+    h.setSectionResizeMode(3, QHeaderView.Stretch)
+    lay.addWidget(table, 1)
+    row = QHBoxLayout()
+    for label, state in (("Select all", Qt.Checked), ("Select none", Qt.Unchecked)):
+        b = QPushButton(label)
+        b.setObjectName("all" if state == Qt.Checked else "none")
+        b.clicked.connect(lambda _c=False, st=state: [
+            table.item(i, 0).setCheckState(st) for i in range(table.rowCount())])
+        row.addWidget(b)
+    row.addStretch(1)
+    lay.addLayout(row)
+    lay.addWidget(_gray("Each copy keeps its tag, attributes and place, and its wires stay on "
+                        "its pins. The ones left unticked keep the project's own copy. Undo "
+                        "takes the update back."))
+    lay.addWidget(_buttons(dlg))
+    dlg.resize(620, min(640, 200 + 28 * len(rows)))
+    if dlg.exec() != QDialog.Accepted:
+        return None
+    return [i for i in range(table.rowCount()) if table.item(i, 0).checkState() == Qt.Checked]
+
+
 def bus_layers(parent, project, count, current):
     """The Bus command's Layers (L): a layer for each of its wires, from a choice (brown,
     orange, yellow for 480 V; black, red, blue; all black; the WIRES layer) or one by one
