@@ -150,12 +150,15 @@ class CommandsTest(unittest.TestCase):
 
 
 class ManualTest(unittest.TestCase):
-    def test_chapters_have_anchors_and_text(self):
+    def test_chapters_have_ids_and_text(self):
         ch = manual.chapters()
         self.assertGreater(len(ch), 25)
-        self.assertEqual(ch[0][:3], (2, "The window", "ch-1"))
-        self.assertTrue(all('<a name="%s">' % a in manual.html() for _l, _t, a, _b in ch))
-        wires = [b for _l, t, _a, b in ch if t == "Wires"][0]
+        self.assertEqual(ch[0][:3], (2, "The window", "the-window"))
+        self.assertTrue(all('<h%d id="%s">' % (lv, a) in manual.html() for lv, _t, a, _b in ch))
+        # the Wires chapter with its topics (each topic's text is its own entry)
+        start = [k for k, (lv, t, _a, _b) in enumerate(ch) if lv == 2 and t == "Wires"][0]
+        end = next((k for k in range(start + 1, len(ch)) if ch[k][0] == 2), len(ch))
+        wires = "\n".join(b for _l, _t, _a, b in ch[start:end])
         self.assertIn("Bus", wires)
 
     def test_search_and_chapters_in_the_window(self):
@@ -163,22 +166,21 @@ class ManualTest(unittest.TestCase):
         try:
             dlg = win.manual_dialog()
             dlg.show()
-            n = dlg.chapters.topLevelItemCount()
+            # (Contents, then a numbered row a chapter, All commands last)
+            n = dlg.contents.topLevelItemCount()
             self.assertGreater(n, 20)
-            dlg.search.setText("offset")
-            shown = [dlg.chapters.topLevelItem(i).text(0) for i in range(n)
-                     if not dlg.chapters.topLevelItem(i).isHidden()]
-            self.assertTrue(any(t.startswith("Drawing") for t in shown), shown)
-            self.assertLess(len(shown), n)
+            self.assertEqual(dlg.contents.topLevelItem(n - 1).text(0),
+                             "%d. All commands" % (n - 1))
+            dlg.find.setText("offset")
+            dlg._search()
+            self.assertGreater(len(dlg.matches), 1)
+            self.assertRegex(dlg.count.text(), r"^\d+ found$")
+            dlg.find_next()
             self.assertRegex(dlg.count.text(), r"^1 of \d+$")
-            dlg.go(1)
+            dlg.find_next()
             self.assertRegex(dlg.count.text(), r"^2 of \d+$")
-            dlg.go(-1)
+            dlg.find_previous()
             self.assertRegex(dlg.count.text(), r"^1 of \d+$")
-            self.assertEqual(dlg.browser.textCursor().selectedText().lower(), "offset")
-            dlg.search.setText("")
-            self.assertEqual(sum(1 for i in range(n)
-                                 if not dlg.chapters.topLevelItem(i).isHidden()), n)
             dlg.close()
         finally:
             win.close()

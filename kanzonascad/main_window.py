@@ -264,6 +264,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
 
         self.cmdline = CommandLine()
         self.cmdline.otherCommand.connect(self._other_command)
+        self.cmdline.commands = self._command_entries
         dock = self.cmd_dock = QDockWidget("Command line", self)
         dock.setObjectName("command_line")
         dock.setWidget(self.cmdline)
@@ -399,7 +400,12 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         the keyboard back to the drawing (the owner, 0.16: after the ribbon, Esc never
         deselected until the drawing was clicked)."""
         v = self.view()
-        self.cmdline.edit.clear()
+        if self.cmdline.edit.text():
+            # (what was typed first, and the list of commands with it; Esc again cancels:
+            # help/SPEC.md in Kanzonas-Site)
+            self.cmdline.edit.clear()
+            self.cmdline.hide_list()
+            return
         if v is not None:
             v.escape()
             v.setFocus()
@@ -852,6 +858,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
               tip=("The selected footprints show %s too (again: not any more)" % tip) if key
               else "The selected footprints show nothing on them")
         A("manual", "&User manual", lambda: self.show_manual(), "F1", label="Manual")
+        A("manual_pdf", "Save the user manual as &PDF...", lambda: self.save_manual_pdf(),
+          icon="pdf", label="Manual as PDF",
+          tip="The whole user manual as a PDF, to read or print away from the program")
         A("check_updates", "Check for &updates...", lambda: self.check_updates(True),
           icon="updates", label="Updates")
         A("auto_updates", "Check for updates &automatically", self._toggle_auto_updates,
@@ -959,6 +968,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             m.addSeparator() if k is None else m.addAction(a[k])
         m = mb.addMenu("&Help")
         m.addAction(a["manual"])
+        m.addAction(a["manual_pdf"])
         m.addSeparator()
         m.addAction(a["check_updates"])
         m.addAction(a["auto_updates"])
@@ -2645,6 +2655,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if v is not None:
             v.run(cls)
             v.setFocus()
+
+    def _command_entries(self):
+        """The commands the command line's list offers (command_help.entries)."""
+        from . import command_help
+        return command_help.entries(self)
 
     def _other_command(self, what):
         {"undo": self.undo, "redo": self.redo, "save": self.save, "open": self.open_dialog,
@@ -5849,7 +5864,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if win is None:
             win = self._manual_window = self.manual_dialog(anchor, own_window=True)
         elif anchor:
-            win.browser.scrollToAnchor(anchor)
+            from . import help as H
+            H.open_at(win, anchor)
         win.show()
         win.raise_()
         win.activateWindow()
@@ -5885,117 +5901,13 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         return path
 
     def manual_dialog(self, anchor=None, own_window=False):
-        """Help > User manual: its chapters (and their sections) on the left, a search box
-        over it (the owner, 0.16: "Can you add chapters and search function to help
-        manual?"): typing narrows the chapters to those that mention it, with how often,
-        lights every match, and Next / Previous (Enter / Shift+Enter) go through them."""
-        from PySide6.QtWidgets import (QSplitter, QTreeWidget, QTreeWidgetItem, QTextEdit,
-                                       QLineEdit, QPushButton, QHBoxLayout)
-        from PySide6.QtGui import QTextCursor, QTextCharFormat, QColor
-        from . import manual
-        # (own_window: no parent, so it can go behind the drawing or onto another screen)
-        dlg = QDialog(None if own_window else self)
-        dlg.setWindowTitle("KanzonasCAD user manual")
-        dlg.resize(1000, 720)
-        lay = QVBoxLayout(dlg)
-        top = QHBoxLayout()
-        find = dlg.search = QLineEdit()
-        find.setPlaceholderText("Search the manual (Enter: next, Shift+Enter: previous)")
-        find.setClearButtonEnabled(True)
-        prev_b, next_b = QPushButton("Previous"), QPushButton("Next")
-        count = dlg.count = QLabel("")
-        count.setMinimumWidth(90)
-        top.addWidget(find, 1)
-        top.addWidget(prev_b)
-        top.addWidget(next_b)
-        top.addWidget(count)
-        lay.addLayout(top)
-        split = QSplitter()
-        tree = dlg.chapters = QTreeWidget()
-        tree.setHeaderHidden(True)
-        tb = dlg.browser = QTextBrowser()
-        tb.setOpenExternalLinks(True)
-        tb.setHtml(manual.html())
-        items = []
-        parent = None
-        for level, title, anc, body in manual.chapters():
-            it = QTreeWidgetItem([title])
-            it.setData(0, Qt.UserRole, anc)
-            if level == 2 or parent is None:
-                tree.addTopLevelItem(it)
-                parent = it
-            else:
-                parent.addChild(it)
-            items.append((it, title, body.lower() + " " + title.lower()))
-        tree.expandAll()
-        tree.itemClicked.connect(lambda it, _c: tb.scrollToAnchor(it.data(0, Qt.UserRole)))
-        split.addWidget(tree)
-        split.addWidget(tb)
-        split.setSizes([260, 740])
-        lay.addWidget(split, 1)
-        state = {"hits": [], "at": -1}
-
-        def search():
-            words = find.text().strip()
-            low = words.lower()
-            # the chapters that mention it, with how often
-            for it, title, body in items:
-                n = body.count(low) if low else 0
-                it.setHidden(bool(low) and n == 0 and not any(
-                    not it.child(k).isHidden() for k in range(it.childCount())))
-                it.setText(0, "%s  (%d)" % (title, n) if low and n else title)
-            for it, _t, _b in items:
-                # (a chapter stays when one of its sections matches)
-                if low and it.childCount() and any(not it.child(k).isHidden()
-                                                   for k in range(it.childCount())):
-                    it.setHidden(False)
-            # every match lit in the text
-            hits = []
-            if low:
-                doc = tb.document()
-                cur = doc.find(words, 0)
-                while not cur.isNull():
-                    hits.append(QTextCursor(cur))
-                    cur = doc.find(words, cur)
-            fmt = QTextCharFormat()
-            fmt.setBackground(QColor(255, 220, 60))
-            fmt.setForeground(QColor(0, 0, 0))
-            sels = []
-            for c in hits:
-                sel = QTextEdit.ExtraSelection()
-                sel.cursor, sel.format = c, fmt
-                sels.append(sel)
-            tb.setExtraSelections(sels)
-            state["hits"], state["at"] = hits, -1
-            count.setText(("%d found" % len(hits)) if low else "")
-            if hits:
-                go(1)
-
-        def go(step):
-            hits = state["hits"]
-            if not hits:
-                return
-            state["at"] = (state["at"] + step) % len(hits)
-            tb.setTextCursor(hits[state["at"]])
-            tb.ensureCursorVisible()
-            count.setText("%d of %d" % (state["at"] + 1, len(hits)))
-        dlg.go = go
-        find.textChanged.connect(lambda _t: search())
-
-        def enter():
-            go(-1 if QApplication.keyboardModifiers() & Qt.ShiftModifier else 1)
-        find.returnPressed.connect(enter)
-        next_b.clicked.connect(lambda: go(1))
-        prev_b.clicked.connect(lambda: go(-1))
-        b = QDialogButtonBox(QDialogButtonBox.Close)
-        b.rejected.connect(dlg.accept)
-        pdf_b = dlg.pdf_button = b.addButton("Save as PDF...", QDialogButtonBox.ActionRole)
-        pdf_b.clicked.connect(lambda: self.save_manual_pdf(dlg))
-        lay.addWidget(b)
+        """Help > User manual: the Kanzonas help window (help_window.py, from Kanzonas-Site;
+        help.py), its chapters numbered on the left, a search over all of them, and All
+        commands last. anchor: a chapter's or topic's id to open it at."""
+        from . import help as H
+        dlg = H.manual_dialog(self, None if own_window else self)
         if anchor:
-            # (once it is laid out: before that there is nowhere to scroll)
-            QTimer.singleShot(0, tb, lambda: tb.scrollToAnchor(anchor))
-        find.setFocus()
+            H.open_at(dlg, anchor)
         return dlg
 
     def about_dialog(self):

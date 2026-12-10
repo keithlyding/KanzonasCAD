@@ -6,6 +6,18 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.2
+
+**New**
+- A new user manual window (Help > User manual, F1), the same in every Kanzonas app: a
+  contents list of numbered chapters and topics, search with Next and Previous, Back and
+  Forward, and an All commands chapter listing every command, its menu and its shortcut.
+- The manual's long chapters are split into numbered topics, so each is easier to find.
+- Typing on the command line shows a list of matching commands from the second letter. Up and
+  Down pick one, Enter or a click runs it. Enter runs what you typed only when it names one
+  command for sure; Esc clears what you typed first.
+- Help > Save the user manual as PDF... saves the whole manual to read or print elsewhere.
+
 ## 0.36.1
 
 **New**

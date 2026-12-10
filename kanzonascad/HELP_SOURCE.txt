@@ -1,0 +1,6 @@
+# KanzonasCAD's help window comes from Kanzonas-Site, its single source of
+# truth. Written by tools/update_help.py: don't edit by hand.
+repo: https://github.com/keithlyding/Kanzonas-Site
+commit: d1597f516b7d89e7ce7e763637e18c1e62443e1a
+path: help/help_window.py
+sha256: 9dc7570dc6969f9c56c3918f2d7a8b44121ec62bf8665b2458c71f62e24f3b0c
