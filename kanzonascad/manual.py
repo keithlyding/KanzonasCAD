@@ -1187,10 +1187,10 @@ footprint in the project is tagged like <b>TB901-1</b> with no Terminal number (
 0.31.1, which made each a strip of its own), it asks once whether to read them as strip TB901,
 terminal 1: <b>Yes</b> gives each its strip's tag and its Terminal number (linked to the
 Terminal strip TB901 when there is one; footprints then link to the schematic terminals of the
-same strip and number), in the same Undo step; one whose number is on its strip already for
-another terminal (another footprint, for a footprint), including one just given in the same
-step, is left as it is, and the command line names it (a terminal block of several poles needs
-every one of its poles' numbers free; two terminals tagged alike are one terminal drawn twice). <b>No</b> leaves them all. Renumber sheet doesn't ask.</li>
+same strip and number), in the same Undo step. A terminal whose number is already on its strip
+for another terminal (another footprint, for a footprint), including one just given in the same
+step, is left as it is, and the command line names it. A terminal block of several poles needs
+every one of its poles' numbers free; two terminals tagged alike are one terminal drawn twice. <b>No</b> leaves them all. Renumber sheet doesn't ask.</li>
 <li><b>Lock numbers...</b> (Schematic tab: Numbering, Project menu) locks wire numbers and/or
 device tags as they are, so numbering, Renumber sheet and Update numbers leave them alone:
 <b>The selected objects</b> (select the wires and devices first), <b>This sheet</b>, <b>The
