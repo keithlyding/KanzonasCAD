@@ -52,6 +52,14 @@ it. When they pull against each other, say so and ask; don't trade one away quie
    untrue (including the keyboard shortcut table). Name menu commands exactly as the menu
    shows them: the self-test check "user manual covers every command" fails the build when a
    menu command is missing, but it cannot catch wording that has become wrong.
+   **Help changes are checked first** (the owner, Dec 10 2026): every change to the help (the
+   manual's text, the help window, its All commands chapter, and the command line's list of
+   commands) is sent to the Kanzonas-Site session before it merges, with a picture when it
+   shows, and merges only once that session says it follows the Kanzonas-Site repository's
+   `help/` folder, the single source of truth for help as `brand/` is for logos (its
+   `help/SPEC.md`, and its shared help window, copied into every app unchanged). Where that
+   would change, the session asks the owner and passes the answer back. The contents stay
+   this repository's; the check is that they follow it.
 2. **The version**: `__version__` in `kanzonascad/__init__.py` (see above).
 3. **CHANGELOG.md**: a row for the new version.
 4. **RELEASE_NOTES.md**: a few plain-language lines under `## <version>` (New / Fixed). The

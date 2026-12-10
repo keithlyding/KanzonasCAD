@@ -35,6 +35,9 @@ build fails without them.
   poles lost their wire labels.
 - A dimension whose line sat exactly half its text height from its points could lose or gain
   two snap points after being moved away and back.
+- A bill of materials or table of contents that got a page shorter took away its last page
+  with whatever you had drawn there. That page now stays as a sheet of its own, with only the
+  table taken off it.
 
 ## 0.35.9
 

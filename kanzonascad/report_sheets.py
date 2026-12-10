@@ -337,7 +337,18 @@ def _update(ed, project, key, after, model=None):
             ed.sheet_meta(s, report_ids=[ed.add(s, e).id for e in ents])
         made.append(s)
     for s in old[len(got):]:
-        ed.remove_sheet(s)
+        # (a page the list no longer needs, with something of yours drawn on it, keeps it: the
+        # list's pieces are taken away and the page stays as a page of its own, no longer the
+        # list's; the sweep, 0.36, seed 9107: devices retagged, the bill of materials a page
+        # shorter, and the 51 devices placed on its last page went with it)
+        mine = own(s)
+        if any(not mine(e) for e in s.entities.values()):
+            for eid, e in list(s.entities.items()):
+                if mine(e):
+                    ed.remove(s, eid)
+            ed.sheet_meta(s, report="", report_ids=[], report_sig="")
+        else:
+            ed.remove_sheet(s)
     if made:
         ed.sheet_meta(made[0], report_sig=_sig(project, made[0], rows))
     return made, rows

@@ -1425,7 +1425,7 @@ found). Picking something else meanwhile drops the older look-up.</li>
 command line when you go to it, and the list is made again.</li>
 </ul>
 
-<h2>Dashed lines and wires (Line type)</h2>
+<h2 id="line-types">Dashed lines and wires (Line type)</h2>
 <p>As with colors, every wire, line, polyline, rectangle, arc and circle takes its
 <b>layer's line type</b> (ByLayer), as in AutoCAD, unless you give it its own. In <b>Layers</b>
 (and Project properties' <b>Wire layers</b> tab), click a layer's <b>Line type</b> to switch it
@@ -1436,22 +1436,22 @@ step of Undo takes it back.</p>
 <b>ByLayer</b> (the layer's), <b>Continuous</b> (drawn whole whatever the layer) or
 <b>Dashed</b>; one step of Undo for all selected. A dashed wire is a wire like any other: its
 wire number, connection dots, taps, pins and reports are the same; only its drawing changes.</p>
-<p>The dashes and gaps are 1/16 inch long on paper (as the links between the poles of the
-built-in disconnects and breakers, so a line added to one matches), at the sheet's scale (a 1:4
+<p>The dashes and gaps are 1/16 inch long on paper (the same as the dashed links between the poles
+of the built-in disconnects and breakers, so a line you add to one matches them), at the sheet's scale (a 1:4
 sheet's are four times longer in the drawing), and keep that size when the sheet's scale
 changes. Each side of a polyline, and each line, wire and arc, starts and ends with a dash, so
 corners and ends are drawn; a circle's dashes are spaced evenly all round. Dashed lines show the
 same on the screen, in print and in a PDF, and Copy, Move, Offset, Join, Trim and a symbol
 placed on a wire (cutting it) keep their own line type.</p>
-<p>In <b>Edit block</b> the same goes for a symbol's or footprint's own lines: for a dashed
+<p>In <b>Edit block...</b> the same goes for a symbol's or footprint's own lines: for a dashed
 link between poles (a 4th pole added to a disconnect, say), draw the link, select it and set
 it to Dashed, then save the block; every copy placed shows it dashed, bigger with a symbol
 placed bigger. A block's lines left ByLayer are drawn whole, whatever layer it is placed on.</p>
 <p>DXF export gives a dashed layer the line type KZDASHED, its ByLayer objects scaled to the
 sheet, and writes an object's own Dashed or Continuous with it, so they stay dashed and
-editable in AutoCAD. A DXF brought in keeps its lines drawn with a dashed line type (DASHED,
-HIDDEN, CENTER, theirs or the layer's) dashed, with their first dash's length (times its line
-type scales), as the drawing had them.</p>
+editable in AutoCAD. When you open a DXF, lines drawn with a dashed line type (DASHED, HIDDEN,
+CENTER or the drawing's own, set on the line or its layer) stay dashed, with the dash length
+the drawing gave them (its line type scales included).</p>
 
 <h2>The Properties panel</h2>
 <p><b>Properties</b> (Ctrl+1; Modify menu) opens a panel, as AutoCAD's Properties palette,
@@ -2342,7 +2342,9 @@ changes what they list (a part added, erased, retagged or given a catalog number
 added, moved or renumbered) draws them again in that same step, and one Undo puts both back;
 moving a part or drawing wires leaves them as they are. Drawn again, they take away only the
 table they drew: what you draw or paste on their pages stays, even copies of the table's own
-lines and texts. A report's pages are all laid out alike (paper size, scale, zones, turn):
+lines and texts. When one of them needs fewer pages, a page it no longer needs is taken
+away, but one you drew on stays as a sheet of its own, with only the table taken off it. A
+report's pages are all laid out alike (paper size, scale, zones, turn):
 change one page of the bill of materials or the table of contents and its other pages take
 the change in that same step. The other reports' pages take their first page's layout when
 they are drawn again.
@@ -2697,7 +2699,7 @@ attributes, the window's <b>Number</b> picks one of them instead of the texts (I
 side by side whose boxes' middles are within half a block's height make a row (within half its
 width, a column), wherever each one's insertion point is, so drives of different sizes on one
 rail are one row; a block wholly above another (their boxes not side by side at all) is never
-in its row, however big the others selected are. Each is changed as its attributes window would change it (a footprint's
+in its row, even when other selected blocks are tall enough to reach both. Each is changed as its attributes window would change it (a footprint's
 attribute linked to its device's changes on the device too); one Undo puts them back. (Before
 0.35.2 the command was Number texts and numbered only texts.)
 <b>Tags of devices:</b> with devices selected (coils, pushbuttons, drives...), or footprints
@@ -2993,7 +2995,7 @@ too: Yes replaces each one's own choice of lines, in the same step (Undo takes i
 <b>A size for each line:</b> a footprint block can give each of its label lines a text size
 of its own (Block properties..., <b>Label lines</b>: a size beside Tag, Part number, each
 rating and the rest, and any other line the drawing's copies show, such as an attribute of their
-device or a line joined in the project; in inches on paper; blank takes the project's Footprint
+device or a joined line (one made of several attributes, as an IP address: see Joined lines); in inches on paper; blank takes the project's Footprint
 label height),
 and a placed copy can have its own over its block's: double-click it, and in <b>Shown on
 it</b> set a line's <b>Text size</b> (blank: the block's, its size shown greyed, else the

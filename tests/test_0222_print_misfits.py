@@ -84,6 +84,11 @@ class PrintMisfitsTest(unittest.TestCase):
     def test_show_them(self):
         self.v.show_sheet(self.other.id)
         self.v.zoom("sheet")
+        # (both sheets picked in the Sheets list, as with Ctrl+click: showing a sheet picks it
+        # alone since 0.36, the one shown before let go)
+        for i in range(self.win.sheet_list.count()):
+            self.win.sheet_list.item(i).setSelected(True)
+        self.assertEqual(set(self.win.selected_sheet_ids()), {self.s.id, self.other.id})
         self.answers = ["show"]
         self.assertIsNone(self.win.print_sheets())
         self.assertEqual(self.ran, 0)                      # (nothing printed)

@@ -5543,8 +5543,6 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if key == "text" and not value:
                 return
             want = M.gauge_text(value) if key == "gauge" else value
-            if key == "TAG" and all(M.caps_tagged(x) for x in pick):
-                want = value.upper()    # (tags are always in capitals, the owner, Dec 10 2026)
             if key == "TAG" and PP.kind_of(pick[0]) == "footprint":
                 return                  # (linking a footprint: op_missing_fp)
             names = sorted({c.attrs["TAG"].upper() for sh in p.sheets for c in sh.inserts()
@@ -5689,6 +5687,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if isinstance(want, float) and isinstance(got, float):
                 ok = abs((got - want + 180.0) % 360.0 - 180.0) < 1e-6 if "angle" in key or \
                     key == "rotation" else abs(got - want) < 1e-6
+            elif key == "TAG" and M.caps_tagged(e) and isinstance(want, str):
+                # (tags are always in capitals, the owner, Dec 10 2026; each object of a
+                # mixed pick by its own kind: the sweep, 0.36, seeds 9103, 9106: a device and
+                # arrows picked, cr980 typed)
+                ok = got == want.upper()
             elif key == "TAG" and isinstance(e, M.Insert) and e.defn is not None and \
                     e.defn.wiring == "link" and isinstance(got, str) and isinstance(want, str):
                 # (an arrow's name: kept as typed but for its case, wire numbering naming
