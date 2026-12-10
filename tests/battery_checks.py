@@ -2939,6 +2939,15 @@ def _union_groups(wires):
     return {k: find(k) for k in up}
 
 
+def _hole_rows(project):
+    """(group, row) once for each place a jumpered group's row is drawn: every row of a
+    terminal block of several poles, each pole a row of its own (holes.by_terminal keeps one
+    row per symbol: the sweep, 0.36, seed 9101: pole 11 of a block jumpered on its row 11 read
+    as not jumpered, its footprint's hole labels taken for strays)."""
+    from kanzonascad import holes
+    return [(g, r) for g in holes.cached(project) for r in g.rows for _place in r.places]
+
+
 def panel_wiring_right(project):
     """(0.28) The device wiring list and the terminal wire labels as the drawing says, worked
     out here from every wire and pin (not strips.py's nets or wirenums' groups): wires joined
@@ -3174,7 +3183,7 @@ def panel_wiring_right(project):
     # jumper carries the run, "1 (jumper)": a pin's name as before, with that after it)
     from kanzonascad import holes
     hole_names = re.compile(r" \((hole \d+|jumper|no hole)\)$")
-    jumpered = {"%s-%s" % (g.strip.tag, r.num) for g, r in holes.by_terminal(project).values()}
+    jumpered = {"%s-%s" % (g.strip.tag, r.num) for g, r in _hole_rows(project)}
     for r in rows:
         m = hole_names.search(r[1])
         if m:
@@ -3286,16 +3295,16 @@ def panel_wiring_right(project):
             pts = [q for _n, q in f.pin_points()]
             # (its holes' wire numbers: footprints drawn overlapping on a rail put another
             # terminal's label as near its pins, battery seed 5711)
-            nums = {", ".join(x.numbers) for g, r in holes.by_terminal(project).values()
+            nums = {", ".join(x.numbers) for g, r in _hole_rows(project)
                     if "%s-%s" % (g.strip.tag, r.num) == uname
                     for x in g.at.get(r.num, {}).values()}
             mine = [t for t in got if any(G.dist(t.pos, q) <= 0.4 * h + 1e-6 * (1 + h)
                                           for q in pts)
                     and t.text.partition(panelwiring.ARROW)[0].strip() in nums]
-            filled = sum(1 for g, r in holes.by_terminal(project).values()
+            filled = sum(1 for g, r in _hole_rows(project)
                          if "%s-%s" % (g.strip.tag, r.num) == uname
                          for k in range(1, len(pts) + 1) if k in g.at.get(r.num, {}))
-            n_places = sum(1 for g, r in holes.by_terminal(project).values()
+            n_places = sum(1 for g, r in _hole_rows(project)
                            if "%s-%s" % (g.strip.tag, r.num) == uname)
             assert len(mine) == filled // max(n_places, 1), \
                 "%s's footprint: %d labels for %d filled holes" % (

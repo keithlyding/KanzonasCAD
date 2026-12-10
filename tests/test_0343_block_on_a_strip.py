@@ -95,6 +95,37 @@ class BlockOnAStripTest(unittest.TestCase):
         self.assertEqual(self.s.entities[a.id].attrs["TAG"], "TB301-3")
         self.assertEqual(self.s.entities[b.id].attrs.get("TERM"), "6")
 
+    def _old_tags(self, *tagged):
+        with self.p.edit("old tags") as ed:
+            got = [ed.add(self.s, M.Insert(d.name, (14.0 + i, 5.0), 0.0, 1.0, False,
+                                           {"TAG": tag}, self.p.blocks[d.name], 0.1))
+                   for i, (d, tag) in enumerate(tagged)]
+        found = fpnumber.dashed(self.p)
+        with self.p.edit("convert") as ed:
+            done, clashes = fpnumber.convert_dashed(ed, self.p, found)
+        return got, done, clashes
+
+    def test_a_dashed_block_never_takes_numbers_just_given(self):
+        # (the sweep, 0.36, seed 9106: terminals TB301-1 and TB301-2 given 1 and 2, then a
+        # block typed TB301-1 given poles 1 to 4 over them: two terminals TB301-1)
+        (a, b, blk), done, clashes = self._old_tags(
+            (self.term, "TB301-1"), (self.term, "TB301-2"), (self.d, "TB301-1"))
+        self.assertEqual(sorted(e.id for e in done), sorted([a.id, b.id]))
+        self.assertEqual([e.id for _s, e, _h, _n in clashes], [blk.id])
+        self.assertEqual(self.s.entities[blk.id].attrs["TAG"], "TB301-1")
+        self.assertEqual(self.numbers(), ["1", "2"])
+
+    def test_a_dashed_terminal_never_takes_a_pole_just_given(self):
+        (blk, a), done, clashes = self._old_tags((self.d, "TB301-1"), (self.term, "TB301-3"))
+        self.assertEqual([e.id for e in done], [blk.id])
+        self.assertEqual([e.id for _s, e, _h, _n in clashes], [a.id])
+        self.assertEqual(self.s.entities[a.id].attrs["TAG"], "TB301-3")
+
+    def test_one_terminal_drawn_twice_still_converts(self):
+        (a, b), done, clashes = self._old_tags((self.term, "TB301-1"), (self.term, "TB301-1"))
+        self.assertEqual(sorted(e.id for e in done), sorted([a.id, b.id]))
+        self.assertEqual(clashes, [])
+
     def test_a_footprint_numbered_as_a_pole_is_that_poles(self):
         fp = self.win.library.get("footprint", "Terminal block 2.5 mm2 (#12 AWG)")
         panel = self.p.make_sheet("Panel", "panel")

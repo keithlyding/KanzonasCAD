@@ -38,6 +38,9 @@ build fails without them.
 - A bill of materials or table of contents that got a page shorter took away its last page
   with whatever you had drawn there. That page now stays as a sheet of its own, with only the
   table taken off it.
+- Update numbers, reading old tags such as TB901-1 as a strip's terminals, could give a
+  terminal block of several poles numbers it had just given to other terminals in the same
+  step, so two terminals had one number. That block is now left as it is and named.
 
 ## 0.35.9
 
