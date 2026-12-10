@@ -8670,6 +8670,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # Library > Update blocks from library... on a project whose copy of a symbol is old
         # (its tag elsewhere, as 0.15's were): the copies take the library's, and keep their
         # places, tags and wires (the near-miss and index checks after the step see the wires)
+        from unittest import mock
+        from PySide6.QtWidgets import QTableWidget
         placed = [e for e in s.inserts() if e.defn is not None and e.defn.kind == "symbol"
                   and lib.get("symbol", e.block) is not None]
         if not placed:
@@ -8682,16 +8684,31 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     old.to_dict(), tag_pos=[old.tag_pos[0], old.tag_pos[1] - 0.08])))
         keep = {e.id: (e.pos, e.attrs.get("TAG")) for e in s.inserts() if e.block == name}
         page = p.sheet_number(s)
-        saved = QMessageBox.question
-        QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
+        # its list: every block ticked, or (now and then) this one left unticked, the project
+        # keeping its copy as it is
+        skip = rnd.random() < 0.3
+        had = p.blocks[name].to_dict()
+        listed = []
+
+        def choose(dlg):
+            t = dlg.findChild(QTableWidget, "blocks")
+            for i in range(t.rowCount()):
+                listed.append(t.item(i, 0).text())
+                if skip and t.item(i, 0).text() == p.blocks[name].shown_name:
+                    t.item(i, 0).setCheckState(Qt.Unchecked)
+            return QDialog.Accepted
         # ("the same as the library's", when nothing changed: a box nobody would close here)
         told = QMessageBox.information
         QMessageBox.information = staticmethod(lambda *a, **k: QMessageBox.Ok)
         try:
-            win.update_blocks_from_library()
+            with mock.patch.object(QDialog, "exec", choose):
+                win.update_blocks_from_library()
         finally:
-            QMessageBox.question = saved
             QMessageBox.information = told
+        if skip and p.blocks[name].shown_name in listed:
+            assert p.blocks[name].to_dict() == had, "%s updated though left unticked" % name
+            BC.CHECKED["update blocks: one left unticked kept"] += 1
+            return
         assert p.blocks[name].same_as(lib.get("symbol", name)), "%s not updated" % name
         now = {e.id: (e.pos, e.attrs.get("TAG")) for e in s.inserts() if e.block == name}
         was, num = page, p.sheet_number(s)

@@ -6,6 +6,18 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.3
+
+**New**
+- Library > Update blocks from library... lists the project's blocks that differ from the
+  library's, with how many copies each has and what differs (drawing, pins, tag, attributes,
+  part...). Untick the ones to keep as they are; only the ticked ones are updated.
+
+**Fixed**
+- Update numbers on several sheets at once could skip free tags on a panel page numbered
+  in Roman numerals (CR8 where CR4 was free) when other sheets in the same update still held
+  old tags.
+
 ## 0.36.2
 
 **New**

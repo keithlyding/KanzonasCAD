@@ -403,10 +403,17 @@ def order_key(sheet, how):
     return key
 
 
-def renumber_sheet(ed, project, sheet):
+def renumber_sheet(ed, project, sheet, others=()):
     """Give the sheet's unlocked devices the counts 01, 02... per prefix (the project's: an IEC
     project's letters, prefix_for()), in the sheet's order. Locked tags keep theirs (and their
-    numbers are skipped). Returns how many changed."""
+    numbers are skipped). others: the sheets Update numbers renumbers after this one in the
+    same step; their unlocked devices are about to leave the tags they have, which hold no
+    count here either (a page numbered in Roman numerals, tagged X1, X2..., skipped X4 and X5
+    still on page 17 from before it was numbered 17, renumbered X1701... later in the same
+    step: X8 where X4 was free; the battery, 0.36.3, seed 36303). A sheet renumbered before
+    this one keeps its new tags: they count (all the sheets passed, a page's new Q7 was given
+    again: the same seed). Returns how many
+    changed."""
     page = tag_page(project, sheet)
     key = order_key(sheet, project.number_order(sheet))
     devices = [e for e in sheet.entities.values() if is_device(e)]
@@ -417,10 +424,12 @@ def renumber_sheet(ed, project, sheet):
     # prefix; the battery, seed 2903: a contactor's JIC M101 in an IEC project, about to be
     # Q101, held 01 for the motors numbered before it, M sorting before Q)
     mine = {e.id for e in devices if not locked(e)}
+    moving = {(o.id, e.id) for o in others if o is not sheet
+              for e in o.entities.values() if is_device(e) and not locked(e)}
     for p in sorted(set(pre.values())):
         group = [e for e in devices if pre[e.id] == p and not locked(e)]
         group.sort(key=lambda e: pos[e.id])
-        taken = used_counts(project, p, page, skip=mine, on=sheet)
+        taken = used_counts(project, p, page, skip=mine, on=sheet, moving=moving)
         n = 0
         for e in group:
             n = lowest_free(taken | set(range(1, n + 1)))

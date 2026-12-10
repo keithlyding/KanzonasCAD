@@ -1007,9 +1007,10 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
    - Changes made by others show up without reopening (the folders are watched); conflict
      copies left by a sync app ("parts (Keith's PC).json"...) are pointed out, not listed as
      parts.
-   - Next: "Update blocks from library": lists a project's blocks that differ from the
-     library's and updates only the ones chosen (0.12 updates the open project's copies right
-     after a block is changed; other projects keep theirs until then).
+   - Done in 0.36.3: "Update blocks from library" lists a project's blocks that differ from
+     the library's (kind, copies, what differs) and updates only the ones ticked (0.12
+     updates the open project's copies right after a block is changed; other projects keep
+     theirs until then).
 8. **Reports**: cables between locations (done in 0.15: the owner's "what cables need to be
    pulled between panels and where all the wires need to be landed on both sides"; locations
    per sheet or device, runs with landings, cable tag/type/marking and colors editable, CSV and

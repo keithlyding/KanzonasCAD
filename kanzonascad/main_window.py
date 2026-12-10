@@ -4825,8 +4825,13 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 done.append("%d terminal(s) and footprint(s) read as strip and number" %
                             len(conv))
             if got["tags"]:
-                n = sum((tags.renumber_sheet if got["renumber"] else tags.fix_sheet)(ed, p, s)
-                        for s in sheets)
+                if got["renumber"]:
+                    # (each with the sheets still to come: their tags are about to go; the
+                    # ones done already keep their new tags)
+                    n = sum(tags.renumber_sheet(ed, p, s, others=sheets[i + 1:])
+                            for i, s in enumerate(sheets))
+                else:
+                    n = sum(tags.fix_sheet(ed, p, s) for s in sheets)
                 done.append("%d device tag(s)" % n)
             if got["wires"] and wirenums.enabled(p):
                 wirenums.sync(ed, p, renumber=sheets if got["renumber"] else None)

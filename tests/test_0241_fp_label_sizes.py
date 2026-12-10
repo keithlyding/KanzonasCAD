@@ -524,7 +524,7 @@ class AngleTest(Base):
         self.assertEqual(self.angles()["HP"], 90.0)
         self.assertEqual(dict(self.now().label_texts())["HP"].pos, (16.0, 8.0))
         self.lib.save_block(block({"HP": 0.15}))
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+        with mock.patch("PySide6.QtWidgets.QDialog.exec", return_value=1):
             self.win.update_blocks_from_library()
         self.assertEqual(self.angles()["HP"], 90.0)
         self.assertEqual(self.now().label_as_set, {"HP"})
@@ -554,7 +554,7 @@ class AngleTest(Base):
 class UpdateFromLibraryTest(Base):
     def test_update_blocks_from_library_brings_the_sizes(self):
         self.lib.save_block(block({"HP": 0.15}))
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+        with mock.patch("PySide6.QtWidgets.QDialog.exec", return_value=1):
             self.assertEqual(self.win.update_blocks_from_library(), 1)
         self.assertEqual(self.p.blocks[NAME].label_sizes, {"HP": 0.15})
         self.assertEqual(self.heights()["HP"], 0.15)

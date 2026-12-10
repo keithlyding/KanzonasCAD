@@ -33,13 +33,13 @@ class PageGoneTest(unittest.TestCase):
     def test_a_page_taken_away_by_the_update(self):
         real = tags.renumber_sheet
 
-        def renumber(ed, project, sheet):
+        def renumber(ed, project, sheet, **kw):
             # (the parts made fewer in the same step, so the list needs one page: standing for
             # whatever makes it shorter)
             if sheet is self.s:
                 for e in list(sheet.inserts())[5:]:
                     ed.remove(sheet, e.id)
-            return real(ed, project, sheet)
+            return real(ed, project, sheet, **kw)
         o = {"tags": True, "wires": False, "xrefs": False, "renumber": True,
              "sheets": list(self.p.sheets)}
         self.win.ask_update_numbers = lambda project, sheet: o

@@ -145,7 +145,7 @@ class LibraryTest(Model):
         with self.p.edit("own") as ed:
             ed.change(self.s, own)
         self.lib.save_block(turned_block({"TAG": 90.0, "HP": 90.0}))
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+        with mock.patch("PySide6.QtWidgets.QDialog.exec", return_value=1):
             self.assertEqual(self.win.update_blocks_from_library(), 1)
         self.assertEqual(self.p.blocks[NAME].label_rot, {"TAG": 90.0, "HP": 90.0})
         self.assertEqual(self.angles(), {"tag": 90.0, "HP": 0.0, "VOLTS": 0.0})
