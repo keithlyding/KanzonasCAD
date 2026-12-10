@@ -1651,7 +1651,8 @@ block's, else the project's Footprint label height), its <b>Angle</b> and <b>Rea
 readable), as in its attributes window.</li>
 <li><b>Wire</b>: its <b>Wire number</b> (one wire at a time: typed, it is locked, and a number
 another wire has asks whether it is a cross-reference, as the Wire number window does),
-<b>Lock number</b>, its <b>Gauge</b> (blank: its layer's), <b>Color in its label</b> (as the
+<b>Lock number</b>, <b>Named by device</b> and the <b>Label at</b> each end on a device (see
+Ethernet cables named by device), its <b>Gauge</b> (blank: its layer's), <b>Color in its label</b> (as the
 project, shown or off: Wire color label) and its length.</li>
 <li><b>Text</b>: its wording and <b>Height</b> on paper (a multi-line note's lines are shown;
 double-click it to edit them). <b>Line</b>: its <b>Length</b> (kept from its first point) and
@@ -2494,15 +2495,19 @@ page numbers again.</li>
 </ul>
 
 <h3 id="ethernet-cables-by-device">Ethernet cables named by device</h3>
-<p class="where">Layers...; Project properties, Wire layers tab</p>
+<p class="where">Layers...; Project properties, Wire layers tab; Properties (one cable)</p>
 <p>A wire layer can number its wires by the tags of the devices they connect instead of by
 page: <b>Named by device</b> in Layers... (or Project properties, Wire layers), clicked to
-switch it Yes or No. The <b>ETHERNET</b> layer that <b>Add preset</b> adds has it on; a
-layer a project had already keeps what it had. On such a layer:</p>
+switch it Yes or No. Set it to <b>No</b> and the layer's cables are numbered by page again,
+as any other wire (Undo takes it back). The <b>ETHERNET</b> layer that <b>Add wire
+layers...</b> (Format menu) or <b>Add preset...</b> (Project properties, Wire layers) adds
+has it on; a layer a project had already keeps what it had. On such a layer:</p>
 <ul>
 <li>A cable from a device to a <b>switch</b> takes the device's tag: the cable from VFD201 to
-the switch is <b>VFD201</b>, at both ends. A switch is a device with three or more cables on
-such layers; nothing needs setting for it.</li>
+the switch is <b>VFD201</b>, at both ends; a PLC's is the PLC's tag, <b>PLC1401</b>. A
+switch is a device whose block name, block description or DESC attribute has the word
+<b>switch</b> in it (16-Port Ethernet Switch). A project with no such device takes a device
+with three or more cables on such layers for its switch.</li>
 <li>A cable between two devices that aren't switches (drives in a daisy chain or a ring)
 takes both tags, from and to: <b>VFD201 / VFD202</b>. Each end shows its own device first:
 <b>VFD201 / VFD202</b> at VFD201's end, <b>VFD202 / VFD201</b> at VFD202's, however short
@@ -2514,6 +2519,16 @@ cable on no device is numbered by page, as any other wire.</li>
 <li>A cable on any port or contact of a device takes that device's tag. A cable that goes
 on to another sheet through source and destination arrows is one cable, named by the devices
 at its two ends.</li>
+</ul>
+<p>One cable can differ from its layer. Select it and, in <b>Properties</b> (Ctrl+1):</p>
+<ul>
+<li><b>Named by device</b>: <b>As its layer</b>, <b>Yes</b> (named by its devices on any
+layer) or <b>No</b> (numbered by page on a layer named by device). It is set on every wire
+of the cable.</li>
+<li><b>Label at VFD201</b> (one field for each end of the selected wire on a device, named by
+its tag): the text shown at that end instead of the automatic one, such as <b>PLC1401
+ENET2</b>. The other end keeps its automatic label, and the wire list and reports keep the
+cable's name. Clear the field to go back to the automatic label.</li>
 </ul>
 
 <h2 id="wire-list-and-terminal-strip-list">Wire list and terminal strip list</h2>

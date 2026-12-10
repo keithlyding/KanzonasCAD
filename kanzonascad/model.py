@@ -640,11 +640,11 @@ class Wire(Polyline):
     it can't go stale; moving a symbol drags the ends that sat on its pins."""
     kind = "wire"
     __slots__ = ("num", "num_lock", "own_num", "labels", "awg", "same_num", "show_color",
-                 "pin_tap", "tap_style", "gauge_at")
+                 "pin_tap", "tap_style", "gauge_at", "by_device", "end_texts")
 
     def __init__(self, points, closed=False, num=None, num_lock=False, own_num=False,
                  labels=(), awg="", same_num=False, show_color=None, pin_tap=False,
-                 tap_style="", gauge_at=(), **kw):
+                 tap_style="", gauge_at=(), by_device=None, end_texts=None, **kw):
         kw.setdefault("layer", "WIRES")
         super().__init__(points, False, **kw)
         # its wire number (every wire of a connected group has the same: wirenums.py) and
@@ -683,6 +683,14 @@ class Wire(Polyline):
         # them. Maybe a scoot function"); none: where wirenums.gauge_labels puts it. A list of
         # one, carried through cuts and joins as labels are
         self.gauge_at = [round(float(t), 6) for t in (gauge_at or ()) if float(t) >= 0][:1]
+        # its cable named by the devices it connects (VFD201) or numbered by page, whatever
+        # its layer's Named by device says: True, False, or None for its layer's (the owner,
+        # Dec 10 2026: "needs to be able to be individually overwrittable")
+        self.by_device = None if by_device is None else bool(by_device)
+        # {the id of a device one of its ends lands on: the text shown at that end instead of
+        # the cable's own} (typed in Properties; the owner, Dec 10 2026, as above)
+        self.end_texts = {str(k): str(v).strip() for k, v in (end_texts or {}).items()
+                          if str(v).strip()}
 
     def _data(self):
         d = super()._data()
@@ -706,6 +714,10 @@ class Wire(Polyline):
             d["tap_style"] = self.tap_style
         if self.gauge_at:
             d["gauge_at"] = list(self.gauge_at)
+        if self.by_device is not None:
+            d["by_device"] = self.by_device
+        if self.end_texts:
+            d["end_texts"] = dict(self.end_texts)
         return d
 
     @classmethod
@@ -714,7 +726,7 @@ class Wire(Polyline):
                    d.get("own_num", False), d.get("labels") or (), d.get("awg", ""),
                    d.get("same_num", False), d.get("show_color"),
                    d.get("pin_tap", False), d.get("tap_style", ""), d.get("gauge_at") or (),
-                   dash=d.get("dash"), layer=d.get("layer", "WIRES"), color=d.get("color"),
+                   d.get("by_device"), d.get("end_texts"), dash=d.get("dash"), layer=d.get("layer", "WIRES"), color=d.get("color"),
                    id=d.get("id"))
 
     def length(self):

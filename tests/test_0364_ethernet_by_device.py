@@ -117,15 +117,16 @@ class EthernetByDeviceTest(unittest.TestCase):
         self.assertEqual(self.nums(), ["VFD201", "VFD202", "VFD203", "VFD203 / VFD204"])
 
     def test_through_arrows_to_the_switch_on_another_sheet(self):
-        # (the switch on a network page: VFD204's second port out through a source arrow, in
-        # on page 2 by its destination to a port of the switch's copy there)
+        # (a drive on a network page: VFD204's second port out through a source arrow, in
+        # on page 2 by its destination to VFD205's port there; 0.36.4 had a switch there
+        # with one cable, named as a drive, until 0.36.5 knew a switch by its name)
         net = self.p.make_sheet("Network")
         with self.p.edit("sheet") as ed:
             ed.add_sheet(net)
-            ed.add(net, M.Insert("Switch", (2.0, 2.0), defn=self.p.blocks["Switch"],
-                                 attrs={"TAG": "SW2", "TAG_LOCK": "1"}))
+            ed.add(net, M.Insert("Drive", (2.0, 2.0), defn=self.p.blocks["Drive"],
+                                 attrs={"TAG": "VFD205", "TAG_LOCK": "1"}))
         sw2 = [e for e in net.inserts()][0]
-        port = dict(sw2.pin_points())["P1"]
+        port = dict(sw2.pin_points())["E1"]
         e2 = self.pins("VFD204")["E2"]
         with self.p.edit("cable out") as ed:
             out = ed.add(self.s, M.Wire([e2, (e2[0] + 1.0, e2[1])], layer="ETHERNET"))
@@ -139,9 +140,9 @@ class EthernetByDeviceTest(unittest.TestCase):
         a = self.s.entities[out.id].num
         b = net.entities[inn.id].num
         self.assertEqual(a, b)
-        self.assertEqual(a, "SW2 / VFD204")
-        self.assertIn("VFD204 / SW2", [t.text for t in wirenums.labels(self.p, self.s)])
-        self.assertIn("SW2 / VFD204", [t.text for t in wirenums.labels(self.p, net)])
+        self.assertEqual(a, "VFD204 / VFD205")
+        self.assertIn("VFD204 / VFD205", [t.text for t in wirenums.labels(self.p, self.s)])
+        self.assertIn("VFD205 / VFD204", [t.text for t in wirenums.labels(self.p, net)])
 
     def test_saved_and_opened(self):
         q = M.Project.from_dict(self.p.to_dict())

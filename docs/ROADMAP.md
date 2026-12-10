@@ -252,6 +252,11 @@ nobody understands).
     answers: a cable to the switch takes the other end's tag (the switch found by itself: a
     device with 3 or more such cables); between two drives from and to, each end its own
     device first (VFD201 / VFD202, VFD202 / VFD201); the tag, not a DEVNAME.
+    0.36.5 (the owner the same day: "I don't want eth102/plc1401", and "needs to be able to
+    be individually overwrittable"): a switch is a device called one (block name,
+    description or DESC; counting cables only in a project with none, the owner's choice
+    over a setting on the block); a cable's own Named by device (As its layer, Yes, No) and
+    each end's own text, in Properties.
   - **Line type: Dashed** (0.36; found by Benji drawing a 4th pole's link, Dec 9 2026; the
     owner the same day: "Both wires and lines need to be able to be dashed. I'd like it to be
     like auto cad where I set the layer but can override the color and line type"): decided
@@ -1135,6 +1140,11 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
   a module or point the library hasn't got is left out and named, never guessed.
 
 ## Standing decisions
+- **1.0: not yet** (the owner, Dec 10 2026: "let's wait a little longer. I don't want any
+  bugs [in] people's drawings"). Suggested to him as what would show it ready: two weeks of
+  clean nightly runs with no bug reports from his team; his real projects opened, saved and
+  reopened (and through DXF and PDF) unchanged; a 12-seed sweep finding nothing. Numbered
+  1.0, not 1.00.00 (plain numbers, as KanzonasPDF).
 - Bringing in drawings from PDFs and pictures (owner, Nov 2026: "a feature ... that literally
   only does lines and text. That way, I can pull in a picture, PDF, screenshot, whatever of a
   drawing or schematic"; both kinds wanted, no preference which first). Lines and text only:

@@ -943,26 +943,65 @@ def _assemble_all(project):
 # ---- numbered by device (a wire layer's Named by device) ----------------------------------------
 # between the two devices' tags of a cable joining two (VFD201 / VFD202)
 TAG_SEP = " / "
-# a device with this many cables of such layers is a hub (an Ethernet switch): a cable to it is
-# named by the device at its other end alone
+# in a project with no device called a switch (SWITCH_WORD), a device with this many cables of
+# such layers is a hub (an Ethernet switch): a cable to it is named by the device at its other
+# end alone
 HUB_CABLES = 3
+# a device whose block, its description or its DESC attribute says "switch" is an Ethernet
+# switch (the owner, Dec 10 2026: a PLC with three cables counted as one, and its cable to the
+# switch read ETH102 / PLC1401, "Eth shouldn't be on there")
+SWITCH_WORD = re.compile(r"\bswitch\b", re.I)
 
 
 def tag_named(project, w):
-    """Is the wire w on a layer whose wires are named by device (Layer.tag_numbers)?"""
+    """Is the wire w named by device: its own Named by device (Wire.by_device), else its
+    layer's (Layer.tag_numbers)?"""
+    if w.by_device is not None:
+        return w.by_device
     lay = project.layers.get(w.layer)
     return lay is not None and lay.tag_numbers
 
 
-def device_ends(project, gs):
+def cable_named(project, ws):
+    """Is the cable of wires ws named by device: a wire of it set to No makes it No, one set
+    to Yes Yes (Properties, Named by device), else any of its wires' layers'."""
+    own = [w.by_device for w in ws if w.by_device is not None]
+    if own:
+        return all(own)
+    return any(tag_named(project, w) for w in ws)
+
+
+def is_switch(ins):
+    """Is the device of this insert an Ethernet switch (SWITCH_WORD in its block's name or
+    description or its DESC attribute)?"""
+    d = ins.defn
+    words = (ins.block, d.description if d is not None else "", ins.attrs.get("DESC") or "")
+    return any(SWITCH_WORD.search(t or "") for t in words)
+
+
+def end_devices(sheet, w):
+    """[(0 or -1: which end of wire w, the insert whose pin that end is on)]."""
+    out = []
+    for i in (0, -1):
+        q = w.points[i]
+        for o in sheet.query_point(q, TOL):
+            if o.kind == "insert" and o.defn is not None and o.defn.pins and \
+                    any(_same_pt(pq, q) for _n, pq in o.pin_points()):
+                out.append((i, o))
+                break
+    return out
+
+
+def device_ends(project, gs, switches=None):
     """{group: [the tags of the devices it lands on, in the order met]} of the groups (gs, as
-    _assemble_all gives them) with a wire on a layer named by device. A contact, port or
-    footprint carries its device's tag: its tag is the device's."""
+    _assemble_all gives them) named by device (cable_named). A contact, port or footprint
+    carries its device's tag: its tag is the device's. switches: a set the tags of the
+    switches among them (is_switch) are added to."""
     from . import pull
     out = {}
     seen = {}
     for g, nodes in gs.items():
-        if not any(tag_named(project, w) for _s, ws in nodes for w in ws):
+        if not cable_named(project, [w for _s, ws in nodes for w in ws]):
             continue
         tags = []
         for s, ws in nodes:
@@ -972,6 +1011,8 @@ def device_ends(project, gs):
             for r in sorted({roots[w.id] for w in ws}):
                 for ins, _pin in table.get(r, ()):
                     t = (ins.attrs.get("TAG") or "").strip()
+                    if t and switches is not None and is_switch(ins):
+                        switches.add(t)
                     if t and t not in tags:
                         tags.append(t)
         out[g] = tags
@@ -982,15 +1023,17 @@ def device_numbers(project, gs, fixed, info):
     """{group: its number} of the groups on layers named by device (the owner, Dec 10 2026: the
     team marked each drive's Ethernet cable with the drive's tag at both ends, "I actually
     like that idea"), those with a locked number (fixed) left out:
-    - a cable on one device, or from one to a hub (a device with HUB_CABLES or more such
-      cables: an Ethernet switch), takes the device's tag: VFD201;
+    - a cable on one device, or from one to a switch, takes the device's tag: VFD201. A switch
+      is a device called one (is_switch); in a project with none, a device with HUB_CABLES or
+      more such cables;
     - a cable between two devices that aren't hubs (drives in a daisy chain or a ring), or
       two hubs, takes both: VFD201 / VFD202, each end shown with its own device first
       (labels);
     - a cable on no device numbers as any other wire.
     The same number for two cables (a drive with two cables to the switch): -1, -2 after it, in
     numbering order."""
-    ends = device_ends(project, gs)
+    switches = set()
+    ends = device_ends(project, gs, switches)
     count = {}
     for tags in ends.values():
         for t in tags:
@@ -1004,7 +1047,8 @@ def device_numbers(project, gs, fixed, info):
         if len(tags) == 1:
             names[g] = tags[0]
             continue
-        plain = [t for t in tags if count[t] < HUB_CABLES]
+        plain = [t for t in tags if t not in switches] if switches else \
+            [t for t in tags if count[t] < HUB_CABLES]
         if len(plain) == 1:
             names[g] = plain[0]
         else:
@@ -2020,17 +2064,14 @@ def labels(project, sheet):
         for w in ws:
             L = w.length()
             d = min(1.0 * k, L / 4.0)
-            for q, t in ((w.points[0], d), (w.points[-1], L - d)):
-                tag = None
-                for o in sheet.query_point(q, TOL):
-                    if o.kind == "insert" and o.defn is not None and o.defn.pins and \
-                            any(_same_pt(pq, q) for _n, pq in o.pin_points()):
-                        tag = (o.attrs.get("TAG") or "").strip()
-                        break
-                if not tag:
+            for i, o in end_devices(sheet, w):
+                tag = (o.attrs.get("TAG") or "").strip()
+                # (its own text typed for this end, Properties: the owner, Dec 10 2026)
+                text = w.end_texts.get(str(o.id)) or (end_label(num, tag) if tag else "")
+                if not text:
                     continue
-                at, _i = w.at_length(t)
-                place(end_label(num, tag), [w], around=at)
+                at, _i = w.at_length(d if i == 0 else L - d)
+                place(text, [w], around=at)
                 done = True
         return done
     for (_r, num), ws in parts.items():
@@ -2041,8 +2082,8 @@ def labels(project, sheet):
                 if t <= w.length() + 1e-9:
                     q, i = w.at_length(t)
                     put(num, q, w.points[i], w.points[i + 1])
-        if TAG_SEP in num and any(tag_named(project, w) for w in ws) and \
-                by_device_ends(num, ws):
+        if ((TAG_SEP in num and cable_named(project, ws)) or
+                any(w.end_texts for w in ws)) and by_device_ends(num, ws):
             continue
         ended = False
         if ends_at > 0:

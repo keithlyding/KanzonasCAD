@@ -44,6 +44,7 @@ COLORS = (("ByLayer", M.BYLAYER), ("White/black", M.ADAPTIVE), ("Red", "#ff0000"
           ("Yellow", "#ffff00"), ("Green", "#00ff00"), ("Cyan", "#00ffff"),
           ("Blue", "#0000ff"), ("Magenta", "#ff00ff"))
 COLOR_LABELS = (("As the project", None), ("Shown", True), ("Off", False))
+BY_DEVICE = (("As its layer", None), ("Yes", True), ("No", False))
 KIND_NAMES = {"symbol": "Symbol", "footprint": "Footprint", "block": "Block", "wire": "Wire",
               "text": "Text", "mtext": "Multiline text", "line": "Line", "circle": "Circle",
               "arc": "Arc", "polyline": "Polyline", "dimension": "Dimension",
@@ -558,6 +559,37 @@ def wire_fields(win, project, sheet, ents):
     def color_put(ed, s, cur, value):
         if cur.show_color != value:
             ed.change(s, cur.copy(show_color=value))
+
+    def by_device_put(ed, s, cur, value):
+        # (its cable's: every wire of its group, as Lock number)
+        got = wirenums.group_of(project, s, cur)
+        for sh, w in (got[1] if got is not None else [(s, cur)]):
+            now = sh.entities.get(w.id)
+            if now is not None and now.by_device != value:
+                ed.change(sh, now.copy(by_device=value))
+
+    def end_field(n, ins):
+        tag = (ins.attrs.get("TAG") or "").strip() or "its device"
+        key = str(ins.id)
+
+        def put(ed, s, cur, value):
+            texts = dict(cur.end_texts)
+            if (value or "").strip():
+                texts[key] = value.strip()
+            else:
+                texts.pop(key, None)
+            if texts != cur.end_texts:
+                ed.change(s, cur.copy(end_texts=texts))
+        auto = wirenums.end_label(ents[0].num, tag) if ents[0].num else ""
+        return Field("end_text_%d" % n, "Label at %s" % tag, "text",
+                     lambda e: e.end_texts.get(key, ""), put, single=True,
+                     blank=auto or "(its number)",
+                     tip="The text shown at this end instead of the cable's own; blank: "
+                         "the cable's")
+    ends = []
+    if len(ents) == 1:
+        ends = [end_field(n, ins) for n, (_i, ins) in
+                enumerate(wirenums.end_devices(sheet, ents[0]))]
     layer_g = {(project.layers[e.layer].awg if e.layer in project.layers else "")
                for e in ents}
     blank = "the layer's (%s)" % (M.gauge_text(next(iter(layer_g))) or "none") \
@@ -575,6 +607,11 @@ def wire_fields(win, project, sheet, ents):
               color_put, choices=COLOR_LABELS,
               tip="Its insulation color written in its gauge label: as Project properties "
                   "says, or this wire's own"),
+        Field("by_device", "Named by device", "choice", lambda e: e.by_device,
+              by_device_put, choices=BY_DEVICE,
+              tip="Its cable named by the devices it connects (VFD201) or numbered by page: "
+                  "as its layer's Named by device, or this cable's own"),
+    ] + ends + [
         Field("wire_length", "Length", "info", lambda e: round(e.length(), 4)),
     ]
 
