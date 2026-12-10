@@ -5564,6 +5564,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return round(e.attr_angle(key[6:]), 2) % 360.0
         if key.startswith("label_size_"):
             return e.label_sizes.get(key[11:])
+        if key.startswith("size_"):
+            # (0.36.8: a symbol's tag's or attribute's own size; one it can't show: none)
+            return e.label_sizes.get(M.label_size_key(key[5:])) \
+                if key[5:] in e.shown_names() else UNREAD
         if key.startswith("label_angle_"):
             return round(e.attr_angle("@" + key[12:]), 2) % 360.0
         if key.startswith("label_readable_"):
@@ -5875,6 +5879,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 want = value + (was - round(was, 4))
             if key == "wire_lock" and not e.num:
                 continue
+            if key.startswith("size_") and got is UNREAD:
+                continue                # (a symbol that can't show that line: left alone)
             if key[5:] in tags_mod.NUMBER_ATTRS and key.startswith("attr_") and not value:
                 continue                # (left blank: numbered on its strip by itself)
             if isinstance(want, float) and isinstance(got, float):
@@ -5895,6 +5901,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 ok = got == want
             assert ok, "Properties: %s set to %r on %d object(s); %s holds %r" % (
                 key, value, len(pick), PP.kind_name(e), got)
+            if key.startswith("size_") and got is not UNREAD:
+                # (0.36.8: drawn at it, worked out from the copy: the size on paper times its
+                # sheet units (label_k), else the project's tag height or its block's spot,
+                # times its scale)
+                n_ = key[5:]
+                if n_ == "TAG":
+                    t = e.tag_text()
+                    hs = [t.height] if t is not None else []
+                    plain = (e.tag_h or e.defn.tag_height) * e.scale
+                else:
+                    hs = [a["height"] * e.scale for nm, _q, _g, a in e.attr_spots()
+                          if nm == n_]
+                    plain = [a["height"] for a in e.defn.attr_texts if a["attr"] == n_]
+                    plain = plain[0] * e.scale if plain else None
+                must = want * e.label_k if want else plain
+                assert not want or e.label_k, "a symbol's own size without its sheet units"
+                for h in hs:
+                    assert must is not None and abs(h - must) < 1e-9, \
+                        "%s's %s drawn %r high, not %r (size %r)" % (
+                            e.attrs.get("TAG"), n_, h, must, want)
+                    BC.CHECKED["properties: a symbol's text at its own size, or as before"] += 1
         for e in pick:
             if key == "TAG" and isinstance(e, M.Insert) and e.block in wirenums.ARROWS:
                 BC.CHECKED["properties: a %s renamed" % (
@@ -11298,8 +11325,10 @@ def mixed_project(win):
     mtr = [e for e in v.sheet().inserts() if e.block == "Motor 3-phase"][-1]
     with p.edit("ratings") as ed:
         ed.change(v.sheet(), mtr.copy(attrs=dict(mtr.attrs, HP="5", VOLTS="460", FLA="7.6"),
-                                      hidden=["FLA"]).with_attr_angle("HP", 90.0)
-                  .with_attr_angle("TAG", 30.0))
+                                      hidden=["FLA"],
+                                      # (0.36.8: its tag and HP at sizes of their own)
+                                      label_sizes={"TAG": 0.16, "HP": 0.11})
+                  .with_attr_angle("HP", 90.0).with_attr_angle("TAG", 30.0))
     # (0.18.2) the wire layer preset, a striped 24 VDC common and a wire of its own size
     from kanzonascad import wirelayers
     with p.edit("wire layers") as ed:

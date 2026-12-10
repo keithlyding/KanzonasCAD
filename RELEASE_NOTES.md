@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.8
+
+**New**
+- A schematic symbol's tag and attributes (ratings, terminal numbers...) can have sizes of
+  their own: select one or more symbols and type a **Text size** in the Properties panel's
+  Text lines. Leave it blank for the project's tag height or the block's size. A size of
+  its own stays the same on paper when the project's tag height or the sheet's scale changes.
+
 ## 0.36.7
 
 **New**

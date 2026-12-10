@@ -3479,7 +3479,10 @@ class Insert(Entity):
         self.label_color = str(label_color) if label_color else None
         # a footprint's label lines' own text sizes on this copy (its attributes window,
         # Size: the owner, 0.24.1, "the ability to override individually its instances"):
-        # {key (label_size_key): paper inches}; a line not listed takes its block's
+        # {key (label_size_key): paper inches}; a line not listed takes its block's. A
+        # symbol's: its tag's and attributes' own sizes (Properties' Text size: the owner,
+        # Dec 10 2026, "I can't edit the height of the labels for schematic symbols??"), a
+        # line not listed the project's Tag height or its block's (own_height)
         self.label_sizes = clean_label_sizes(label_sizes)
         # drawing units per paper inch for those sizes: its sheet's when it was put there
         # (Sheet._put), grown with its tag_h when the sheet's scale changes (paper_scaled)
@@ -3637,7 +3640,7 @@ class Insert(Entity):
         spot = at[:2] if at else d.tag_pos
         align, valign = "center", "baseline"
         a = self.angle % 180.0
-        h = (self.tag_h or d.tag_height) * self.scale
+        h = self.own_height("TAG") or (self.tag_h or d.tag_height) * self.scale
         text = tag or ((d.tag_letter or d.prefix) + "?" if d.prefix else "?")
         if d.wiring == "pdb" and d.role == "child":
             # (an outlet of a power distribution block: its block's tag and its own number)
@@ -3660,6 +3663,16 @@ class Insert(Entity):
             align = "center" if abs(off) <= 1e-9 else ("left" if off > 0 else "right")
             valign = "middle"
         return Text(self.to_world(spot), text, h, 0.0, align, valign)
+
+    def own_height(self, name):
+        """A symbol's tag's or attribute's own height on the drawing on this copy (its size in
+        label_sizes, paper inches, times label_k), None: the project's Tag height or its
+        block's, as before. Its pin names keep the tag height they always followed."""
+        d = self.defn
+        if d is None or d.kind != "symbol":
+            return None
+        size = self.label_sizes.get(label_size_key(name))
+        return size * (self.label_k or 1.0) if size else None
 
     def _turned(self, name):
         """The angle on the drawing of an attribute turned on this copy (attr_rot), or of a
@@ -3727,6 +3740,11 @@ class Insert(Entity):
                 q = self.to_world(pos)
             if name in self.attr_align:
                 a = dict(a, align=self.attr_align[name][0], valign=self.attr_align[name][1])
+            own = self.own_height(name)
+            if own:
+                # (its own size on this copy: its spot's height, as every reader of it takes
+                # height times scale)
+                a = dict(a, height=own / self.scale)
             out.append((name, q, ang, a))
         return out
 
@@ -4215,7 +4233,7 @@ def paper_sized(e):
     if e.fixed:
         return False
     return isinstance(e, (Text, Dimension, Leader, MText, DashBox, Callout, Detail)) or \
-        (isinstance(e, Insert) and bool(e.tag_h))
+        (isinstance(e, Insert) and bool(e.tag_h or e.label_sizes))
 
 
 def paper_scaled(e, f):
@@ -4230,7 +4248,8 @@ def paper_scaled(e, f):
         return e.copy(height=e.height * f, width=e.width * f)    # (it wraps where it did)
     if isinstance(e, Insert):
         # (its label lines with sizes of their own grow with it: label_k)
-        return e.copy(tag_h=e.tag_h * f, label_k=e.label_k * f if e.label_k else None)
+        return e.copy(tag_h=e.tag_h * f if e.tag_h else None,
+                      label_k=e.label_k * f if e.label_k else None)
     if isinstance(e, Detail):
         # (its frame and what it shows keep their size on paper, as its title)
         return e.copy(height=e.height * f, factor=e.factor * f)
@@ -4683,9 +4702,10 @@ class Sheet:
         old = self.entities.get(ent.id)
         if old is not None:
             self.index.remove(ent.id)
-        if isinstance(ent, Insert) and ent.label_k is None and ent.label:
-            # (a footprint's label lines' sizes are paper inches: this sheet's units for them,
-            # once, as its tag_h took them; before it is drawn or indexed here)
+        if isinstance(ent, Insert) and ent.label_k is None and (ent.label or ent.label_sizes):
+            # (a footprint's label lines' sizes, a symbol's texts' own, are paper inches: this
+            # sheet's units for them, once, as its tag_h took them; before it is drawn or
+            # indexed here)
             ent.label_k = self.k()
             ent._world = ent._bbox = ent._snaps = ent._body = None
         self.entities[ent.id] = ent

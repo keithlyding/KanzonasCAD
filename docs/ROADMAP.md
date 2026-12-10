@@ -257,6 +257,10 @@ nobody understands).
     Stretch stays visible ("I use stretch quite often for wire manipulation"); the Panel's
     Arrange group folded into its Modify group (Align and Distribute shown there: "pretty
     helpful in a panel drawing too"; under More on the Schematic tab).
+  - **A symbol's tag and attributes at sizes of their own** (0.36.8; the owner, Dec 10
+    2026: "I can't edit the height of the labels for schematic symbols??"): the owner's
+    answers: the tag and attributes (not the pin names), per symbol in the Properties panel,
+    as footprints have it.
   - **A layer shown but not printed** (0.36.7; the owner, Dec 10 2026: "Am I able to make a
     layer visible but not printable?", then yes to a Print switch per layer, left out of PDFs
     too): Layers' Print, as AutoCAD's Plot, in Layers... and the layer list; written to DXF
