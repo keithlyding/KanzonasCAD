@@ -251,7 +251,11 @@ nobody understands).
     Wire size with Wire color label, Linear with Aligned dimension on one button each (on the
     Home tab too, decided here, so the three Dimensions groups look alike); Dashed box and
     Dashed polygon on the Panel tab; every shared button shows the last used, kept between
-    runs.
+    runs. The owner's answers on pop-outs: a **More** button with its name (AutoCAD's "too
+    small and they have no text"), the less used commands in it; the Panel's Dimensions
+    group renamed Annotate, Dashed box and Dashed polygon under its More with Units;
+    Stretch stays visible ("I use stretch quite often for wire manipulation"); the Panel's
+    Arrange group folded into Modify's More.
   - **Ethernet cables named by device** (0.36.4; the owner, Dec 10 2026: his team marked
     each drive's Ethernet cable with the drive's tag at both ends, and he asked for it
     automated): a wire layer's Named by device (on for the preset's ETHERNET). The owner's

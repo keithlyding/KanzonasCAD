@@ -22,11 +22,12 @@ and reports come next.</i></p>
 <b>Home</b>, <b>Schematic</b>, <b>Panel</b>, <b>Sheets</b>, <b>Output</b> and <b>View</b>, and
 <b>Block</b> while you edit a block; each
 group of buttons has its name under it (Rail and duct, Dimensions, Numbering...). Move, Copy,
-Rotate, Mirror, Stretch and Erase are on the Schematic and Panel tabs too (Modify), not only Home;
+Rotate, Mirror, Stretch and Erase are on the Schematic and Panel tabs too (Modify; Mirror under
+its More), not only Home;
 the Home tab's Modify group also has <b>Join</b>, <b>Simplify</b> and <b>Explode</b>.
 The Schematic and Panel tabs are laid out alike: what you draw first (Wire and Bus; DIN rail and
 Wire duct), then placing parts (Symbols; Footprints: the same buttons in the same order), Modify,
-Dimensions, the tab's own groups, and Parts, Layers and Settings at the right end. Double-click a
+Dimensions (Annotate on the Panel tab), the tab's own groups, and Parts, Layers and Settings at the right end. Double-click a
 tab name (or <b>Collapse ribbon</b>, Ctrl+F1) to fold it away; click a tab to open it again.
 <b>Ribbon group names</b> (View) turns the names off, for a more compact ribbon, and on
 again. When the window is too narrow for a tab, its groups shrink from the right: big
@@ -37,15 +38,21 @@ still doesn't fit as icons scrolls sideways (the mouse wheel over it).</li>
 the button shows the one you used last (however you started it), even after KanzonasCAD
 restarts. Among them:
 <ul>
-<li><b>Linear dimension</b> and <b>Aligned dimension</b> (Home, Schematic and Panel tabs,
-Dimensions);</li>
+<li><b>Linear dimension</b> and <b>Aligned dimension</b> (Dimensions on the Home and Schematic
+tabs, Annotate on the Panel tab);</li>
 <li><b>Trim wire</b> and <b>Delete wire</b>; <b>Wire size</b> and <b>Wire color label</b>
 (Schematic tab, Edit wires);</li>
-<li><b>Dashed box</b> and <b>Dashed polygon</b> (Schematic tab, Draw, with Ladder; Panel
-tab, Rail and duct);</li>
+<li><b>Dashed box</b> and <b>Dashed polygon</b> (Schematic tab, Draw, with Ladder);</li>
 <li>Insert symbol with the circuits and UDTs, Circle's ways, and the lists on the Output
 tab.</li>
 </ul></li>
+<li>A <b>More</b> button at the end of a group lists the commands used less often; click it
+and pick one. They are on the menus too, with their shortcuts. Schematic tab: Symbols
+(Explode, Tag side, New part...), Modify (Mirror, Align objects, Distribute objects),
+Dimensions (Dimension units), Edit wires (Delete dot, Clean up wires), Numbering (Lock
+numbers..., Numbering source) and Cross-references (Freeze cross-references, Update
+cross-references automatically). Panel tab: Modify (as the Schematic tab's), Annotate
+(Dimension units, Dashed box, Dashed polygon) and Real size (Sheet scale...).</li>
 <li><b>The menus</b>: File, Edit, View, Draw, Modify, then <b>Sheets</b> (adding, moving,
 turning and deleting sheets, Sheet properties, title blocks, revisions), <b>Project</b>
 (Project properties, the Schematic and Panel settings, layers and wire layers, numbering and
@@ -985,7 +992,7 @@ it again (the tag read across). <b>Show or hide attributes...</b> (Library menu;
 Footprints) does the same for every selected symbol and block at once: each attribute any of
 them shows is ticked when shown on all of them, unticked when hidden on all, partly ticked when
 it differs (left so); one undoable step. <b>Tag side</b> (TAGSIDE, TSD; Library menu next to
-it; Schematic tab: Symbols) moves the tags of every selected symbol at once: <b>Left</b>,
+it; Schematic tab: Symbols, under More) moves the tags of every selected symbol at once: <b>Left</b>,
 <b>Right</b>, <b>Above</b> or <b>Below</b> puts each tag (and a strip terminal's number, under
 its tag) just past that side of the symbol's drawing, read across and justified away from it
 (on the right: left-justified); <b>Default</b> puts them back as the block has them; <b>J</b>
@@ -1305,7 +1312,7 @@ theirs as their own. Locked tags stay and their numbers are skipped. Only device
 tag takes the device's new tag, and never makes it skip one.</li>
 <li><b>Along the wires</b> follows a bus however it winds round the sheet (right along the top
 row, down the side and back left along the next, say). <b>Numbering source</b> (NUMSOURCE;
-Schematic tab: Numbering, Project menu): click the symbol the wires start from (the disconnect)
+Schematic tab: Numbering, under More; Project menu): click the symbol the wires start from (the disconnect)
 and the sheet is numbered along the wires from it (its numbering order set to Along the wires,
 or left as the project when the project's is), as you would trace them: each branch off the
 bus in the order its drop leaves the bus, and everything down that branch (its contactor, drive
@@ -1342,7 +1349,7 @@ every one of its poles' numbers free; two terminals tagged alike are one termina
 </ul>
 <h3 id="lock-numbers">Lock numbers</h3>
 <ul>
-<li><b>Lock numbers...</b> (Schematic tab: Numbering, Project menu) locks wire numbers and/or
+<li><b>Lock numbers...</b> (Schematic tab: Numbering, under More; Project menu) locks wire numbers and/or
 device tags as they are, so numbering, Renumber sheet and Update numbers leave them alone:
 <b>The selected objects</b> (select the wires and devices first), <b>This sheet</b>, <b>The
 whole project</b> or <b>These sheets</b>. <b>Unlock</b> in the same window gives them back to
@@ -1451,7 +1458,7 @@ drawings made before 0.36.1. Contactor power contacts (L1-T3), coils
 <h3 id="dashed-box-and-dashed-polygon">Dashed box and Dashed polygon</h3>
 <ul>
 <li><b>Dashed box</b> (DB; Draw menu, the Schematic tab's Draw group and the Panel tab's
-Rail and duct group): a dashed outline around anything, with a note in it, that can belong to
+Annotate group, under More): a dashed outline around anything, with a note in it, that can belong to
 a device or to nothing. Pick two opposite corners; its window asks for the <b>Note</b> (several
 lines; or none), its <b>Justification</b> (where the note sits in the box: <b>Top left</b>,
 the default, inside its top left corner; or top, middle or bottom with left, center or right,
@@ -1473,7 +1480,7 @@ object. Select one (or several, dashed polygons too) and the Properties panel's
 keep their size on paper when the sheet's scale changes, and a DXF gets the thickness as its
 dashes' lineweight.</li>
 <li><b>Dashed polygon</b> (DASHPOLY, DPOLY, DP; Draw menu, beside Dashed box, and the
-Schematic and Panel tabs, the Dashed box button's menu): a dashed box of any shape, for a field
+Schematic tab, the Dashed box button's menu; the Panel tab, Annotate's More): a dashed box of any shape, for a field
 device, an assembly or a part of a drawing that isn't a rectangle. Click its corners one by
 one, as for a polyline (<b>U</b> takes the last one back; the rubber band shows it closed),
 then press Enter or type <b>C</b> to close it: three corners at least, not all in a line. Its
@@ -1524,13 +1531,13 @@ numbers: 0.065 inch (Project properties, Schematic). A project made before 0.18 
 when it is opened, and its cross-references the new size unless it was changed.</li>
 <li>Double-click a coil and untick <b>List its contacts under it</b> to hide its list; untick
 <b>List this contact under its device</b> on a contact to leave it out of the list.</li>
-<li>They follow every change. <b>Update cross-references automatically</b> (Schematic tab,
-Project menu) turns that off for the project: every sheet then keeps what it shows until
+<li>They follow every change. <b>Update cross-references automatically</b> (Schematic tab:
+Cross-references, under More; Project menu) turns that off for the project: every sheet then keeps what it shows until
 <b>Update cross-references</b>.</li>
 </ul>
 <h3 id="freeze-cross-references">Freeze cross-references</h3>
 <ul>
-<li><b>Freeze cross-references</b> (<b>Freeze xrefs</b> on the Schematic tab, Project menu) holds the current sheet's
+<li><b>Freeze cross-references</b> (Schematic tab: Cross-references, under More; Project menu) holds the current sheet's
 references as they are, for a sheet that has been issued; Update cross-references leaves it
 alone until you untick Freeze. It freezes only the cross-references: to keep a sheet's wire
 numbers and device tags as they are, use <b>Lock numbers...</b>.</li>
@@ -1946,7 +1953,7 @@ wires leave the point three or more ways. Two wires meeting end to end get no do
 turning a corner. A wire carried on from a free end of another
 joins it into one wire, with no dot; carried on from a point that is already a bend, or where
 two wires already meet end to end, it makes three: a dot (on the screen both look like the end
-of one wire). <b>Delete dot</b> (DELDOT, DD; Modify menu, Schematic tab: Edit wires): click a
+of one wire). <b>Delete dot</b> (DELDOT, DD; Modify menu, Schematic tab: Edit wires, under More): click a
 dot and it goes from the drawing, the print and the PDF; the wires still join there. Click the
 same spot again (or Undo) to bring it back; keep clicking, Enter ends. It is kept with the
 sheet.</li>
@@ -2032,7 +2039,7 @@ contact from a rung and the rung is whole again, with its wire number; a 3-pole 
 leaves its three wires whole. Wires are joined only where two pins face each other in line,
 each with one wire carrying straight on. <b>Erase</b> (the Delete key) still just erases,
 leaving the gap.</li>
-<li><b>Clean up wires</b> (WIRECLEAN): cleans the selected wires, or every wire on the sheet
+<li><b>Clean up wires</b> (WIRECLEAN; under the group's More): cleans the selected wires, or every wire on the sheet
 when none is selected, in one step (Undo puts it back): wires of no length and extra points
 (repeated, or in the middle of a straight run) go, a wire drawn over another goes, and two
 wires meeting end to end with nothing else there (no pin, no third wire) become one. A wire
@@ -3114,7 +3121,7 @@ crosshair</b> runs its lines across the whole view.</li>
 on every sheet, forever. Each sheet has <b>one scale</b> that only sets how big it prints.</p>
 <h3 id="sheet-scale">Sheet scale</h3>
 <ul>
-<li><b>Sheet scale...</b> (Panel tab) shows the sheet at its paper size with your drawing
+<li><b>Sheet scale...</b> (Panel tab: Real size, under More) shows the sheet at its paper size with your drawing
 inside at the scale you pick, says what the scale means in plain words ("1 inch on paper = 4
 inches of panel") and how much of the room the drawing takes, in green when it fits, amber
 when it fits but not where it is (something would run past the border or lie over the title
@@ -3189,15 +3196,15 @@ have a SCALE cell; Edit title block adds it to one of your own).</li>
 </ul>
 <h3 id="align-and-distribute-objects">Align and Distribute objects</h3>
 <ul>
-<li><b>Align objects</b> (ALIGNOBJ, ALO; Modify menu; Panel tab: Arrange; Schematic tab:
-Modify) lines up footprints, DIN rail, duct, symbols or anything else: select them, choose <b>Left</b>, <b>Center</b>, <b>Right</b>,
+<li><b>Align objects</b> (ALIGNOBJ, ALO; Modify menu; Schematic and Panel tabs:
+Modify, under More) lines up footprints, DIN rail, duct, symbols or anything else: select them, choose <b>Left</b>, <b>Center</b>, <b>Right</b>,
 <b>Top</b>, <b>Middle</b> or <b>Bottom</b> (L, C, R, T, M, B), then click the one to line
 them up with, or press Enter to line them up with the selection's own outer edge (or its
 middle). Each moves only straight across (Left, Center, Right) or straight up and down (Top,
 Middle, Bottom), by its outline, and wires on a moved symbol's pins follow, square; one Undo
 puts them back.</li>
-<li><b>Distribute objects</b> (DISTRIBUTE, DIST; Modify menu; Panel tab: Arrange; Schematic
-tab: Modify) spreads three or more selected objects out evenly: <b>Horizontally</b> or <b>Vertically</b> (H, V). The two
+<li><b>Distribute objects</b> (DISTRIBUTE, DIST; Modify menu; Schematic and Panel
+tabs: Modify, under More) spreads three or more selected objects out evenly: <b>Horizontally</b> or <b>Vertically</b> (H, V). The two
 outermost stay where they are and the others move straight across (or straight up and down)
 so the gaps between them are equal. With Snap on, each move is rounded to the snap spacing, so
 symbols' pins stay on the grid and wires still meet them (the gaps can then differ by up to
@@ -3363,7 +3370,7 @@ in.</li>
 <h3 id="dimensions">Dimensions</h3>
 <ul>
 <li><b>Linear dimension</b> (DLI) and <b>Aligned dimension</b> (DAL), Draw menu and the Home,
-Schematic and Panel tabs (Dimensions, one button: its arrow lists both), measure the true distance, so they're right at any scale; they show inches with two
+Schematic and Panel tabs (Dimensions; Annotate on the Panel tab; one button: its arrow lists both), measure the true distance, so they're right at any scale; they show inches with two
 decimals (12.50") or, as Project properties, Panel, <b>Dimension units</b> says, fractional
 to the nearest 1/8, 1/16, 1/32 or 1/64 (1-9/16", 3/4"). Changing it there changes the
 dimensions already drawn too, unless you untick <b>Change the dimensions already drawn
@@ -3374,8 +3381,8 @@ and the line; they go on layer DIMENSIONS (its color: Project properties, Panel)
 layer is off, placing a dimension turns it on (the command line says so; Undo turns it off
 again with the dimension), so the dimension doesn't vanish as it's placed. The same goes for a
 leader, and for a duct or rail on its layer. Dimension text height: Project properties.</li>
-<li><b>Dimension units</b> (DIMUNITS, DU; Modify menu, and Dimensions on the Home, Schematic and
-Panel tabs): the selected dimensions, or dimensions you click (Enter when done), read
+<li><b>Dimension units</b> (DIMUNITS, DU; Modify menu, the Home tab's Dimensions, and under More
+in the Schematic tab's Dimensions and the Panel tab's Annotate): the selected dimensions, or dimensions you click (Enter when done), read
 <b>D</b> decimal or <b>F</b> fractional (to the project's precision, 1/16 unless it says
 another), or type the precision: 1/8, 1/16, 1/32, 1/64. Each dimension keeps its own.</li>
 </ul>
@@ -3394,7 +3401,7 @@ lines starts a selection window there, as in AutoCAD. On screen a fill is under 
 so the lines and texts on them stay readable. DXF and DWG hatches come in as hatches (their
 pattern: ANSI31 and ANSI37 by name, any other as its lines), and go out as HATCH
 entities.</li>
-<li><b>Leader</b> (LE; Draw menu and the Home, Schematic and Panel tabs, Dimensions) points at a part with an arrow
+<li><b>Leader</b> (LE; Draw menu and the Home and Schematic tabs' Dimensions, the Panel tab's Annotate) points at a part with an arrow
 and says something about it: AutoCAD's leader and multileader in one. Pick the arrow's point
 (on the part), then one or more points where the line goes, and press Enter. Then type the
 <b>note</b> and press Enter (or Enter alone for no text), or type <b>B</b> for a

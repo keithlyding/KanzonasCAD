@@ -11,10 +11,15 @@ build fails without them.
 **New**
 - The note in a dashed box or dashed polygon can be justified like other text: top, middle
   or bottom, and left, center or right (in its window and in Properties).
-- Dashed box and Dashed polygon are on the Panel tab too.
+- Dashed box and Dashed polygon are on the Panel tab too, in its Annotate group (the
+  Dimensions group renamed).
 - A less crowded ribbon: Trim wire and Delete wire share a button, as do Wire size and Wire
   color label, and Linear and Aligned dimension. A shared button shows the command you used
   last, and still does the next time you start KanzonasCAD.
+- A **More** button, with its name on it, at the end of several groups on the Schematic and
+  Panel tabs lists the commands used less often (Mirror, Align objects, Distribute objects,
+  Explode, Tag side, Delete dot, Clean up wires, Lock numbers, Dimension units...). The
+  Panel tab's Arrange group is gone: Align and Distribute are under Modify's More.
 
 ## 0.36.4
 

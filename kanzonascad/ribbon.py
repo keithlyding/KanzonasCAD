@@ -10,7 +10,7 @@ does: the owner, 0.18, "the schematic ribbon goes off the screen"); one still to
 sideways (mouse wheel).
 """
 
-from PySide6.QtCore import Qt, QSize, Signal
+from PySide6.QtCore import Qt, QEvent, QSize, Signal
 from PySide6.QtWidgets import (QTabWidget, QWidget, QHBoxLayout, QVBoxLayout, QGridLayout,
                                QToolButton, QLabel, QFrame, QSizePolicy, QScrollArea, QMenu)
 
@@ -129,6 +129,43 @@ class SplitButton(QToolButton):
 
     def minimumSizeHint(self):
         return self.sizeHint()
+
+
+class MoreButton(QToolButton):
+    """A group's More button (the owner, Dec 10 2026: "what autocad does... a little pop out
+    button in applicable sections. The lesser used stuff can go in there. But auto cad's pop
+    out buttons are too small and they have no text"): a button named More, as big as its
+    group's others, listing the group's less used commands with their icons and names. Made by
+    more_button."""
+
+    def __init__(self, actions, parent=None):
+        super().__init__(parent)
+        self.setObjectName("more")
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setPopupMode(QToolButton.InstantPopup)
+        menu = QMenu(self)
+        menu.addActions(actions)
+        self.setMenu(menu)
+        self.setText("More")
+        self.setToolTip("More: " + ", ".join(a.iconText() for a in actions))
+        self.setAutoRaise(True)
+        self._icon()
+
+    def _icon(self):
+        from . import theme
+        self.setIcon(theme.icon("more"))
+
+    def changeEvent(self, e):
+        # (the light or dark theme switched: its icon in the new one, as the actions' are)
+        if e.type() == QEvent.PaletteChange:
+            self._icon()
+        super().changeEvent(e)
+
+
+def more_button(actions):
+    """A More button (MoreButton) for actions, or None when there is none."""
+    actions = [a for a in actions if a is not None]
+    return MoreButton(actions) if actions else None
 
 
 def _remembered(key):

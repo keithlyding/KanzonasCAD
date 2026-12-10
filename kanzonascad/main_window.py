@@ -979,7 +979,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
     CIRCLE_KEYS = ("circle", "circle_d", "circle_2p", "circle_3p", "circle_ttr")
 
     def _build_ribbon(self):
-        from .ribbon import Ribbon, split_button
+        from .ribbon import Ribbon, more_button, split_button
         a = self.acts
         # the current layer and the layer list, on the Home tab and again on the Panel tab
         # (each tab its own widgets, kept the same: _fill_layers)
@@ -1050,57 +1050,60 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # (Insert circuit and Save circuit on Insert symbol's button menu: the tab as
             # wide as before, 0.29)
             # (and the UDTs, 0.30)
+            # (the owner, Dec 10 2026: "the schematic tab is getting really crowded... combine
+            # delete wire and trim wire, linear and aligned dimensions, and color label and wire
+            # size", each button showing the one used last, SplitButton; and "a little pop out
+            # button in applicable sections. The lesser used stuff can go in there", More,
+            # with his list, "except I use stretch quite often")
             ("Symbols", "small", [split_button([a["insert_symbol"], a["insert_circuit"],
                                                 a["save_circuit"], a["insert_udt"],
                                                 a["make_udt"], a["udt_props"],
                                                 a["update_udt"], a["detach_udt"]]),
                                   a["make_block"], a["edit_block"],
-                                  a["block_props"], a["explode"], a["attr_vis"], a["tag_side"],
-                                  a["del_comp"],
-                                  a["new_part"]]),
+                                  a["block_props"], a["attr_vis"], a["del_comp"],
+                                  more_button([a["explode"], a["tag_side"], a["new_part"]])]),
             # (the owner: "Copy is not included in schematic and needs to be")
             # (Align objects and Distribute objects too: the owner, 0.21.2, "I need alignment
             # and distribution on the schematic sheet too"; wires on a moved symbol's pins
             # follow)
-            ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["mirror"], a["stretch"],
-                                 a["erase"], a["align_obj"], a["distribute"]]),
-            # (the owner, Dec 10 2026: "the schematic tab is getting really crowded... combine
-            # delete wire and trim wire, linear and aligned dimensions, and color label and wire
-            # size"; each button shows the one used last: SplitButton)
+            ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["stretch"], a["erase"],
+                                 more_button([a["mirror"], a["align_obj"], a["distribute"]])]),
             ("Dimensions", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),
-                                      a["leader"], a["dim_units"]]),
+                                      a["leader"], more_button([a["dim_units"]])]),
             ("Edit wires", "large", [split_button([a["trim_wire"], a["del_wire"]]),
                                      a["wire_label"],
                                      split_button([a["wire_size"], a["wire_color"]]),
-                                     a["del_dot"], a["clean_wires"]]),
+                                     more_button([a["del_dot"], a["clean_wires"]])]),
             ("On the wire", "large", [a["scoot"], a["align_dev"], a["term_junctions"],
                                      a["fan"]]),
-            ("Numbering", "large", [a["update_numbers"], a["renumber"], a["lock_numbers"],
-                                    a["num_source"]]),
+            ("Numbering", "large", [a["update_numbers"], a["renumber"],
+                                    more_button([a["lock_numbers"], a["num_source"]])]),
             ("Cross-references", "large", [a["trace_panel"], a["sig_arrows"], a["xref_update"],
-                                           a["xref_freeze"], a["xref_auto"]]),
+                                           more_button([a["xref_freeze"], a["xref_auto"]])]),
             ("Layers", "small", [self.sch_layer_box, self.sch_layer_states, a["layers"],
                                  a["object_color"], a["lay_off"], a["lay_on"],
                                  a["wire_layers"]]),
             ("Settings", "small", [a["schematic_settings"]]),
         ])
         r.add_tab("Panel", [
-            # (Dashed box and Dashed polygon on the panel too: the owner, Dec 10 2026)
-            ("Rail and duct", "large", [a["rail"], a["duct"],
-                                        split_button([a["dash_box"], a["dash_poly"]])]),
+            ("Rail and duct", "large", [a["rail"], a["duct"]]),
             ("Footprints", "small", [a["insert_footprint"], a["make_block"], a["edit_block"],
                                      a["block_props"], a["explode"], a["attr_vis"],
                                      split_button([a[k] for k in self.LABEL_KEYS])]),
             # (Align objects and Distribute objects too: the owner, 0.21.2, "I need alignment
             # and distribution on the schematic sheet too"; wires on a moved symbol's pins
             # follow)
-            ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["mirror"], a["stretch"],
-                                 a["erase"], a["align_obj"], a["distribute"]]),
-            ("Dimensions", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),
-                                      a["leader"], a["dim_units"]]),
+            # (as on the Schematic tab; Align and Distribute only here now, the Arrange group
+            # that repeated them gone: the owner, Dec 10 2026)
+            ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["stretch"], a["erase"],
+                                 more_button([a["mirror"], a["align_obj"], a["distribute"]])]),
+            # (Dashed box and Dashed polygon on the panel too, under More with Units: the
+            # owner, Dec 10 2026, "Annotate group")
+            ("Annotate", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),
+                                    a["leader"],
+                                    more_button([a["dim_units"], a["dash_box"], a["dash_poly"]])]),
             # (Detail view, 0.33: a blowup of a part of a panel, on this sheet or another)
-            ("Real size", "small", [a["scale"], a["sheet_scale"], a["detail"]]),
-            ("Arrange", "large", [a["align_obj"], a["distribute"]]),
+            ("Real size", "small", [a["scale"], a["detail"], more_button([a["sheet_scale"]])]),
             # (Terminal strips: on the Panel tab, as AutoCAD Electrical's terminal strip editor)
             ("Terminals", "large", [a["terminal_strips"], a["term_fp_num"],
                                     a["terminal_labels"]]),

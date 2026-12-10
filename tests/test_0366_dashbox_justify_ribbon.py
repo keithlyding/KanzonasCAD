@@ -6,10 +6,15 @@
 - "the schematic tab is getting really crowded... combine delete wire and trim wire, linear and
   aligned dimensions, and color label and wire size. For all things combined, the last used
   needs to be the one that's visible": a split button shows the command used last, however it
-  was started, and keeps showing it after the program is closed and opened again."""
+  was started, and keeps showing it after the program is closed and opened again.
+- "a little pop out button in applicable sections. The lesser used stuff can go in there. But
+  auto cad's pop out buttons are too small and they have no text": a More button, named, as
+  big as its group's others; the list he agreed to, "except I use stretch quite often"; on the
+  Panel tab an Annotate group, Dashed box and Dashed polygon under its More."""
 import json
 import unittest
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QDialog
 
 from tests.util import APP, window, type_in
@@ -17,7 +22,7 @@ from tests.util import APP, window, type_in
 from kanzonascad import commands as C
 from kanzonascad import model as M
 from kanzonascad import paths
-from kanzonascad.ribbon import SplitButton
+from kanzonascad.ribbon import MoreButton, SplitButton
 
 BOX = [(1.0, 5.0), (7.0, 5.0), (7.0, 1.0), (1.0, 1.0)]
 
@@ -153,12 +158,55 @@ class InTheAppTest(unittest.TestCase):
     def test_the_buttons_combined(self):
         for tab, pairs in (("Schematic", (("trim_wire", "del_wire"), ("wire_size", "wire_color"),
                                           ("dim_linear", "dim_aligned"))),
-                           ("Panel", (("dash_box", "dash_poly"),
-                                      ("dim_linear", "dim_aligned"))),
+                           ("Panel", (("dim_linear", "dim_aligned"),)),
                            ("Home", (("dim_linear", "dim_aligned"),))):
             for a, b in pairs:
                 btn = self.holding(tab, a)
                 self.assertIn(self.win.acts[b], btn.menu().actions())
+
+    def groups(self, tab):
+        r = self.win.ribbon
+        page = r.widget(r.tab_index(tab))
+        r.setCurrentWidget(page)
+        r.fit(4000)
+        return {g.box.findChildren(type(g.box.layout().itemAt(1).widget()))[-1].text(): g
+                for g in r._groups[page.widget()]}
+
+    def more_of(self, tab, group):
+        got = [w for w in self.groups(tab)[group].widgets if isinstance(w, MoreButton)]
+        self.assertEqual(len(got), 1, "one More on %s, %s" % (tab, group))
+        return got[0]
+
+    def test_more_buttons(self):
+        a = self.win.acts
+        want = {("Schematic", "Symbols"): ("explode", "tag_side", "new_part"),
+                ("Schematic", "Modify"): ("mirror", "align_obj", "distribute"),
+                ("Schematic", "Dimensions"): ("dim_units",),
+                ("Schematic", "Edit wires"): ("del_dot", "clean_wires"),
+                ("Schematic", "Numbering"): ("lock_numbers", "num_source"),
+                ("Schematic", "Cross-references"): ("xref_freeze", "xref_auto"),
+                ("Panel", "Modify"): ("mirror", "align_obj", "distribute"),
+                ("Panel", "Annotate"): ("dim_units", "dash_box", "dash_poly"),
+                ("Panel", "Real size"): ("sheet_scale",)}
+        for (tab, group), keys in want.items():
+            m = self.more_of(tab, group)
+            self.assertEqual(m.menu().actions(), [a[k] for k in keys], (tab, group))
+            # (named, and as big as the group's other buttons: not AutoCAD's tiny arrow)
+            self.assertEqual(m.text(), "More")
+            self.assertNotEqual(m.toolButtonStyle(), Qt.ToolButtonIconOnly, (tab, group))
+            others = [w for w in self.groups(tab)[group].widgets if w is not m]
+            self.assertGreaterEqual(m.sizeHint().height(),
+                                    min(w.sizeHint().height() for w in others))
+            # (not shown on the group itself as well)
+            shown = {w.defaultAction() for w in others if hasattr(w, "defaultAction")}
+            self.assertFalse(shown & {a[k] for k in keys}, (tab, group))
+        # (Stretch stays out on the button row: "I use stretch quite often")
+        for tab in ("Schematic", "Panel"):
+            row = {w.defaultAction() for w in self.groups(tab)["Modify"].widgets
+                   if not isinstance(w, MoreButton)}
+            self.assertIn(a["stretch"], row)
+        self.assertNotIn("Arrange", self.groups("Panel"))
+        self.assertNotIn("Dimensions", self.groups("Panel"))
 
     def test_the_last_used_is_shown_and_remembered(self):
         trim = self.holding("Schematic", "trim_wire")
