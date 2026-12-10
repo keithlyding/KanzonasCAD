@@ -88,7 +88,8 @@ def trim(ent, click, cutters, short=None):
         if c.id == ent.id:
             continue
         crossings.extend(entity_intersections(ent, c))
-    keep = dict(layer=ent.layer, color=ent.color)
+    # (its pieces keep its layer, color and line type)
+    keep = dict(layer=ent.layer, color=ent.color, dash=getattr(ent, "dash", None))
     if isinstance(ent, Wire):
         keep["_wire"] = ent      # (its pieces stay wires, with its number)
 

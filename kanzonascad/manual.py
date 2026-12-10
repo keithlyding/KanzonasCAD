@@ -60,7 +60,8 @@ let go to give it a window of its own (see <b>Windows and two screens</b>).</li>
 show it, double-click to open its properties, right-click for more (<b>Open in a new window</b>,
 <b>Print...</b>). Ctrl+click and Shift+click select several sheets without changing the one
 shown: to print them, to delete them (<b>Delete sheet</b>), or to change them together in
-<b>Sheet properties...</b> (see below). To put sheets in order, click the <b>lock</b> above the
+<b>Sheet properties...</b> (see below). Going to another sheet any other way (Ctrl+Tab, a
+shortcut, a cross-reference) highlights that sheet alone. To put sheets in order, click the <b>lock</b> above the
 list to unlock it (it says <b>Unlocked</b>) and drag a sheet, or several selected, to where
 it goes: one step, so Undo puts the order back. The lock is on to start, so a sheet isn't
 moved by a slip of the mouse, and it stays as you leave it. Move sheet up and Move sheet down
@@ -105,7 +106,7 @@ its Sheet properties too. So adding,
 removing or moving a panel page never changes a schematic page's number, nor its wire numbers
 and tags. The Roman page is everywhere a page number is: grid references and cross-references
 (ii-D1), the title block, the Sheets panel, reports and the wire numbers and tags numbering
-gives on a panel page (ii01, CRii01). The title block's {{Sheets}} still counts every sheet;
+gives on a panel page (ii01, CRII01). The title block's {{Sheets}} still counts every sheet;
 <code>{{Sheet}} OF {{Last sheet}}</code> gives the last page's number instead. A page number typed in Sheet
 properties stays as typed. Turning it on or off renumbers the pages it changes, and their
 unlocked wire numbers and tags follow, in one step (Undo takes it back). The printed set and
@@ -201,7 +202,8 @@ with objects selected, picking a layer moves them to it. The Schematic tab's box
 <p>As in AutoCAD, every object takes its <b>layer's color</b> (ByLayer) unless you give it its
 own: select it and use <b>Color...</b> (Modify menu, or the Layers group of the Home,
 Schematic and Panel tabs) to pick a color, or to set it back to ByLayer. A symbol or footprint's lines follow the color of the
-layer it sits on, or its own color if you gave it one.</p>
+layer it sits on, or its own color if you gave it one. A layer's <b>line type</b> works the
+same way (Continuous or Dashed, clicked in Layers; see Dashed lines and wires).</p>
 <p><b>Wire layers</b> are WIRES, a layer named WIRE..., one with a gauge or wire color, one Add
 wire layers made, and one made in Project properties, Wire layers. Each sheet has a <b>default
 wire layer</b>, saved with the project: its own (Sheet properties: <b>Wire layer</b>) or, set
@@ -1081,6 +1083,9 @@ page, below; four past 999). On page 6 that's <b>CR601</b>, CR602, <b>M601</b>, 
 page 12, CR1201. The <code>CR?</code> you may have seen before means a device still waiting
 for a number (Renumber sheet gives it one); in an IEC project it shows its letter, <code>K?</code>.
 A contact not yet linked to a device shows the same.</p>
+<p><b>Tags are always in capitals.</b> A tag typed in lowercase (in the attributes window or
+the Properties panel) turns to capitals as you type, and one in a drawing opened or pasted is
+put in capitals too: cr601 becomes CR601.</p>
 <p><b>IEC 81346 letters</b>: in a project whose <b>Symbol standard</b> is IEC 60617 (Project
 properties, Schematic), the tag is made of the device's IEC 81346-2 class letter instead of its
 symbol's prefix, by what the device does: <b>K</b> control relays, timing relays and PLC
@@ -1182,9 +1187,10 @@ footprint in the project is tagged like <b>TB901-1</b> with no Terminal number (
 0.31.1, which made each a strip of its own), it asks once whether to read them as strip TB901,
 terminal 1: <b>Yes</b> gives each its strip's tag and its Terminal number (linked to the
 Terminal strip TB901 when there is one; footprints then link to the schematic terminals of the
-same strip and number), in the same Undo step; one whose number is on its strip already for
-another terminal (another footprint, for a footprint) is left as it is, and the command line
-names it. <b>No</b> leaves them all. Renumber sheet doesn't ask.</li>
+same strip and number), in the same Undo step. A terminal whose number is already on its strip
+for another terminal (another footprint, for a footprint), including one just given in the same
+step, is left as it is, and the command line names it. A terminal block of several poles needs
+every one of its poles' numbers free; two terminals tagged alike are one terminal drawn twice. <b>No</b> leaves them all. Renumber sheet doesn't ask.</li>
 <li><b>Lock numbers...</b> (Schematic tab: Numbering, Project menu) locks wire numbers and/or
 device tags as they are, so numbering, Renumber sheet and Update numbers leave them alone:
 <b>The selected objects</b> (select the wires and devices first), <b>This sheet</b>, <b>The
@@ -1420,6 +1426,34 @@ found). Picking something else meanwhile drops the older look-up.</li>
 command line when you go to it, and the list is made again.</li>
 </ul>
 
+<h2 id="line-types">Dashed lines and wires (Line type)</h2>
+<p>As with colors, every wire, line, polyline, rectangle, arc and circle takes its
+<b>layer's line type</b> (ByLayer), as in AutoCAD, unless you give it its own. In <b>Layers</b>
+(and Project properties' <b>Wire layers</b> tab), click a layer's <b>Line type</b> to switch it
+between <b>Continuous</b> and <b>Dashed</b>: everything on it that is ByLayer is drawn that way at
+once (a "Field wiring" wire layer drawn dashed, say, so every wire drawn on it is dashed). One
+step of Undo takes it back.</p>
+<p>To override it, select the objects and set <b>Line type</b> in the Properties panel:
+<b>ByLayer</b> (the layer's), <b>Continuous</b> (drawn whole whatever the layer) or
+<b>Dashed</b>; one step of Undo for all selected. A dashed wire is a wire like any other: its
+wire number, connection dots, taps, pins and reports are the same; only its drawing changes.</p>
+<p>The dashes and gaps are 1/16 inch long on paper (the same as the dashed links between the poles
+of the built-in disconnects and breakers, so a line you add to one matches them), at the sheet's scale (a 1:4
+sheet's are four times longer in the drawing), and keep that size when the sheet's scale
+changes. Each side of a polyline, and each line, wire and arc, starts and ends with a dash, so
+corners and ends are drawn; a circle's dashes are spaced evenly all round. Dashed lines show the
+same on the screen, in print and in a PDF, and Copy, Move, Offset, Join, Trim and a symbol
+placed on a wire (cutting it) keep their own line type.</p>
+<p>In <b>Edit block...</b> the same goes for a symbol's or footprint's own lines: for a dashed
+link between poles (a 4th pole added to a disconnect, say), draw the link, select it and set
+it to Dashed, then save the block; every copy placed shows it dashed, bigger with a symbol
+placed bigger. A block's lines left ByLayer are drawn whole, whatever layer it is placed on.</p>
+<p>DXF export gives a dashed layer the line type KZDASHED, its ByLayer objects scaled to the
+sheet, and writes an object's own Dashed or Continuous with it, so they stay dashed and
+editable in AutoCAD. When you open a DXF, lines drawn with a dashed line type (DASHED, HIDDEN,
+CENTER or the drawing's own, set on the line or its layer) stay dashed, with the dash length
+the drawing gave them (its line type scales included).</p>
+
 <h2>The Properties panel</h2>
 <p><b>Properties</b> (Ctrl+1; Modify menu) opens a panel, as AutoCAD's Properties palette,
 showing everything about what is selected, so you don't have to double-click or right-click
@@ -1430,7 +1464,8 @@ docks at the right to start; drag its title to the left side or the bottom, or o
 to float it; where it is and whether it is open are kept for next time.</p>
 <ul>
 <li><b>General</b>, for anything: its kind, <b>Layer</b> (a list), <b>Color</b> (ByLayer, a
-few colors, or Other... for any), and where it makes sense its <b>Position X</b> and <b>Y</b>
+few colors, or Other... for any), for wires, lines, polylines, rectangles, arcs and circles
+its <b>Line type</b> (ByLayer, Continuous or Dashed: see Dashed lines and wires), and where it makes sense its <b>Position X</b> and <b>Y</b>
 (its insertion point, in drawing inches) and <b>Rotation</b> (turned about that point; a symbol
 moved this way takes its wires with it). For a symbol or footprint, Position X and Y are where
 it is placed: type a value and it moves there, its wires with it, in one step of Undo. They
@@ -2308,7 +2343,9 @@ changes what they list (a part added, erased, retagged or given a catalog number
 added, moved or renumbered) draws them again in that same step, and one Undo puts both back;
 moving a part or drawing wires leaves them as they are. Drawn again, they take away only the
 table they drew: what you draw or paste on their pages stays, even copies of the table's own
-lines and texts. A report's pages are all laid out alike (paper size, scale, zones, turn):
+lines and texts. When one of them needs fewer pages, a page it no longer needs is taken
+away, but one you drew on stays as a sheet of its own, with only the table taken off it. A
+report's pages are all laid out alike (paper size, scale, zones, turn):
 change one page of the bill of materials or the table of contents and its other pages take
 the change in that same step. The other reports' pages take their first page's layout when
 they are drawn again.
@@ -2662,7 +2699,8 @@ attributes, the window's <b>Number</b> picks one of them instead of the texts (I
 22 selected blocks), and each block that has it gets the next number in the order: blocks
 side by side whose boxes' middles are within half a block's height make a row (within half its
 width, a column), wherever each one's insertion point is, so drives of different sizes on one
-rail are one row. Each is changed as its attributes window would change it (a footprint's
+rail are one row; a block wholly above another (their boxes not side by side at all) is never
+in its row, even when other selected blocks are tall enough to reach both. Each is changed as its attributes window would change it (a footprint's
 attribute linked to its device's changes on the device too); one Undo puts them back. (Before
 0.35.2 the command was Number texts and numbered only texts.)
 <b>Tags of devices:</b> with devices selected (coils, pushbuttons, drives...), or footprints
@@ -2957,7 +2995,9 @@ the block with its copies updated then asks whether the copies already placed sh
 too: Yes replaces each one's own choice of lines, in the same step (Undo takes it back).
 <b>A size for each line:</b> a footprint block can give each of its label lines a text size
 of its own (Block properties..., <b>Label lines</b>: a size beside Tag, Part number, each
-rating and the rest, in inches on paper; blank takes the project's Footprint label height),
+rating and the rest, and any other line the drawing's copies show, such as an attribute of their
+device or a joined line (one made of several attributes, as an IP address: see Joined lines); in inches on paper; blank takes the project's Footprint
+label height),
 and a placed copy can have its own over its block's: double-click it, and in <b>Shown on
 it</b> set a line's <b>Text size</b> (blank: the block's, its size shown greyed, else the
 project's). A line takes its copy's size, then its block's, then the project's: changing the

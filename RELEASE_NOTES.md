@@ -6,6 +6,42 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36
+
+**New**
+- Dashed lines and wires, by layer as in AutoCAD. Click a layer's Line type in Layers (or
+  Project properties, Wire layers) to switch it between Continuous and Dashed: everything on
+  it follows, such as a "Field wiring" wire layer whose wires are all dashed.
+- Any wire, line, polyline, rectangle, arc or circle can have its own Line type in the
+  Properties panel: ByLayer, Continuous or Dashed. The dashes match the links between the
+  poles of the built-in disconnects, so a 4th pole's link added in Edit block looks like the
+  rest. Thanks to Benji for finding this.
+- Dashed lines and wires stay dashed in print, PDF and DXF.
+- Tags are always in capitals: one typed in lowercase turns to capitals as you type, and a
+  drawing's lowercase tags are put in capitals when it is opened (cr601 becomes CR601).
+
+**Fixed**
+- Switching sheets with Ctrl+Tab or a shortcut no longer leaves the sheet before highlighted
+  in the Sheets panel too: only the sheet shown is, unless you pick several with Ctrl or
+  Shift.
+- Block properties offers a size and angle for every label line the drawing's footprints
+  show, including an attribute of their device or a line joined in the project, each listed
+  once.
+- Number could count a block clearly above another as in its row, numbering them out of
+  order, when a much bigger block was selected with them.
+- A terminal block of several poles drawn twice under one tag (on two sheets) took the wire
+  labels away from footprints numbered as the other one's poles.
+- With one pole of a terminal block of several poles jumpered, the footprints of its other
+  poles lost their wire labels.
+- A dimension whose line sat exactly half its text height from its points could lose or gain
+  two snap points after being moved away and back.
+- A bill of materials or table of contents that got a page shorter took away its last page
+  with whatever you had drawn there. That page now stays as a sheet of its own, with only the
+  table taken off it.
+- Update numbers, reading old tags such as TB901-1 as a strip's terminals, could give a
+  terminal block of several poles numbers it had just given to other terminals in the same
+  step, so two terminals had one number. That block is now left as it is and named.
+
 ## 0.35.9
 
 **Fixed**

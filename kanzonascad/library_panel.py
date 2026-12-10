@@ -533,11 +533,13 @@ def part_dialog(parent, library, part=None, symbol=None, footprint=None, manufac
     return p
 
 
-def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help=None):
+def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help=None,
+                         shown=()):
     """What Make block asks after the base point; with defn, a library block's Properties...
     (filled in from it, its kind fixed, no "replace" box; the pin names rename its pins in
-    order). on_help(anchor): opens the user manual there (the "?" button). Returns a dict or
-    None."""
+    order). on_help(anchor): opens the user manual there (the "?" button). shown: label lines
+    the drawing's copies show that the block doesn't list (a device's attribute, a line joined
+    in the project), offered a size too. Returns a dict or None."""
     title = "Make block" if defn is None else "%s: properties" % defn.name
     dlg = QDialog(parent)
     dlg.setWindowTitle(title)
@@ -635,7 +637,7 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     sizes = joins = None
     if defn is not None:
         sizes = label_sizes_table(defn.label_sizes, defn.label_rot, defn.label_as_set,
-                                  M.footprint_attrs(defn), defn.label_show)
+                                  M.footprint_attrs(defn) + list(shown), defn.label_show)
         form.addRow("Label lines", sizes)
         # (lines made of its attributes: the owner, Dec 8 2026, an IP address from its
         # network's first three numbers and each drive's own)
@@ -733,14 +735,28 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     return out
 
 
+def caps_as_typed(edit):
+    """A line edit whose letters turn to capitals as they are typed (a tag: tags are always in
+    capitals, the owner, Dec 10 2026), the cursor kept where it was."""
+    def up(text):
+        if text != text.upper():
+            at = edit.cursorPosition()
+            edit.setText(text.upper())
+            edit.setCursorPosition(at)
+    edit.textEdited.connect(up)
+
+
 def label_size_lines(keys=()):
     """The label lines a footprint's sizes are offered for (Block properties, Label text
     sizes; a copy's attributes window): tag, part number, description, block name, the
     ratings a linked device gives it, then any other key given (its block's own attributes and
     joined lines, footprint_attrs)."""
     from .tags import LINKED_ATTRS
-    out = [M.label_size_key(k) for k in list(M.LABELS) + list(LINKED_ATTRS)]
-    out += [k for k in (M.label_size_key(k) for k in keys) if k not in out]
+    out = []
+    for k in list(M.LABELS) + list(LINKED_ATTRS) + list(keys):
+        k = M.label_size_key(k)
+        if k not in out:
+            out.append(k)               # (once each: a line can come from several of them)
     return out
 
 
@@ -945,6 +961,8 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
                 and tags.own_default(ins.defn, k):
             # (left empty, the footprint's own: shown greyed, 0.18.6)
             e.setPlaceholderText("%s (the footprint's)" % tags.own_default(ins.defn, k))
+        if k == "TAG" and M.caps_tagged(ins):
+            caps_as_typed(e)
         edits[k] = e
         form.addRow(labels[k], e)
     # what the symbol shows besides its tag (a terminal's number, a PLC point's address)
@@ -1219,6 +1237,8 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
     out = dict(ins.attrs)
     for k, e in edits.items():
         out[k] = e.text().strip()
+    if out.get("TAG") and M.caps_tagged(ins):
+        out["TAG"] = out["TAG"].upper()     # (tags are always in capitals)
     if not out.get("LOC"):
         out.pop("LOC", None)            # (no location of its own: its sheet's)
     if not out.get("TERM") and kind_of(ins) == "footprint":

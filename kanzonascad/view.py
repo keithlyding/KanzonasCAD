@@ -1479,7 +1479,7 @@ class CadView(QWidget):
         return (self.width(), self.height(), self.devicePixelRatioF(), self.scale,
                 self.center, self.dark, self.grid_on, self.grid_spacing, s.id, s.version,
                 p.revision, p.title_block.version,
-                tuple((n, l.color, l.visible) for n, l in p.layers.items()))
+                tuple((n, l.color, l.visible, l.linetype) for n, l in p.layers.items()))
 
     SETTLE = 0.10           # seconds without a pan or zoom step before the sharp redraw
     MARGIN = 0.5            # the wide picture: this much of the view more on every side

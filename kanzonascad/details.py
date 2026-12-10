@@ -315,8 +315,10 @@ def plain_entities(project, det):
                 got = clip(det, a, b)
                 if got is None or G.dist(got[0], got[1]) < 1e-12:
                     continue
-                out.append(M.Line(det.to_here(got[0]), det.to_here(got[1]), layer=x.layer,
-                                  color=x.color))
+                # (its own line type with it, its dashes as large as the detail shows them)
+                d = getattr(x, "dash", None)
+                out.append(M.Line(det.to_here(got[0]), det.to_here(got[1]),
+                                  d * f if d else d, layer=x.layer, color=x.color))
     for t in texts:
         bb = t.bbox()
         if not all(inside(det, q) for q in ((bb[0], bb[1]), (bb[2], bb[3]),

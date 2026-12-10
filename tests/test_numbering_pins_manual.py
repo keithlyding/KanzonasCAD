@@ -40,6 +40,25 @@ class NumberingTest(unittest.TestCase):
         self.assertEqual([t.text for t in N.ordered(col, "down")],
                          ["1", "Relay 1 Common", "X", "Safety +24V"])
 
+    def test_blocks_clearly_apart_are_never_one_row(self):
+        # (battery seed 8808, step 483: a contactor and a breaker 1.3" apart up and down, put
+        # in one row because two tall relay coils made the usual block's height 9")
+        class B:
+            def __init__(self, name, bb):
+                self.name, self._bb = name, bb
+
+            def bbox(self):
+                return self._bb
+        picks = [B("coil", (93.5, 3009.75, 4002.7, 3019.125)), B("K", (320.9, 13.75, 321.7, 14.25)),
+                 B("CB", (6.0, 11.97, 6.5, 12.44)), B("coil2", (3012.7, -3954.7, 3022.4, -45.6))]
+        self.assertEqual([b.name for b in N.ordered(picks, "across")],
+                         ["coil", "K", "CB", "coil2"])
+        # footprints on a rail, tops apart but their boxes overlapping, stay one row (the
+        # owner, Dec 8 2026)
+        rail = [B("VFD2", (6.0, 0.0, 8.0, 5.0)), B("TB", (3.0, 1.0, 3.4, 2.4)),
+                B("VFD1", (0.0, 0.5, 2.0, 4.0))]
+        self.assertEqual([b.name for b in N.ordered(rail, "across")], ["VFD1", "TB", "VFD2"])
+
 
 class CommandsTest(unittest.TestCase):
     def setUp(self):

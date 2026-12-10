@@ -246,6 +246,17 @@ nobody understands).
   - **Dashed polygon** (DASHPOLY): a dashed box of any shape; decided here: the same object
     as a dashed box (a subclass, kind "dashpoly"), its window, layer and settings, a corner
     grip moving that corner alone.
+  - **Line type: Dashed** (0.36; found by Benji drawing a 4th pole's link, Dec 9 2026; the
+    owner the same day: "Both wires and lines need to be able to be dashed. I'd like it to be
+    like auto cad where I set the layer but can override the color and line type"): decided
+    here: a layer's line type (Continuous or Dashed, clicked in Layers), and on wires, lines,
+    polylines, arcs and circles their own as their color: ByLayer (none), Continuous (0) or
+    Dashed (a dash length), set in the Properties panel; 1/16" dashes and gaps on paper (as the
+    built-in symbols' links), paper-sized as texts are; drawn as dashes worked out in drawing
+    units (model.dash_runs, model.dash_length), so screen, print and PDF agree; a dashed wire is
+    a wire in every other way; a block's ByLayer pieces drawn whole; DXF out as line type
+    KZDASHED (on a dashed layer, and an object's own), DXF in from any dashed line type.
+    Not yet: other patterns (center, phantom), ByBlock.
   - **Bus: swap phases 1 and 3** (W, and a right-click menu in Bus: decided here, Enter first
     so a right-click and a click still ends it): the wires cross over just before the pins
     in square steps, through a lane of their own beside the first, so no crossing is a

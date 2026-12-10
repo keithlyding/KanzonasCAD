@@ -369,22 +369,127 @@ class Entity:
         raise NotImplementedError
 
 
+# a dashed line's dashes and gaps on paper, in inches (Line type: Dashed; found by Benji, Dec 9
+# 2026, drawing a 4th pole's link: "I don't see any way to make a line dashed")
+# (1/16" each, as the built-in symbols' links between poles and to contact blocks: a line
+# added to a symbol's link looks like the rest of it)
+DASH_PAPER, GAP_PAPER = 0.0625, 0.0625
+# the most dashes one piece is drawn with: past that they are made longer (a line a mile long
+# imported with tiny dashes stays quick to draw)
+MOST_DASHES = 2000
+
+
+# an object's line type, as its color: ByLayer (dash None, its layer's: Layer.linetype), or
+# its own, Continuous (0) or Dashed (its dashes' length in drawing units). The owner, Dec 9
+# 2026: "like auto cad where I set the layer but can override the color and line type"
+LINETYPES = ("continuous", "dashed")
+
+
+def _dash(v):
+    if v is None:
+        return None
+    v = abs(float(v))
+    return v if v > 1e-9 else 0.0
+
+
+def _with_dash(e, d):
+    if e.dash is not None:
+        d["dash"] = e.dash
+    return d
+
+
+def _dash_scaled(e, f):
+    return e.dash * abs(f) if e.dash else e.dash
+
+
+def can_dash(e):
+    """Can e be dashed (Line type): a line, polyline, arc, circle or wire."""
+    return isinstance(e, (Line, Polyline, Circle, Arc))
+
+
+def dash_length(e, layers=None, k=1.0):
+    """The length of e's dashes as drawn, in drawing units, or 0 when drawn whole: its own
+    line type, else its layer's (layers: the project's; ByLayer dashes 1/16" on paper at
+    k drawing units per paper inch, the sheet's scale)."""
+    if not can_dash(e):
+        return 0.0
+    if e.dash is not None:
+        return e.dash
+    lay = layers.get(e.layer) if layers else None
+    return DASH_PAPER * (k or 1.0) if lay is not None and lay.linetype == "dashed" else 0.0
+
+
+def _dash_steps(length, dash):
+    """(k, dash, gap): k dashes and k - 1 gaps that fill length exactly, near dash long."""
+    gap = dash * GAP_PAPER / DASH_PAPER
+    k = max(1, int(round((length + gap) / (dash + gap))))
+    k = min(k, MOST_DASHES)
+    if k == 1:
+        return 1, length, 0.0
+    f = length / (k * dash + (k - 1) * gap)
+    return k, dash * f, gap * f
+
+
+def dash_runs(e, d=None):
+    """The pieces e is drawn with, dashes d long (its own when None): ("seg", a, b) and
+    ("arc", center, radius, start, end) (degrees, counterclockwise); each side of a polyline
+    (as a dashed box's) and an arc start and end with a dash, a circle's dashes spaced evenly
+    all round."""
+    d = e.dash if d is None else d
+    out = []
+    if isinstance(e, (Line, Polyline)):
+        segs = [(e.p1, e.p2)] if isinstance(e, Line) else e.segments()
+        for a, b in segs:
+            L = G.dist(a, b)
+            if L < 1e-12:
+                continue
+            k, dl, gl = _dash_steps(L, d)
+            ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+            for i in range(k):
+                t0 = i * (dl + gl)
+                t1 = t0 + dl
+                out.append(("seg", (a[0] + ux * t0, a[1] + uy * t0),
+                            (a[0] + ux * t1, a[1] + uy * t1)))
+    elif isinstance(e, (Circle, Arc)):
+        r = e.radius
+        if r < 1e-12:
+            return out
+        if isinstance(e, Circle):
+            start, sweep = 0.0, 360.0
+            gap = d * GAP_PAPER / DASH_PAPER
+            k = min(MOST_DASHES, max(2, int(round(2 * math.pi * r / (d + gap)))))
+            step = 360.0 / k
+            dl = step * d / (d + gap)
+            return [("arc", e.center, r, i * step, i * step + dl) for i in range(k)]
+        start, sweep = e.start, G.sweep(e.start, e.end)
+        L = math.radians(sweep) * r
+        k, dl, gl = _dash_steps(L, d)
+        da, ga = math.degrees(dl / r), math.degrees(gl / r)
+        for i in range(k):
+            s0 = start + i * (da + ga)
+            out.append(("arc", e.center, r, s0, s0 + da))
+    return out
+
+
 @_register
 class Line(Entity):
     kind = "line"
-    __slots__ = ("p1", "p2")
+    __slots__ = ("p1", "p2", "dash")
 
-    def __init__(self, p1, p2, **kw):
+    def __init__(self, p1, p2, dash=None, **kw):
         super().__init__(**kw)
         self.p1, self.p2 = _pt(p1), _pt(p2)
+        # its line type: None ByLayer, 0 Continuous, else its dashes' length in drawing units
+        # (Dashed: dash_length, dash_runs)
+        self.dash = _dash(dash)
 
     def _data(self):
-        return {"p1": list(self.p1), "p2": list(self.p2)}
+        return _with_dash(self, {"p1": list(self.p1), "p2": list(self.p2)})
 
     @classmethod
     def _from(cls, d):
-        return cls(d["p1"], d["p2"], layer=d.get("layer", "0"), color=d.get("color"),
-                   id=d.get("id"))
+        return cls(d["p1"], d["p2"], d.get("dash"), layer=d.get("layer", "0"),
+                   color=d.get("color"), id=d.get("id"))
 
     def _compute_bbox(self):
         return G.bbox_of([self.p1, self.p2])
@@ -416,8 +521,9 @@ class Line(Entity):
             return self.copy(p2=list(p))
         return Entity.with_grip(self, i, p)
 
-    def _map(self, fn, **_kw):
-        return self.copy(p1=list(fn(self.p1)), p2=list(fn(self.p2)))
+    def _map(self, fn, factor=1.0, **_kw):
+        return self.copy(p1=list(fn(self.p1)), p2=list(fn(self.p2)),
+                         dash=_dash_scaled(self, factor))
 
     def length(self):
         return G.dist(self.p1, self.p2)
@@ -426,20 +532,22 @@ class Line(Entity):
 @_register
 class Polyline(Entity):
     kind = "polyline"
-    __slots__ = ("points", "closed")
+    __slots__ = ("points", "closed", "dash")
 
-    def __init__(self, points, closed=False, **kw):
+    def __init__(self, points, closed=False, dash=None, **kw):
         super().__init__(**kw)
         self.points = [_pt(p) for p in points]
         self.closed = bool(closed)
+        self.dash = _dash(dash)         # (its line type, as a Line's; a wire's too)
 
     def _data(self):
-        return {"points": [list(p) for p in self.points], "closed": self.closed}
+        return _with_dash(self, {"points": [list(p) for p in self.points],
+                                 "closed": self.closed})
 
     @classmethod
     def _from(cls, d):
-        return cls(d["points"], d.get("closed", False), layer=d.get("layer", "0"),
-                   color=d.get("color"), id=d.get("id"))
+        return cls(d["points"], d.get("closed", False), d.get("dash"),
+                   layer=d.get("layer", "0"), color=d.get("color"), id=d.get("id"))
 
     def segments(self):
         pts = self.points
@@ -508,7 +616,10 @@ class Polyline(Entity):
         pts[j] = [b[0] + nx * d, b[1] + ny * d]
         return self.copy(points=pts)
 
-    def _map(self, fn, **_kw):
+    def _map(self, fn, factor=1.0, **_kw):
+        if self.dash:
+            return self.copy(points=[list(fn(p)) for p in self.points],
+                             dash=_dash_scaled(self, factor))
         return self.copy(points=[list(fn(p)) for p in self.points])
 
 
@@ -603,7 +714,8 @@ class Wire(Polyline):
                    d.get("own_num", False), d.get("labels") or (), d.get("awg", ""),
                    d.get("same_num", False), d.get("show_color"),
                    d.get("pin_tap", False), d.get("tap_style", ""), d.get("gauge_at") or (),
-                   layer=d.get("layer", "WIRES"), color=d.get("color"), id=d.get("id"))
+                   dash=d.get("dash"), layer=d.get("layer", "WIRES"), color=d.get("color"),
+                   id=d.get("id"))
 
     def length(self):
         return sum(G.dist(a, b) for a, b in zip(self.points, self.points[1:]))
@@ -901,20 +1013,21 @@ class Picture(Entity):
 @_register
 class Circle(Entity):
     kind = "circle"
-    __slots__ = ("center", "radius")
+    __slots__ = ("center", "radius", "dash")
 
-    def __init__(self, center, radius, **kw):
+    def __init__(self, center, radius, dash=None, **kw):
         super().__init__(**kw)
         self.center = _pt(center)
         self.radius = abs(float(radius))
+        self.dash = _dash(dash)
 
     def _data(self):
-        return {"center": list(self.center), "radius": self.radius}
+        return _with_dash(self, {"center": list(self.center), "radius": self.radius})
 
     @classmethod
     def _from(cls, d):
-        return cls(d["center"], d["radius"], layer=d.get("layer", "0"), color=d.get("color"),
-                   id=d.get("id"))
+        return cls(d["center"], d["radius"], d.get("dash"), layer=d.get("layer", "0"),
+                   color=d.get("color"), id=d.get("id"))
 
     def _compute_bbox(self):
         c, r = self.center, self.radius
@@ -959,30 +1072,32 @@ class Circle(Entity):
         return self.copy(radius=max(1e-6, G.dist(self.center, p)))
 
     def _map(self, fn, factor=1.0, **_kw):
-        return self.copy(center=list(fn(self.center)), radius=self.radius * abs(factor))
+        return self.copy(center=list(fn(self.center)), radius=self.radius * abs(factor),
+                         dash=_dash_scaled(self, factor))
 
 
 @_register
 class Arc(Entity):
     """Counterclockwise from start to end angle (degrees), as DXF stores arcs."""
     kind = "arc"
-    __slots__ = ("center", "radius", "start", "end")
+    __slots__ = ("center", "radius", "start", "end", "dash")
 
-    def __init__(self, center, radius, start, end, **kw):
+    def __init__(self, center, radius, start, end, dash=None, **kw):
         super().__init__(**kw)
         self.center = _pt(center)
         self.radius = abs(float(radius))
         self.start = float(start) % 360.0
         self.end = float(end) % 360.0
+        self.dash = _dash(dash)
 
     def _data(self):
-        return {"center": list(self.center), "radius": self.radius, "start": self.start,
-                "end": self.end}
+        return _with_dash(self, {"center": list(self.center), "radius": self.radius,
+                                 "start": self.start, "end": self.end})
 
     @classmethod
     def _from(cls, d):
-        return cls(d["center"], d["radius"], d["start"], d["end"], layer=d.get("layer", "0"),
-                   color=d.get("color"), id=d.get("id"))
+        return cls(d["center"], d["radius"], d["start"], d["end"], d.get("dash"),
+                   layer=d.get("layer", "0"), color=d.get("color"), id=d.get("id"))
 
     def start_point(self):
         return G.polar(self.center, self.radius, self.start)
@@ -1050,7 +1165,7 @@ class Arc(Entity):
         else:
             s, e = self.start + rot, self.end + rot
         return self.copy(center=list(c), radius=self.radius * abs(factor), start=s % 360.0,
-                         end=e % 360.0)
+                         end=e % 360.0, dash=_dash_scaled(self, factor))
 
 
 # where a text's insertion point sits, as AutoCAD's justifications (TEXT, Justify):
@@ -1376,8 +1491,12 @@ class Dimension(Composite):
         line = ps[0]
         mid = ((line.p1[0] + line.p2[0]) / 2, (line.p1[1] + line.p2[1]) / 2)
         out += [("end", line.p1), ("end", line.p2), ("mid", mid)]
-        out += [("end", e.p2) for e in ps[1:] if isinstance(e, Line) and e.p1 not in
-                (line.p1, line.p2)]
+        # (the extension lines follow the dimension line, one for each point off it, as
+        # parts draws them; told apart from the arrowheads by that count, not by where they
+        # start: one starting a gap's length off its point starts on the dimension line, and
+        # moved away and back it was an arrowhead or not by 1e-16; the sweep, 0.36, seed 8807)
+        n = sum(1 for p, q in ((self.p1, line.p1), (self.p2, line.p2)) if G.dist(p, q) > 1e-9)
+        out += [("end", e.p2) for e in ps[1:1 + n]]
         out += [("insert", e.pos) for e in ps if isinstance(e, Text)]
         return out
 
@@ -3916,7 +4035,7 @@ def gauge_text(g):
 
 class Layer:
     def __init__(self, name, color=ADAPTIVE, visible=True, locked=False, awg="",
-                 wire_color="", gauge_shown=True, wire=False):
+                 wire_color="", gauge_shown=True, wire=False, linetype="continuous"):
         self.name = name
         self.color = color
         self.visible = bool(visible)
@@ -3931,6 +4050,9 @@ class Layer:
         # a wire layer whatever its name, gauge or color (made one in Project properties:
         # Wire layers, New; wirelayers.is_wire_layer)
         self.wire = bool(wire)
+        # the line type its objects take when theirs is ByLayer: "continuous" or "dashed"
+        # (a "Field wiring" wire layer drawn dashed, its wires with it)
+        self.linetype = linetype if linetype in LINETYPES else "continuous"
 
     def wire_label(self):
         """What its wires show: "14 AWG BLK", "14 AWG", "BLK", or ""."""
@@ -3949,13 +4071,16 @@ class Layer:
             d["gauge_shown"] = False
         if self.wire:
             d["wire"] = True
+        if self.linetype != "continuous":
+            d["linetype"] = self.linetype
         return d
 
     @classmethod
     def from_dict(cls, d):
         return cls(d["name"], d.get("color", ADAPTIVE), d.get("visible", True),
                    d.get("locked", False), d.get("awg", ""), d.get("wire_color", ""),
-                   d.get("gauge_shown", True), d.get("wire", False))
+                   d.get("gauge_shown", True), d.get("wire", False),
+                   d.get("linetype", "continuous"))
 
 
 def row_letters(n, start=0):
@@ -3985,6 +4110,9 @@ def paper_sized(e):
 def paper_scaled(e, f):
     """e as it is when the sheet's drawing units per paper inch grow f times (Edit.sheet_scale,
     and Fit working out the drawing's size at another scale), or None when e doesn't change."""
+    if can_dash(e) and e.dash and not e.fixed:
+        # (its dashes keep their length on paper)
+        return e.copy(dash=e.dash * f)
     if not paper_sized(e):
         return None
     if isinstance(e, MText):
@@ -4634,8 +4762,27 @@ class Sheet:
         s = cls(id=d.get("id"))
         s.set_meta(d)
         for ed in d.get("entities", []):
-            s._put(Entity.from_dict(ed, blocks))
+            s._put(caps_tag(Entity.from_dict(ed, blocks)))
         return s
+
+
+def caps_tagged(ent):
+    """Whether a placed block's tag is kept in capitals (caps_tag): any but an arrow's or
+    off-sheet connector's (and one whose block is missing)."""
+    return isinstance(ent, Insert) and ent.defn is not None and ent.defn.wiring != "link"
+
+
+def caps_tag(ent):
+    """ent with its tag in capitals, before it goes on a sheet (added, changed or opened): tags
+    are always in capitals, however they came (the owner, Dec 10 2026: "Tag names need to
+    always be in caps"). Not an off-sheet arrow's or connector's name (a block whose wiring is
+    "link"): wire numbering names those, after its wire's number."""
+    if caps_tagged(ent):
+        tag = ent.attrs.get("TAG")
+        if tag and tag != tag.upper():
+            ent.attrs["TAG"] = tag.upper()
+            ent._world = ent._bbox = ent._snaps = ent._body = None
+    return ent
 
 
 def today_text():
@@ -4697,7 +4844,7 @@ class Edit:
         if isinstance(old, Insert) and isinstance(ent, Insert):
             self.pin_moves.append((sheet, pin_keys(old.pin_points()), pin_keys(ent.pin_points())))
         op = self._remember(sheet, ent.id)
-        sheet._put(ent)
+        sheet._put(caps_tag(ent))
         op[4] = ent.to_dict()
         return ent
 

@@ -297,6 +297,10 @@ def convert_dashed(ed, project, found):
     ([converted], [(sheet, left as it was, strip tag, number)])."""
     devs = tags.devices(project)
     have = {}
+    # (numbers given in this run to schematic terminals: a block's poles, and single
+    # terminals, which may share one: a terminal drawn twice; the sweep, 0.36, seed 9106: a
+    # block typed TB908-1 took 1 to 4 that TB908-1 and TB908-2 had just been given)
+    given_poles, given_one = {}, {}
     done, clashes = [], []
     for s, e, head, num in found:
         fp = e.defn.kind == "footprint"
@@ -308,11 +312,16 @@ def convert_dashed(ed, project, found):
         # of them free, 0.34.3)
         k = 1 if fp else tags.pole_count(e, "TERM")
         nums = [str(int(num) + i) for i in range(k)]
-        if any(n in have[key] for n in nums):
+        busy = set(have[key]) | given_poles.get(key, set())
+        if k > 1:
+            busy |= given_one.get(key, set())
+        if any(n in busy for n in nums):
             clashes.append((s, e, head, num))
             continue
         if fp:
             have[key].add(num)
+        else:
+            (given_poles if k > 1 else given_one).setdefault(key, set()).update(nums)
         attrs = dict(e.attrs)
         if k > 1:
             attrs.pop("TERMS", None)        # (its poles counting on from num)

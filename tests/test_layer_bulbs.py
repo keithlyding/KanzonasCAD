@@ -24,26 +24,34 @@ class LayerBulbsTest(unittest.TestCase):
         t = self.dlg.table
         return next(r for r in range(t.rowCount()) if t.item(r, 0).data(0x0100) == name)
 
+    @property
+    def on(self):
+        return self.dlg.COLS.index("On")
+
+    @property
+    def lock(self):
+        return self.dlg.COLS.index("Locked")
+
     def picture(self, r, c):
         return self.dlg.table.item(r, c).icon().pixmap(16, 16).toImage()
 
     def test_bulb_and_padlock(self):
         r = self.row("0")
-        lit, open_lock = self.picture(r, 2), self.picture(r, 3)
+        lit, open_lock = self.picture(r, self.on), self.picture(r, self.lock)
         self.assertFalse(lit.isNull())
         self.assertFalse(open_lock.isNull())
-        self.dlg._clicked(r, 2)                     # (off)
+        self.dlg._clicked(r, self.on)                 # (off)
         self.assertFalse(self.p.layers["0"].visible)
-        off = self.picture(self.row("0"), 2)
+        off = self.picture(self.row("0"), self.on)
         self.assertNotEqual(off, lit)
-        self.dlg._clicked(self.row("0"), 2)         # (on again: lit again)
-        self.assertEqual(self.picture(self.row("0"), 2), lit)
-        self.dlg._clicked(self.row("0"), 3)         # (locked: the padlock shut)
+        self.dlg._clicked(self.row("0"), self.on)     # (on again: lit again)
+        self.assertEqual(self.picture(self.row("0"), self.on), lit)
+        self.dlg._clicked(self.row("0"), self.lock)   # (locked: the padlock shut)
         self.assertTrue(self.p.layers["0"].locked)
-        self.assertNotEqual(self.picture(self.row("0"), 3), open_lock)
+        self.assertNotEqual(self.picture(self.row("0"), self.lock), open_lock)
 
     def test_lit_bulb_is_yellow(self):
-        img = self.picture(self.row("0"), 2)
+        img = self.picture(self.row("0"), self.on)
         yellow = [img.pixelColor(x, y) for x in range(16) for y in range(16)
                   if img.pixelColor(x, y).alpha() > 200]
         self.assertTrue(yellow)

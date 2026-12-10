@@ -141,6 +141,50 @@ class SheetsPanelTest(unittest.TestCase):
         self.assertEqual(self.win.picked_sheets(self.v), [self.p.sheets[0]])
         self.assertTrue(Qt)
 
+    def picked(self):
+        lst = self.win.sheet_list
+        return [i for i in range(lst.count()) if lst.item(i).isSelected()]
+
+    def test_another_sheet_shown_is_highlighted_alone(self):
+        """Ctrl+Tab, Ctrl+Shift+Tab or any other way to another sheet: it alone highlighted,
+        the one before let go (the owner, Dec 9 2026: "the old sheet stays highlighted on the
+        left in addition to the one I switch to"), Ctrl held as it is for Ctrl+Tab."""
+        from PySide6.QtTest import QTest
+        from kanzonascad import sheet_cycle
+        self.assertEqual(self.picked(), [0])
+        QTest.keyPress(self.win, Qt.Key_Control)
+        try:
+            sheet_cycle.next_sheet(self.win)
+            APP.processEvents()
+            self.assertEqual(self.picked(), [1])
+            sheet_cycle.next_sheet(self.win)
+            APP.processEvents()
+            self.assertEqual(self.picked(), [2])
+            sheet_cycle.next_sheet(self.win, back=True)
+            APP.processEvents()
+            self.assertEqual(self.picked(), [1])
+        finally:
+            QTest.keyRelease(self.win, Qt.Key_Control)
+        self.v.show_sheet(self.p.sheets[4].id)
+        APP.processEvents()
+        self.assertEqual(self.picked(), [4])
+        self.assertEqual(self.win.sheet_list.currentRow(), 4)
+
+    def test_sheets_picked_with_ctrl_stay_until_another_is_shown(self):
+        from kanzonascad import sheet_cycle
+        self.v.show_sheet(self.p.sheets[1].id)
+        APP.processEvents()
+        self.select({1, 3, 4})                  # (Ctrl+clicked, for Print)
+        self.win._fill_sheets()                 # (a refresh while the same sheet shows)
+        self.assertEqual(self.picked(), [1, 3, 4])
+        self.win.add_sheet()                    # (the list rebuilt, the new sheet shown)
+        APP.processEvents()
+        self.assertEqual(self.picked(), [self.win.sheet_list.currentRow()])
+        self.select({0, 2})
+        sheet_cycle.next_sheet(self.win)
+        APP.processEvents()
+        self.assertEqual(len(self.picked()), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

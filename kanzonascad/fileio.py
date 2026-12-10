@@ -33,6 +33,9 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
     False, every block reference broken into its lines and texts, as up to 0.19."""
     import ezdxf
     doc = ezdxf.new("R2013", setup=True)
+    # (Line type: Dashed, 1/16" dashes and gaps at scale 1; each line scaled to its own)
+    doc.linetypes.add(DXF_DASHED, [M.DASH_PAPER + M.GAP_PAPER, M.DASH_PAPER, -M.GAP_PAPER],
+                      description="Dashed __ __ __")
     doc.header["$INSUNITS"] = 1
     doc.header["$MEASUREMENT"] = 0
     w, h = sheet.paper()
@@ -45,6 +48,8 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
         # dimensions, is reused: layer names don't depend on case in DXF)
         dl = doc.layers.get(name) if doc.layers.has_entry(name) else doc.layers.add(name)
         _layer_color(dl, lay.color)
+        if lay.linetype == "dashed":
+            dl.dxf.linetype = DXF_DASHED
         if not lay.visible:
             dl.off()
     if include_frame and not doc.layers.has_entry(FRAME_LAYER):
@@ -144,7 +149,7 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
             pictures += 1
             _write_picture(doc, msp, e, path, pictures)
             continue
-        ent = _write(msp, e)
+        ent = _write(msp, e, sheet.k() or 1.0)
         if ent is not None and id(e) in weights:
             ent.dxf.lineweight = weights[id(e)]
     names = {}
@@ -288,7 +293,7 @@ def _define_block(doc, d, bname, texts_as_attrs=False):
             c.layer = "0"
             if not (d.own_colors and c.color not in (None, M.ADAPTIVE)):
                 c.color = None
-            ent = _write(blk, c)
+            ent = _write(blk, c, in_block=True)
             if ent is not None and c.color is None:
                 ent.dxf.color = 0                       # (BYBLOCK)
     spots = {}
@@ -390,8 +395,21 @@ def dxf_lineweight(inches):
     return min(DXF_LINEWEIGHTS, key=lambda w: abs(w - mm100))
 
 
-def _write(msp, e):
+DXF_DASHED = "KZDASHED"         # (the line type a dashed line goes out with)
+
+
+def _write(msp, e, k=1.0, in_block=False):
+    """e written into msp (a modelspace or block); k: the sheet's drawing units per paper
+    inch, a ByLayer dashed line's dashes 1/16" on paper (its layer's line type KZDASHED)."""
     attribs = {"layer": e.layer or "0"}
+    d = e.dash if M.can_dash(e) else None
+    if d:
+        attribs.update(linetype=DXF_DASHED, ltscale=d / M.DASH_PAPER)
+    elif d == 0.0 or (d is None and M.can_dash(e) and in_block):
+        # (its own Continuous; a block's piece is drawn whole whatever its layer)
+        attribs["linetype"] = "CONTINUOUS"
+    elif M.can_dash(e) and abs(k - 1.0) > 1e-9:
+        attribs["ltscale"] = k
     ent = None
     if isinstance(e, M.Line):
         ent = msp.add_line(e.p1, e.p2, dxfattribs=attribs)
@@ -912,7 +930,51 @@ def _fast_insert(de):
         d.get("column_count", 1) <= 1 and d.get("row_count", 1) <= 1
 
 
+# what a DXF's line types are read as: drawn whole, or dashed (any other with dashes)
+_WHOLE_TYPES = ("", "CONTINUOUS", "BYLAYER", "BYBLOCK")
+_DASHABLE = ("LINE", "CIRCLE", "ARC", "LWPOLYLINE", "POLYLINE")
+
+
+def _dash_of(de, k):
+    """A line's, arc's, circle's or polyline's dash length in the drawing (k: inches per
+    drawing unit), from its line type (its layer's when ByLayer) and its and the drawing's
+    line type scales; 0 when drawn whole (Continuous, or a pattern of dots only)."""
+    doc = de.doc
+    if doc is None:
+        return 0.0
+    name = str(de.dxf.get("linetype", "BYLAYER") or "BYLAYER")
+    if name.upper() == "BYLAYER":
+        lay = de.dxf.get("layer", "0") or "0"
+        name = str(doc.layers.get(lay).dxf.get("linetype", "")) \
+            if doc.layers.has_entry(lay) else ""
+    if name.upper() in _WHOLE_TYPES or not doc.linetypes.has_entry(name):
+        return 0.0
+    tags = getattr(doc.linetypes.get(name), "pattern_tags", None)
+    dashes = [t.value for t in (tags.tags if tags is not None else []) if t.code == 49]
+    first = next((v for v in dashes if v > 1e-9), 0.0)
+    if not first:
+        return 0.0
+    scale = float(de.dxf.get("ltscale", 1.0) or 1.0) * \
+        float(doc.header.get("$LTSCALE", 1.0) or 1.0)
+    return abs(first * scale * k)
+
+
 def _read(de, k, out, skipped, depth, blocks=None, keep=False):
+    """One DXF entity read into out (see _read_one); a line, arc, circle or polyline drawn
+    with a dashed line type comes in dashed (Line type: Dashed), its dashes as long as the
+    drawing's (drawing-sized: fixed)."""
+    n = len(out)
+    _read_one(de, k, out, skipped, depth, blocks, keep)
+    if len(out) > n and de.dxftype() in _DASHABLE:
+        d = _dash_of(de, k)
+        if d:
+            for i in range(n, len(out)):
+                if M.can_dash(out[i]) and not out[i].dash:
+                    out[i].dash = d
+                    out[i].fixed = True
+
+
+def _read_one(de, k, out, skipped, depth, blocks=None, keep=False):
     t = de.dxftype()
     layer = de.dxf.get("layer", "0") or "0"
     kw = dict(layer=layer, color=_entity_color(de))

@@ -52,6 +52,14 @@ it. When they pull against each other, say so and ask; don't trade one away quie
    untrue (including the keyboard shortcut table). Name menu commands exactly as the menu
    shows them: the self-test check "user manual covers every command" fails the build when a
    menu command is missing, but it cannot catch wording that has become wrong.
+   **Help changes are checked first** (the owner, Dec 10 2026): every change to the help (the
+   manual's text, the help window, its All commands chapter, and the command line's list of
+   commands) is sent to the Kanzonas-Site session before it merges, with a picture when it
+   shows, and merges only once that session says it follows the Kanzonas-Site repository's
+   `help/` folder, the single source of truth for help as `brand/` is for logos (its
+   `help/SPEC.md`, and its shared help window, copied into every app unchanged). Where that
+   would change, the session asks the owner and passes the answer back. The contents stay
+   this repository's; the check is that they follow it.
 2. **The version**: `__version__` in `kanzonascad/__init__.py` (see above).
 3. **CHANGELOG.md**: a row for the new version.
 4. **RELEASE_NOTES.md**: a few plain-language lines under `## <version>` (New / Fixed). The
@@ -241,7 +249,11 @@ references with attributes, 200 dimensions and 500 hatches imported < 4 s (its b
 blocks); the bill of materials of its parts < 0.5 s. Typical today: 0.7, 0.6, 0.2, 0.2, 0.7 s,
 a few ms. "Speed budget (dashed polygons, Join)": 2,000 dashed polygons added and drawn < 2 s,
 ten zoomed repaints < 2 s, moved < 1 s, undone < 1 s; 5,000 lines and polylines joined into
-1,000 polylines < 1 s, undone < 1 s. Typical today: 0.2, 0.1, 0.6, 0.2, 0.7, 0.1 s. **A new kind of object gets a line in a speed budget in the same pull request**
+1,000 polylines < 1 s, undone < 1 s. Typical today: 0.2, 0.1, 0.6, 0.2, 0.7, 0.1 s.
+"Speed budget (dashed lines)": 4,000 dashed lines, arcs, circles and polylines and 2,000 wires
+on a dashed layer (about 38,000 dashes) added and drawn < 2 s, ten zoomed repaints < 2 s, moved
+< 1 s, undone < 1 s, the layer made Continuous < 1 s. Typical today: 0.27, 0.05, 0.46, 0.42,
+0.07 s. **A new kind of object gets a line in a speed budget in the same pull request**
 (the owner's rule, Nov 2026): measure it at scale (thousands) drawn, zoomed, moved and undone
 before calling it done. Text is drawn on screen with QPainter.drawText (render.draw_texts),
 never as one filled outline path: that took 22 s for ten zoom steps on that sheet.

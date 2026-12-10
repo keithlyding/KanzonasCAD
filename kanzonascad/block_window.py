@@ -141,7 +141,8 @@ class BlockEditing:
             self._say("%s isn't in your library" % name)
             return None
         from .library_panel import block_details_dialog, block_with_details
-        det = block_details_dialog(self, self.library, defn=defn, on_help=self.show_manual)
+        det = block_details_dialog(self, self.library, defn=defn, on_help=self.show_manual,
+                                   shown=self._lines_shown(defn))
         if det is None:
             return None
         new, pin_map = block_with_details(defn, det)
@@ -167,6 +168,21 @@ class BlockEditing:
         self._say(msg)
         self._offer_update(self._drawing_doc(), new, defn.name, pin_map)
         return new
+
+    def _lines_shown(self, defn):
+        """The label lines the open project's copies of a footprint block show (its
+        attributes, a device's, lines joined in the project): Block properties offers each a
+        size, angle and Keep readable even when the library's block doesn't list it."""
+        doc = self._drawing_doc()
+        if doc is None or defn.kind != "footprint":
+            return []
+        got = M.project_block(doc.project, defn.name, defn.kind)
+        if got is None:
+            return []
+        out = []
+        for _sh, e in BE.copies(doc.project, got.name):
+            out += [k for k in M.label_keys(e.label) if k not in out]
+        return out
 
     def _sync_editors(self, kind, old_name, new, pin_map):
         """A block open in a block editor got new details: saving it there keeps them (its

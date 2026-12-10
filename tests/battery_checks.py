@@ -2769,7 +2769,12 @@ def _branch_past_arrows(project, s, e, r, wires, at, j):
         if not w.num or w.num not in r.outside.wires or \
                 (r.inside is not None and w.num in r.inside.wires):
             continue
-        rest = [o for o in wires if o is w or not o.touches(j, TOL)]
+        # (its own wires, those of its number: a wire it ends on the middle of, numbered
+        # otherwise, is one it taps, kept apart as a branch's group is everywhere, a
+        # branch's device and not the tapped wire's; the sweep, 0.36, seed 9104, step 2174:
+        # 1333-2a, trimmed onto 1333-1 going to an arrow, its terminal's branch read as
+        # landing past that arrow)
+        rest = [o for o in wires if (o is w or not o.touches(j, TOL)) and o.num == w.num]
         group = _wire_group(rest, [w])
         ws = [o for o in rest if o.id in group]
         names = set()
@@ -2937,6 +2942,15 @@ def _union_groups(wires):
                 if ra != rb:
                     up[rb] = ra
     return {k: find(k) for k in up}
+
+
+def _hole_rows(project):
+    """(group, row) once for each place a jumpered group's row is drawn: every row of a
+    terminal block of several poles, each pole a row of its own (holes.by_terminal keeps one
+    row per symbol: the sweep, 0.36, seed 9101: pole 11 of a block jumpered on its row 11 read
+    as not jumpered, its footprint's hole labels taken for strays)."""
+    from kanzonascad import holes
+    return [(g, r) for g in holes.cached(project) for r in g.rows for _place in r.places]
 
 
 def panel_wiring_right(project):
@@ -3174,7 +3188,7 @@ def panel_wiring_right(project):
     # jumper carries the run, "1 (jumper)": a pin's name as before, with that after it)
     from kanzonascad import holes
     hole_names = re.compile(r" \((hole \d+|jumper|no hole)\)$")
-    jumpered = {"%s-%s" % (g.strip.tag, r.num) for g, r in holes.by_terminal(project).values()}
+    jumpered = {"%s-%s" % (g.strip.tag, r.num) for g, r in _hole_rows(project)}
     for r in rows:
         m = hole_names.search(r[1])
         if m:
@@ -3286,16 +3300,16 @@ def panel_wiring_right(project):
             pts = [q for _n, q in f.pin_points()]
             # (its holes' wire numbers: footprints drawn overlapping on a rail put another
             # terminal's label as near its pins, battery seed 5711)
-            nums = {", ".join(x.numbers) for g, r in holes.by_terminal(project).values()
+            nums = {", ".join(x.numbers) for g, r in _hole_rows(project)
                     if "%s-%s" % (g.strip.tag, r.num) == uname
                     for x in g.at.get(r.num, {}).values()}
             mine = [t for t in got if any(G.dist(t.pos, q) <= 0.4 * h + 1e-6 * (1 + h)
                                           for q in pts)
                     and t.text.partition(panelwiring.ARROW)[0].strip() in nums]
-            filled = sum(1 for g, r in holes.by_terminal(project).values()
+            filled = sum(1 for g, r in _hole_rows(project)
                          if "%s-%s" % (g.strip.tag, r.num) == uname
                          for k in range(1, len(pts) + 1) if k in g.at.get(r.num, {}))
-            n_places = sum(1 for g, r in holes.by_terminal(project).values()
+            n_places = sum(1 for g, r in _hole_rows(project)
                            if "%s-%s" % (g.strip.tag, r.num) == uname)
             assert len(mine) == filled // max(n_places, 1), \
                 "%s's footprint: %d labels for %d filled holes" % (

@@ -152,12 +152,34 @@ def general_fields(project):
         if abs(d) > 1e-9:
             ed.change(s, cur.rotated(_position(cur), d))
 
+    def type_get(e):
+        if not M.can_dash(e):
+            return NA
+        if e.dash is None:
+            return "bylayer"
+        return "dashed" if e.dash else "continuous"
+
+    def put_type(ed, s, cur, value):
+        if value == type_get(cur):
+            return
+        # (dashes 1/16" long on paper, at the sheet's scale; one brought in with a DXF or DWG
+        # keeps the drawing's)
+        k = 1.0 if cur.fixed else (s.k() or 1.0)
+        ed.change(s, cur.copy(dash={"bylayer": None, "continuous": 0.0}.get(
+            value, M.DASH_PAPER * k)))
+
     return [
         Field("kind", "Kind", "info", kind_name),
         Field("layer", "Layer", "choice", lambda e: e.layer, put_layer, choices=layers,
               tip="The layer it is on (its color, if ByLayer, and whether it shows)"),
         Field("color", "Color", "choice", lambda e: e.color, put_color, choices=COLORS,
               tip="ByLayer: its layer's color; or a color of its own (Other...: any)"),
+        Field("linetype", "Line type", "choice", type_get, put_type,
+              choices=(("ByLayer", "bylayer"), ("Continuous", "continuous"),
+                       ("Dashed", "dashed")),
+              tip="ByLayer: its layer's line type (Layers); or its own: drawn whole, or "
+                  "dashed (1/16 inch dashes and gaps on paper, as a symbol's link between "
+                  "poles). A wire, line, polyline, arc or circle, in a drawing or a block"),
         Field("x", "Position X", "number", pos_get(0), pos_put(0), suffix=" in",
               decimals=POS_DECIMALS,
               tip="Where it is on the sheet, in drawing inches (its insertion point)"),
@@ -177,6 +199,8 @@ def _attr_put(win, project, k):
     def put(ed, s, cur, value):
         attrs = dict(cur.attrs)
         value = (value or "").strip()
+        if k == "TAG" and M.caps_tagged(cur):
+            value = value.upper()           # (tags are always in capitals)
         attrs[k] = value
         if k == "LOC" and not value:
             attrs.pop(k)

@@ -251,7 +251,8 @@ def _joined(chain, closed):
     """The one object a run of pieces becomes (the first drawn of them gives its layer and
     color), or None when it stays as it is."""
     src = min((c.e for c, _r in chain), key=lambda e: e.id if e.id is not None else 0)
-    kw = {"layer": src.layer, "color": src.color}
+    # (and its line type: a dashed run stays dashed)
+    kw = {"layer": src.layer, "color": src.color, "dash": getattr(src, "dash", 0.0)}
     if chain[0][0].arc:
         # (round the circle the way arcs go, from start to end)
         a = [c.e for c, _r in (reversed(chain) if chain[0][1] else chain)]

@@ -103,7 +103,7 @@ class GaugeTest(unittest.TestCase):
                          ("10", "BRN"))
         row = [r for r in range(dlg.table.rowCount())
                if dlg.table.item(r, 0).data(0x0100) == "POWER"][0]
-        self.assertEqual(dlg.table.item(row, 4).text(), "10")
+        self.assertEqual(dlg.table.item(row, dlg.COLS.index("AWG")).text(), "10")
         dlg.close()
 
     def test_a_bus_layer_carries_its_color(self):

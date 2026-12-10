@@ -86,12 +86,22 @@ def _size(e, k):
     return ((bb[2] - bb[0]) if k == 0 else (bb[3] - bb[1])) or 0.1
 
 
+def _span(e, k):
+    """A block's box across (k 0, a column) or up and down (k 1, a row); None for a text
+    (texts line up on their insertion points)."""
+    if getattr(e, "height", None) is not None and getattr(e, "pos", None) is not None:
+        return None
+    bb = e.bbox()
+    return (bb[0], bb[2]) if k == 0 else (bb[1], bb[3])
+
+
 def ordered(texts, order="down"):
     """The texts in numbering order. down: columns left to right, each top to bottom;
     across: rows top to bottom, each left to right. Texts whose middles are within half the
     usual text height of each other across (or up and down) are one column (or row), by their
 insertion points; blocks (numbering an attribute) within half the usual block's width (or
-height), by the middles of their boxes."""
+height), by the middles of their boxes, and only while their boxes overlap across (or up and
+down): one block clearly above another is never in its row, however big the others are."""
     texts = list(texts)
     if not texts:
         return []
@@ -100,14 +110,16 @@ height), by the middles of their boxes."""
     tol = hs[len(hs) // 2] * 0.5
     mids = {id(e): _middle(e) for e in texts}
     keyed = sorted(texts, key=lambda e: (mids[id(e)][k] if k == 0 else -mids[id(e)][k]))
-    groups, cur, last = [], [], None
+    groups, cur, last, span = [], [], None, None
     for e in keyed:
         c = mids[id(e)][k]
-        if last is not None and abs(c - last) > tol:
+        sp = _span(e, k)
+        if last is not None and (abs(c - last) > tol or (
+                sp is not None and span is not None and (sp[0] > span[1] or sp[1] < span[0]))):
             groups.append(cur)
             cur = []
         cur.append(e)
-        last = c
+        last, span = c, sp
     if cur:
         groups.append(cur)
     out = []

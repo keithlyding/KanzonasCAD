@@ -614,14 +614,18 @@ def run_legs_clear(sheet, settings, old, new, line):
     a way clear of them instead, as a symbol's stretched wire does (_stretch_clear: from the
     run's end to the rest of the wire on that side; the long battery, 0.31.1, seed 603: a run
     dragged far sideways ran its top leg through a breaker's pin L1, two circuits made one),
-    and still on every pin and wire end the drag kept it on (keeps). new when every way would
-    join something, or nothing needs it."""
+    and still on every pin and wire end the drag kept it on (keeps); so does one that would pass
+    just short of them (_near_misses). new when every way would join something, or nothing
+    needs it."""
     pts = [tuple(q) for q in new.points]
     olds = [tuple(q) for q in old.points]
     if len(pts) < 2 or len(olds) < 2:
         return new
     met = _met(sheet, olds, old.id, inner=False)
-    if not (_met(sheet, pts, old.id) - met):
+    # (or passing just short of a pin or a wire's end, looking joined and not: the long
+    # battery, 0.36, seed 7952, a run stretched 0.0094" past an IO-Link master's pins)
+    if not (_met(sheet, pts, old.id) - met) and \
+            _near_misses(sheet, pts, old.id) <= _near_misses(sheet, olds, old.id):
         return new
     kept = keeps(sheet, old, pts)
     fresh = [not any(_same(q, o) for o in olds) for q in pts]
@@ -988,7 +992,8 @@ def break_under(ed, sheet, ins, skip=()):
         # (both pieces keep its number to start: numbering gives the second its own)
         keep = dict(layer=w.layer, color=w.color, num=w.num, num_lock=w.num_lock,
                     own_num=w.own_num, same_num=w.same_num, awg=w.awg,
-                    show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style)
+                    show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style,
+                    dash=w.dash)
         ed.remove(sheet, w.id)
         if lo > TOL:
             ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, lo), **_cut_keeps(w, 0.0, lo),
@@ -1596,7 +1601,8 @@ def trim_wire(sheet, w, click):
     hi = min([s for s in cuts if s0 + TOL < s < total - TOL], default=total)
     keep = dict(layer=w.layer, color=w.color, num=w.num, num_lock=w.num_lock,
                 own_num=w.own_num, same_num=w.same_num, awg=w.awg,
-                    show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style)
+                    show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style,
+                    dash=w.dash)
     # (cut where it only crossed a wire: its ends stop short of that wire, unjoined; a piece
     # shorter than that goes)
     lo = stop_short(sheet, w, pts, cum, cuts, lo, -1)
@@ -1803,7 +1809,8 @@ def split_corner_taps(ed, sheet, ws):
             at = cum[i]
             keep = dict(layer=o.layer, color=o.color, num=o.num, num_lock=o.num_lock,
                         own_num=o.own_num, same_num=o.same_num, awg=o.awg,
-                        show_color=o.show_color, pin_tap=o.pin_tap, tap_style=o.tap_style)
+                        show_color=o.show_color, pin_tap=o.pin_tap, tap_style=o.tap_style,
+                        dash=o.dash)
             ed.remove(sheet, o.id)
             a = ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, at), **_cut_keeps(o, 0.0, at),
                                    **keep))

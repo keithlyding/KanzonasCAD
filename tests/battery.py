@@ -255,6 +255,12 @@ def check_sheet(sheet):
             assert math.isfinite(v), (e.kind, e.bbox())
         found = {o.id for o in sheet.query((x0 - 1e-6, y0 - 1e-6, x1 + 1e-6, y1 + 1e-6))}
         assert eid in found, "entity %s (%s) missing from the index" % (eid, e.kind)
+        if M.caps_tagged(e):
+            # (tags are always in capitals, an arrow's name excepted: the owner, Dec 10 2026)
+            tag = e.attrs.get("TAG", "")
+            assert tag == tag.upper(), "the tag %r isn't in capitals" % tag
+            if tag:
+                BC.CHECKED["tags in capitals"] += 1
         if isinstance(e, M.Wire):
             assert len(e.points) >= 2, e.points
             for a, b in zip(e.points, e.points[1:]):
@@ -1997,12 +2003,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
             a_px, b_px = v.to_screen(wa), v.to_screen(wb)
             inside = all(2 <= q.x() <= v.width() - 2 and 2 <= q.y() <= v.height() - 2
                          for q in (a_px, b_px))
-            if inside and v.pick_entity(wa) is None and v.grip_at(a_px) is None:
+            # (the corners as clicked, whole pixels: the first must be an empty spot there,
+            # not only before rounding; seed 9011 step 1094 picked a symbol by its edge)
+            a_px = QPoint(round(a_px.x()), round(a_px.y()))
+            b_px = QPoint(round(b_px.x()), round(b_px.y()))
+            wa, wb = v.to_world(QPointF(a_px)), v.to_world(QPointF(b_px))
+            if inside and v.pick_entity(wa) is None and v.grip_at(QPointF(a_px)) is None:
                 before = set(v.sel)
-                _click_window(v, QPoint(round(a_px.x()), round(a_px.y())),
-                              QPoint(round(b_px.x()), round(b_px.y())))
-                wa = v.to_world(QPointF(QPoint(round(a_px.x()), round(a_px.y()))))
-                wb = v.to_world(QPointF(QPoint(round(b_px.x()), round(b_px.y()))))
+                _click_window(v, a_px, b_px)
                 caught = BC.expected_window(v, wa, wb)
                 assert v.sel == before | caught, "the window around %r selected %d, not %d" % (
                     e, len(v.sel), len(before | caught))
@@ -2307,6 +2315,117 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 "its dashes %r thick, set to %r on paper at %r" % (now.weight, wt, k)
             assert now.dash_pieces() == dashes[e.id], "its dashes moved"
             BC.CHECKED["dashed box: text height and thickness set"] += 1
+
+    def op_line_type():
+        # (0.36: Line type, found by Benji drawing a 4th pole, Dec 9 2026: "I don't see any way
+        # to make a line dashed"; the owner: "Both wires and lines need to be able to be
+        # dashed... like auto cad where I set the layer but can override the color and line
+        # type") wires, lines, polylines, arcs and circles set ByLayer, Continuous or Dashed in
+        # the Properties panel, in one step; or a layer's Line type switched in Layers, as a
+        # user clicks it. Worked out here from the objects and layers: dashes 1/16" on paper
+        # (the sheet's units; a DXF's own as they were), nothing else about them changed (a
+        # wire's number, its ends), and every dash on the object, the first starting where it
+        # starts and the last ending where it ends
+        from kanzonascad import props_panel
+        k = s.k() or 1.0
+        if rnd.random() < 0.3:
+            from kanzonascad import dialogs
+            # (a layer with ByLayer objects on this sheet when there is one, so what they do is
+            # checked; else any)
+            used = sorted({e.layer for e in s.entities.values() if M.can_dash(e) and
+                           e.dash is None and e.layer in p.layers})
+            names = used or [n for n in p.layers if n != "0"] or ["0"]
+            name = rnd.choice(names)
+            old = p.layers[name].linetype
+            ents = {sh.id: dict(sh.entities) for sh in p.sheets}
+            dlg = dialogs.LayersDialog(win, p, "0")
+            row = next(r for r in range(dlg.table.rowCount())
+                       if dlg.table.item(r, 0).data(0x0100) == name)
+            n = len(p.undo_stack)
+            dlg._clicked(row, dlg.COLS.index("Line type"))
+            dlg.close()
+            want = "continuous" if old == "dashed" else "dashed"
+            assert p.layers[name].linetype == want, "layer %s's line type %s, not %s" % (
+                name, p.layers[name].linetype, want)
+            assert len(p.undo_stack) == n + 1, "a layer's line type: not one step"
+            assert {sh.id: dict(sh.entities) for sh in p.sheets} == ents, \
+                "a layer's line type changed its objects"
+            for e in s.entities.values():
+                if M.can_dash(e) and e.layer == name and e.dash is None:
+                    d = M.dash_length(e, p.layers, k)
+                    assert (d > 0) == (want == "dashed"), \
+                        "a ByLayer %s on %s drawn %s" % (e.kind, name, "dashed" if d else "whole")
+                    if d:
+                        check_dashes(e, d)
+                    BC.CHECKED["a layer's line type: its ByLayer objects follow"] += 1
+            BC.CHECKED["Line type of a layer switched"] += 1
+            return
+        ents = [e for e in s.entities.values() if M.can_dash(e) and
+                not v.layer_locked(e.layer)]
+        if not ents:
+            return
+        picked = rnd.sample(ents, min(len(ents), rnd.randint(1, 4)))
+        want = rnd.choice(["dashed", "continuous", "bylayer"])
+        before = {e.id: e for e in picked}
+        v.set_selection({e.id for e in picked})
+        win.props_fill()
+        f = next((fl for _t, fls in props_panel.fields_for(win, p, s, picked)
+                  for fl, _v, _x in fls if fl.key == "linetype"), None)
+        assert f is not None, "no Line type offered for %s" % sorted(e.kind for e in picked)
+        n = len(p.undo_stack)
+        win.props_apply(f, want)
+        v.set_selection(set())
+        assert len(p.undo_stack) <= n + 1, "more than one step"
+        for i, old in before.items():
+            now = s.entities[i]
+            if want == "continuous":
+                assert now.dash == 0.0, "set Continuous, its dashes %r long" % now.dash
+                assert M.dash_length(now, p.layers, k) == 0.0, "set Continuous, drawn dashed"
+            elif want == "bylayer":
+                assert now.dash is None, "set ByLayer, its own %r kept" % now.dash
+                lay = p.layers.get(now.layer)
+                assert (M.dash_length(now, p.layers, k) > 0) == (
+                    lay is not None and lay.linetype == "dashed"), "ByLayer not its layer's"
+            else:
+                d = old.dash or M.DASH_PAPER * (1.0 if old.fixed else k)
+                assert abs(now.dash - d) <= 1e-9 * max(1.0, d), \
+                    "set Dashed, its dashes %r long, not %r" % (now.dash, d)
+                check_dashes(now, now.dash)
+            a, b = now.to_dict(), old.to_dict()
+            a.pop("dash", None)
+            b.pop("dash", None)
+            assert a == b, "Line type changed more than its dashes: %r" % now.kind
+            if isinstance(now, M.Wire):
+                BC.CHECKED["Line type of a wire set, its number and ends kept"] += 1
+        BC.CHECKED["Line type set"] += 1
+
+    def check_dashes(e, d):
+        runs = M.dash_runs(e, d)
+        assert runs, "a dashed %s drawn with no dash" % e.kind
+        tol = 1e-6 * max(1.0, max(abs(c) for c in e.bbox()))
+        for r in runs:
+            if r[0] == "seg":
+                for q in r[1:]:
+                    assert e.distance(q) <= tol, "a dash off the %s by %g" % (
+                        e.kind, e.distance(q))
+            else:
+                _k, c, rad, a0, a1 = r
+                assert G.dist(c, e.center) <= tol and abs(rad - e.radius) <= tol, \
+                    "a dash off the %s's circle" % e.kind
+                if isinstance(e, M.Arc):
+                    sw = G.sweep(e.start, e.end)
+                    for a in (a0, a1):
+                        assert G.sweep(e.start, a % 360.0) <= sw + 1e-6 or \
+                            abs((a - e.start) % 360.0) < 1e-6 or \
+                            abs((a - e.end) % 360.0) < 1e-6, "a dash off the arc's ends"
+        if isinstance(e, M.Line):
+            assert G.dist(runs[0][1], e.p1) <= tol and G.dist(runs[-1][2], e.p2) <= tol, \
+                "a dashed line doesn't start and end with a dash"
+        elif isinstance(e, M.Arc):
+            assert abs((runs[0][3] - e.start + 180.0) % 360.0 - 180.0) < 1e-6 and \
+                abs((runs[-1][4] - e.end + 180.0) % 360.0 - 180.0) < 1e-6, \
+                "a dashed arc doesn't start and end with a dash"
+        BC.CHECKED["a dashed object's dashes on it"] += 1
 
     def op_dash_poly():
         # (0.26: a dashed polygon through its command and window: its corners clicked one by
@@ -2651,9 +2770,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if swapped is None:
             # (a refusal that says why counts: the swapped wires cross on the way, and one
             # would run through a pin or pass one without joining it; the long battery,
-            # 0.32, seed 6603, step 240: "The bus would run through M102's pin T1")
+            # 0.32, seed 6603, step 240: "The bus would run through M102's pin T1"; or one
+            # would lie along another circuit's wire, 0.35.7's BUS_ALONG_WHY, seed 9555, step
+            # 55: "Not drawn: a wire of it would lie along wire 1009")
             assert any("Swap 1 and 3" in m or "Not landed" in m or "can't" in m or
-                       "would run through" in m or "without joining it" in m
+                       "would run through" in m or "without joining it" in m or
+                       "would lie along wire" in m
                        for m in msgs), "a swapped bus didn't land and said nothing: %r" % msgs
             BC.CHECKED["bus swap: no room, said"] += 1
             return
@@ -3062,8 +3184,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         apart = all(x.bbox()[1] > y.bbox()[3] + 0.01 for x, y in zip(tops, tops[1:]))
         if how["order"] == "across" and apart and len(tops) > 1 and \
                 len({key_of[e.id] for e in pick}) == len(pick):
-            got = [now[key_of[e.id]].attrs.get("TAG") for e in tops]
-            assert got == names, "Number tags top to bottom gave %s, not %s" % (got, names)
+            # (a terminal's as its strip and number, as above: NT949 terminal 10 is NT949-10;
+            # main's sweep, Dec 9 2026, seeds 8801, 8806, 8810)
+            got = [given(now[key_of[e.id]]) for e in tops]
+            assert got == names, "Number tags top to bottom gave %s, not %s (boxes %s)" % (
+                got, names, [(e.block, tuple(round(c, 3) for c in e.bbox())) for e in tops])
             BC.CHECKED["number tags: in order down the sheet"] += 1
         BC.CHECKED["number tags%s" % (" (footprints)" if any(
             tags_mod.is_footprint(e) for e in pick) else "")] += 1
@@ -3153,6 +3278,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # an inch over, across a terminal's pin, numbered a tap of the wire beyond it)
             olds = [e for i, e in s.entities.items() if i in had and isinstance(e, M.Insert)
                     and e.defn is not None]
+
+            def ran_through(q):
+                # (a wire there before ran through that point: a piece of it the copy split
+                # off is no copy, seed 9202 step 166: a fuse's pin on a wire's run, the wire
+                # cut where a copied end landed on it)
+                return any(G.dist(q, pts[0]) > 1e-6 and G.dist(q, pts[-1]) > 1e-6 and
+                           any(G.dist_to_segment(q, a, b) <= 1e-6
+                               for a, b in zip(pts, pts[1:])) for pts in before.values())
             for w in s.wires():
                 if w.id in had:
                     continue
@@ -3160,6 +3293,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 for e in olds:
                     for n, q in e.pin_points():
                         if not (x0 - 1e-6 <= q[0] <= x1 + 1e-6 and y0 - 1e-6 <= q[1] <= y1 + 1e-6):
+                            continue
+                        if ran_through(q):
+                            BC.CHECKED["a pin a wire already ran through, left to it"] += 1
                             continue
                         assert not (w.distance(q) <= 1e-6 and
                                     G.dist(q, w.points[0]) > 1e-6 and
@@ -3621,6 +3757,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         out.add(num)
             return out
         given = {}
+        # (numbers given in this run to schematic terminals: a block's poles clash with any,
+        # single terminals only with a block's, as fpnumber.convert_dashed; the long battery,
+        # 0.36, seed 7961, step 852)
+        given_poles, given_one = {}, {}
         for sid, eid, head, num, kind in planted:
             sh = p.sheet_by_id(sid)
             e = sh.entities.get(eid) if sh is not None else None
@@ -3632,10 +3772,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert tag == "%s-%s" % (head, num) and not term, \
                     "answered No, %s-%s became %s / %s" % (head, num, tag, term)
                 continue
-            before = held(head, kind) | (given.get((head, kind), set()) if kind == "footprint"
-                                         else set())
             # (a terminal block of several poles needs a number for each pole from num on)
             k = len(BC.block_poles(e)) if kind == "symbol" else 0
+            before = held(head, kind) | (given.get((head, kind), set()) if kind == "footprint"
+                                         else given_poles.get(head, set()) |
+                                         (given_one.get(head, set()) if k > 1 else set()))
             if any(str(int(num) + i) in before for i in range(max(k, 1))):
                 assert tag == "%s-%s" % (head, num) and not term, \
                     "%s-%s converted, though %s was on its strip" % (head, num, num)
@@ -3644,6 +3785,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert tag == head and term == num, \
                     "%s-%s read as %s / %s" % (head, num, tag, term)
                 given.setdefault((head, kind), set()).add(num)
+                if kind == "symbol":
+                    (given_poles if k > 1 else given_one).setdefault(head, set()).update(
+                        str(int(num) + i) for i in range(max(k, 1)))
         BC.CHECKED["TB901-1 tags read as strip and number (Yes)" if yes else
                    "TB901-1 tags left (No)"] += 1
 
@@ -4450,8 +4594,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return                      # (not placed there: another pin took it, say)
         # (the source as it is now: it follows its wire's number, 0.18.6, and pairing can
         # renumber that wire)
+        # (in capitals, as destinations named after a source in Properties are: a source
+        # arrow's name is its wire's number as typed, Cr966, the nightly, seed 202612091)
         now = want[0].entities.get(want[1].id)
-        assert now is not None and got[0].attrs.get("TAG") == now.attrs["TAG"], (
+        assert now is not None and got[0].attrs.get("TAG") == now.attrs["TAG"].strip().upper(), (
             "a destination paired from the list took %r, not %r (was %r)" % (
                 got[0].attrs.get("TAG"), now and now.attrs["TAG"], want[1].attrs["TAG"]))
         BC.CHECKED["arrow paired as chosen"] += 1
@@ -4572,8 +4718,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     assert (e.label_color or "") == want, \
                         "a footprint's labels are %r, the setting %r" % (e.label_color, want)
                     if want and e.label_texts():
-                        assert {w.color for w in e.world_entities() if isinstance(w, M.Text)
-                                and w.text in {t.text for _k, t in e.label_texts()}} == {want}
+                        # (the label's own lines, by text and place: a terminal's number can
+                        # read as its tag, seed 9008, and keeps its own color)
+                        lines = {(t.text, tuple(round(c, 9) for c in t.pos))
+                                 for _k, t in e.label_texts()}
+                        got = {w.color for w in e.world_entities() if isinstance(w, M.Text)
+                               and (w.text, tuple(round(c, 9) for c in w.pos)) in lines}
+                        assert got == {want}, "a footprint's label lines are %r, the setting " \
+                            "%r" % (sorted(map(str, got)), want)
                     BC.CHECKED["footprint label color as set"] += 1
 
     def op_xref_device():
@@ -5383,7 +5535,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             value = rnd.choice(["", "0.06", "0.15"])
             want = float(value) if value else None
         elif isinstance(w, PP._Text):
-            value = {"TAG": "CR%d" % rnd.randint(900, 999), "LOC": rnd.choice(
+            value = {"TAG": rnd.choice(["CR", "cr", "Cr"]) + str(rnd.randint(900, 999)),
+                     "LOC": rnd.choice(
                          ["", "FIELD", "MCP", "JB-1"]),
                      "gauge": rnd.choice(["", "12", "14", "1/0"]),
                      "wire_num": "9%03d" % rnd.randint(0, 999),
@@ -5478,7 +5631,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 "Properties: source arrow named %r; its wire is %r (locked %r)" % (
                     value, wire.num, wire.num_lock)
             got = [sh.entities[i].attrs.get("TAG") for sh, i in dests if i in sh.entities]
-            assert all(t == value for t in got), \
+            # (arrows' names are in capitals, as tags are; its wire's number as typed)
+            assert all(t == value.strip().upper() for t in got), \
                 "Properties: source arrow named %r; its destinations show %r" % (value, got)
             assert len(p.undo_stack) == n + 1 + yes_since(mark), \
                 "Properties: a source arrow's name took %d steps" % (len(p.undo_stack) - n)
@@ -5511,11 +5665,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # short battery, 0.35.3, seed 775, step 932: 933 named 233 refused as 930-B)
             root = re.match(r"[^-a-z]*", back).group(0)
             got = wirenums.split(root, wirenums.digits(p))
+            # (a source picked with other arrows takes the name too and pairs them: main's
+            # sweep, Dec 9 2026, seed 8811, step 2165: source 2360-1 and destination 9015
+            # picked, 2360-1 typed, the destination's wire and the source's numbered anew)
+            lone_pick = {e.id for e in pick} if len(pick) == 1 else set()
             fresh = got is not None and \
                 got[0] == wirenums.page_of(p.sheet_number(s)) and any(
                     (x.attrs.get("TAG") or "").strip().upper() == value.strip().upper()
                     for sh in p.sheets for x in sh.inserts()
-                    if x.block == wirenums.ARROWS[0] and x.id not in {e.id for e in pick})
+                    if x.block == wirenums.ARROWS[0] and x.id not in lone_pick)
             assert mine or fresh, "Properties: %r refused as %r, no arrow's wire" % (
                 value, back)
             if not mine:
@@ -5539,6 +5697,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if isinstance(want, float) and isinstance(got, float):
                 ok = abs((got - want + 180.0) % 360.0 - 180.0) < 1e-6 if "angle" in key or \
                     key == "rotation" else abs(got - want) < 1e-6
+            elif key == "TAG" and M.caps_tagged(e) and isinstance(want, str):
+                # (tags are always in capitals, the owner, Dec 10 2026; each object of a
+                # mixed pick by its own kind: the sweep, 0.36, seeds 9103, 9106: a device and
+                # arrows picked, cr980 typed)
+                ok = got == want.upper()
+            elif key == "TAG" and isinstance(e, M.Insert) and e.defn is not None and \
+                    e.defn.wiring == "link" and isinstance(got, str) and isinstance(want, str):
+                # (an arrow's name: kept as typed but for its case, wire numbering naming
+                # arrows in capitals; the sweep, 0.36, seeds 9008 and 8808: cr988 typed on a
+                # source arrow, CR988 kept)
+                ok = got.upper() == want.upper()
             else:
                 ok = got == want
             assert ok, "Properties: %s set to %r on %d object(s); %s holds %r" % (
@@ -7307,13 +7476,37 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 return
             if to is not sh:
                 v.show_sheet(to.id)
-            win.paste()
-            assert isinstance(v.cmd, C.PasteCmd), "Ctrl+V didn't start pasting"
-            if how == "paste":
-                type_in(v, fmt(o))
-            else:
-                QTest.keyClick(v, Qt.Key_Return)
-            finish()
+            doc = norm(p.to_dict())
+            msgs = []
+            v.messaged.connect(msgs.append)
+            try:
+                win.paste()
+                assert isinstance(v.cmd, C.PasteCmd), "Ctrl+V didn't start pasting"
+                if how == "paste":
+                    type_in(v, fmt(o))
+                else:
+                    QTest.keyClick(v, Qt.Key_Return)
+                finish()
+            finally:
+                v.messaged.disconnect(msgs.append)
+            if how == "paste in place" and any("would pass through pin" in m for m in msgs):
+                # (refused: a paste leaves no wire's run through a pin, as Move, the owner,
+                # Dec 4 2026; main's sweep, Dec 9 2026, seed 8804, step 1321. Worked out
+                # here: a wire of it, where it was, runs through a pin of a symbol on that
+                # sheet or of its own, not at its ends; and nothing changed)
+                assert norm(p.to_dict()) == doc, "paste in place refused, yet the drawing changed"
+                tol = 1e-6 * max(1.0, k)
+                pins = [q for x in list(to.inserts()) + [sh.entities[i] for i in ids
+                                                          if isinstance(sh.entities[i], M.Insert)]
+                        for _n, q in x.pin_points()]
+                hit = any(G.dist_to_segment(q, a, b) <= tol and all(
+                    G.dist(q, y) > tol for y in (w.points[0], w.points[-1]))
+                    for i in ids if isinstance(sh.entities[i], M.Wire)
+                    for w in (sh.entities[i],) for a, b in zip(w.points, w.points[1:])
+                    for q in pins)
+                assert hit, "paste in place refused through a pin, yet no wire runs through one"
+                BC.CHECKED["UDT paste in place refused: a wire's run through a pin"] += 1
+                return
         new = [g for g in to.udts if g not in was["gids"]]
         if not any(isinstance(sh.entities.get(i), M.Insert) for i in ids):
             # (its symbols all erased by hand, wires left: those copy as plain wires, as a
@@ -8625,6 +8818,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # fed by 2011-11, a letter after it when held; m the feeder: that number or one of
             # its taps or outputs)
             if not t or not re.fullmatch(r".+-" + re.escape(t) + r"[a-z]*", n):
+                return False
+            if deeper(m, n):
+                # (m numbered off n: n feeds it, never the other way; 106-1 into TB101-1,
+                # 106-1-1 out, the terminal's number the tap's own: the build's seed 794,
+                # step 24)
                 return False
             base = n[:n.rindex("-" + t)]
             # (or an output of base already found, whatever its terminal's number: 219 into
@@ -10334,8 +10532,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     b = checks.fp_box(e) if tags_mod.is_footprint(e) else None
                     if b is None:
                         continue
-                    r = QRectF(b[0] + eps, b[1] + eps, max(b[2] - b[0] - 2 * eps, 1e-9),
-                               max(b[3] - b[1] - 2 * eps, 1e-9))
+                    # (a footprint narrower than the two margins is its middle: main's sweep,
+                    # Dec 9 2026, seed 8801, step 730, a 0.4" terminal on a 1:73 sheet, the
+                    # margin 0.73", its box shrunk past itself and off the enclosure)
+                    x0, x1 = (b[0] + eps, b[2] - eps) if b[2] - b[0] > 2 * eps else \
+                        ((b[0] + b[2]) / 2,) * 2
+                    y0, y1 = (b[1] + eps, b[3] - eps) if b[3] - b[1] > 2 * eps else \
+                        ((b[1] + b[3]) / 2,) * 2
+                    r = QRectF(x0, y0, max(x1 - x0, 1e-9), max(y1 - y0, 1e-9))
                     if not best.contains(r):
                         want.add((sh.id, e.id))     # (an id is its sheet's own)
                 BC.CHECKED["check project: footprints outside the enclosure, by Qt's path"] += 1
@@ -10501,7 +10705,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -10566,6 +10770,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 APP.processEvents()
             if i % 25 == 24:
                 kinds.update(type(e).__name__ for e in s.entities.values())
+                for e in s.entities.values():
+                    d = M.dash_length(e, p.layers, s.k() or 1.0)
+                    if d:
+                        kinds.add("dashed wire" if isinstance(e, M.Wire) else "dashed line")
+                        check_dashes(e, d)
                 terminal_count_check()
                 bom.table(p)
                 bom.write_csv(p, os.path.join(out, "bom.csv"))
@@ -10896,6 +11105,19 @@ def mixed_project(win):
         # (0.26: a dashed polygon, an L round two devices)
         ed.add(s, M.DashPolygon([(25, 1), (29, 1), (29, 2.5), (27, 2.5), (27, 4), (25, 4)],
                                 text="BY OTHERS", height=0.1))
+        # (0.36: Line type Dashed: a line, an arc, a circle and a closed polyline; a wire
+        # layer drawn dashed, a wire on it, one Continuous of its own there, and a dashed wire
+        # on WIRES)
+        k = s.k() or 1.0
+        ed.layer("FIELD WIRING", None, M.Layer("FIELD WIRING", wire=True,
+                                               linetype="dashed").to_dict())
+        ed.add(s, M.Wire([(17, 8), (20, 8)], layer="FIELD WIRING"))
+        ed.add(s, M.Wire([(17, 8.5), (20, 8.5)], layer="FIELD WIRING", dash=0.0))
+        ed.add(s, M.Wire([(17, 9), (20, 9)], dash=M.DASH_PAPER * k))
+        ed.add(s, M.Line((17, 5), (19, 5.5), dash=M.DASH_PAPER * k))
+        ed.add(s, M.Arc((18, 6.5), 0.5, 30.0, 200.0, dash=M.DASH_PAPER * k))
+        ed.add(s, M.Circle((20, 6.5), 0.4, dash=M.DASH_PAPER * k))
+        ed.add(s, M.Polyline([(21, 5), (23, 5), (23, 6), (21, 6)], True, dash=M.DASH_PAPER * k))
         # (0.22: a ladder, on its layer as the command puts it; its rungs numbered when the
         # edit closes)
         ed.layer("LADDER", None, M.Layer("LADDER", M.ADAPTIVE).to_dict())

@@ -246,7 +246,8 @@ class BlockWindowTest(unittest.TestCase):
         w = self.wire((5.25, 5), (7, 5))                   # on A2
         steps = len(self.v.project.undo_stack)
 
-        def details(parent, library, kind_hint="symbol", defn=None, on_help=None):
+        def details(parent, library, kind_hint="symbol", defn=None, on_help=None,
+                    shown=None):
             self.assertEqual(defn.name, "Test coil")
             return {"kind": "symbol", "name": "Ice cube relay", "category": "Relays",
                     "description": "Plug-in relay", "role": "parent", "contact": "",
@@ -282,7 +283,8 @@ class BlockWindowTest(unittest.TestCase):
         self.win.library_panel.search.setText("Relay coil")
         tree = self.win.library_panel.trees["symbol"]
         tree.setCurrentItem(tree.topLevelItem(0).child(0))
-        details = lambda parent, library, kind_hint="symbol", defn=None, on_help=None: {
+        details = lambda parent, library, kind_hint="symbol", defn=None, on_help=None, \
+            shown=None: {
             "kind": "symbol", "name": defn.name, "category": defn.category,
             "description": defn.description, "role": defn.role, "contact": defn.contact,
             "prefix": defn.prefix, "wiring": defn.wiring,
@@ -330,7 +332,8 @@ class BlockWindowTest(unittest.TestCase):
         self.assertIs(self.win.doc(), d)
         seen = []
 
-        def details(parent, library, kind_hint="symbol", defn=None, on_help=None):
+        def details(parent, library, kind_hint="symbol", defn=None, on_help=None,
+                    shown=None):
             seen.append(defn.name)
             return {"kind": "symbol", "name": "Test coil", "category": "Relays",
                     "description": "Its own tab", "role": defn.role, "contact": defn.contact,
