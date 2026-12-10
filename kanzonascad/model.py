@@ -158,6 +158,12 @@ DEFAULT_SETTINGS = {
     # and the wire numbers to agree"; on for new projects, a project from before keeps "order",
     # its wires already run in the field)
     "hole_order": "drawn",
+    # device tags numbered in each page's order by themselves after every change, as wire
+    # numbers are (unlocked ones; the owner, Dec 10 2026: "tag names need to auto create just
+    # like wire numbers"): turned on for a project started with File > New
+    # (MainWindow.new_project); off for any other, a project from before, a drawing opened or
+    # imported, its tags already on drawings
+    "tags_auto": False,
     "wire_number_height": 0.08,
     "dim_height": 0.1,          # dimension text, paper inches
     # the border with its zones and the title block drawn and printed on every sheet that
@@ -5650,9 +5656,37 @@ class _EditContext:
                 if e is not None and e.defn is not None and e.defn.kind == "footprint" \
                         and e.label_color != want:
                     ed.change(s, e.copy(label_color=want))
-        if sheets or "insert" in kinds or "dashbox" in kinds or "dashpoly" in kinds:
-            # a device added, removed or retagged: its contacts (and dashed boxes) show
-            # its tag
+        # (automatic tags turned on, or with them on any project setting changed (the symbol
+        # standard, the numbering order, the title block's place...) or the title block
+        # edited, whose outline sets every sheet's zones: every page renumbered in the step,
+        # in the project's letters and the order in effect; a sheet's own settings changed, a
+        # "meta" op, is among sheets)
+        tb = ed.project.title_block
+        tags_on = any(op[0] == "settings" and (op[1] or {}) != (op[2] or {}) or
+                      op[0] == "ent" and tb is not None and op[1] == tb.id for op in ed.ops)
+        retagged = False
+        if ed.project.settings.get("tags_auto", False) and (
+                sheets or tags_on or "insert" in kinds or "wire" in kinds):
+            # devices placed, moved or erased, wires changed (a sheet numbered along them),
+            # the setting turned on: each such schematic sheet's unlocked tags in its order
+            # (wires alone change only a sheet numbered along its wires)
+            from .tags import renumber_auto
+            # (each sheet's zone grid as the title block now leaves it, which the step's end
+            # would bring up to date only after: a bottom strip put in moved a starter out of
+            # every zone, numbered in the old zones; seed 36996, step 301)
+            ed.project.sync_reserve()
+            touched = {op[1] for op in ed.ops if op[0] == "ent"}
+            every = sheets or tags_on
+            wires_only = "insert" not in kinds and not every
+            n = len(ed.ops)
+            renumber_auto(ed, ed.project, [
+                s for s in ed.project.sheets if (every or s.id in touched) and not (
+                    wires_only and ed.project.number_order(s) != "wires")])
+            retagged = len(ed.ops) > n
+        if sheets or retagged or "insert" in kinds or "dashbox" in kinds or "dashpoly" in kinds:
+            # a device added, removed or retagged (automatic tags too, after wires alone
+            # changed: a footprint showed Q103 for its device's CB102, seed 36996, step 499):
+            # its contacts (and dashed boxes) show its tag
             from .tags import sync_children
             sync_children(ed, ed.project)
             # contact blocks put on (or taken off) a pushbutton's dashed line: their tag

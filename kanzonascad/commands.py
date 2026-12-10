@@ -812,11 +812,17 @@ class CopyCmd(_TwoPoint):
                 hit = copies_cross(sheet, made)
                 if hit:
                     raise _CrossesPin(hit)
+                hit = copies_along(sheet, made)
+                if hit:
+                    raise _LiesAlong(hit)
                 # (a placed UDT copied whole: a placed UDT of its own, 0.30)
                 udts.adopt_copies(ed, self.ctx.project, sheet, found,
                                   {e.id: c for e, c in zip(self.ents, made)})
         except _CrossesPin as why:
             say_crossed(self.ctx, why.args[0], "place the copy elsewhere", "Copied")
+            return
+        except _LiesAlong as why:
+            say_along(self.ctx, why.args[0], "place the copy elsewhere")
             return
         self.last = p
 
@@ -1268,6 +1274,37 @@ def copies_cross(sheet, made):
     return None
 
 
+class _LiesAlong(Exception):
+    """A copied or pasted wire lies along another wire: (the copy, the wire it lies on)."""
+
+
+def copies_along(sheet, made):
+    """(copied wire, other wire) of the first copied or pasted wire (made: what the step
+    placed) lying along a wire that was there before for some length, drawn over it so the
+    two look like one, or None (the owner, Dec 10 2026: refused, and said why, as a copy
+    through a pin is; the battery, seed 36901, a copied wire 15.5" along another)."""
+    from .wires import along
+    mine = {e.id for e in made}
+    for w in made:
+        cur = sheet.entities.get(w.id)
+        if not isinstance(cur, M.Wire):
+            continue
+        for o in along(sheet, [tuple(q) for q in cur.points], cur.id):
+            if o.id not in mine:
+                return cur, o
+    return None
+
+
+def say_along(ctx, hit, what, done="Copied"):
+    """Says why a copy was refused: hit, (the copy, the wire it would lie on)."""
+    w, o = hit
+
+    def name(x):
+        return "wire %s" % x.num if getattr(x, "num", None) else "a wire"
+    ctx.message("%s there, %s would lie on top of %s for part of its length (two wires drawn "
+                "as one): %s" % (done, name(w), name(o), what))
+
+
 def say_crossed(ctx, hit, what, done="Moved"):
     """Says why a move was refused: hit, (symbol, pin name), a pin a moved wire's run would
     pass through and so join to it (the owner, Dec 4 2026: Move refuses that, as grip drags
@@ -1489,12 +1526,18 @@ class PasteCmd(Command):
                 hit = copies_cross(sheet, made)
                 if hit:
                     raise _CrossesPin(hit)
+                hit = copies_along(sheet, made)
+                if hit:
+                    raise _LiesAlong(hit)
                 # (a placed UDT copied whole: a placed UDT of its own here, 0.30)
                 from .udts import adopt_copies
                 adopt_copies(ed, self.ctx.project, sheet, self.udts,
                              {e.id: c for e, c in zip(self.ents, made) if e.id is not None})
         except _CrossesPin as why:
             say_crossed(self.ctx, why.args[0], "paste it elsewhere", "Pasted")
+            return
+        except _LiesAlong as why:
+            say_along(self.ctx, why.args[0], "paste it elsewhere", "Pasted")
             return
         self.ctx.set_selection(ids)
         self.finish()
@@ -3882,6 +3925,9 @@ class InsertCmd(Command):
         self.slot_wait = None           # a PLC module's footprint: (point, attrs, device)
         self.slot = None                # its slot as answered (None: the module's left as is)
         self.slot_asked = False         # (asked once a placing)
+        self.prefix_wait = None         # a device with no tag prefix: (point, attrs)
+        self.prefix_asked = False
+        self.new_prefix = None          # the prefix typed for it (None: placed with no tag)
 
     def begin(self):
         self._ask()
@@ -4002,6 +4048,8 @@ class InsertCmd(Command):
         k = s.strip().upper()
         if self.slot_wait is not None:
             return self._slot_typed(k)
+        if self.prefix_wait is not None:
+            return self._prefix_typed(k)
         if self.pending is not None and self.link_name is not None:
             # (paired with a chosen one, from a list or clicked on any sheet: the owner,
             # 0.18.5, "AutoCAD allows for specific ones, but I have to tell it where it is, by
@@ -4166,6 +4214,9 @@ class InsertCmd(Command):
     def enter(self):
         if self.slot_wait is not None:
             self._slot_typed("")
+            return
+        if self.prefix_wait is not None:
+            self._prefix_typed("")
             return
         if self.pending is not None and self.link_name is not None:
             self._place(self.pending, dict(self.attrs, TAG=self.link_name))
@@ -4409,6 +4460,31 @@ class InsertCmd(Command):
                 return
         self._place(p, self.attrs)
 
+    def _needs_prefix(self, attrs):
+        """Whether the symbol about to be placed is a device with no tag prefix (in the
+        project's copy of its block, else the library's) that would otherwise be placed with
+        no tag: one of its own wiring (not an arrow, connector or distribution block), with a
+        tag spot and two pins or more, not a UDT (the owner, Dec 10 2026: an IO Link Master
+        placed with no tag; "Ask once, remember it")."""
+        d = self.ctx.project.blocks.get(self.defn.name) or self.defn
+        return d.kind == "symbol" and d.role in ("device", "parent") and not d.prefix and \
+            not d.wiring and d.tag_pos is not None and len(d.pins or ()) >= 2 and \
+            not (getattr(d, "category", "") or "").upper().endswith("UDT") and \
+            not (attrs.get("TAG") or "").strip()
+
+    def _prefix_typed(self, k):
+        """The tag prefix answered for a device whose block has none: letters (then letters
+        or digits), kept in the project's copy of its block; Enter places it with no tag."""
+        import re
+        p, attrs = self.prefix_wait
+        if k and not re.fullmatch(r"[A-Z][A-Z0-9]{0,7}", k):
+            self.ctx.message("A tag prefix is a letter, then letters or digits (IOL, CR, VFD)")
+            return True
+        self.prefix_wait = None
+        self.new_prefix = k or None
+        self._place(p, attrs)
+        return True
+
     def _slot_device(self, attrs):
         """(sheet, device) of a footprint about to be placed linked to a PLC module (its
         block has a SLOT spot), else None."""
@@ -4466,6 +4542,13 @@ class InsertCmd(Command):
     def _place(self, p, attrs):
         project = self.ctx.project
         sheet = self.ctx.sheet()
+        if not self.prefix_asked and self.defn.kind == "symbol" and self._needs_prefix(attrs):
+            # (asked once: the prefix kept in the project's block, so the next one has it)
+            self.prefix_wait = (p, attrs)
+            self.prefix_asked = True
+            self.ctx.prompt("%s has no tag prefix: type one for its tag (IOL makes IOL1601), "
+                            "or Enter to place it with no tag" % self.defn.name)
+            return
         dev = None if self.slot_asked else self._slot_device(attrs)
         if dev is not None:
             # (a PLC module's footprint: its slot asked as it is placed, the module's SLOT, what
@@ -4490,6 +4573,9 @@ class InsertCmd(Command):
             # its name, or "name (footprint)" when a symbol already has that name (0.18)
             defn = M.ensure_block(ed, project, self.defn)
             from . import tags
+            if self.new_prefix and defn.kind == "symbol" and not defn.prefix:
+                ed.block(M.BlockDef.from_dict(dict(defn.to_dict(), prefix=self.new_prefix)))
+                defn = project.blocks[defn.name]
             if defn.kind == "footprint":
                 attrs, warn = self._footprint_part(project, defn, attrs)
             ins = self._make(p, defn, self.placed_mirror).copy(attrs=attrs)
@@ -4531,6 +4617,7 @@ class InsertCmd(Command):
             if note:
                 self.ctx.message(note)
         self.slot, self.slot_asked = None, False
+        self.new_prefix, self.prefix_asked = None, False
         self.ctx.set_selection(set())
         self.finish()
 

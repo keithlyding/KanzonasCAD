@@ -1314,6 +1314,10 @@ class CadView(QWidget):
                                 hit = C.copies_cross(sheet, list(made.values()))
                                 if hit:
                                     raise C._CrossesPin(hit)
+                                # (one on top of another wire: refused too, Dec 10 2026)
+                                hit = C.copies_along(sheet, list(made.values()))
+                                if hit:
+                                    raise C._LiesAlong(hit)
                                 # (a placed UDT copied whole: one of its own, 0.30)
                                 udts.adopt_copies(ed, self.project, sheet, found, made)
                             else:
@@ -1334,6 +1338,10 @@ class CadView(QWidget):
                         else:
                             C.say_crossed(self, why.args[0], "drop it elsewhere, or to one "
                                           "side of the pin")
+                        self.update()
+                        return
+                    except C._LiesAlong as why:
+                        C.say_along(self, why.args[0], "drop the copy elsewhere")
                         self.update()
                         return
                     self.set_selection(new)

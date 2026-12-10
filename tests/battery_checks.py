@@ -2159,8 +2159,12 @@ def udt_copied(project, sheet, was, to, gid, intact=False):
             e.attrs.get("DEV")}
     assert not (set(devs) & was["devs"]), "a copy's device kept the original's hidden id"
     new_tags = {e.attrs.get("TAG") for e in devs.values() if e.attrs.get("TAG_LOCK") != "1"}
-    assert not (new_tags & was["tags"]), "a copy took the original's tags %s" % (
-        new_tags & was["tags"])
+    # (with Number tags automatically on, the original's devices are numbered again too, in
+    # the sheet's order, the copy's may come first: no tag shared with the original as it is
+    # now)
+    had = was["tags"] if not project.settings.get("tags_auto") else {
+        e.attrs.get("TAG") for e in sheet.inserts() if e.attrs.get("DEV") in was["devs"]}
+    assert not (new_tags & had), "a copy took the original's tags %s" % (new_tags & had)
     # (numbered as the project numbers wires, the original's as they are now: a sheet's
     # wires are numbered again in their order, the copy's may come first; a number typed and
     # locked is copied as typed, and the wires joined to that wire share it; a copy pasted
@@ -4087,3 +4091,77 @@ def bom_sheets_current(project):
     assert not report_sheets.stale(project, "bom"), \
         "the bill of materials' sheets don't list what the drawing gives it now"
     CHECKED["bill of materials sheets up to date"] += 1
+
+
+def runs_along(a, b, tol=1e-6):
+    """Whether a run of path a lies on a run of path b for some length (the same line, the
+    two overlapping by more than tol), worked out here segment by segment."""
+    for p, q in zip(a, a[1:]):
+        L = math.hypot(q[0] - p[0], q[1] - p[1])
+        if L <= tol:
+            continue
+        ux, uy = (q[0] - p[0]) / L, (q[1] - p[1]) / L
+        for c, d in zip(b, b[1:]):
+            # (both ends of b's run on a's line)
+            if abs((c[0] - p[0]) * uy - (c[1] - p[1]) * ux) > tol or \
+                    abs((d[0] - p[0]) * uy - (d[1] - p[1]) * ux) > tol:
+                continue
+            t0, t1 = sorted(((c[0] - p[0]) * ux + (c[1] - p[1]) * uy,
+                             (d[0] - p[0]) * ux + (d[1] - p[1]) * uy))
+            if min(t1, L) - max(t0, 0.0) > tol:
+                return True
+    return False
+
+
+def tags_in_order(project):
+    """Number tags automatically (0.36.10; the owner, Dec 10 2026): with the setting on, on
+    each schematic page numbered across or down (not along its wires), the unlocked devices of
+    one prefix, sorted here by zone (row, then column; column first numbered down), then from
+    the top and the left, carry counts that rise in that order, each the lowest the page's
+    locked and other tags of that prefix leave free after the one before."""
+    from kanzonascad import tags as T
+    if not project.settings.get("tags_auto"):
+        return
+    for s in project.sheets:
+        if s.kind == "panel" or getattr(s, "report", None) or s is project.title_block:
+            continue
+        how = project.number_order(s)
+        if how not in ("across", "down"):
+            continue
+        devs = [e for e in s.inserts() if T.is_device(e)]
+        if not devs:
+            continue
+        page = T.tag_page(project, s)
+        rows = {n: i for i, n in enumerate(s.row_labels())}
+        cols = {n: i for i, n in enumerate(s.col_labels())}
+
+        def key(e):
+            q = e.pos
+            z = s.zone_at(q[0], q[1])
+            r, c = (rows.get(z[0], 0), cols.get(z[1], 0)) if z else (0, 0)
+            return (c, r, -q[1], q[0]) if how == "down" else (r, c, -q[1], q[0])
+        by = {}
+        for e in devs:
+            if not T.locked(e):
+                by.setdefault(T.prefix_for(project, e.defn), []).append(e)
+        for pre, group in by.items():
+            group.sort(key=key)
+            # (counts held on this page by anything else: locked devices here, devices of
+            # this page on other sheets, leftovers; worked out by the program's own count of
+            # what is taken, less this sheet's unlocked devices)
+            taken = T.used_counts(project, pre, page, skip={e.id for e in group}, on=s)
+            n = 0
+            for e in group:
+                n += 1
+                while n in taken:
+                    n += 1
+                want = T.give(project, pre, page, n)
+                if not want:
+                    break
+                got = (e.attrs.get("TAG") or "").strip().upper()
+                assert got == want, \
+                    "tags numbered automatically: %s at %s on sheet %s is %s, not %s (in " \
+                    "order: %s)" % (e.block, tuple(round(c, 3) for c in e.pos),
+                                    project.sheet_number(s), got, want,
+                                    [x.attrs.get("TAG") for x in group])
+            CHECKED["tags numbered automatically, in each page's order"] += 1

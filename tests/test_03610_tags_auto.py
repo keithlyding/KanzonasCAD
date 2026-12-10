@@ -1,0 +1,138 @@
+"""Number tags automatically (Project properties; the owner, Dec 10 2026: "tag names need to
+auto create just like wire numbers", "Setting: on for new projects"): after every change each
+page's unlocked device tags are in its numbering order, as Renumber sheet gives them; a device
+placed, moved or erased renumbers the others; a locked tag stays; a project from before keeps
+its tags until the setting is turned on, which renumbers every page in one step."""
+import unittest
+
+from tests.util import APP, window, type_in
+
+from kanzonascad import commands as C
+from kanzonascad import model as M
+
+
+class TagsAutoTest(unittest.TestCase):
+    def setUp(self):
+        self.win, self.v = window()
+        self.v.osnap_on = self.v.snap_on = self.v.ortho_on = self.v.polar_on = False
+        self.p = self.v.project
+        self.s = self.v.sheet()
+        self.coil = self.win.library.get("symbol", "Relay coil")
+        self.p.settings["tags_auto"] = True        # (as File > New gives it)
+
+    def tearDown(self):
+        self.p.saved_at = len(self.p.undo_stack)
+        self.win.close()
+        self.assertTrue(APP)
+
+    def place(self, at):
+        before = set(self.s.entities)
+        self.v.run(C.InsertCmd, self.coil, {})
+        type_in(self.v, at)
+        return [e for i, e in self.s.entities.items() if i not in before][0].id
+
+    def tag(self, i):
+        return self.s.entities[i].attrs.get("TAG")
+
+    def test_on_for_a_new_project_off_for_one_made_otherwise(self):
+        d = self.win.new_project()
+        self.assertTrue(d.project.settings.get("tags_auto"))
+        d.project.saved_at = len(d.project.undo_stack)
+        self.assertFalse(M.Project.new().settings.get("tags_auto"))
+
+    def test_placed_in_order_and_moved(self):
+        low = self.place("3,2")
+        high = self.place("3,9")            # (placed second, above: first in the order)
+        self.assertEqual([self.tag(high), self.tag(low)], ["CR101", "CR102"])
+        e = self.s.entities[high]
+        with self.p.edit("Move") as ed:
+            ed.change(self.s, e.copy(pos=(3.0, 0.5)))     # (moved below the other)
+        self.assertEqual([self.tag(low), self.tag(high)], ["CR101", "CR102"])
+        self.p.undo()
+        self.assertEqual([self.tag(high), self.tag(low)], ["CR101", "CR102"])
+
+    def test_erased_closes_the_gap_and_locked_stays(self):
+        a, b, c = self.place("3,9"), self.place("3,6"), self.place("3,3")
+        e = self.s.entities[c]
+        with self.p.edit("Lock") as ed:
+            ed.change(self.s, e.copy(attrs=dict(e.attrs, TAG="CR150", TAG_LOCK="1")))
+        with self.p.edit("Erase") as ed:
+            ed.remove(self.s, a)
+        self.assertEqual(self.tag(b), "CR101")
+        self.assertEqual(self.tag(c), "CR150")
+
+    def test_a_project_from_before_keeps_its_tags_until_turned_on(self):
+        self.p.settings["tags_auto"] = False
+        low = self.place("3,2")
+        high = self.place("3,9")
+        self.assertEqual([self.tag(low), self.tag(high)], ["CR101", "CR102"])
+        n = len(self.p.undo_stack)
+        with self.p.edit("Project properties") as ed:
+            ed.project_settings({"tags_auto": True})
+        self.assertEqual([self.tag(high), self.tag(low)], ["CR101", "CR102"])
+        self.assertEqual(len(self.p.undo_stack), n + 1)
+        self.p.undo()
+        self.assertEqual([self.tag(low), self.tag(high)], ["CR101", "CR102"])
+
+    def test_opened_from_before_off(self):
+        d = self.p.to_dict()
+        d["settings"].pop("tags_auto", None)
+        self.assertFalse(M.Project.from_dict(d).settings.get("tags_auto"))
+
+
+    def test_standard_changed_retags_unasked(self):
+        # (changing the symbol standard gives the unlocked tags the new letters in the same
+        # step, without asking whether to retag: the next edit to a page would give them
+        # anyway; a locked tag keeps its letters)
+        from unittest import mock
+        from PySide6.QtWidgets import QComboBox, QDialog, QMessageBox
+        from kanzonascad import dialogs
+        a, b = self.place("3,9"), self.place("3,6")
+        e = self.s.entities[b]
+        with self.p.edit("Lock") as ed:
+            ed.change(self.s, e.copy(attrs=dict(e.attrs, TAG="CR150", TAG_LOCK="1")))
+        n = len(self.p.undo_stack)
+
+        def exec_(dlg):
+            box = dlg.findChild(QComboBox, "symbol_standard")
+            box.setCurrentIndex(box.findData("iec"))
+            return QDialog.Accepted
+        with mock.patch.object(dialogs.QDialog, "exec", exec_), \
+                mock.patch.object(QMessageBox, "question") as asked:
+            self.win.project_properties(1)
+        self.assertFalse(asked.called)
+        self.assertEqual(self.p.settings["symbol_standard"], "iec")
+        self.assertEqual((self.tag(a), self.tag(b)), ("K101", "CR150"))
+        self.assertEqual(len(self.p.undo_stack), n + 1)
+        self.p.undo()
+        self.assertEqual((self.tag(a), self.tag(b)), ("CR101", "CR150"))
+
+
+    def test_numbering_order_changed_renumbers(self):
+        # (the project's numbering order changed, Project properties: the tags follow the new
+        # order in the same step)
+        left_low = self.place("3,2")
+        right_high = self.place("12,9")
+        order = [self.tag(right_high), self.tag(left_low)]
+        with self.p.edit("Project properties") as ed:
+            ed.project_settings(dict(self.p.settings, number_order="down"))
+        self.assertEqual([self.tag(left_low), self.tag(right_high)], sorted(order))
+        self.p.undo()
+        self.assertEqual([self.tag(right_high), self.tag(left_low)], ["CR101", "CR102"])
+
+
+    def test_title_block_strip_renumbers_in_the_new_zones(self):
+        # (a bottom strip title block put in leaves a device low on the page outside every
+        # zone: numbered first, in the zones as the strip leaves them in that step; seed
+        # 36996, step 301)
+        high = self.place("3,9")
+        low = self.place("12,1")
+        self.assertEqual([self.tag(high), self.tag(low)], ["CR101", "CR102"])
+        with self.p.edit("Title blocks") as ed:
+            ed.project_settings({"tb_position": "bottom"})
+        self.assertIsNone(self.s.zone_at(12.0, 1.0))
+        self.assertEqual([self.tag(low), self.tag(high)], ["CR101", "CR102"])
+
+
+if __name__ == "__main__":
+    unittest.main()

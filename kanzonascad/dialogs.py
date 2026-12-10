@@ -719,6 +719,15 @@ def project_properties(parent, project, tab=0):
                     "typed. Fewer digits are refused while a page has more devices of a "
                     "letter than they count.")
     form.addRow("Tag count digits", tdig)
+    tauto = QCheckBox("Number tags automatically, in each page's order (as wire numbers)")
+    tauto.setObjectName("tags_auto")
+    tauto.setChecked(bool(st.get("tags_auto", False)))
+    tauto.setToolTip("After every change, each page's unlocked device tags are numbered in its "
+                     "numbering order, as Renumber sheet does: a device moved, placed or "
+                     "erased renumbers the others of its letter on that page. A tag typed or "
+                     "locked stays. On for new projects; turning it on renumbers every page "
+                     "in one step (Undo takes it back).")
+    form.addRow("", tauto)
     # (the owner, 0.22.1: "also put in IEC symbols"; a project's own, JIC to start)
     from .symbols_iec import STANDARDS, standard_of
     std = QComboBox()
@@ -1168,6 +1177,7 @@ def project_properties(parent, project, tab=0):
     settings["show_title_block"] = show_tb.isChecked()
     settings["tag_height"] = tag_h.value()
     settings["tag_digits"] = tdig.currentData()
+    settings["tags_auto"] = tauto.isChecked()
     if settings["tag_digits"] < _tags.digits(project):
         over = _tags.digits_fit(project, settings["tag_digits"])
         if over:
@@ -1246,7 +1256,9 @@ def project_properties(parent, project, tab=0):
             and not changed_colors and not swap.isChecked() and not taps_all.isChecked():
         return False
     retag = False
-    if settings["symbol_standard"] != standard_of(project):
+    if settings["symbol_standard"] != standard_of(project) and not settings.get("tags_auto"):
+        # (with Number tags automatically on, the unlocked tags follow the new letters
+        # without asking: the next edit to a page would give them anyway)
         # (the owner, Nov 27 2026: switching asks, when tags of the other standard's letters
         # would be left; Cancel cancels the whole change)
         retag = ask_retag(parent, project, settings["symbol_standard"])

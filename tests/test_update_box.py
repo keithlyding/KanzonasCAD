@@ -298,6 +298,8 @@ class AnswerTest(Base):
                                      "You have the latest version (%s)." % __version__)
 
     def test_could_not_check(self):
+        # (asked for: a message; automatic: a notice that doesn't block work, never quiet,
+        # the updates standard 2.0; plain words, no error string)
         class Reply:
             def deleteLater(self):
                 pass    # (nothing to delete)
@@ -305,13 +307,22 @@ class AnswerTest(Base):
             def error(self):
                 return QNetworkReply.HostNotFoundError
 
-            def errorString(self):
-                return "Host api.github.com not found"
+            def property(self, _name):
+                return None
+
+            def attribute(self, _what):
+                return None
+
+            def rawHeader(self, _name):
+                return b""
         with mock.patch("kanzonascad.main_window.QMessageBox.information") as info:
             self.win._checker()._done(Reply(), True)
-            self.win._checker()._done(Reply(), False)       # (the automatic check: quiet)
-        info.assert_called_once_with(self.win, "Check for updates", "Couldn't reach GitHub to "
-                                     "check for updates (Host api.github.com not found).")
+            self.win._checker()._done(Reply(), False)
+        info.assert_called_once_with(self.win, "Check for updates",
+                                     "Couldn't check for updates: no connection to GitHub.")
+        bar = self.win._update_bar
+        self.assertEqual(bar.objectName(), "update_failed")
+        self.win._close_update_notice()
 
 
 class OutcomeTest(Base):
@@ -342,7 +353,7 @@ class OutcomeTest(Base):
                           [b.text() for b in box.buttons()]))
             return 0
         with mock.patch("kanzonascad.main_window.QMessageBox.exec", exec_), \
-                mock.patch.object(self.win._checker(), "check_if_due"):
+                mock.patch.object(self.win._checker(), "check_at_start"):
             self.win.start_update_check()
         return shown
 

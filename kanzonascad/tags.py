@@ -416,7 +416,7 @@ def renumber_sheet(ed, project, sheet, others=()):
     changed."""
     page = tag_page(project, sheet)
     key = order_key(sheet, project.number_order(sheet))
-    devices = [e for e in sheet.entities.values() if is_device(e)]
+    devices = [e for e in sheet.inserts() if is_device(e)]
     pos = {e.id: key(e.pos, [q for _n, q in e.pin_points()]) for e in devices}
     changed = 0
     pre = {e.id: prefix_for(project, e.defn) for e in devices}
@@ -425,7 +425,7 @@ def renumber_sheet(ed, project, sheet, others=()):
     # Q101, held 01 for the motors numbered before it, M sorting before Q)
     mine = {e.id for e in devices if not locked(e)}
     moving = {(o.id, e.id) for o in others if o is not sheet
-              for e in o.entities.values() if is_device(e) and not locked(e)}
+              for e in o.inserts() if is_device(e) and not locked(e)}
     for p in sorted(set(pre.values())):
         group = [e for e in devices if pre[e.id] == p and not locked(e)]
         group.sort(key=lambda e: pos[e.id])
@@ -440,6 +440,17 @@ def renumber_sheet(ed, project, sheet, others=()):
                 ed.change(sheet, e.copy(attrs=attrs))
                 changed += 1
     return changed
+
+
+def renumber_auto(ed, project, sheets):
+    """Number tags automatically (Project properties; the owner, Dec 10 2026: "tag names need
+    to auto create just like wire numbers"): each of sheets that is a schematic page has its
+    unlocked devices renumbered in its order, as Renumber sheet does, the others among sheets
+    passed as moving. Returns how many changed."""
+    pages = [s for s in sheets if s.kind not in ("panel",) and not getattr(s, "report", None)
+             and s is not project.title_block and
+             any(is_device(e) for e in s.inserts())]
+    return sum(renumber_sheet(ed, project, s, others=pages) for s in pages)
 
 
 def set_locks(ed, sheet, ents, lock):
@@ -952,6 +963,35 @@ def candidates(project, sheet, prefix, pos, contact=None):
                              e.attrs.get("TAG", "")), s, e))
     out.sort(key=lambda t: t[0])
     return [(s, e) for _k, s, e in out]
+
+
+def contacts_by_device(project):
+    """{device id (DEV): [(kind, pin numbers, where)]}: the contacts linked to each device, as
+    the Belongs to list shows them (the owner, Dec 10 2026: "how bout giving me a list of
+    contacts to choose from"): their kind (NO, NC, or their block's name for another kind),
+    their pin numbers ("13-14") and where they are (6-F3), in page order."""
+    out = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if not is_child(e) or not e.attrs.get("PARENT"):
+                continue
+            pins = "-".join(e.pin_number(pp["name"]) for pp in (e.defn.pins or ()))
+            where = project.zone_text(s, e.pos[0], e.pos[1]) or \
+                "sheet %s" % project.sheet_number(s)
+            out.setdefault(e.attrs["PARENT"], []).append(
+                (e.defn.contact or e.defn.name, pins, where))
+    return out
+
+
+def contacts_text(contacts):
+    """A device's contacts for the Belongs to list: "NO: 13-14 at 6-F3, 23-24 at 6-G3   NC:
+    none" (NO and NC always named; any other kind only when it has one)."""
+    kinds = {}
+    for kind, pins, where in contacts or ():
+        kinds.setdefault(kind, []).append("%s at %s" % (pins, where) if pins else where)
+    parts = ["%s: %s" % (k, ", ".join(kinds.get(k, ())) or "none") for k in ("NO", "NC")]
+    parts += ["%s: %s" % (k, ", ".join(v)) for k, v in kinds.items() if k not in ("NO", "NC")]
+    return "   ".join(parts)
 
 
 def find_tag(project, tag, prefix=None):

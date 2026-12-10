@@ -6,6 +6,28 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.10
+
+**New**
+- Number tags automatically (Project properties, Schematic; on for new projects): each
+  page's device tags stay in its numbering order after every change, as wire numbers do.
+  Place a relay above CR601 and it becomes CR601; move or erase one and the others follow.
+  Typed or locked tags stay. Turning it on renumbers every page in one step.
+- A symbol with no tag prefix (one you made) asks for one the first time it's placed, and
+  remembers it for the next ones.
+- Belongs to, when placing a contact, lists each device's NO and NC contacts and where they
+  are.
+
+- Checking for updates now follows the Kanzonas standard: only the first time you open
+  KanzonasCAD each day, and at 8 AM if it's open then. If a check can't reach GitHub, the
+  status bar says so, with Try again.
+
+**Fixed**
+- Copy, Paste and Ctrl+drag no longer put a wire on top of another wire for part of its
+  length (two wires drawn as one); they refuse and say where.
+- Terminal count listed the wire leaving one terminal as a tap of another terminal's wire when
+  the two were drawn together.
+
 ## 0.36.9
 
 **Fixed**
