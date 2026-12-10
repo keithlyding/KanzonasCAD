@@ -10,7 +10,7 @@ does: the owner, 0.18, "the schematic ribbon goes off the screen"); one still to
 sideways (mouse wheel).
 """
 
-from PySide6.QtCore import Qt, QSize, Signal
+from PySide6.QtCore import Qt, QEvent, QSize, Signal
 from PySide6.QtWidgets import (QTabWidget, QWidget, QHBoxLayout, QVBoxLayout, QGridLayout,
                                QToolButton, QLabel, QFrame, QSizePolicy, QScrollArea, QMenu)
 
@@ -62,8 +62,10 @@ class _Strip(QScrollArea):
 class SplitButton(QToolButton):
     """A small ribbon button for several similar commands, as AutoCAD's ribbon has (Circle with
     an arrow for Arc): clicking it runs the one its face shows, the arrow beside it lists them
-    all. The face starts as the first and then shows the one last used, or the tool that is
-    on (picked by its shortcut or a menu too). Made by split_button."""
+    all. The face starts as the first and then shows the one last used, however it was run
+    (this button, another with it, a menu, its shortcut, the command line; or the tool that is
+    on), and the next time the program starts too (the owner, Dec 10 2026: "For all things
+    combined, the last used needs to be the one that's visible"). Made by split_button."""
 
     def __init__(self, actions, parent=None):
         super().__init__(parent)
@@ -72,9 +74,15 @@ class SplitButton(QToolButton):
         menu = QMenu(self)
         menu.addActions(actions)
         self.setMenu(menu)
-        self.setDefaultAction(actions[0])
-        menu.triggered.connect(self.setDefaultAction)
+        # (remembered by its actions' keys: two buttons of the same commands, on two tabs,
+        # share it)
+        self._key = "ribbon_last/" + "+".join(str(a.property("icon_key") or a.text())
+                                               for a in actions)
+        last = _remembered(self._key)
+        self.setDefaultAction(next((a for a in actions if a.property("icon_key") == last),
+                                   actions[0]))
         for a in actions:
+            a.triggered.connect(self._used)
             if a.isCheckable():
                 a.toggled.connect(self._toggled)
         self.setAutoRaise(True)
@@ -86,11 +94,33 @@ class SplitButton(QToolButton):
     def _toggled(self, on):
         a = self.sender()
         if on and a is not None and a is not self.defaultAction():
+            self._show(a)
+
+    def _used(self):
+        a = self.sender()
+        if a is not None:
+            self._show(a)
+
+    def used(self, a):
+        """The action a was used (its command typed, say): shown on the face when it is one
+        of this button's."""
+        if a in self.menu().actions():
+            self._show(a)
+
+    def _show(self, a):
+        if a is not self.defaultAction():
             self.setDefaultAction(a)
+        key = a.property("icon_key")
+        if key and _remembered(self._key) != key:
+            from . import paths
+            paths.settings().setValue(self._key, key)
 
     def sizeHint(self):
-        # as wide as its widest face, so the tab doesn't shift when the face changes
+        # as wide as its widest face, so the tab doesn't shift when the face changes (as an
+        # icon alone, as wide as its icon and arrow: no name shown to make room for)
         h = super().sizeHint()
+        if self.toolButtonStyle() == Qt.ToolButtonIconOnly:
+            return h
         fm = self.fontMetrics()
         now = fm.horizontalAdvance(self.text())
         most = max((fm.horizontalAdvance(a.iconText()) for a in self.menu().actions()),
@@ -99,6 +129,50 @@ class SplitButton(QToolButton):
 
     def minimumSizeHint(self):
         return self.sizeHint()
+
+
+class MoreButton(QToolButton):
+    """A group's More button (the owner, Dec 10 2026: "what autocad does... a little pop out
+    button in applicable sections. The lesser used stuff can go in there. But auto cad's pop
+    out buttons are too small and they have no text"): a button named More, as big as its
+    group's others, listing the group's less used commands with their icons and names. Made by
+    more_button."""
+
+    def __init__(self, actions, parent=None):
+        super().__init__(parent)
+        self.setObjectName("more")
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setPopupMode(QToolButton.InstantPopup)
+        menu = QMenu(self)
+        menu.addActions(actions)
+        self.setMenu(menu)
+        self.setText("More")
+        self.setToolTip("More: " + ", ".join(a.iconText() for a in actions))
+        self.setAutoRaise(True)
+        self._icon()
+
+    def _icon(self):
+        from . import theme
+        self.setIcon(theme.icon("more"))
+
+    def changeEvent(self, e):
+        # (the light or dark theme switched: its icon in the new one, as the actions' are)
+        if e.type() == QEvent.PaletteChange:
+            self._icon()
+        super().changeEvent(e)
+
+
+def more_button(actions):
+    """A More button (MoreButton) for actions, or None when there is none."""
+    actions = [a for a in actions if a is not None]
+    return MoreButton(actions) if actions else None
+
+
+def _remembered(key):
+    """The key of the action a split button showed last (settings), or None."""
+    from . import paths
+    got = paths.settings().value(key)
+    return str(got) if got else None
 
 
 def split_button(actions):
@@ -192,6 +266,12 @@ class Ribbon(QTabWidget):
         row.addStretch(1)
         self.addTab(_Strip(page), title)
         return page
+
+    def used(self, action):
+        """A command was used however it was started: every split button holding it shows
+        it (SplitButton.used)."""
+        for b in self.findChildren(SplitButton):
+            b.used(action)
 
     def tab_index(self, title):
         for i in range(self.count()):

@@ -390,6 +390,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
 
     def _cmd_act(self, key, text, cls, label=None):
         name = cls.name
+        self.__dict__.setdefault("_cmd_keys", {})[name] = key
         aliases = C.COMMANDS[name][1]
         tip = "%s (%s)" % (text.replace("&", ""), ", ".join([name] + aliases))
         return self._act(key, text, lambda: self._run(cls), tip=tip, label=label)
@@ -978,7 +979,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
     CIRCLE_KEYS = ("circle", "circle_d", "circle_2p", "circle_3p", "circle_ttr")
 
     def _build_ribbon(self):
-        from .ribbon import Ribbon, split_button
+        from .ribbon import Ribbon, more_button, split_button
         a = self.acts
         # the current layer and the layer list, on the Home tab and again on the Panel tab
         # (each tab its own widgets, kept the same: _fill_layers)
@@ -1018,8 +1019,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             ("Clipboard", "small", [a["cut"], a["copy_clip"], a["paste"], a["select_all"]]),
             # (the owner, 0.17.4: "I also need the measuring tool repeated in home and
             # schematic tabs")
-            ("Dimensions", "small", [a["dim_linear"], a["dim_aligned"], a["leader"],
-                                      a["dim_units"]]),
+            # (Linear and Aligned on one button, as on Schematic and Panel: the owner, Dec 10
+            # 2026, "combine linear and aligned dimensions")
+            ("Dimensions", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),
+                                      a["leader"], a["dim_units"]]),
             # (Color as on the Schematic and Panel tabs: the owner, Dec 2026, "Layer color not
             # in the home tab (needs to be), just like how it is in panel tab")
             ("Layers", "small", [self.layer_box, self.layer_states, a["layers"],
@@ -1047,30 +1050,36 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # (Insert circuit and Save circuit on Insert symbol's button menu: the tab as
             # wide as before, 0.29)
             # (and the UDTs, 0.30)
+            # (the owner, Dec 10 2026: "the schematic tab is getting really crowded... combine
+            # delete wire and trim wire, linear and aligned dimensions, and color label and wire
+            # size", each button showing the one used last, SplitButton; and "a little pop out
+            # button in applicable sections. The lesser used stuff can go in there", More,
+            # with his list, "except I use stretch quite often")
             ("Symbols", "small", [split_button([a["insert_symbol"], a["insert_circuit"],
                                                 a["save_circuit"], a["insert_udt"],
                                                 a["make_udt"], a["udt_props"],
                                                 a["update_udt"], a["detach_udt"]]),
                                   a["make_block"], a["edit_block"],
-                                  a["block_props"], a["explode"], a["attr_vis"], a["tag_side"],
-                                  a["del_comp"],
-                                  a["new_part"]]),
+                                  a["block_props"], a["attr_vis"], a["del_comp"],
+                                  more_button([a["explode"], a["tag_side"], a["new_part"]])]),
             # (the owner: "Copy is not included in schematic and needs to be")
             # (Align objects and Distribute objects too: the owner, 0.21.2, "I need alignment
             # and distribution on the schematic sheet too"; wires on a moved symbol's pins
             # follow)
-            ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["mirror"], a["stretch"],
-                                 a["erase"], a["align_obj"], a["distribute"]]),
-            ("Dimensions", "small", [a["dim_linear"], a["dim_aligned"], a["leader"],
-                                      a["dim_units"]]),
-            ("Edit wires", "large", [a["trim_wire"], a["wire_label"], a["wire_size"], a["wire_color"],
-                                     a["del_wire"], a["del_dot"], a["clean_wires"]]),
+            ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["stretch"], a["erase"],
+                                 more_button([a["mirror"], a["align_obj"], a["distribute"]])]),
+            ("Dimensions", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),
+                                      a["leader"], more_button([a["dim_units"]])]),
+            ("Edit wires", "large", [split_button([a["trim_wire"], a["del_wire"]]),
+                                     a["wire_label"],
+                                     split_button([a["wire_size"], a["wire_color"]]),
+                                     more_button([a["del_dot"], a["clean_wires"]])]),
             ("On the wire", "large", [a["scoot"], a["align_dev"], a["term_junctions"],
                                      a["fan"]]),
-            ("Numbering", "large", [a["update_numbers"], a["renumber"], a["lock_numbers"],
-                                    a["num_source"]]),
+            ("Numbering", "large", [a["update_numbers"], a["renumber"],
+                                    more_button([a["lock_numbers"], a["num_source"]])]),
             ("Cross-references", "large", [a["trace_panel"], a["sig_arrows"], a["xref_update"],
-                                           a["xref_freeze"], a["xref_auto"]]),
+                                           more_button([a["xref_freeze"], a["xref_auto"]])]),
             ("Layers", "small", [self.sch_layer_box, self.sch_layer_states, a["layers"],
                                  a["object_color"], a["lay_off"], a["lay_on"],
                                  a["wire_layers"]]),
@@ -1084,13 +1093,18 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # (Align objects and Distribute objects too: the owner, 0.21.2, "I need alignment
             # and distribution on the schematic sheet too"; wires on a moved symbol's pins
             # follow)
-            ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["mirror"], a["stretch"],
-                                 a["erase"], a["align_obj"], a["distribute"]]),
-            ("Dimensions", "small", [a["dim_linear"], a["dim_aligned"], a["leader"],
-                                      a["dim_units"]]),
+            # (Align and Distribute shown, not under More: the owner, Dec 10 2026, "Align and
+            # distribute are pretty helpful in a panel drawing too"; the Arrange group that
+            # repeated them gone)
+            ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["stretch"], a["erase"],
+                                 a["align_obj"], a["distribute"], more_button([a["mirror"]])]),
+            # (Dashed box and Dashed polygon on the panel too, under More with Units: the
+            # owner, Dec 10 2026, "Annotate group")
+            ("Annotate", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),
+                                    a["leader"],
+                                    more_button([a["dim_units"], a["dash_box"], a["dash_poly"]])]),
             # (Detail view, 0.33: a blowup of a part of a panel, on this sheet or another)
-            ("Real size", "small", [a["scale"], a["sheet_scale"], a["detail"]]),
-            ("Arrange", "large", [a["align_obj"], a["distribute"]]),
+            ("Real size", "small", [a["scale"], a["detail"], more_button([a["sheet_scale"]])]),
             # (Terminal strips: on the Panel tab, as AutoCAD Electrical's terminal strip editor)
             ("Terminals", "large", [a["terminal_strips"], a["term_fp_num"],
                                     a["terminal_labels"]]),
@@ -1271,6 +1285,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         v.sheetChanged.connect(self._update_ui)
         v.sheetChanged.connect(lambda v=v: self._ribbon_for_sheet(v))
         v.commandChanged.connect(self._update_ui)
+        v.commandChanged.connect(lambda v=v: self._command_used(v))
         v.editTextRequested.connect(self.edit_text)
         v.detailPartnerRequested.connect(self.go_to_partner)
         v.titleBlockDoubleClicked.connect(self.project_properties)
@@ -2650,6 +2665,13 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
     # ============================================================================================
     # editing
     # ============================================================================================
+    def _command_used(self, v):
+        """A command started (typed, too): the ribbon's split buttons holding it show it."""
+        name = getattr(v.cmd, "name", None)
+        key = getattr(self, "_cmd_keys", {}).get(name)
+        if key is not None:
+            self.ribbon.used(self.acts[key])
+
     def _run(self, cls):
         v = self.view()
         if v is not None:
@@ -4513,7 +4535,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 attrs = tags.link_attrs(attrs, dev)
             with v.project.edit("Edit dashed polygon" if isinstance(cur, M.DashPolygon)
                                 else "Edit dashed box") as ed:
-                ed.change(sheet, cur.copy(text=got["text"], attrs=attrs))
+                ed.change(sheet, cur.copy(text=got["text"], attrs=attrs,
+                                          just=got.get("just") or cur.just))
         if got.get("pick"):
             # (Esc while picking leaves the box as it was)
             self.pick_device_for(lambda dev: dev is not None and apply(dev))

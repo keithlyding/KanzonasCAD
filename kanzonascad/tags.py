@@ -599,6 +599,28 @@ def set_digits(ed, project, width):
     return changed
 
 
+def roman_before(ed, project):
+    """Ids of project's sheets that were numbered in Roman numerals before ed's changes (its
+    settings and the sheets' own choices as they were; a sheet ed added counts as it is now):
+    their tags with no page (CR7) were numbering's, not typed, and follow a numbered page."""
+    from .model import ROMAN_SETTING
+    settings, meta = project.settings, {}
+    for op in reversed(ed.ops):
+        if op[0] == "settings":
+            settings = op[1]
+        elif op[0] == "meta":
+            meta[op[1]] = op[2]
+    out = set()
+    for s in project.sheets:
+        m = meta.get(s.id) or {}
+        own = m.get("roman", s.roman) if s.id in meta else s.roman
+        kind = m.get("kind", s.kind)
+        if own if own is not None else (
+                s.report == "contents" or bool(settings.get(ROMAN_SETTING.get(kind, "")))):
+            out.add(s.id)
+    return out
+
+
 def sync_pages(ed, project):
     """Unlocked device tags whose page part isn't their sheet's page number any more (the sheet
     was renumbered or moved) take the right page, keeping their count when it's free. A
@@ -608,6 +630,13 @@ def sync_pages(ed, project):
     naming a strip that was X2502 by the end of it; contacts link themselves first,
     sync_children, so only footprints were left behind)."""
     w = digits(project)
+    # (a tag with no page on a page that was Roman before this edit is numbering's: it follows
+    # its page now numbered, Q43 on page 4 became Q443 (the battery, 0.36.6, seed 36604);
+    # one on a page numbered all along was typed so, and stays)
+    was_roman = roman_before(ed, project)
+
+    def typed(got, page, s):
+        return typed_short(got, page) and s.id not in was_roman
     owners = {}                         # old tag (upper case) -> how many devices had it
     renamed = {}                        # old tag (upper case) -> new tag
     # (the devices that will follow their pages, first: a tag about to move doesn't take its
@@ -620,7 +649,7 @@ def sync_pages(ed, project):
         for e in s.inserts():
             if is_device(e) and not locked(e):
                 got = split(e.attrs.get("TAG", ""), tag_prefix(project, e), w)
-                if got is not None and got[0] != page and not typed_short(got, page):
+                if got is not None and got[0] != page and not typed(got, page, s):
                     moving.add((s.id, e.id))
     for s in project.sheets:
         page = tag_page(project, s)
@@ -634,7 +663,7 @@ def sync_pages(ed, project):
                 continue
             pre = tag_prefix(project, e)
             got = split(e.attrs.get("TAG", ""), pre, w)
-            if got is None or got[0] == page or typed_short(got, page):
+            if got is None or got[0] == page or typed(got, page, s):
                 continue
             moving.discard((s.id, e.id))
             taken = used_counts(project, pre, page, skip={e.id}, on=s, moving=moving)

@@ -2301,9 +2301,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         how = rnd.choice(["none", "list", "pick"]) if devs else "none"
         dev = rnd.choice(devs) if devs else None
         text = rnd.choice(["", "FIELD WIRING", "BY OTHERS\nSEE DWG E-2"])
+        just = rnd.choice(M.NOTE_JUSTIFY)
         here = s
         win.ask_dash_box = lambda box: {"text": text, "device": dev[1] if how == "list" else None,
-                                        "pick": how == "pick"}
+                                        "pick": how == "pick", "just": just}
         try:
             before = set(here.entities)
             v.run(C.DashBoxCmd)
@@ -2342,6 +2343,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert box.points == [(x0, y1), (x1, y1), (x1, y0), (x0, y0)], \
             "the box isn't between its corners: %s" % box.points
         assert box.text == text
+        # (0.36.6: its note where its justification says, worked out from its corners: in
+        # from its sides by 0.6 of its height, or at its middle)
+        m = box.height * 0.6
+        want = ({"L": x0 + m, "C": (x0 + x1) / 2.0, "R": x1 - m}[just[1]],
+                {"T": y1 - m, "M": (y0 + y1) / 2.0, "B": y0 + m}[just[0]])
+        got = box.note_point()
+        assert box.just == just and G.dist(got, want) <= 1e-9 * max(1.0, abs(x0), abs(y0)), \
+            "a box %s has its note at %r, not %r" % (just, got, want)
+        notes = [t for t in box.parts() if isinstance(t, M.Text) and t.text != box.tag()]
+        assert all(t.align == {"L": "left", "C": "center", "R": "right"}[just[1]]
+                   for t in notes), "a box %s's note is aligned %s" % (
+                       just, sorted({t.align for t in notes}))
+        BC.CHECKED["dashed box: its note justified"] += 1
         if how == "none":
             assert not box.tag(), "a box belonging to nothing shows %s" % box.tag()
         else:
@@ -2383,8 +2397,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         n = len(p.undo_stack)
         win.props_apply(by_key["dash_text_h"], th)
         win.props_apply(by_key["dash_weight"], wt)
+        just = rnd.choice(M.NOTE_JUSTIFY)
+        assert "dash_just" in by_key, "no justification offered for dashed boxes"
+        win.props_apply(by_key["dash_just"], just)
         v.set_selection(set())
-        assert len(p.undo_stack) <= n + 2, "more than a step each"
+        assert len(p.undo_stack) <= n + 3, "more than a step each"
         for e in picked:
             now = s.entities[e.id]
             hs = {t.height for t in now.parts() if isinstance(t, M.Text)}
@@ -2394,6 +2411,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert abs(now.weight - want) <= 1e-9 * max(1.0, want), \
                 "its dashes %r thick, set to %r on paper at %r" % (now.weight, wt, k)
             assert now.dash_pieces() == dashes[e.id], "its dashes moved"
+            assert now.just == just, "justified %s, it is %s" % (just, now.just)
             BC.CHECKED["dashed box: text height and thickness set"] += 1
 
     def op_line_type():
@@ -11321,6 +11339,9 @@ def mixed_project(win):
         # (0.26: a dashed polygon, an L round two devices)
         ed.add(s, M.DashPolygon([(25, 1), (29, 1), (29, 2.5), (27, 2.5), (27, 4), (25, 4)],
                                 text="BY OTHERS", height=0.1))
+        # (0.36.6: a note justified bottom right)
+        ed.add(s, M.DashBox.from_corners((20, 5), (24, 7), text="PANEL\nBY OTHERS",
+                                         height=0.1, just="BR"))
         # (0.36: Line type Dashed: a line, an arc, a circle and a closed polyline; a wire
         # layer drawn dashed, a wire on it, one Continuous of its own there, and a dashed wire
         # on WIRES)

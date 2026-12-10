@@ -246,6 +246,17 @@ nobody understands).
   - **Dashed polygon** (DASHPOLY): a dashed box of any shape; decided here: the same object
     as a dashed box (a subclass, kind "dashpoly"), its window, layer and settings, a corner
     grip moving that corner alone.
+  - **Dashed box notes justified, a less crowded ribbon** (0.36.6; the owner, Dec 10 2026):
+    the note justified top/middle/bottom and left/center/right; Trim wire with Delete wire,
+    Wire size with Wire color label, Linear with Aligned dimension on one button each (on the
+    Home tab too, decided here, so the three Dimensions groups look alike); Dashed box and
+    Dashed polygon on the Panel tab; every shared button shows the last used, kept between
+    runs. The owner's answers on pop-outs: a **More** button with its name (AutoCAD's "too
+    small and they have no text"), the less used commands in it; the Panel's Dimensions
+    group renamed Annotate, Dashed box and Dashed polygon under its More with Units;
+    Stretch stays visible ("I use stretch quite often for wire manipulation"); the Panel's
+    Arrange group folded into its Modify group (Align and Distribute shown there: "pretty
+    helpful in a panel drawing too"; under More on the Schematic tab).
   - **Ethernet cables named by device** (0.36.4; the owner, Dec 10 2026: his team marked
     each drive's Ethernet cable with the drive's tag at both ends, and he asked for it
     automated): a wire layer's Named by device (on for the preset's ETHERNET). The owner's
