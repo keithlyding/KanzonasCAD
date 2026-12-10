@@ -59,7 +59,10 @@ it. When they pull against each other, say so and ask; don't trade one away quie
    `help/` folder, the single source of truth for help as `brand/` is for logos (its
    `help/SPEC.md`, and its shared help window, copied into every app unchanged). Where that
    would change, the session asks the owner and passes the answer back. The contents stay
-   this repository's; the check is that they follow it.
+   this repository's; the check is that they follow it. When the template changes (a new
+   shared help window), nothing is done here right away (the owner, Dec 10 2026): the newest
+   one is copied in the next time this repository changes its own help, or when the owner
+   asks; the version notes Kanzonas-Site sends are for the record only.
 2. **The version**: `__version__` in `kanzonascad/__init__.py` (see above).
 3. **CHANGELOG.md**: a row for the new version.
 4. **RELEASE_NOTES.md**: a few plain-language lines under `## <version>` (New / Fixed). The
