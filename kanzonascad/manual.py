@@ -233,7 +233,16 @@ instead: it is the same conductor, so the same voltage, color and gauge (a size 
 new wire is still its own), and the rubber band shows it in that color as you draw. A wire
 joining wires of two different layers stays on the wire layer picked (or the default), and the command line warns
 that two conductors may be tied together. A wire on its own that starts on a symbol's pin (or, failing that, ends
-on one) takes <b>the layer the pin gives</b>, whatever layer is picked: a PLC module's input or
+on one) first takes <b>the layer of the wire across</b>, when the current passes straight
+through the symbol: draw 480V BRN, 480V ORG and 480V YEL wires into a contactor's L1, L2 and L3,
+and the wires (or the bus) drawn out of T1, T2 and T3 come out brown, orange and yellow; the
+same from T1 back to L1, from a fuse's 1 to its 2, or out of a distribution block's outputs.
+It is on for contacts, fuses, breakers, disconnects, overloads, reactors, distribution blocks,
+terminals and starters, and set for each symbol in the Library's <b>Block properties...</b>:
+<b>Wire layer passes through (a wire drawn from a pin takes the layer of the wire on the pin
+across)</b>. It is never on for a transformer, a power supply, a drive or a PLC module (tag
+prefix T, PS, VFD or PLC), where the conductor changes, nor to start for a coil, a light, a
+solenoid or a motor. Otherwise the wire takes <b>the layer the pin gives</b>, whatever layer is picked: a PLC module's input or
 output point (an analog channel's V or I terminal too), or its supply (V, +VDC, DC-0(+), +24V
 dc, LA+), 24VDC BLU; its common (C, COM, DC COM 1, GND-0, RTN, RTN OUT-0, ANLG Com, dc NEUT,
 LA-, an analog return), 24VDC BLU-WHT; its NC, Not used and No Connect ones nothing; a motor's or
@@ -243,7 +252,7 @@ control transformer's H terminals 480V BLK, X1 120V RED and X2 120V WHT; a power
 (<b>Pins...</b>, in a block's tab) gives that one. Only a layer the project has is used (<b>Add
 wire layers...</b> brings in all of these), and the command line says which layer and pin. Project
 properties, Schematic: <b>A wire takes its layer from the pin it starts on</b> (on to start) turns
-it off. Symbols go on
+both off. Symbols go on
 SYMBOLS, footprints on PANEL and dimensions on DIMENSIONS: the Schematic and Panel tabs of
 Project properties set those colors, which recolors everything on them. On the black drawing,
 black (or nearly black) objects are drawn white, and on a white one, white objects are drawn

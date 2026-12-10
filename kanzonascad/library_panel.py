@@ -613,6 +613,20 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     no_fp.setToolTip("Every device placed from it is left out of Devices without a footprint, "
                      "as if ticked No footprint needed (a motor, a local disconnect: devices "
                      "in the field); a device can be unticked on its own")
+    # (Benji, Dec 2026: brown, orange and yellow into a contactor's L1-L3 come out of T1-T3 the
+    # same; never a transformer, power supply, drive or PLC module: autolayer.passes)
+    from . import autolayer as _auto
+    pass_was = _auto.passes(defn) if defn is not None else False
+    pass_box = QCheckBox("Wire layer passes through (a wire drawn from a pin takes the layer of "
+                         "the wire on the pin across)")
+    pass_box.setObjectName("block_pass_layer")
+    pass_box.setChecked(pass_was)
+    never = (defn.prefix or "").upper() in _auto.NEVER_PASS if defn is not None else False
+    pass_box.setEnabled(not never)
+    pass_box.setToolTip("Never for a transformer, power supply, drive or PLC module (tag "
+                        "prefix T, PS, VFD, PLC): the conductor changes there" if never else
+                        "On to start for contacts, fuses, breakers, disconnects, overloads, "
+                        "reactors, distribution blocks, terminals and starters")
     # (the owner, 0.32: "use ones with 3 or 4 holes for wires": a jumpered group of them
     # takes as many wires as its terminals have holes, holes.py)
     from . import holes as _holes
@@ -626,7 +640,7 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     sym_rows = [("Part in cross-references", role), ("Contact", contact),
                 ("Tag prefix", prefix), ("Wire numbers through it", wiring),
                 (pin_label, pins), ("", show_pins), ("Phases", phases), ("", no_fp),
-                ("Holes per terminal", hole_box)]
+                ("", pass_box), ("Holes per terminal", hole_box)]
     for label, w in sym_rows:
         form.addRow(label, w)
     sym_note = _hint("Part in cross-references, Contact, Tag prefix, Wire numbers and Pin names "
@@ -723,6 +737,9 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
            "prefix": prefix.text().strip().upper(), "wiring": wiring.currentData(),
            "pin_names": pin_list(), "show_pins": show_pins.isChecked(),
            "phases": phases.currentData(), "no_fp": no_fp.isChecked(),
+           "pass_layer": (("on" if pass_box.isChecked() else "off")
+                          if pass_box.isChecked() != pass_was else
+                          (defn.pass_layer if defn is not None else "")),
            "holes": 0 if hole_box.value() == _holes.DEFAULT else hole_box.value()}
     out.update({k: _text_of(box).strip() for k, box in makers.items()})
     if defn is None:
@@ -879,6 +896,7 @@ def block_with_details(defn, details):
         d["show_pins"] = bool(details.get("show_pins", d.get("show_pins", False)))
         d["phases"] = details.get("phases", d.get("phases", ""))
         d["no_fp"] = bool(details.get("no_fp", d.get("no_fp", False)))
+        d["pass_layer"] = details.get("pass_layer", d.get("pass_layer", ""))
         d["holes"] = int(details.get("holes", d.get("holes", 0)) or 0)
         for k in ("label_sizes", "label_rot", "label_as_set", "label_joins", "label_at",
                   "label_show"):
@@ -890,6 +908,7 @@ def block_with_details(defn, details):
             d["tag_pos"] = [(x0 + x1) / 2, max(b[3] for b in boxes) + 0.1]
     else:
         d.pop("no_fp", None)                # (a symbol's)
+        d.pop("pass_layer", None)
         d.pop("holes", None)
         if "label_sizes" in details:
             d["label_sizes"] = dict(details["label_sizes"])

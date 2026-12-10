@@ -1301,6 +1301,86 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     name, pin_name, w.layer, want)
                 BC.CHECKED["a wire to a drive's, motor's or PLC point's pin takes its layer"] += 1
 
+    def op_wire_through():
+        # (0.36.1, Benji: a wire drawn out of a pin takes the layer of the wire on the pin
+        # across, on a symbol the current passes straight through; never a transformer's.
+        # Worked out here from the symbol's and pins' names, not from autolayer)
+        k = s.k()
+        o = clear_of_drawing(k)
+        if o is None:
+            return
+        name = rnd.choice(["Disconnect 3-pole", "Fuses 3-pole", "Circuit breaker 3-pole",
+                           "Contact NO", "Control transformer"])
+        if rnd.random() < 0.5:
+            with p.edit("preset") as ed:
+                wirelayers.add_preset(ed, p)
+        before = set(s.entities)
+        v.run(C.InsertCmd, lib.get("symbol", name), {})
+        for _i in range(rnd.randint(0, 3)):
+            v.input_text("R")
+        v.input_text(fmt(o))
+        finish()
+        got = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        if len(got) != 1:
+            return
+        e = got[0]
+        pairs = {"Contact NO": [("1", "2")],
+                 "Control transformer": [("H1", "H2"), ("X1", "X2")]}.get(
+            name, [("L%d" % i, "T%d" % i) for i in (1, 2, 3)])
+        a, b = rnd.choice(pairs)
+        if rnd.random() < 0.5:
+            a, b = b, a
+        pins = dict(e.pin_points())
+        bb = wires.body_box(e)
+
+        def out_of(q):
+            sides = [(abs(q[0] - bb[0]), (-1, 0)), (abs(q[0] - bb[2]), (1, 0)),
+                     (abs(q[1] - bb[1]), (0, -1)), (abs(q[1] - bb[3]), (0, 1))]
+            d = min(sides)[1]
+            g = 0.25 * k
+            return (round((q[0] + d[0] * 1.5 * k) / g) * g, round((q[1] + d[1] * 1.5 * k) / g) * g)
+
+        lays = [n for n in p.layers if wirelayers.is_wire_layer(p, n)]
+        if not lays:
+            return
+        before = set(s.entities)
+        v.run(C.WireCmd)
+        type_in(v, fmt(out_of(pins[a])), fmt(pins[a]))
+        finish()
+        new = [w for i, w in s.entities.items() if i not in before and isinstance(w, M.Wire)]
+        ins = [w for w in new if min(G.dist(pins[a], w.points[0]),
+                                     G.dist(pins[a], w.points[-1])) <= wires.TOL]
+        if len(new) != 1 or not ins:
+            BC.CHECKED["wire layer through a symbol: the wire in didn't land alone: skipped"] += 1
+            return
+        lay = rnd.choice(lays)
+        with p.edit("Properties") as ed:
+            ed.change(s, ins[0].copy(layer=lay))
+        before = set(s.entities)
+        far = out_of(pins[b])
+        v.run(C.WireCmd)
+        type_in(v, fmt(pins[b]), fmt(far))
+        finish()
+        new = [w for i, w in s.entities.items() if i not in before and isinstance(w, M.Wire)]
+        if len(new) != 1 or wires.connects_at(s, new[0].points[-1], exclude=new[0].id) or \
+                wires.pins_on(s, new[0].points[-1]) or \
+                G.dist(new[0].points[0], pins[b]) > wires.TOL:
+            BC.CHECKED["wire layer through a symbol: the wire out ran into something: "
+                       "skipped"] += 1
+            return
+        auto = p.settings.get("wire_layer_auto", True)
+        if name == "Control transformer":
+            want = {"H1": "480V BLK", "H2": "480V BLK", "X1": "120V RED",
+                    "X2": "120V WHT"}[b]
+            if not auto or want not in p.layers:
+                want = C.wire_layer(v)
+        else:
+            want = lay if auto else C.wire_layer(v)
+        assert new[0].layer == want, "a wire out of %s's pin %s (the wire on %s on %s) went " \
+            "on %s, not %s" % (name, b, a, lay, new[0].layer, want)
+        BC.CHECKED["a wire out of a pin takes the layer of the wire across (never a "
+                   "transformer's)"] += 1
+
     def op_bus_around():
         # (0.16.7: a bus clicked across a symbol off on its own goes round it: none of its
         # wires runs through it)
@@ -10695,7 +10775,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),

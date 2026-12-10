@@ -2843,7 +2843,7 @@ class BlockDef:
                  builtin=False, wiring="", attr_texts=(), manufacturer="", family="",
                  series="", catalog="", rail_pos=None, own_colors=False, show_pins=False,
                  phases="", label_sizes=None, label_rot=None, label_as_set=(), no_fp=False,
-                 holes=0, label_joins=None, label_at=None, label_show=""):
+                 holes=0, label_joins=None, label_at=None, label_show="", pass_layer=""):
         self.name = str(name)
         self.kind = kind if kind in BLOCK_KINDS else "symbol"
         self.entities = list(entities)
@@ -2919,6 +2919,10 @@ class BlockDef:
         # owner, 0.31.1; a motor, a local disconnect): each copy is ticked unless unticked on
         # its own (its attribute NO_FP "0"; missing_fp.not_needed)
         self.no_fp = bool(no_fp)
+        # whether a wire drawn from a pin takes the layer of the wire on the pin across from it
+        # (Block properties, Wire layer passes through: Benji, Dec 2026; autolayer.passes):
+        # "on", "off", or "" for as its kind goes
+        self.pass_layer = pass_layer if pass_layer in ("on", "off") else ""
         # a terminal's wire holes (Block properties, Holes per terminal: the owner, 0.32, "use
         # ones with 3 or 4 holes for wires"): 0 for the usual 2 (holes.DEFAULT)
         try:
@@ -2970,6 +2974,7 @@ class BlockDef:
                     {"label_rot": dict(self.label_rot)} if self.label_rot else {}) | (
                     {"label_as_set": sorted(self.label_as_set)} if self.label_as_set else {}) | (
                     {"no_fp": True} if self.no_fp else {}) | (
+                    {"pass_layer": self.pass_layer} if self.pass_layer else {}) | (
                     {"holes": self.holes} if self.holes else {}) | (
                     {"label_joins": dict(self.label_joins)} if self.label_joins else {}) | (
                     {"label_at": {k: list(v) for k, v in self.label_at.items()}}
@@ -2988,7 +2993,8 @@ class BlockDef:
                    d.get("own_colors", False), d.get("show_pins", False),
                    d.get("phases", ""), d.get("label_sizes"), d.get("label_rot"),
                    d.get("label_as_set", ()), d.get("no_fp", False), d.get("holes", 0),
-                   d.get("label_joins"), d.get("label_at"), d.get("label_show", ""))
+                   d.get("label_joins"), d.get("label_at"), d.get("label_show", ""),
+                   d.get("pass_layer", ""))
 
     @property
     def shown_name(self):

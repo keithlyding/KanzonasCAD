@@ -12,6 +12,13 @@ A pin's own wire layer (Pins..., in a block's tab) comes first; else the block's
 Only a layer the project has is used (Add wire layers puts the preset's in), and only while
 Project properties' "A wire takes its layer from the pin it starts on" is on.
 
+Before those, a wire started (or ended) on a pin of a block the current passes straight through
+(Block properties, Wire layer passes through: Benji, Dec 2026, brown, orange and yellow wires
+into a contactor's L1-L3 come out of T1-T3 the same) takes the layer of the wire on the pin
+across from it (through_layer). On by default for contacts, fuses, breakers, disconnects,
+overloads, reactors, distribution blocks, terminals and starters; never for a transformer, a
+power supply, a drive or a PLC module, where the conductor changes (the owner, Dec 10 2026).
+
 No Qt here."""
 
 import re
@@ -68,6 +75,82 @@ def block_layer(defn, pin):
     if pre == "PS":
         return {"L": "120V RED", "L1": "120V RED", "N": "120V WHT", "+": "24VDC BLU",
                 "-": "24VDC BLU-WHT"}.get(name)
+    return None
+
+
+# kinds (tag prefixes) the current passes straight through, and those it never does
+PASS_KINDS = ("FU", "CB", "DS", "OL", "LR", "DB", "TB", "M")
+NEVER_PASS = ("T", "PS", "VFD", "PLC")
+_COIL_PIN = re.compile(r"^A\d+$")
+_SIDE_TOL = 1e-6
+
+
+def passes_by_kind(defn):
+    """Whether a block of this kind passes a wire's layer through when not set on it: a
+    contact (not a lamp), or a fuse, breaker, disconnect, overload, reactor, distribution
+    block, terminal or starter that isn't a coil (A1, A2)."""
+    pre = (defn.prefix or "").upper()
+    if pre in NEVER_PASS:
+        return False
+    if defn.contact and defn.contact != "LAMP":
+        return True
+    return pre in PASS_KINDS and not any(_COIL_PIN.match(p["name"].upper()) for p in defn.pins)
+
+
+def passes(defn):
+    """Whether a wire on one of the block's pins takes the layer of the one across (Block
+    properties, Wire layer passes through; never for a transformer, power supply, drive or PLC
+    module)."""
+    if defn is None or defn.kind != "symbol" or (defn.prefix or "").upper() in NEVER_PASS:
+        return False
+    if defn.pass_layer:
+        return defn.pass_layer == "on"
+    return passes_by_kind(defn)
+
+
+def across(defn, pin):
+    """The names of the pins across the block from pin (L1: T1; a fuse's 1: 2; a
+    distribution block's IN: every OUT, an OUT: IN), by where they are: its pins on its two
+    sides, the pin straight across, or all of the other side when one side has a single pin."""
+    pins = [(p["name"], p["pos"]) for p in defn.pins]
+    if len(pins) < 2:
+        return []
+    xs = [q[0] for _n, q in pins]
+    left, right = min(xs), max(xs)
+    if right - left <= _SIDE_TOL:
+        return []
+    sides = ([(n, q) for n, q in pins if abs(q[0] - left) <= _SIDE_TOL],
+             [(n, q) for n, q in pins if abs(q[0] - right) <= _SIDE_TOL])
+    for i, side in enumerate(sides):
+        me = next((q for n, q in side if n == pin), None)
+        if me is None:
+            continue
+        other = sides[1 - i]
+        if len(side) == 1 or len(other) == 1:
+            return [n for n, _q in other]
+        return [n for n, q in other if abs(q[1] - me[1]) <= _SIDE_TOL]
+    return []
+
+
+def through_layer(project, sheet, pts, tol):
+    """(layer, insert, pin across) a wire through pts takes from the wire on the pin across
+    from its start's pin (else its end's) on a block that passes it through; None when there
+    is none (or Project properties' setting is off)."""
+    if not enabled(project) or len(pts) < 2:
+        return None
+    for q in (pts[0], pts[-1]):
+        for ins, name in pins_at(sheet, q, tol):
+            if not passes(ins.defn):
+                continue
+            where = dict(ins.pin_points())
+            for other in across(ins.defn, name):
+                p = where.get(other)
+                if p is None:
+                    continue
+                for o in sheet.query_point(p, tol):
+                    if getattr(o, "kind", "") == "wire" and o.touches(p, tol) and \
+                            o.layer in project.layers:
+                        return o.layer, ins, other
     return None
 
 

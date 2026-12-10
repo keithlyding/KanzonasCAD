@@ -1610,9 +1610,20 @@ def new_wire_layer(ctx, sheet, pts, warn=False, say=None):
     if len(got) == 1:
         return got[0]
     if not got:
-        # (started on a PLC point, a motor's terminal...: its voltage's layer, autolayer.py)
         from . import autolayer
         from .wires import TOL
+        # (out of a contactor's T1 with a brown wire on its L1: brown, Benji's ask, Dec 2026;
+        # Block properties, Wire layer passes through)
+        through = autolayer.through_layer(ctx.project, sheet, pts, TOL)
+        if through is not None:
+            if warn if say is None else say:
+                layer, ins, pin = through
+                ctx.message("On %s, as the wire on %s terminal %s across from it (Block "
+                            "properties: Wire layer passes through)"
+                            % (layer, ins.attrs.get("TAG") or ins.block_name,
+                               ins.pin_number(pin)))
+            return through[0]
+        # (started on a PLC point, a motor's terminal...: its voltage's layer, autolayer.py)
         auto = autolayer.layer_for(ctx.project, sheet, pts, TOL)
         if auto is not None:
             if warn if say is None else say:
@@ -3560,7 +3571,8 @@ class MakeBlockCmd(Command):
                           show_pins=bool(d.get("show_pins", False)),
                           own_colors=any(c.color is not None for c in ents),
                           phases=d.get("phases", ""),
-                          no_fp=d["kind"] == "symbol" and bool(d.get("no_fp", False)))
+                          no_fp=d["kind"] == "symbol" and bool(d.get("no_fp", False)),
+                          pass_layer=d.get("pass_layer", "") if d["kind"] == "symbol" else "")
         if tag_pt is not None:
             defn.tag_pos = (tag_pt[0] - bx, tag_pt[1] - by)
         elif d["kind"] == "symbol":
