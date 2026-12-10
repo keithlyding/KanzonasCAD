@@ -113,7 +113,7 @@ def paint_sheet(painter, project, sheet, page_w, page_h, dpi, fit=True, mono=Tru
         painter.scale(sheet.scale, -sheet.scale)
         with printing():                            # ({Print date}: now)
             # (line widths are the printed page's: as thin on a sheet shrunk to fit)
-            SheetRenderer(project, sheet, dark=False, mono=mono).paint(
+            SheetRenderer(project, sheet, dark=False, mono=mono, printing=True).paint(
                 painter, pen_width=line_width / f * sheet.k())
     finally:
         painter.restore()

@@ -260,8 +260,9 @@ def _sized(project, sheet, e):
     sheet (the circuit may have been saved when they were others, or from another project),
     as Insert places them."""
     st = project.settings
-    if e.defn is not None and e.defn.kind == "symbol" and e.tag_h:
-        out = e.copy(tag_h=float(st.get("tag_height", 0.1)) * sheet.k())
+    if e.defn is not None and e.defn.kind == "symbol" and (e.tag_h or e.label_sizes):
+        out = e.copy(tag_h=float(st.get("tag_height", 0.1)) * sheet.k(),
+                     label_k=sheet.k() if e.label_sizes else None)
     elif e.defn is not None and e.defn.kind == "footprint" and (e.label or e.tag_h):
         out = e.copy(tag_h=float(st.get("fp_label_height", 0.08)) * sheet.k(),
                      label_k=sheet.k())

@@ -181,7 +181,7 @@ class PanelTest(Base):
         self.assertIn("TAG", self.s.entities[c.id].hidden)
         self.number("angle_TAG", 90)
         self.assertAlmostEqual(self.s.entities[c.id].attr_angle("TAG"), 90.0)
-        self.assertIsInstance(self.w("size_TAG"), PP._Info)     # (read only on a symbol)
+        self.assertNotIsInstance(self.w("size_TAG"), PP._Info)  # (its own size: 0.36.8)
         self.w("nofp").click()
         self.settle()
         self.assertEqual(self.s.entities[c.id].attrs.get("NO_FP"), "1")

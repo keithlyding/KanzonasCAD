@@ -104,7 +104,7 @@ def _say(value):
         "KanzonasCAD met an error it didn't expect:\n\n%s\n\nYour project is still open. "
         "The details are in\n%s\nTo report it, open a new issue at "
         "github.com/keithlyding/KanzonasCAD/issues with that file and a note of what you were "
-        "doing (look the file over first: it can name your files and folders)."
+        "doing (look the file over first: it can name your files and folders, your user name among them)."
         % (value, _state["path"]))
 
 
@@ -116,4 +116,4 @@ def say_last(parent, last):
         "The last time, KanzonasCAD closed unexpectedly. What it was doing is saved in\n%s\n"
         "To report it, open a new issue at github.com/keithlyding/KanzonasCAD/issues with that "
         "file and a note of what you were doing (look the file over first: it can name your "
-        "files and folders)." % last)
+        "files and folders, your user name among them)." % last)
