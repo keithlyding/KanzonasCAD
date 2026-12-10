@@ -255,7 +255,8 @@ def apply_changes(ed, changes):
 
 
 def _text_size(e, sheet, n):
-    """A symbol's text line's size on paper (its tag's, an attribute's), read only."""
+    """A symbol's text line's size on paper as its project or block gives it (its tag's: the
+    project's Tag height; an attribute's: its block's), without a size of its own."""
     d = e.defn
     k = sheet.k() or 1.0
     if n == "TAG":
@@ -425,9 +426,9 @@ def block_fields(win, project, sheet, ents):
 
 
 def symbol_lines(win, project, sheet, ents):
-    """A symbol's text lines (its tag, each attribute it can show): Shown, Text size (read
-    only: a symbol's tag takes the project's Tag height, its attributes their block's) and
-    Angle."""
+    """A symbol's text lines (its tag, each attribute it can show): Shown, Text size (paper
+    inches, its own on this copy; blank: the project's Tag height for its tag, its block's for
+    an attribute) and Angle."""
     names = []
     for e in ents:
         for n in e.shown_names():
@@ -442,12 +443,27 @@ def symbol_lines(win, project, sheet, ents):
                          tip="Shown on the drawing (ticked)"))
         if n == "PINS":
             continue
-        out.append(Field("size_" + n, title, "info",
-                         lambda e, n=n: _text_size(e, sheet, n) if n in e.shown_names()
-                         else NA, row=title,
-                         tip="Its size on paper: a symbol's tag takes the project's Tag "
-                             "height (Project properties), its attributes their block's "
-                             "(Edit block)"))
+        key = M.label_size_key(n)
+
+        def size_put(ed, s, cur, value, key=key):
+            sizes = dict(cur.label_sizes)
+            if value:
+                sizes[key] = value
+            else:
+                sizes.pop(key, None)
+            apply_changes(ed, win.attribute_changes(project, s, cur, dict(cur.attrs),
+                                                    {"label_sizes": sizes}))
+        plain = {_text_size(e, sheet, n) for e in ents if n in e.shown_names()}
+        if len(plain) == 1 and next(iter(plain)) is not NA:
+            blank = "%g %s" % (next(iter(plain)), "project" if n == "TAG" else "block")
+        else:
+            blank = "project's" if n == "TAG" else "block's"
+        out.append(Field("size_" + n, title, "size",
+                         lambda e, n=n, key=key: e.label_sizes.get(key)
+                         if n in e.shown_names() else NA, size_put, blank=blank, row=title,
+                         tip="Text size on paper for this copy. Blank: the project's Tag "
+                             "height (Project properties) for its tag, or its block's (Edit "
+                             "block) for an attribute"))
         out.append(Field("angle_" + n, title, "number",
                          lambda e, n=n: round(e.attr_angle(n), 2) % 360.0
                          if n in e.shown_names() else NA,

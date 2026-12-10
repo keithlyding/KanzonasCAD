@@ -271,7 +271,7 @@ Ladder: places given by rung; see Ladders), <b>Rung numbers</b> and the <b>Rung 
 new ladders, and the height of new text.</li>
 <li><b>Schematic</b> (also <b>Schematic settings...</b>): the sheet size and zones every sheet
 uses unless it has its own (8 rows, A to H, and 10 columns to start), the device tag height
-(changing it resizes every tag), <b>Tag count digits</b> (2, 3 or 4: CR101, CR1001 or CR10001,
+(changing it resizes every tag without a size of its own: see The Properties panel), <b>Tag count digits</b> (2, 3 or 4: CR101, CR1001 or CR10001,
 for pages with more than 99, or 999, devices of one letter; see Device tags), <b>Wire number
 digits</b> (2, 3 or 4: 601, 6001 or 60001 on page 6; see Wire numbers), the <b>Numbering
 order</b> of every sheet that doesn't choose its own (Across, then down to start; see Device
@@ -508,7 +508,7 @@ whole history, oldest first, to change any cell (number, date, description, by),
 or add one. In <b>Sheets</b>, "All" means the revision covers every sheet; type page numbers
 (3, 5) for one that changed only those. Each change is one step that Undo takes back.</p>
 <p>Once there is a history, each sheet's <code>{{Revision}}</code> and <code>{{Date}}</code>
-show the latest revision that covers that sheet (Project properties shows them, greyed:
+show the latest revision that covers that sheet (Project properties shows them, grayed:
 they come from the history), so sheet 5 can be at revision 2 while the others are at 1. A
 revision typed in a sheet's own Sheet properties still wins on that sheet. With no history,
 they show what Project properties says, as before. A new project made from a template starts
@@ -1055,7 +1055,7 @@ manufacturer.</p>
 name, category, description, manufacturer, family, series, for a footprint its <b>Label text
 sizes</b> (each label line's size; see Footprint label) and, for a symbol, its part in
 cross-references, contact, tag prefix, wire numbers through it and its pin names in order
-(renaming pins; Edit block adds or removes them). Those last are greyed out on a panel
+(renaming pins; Edit block adds or removes them). Those last are grayed out on a panel
 footprint (Make block makes one when you are on a panel sheet): change its <b>Kind</b> to
 <b>Schematic symbol</b> to give it a tag prefix and the rest (it gets a tag spot above its
 drawing; Edit block... adds its pins); the kind can change either way. Renaming it saves it
@@ -1671,9 +1671,12 @@ attribute's value (a terminal's number, a PLC point's address, ratings; a linked
 ratings are its device's, as in its attributes window), a contact's <b>Pin numbers</b> (13-14;
 with one contact selected), a symbol's <b>Location</b>, <b>Lock
 this tag</b> and <b>No footprint needed</b>. Then <b>Text lines</b>: for a symbol, its tag and
-each attribute it can show, with <b>Shown</b>, its text size (read only: a symbol's tag takes
-the project's Tag height, Project properties, and its attributes their block's, Edit block)
-and its <b>Angle</b>; for a footprint, each line it can show (Tag, Part number, Description,
+each attribute it can show, with <b>Shown</b>, its <b>Text size</b> on paper and its
+<b>Angle</b>. Leave Text size blank and the text takes its usual size, shown grayed in the
+box: the project's Tag height (Project properties) for the tag, or its block's (Edit block)
+for an attribute. A size typed there belongs to that copy, and is set on every selected symbol
+at once. It stays the same on paper when the project's Tag height or the sheet's scale
+changes; clear it to go back. Pin names keep the tag height. For a footprint, each line it can show (Tag, Part number, Description,
 Block name and its ratings) with <b>Shown</b>, its <b>Text size</b> on paper (blank: its
 block's, else the project's Footprint label height), its <b>Angle</b> and <b>Readable</b> (Keep
 readable), as in its attributes window.</li>
@@ -3283,7 +3286,7 @@ rating and the rest, and any other line the drawing's copies show, such as an at
 device or a joined line (one made of several attributes, as an IP address: see Joined lines); in inches on paper; blank takes the project's Footprint
 label height),
 and a placed copy can have its own over its block's: double-click it, and in <b>Shown on
-it</b> set a line's <b>Text size</b> (blank: the block's, its size shown greyed, else the
+it</b> set a line's <b>Text size</b> (blank: the block's, its size shown grayed, else the
 project's). A line takes its copy's size, then its block's, then the project's: changing the
 project's height changes only the lines with no size of their own. The sizes are on paper, so
 on a 1:4 panel sheet they are drawn four times larger and print the size you typed. With other
@@ -3320,7 +3323,7 @@ footprint's catalog number first), a typed tag takes that device, <b>L</b> lists
 leaves it a footprint of its own. It then carries the device's tag (and its manufacturer,
 catalog number and description where neither it nor its footprint block has one: a
 footprint's own, typed on it or set in its block's <b>Properties...</b> in the library, come
-first; its window shows the block's greyed where the copy has none), shows it, and follows it: renumber the
+first; its window shows the block's grayed where the copy has none), shows it, and follows it: renumber the
 schematic and the panel's labels change with it. It has the device's ratings too
 (horsepower, volts, amps, full-load amps, VA, primary and secondary volts, rating): its
 window (double-click it) lists them under <b>From its device</b>, and they are the same on

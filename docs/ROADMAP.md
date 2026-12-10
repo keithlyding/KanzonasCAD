@@ -257,6 +257,10 @@ nobody understands).
     Stretch stays visible ("I use stretch quite often for wire manipulation"); the Panel's
     Arrange group folded into its Modify group (Align and Distribute shown there: "pretty
     helpful in a panel drawing too"; under More on the Schematic tab).
+  - **A symbol's tag and attributes at sizes of their own** (0.36.8; the owner, Dec 10
+    2026: "I can't edit the height of the labels for schematic symbols??"): the owner's
+    answers: the tag and attributes (not the pin names), per symbol in the Properties panel,
+    as footprints have it.
   - **Ethernet cables named by device** (0.36.4; the owner, Dec 10 2026: his team marked
     each drive's Ethernet cable with the drive's tag at both ends, and he asked for it
     automated): a wire layer's Named by device (on for the preset's ETHERNET). The owner's

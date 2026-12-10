@@ -550,7 +550,7 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     k0 = defn.kind if defn is not None else kind_hint
     kind.setCurrentIndex(0 if k0 == "symbol" else 1)
     # (changeable later too: a block made as a footprint on a panel sheet that was meant as a
-    # schematic symbol, its tag prefix and cross-reference part greyed out, the owner, 0.16)
+    # schematic symbol, its tag prefix and cross-reference part grayed out, the owner, 0.16)
     name = QLineEdit(defn.name if defn is not None else "")
     cat = QComboBox()
     cat.setEditable(True)
@@ -978,7 +978,7 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
         e = QLineEdit(ins.attrs.get(k, ""))
         if k in tags.OWN_FIELDS and ins.defn is not None and ins.defn.kind == "footprint" \
                 and tags.own_default(ins.defn, k):
-            # (left empty, the footprint's own: shown greyed, 0.18.6)
+            # (left empty, the footprint's own: shown grayed, 0.18.6)
             e.setPlaceholderText("%s (the footprint's)" % tags.own_default(ins.defn, k))
         if k == "TAG" and M.caps_tagged(ins):
             caps_as_typed(e)
