@@ -2516,11 +2516,20 @@ def page_bounds(project, sheet):
     the corner title block's box or None) of sheet: where its gauge labels may go (the owner,
     Dec 11 2026: "the wire gauge and color label should avoid the border. It should treat
     inside the title block as page bounds"; a bundle's label went out over the row letters)."""
+    # (kept till the project changes: it reads the title block's extents, and gauge_labels'
+    # cache check asks for it on every call, three a sheet per detail view drawn: 0.34 s more
+    # for 1,000 of them, the self-test's "detail views" budget)
+    key = (id(project), id(sheet), project.revision)
+    got = getattr(sheet, "_page_bounds", None)
+    if got is not None and got[0] == key:
+        return got[1]
     from .sheetframe import title_block_rect
     tb = None
     if not sheet.reserve and sheet is not project.title_block:
         tb = title_block_rect(project, sheet)
-    return sheet.zone_frame(), tb
+    out = (sheet.zone_frame(), tb)
+    sheet._page_bounds = (key, out)
+    return out
 
 
 def off_page(box, page, tb):
