@@ -57,6 +57,34 @@ class ListPageKeptTest(unittest.TestCase):
         for s in pages[1:-1]:
             self.assertNotIn(s, self.p.sheets)
 
+    def test_a_device_on_it_numbered_with_automatic_tags(self):
+        # (with Number tags automatically on, a device drawn on the kept page is numbered as
+        # any page's once it is no longer the list's, in the same step; the sweep, 0.36.10,
+        # seed 9404, step 2329: DS1101 left as it was in an IEC project)
+        from kanzonascad import tags
+        # (a list of two pages, then of one: no page taken away, so no sheet renumbered,
+        # which would have numbered it anyway)
+        gone = 0
+        while len(self.pages()) > 2:
+            with self.p.edit("delete") as ed:
+                for e in self.parts[len(self.parts) - gone - 20:len(self.parts) - gone]:
+                    ed.remove(self.s, e.id)
+            gone += 20
+        self.assertEqual(len(self.pages()), 2)
+        last = self.pages()[-1]
+        coil = M.BlockDef("Coil", "symbol", [M.Circle((0, 0), 0.25)],
+                          pins=[{"name": "A1", "pos": [0, 0.25]}, {"name": "A2", "pos": [0, -0.25]}],
+                          prefix="CR", role="device")
+        with self.p.edit("mine") as ed:
+            ed.block(coil)
+            dev = ed.add(last, M.Insert("Coil", (5.0, 5.0), defn=self.p.blocks["Coil"],
+                                        attrs={"TAG": "CR77"}))
+        self.p.settings["tags_auto"] = True
+        self.shorten()
+        self.assertEqual(last.report, "")
+        page = tags.tag_page(self.p, last)
+        self.assertEqual(last.entities[dev.id].attrs.get("TAG"), tags.make("CR", page, 1))
+
     def test_undo_puts_the_list_page_back(self):
         last = self.pages()[-1]
         with self.p.edit("mine") as ed:

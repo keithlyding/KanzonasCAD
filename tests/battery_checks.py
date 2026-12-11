@@ -3272,10 +3272,7 @@ def panel_wiring_right(project):
                 if par and par in devs and devs[par][1].defn.prefix == "TB" and \
                         devs[par][1].defn.role == "parent":
                     key = ("term", par, term)
-                elif (not par or par not in devs) and tag:
-                    # (or its strip's device erased: a PARENT naming no device, labeled by
-                    # its tag as one placed on none; the sweep, 0.36.10, seed 9402, step 782:
-                    # labels turned on, 1003 on NT691-4's terminal)
+                elif not par and tag:
                     key = ("term", strip_tags.get(tag, "tag:" + tag), term)
                 else:
                     continue

@@ -5845,7 +5845,7 @@ class _EditContext:
                 drew = False
                 for _i in range(4):
                     again = False
-                    numbers = [(x.id, pj.sheet_number(x)) for x in pj.sheets]
+                    numbers = [(x.id, pj.sheet_number(x), bool(x.report)) for x in pj.sheets]
                     if any(x.report == "bom" for x in pj.sheets) and stale(pj, "bom"):
                         draw_report(self.ed, pj, "bom",
                                     model=changed_page(pj, "bom", self.ed.ops))
@@ -5862,11 +5862,15 @@ class _EditContext:
                     if not again:
                         break
                     drew = True
-                    if numbers != [(x.id, pj.sheet_number(x)) for x in pj.sheets]:
+                    if numbers != [(x.id, pj.sheet_number(x), bool(x.report))
+                                   for x in pj.sheets]:
                         # (its pages renumbered the sheets after them: device tags, their
                         # contacts, rungs and wire numbers follow their pages, and the bill of
                         # materials lists the tags; the battery, 0.32.3, seed 7101: M103
-                        # became M305 after the list was drawn)
+                        # became M305 after the list was drawn. Or a page of it with your own
+                        # drawing on it kept as a page of its own, no longer the list's: its
+                        # devices numbered as any page's with automatic tags; the sweep,
+                        # 0.36.10, seed 9404, step 2329: DS1101 left in an IEC project)
                         self._follow(True, kinds)
                 if drew and any(x.views for x in pj.sheets):
                     # (a list drawn again can rescale its pages or add some: the detail

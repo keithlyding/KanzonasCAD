@@ -107,6 +107,30 @@ class TagsAutoTest(unittest.TestCase):
             ed.add(s2, M.Insert("Gadget", (3.0, 5.0), defn=self.p.blocks["Gadget"]))
         self.assertEqual(self.tag(old.id), "G101")
 
+    def test_turned_on_roman_pages_share_one_count(self):
+        # (pages numbered in Roman numerals count CR1, CR2... across the project: turned on,
+        # every page renumbered in one step, a page after another took the CR1 it had just
+        # been given; the sweep, 0.36.10, seed 202612103, step 972: DS3 on pages ii and vi)
+        self.p.settings["tags_auto"] = False
+        self.p.settings["report_roman"] = True
+        pages = []
+        for title in ("Notes A", "Notes B"):
+            s = self.p.make_sheet(title)
+            s.kind = "report"
+            with self.p.edit("add sheet") as ed:
+                ed.add_sheet(s)
+            pages.append(s)
+        self.assertEqual([self.p.sheet_number(s) for s in pages], ["i", "ii"])
+        with self.p.edit("coils") as ed:
+            d = M.ensure_block(ed, self.p, self.coil)
+            for s, tags in ((pages[0], ("CR3",)), (pages[1], ("CR11", "CR12"))):
+                for i, tag in enumerate(tags):
+                    ed.add(s, M.Insert(d.name, (3.0, 8.0 - 2 * i), defn=d, attrs={"TAG": tag}))
+        with self.p.edit("Project properties") as ed:
+            ed.project_settings({"tags_auto": True})
+        got = [e.attrs.get("TAG") for s in pages for e in s.inserts()]
+        self.assertEqual(sorted(got), ["CR1", "CR2", "CR3"])
+
     def test_opened_from_before_off(self):
         d = self.p.to_dict()
         d["settings"].pop("tags_auto", None)

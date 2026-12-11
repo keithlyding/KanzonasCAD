@@ -445,12 +445,16 @@ def renumber_sheet(ed, project, sheet, others=()):
 def renumber_auto(ed, project, sheets):
     """Number tags automatically (Project properties; the owner, Dec 10 2026: "tag names need
     to auto create just like wire numbers"): each of sheets that is a schematic page has its
-    unlocked devices renumbered in its order, as Renumber sheet does, the others among sheets
-    passed as moving. Returns how many changed."""
+    unlocked devices renumbered in its order, as Renumber sheet does, the sheets after it
+    among sheets passed as moving: those before it keep the tags just given, which count
+    (pages numbered in Roman numerals share one count, DS1, DS2...: page vi took DS3 that page
+    ii had just been given, both moving; the sweep, 0.36.10, seed 202612103, step 972).
+    Returns how many changed."""
     pages = [s for s in sheets if s.kind not in ("panel",) and not getattr(s, "report", None)
              and s is not project.title_block and
              any(is_device(e) for e in s.inserts())]
-    return sum(renumber_sheet(ed, project, s, others=pages) for s in pages)
+    return sum(renumber_sheet(ed, project, s, others=pages[i + 1:])
+               for i, s in enumerate(pages))
 
 
 def set_locks(ed, sheet, ents, lock):
