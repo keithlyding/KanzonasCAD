@@ -2512,6 +2512,13 @@ def leftovers_not_taken(project, ed):
                                                        d.role == "child")):
             continue
         if a.get("TAG") and b.get("PARENT") and b.get("PARENT") != a.get("PARENT"):
+            if d.kind == "footprint" and not a.get("PARENT"):
+                # (a footprint of its own, placed first with a tag typed: it becomes the
+                # footprint of a device once one is drawn or tagged so, numbering included, as
+                # the manual says; panel page vii made page 9, its FU3 became FU903 and took
+                # the M12 footprint FU903 placed first; the sweep, 0.36.10, seed 9612, step 2617)
+                CHECKED["leftover contacts: a footprint placed first linked, not a leftover"] += 1
+                continue
             moved.append((a, b))
     if not moved:
         return 0
@@ -3303,10 +3310,13 @@ def panel_wiring_right(project):
             else:
                 continue
             pole = fp_pole.get(key)
-            if pole is not None and pole[0] != key and key in units:
+            if pole is not None and key in units and (pole[0] != key or any(
+                    not block_poles(e2) for _k2, _s2, e2 in units[key]["syms"])):
                 # (its number both a terminal of its own and a pole of a terminal block on the
                 # strip, two terminals 11: which the footprint is can't be told, left out,
-                # counted; the sweep, 0.36.10, seed 9402, step 782)
+                # counted; the sweep, 0.36.10, seed 9402, step 782; and a block numbered 1, its
+                # poles 1 to 4, with a Terminal 1 on another sheet, both the strip's terminal 1:
+                # seed 9708, step 2734)
                 CHECKED["terminal wire labels: a number twice on a strip, left out"] += 1
                 unsure_here = True
                 continue
