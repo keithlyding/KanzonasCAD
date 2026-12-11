@@ -91,6 +91,22 @@ class TagsAutoTest(unittest.TestCase):
         self.assertEqual(self.s.entities[strip.id].attrs.get("TAG"), "TB101")
         self.assertEqual(self.s.entities[t.id].attrs.get("PARENT"), strip.attrs.get("DEV"))
 
+    def test_a_prefix_given_tags_the_blocks_copies_on_other_pages(self):
+        # (a block with no tag prefix, its copies placed with no tag; the prefix typed when
+        # one more is placed on another page: those copies are devices now, numbered too; the
+        # sweep, 0.36.10, seed 9407, step 1516)
+        d = M.BlockDef.from_dict(dict(self.coil.to_dict(), name="Gadget", prefix=""))
+        with self.p.edit("Gadget") as ed:
+            ed.block(d)
+            old = ed.add(self.s, M.Insert("Gadget", (3.0, 5.0), defn=self.p.blocks["Gadget"]))
+        self.win.add_sheet()
+        s2 = self.v.sheet()
+        self.assertIsNot(s2, self.s)
+        with self.p.edit("Insert") as ed:
+            ed.block(M.BlockDef.from_dict(dict(d.to_dict(), prefix="G")))
+            ed.add(s2, M.Insert("Gadget", (3.0, 5.0), defn=self.p.blocks["Gadget"]))
+        self.assertEqual(self.tag(old.id), "G101")
+
     def test_opened_from_before_off(self):
         d = self.p.to_dict()
         d["settings"].pop("tags_auto", None)

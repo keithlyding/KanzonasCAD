@@ -3272,7 +3272,10 @@ def panel_wiring_right(project):
                 if par and par in devs and devs[par][1].defn.prefix == "TB" and \
                         devs[par][1].defn.role == "parent":
                     key = ("term", par, term)
-                elif not par and tag:
+                elif (not par or par not in devs) and tag:
+                    # (or its strip's device erased: a PARENT naming no device, labeled by
+                    # its tag as one placed on none; the sweep, 0.36.10, seed 9402, step 782:
+                    # labels turned on, 1003 on NT691-4's terminal)
                     key = ("term", strip_tags.get(tag, "tag:" + tag), term)
                 else:
                     continue
@@ -3283,6 +3286,13 @@ def panel_wiring_right(project):
             else:
                 continue
             pole = fp_pole.get(key)
+            if pole is not None and pole[0] != key and key in units:
+                # (its number both a terminal of its own and a pole of a terminal block on the
+                # strip, two terminals 11: which the footprint is can't be told, left out,
+                # counted; the sweep, 0.36.10, seed 9402, step 782)
+                CHECKED["terminal wire labels: a number twice on a strip, left out"] += 1
+                unsure_here = True
+                continue
             if pole is not None:
                 key = pole[0]
             if key not in units:

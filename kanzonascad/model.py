@@ -5697,7 +5697,8 @@ class _EditContext:
                       op[0] == "ent" and tb is not None and op[1] == tb.id for op in ed.ops)
         retagged = False
         if ed.project.settings.get("tags_auto", False) and (
-                sheets or tags_on or "insert" in kinds or "wire" in kinds):
+                sheets or tags_on or "insert" in kinds or "wire" in kinds or
+                any(op[0] == "block" for op in ed.ops)):
             # devices placed, moved or erased, wires changed (a sheet numbered along them),
             # the setting turned on: each such schematic sheet's unlocked tags in its order
             # (wires alone change only a sheet numbered along its wires)
@@ -5719,8 +5720,16 @@ class _EditContext:
                 from .tags import sync_children
                 sync_children(ed, ed.project)
             touched = {op[1] for op in ed.ops if op[0] == "ent"}
+            # (a block changed in the step, its tag prefix given when the first of it was
+            # placed: its copies on every sheet are devices now, numbered with the others;
+            # the sweep, 0.36.10, seed 9407, step 1516: Gadget 1's copy on another page left
+            # with no tag)
+            blocks = {op[1] for op in ed.ops if op[0] == "block"}
+            if blocks:
+                touched |= {s.id for s in ed.project.sheets
+                            if any(e.block in blocks for e in s.inserts())}
             every = sheets or tags_on
-            wires_only = "insert" not in kinds and not every
+            wires_only = "insert" not in kinds and not every and not blocks
             n = len(ed.ops)
             renumber_auto(ed, ed.project, [
                 s for s in ed.project.sheets if (every or s.id in touched) and not (

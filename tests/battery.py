@@ -5464,6 +5464,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 d = M.ensure_block(ed, p, lib.get("symbol", rnd.choice(
                     ["1734-IB8 module", "1734-OB8 module"])))
                 e = ed.add(sh, M.Insert(d.name, at, defn=d, attrs=tags.new_attrs(p, sh, d, {})))
+            # (as the step left it: automatic tags can renumber it in its page's order; the
+            # sweep, 0.36.10, seed 9411, step 553: K106 given, then K103)
+            e = sh.entities[e.id]
             if not (e.attrs.get("TAG") or "").strip():
                 return
             mods = [(sh, e)]
@@ -6965,6 +6968,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         base = {n: num_at(q) for n, q in pdb.pin_points()}
         if None in base.values():
+            return
+        # (drawn on a wire layer whose cables are named by device, ETHERNET: numbered by the
+        # devices' tags, as that layer asks, not by phase; the sweep, 0.36.10, seed 9409, step
+        # 2137: PDB1401-4)
+        if any(wirenums.tag_named(p, w) for w in s.wires()
+               if any(w.touches(q, tol) for _n, q in pdb.pin_points())):
+            BC.CHECKED["distribution block on a layer named by device: left out"] += 1
             return
         assert len(set(base.values())) == 3, "a distribution block's phases share a number: %r" \
             % base
@@ -8639,7 +8649,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     assert e.attrs.get("TAG") == tag, "a typed tag %s changed" % tag
                 elif got is not None:
                     # (a tag of its sheet's page follows the page; another keeps its own)
-                    want = here if auto or got[0] == was_page.get(sid) else got[0]
+                    # (with automatic tags, every one its sheet's page now, none on a page
+                    # numbered in Roman numerals, K3; the sweep, 0.36.10, seed 9401, step 651)
+                    want = BC.tag_page(p, p.sheet_by_id(sid)) if auto else \
+                        here if got[0] == was_page.get(sid) else got[0]
                     now = tags_mod.split(e.attrs.get("TAG", ""), tags_mod.tag_prefix(p, e), 3)
                     assert now is not None and now[0] == want, \
                         "%s became %s" % (tag, e.attrs.get("TAG"))
