@@ -2683,8 +2683,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             v.run(C.DashPolygonCmd)
             for q in pts:
                 v.input_text("#" + fmt(q))
-            if rnd.random() < 0.5:
-                own_snap_check()
+            own_snap_check()
             v.input_text(rnd.choice(["C", ""]))
             waiting = v.cmd is not None
         finally:
