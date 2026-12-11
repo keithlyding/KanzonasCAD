@@ -1,3 +1,3 @@
 """KanzonasCAD: free electrical CAD for Windows and Linux."""
 
-__version__ = "0.36.9"
+__version__ = "0.36.10"
