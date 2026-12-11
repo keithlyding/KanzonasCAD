@@ -2173,7 +2173,19 @@ def udt_copied(project, sheet, was, to, gid, intact=False):
     # now)
     had = was["tags"] if not project.settings.get("tags_auto") else {
         e.attrs.get("TAG") for e in sheet.inserts() if e.attrs.get("DEV") in was["devs"]}
-    assert not (new_tags & had), "a copy took the original's tags %s" % (new_tags & had)
+    # (a device left with no tag, every count of its letters taken on its page in the
+    # project's digits: the Roman pages' Q1 to Q99, its original untagged too; the sweep,
+    # 0.36.10, seed 9811, step 2419)
+    from kanzonascad import tags as _tags
+    for e in devs.values():
+        if not e.attrs.get("TAG") and e.attrs.get("TAG_LOCK") != "1":
+            pre = _tags.tag_prefix(project, e)
+            assert len(_tags.used_counts(project, pre, _tags.tag_page(project, to))) >= \
+                10 ** _tags.digits(project) - 1, "a copy's %s left with no tag, counts free" % (
+                    e.block)
+            CHECKED["UDT copied: a device left with no tag, every count taken"] += 1
+    shared = (new_tags & had) - {None, ""}
+    assert not shared, "a copy took the original's tags %s" % shared
     # (numbered as the project numbers wires, the original's as they are now: a sheet's
     # wires are numbered again in their order, the copy's may come first; a number typed and
     # locked is copied as typed, and the wires joined to that wire share it; a copy pasted
@@ -3377,7 +3389,13 @@ def panel_wiring_right(project):
                          for k in range(1, len(pts) + 1) if k in g.at.get(r.num, {}))
             n_places = sum(1 for g, r in _hole_rows(project)
                            if "%s-%s" % (g.strip.tag, r.num) == uname)
-            assert len(mine) == filled // max(n_places, 1), \
+            # (footprints of it drawn on top of each other each show their labels: seed
+            # 9851, step 589, NT133-6-9 placed twice at one spot, 4 labels there for 2 holes)
+            twice = sum(1 for f2, u2 in jumpered_fps if u2 == uname and
+                        sorted(q for _n, q in f2.pin_points()) == sorted(pts))
+            if twice > 1:
+                CHECKED["terminal wire labels: a jumpered terminal's footprints on one spot"] += 1
+            assert len(mine) == twice * (filled // max(n_places, 1)), \
                 "%s's footprint: %d labels for %d filled holes" % (
                     uname, len(mine), filled // max(n_places, 1))
             for t in mine:

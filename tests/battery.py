@@ -10552,6 +10552,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         nums = [s.entities[i].num if i in s.entities else None for i in made]
         if not all(nums) or any(s.entities[i].num_lock for i in made):
             return                      # (a page full at its digits, or numbers typed)
+        if any(wirenums.tag_named(p, s.entities[i]) for i in made):
+            # (drawn on a wire layer whose cables are named by device: TB3, TB3 / TB4, TB4,
+            # as that layer asks; the sweep, 0.36.10, seed 9811, step 11)
+            BC.CHECKED["wires leaving a terminal on a layer named by device: left out"] += 1
+            return
         st = p.tap_style(s)
         one = {"-1": r"-\d+", "a": r"[a-z]+", "-a": r"-[a-z]+"}[st]
         two = {"-1": r"[a-z]+", "a": r"\d+", "-a": r"\d+"}[st]

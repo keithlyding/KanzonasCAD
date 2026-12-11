@@ -1315,7 +1315,7 @@ class CadView(QWidget):
                                 if hit:
                                     raise C._CrossesPin(hit)
                                 # (one on top of another wire: refused too, Dec 10 2026)
-                                hit = C.copies_along(sheet, list(made.values()))
+                                hit = C.copies_along(sheet, list(made.values()), ed)
                                 if hit:
                                     raise C._LiesAlong(hit)
                                 # (a placed UDT copied whole: one of its own, 0.30)

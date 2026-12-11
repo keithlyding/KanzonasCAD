@@ -812,7 +812,7 @@ class CopyCmd(_TwoPoint):
                 hit = copies_cross(sheet, made)
                 if hit:
                     raise _CrossesPin(hit)
-                hit = copies_along(sheet, made)
+                hit = copies_along(sheet, made, ed)
                 if hit:
                     raise _LiesAlong(hit)
                 # (a placed UDT copied whole: a placed UDT of its own, 0.30)
@@ -1278,13 +1278,19 @@ class _LiesAlong(Exception):
     """A copied or pasted wire lies along another wire: (the copy, the wire it lies on)."""
 
 
-def copies_along(sheet, made):
+def copies_along(sheet, made, ed=None):
     """(copied wire, other wire) of the first copied or pasted wire (made: what the step
     placed) lying along a wire that was there before for some length, drawn over it so the
     two look like one, or None (the owner, Dec 10 2026: refused, and said why, as a copy
-    through a pin is; the battery, seed 36901, a copied wire 15.5" along another)."""
+    through a pin is; the battery, seed 36901, a copied wire 15.5" along another). With ed,
+    the step's edit, a wire it added is the copy's too: a piece of a copied wire that a copied
+    symbol cut (the sweep, 0.36.10, seed 9810, step 2415: a UDT pasted in place, its terminal
+    X1 cut its own run, and the piece was taken for a wire already there)."""
     from .wires import along
     mine = {e.id for e in made}
+    if ed is not None:
+        mine |= {op[2] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and
+                 op[3] is None}
     for w in made:
         cur = sheet.entities.get(w.id)
         if not isinstance(cur, M.Wire):
@@ -1526,7 +1532,7 @@ class PasteCmd(Command):
                 hit = copies_cross(sheet, made)
                 if hit:
                     raise _CrossesPin(hit)
-                hit = copies_along(sheet, made)
+                hit = copies_along(sheet, made, ed)
                 if hit:
                     raise _LiesAlong(hit)
                 # (a placed UDT copied whole: a placed UDT of its own here, 0.30)
