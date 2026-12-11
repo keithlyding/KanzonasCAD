@@ -669,6 +669,20 @@ nobody understands).
   - **Stretch leaves a symbol the window only partly takes** (0.36.11, the owner: "it's moving
     cr1601 with it"): a departure from AutoCAD's STRETCH, which moves a block whose insertion
     point is in the window (a symbol's is its middle). Texts and circles still go by theirs.
+  - **A wire leaving a terminal chooses its numbering** (0.36.12, the owner, Dec 11 2026, a
+    photo of 9016-1 off TB903-1: "Shouldn't I be able to select if I want this as a new wire
+    number or to be -1?"; asked, yes to a choice per wire): the Wire number window's Leaving
+    (as the project, from the terminal, a new number of its own), kept on the wire
+    (`Wire.from_term`, `own_num`). A wire given its own number neither feeds the terminal nor
+    takes from it (my call: chosen on the feeding wire, the other side isn't numbered from it).
+  - **Jumpered terminals count off their feeder** (0.36.12, the owner, Dec 11 2026: "The ones
+    that need to have the -1, -2, etc are the ones that are jumpered together to make a bus";
+    single terminals, even two to four side by side for a motor, give numbers of their own;
+    asked: automatic plus a setting per terminal, counted 2011-1, -2, -3). The default for new
+    projects; existing projects keep their setting. A terminal's own setting: the Properties
+    panel's Wires leaving it. My calls: a terminal on a junction in this mode still numbers
+    its branch as a tap (6017-1 off the run), and a wire asking From the terminal on a jumper
+    gets the feeder's and its terminal's number.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

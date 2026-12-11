@@ -4987,7 +4987,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             return
         cur = v.sheet().entities.get(wire.id, wire)
         other = wirenums.taps(v.sheet(), cur)
-        was = "own" if cur.own_num else "same" if cur.same_num else ""
+        was = wirenums.wire_choice(cur)
         on_pin = False
         if other is None:
             # (a second wire on a pin: its numbering changeable as a tap's, 0.18.5; not the
@@ -4998,13 +4998,23 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 if not cur.pin_tap:
                     was = "same"            # (joined to it so far: one number)
         self._asking_tap_style = (cur.tap_style, v.project.tap_style(v.sheet()))
-        got = self.ask_wire_number(cur.num, other.num if other is not None else None,
-                                   was, locked=cur.num_lock) \
-            if other is not None or cur.own_num or cur.same_num else \
-            self.ask_wire_number(cur.num, locked=cur.num_lock)
+        # (on a terminal and tapping nothing: how it is numbered leaving it, its own choice;
+        # the owner, Dec 11 2026)
+        term = wirenums.terminal_left(v.sheet(), cur) if other is None else None
+        self._asking_term = None if term is None else (
+            term[0], term[1], term[2] or wirenums.terminal_mode(v.project), bool(term[2]))
+        try:
+            got = self.ask_wire_number(cur.num, other.num if other is not None else None,
+                                       was, locked=cur.num_lock) \
+                if other is not None or term is not None or cur.own_num or cur.same_num else \
+                self.ask_wire_number(cur.num, locked=cur.num_lock)
+        finally:
+            self._asking_term = None
         if got is None:
             return
         num, own = got[:2]
+        if term is None and own == "term":
+            own = was
         # (how its tap number ends, 0.22.4: "" its sheet's; a window of before answers without)
         style = got[3] if len(got) > 3 and got[3] in M.TAP_STYLES + ("",) else cur.tap_style
         own = "own" if own is True else "" if own is False else (own or "")
@@ -5015,7 +5025,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
     def apply_wire_number(self, v, cur, num, lock, own="", was="", style=None, on_pin=False,
                           before=(), name="Wire number", arrow=None):
         """A wire's number as the Wire number window answers it (num, locked or not; own:
-        "own", "same" or "" for how it numbers as a tap, was: as it did; style: its tap
+        "own", "same" or "" for how it numbers as a tap, "term" from the terminal it leaves,
+        was: as it did; style: its tap
         suffix's), one step; a number another wire has asks whether it is a cross-reference.
         The Properties panel's Wire number goes through it too, and a name typed for a source
         arrow on a numbered wire (arrow_renumbers): before, [(sheet, changed copy)] made in
@@ -5074,8 +5085,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             if own != was:
                 # (its own number where it taps another, or back to that wire's: numbering
                 # gives it one first, then a number typed takes over)
-                cur = cur.copy(own_num=own == "own", same_num=own == "same", num=None,
-                               num_lock=False, pin_tap=cur.pin_tap or on_pin)
+                cur = cur.copy(own_num=own == "own", same_num=own == "same",
+                               from_term=own == "term", num=None, num_lock=False,
+                               pin_tap=cur.pin_tap or on_pin)
                 ed.change(v.sheet(), cur)
                 wirenums.sync(ed, v.project)
                 cur = v.sheet().entities[cur.id]
@@ -5103,7 +5115,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if wire is None:
             return False
         num = (typed or "").strip()
-        was = "own" if wire.own_num else "same" if wire.same_num else ""
+        was = wirenums.wire_choice(wire)
         return self.apply_wire_number(v, wire, num, bool(num), was, was, before=before,
                                       name="Attributes" if before else "Wire number",
                                       arrow=ins if num else None)
@@ -5270,8 +5282,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         return cross_reference_question(self, num, where)
 
     def ask_wire_number(self, num, tap_of=None, own="", locked=False):
-        """The Wire number window: (number, own: "", "same" or "own", locked) or None (a test
-        replaces it)."""
+        """The Wire number window: (number, own: "", "same", "own" or "term", locked) or None
+        (a test replaces it)."""
         from . import wirenums
         from .dialogs import wire_number_dialog
         v = self.view()
@@ -5279,7 +5291,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         # (the wire's own tap style and its sheet's, noted by edit_wire_number: a test's
         # replacement keeps the four arguments it has always had)
         style, sheet_style = getattr(self, "_asking_tap_style", ("", "-1"))
-        return wire_number_dialog(self, num, tap_of, own, locked, mode, style, sheet_style)
+        return wire_number_dialog(self, num, tap_of, own, locked, mode, style, sheet_style,
+                                  getattr(self, "_asking_term", None))
 
     def _leave_title_block(self, v):
         if v.sheet() is v.project.title_block:

@@ -1021,9 +1021,9 @@ def break_under(ed, sheet, ins, skip=()):
         total = cum[-1]
         # (both pieces keep its number to start: numbering gives the second its own)
         keep = dict(layer=w.layer, color=w.color, num=w.num, num_lock=w.num_lock,
-                    own_num=w.own_num, same_num=w.same_num, awg=w.awg,
-                    show_color=w.show_color, show_gauge=w.show_gauge, pin_tap=w.pin_tap,
-                    tap_style=w.tap_style, dash=w.dash)
+                    own_num=w.own_num, same_num=w.same_num, from_term=w.from_term,
+                    awg=w.awg, show_color=w.show_color, show_gauge=w.show_gauge,
+                    pin_tap=w.pin_tap, tap_style=w.tap_style, dash=w.dash)
         ed.remove(sheet, w.id)
         if lo > TOL:
             ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, lo), **_cut_keeps(w, 0.0, lo),
@@ -1687,7 +1687,8 @@ def trim_wire(sheet, w, click):
     lo = max([s for s in cuts if TOL < s < s0 - TOL], default=0.0)
     hi = min([s for s in cuts if s0 + TOL < s < total - TOL], default=total)
     keep = dict(layer=w.layer, color=w.color, num=w.num, num_lock=w.num_lock,
-                own_num=w.own_num, same_num=w.same_num, awg=w.awg,
+                own_num=w.own_num, same_num=w.same_num, from_term=w.from_term,
+                awg=w.awg,
                     show_color=w.show_color, show_gauge=w.show_gauge, pin_tap=w.pin_tap,
                     tap_style=w.tap_style, dash=w.dash)
     # (cut where it only crossed a wire: its ends stop short of that wire, unjoined; a piece
@@ -1906,7 +1907,8 @@ def split_corner_taps(ed, sheet, ws):
             pts, cum = _poly_cum(o.points, False)
             at = cum[i]
             keep = dict(layer=o.layer, color=o.color, num=o.num, num_lock=o.num_lock,
-                        own_num=o.own_num, same_num=o.same_num, awg=o.awg,
+                        own_num=o.own_num, same_num=o.same_num, from_term=o.from_term,
+                        awg=o.awg,
                         show_color=o.show_color, show_gauge=o.show_gauge,
                         pin_tap=o.pin_tap, tap_style=o.tap_style, dash=o.dash)
             ed.remove(sheet, o.id)

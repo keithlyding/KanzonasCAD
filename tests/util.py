@@ -45,6 +45,14 @@ def window():
         MainWindow.ask_simplify = _simplify_unanswered
         MainWindow.ask_tag_digits = _no_answer(MainWindow.ask_tag_digits)
         MainWindow.ask_wire_digits = _no_answer(MainWindow.ask_wire_digits)
+    # (each test's window starts with the panels where a new install has them: a window closed
+    # by an earlier test saves its layout (MainWindow.closeEvent), and the Trace panel docked
+    # on the right by test_023_trace left the next tests' drawing narrower, at another scale,
+    # so a click a few pixels from a label in test_032_gauge_label_scoot landed on it)
+    from kanzonascad import paths
+    st = paths.settings()
+    for key in ("geometry", "window_state"):
+        st.remove(key)
     w = MainWindow()
     w.resize(1200, 800)
     d = w.new_project()

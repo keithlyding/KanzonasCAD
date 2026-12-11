@@ -826,12 +826,19 @@ def project_properties(parent, project, tab=0):
     form.addRow("Wires tapped off a wire are numbered", taps)
     terms = QComboBox()
     terms.setObjectName("terminal_numbers")
-    for key, label in (("suffix", "The feeding wire's and the terminal's (2011-11 off "
+    for key, label in (("jumpered", "Off the feeding wire where terminals are jumpered "
+                                    "(2011-1, -2...), otherwise numbers of their own"),
+                       ("suffix", "The feeding wire's and the terminal's (2011-11 off "
                                   "TB902-11)"),
                        ("own", "A number of their own")):
         terms.addItem(label, key)
     terms.setCurrentIndex(max(terms.findData(st.get("terminal_numbers", "own")), 0))
-    terms.setToolTip("The wires on a terminal other than the one feeding it (the one first in "
+    terms.setToolTip("Jumpered: terminals jumpered together in Terminal strips are one bus, "
+                     "the first wire on them in the numbering order feeds it and every other "
+                     "wire on them takes its number with -1, -2... (as Tap numbers end in "
+                     "says); a terminal on no jumper gives its wires numbers of their own. "
+                     "A terminal can say otherwise (Properties panel, Wires leaving it). "
+                     "Otherwise the wires on a terminal other than the one feeding it (the one first in "
                      "the numbering order; on a junction, the branch off the run): its number, "
                      "a dash and the terminal's, 2011-11 off TB902-11; through a second "
                      "terminal, the first wire's and the last terminal's, 2011-4 off TB903-4. "
@@ -862,19 +869,23 @@ def project_properties(parent, project, tab=0):
                       "2007a1, 2007-a1). A sheet (Sheet properties) or a wire (its Wire number "
                       "window) can choose otherwise.")
     def style_used(_i=None):
-        tstyle.setEnabled("suffix" in (taps.currentData(), terms.currentData()))
+        tstyle.setEnabled(taps.currentData() == "suffix" or terms.currentData() != "own")
     style_used()
     taps.currentIndexChanged.connect(style_used)
     terms.currentIndexChanged.connect(style_used)
     form.addRow("Tap numbers end in", tstyle)
-    n_own = sum(1 for sh in project.sheets for w in sh.wires() if w.own_num or w.same_num)
-    taps_all = QCheckBox("Apply to taps set one by one too (%d)" % n_own)
+    n_own = sum(1 for sh in project.sheets for w in sh.wires()
+                if w.own_num or w.same_num or w.from_term)
+    taps_all = QCheckBox("Apply to wires set one by one too (%d)" % n_own)
     taps_all.setObjectName("tap_numbers_all")
     taps_all.setToolTip("Taps given a number of their own (N, or the Wire number window) or the "
-                        "wire's number (S) keep that choice whatever the project says; ticked, "
-                        "they follow the project again. Ticks itself when you change the setting.")
+                        "wire's number (S), and wires leaving a terminal set to From the "
+                        "terminal or a number of their own, keep that choice whatever the "
+                        "project says; ticked, they follow the project again. Ticks itself "
+                        "when you change either setting.")
     taps_all.setEnabled(n_own > 0)
     taps.currentIndexChanged.connect(lambda _i: taps_all.setChecked(n_own > 0))
+    terms.currentIndexChanged.connect(lambda _i: taps_all.setChecked(n_own > 0))
     form.addRow("", taps_all)
     cross = QComboBox()
     for key, label in (("plain", "Plain: the wires just cross"),
@@ -1323,8 +1334,8 @@ def project_properties(parent, project, tab=0):
             # changed it for the whole project")
             for sh in project.sheets:
                 for w in list(sh.wires()):
-                    if w.own_num or w.same_num:
-                        ed.change(sh, w.copy(own_num=False, same_num=False,
+                    if w.own_num or w.same_num or w.from_term:
+                        ed.change(sh, w.copy(own_num=False, same_num=False, from_term=False,
                                              num=None if not w.num_lock else w.num))
         if bool(settings.get("duct_hatch")) != bool(st.get("duct_hatch", False)):
             # (every duct in the project takes it: kept on each, HATCH)
@@ -3158,14 +3169,18 @@ def pdf_import_dialog(parent, name, pages, k):
 
 
 def wire_number_dialog(parent, num, tap_of=None, own="", locked=False, mode="same",
-                       tap_style="", sheet_style="-1"):
+                       tap_style="", sheet_style="-1", term=None):
     """A wire's number (empty: numbering gives one), whether it is locked (the owner, 0.17.5:
     "should there be a checkbox to check locked or unlocked?": ticked by itself when a number
     is typed), and, for a wire tapped off another (tap_of: that wire's number), how it is
     numbered (own: "" as the project's tap numbers say (mode), "same" that wire's number,
     "own" a number of its own) and how its tap number ends (tap_style: "" as its sheet's,
-    sheet_style, or "-1", "a", "-a"; 0.22.4). Returns (number, own, locked, tap_style) or
-    None."""
+    sheet_style, or "-1", "a", "-a"; 0.22.4). For a wire on a terminal and tapping nothing
+    (term: (the terminal's name, the number of the wire on its other side, how the wires
+    leaving it are numbered, "suffix" or "own", and whether that is the terminal's own setting
+    rather than the project's)), how it is numbered leaving it: own "" as the terminal says,
+    "term" from the terminal (9016-1), "own" a number of its own (the owner, Dec 11 2026).
+    Returns (number, own, locked, tap_style) or None."""
     dlg = QDialog(parent)
     dlg.setWindowTitle("Wire number")
     form = QFormLayout(dlg)
@@ -3202,12 +3217,32 @@ def wire_number_dialog(parent, num, tap_of=None, own="", locked=False, mode="sam
         style.setToolTip("How this tap's number ends when it takes %s's number with a suffix"
                          % t)
         form.addRow("Tap number ends in", style)
+    elif term is not None:
+        name, feed, tmode, its_own = (tuple(term) + (False,))[:4]
+        like = "%s-%s" % (feed or "the feeding wire's number", name.rsplit("-", 1)[-1]) \
+            if "-" in name else "the feeding wire's number with -1, -2..."
+        said = {"suffix": "from the terminal (%s)" % like, "own": "a number of its own",
+                "count": "off the feeding wire (-1, -2...)",
+                "jumpered": "off the feeding wire where jumpered, else a number of its own"}
+        box = QComboBox()
+        box.setObjectName("term_num")
+        box.addItem("As %s numbers them: %s" % ("the terminal" if its_own else "the project",
+                                                said.get(tmode, said["own"])), "")
+        box.addItem("From the terminal: the feeding wire's and the terminal's (%s)" % like,
+                    "term")
+        box.addItem("A new number of its own", "own")
+        box.setCurrentIndex(max(box.findData(own or ""), 0))
+        box.setToolTip("The wire on the terminal first in the numbering order feeds it; one "
+                       "set to From the terminal leaves it, whichever is first. The terminal's "
+                       "Wires leaving it (Properties panel), else Project properties' Wires "
+                       "leaving a terminal are numbered, is the choice for all its wires.")
+        form.addRow("Leaving %s" % name, box)
     form.addRow(_buttons(dlg))
     if dlg.exec() != QDialog.Accepted:
         return None
     text = edit.text().strip().upper()
     return (text, (box.currentData() if box is not None else own),
-            bool(text) and lock.isChecked(), style.currentData() if box is not None
+            bool(text) and lock.isChecked(), style.currentData() if tap_of is not None
             else tap_style)
 
 

@@ -150,9 +150,12 @@ DEFAULT_SETTINGS = {
     # first in the numbering order on it), a dash and the terminal's number (2011-11 off
     # TB902-11; through a second terminal the first wire's and the last terminal's, 2011-4;
     # a terminal with no number, -1 as taps end), or "own" a number of its own (the owner,
-    # Dec 7 2026: "tb902-11 needs to be 2011-11", "should follow the last tb"; on for new
-    # projects, a project from before keeps "own")
-    "terminal_numbers": "suffix",
+    # Dec 7 2026: "tb902-11 needs to be 2011-11", "should follow the last tb"; a project from
+    # before 0.34.4 keeps "own"), or "jumpered" (new projects from 0.36.12): off the wire
+    # feeding terminals jumpered together, -1, -2..., any other terminal's wires numbers of
+    # their own (the owner, Dec 11 2026: "The ones that need to have the -1, -2, etc are the
+    # ones that are jumpered together to make a bus")
+    "terminal_numbers": "jumpered",
     # the wires on jumpered terminals (holes.py): "drawn" each in a hole of the terminal it is
     # drawn on (the rest in the group's free holes), "order" in the group's holes in order,
     # terminal by terminal (the owner, Dec 2026: "For future drawings, I want the hole plan
@@ -647,12 +650,13 @@ class Wire(Polyline):
     it can't go stale; moving a symbol drags the ends that sat on its pins."""
     kind = "wire"
     __slots__ = ("num", "num_lock", "own_num", "labels", "awg", "same_num", "show_color",
-                 "pin_tap", "tap_style", "gauge_at", "by_device", "end_texts", "show_gauge")
+                 "pin_tap", "tap_style", "gauge_at", "by_device", "end_texts", "show_gauge",
+                 "from_term")
 
     def __init__(self, points, closed=False, num=None, num_lock=False, own_num=False,
                  labels=(), awg="", same_num=False, show_color=None, pin_tap=False,
                  tap_style="", gauge_at=(), by_device=None, end_texts=None, show_gauge=None,
-                 **kw):
+                 from_term=False, **kw):
         kw.setdefault("layer", "WIRES")
         super().__init__(points, False, **kw)
         # its wire number (every wire of a connected group has the same: wirenums.py) and
@@ -669,6 +673,11 @@ class Wire(Polyline):
         # a tap that keeps the number of the wire it taps whatever the project's tap numbers
         # (0.18.3: S at the tap's question; a branch of a ladder rung, say)
         self.same_num = bool(same_num) and not self.own_num
+        # a wire leaving a terminal numbered from the wire feeding it and the terminal's number
+        # (9016-1 off TB903-1) whatever the project's Wires leaving a terminal says; own_num
+        # set, a number of its own (the owner, Dec 11 2026: "Shouldn't I be able to select if I
+        # want this as a new wire number or to be -1?")
+        self.from_term = bool(from_term) and not self.own_num and not self.same_num
         # its number shown again at these distances along it from its first point (Wire
         # number label: placed by hand; the number they show is never stored, so never stale)
         self.labels = sorted(round(float(t), 6) for t in (labels or ()) if float(t) >= 0)
@@ -715,6 +724,8 @@ class Wire(Polyline):
             d["own_num"] = True
         if self.same_num:
             d["same_num"] = True
+        if self.from_term:
+            d["from_term"] = True
         if self.labels:
             d["labels"] = list(self.labels)
         if self.awg:
@@ -742,6 +753,7 @@ class Wire(Polyline):
                    d.get("same_num", False), d.get("show_color"),
                    d.get("pin_tap", False), d.get("tap_style", ""), d.get("gauge_at") or (),
                    d.get("by_device"), d.get("end_texts"), show_gauge=d.get("show_gauge"),
+                   from_term=d.get("from_term", False),
                    dash=d.get("dash"), layer=d.get("layer", "WIRES"), color=d.get("color"),
                    id=d.get("id"))
 
@@ -3465,11 +3477,12 @@ class Insert(Entity):
     kind = "insert"
     __slots__ = ("block", "pos", "angle", "scale", "mirror", "attrs", "defn", "tag_h", "label",
                  "hidden", "attr_at", "attr_rot", "label_color", "label_sizes", "label_k",
-                 "label_as_set", "attr_align", "_world", "_body")
+                 "label_as_set", "attr_align", "wire_nums", "_world", "_body")
 
     def __init__(self, block, pos, angle=0.0, scale=1.0, mirror=False, attrs=None, defn=None,
                  tag_h=None, label="", hidden=(), attr_at=None, attr_rot=None, label_color=None,
-                 label_sizes=None, label_k=None, label_as_set=(), attr_align=None, **kw):
+                 label_sizes=None, label_k=None, label_as_set=(), attr_align=None,
+                 wire_nums="", **kw):
         super().__init__(**kw)
         self.block = str(block)
         self.pos = _pt(pos)
@@ -3514,6 +3527,13 @@ class Insert(Entity):
         self.attr_align = {str(k): (str(v[0]), str(v[1]))
                            for k, v in (attr_align or {}).items()
                            if v and v[0] in ALIGNS and v[1] in VALIGNS}
+        # a terminal's own way of numbering the wires leaving it, over Project properties'
+        # Wires leaving a terminal are numbered: "suffix" the feeding wire's number and the
+        # terminal's (2011-11), "own" numbers of their own, "" as the project says (the owner,
+        # Dec 11 2026: "For single level only terminal blocks like this, I don't want to use
+        # that convention"; asked, a setting per terminal, kept for strip terminals); "count"
+        # off the feeding wire with -1, -2... (with the terminals jumpered to it, one count)
+        self.wire_nums = wire_nums if wire_nums in ("count", "suffix", "own") else ""
         self._world = None
         self._body = None                   # (its drawing's box: wires.body_box)
 
@@ -3545,6 +3565,8 @@ class Insert(Entity):
             d["label_as_set"] = sorted(self.label_as_set)
         if self.attr_align:
             d["attr_align"] = {k: list(v) for k, v in self.attr_align.items()}
+        if self.wire_nums:
+            d["wire_nums"] = self.wire_nums
         return d
 
     @classmethod
@@ -3554,7 +3576,7 @@ class Insert(Entity):
                    d.get("tag_h"), d.get("label", ""), d.get("hidden", ()), d.get("attr_at"),
                    d.get("attr_rot"), d.get("label_color"), d.get("label_sizes"),
                    d.get("label_k"), d.get("label_as_set", ()), d.get("attr_align"),
-                   layer=d.get("layer", "0"),
+                   d.get("wire_nums", ""), layer=d.get("layer", "0"),
                    color=d.get("color"), id=d.get("id"))
 
     def copy(self, **changes):

@@ -21,6 +21,9 @@ class TerminalWireNumbersTest(unittest.TestCase):
         self.v.osnap_on = self.v.snap_on = self.v.ortho_on = self.v.polar_on = False
         self.p = self.v.project
         self.s = self.v.sheet()
+        # (these check the feeding wire's and the terminal's numbers, the default for new
+        # projects from 0.34.4 to 0.36.11; new projects number jumpered terminals since)
+        self.p.settings["terminal_numbers"] = "suffix"
 
     def tearDown(self):
         self.p.saved_at = len(self.p.undo_stack)
