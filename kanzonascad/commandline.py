@@ -165,7 +165,13 @@ class CommandLine(QWidget):
                 self._arrowed = True
                 return True
             if k in (Qt.Key_Return, Qt.Key_Enter) or (k == Qt.Key_Space and not self._typing):
-                if self._arrowed and self.list_shown() and self._list.currentRow() >= 0:
+                # (Enter runs the row highlighted, the first one too: the owner, Dec 11 2026,
+                # "whichever option in the drop down that is highlighted needs to be able to
+                # press enter to select it"; a name typed exactly is that first row. Space,
+                # which can be typed in a name, only after Up or Down)
+                enter = k in (Qt.Key_Return, Qt.Key_Enter)
+                if (enter or self._arrowed) and self.list_shown() and \
+                        self._list.currentRow() >= 0:
                     self.run_entry(self._shown[self._list.currentRow()])
                     return True
                 self._submit(self.edit.text())
@@ -192,8 +198,8 @@ class CommandLine(QWidget):
         self._shown = []
 
     def matches(self, text):
-        """[Entry] the list shows for text: the CAD commands first (their name or a short
-        name starting with it), then the others, a name starting with it before a later word,
+        """[Entry] the list shows for text: one typed as its short name or whole name first,
+        then the CAD commands (their name or a short name starting with it), then the others, a name starting with it before a later word,
         each the most recently used first, then A to Z; none that can't be used now. A
         command that closes a window or takes something out only when typed in full."""
         if self.commands is None or sum(c.isalnum() for c in text) < LIST_FROM:
@@ -217,8 +223,15 @@ class CommandLine(QWidget):
         def order(en):
             r = self.recent.index(en.name) if en.name in self.recent else len(self.recent)
             return (r, fold(en.name))
+
+        def exact(en):
+            # (typed as its short name or its whole name: first, the row Enter runs, so EX is
+            # Extend and ZOOM is Zoom whatever comes before them)
+            return fold(en.name).strip().rstrip(".").strip() == t or \
+                any(fold(x).strip() == t for x in en.shorts)
+        every = cad + sorted(first, key=order) + sorted(later, key=order)
         seen, out = set(), []
-        for en in cad + sorted(first, key=order) + sorted(later, key=order):
+        for en in [en for en in every if exact(en)] + [en for en in every if not exact(en)]:
             if en.name.lower() not in seen:         # (the everyday one of two of a name)
                 seen.add(en.name.lower())
                 out.append(en)
@@ -256,7 +269,7 @@ class CommandLine(QWidget):
         lst.raise_()
 
     def run_entry(self, en):
-        """Run a command picked in the list (a click, or Enter after Up or Down)."""
+        """Run a command picked in the list (a click, or Enter on the row highlighted)."""
         self.hide_list()
         self.edit.clear()
         v = self.view

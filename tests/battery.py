@@ -10812,6 +10812,54 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                         pts)
         BC.CHECKED["Bus: V or H, the first leg that way"] += 1
 
+    def op_command_list():
+        # (0.36.11, the owner, Dec 11 2026: "whichever option in the drop down that is
+        # highlighted needs to be able to press enter to select it"): a CAD command's short name
+        # typed, or two letters of one, in the command line as keys; its list highlights the
+        # first row, a short name typed exactly being that row, and Enter runs it
+        from PySide6.QtCore import QEvent, Qt as _Qt
+        from PySide6.QtGui import QKeyEvent
+        from kanzonascad import commandline as CL
+        cl = win.cmdline
+        if v.cmd is not None or cl.commands is None:
+            return
+        cads = [en for en in cl.commands() if en.cad and en.enabled()]
+        shorts = [(x, en) for en in cads for x in en.shorts if len(x) >= 2 and x.isalpha()]
+        if not shorts:
+            return
+        x, en = rnd.choice(shorts)
+        typed = x.lower() if rnd.random() < 0.7 else x[:2].lower()
+        cl.edit.setFocus()
+        cl.edit.clear()
+        for ch in typed:
+            cl.edit.insert(ch)
+            cl.edit.textEdited.emit(cl.edit.text())
+        if not cl.list_shown():
+            cl.edit.clear()
+            return
+        shown = list(cl._shown)
+        assert cl._list.currentRow() == 0, "the command list: no row highlighted to start"
+        t = CL.fold(typed).strip()
+        exact = [e for e in shown if CL.fold(e.name).strip() == t or
+                 any(CL.fold(y).strip() == t for y in e.shorts)]
+        if exact:
+            assert shown[0] is exact[0], "the command list: %r typed, %s first, not %s" % (
+                typed, shown[0].name, exact[0].name)
+            BC.CHECKED["command list: a short name typed exactly is the first row"] += 1
+        top = shown[0]
+        if not top.cad:
+            cl.edit.clear()
+            cl.hide_list()
+            return                      # (a menu command: not run here)
+        cl.eventFilter(cl.edit, QKeyEvent(QEvent.Type.KeyPress, _Qt.Key_Return,
+                                          _Qt.KeyboardModifier.NoModifier))
+        assert not cl.list_shown(), "the command list still open after Enter"
+        assert cl.recent[:1] == [top.name], "Enter on %r ran %s, not the row highlighted, %s" % (
+            typed, cl.recent[:1], top.name)
+        BC.CHECKED["command list: Enter runs the row highlighted"] += 1
+        if v.cmd is not None:
+            v.cancel()
+
     def op_gauge_edge():
         # (0.36.11, the owner, Dec 11 2026: "the wire gauge and color label should avoid the
         # border. It should treat inside the title block as page bounds": two wires of a size
@@ -11850,7 +11898,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),

@@ -17,6 +17,9 @@ build fails without them.
 - Bus: type **V** (Vertical) or **H** (Horizontal), before the start or after any click, to
   say which way the bus runs from there. A bus started in open space used to go whichever way
   the pointer was farther.
+- Command line: Enter runs the command highlighted in the list as you type, the first row
+  included, without pressing Down first. A short name or whole name typed exactly is always
+  the first row (AR is Array, ahead of Arc).
 
 **Fixed**
 - Stretching a wire's end straight on past the terminal pin it lands on now carries the wire on

@@ -103,11 +103,14 @@ or short name (L, CO, RO...) and press Enter or Space. From two letters typed, a
 commands</b> opens above it: the commands whose name, or a word in it, starts with what you
 typed ("lay" finds Layers and Hide layer, never Ladder), capitals and accents ignored. The
 command-line commands come first ("Rotate   RO   (CAD)"), then the menus' commands, with their
-menu and shortcut ("Layers   (Project)"), those you used last first. Commands you can't use
-now are left out. Click a row to run it, or press Up or Down and then Enter. Without Up or
-Down, Enter runs only a sure match: a short name, a command's whole name, or with three letters
-or more the start of only one command's name; otherwise nothing runs, the text stays selected
-and the command line says why ("could be several commands"). Commands that close a window or
+menu and shortcut ("Layers   (Project)"), those you used last first; a short name or whole
+name typed exactly is the first row (AR: Array, before Arc). Commands you can't use now are left
+out. The highlighted row, the first to start, is the one <b>Enter</b> runs; Up and Down move
+the highlight, and a click runs a row. Space runs a row only after Up or Down (a name can have
+a space in it). With no list (a name typed in one go, or pasted), Enter runs only a sure match:
+a short name, a command's whole name, or with three letters or more the start of only one
+command's name; otherwise nothing runs, the text stays selected and the command line says why
+("could be several commands"). Commands that close a window or
 take something out (Exit, Close project, Close this window, Delete sheet, Delete, Cut) run only
 when you type their whole name, and are listed only then. <b>Esc</b> clears what you typed (and
 the list); pressed again, it cancels the command running or what is selected. Enter on an

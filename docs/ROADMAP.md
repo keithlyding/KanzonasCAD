@@ -660,6 +660,12 @@ nobody understands).
     nowhere, I want to be able to specify whether it runs vertically or horizontally"): for the
     next leg only (typed before the start: the first), up or down or across toward the pointer's
     side; ignored for a first leg off pins or wires, which leaves them square.
+  - **Command line: Enter runs the row highlighted** (0.36.11, the owner: "whichever option in
+    the drop down that is highlighted needs to be able to press enter to select it"): a change
+    to Kanzonas-Site's help/SPEC.md rule (Enter ran a row only after Up or Down), passed to
+    that session; a short or whole name typed exactly is the first row; Space still only after
+    Up or Down; with no list, the sure-match rule as before. KanzonasPDF's CAD command line
+    follows the same spec: its own session decides.
   - **Stretch leaves a symbol the window only partly takes** (0.36.11, the owner: "it's moving
     cr1601 with it"): a departure from AutoCAD's STRETCH, which moves a block whose insertion
     point is in the window (a symbol's is its middle). Texts and circles still go by theirs.
