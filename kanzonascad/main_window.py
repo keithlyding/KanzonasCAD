@@ -272,8 +272,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         dock.setFeatures(QDockWidget.DockWidgetClosable | QDockWidget.DockWidgetMovable)
         dock.setTitleBarWidget(QWidget())
         self.addDockWidget(Qt.BottomDockWidgetArea, dock)
-        from . import typing_focus
+        from . import typing_focus, dialog_keys
         self._typing_filter = typing_focus.install(self)
+        dialog_keys.install()
 
         self.sheet_list = QListWidget()
         # (Ctrl+click and Shift+click pick several sheets, for Print)

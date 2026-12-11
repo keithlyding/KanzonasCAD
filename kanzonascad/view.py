@@ -713,10 +713,18 @@ class CadView(QWidget):
         return out
 
     def snap_query(self, rect):
-        """What snapping looks at in rect: the sheet's entities, then its frame's."""
+        """What snapping looks at in rect: the sheet's entities, then its frame's, then what
+        the command has drawn so far (a dashed polygon's own corners and sides, the owner,
+        0.36.13: "it doesn't snap to itself or do apparent intersections")."""
         out = self.sheet().query(rect)
         ents, index = self._frame_index()
-        return out + [ents[i] for i in index.query(rect)]
+        out = out + [ents[i] for i in index.query(rect)]
+        if self.cmd is not None:
+            for e in self.cmd.drawn():
+                b = e.bbox()
+                if b[0] <= rect[2] and rect[0] <= b[2] and b[1] <= rect[3] and rect[1] <= b[3]:
+                    out.append(e)
+        return out
 
     def object_snap(self, p, modes=None):
         """(kind, point) of the best snap within the aperture, or None."""

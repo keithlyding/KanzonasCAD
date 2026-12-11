@@ -116,6 +116,12 @@ when you type their whole name, and are listed only then. <b>Esc</b> clears what
 the list); pressed again, it cancels the command running or what is selected. Enter on an
 empty line repeats the last command. The list doesn't show while a command asks for a point
 or a value.</li>
+<li><b>Type anywhere.</b> Whatever you type goes to the command line unless a box that takes
+text has the focus (a name in the Properties panel, a search box, a cell being edited): no need
+to click the drawing first, even just after picking a sheet in the Sheets panel. Enter, Space
+and Esc work there as on the drawing (Enter finishes a step or repeats the last command, Esc
+cancels); the arrow keys and Delete stay with the panel that has the focus, and a button with
+the focus is still pressed with Enter or Space.</li>
 </ul>
 <h3 id="panels-and-status-bar">Panels and the status bar</h3>
 <ul>
@@ -1529,7 +1535,9 @@ dashes' lineweight.</li>
 Schematic tab's Draw group on the button it shares with Dashed box and Ladder, and the Panel
 tab's Annotate group, under More): a dashed box of any shape, for a field
 device, an assembly or a part of a drawing that isn't a rectangle. Click its corners one by
-one, as for a polyline (<b>U</b> takes the last one back; the rubber band shows it closed),
+one, as for a polyline (<b>U</b> takes the last one back; the rubber band shows it closed;
+the object snaps reach the corners and sides already clicked, as a polyline's do: Endpoint,
+Midpoint, Intersection, Nearest, Perpendicular and Apparent intersection),
 then press Enter or type <b>C</b> to close it: three corners at least, not all in a line. Its
 window is the Dashed box's (<b>Note</b>, <b>Justification</b>, <b>Belongs to</b>, <b>Pick
 on drawing...</b>); the note starts inside its top left corner (justified otherwise, it sits
@@ -1811,7 +1819,8 @@ off-sheet connector with no other end. The duplicates are the ones also framed i
 drawing.</li>
 <li><b>Warnings</b>: a wire end or pin almost touching a wire, wire end or pin without joining
 it (also framed in red); a wire end joined to nothing (no wire, no pin: an incoming supply
-drawn that way shows here too); a device without a footprint (see Devices without a
+drawn that way shows here too); a wire tapped off the middle of another with no terminal or
+device there (see Wire numbers, A terminal on a tap); a device without a footprint (see Devices without a
 footprint); a device with no tag (a symbol with two pins or more, its tag blank: often a block
 of your own made without a tag prefix; give it one in its properties, or a tag prefix in Block
 properties; terminals, arrows, fan in/out markers and grounds aren't listed); a footprint on a
@@ -2365,6 +2374,15 @@ A tap you set by itself (<b>N</b>, <b>S</b>, or the Wire number window's <b>Tapp
 keeps its own choice whatever the project says; <b>Apply to wires set one by one too</b> under
 the setting (it ticks itself when you change the setting) makes them follow the project
 again, wires leaving a terminal set one by one too.</li>
+<li><b>A terminal on a tap</b>: a wire drawn from (or to) the middle of another, where
+there is no terminal or device, is a bare tap (wires twisted together), so the command line
+first offers a terminal there: <b>Enter</b> puts one of the strip offered (the strip used last,
+else the project's first, else TB1), on the tap, numbered as Insert numbers one; type a strip's
+tag (TB901) for one of that strip, or <b>N</b> for none. Taps belong on a distribution block
+(a symbol whose <b>Wire numbers through it</b> is Distribution block or Power distribution
+block, wired to its pins), a terminal or a device; Check project lists bare taps. Turn off its
+check (<b>Wires tapped off another with no terminal or device there</b>, in Check project's
+<b>Checks</b>) and nothing is offered.</li>
 <li><b>Tapping off a wire</b>: draw a wire from (or to) the middle of another and the command line
 asks: <b>Enter</b> numbers the tap as the project says, <b>S</b> gives it the same number as that
 wire whatever the project says (a branch of a ladder rung, say: a seal-in contact), <b>N</b>
@@ -3021,7 +3039,10 @@ less than 0.01" from a pin or another wire is put on it (never onto a pin or wir
 wire already reaches: a wire shorter than that keeps its length). A move that would leave a wire running
 through a pin it didn't touch (joining it to that pin) is refused, and the command line says
 which pin: move it less far, or to one side of the pin. An end put on a pin still lands
-there.</td></tr>
+there. A schematic symbol moved (or dragged) onto another wire comes off the wire it was on:
+that wire is joined back up where the symbol was, and the wire it lands on is cut under it, as
+when it was inserted there; the command line says so. Moved to empty space, its wires follow
+it as before.</td></tr>
 <tr><td>Copy objects</td><td>COPY, CO, CP</td><td>Select, base point, then as many copies as
 you place (Enter ends). A copied wire end less than 0.01" from a pin or another wire is put on
 it. A copy that would leave a wire running through a pin (joining it to that pin, as the Wire
@@ -3204,6 +3225,9 @@ lands exactly where your Ortho line meets it or its extension). When several are
 ends, intersections, insertion points and pins go first, then centers and quadrants, then
 midpoints, then tracking, then Nearest; Perpendicular and Tangent go with centers only when
 their point is close to the mouse (farther, Nearest under the mouse wins).</li>
+<li><b>What you are drawing snaps too</b>: the corners and sides of a polyline or a dashed
+polygon already clicked, before it is finished (to close a shape on its first corner, or line
+a corner up with an earlier side).</li>
 <li><b>Blocks snap too</b>: the ends, middles, centers and quadrants of a placed symbol's or
 footprint's own drawing (a footprint's corners, for a dimension), as in AutoCAD. A pin, or an
 ordinary object's point of the same kind, comes first, so a wire still lands on a pin.</li>
@@ -4098,7 +4122,9 @@ drawing, or on another screen, while you work (F1 again brings it to the front).
 shows one chapter at a time, with links to the chapters before and after it at its end, and
 <b>Previous chapter</b> and <b>Next chapter</b> at the foot of the window.</li>
 <li><b>Search</b>, at the top (Ctrl+F), looks through every chapter as you type, ignoring
-capitals and accents: the whole phrase first, otherwise paragraphs with all the words. The
+capitals and accents: the whole phrase first, otherwise paragraphs with all the words. A word
+or phrase typed in quotes ("arc", "fit page") is found as whole words only: "arc" finds Arc but
+not search or arcs (words outside quotes are found inside others too). The
 places found replace the contents on the left (click one to go there), every place in the
 chapter shown is marked, and Enter or F3 goes to the next one, Shift+Enter or Shift+F3 to the
 one before ("3 of 17"), from chapter to chapter.</li>
@@ -4195,6 +4221,10 @@ double-click on a row goes there</td></tr>
 <tr><td>Enter / Space</td><td>Finish a step; repeat the last command (Insert: the same
 symbol; Insert circuit: the same circuit; Insert UDT: the same UDT, with the same choices)</td></tr>
 <tr><td>Esc</td><td>Cancel the command; clear the selection (anywhere in the window)</td></tr>
+<tr><td>Ctrl+Enter</td><td>In a window that asks something: OK (even from a box of several
+lines, where Enter starts a new line)</td></tr>
+<tr><td>Typing</td><td>Goes to the command line unless a box that takes text has the
+focus</td></tr>
 <tr><td>Right-click</td><td>In a command: Enter (Bus: a menu of its options, Enter first); with
 none: the drawing's menu</td></tr>
 <tr><td>Delete</td><td>Erase the selection</td></tr>

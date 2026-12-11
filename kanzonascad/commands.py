@@ -118,6 +118,11 @@ class Command:
         """Entities drawn while the cursor is at p."""
         return []
 
+    def drawn(self):
+        """The pieces drawn so far that aren't on the sheet yet (a polygon's sides): snaps
+        reach them as they reach the drawing."""
+        return []
+
     def pick(self, p):
         """An object picked at p while self.picking."""
 
@@ -238,6 +243,15 @@ class PolylineCmd(Command):
         if self.points:
             return [M.Polyline(self.points + [p], False)]
         return []
+
+    def drawn(self):
+        return _sides(self.points, self.ctx.layer())
+
+
+def _sides(points, layer):
+    """Lines between a run of corners clicked so far (Command.drawn)."""
+    return [M.Line(a, b, layer=layer) for a, b in zip(points, points[1:])
+            if G.dist(a, b) > 1e-9]
 
 
 def size_typed(cmd, text):
@@ -4905,6 +4919,9 @@ class DashPolygonCmd(Command):
         if len(pts) < 3:
             return [M.Line(pts[0], pts[1])]
         return [M.DashPolygon(pts, height=self._height())]
+
+    def drawn(self):
+        return _sides(self.points, self.ctx.layer())
 
 
 def _area(pts):
