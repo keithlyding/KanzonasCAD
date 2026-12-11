@@ -17,6 +17,9 @@ class ShortedOutputsTest(unittest.TestCase):
         self.v.osnap_on = self.v.snap_on = self.v.ortho_on = self.v.polar_on = False
         self.p = self.v.project
         self.s = self.v.sheet()
+        # (the outputs numbered from their terminals, the mode this tests: new projects number
+        # them so only on a jumper from 0.36.12)
+        self.p.settings["terminal_numbers"] = "suffix"
 
     def tearDown(self):
         self.p.saved_at = len(self.p.undo_stack)
