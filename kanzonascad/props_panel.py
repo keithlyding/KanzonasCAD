@@ -45,6 +45,10 @@ COLORS = (("ByLayer", M.BYLAYER), ("White/black", M.ADAPTIVE), ("Red", "#ff0000"
           ("Blue", "#0000ff"), ("Magenta", "#ff00ff"))
 COLOR_LABELS = (("As the project", None), ("Shown", True), ("Off", False))
 GAUGE_LABELS = (("As its layer", None), ("Shown", True), ("Off", False))
+# how a terminal numbers the wires leaving it (Insert.wire_nums; the owner, Dec 11 2026)
+TERMINAL_NUMS = (("As the project", ""), ("Off the feeding wire (2011-1, -2...)", "count"),
+                 ("The feeding wire's and the terminal's (2011-11)", "suffix"),
+                 ("Numbers of their own", "own"))
 BY_DEVICE = (("As its layer", None), ("Yes", True), ("No", False))
 KIND_NAMES = {"symbol": "Symbol", "footprint": "Footprint", "block": "Block", "wire": "Wire",
               "text": "Text", "mtext": "Multiline text", "line": "Line", "circle": "Circle",
@@ -400,6 +404,23 @@ def block_fields(win, project, sheet, ents):
                          tip="Where this device is when it isn't where its sheet is (Cables "
                              "between locations; Devices without a footprint leaves the "
                              "field out)"))
+
+    if not fp:
+        from .pull import is_terminal
+
+        def nums_put(ed, s, cur, value):
+            if cur.wire_nums != (value or ""):
+                ed.change(s, cur.copy(wire_nums=value or ""))
+        out.append(Field("wire_nums", "Wires leaving it", "choice",
+                         lambda e: e.wire_nums if is_terminal(e) else NA, nums_put,
+                         choices=TERMINAL_NUMS,
+                         tip="How the wires leaving this terminal are numbered: as Project "
+                             "properties says (Wires leaving a terminal are numbered), off the "
+                             "feeding wire with -1, -2... (with the terminals jumpered to it, "
+                             "one count), the feeding wire's number and the terminal's, or "
+                             "numbers of their own; a wire's own choice (its Wire number "
+                             "window) comes first. On a junction its branch is numbered as a "
+                             "tap unless it says the feeding wire's and the terminal's"))
 
     def lock_put(ed, s, cur, value):
         attrs = dict(cur.attrs)

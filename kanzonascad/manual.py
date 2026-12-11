@@ -1713,7 +1713,8 @@ numbered wire, the wire's new number, as typed on the wire); a contact shows the
 it <b>Belongs to</b>), Description, Manufacturer, Catalog number, each
 attribute's value (a terminal's number, a PLC point's address, ratings; a linked footprint's
 ratings are its device's, as in its attributes window), a contact's <b>Pin numbers</b> (13-14;
-with one contact selected), a symbol's <b>Location</b>, <b>Lock
+with one contact selected), a symbol's <b>Location</b>, a terminal's <b>Wires leaving it</b>
+(how the wires leaving it are numbered: see Wires leaving a terminal), <b>Lock
 this tag</b> and <b>No footprint needed</b>. Then <b>Text lines</b>: for a symbol, its tag and
 each attribute it can show, with <b>Shown</b>, its <b>Text size</b> on paper and its
 <b>Angle</b>. Leave Text size blank and the text takes its usual size, shown grayed in the
@@ -2278,7 +2279,17 @@ don't join wires, so the number changes through a device or a terminal.</li>
 <li><b>Wires leaving a terminal</b> are numbered as Project properties, Schematic, <b>Wires
 leaving a terminal are numbered</b> says:
 <ul>
-<li><b>The feeding wire's number and the terminal's</b> (new projects): the wire feeding a
+<li><b>Off the feeding wire where terminals are jumpered, else numbers of their own</b> (new
+projects from 0.36.12): terminals jumpered together in Terminal strips (Add jumper) are one
+bus. The wire on them first in the numbering order feeds it and keeps its number; every other
+wire on them takes that number with -1, -2... in the numbering order, ending as <b>Tap
+numbers end in</b> says: 2011 into TB902-11, jumpered to TB902-12 and TB902-13, gives 2011-1,
+2011-2 and 2011-3 out of them. A terminal on no jumper (a single-level terminal, or two to four
+side by side for a motor) gives each wire leaving it the next free number of its page, as any
+wire takes. A terminal on a junction (a run with a branch off it) leaves its branch numbered
+as a tap, as Tap numbers says. Terminal count doesn't count the wires leaving jumpered
+terminals as taps.</li>
+<li><b>The feeding wire's number and the terminal's</b> (new projects from 0.34.4 to 0.36.11): the wire feeding a
 terminal keeps its number, and each other wire on the terminal takes it with a dash and the
 terminal's number: 2011 into TB902-11, 2011-11 out of it; 10004 into TB1001-22, 10004-22.
 Through a second terminal the wire follows the last terminal: the first wire's number and
@@ -2304,8 +2315,15 @@ next free number of its page.</li>
 </ul>
 A number you typed (or locked) stays, and a wire you gave a number of its own (<b>N</b>) keeps
 it. Changing the setting renumbers those wires in one step (Undo puts them back).</li>
+<li><b>One terminal at a time</b>: select terminals and set <b>Wires leaving it</b> in the
+Properties panel: <b>As the project</b>; <b>Off the feeding wire (2011-1, -2...)</b>, jumpered
+or not (with the terminals jumpered to it, one count); <b>The feeding wire's and the
+terminal's (2011-11)</b>; or <b>Numbers of their own</b>, on a jumper or not. On a junction
+only The feeding wire's and the terminal's changes its branch; the others leave it numbered as
+a tap. A terminal keeps its setting when the project's changes. Undo puts it back.</li>
 <li><b>One wire at a time</b>: double-click a wire on a terminal and its Wire number window has
-<b>Leaving</b> (TB903-1, say) with three choices: <b>As the project numbers them</b>; <b>From
+<b>Leaving</b> (TB903-1, say) with three choices: <b>As the project numbers them</b> (<b>As
+the terminal numbers them</b> where the terminal says); <b>From
 the terminal</b>, the feeding wire's number and the terminal's (9016-1), whatever the project
 says; or <b>A new number of its own</b>, the next free number of its page. A wire set to From
 the terminal leaves the terminal even where it comes first in the numbering order, so the other

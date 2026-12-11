@@ -20,6 +20,9 @@ class StretchThroughTerminalTest(unittest.TestCase):
         v = self.v
         v.osnap_on = v.snap_on = v.ortho_on = v.polar_on = False
         self.p, self.s = v.project, v.sheet()
+        # (these check the feeding wire's and the terminal's numbers, the default for new
+        # projects from 0.34.4 to 0.36.11; new projects number jumpered terminals since)
+        self.p.settings["terminal_numbers"] = "suffix"
         td = self.win.library.get("symbol", "Terminal")
         with self.p.edit("place") as ed:
             ed.block(td)

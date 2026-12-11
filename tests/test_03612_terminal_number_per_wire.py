@@ -60,7 +60,7 @@ class TerminalNumberPerWireTest(unittest.TestCase):
         _n, tap_of, own, term = self.answer(b, "own")
         self.assertIsNone(tap_of)
         self.assertEqual(own, "")
-        self.assertEqual(term, ("TB903-1", self.num(a), "suffix"))
+        self.assertEqual(term, ("TB903-1", self.num(a), "suffix", False))
         self.assertTrue(self.s.entities[b].own_num)
         self.assertNotIn("-", self.num(b))
         self.assertNotEqual(self.num(b), self.num(a))
@@ -118,7 +118,8 @@ class TerminalNumberPerWireTest(unittest.TestCase):
             box.setCurrentIndex(box.findData("own"))
             dlg.accept()
         QTimer.singleShot(0, pick)
-        got = wire_number_dialog(self.win, "9016-1", term=("TB903-1", "9016", "suffix"))
+        got = wire_number_dialog(self.win, "9016-1",
+                                 term=("TB903-1", "9016", "suffix", False))
         self.assertEqual(got[:2], ("9016-1", "own"))
         self.assertEqual(seen[0], [
             "As the project numbers them: from the terminal (9016-1)",

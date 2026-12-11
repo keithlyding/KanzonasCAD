@@ -5001,8 +5001,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         # (on a terminal and tapping nothing: how it is numbered leaving it, its own choice;
         # the owner, Dec 11 2026)
         term = wirenums.terminal_left(v.sheet(), cur) if other is None else None
-        self._asking_term = None if term is None else \
-            term + (wirenums.terminal_mode(v.project),)
+        self._asking_term = None if term is None else (
+            term[0], term[1], term[2] or wirenums.terminal_mode(v.project), bool(term[2]))
         try:
             got = self.ask_wire_number(cur.num, other.num if other is not None else None,
                                        was, locked=cur.num_lock) \

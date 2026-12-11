@@ -150,9 +150,12 @@ DEFAULT_SETTINGS = {
     # first in the numbering order on it), a dash and the terminal's number (2011-11 off
     # TB902-11; through a second terminal the first wire's and the last terminal's, 2011-4;
     # a terminal with no number, -1 as taps end), or "own" a number of its own (the owner,
-    # Dec 7 2026: "tb902-11 needs to be 2011-11", "should follow the last tb"; on for new
-    # projects, a project from before keeps "own")
-    "terminal_numbers": "suffix",
+    # Dec 7 2026: "tb902-11 needs to be 2011-11", "should follow the last tb"; a project from
+    # before 0.34.4 keeps "own"), or "jumpered" (new projects from 0.36.12): off the wire
+    # feeding terminals jumpered together, -1, -2..., any other terminal's wires numbers of
+    # their own (the owner, Dec 11 2026: "The ones that need to have the -1, -2, etc are the
+    # ones that are jumpered together to make a bus")
+    "terminal_numbers": "jumpered",
     # the wires on jumpered terminals (holes.py): "drawn" each in a hole of the terminal it is
     # drawn on (the rest in the group's free holes), "order" in the group's holes in order,
     # terminal by terminal (the owner, Dec 2026: "For future drawings, I want the hole plan
@@ -3474,11 +3477,12 @@ class Insert(Entity):
     kind = "insert"
     __slots__ = ("block", "pos", "angle", "scale", "mirror", "attrs", "defn", "tag_h", "label",
                  "hidden", "attr_at", "attr_rot", "label_color", "label_sizes", "label_k",
-                 "label_as_set", "attr_align", "_world", "_body")
+                 "label_as_set", "attr_align", "wire_nums", "_world", "_body")
 
     def __init__(self, block, pos, angle=0.0, scale=1.0, mirror=False, attrs=None, defn=None,
                  tag_h=None, label="", hidden=(), attr_at=None, attr_rot=None, label_color=None,
-                 label_sizes=None, label_k=None, label_as_set=(), attr_align=None, **kw):
+                 label_sizes=None, label_k=None, label_as_set=(), attr_align=None,
+                 wire_nums="", **kw):
         super().__init__(**kw)
         self.block = str(block)
         self.pos = _pt(pos)
@@ -3523,6 +3527,13 @@ class Insert(Entity):
         self.attr_align = {str(k): (str(v[0]), str(v[1]))
                            for k, v in (attr_align or {}).items()
                            if v and v[0] in ALIGNS and v[1] in VALIGNS}
+        # a terminal's own way of numbering the wires leaving it, over Project properties'
+        # Wires leaving a terminal are numbered: "suffix" the feeding wire's number and the
+        # terminal's (2011-11), "own" numbers of their own, "" as the project says (the owner,
+        # Dec 11 2026: "For single level only terminal blocks like this, I don't want to use
+        # that convention"; asked, a setting per terminal, kept for strip terminals); "count"
+        # off the feeding wire with -1, -2... (with the terminals jumpered to it, one count)
+        self.wire_nums = wire_nums if wire_nums in ("count", "suffix", "own") else ""
         self._world = None
         self._body = None                   # (its drawing's box: wires.body_box)
 
@@ -3554,6 +3565,8 @@ class Insert(Entity):
             d["label_as_set"] = sorted(self.label_as_set)
         if self.attr_align:
             d["attr_align"] = {k: list(v) for k, v in self.attr_align.items()}
+        if self.wire_nums:
+            d["wire_nums"] = self.wire_nums
         return d
 
     @classmethod
@@ -3563,7 +3576,7 @@ class Insert(Entity):
                    d.get("tag_h"), d.get("label", ""), d.get("hidden", ()), d.get("attr_at"),
                    d.get("attr_rot"), d.get("label_color"), d.get("label_sizes"),
                    d.get("label_k"), d.get("label_as_set", ()), d.get("attr_align"),
-                   layer=d.get("layer", "0"),
+                   d.get("wire_nums", ""), layer=d.get("layer", "0"),
                    color=d.get("color"), id=d.get("id"))
 
     def copy(self, **changes):

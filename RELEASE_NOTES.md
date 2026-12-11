@@ -14,6 +14,13 @@ build fails without them.
   and the terminal's, 9016-1) or A new number of its own. As the project numbers them is the
   default. The choice stays with the wire through renumbering, and "Apply to wires set one by
   one too" in Project properties puts every wire back to the project's setting.
+- Terminals jumpered together into a bus number the wires leaving them off the wire feeding
+  them (2011-1, -2, -3); single terminals, even two to four side by side for a motor, give
+  their wires numbers of their own. This is the new choice "Off the feeding wire where
+  terminals are jumpered" in Project properties, the default for new projects; a project you
+  already have keeps its setting until you change it there.
+- A terminal can number its wires its own way: select it and set Wires leaving it in the
+  Properties panel.
 
 ## 0.36.11
 

@@ -9658,8 +9658,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return n.startswith(m) and bool(rest) and (
                 bool(TAP_END.fullmatch(rest)) or
                 (bool(re.fullmatch(r"\d+|[a-z]+", rest)) and bool(TAP_END.search(m))))
-        if wirenums.terminal_mode(p) == "suffix" or any(
-                w.from_term for sh in p.sheets for w in sh.wires()):
+        if wirenums.terminal_mode(p) != "own" or any(
+                w.from_term for sh in p.sheets for w in sh.wires()) or any(
+                e.wire_nums in ("count", "suffix") for sh in p.sheets for e in sh.inserts()):
             # (again until nothing new: an output found feeds the next terminal's; 0.36.12, or
             # a wire numbered from its terminal whatever the project says)
             grown = True
@@ -9679,6 +9680,35 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                        and not meet(sw, n, m, here) for m in here):
                                     made.add(n)
                                     grown = True
+                # (0.36.12: terminals jumpered together counting off their feeder, 197 into
+                # TB3-1, 197-a out of it and 197-b out of TB3-3 on its jumper: an output of
+                # the jumper, though the feeder isn't on its terminal, seed 36125, step 99)
+                jumps = wirenums.kept_jumpers(p)
+                on_j = {}
+                for sh in p.sheets:
+                    sw = list(sh.wires())
+                    for e in sh.inserts():
+                        if not BC._has_term(e) or e.defn is None or e.defn.kind != "symbol" \
+                                or wirenums.terminal_numbering(p, e) not in ("jumpered", "count"):
+                            continue
+                        t = (e.attrs.get("TERM") or "").strip()
+                        keys = (strips_mod.key_of(e),
+                                strips_mod.TAG_KEY + (e.attrs.get("TAG") or "").strip().upper())
+                        j = next((jumps[(k_, t)] for k_ in keys if (k_, t) in jumps), None)
+                        if j is None:
+                            continue
+                        at = dict(e.pin_points())
+                        on_j.setdefault(j, []).append({w.num for w in sw if w.num for n in at
+                                                       if w.touches(at[n], 1e-6)})
+                for hs in on_j.values():
+                    for i, here in enumerate(hs):
+                        there = set().union(*(h for k, h in enumerate(hs) if k != i)) - here
+                        for n in here - made:
+                            if any(deeper(n, m) for m in there):
+                                made.add(n)
+                                grown = True
+                                BC.CHECKED["terminal count: an output of terminals jumpered "
+                                           "together"] += 1
             if made:
                 BC.CHECKED["terminal count: wires leaving a terminal aren't taps"] += 1
         # (0.34.4: a branch off a strip's terminal on a junction is numbered by the run and
@@ -10605,7 +10635,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         if rnd.random() < 0.3:
             with p.edit("Project properties") as ed:
-                ed.project_settings({"terminal_numbers": rnd.choice(["suffix", "own"]),
+                ed.project_settings({"terminal_numbers": rnd.choice(["jumpered", "suffix",
+                                                                     "own"]),
                                      "hole_order": rnd.choice(["drawn", "order"])})
         k = s.k()
         ts, ids = [], []
@@ -10668,7 +10699,20 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     return {b, c} == {x + "-" + t1, x + "-" + t1 + "a"}
                 return b == x + "-" + t1 and c == x + "-" + t2
             return after(b, x, t1, one) and after(c, b, t2, two)
-        if wirenums.terminal_mode(p) == "suffix":
+        modes = {terminal_way(s.entities[i]) for i in ids}
+        if modes == {"count"}:
+            # (each off the wire feeding it, -1 as taps end: 0.36.12, a terminal's own Wires
+            # leaving it)
+            ok = any(row(*ns, "", "") for ns in (nums, nums[::-1]))
+            assert ok, "wires through two terminals counting off their feeders: %s (%s " \
+                "style)" % (nums, st)
+            BC.CHECKED["wires leaving a terminal: counted off the feeder"] += 1
+        elif modes - {"suffix", "own"}:
+            # (on a jumper, or one counting and one not: the jumper's own step checks those)
+            BC.CHECKED["wires through two terminals, one on a jumper: left to op_jumpered"] += 1
+        elif modes != {"suffix"} and modes != {"own"}:
+            BC.CHECKED["wires through two terminals of two ways: left out"] += 1
+        elif modes == {"suffix"}:
             ok = any(row(*ns, *ts_) for ns, ts_ in ((nums, terms), (nums[::-1], terms[::-1])))
             assert ok, "wires through two terminals %s numbered %s (%s style), not X, X-t, " \
                 "X-u" % (terms, nums, st)
@@ -10741,7 +10785,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         BC.CHECKED["a wire stretched on through its terminal's pin: straight, stays on it"] += 1
         out = s.entities.get(made[1])
         term = (t.attrs.get("TERM") or "").strip()
-        if wirenums.enabled(p) and wirenums.terminal_mode(p) == "suffix" and term and \
+        if wirenums.enabled(p) and wirenums.terminal_numbering(p, t) == "suffix" and term and \
                 out is not None and got.num and out.num and not got.num_lock and \
                 not out.num_lock and not out.own_num and not wirenums.tag_named(p, got) and \
                 not wirenums.tag_named(p, out) and not wirenums.by_io_address(p):
@@ -10813,6 +10857,144 @@ def _random_editing(log, out, ops, seed, drawing=None):
             "Bus with %s typed left its start %s: %s" % (key, "across" if vert else "up or down",
                                                         pts)
         BC.CHECKED["Bus: V or H, the first leg that way"] += 1
+
+    def terminal_way(e):
+        # (how a terminal numbers the wires leaving it, worked out from its setting, the
+        # project's and the jumpers Terminal strips keeps: "suffix", "count", "own", or
+        # "jumper" for one numbered with the terminals jumpered to it)
+        m = wirenums.terminal_numbering(p, e)
+        if m in ("jumpered", "count"):
+            t = (e.attrs.get("TERM") or "").strip()
+            keys = (strips_mod.key_of(e),
+                    strips_mod.TAG_KEY + (e.attrs.get("TAG") or "").strip().upper())
+            kept = p.settings.get(strips_mod.SETTING) or {}
+            on = t and any(t in [str(x) for x in g] for k_ in keys
+                           for g in (kept.get(k_) or {}).get("jumpers") or ())
+            if on:
+                return "jumper"
+            return "own" if m == "jumpered" else "count"
+        return m
+
+    def op_jumpered():
+        # (0.36.12, the owner, Dec 11 2026: "the single level that are combined into 2 or three
+        # or four, like for a motor, are still just single level terminal blocks. The ones that
+        # need to have the -1, -2, etc are the ones that are jumpered together to make a bus":
+        # terminals of a strip one under another, a wire into the top one, a wire out of each;
+        # now and then jumpered together in the Terminal strips window. Jumpered, one of the
+        # wires on them feeds them and every other one is its number with -1, -2... (as taps
+        # end), all different; on no jumper, each takes a number of its own. Or the top
+        # terminal set in the Properties panel's Wires leaving it: off its feeding wire, -1;
+        # the feeding wire's and its number; or a number of its own)
+        from kanzonascad import props_panel
+        a = clear_of_drawing(s.k())
+        if a is None or not wirenums.enabled(p):
+            return
+        if rnd.random() < 0.4:
+            with p.edit("Project properties") as ed:
+                ed.project_settings({"terminal_numbers": "jumpered"})
+        if wirenums.terminal_mode(p) != "jumpered":
+            return
+        k = s.k()
+        tag = "TB" + str(rnd.randint(1, 9))
+        ts = []
+        for y in range(rnd.randint(2, 4)):
+            before = set(s.entities)
+            v.run(C.InsertCmd, lib.get("symbol", "Terminal"), {"TAG": tag})
+            v.input_text(fmt((a[0] + 3.0 * k, a[1] - 1.5 * y * k)))
+            finish()
+            new = [e for i, e in s.entities.items() if i not in before and
+                   isinstance(e, M.Insert)]
+            if len(new) != 1:
+                return
+            t = new[0]
+            num = strips_mod.free_number(p, False, tag)
+            with p.edit("terminal number") as ed:
+                ed.change(s, t.copy(attrs=dict(t.attrs, TAG=tag, TERM=num)))
+            ts.append(s.entities[t.id])
+        made = []
+        for j, t in enumerate(ts):
+            (_n1, q1), (_n2, q2) = sorted(t.pin_points(), key=lambda np_: np_[1])
+            if abs(q1[1] - q2[1]) > 1e-6:
+                return                  # (a terminal turned upright: not this step's shape)
+            legs = [(q2, (q2[0] + 3.0 * k, q2[1]))]
+            if j == 0:
+                legs.insert(0, ((q1[0] - 3.0 * k, q1[1]), q1))
+            for u, w_ in legs:
+                got_before = set(s.entities)
+                v.run(C.WireCmd)
+                type_in(v, fmt(u), fmt(w_))
+                finish()
+                got = [e for i, e in s.entities.items() if i not in got_before and
+                       isinstance(e, M.Wire)]
+                if len(got) != 1:
+                    return
+                made.append(got[0].id)
+        if any(e.wire_nums for e in ts if e.id in s.entities) or any(
+                wirenums.taps(s, s.entities[i]) is not None or
+                wirenums.pin_partner(s, s.entities[i]) is not None for i in made):
+            return                      # (landed on another wire too, or a copied setting)
+        jumpered = rnd.random() < 0.6
+        if jumpered:
+            # (as the Terminal strips window does it: these terminals' rows picked, Add jumper,
+            # OK)
+            strip = next((x for x in strips_mod.find(p) if x.tag == tag), None)
+            if strip is None:
+                return
+            lay = strips_mod.Layout(strip)
+            want = {(e.attrs.get("TERM") or "").strip() for e in ts}
+            rows = [i for i, r in enumerate(lay.rows) if r["num"] in want]
+            if len(rows) != len(ts):
+                return
+            n_undo = len(p.undo_stack)
+            lay.add_jumper(rows)
+            with p.edit("Terminal strips") as ed:
+                strips_mod.apply(ed, p, [lay])
+            assert len(p.undo_stack) == n_undo + 1, "jumpering terminals: not one step"
+        own_way = None
+        if not jumpered and rnd.random() < 0.5:
+            own_way = rnd.choice(["count", "suffix", "own"])
+            fields = {fl.key: fl for _t, fs in props_panel.fields_for(
+                win, p, s, [s.entities[ts[0].id]]) for fl, _v, _vr in fs}
+            assert "wire_nums" in fields, "a terminal has no Wires leaving it in Properties"
+            n_undo = len(p.undo_stack)
+            with p.edit("Properties") as ed:
+                fields["wire_nums"].put(ed, s, s.entities[ts[0].id], own_way)
+            assert len(p.undo_stack) == n_undo + 1, "Wires leaving it: not one step"
+            assert s.entities[ts[0].id].wire_nums == own_way
+        if any(terminal_way(s.entities[e.id]) != ("jumper" if jumpered else "own")
+               for e in ts[1 if own_way else 0:]) or own_way and \
+                terminal_way(s.entities[ts[0].id]) != own_way:
+            return                      # (a terminal of that number elsewhere on another jumper)
+        ws = [s.entities[i] for i in made]
+        nums = [w.num for w in ws]
+        if not all(nums) or any(w.num_lock or w.own_num or w.from_term for w in ws) or any(
+                wirenums.tag_named(p, w) for w in ws) or wirenums.by_io_address(p):
+            return
+        assert len(set(nums)) == len(nums), "wires on terminals %s: numbers %s" % (
+            [e.attrs.get("TERM") for e in ts], nums)
+        st = p.tap_style(s)
+        one = {"-1": r"-\d+", "a": r"[a-z]+", "-a": r"-[a-z]+"}[st]
+        if jumpered:
+            feeds = [m for m in nums if all(
+                n == m or n.startswith(m) and re.fullmatch(one, n[len(m):]) for n in nums)]
+            assert len(feeds) == 1, "wires on %s jumpered together: %s, not one wire's " \
+                "number and the others it with %s" % (
+                    [tag + "-" + (e.attrs.get("TERM") or "") for e in ts], nums, st)
+            BC.CHECKED["terminals jumpered together: one feeder, the rest counted off it"] += 1
+        elif own_way in ("count", "suffix"):
+            # (the top terminal's two wires: in, then out)
+            f, o = nums[0], nums[1]
+            want = f + "-" + (ts[0].attrs.get("TERM") or "").strip()
+            ok = o == want if own_way == "suffix" else \
+                o.startswith(f) and re.fullmatch(one, o[len(f):]) is not None
+            assert ok, "a terminal set to %s: in %s, out %s" % (own_way, f, o)
+            BC.CHECKED["a terminal's own Wires leaving it: %s" % own_way] += 1
+        else:
+            assert not any(n.startswith(m) and TAP_END.fullmatch(n[len(m):]) for n in nums
+                           for m in nums if n != m), "wires on terminals on no jumper " \
+                "(each its own): %s" % nums
+            BC.CHECKED["terminals on no jumper%s: numbers of their own" % (
+                ", one set so" if own_way else "")] += 1
 
     def op_terminal_choice():
         # (0.36.12, the owner, Dec 11 2026: "Shouldn't I be able to select if I want this as a
@@ -11031,7 +11213,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         now = {x[0]: x[2] for x in after_wires}
         term = (t.attrs.get("TERM") or "").strip()
         st = p.settings
-        on = (wirenums.enabled(p) and st.get("terminal_numbers") == "suffix" and
+        on = (wirenums.enabled(p) and wirenums.terminal_numbering(p, t) == "suffix" and
               st.get("tap_numbers", "same") != "same" and term)
         for i in now:
             if i in run or i in loose or i in others or (i in branch and on):
@@ -11983,7 +12165,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -12513,6 +12695,9 @@ def mixed_project(win):
     out = [w for w in p.sheets[0].wires() if tuple(w.points[0]) == tuple(q2)][0]
     with p.edit("From the terminal") as ed:
         ed.change(p.sheets[0], out.copy(from_term=True))
+        # (and a terminal numbering the wires leaving it off its feeding wire, whatever the
+        # project says: its own Wires leaving it)
+        ed.change(p.sheets[0], t.copy(wire_nums="count"))
     # (0.31.1) M12 connectors, a wire on each one's pin 1; footprints placed for them below
     m12 = {}
     for name, tag, at in (("M12 connector 5-pin A-coded", "X1", "36,8"),
