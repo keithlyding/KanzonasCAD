@@ -2311,9 +2311,9 @@ says; or <b>A new number of its own</b>, the next free number of its page. A wir
 the terminal leaves the terminal even where it comes first in the numbering order, so the other
 wire there feeds it. A wire given a number of its own neither feeds the terminal nor takes a
 number from it: set on the wire feeding it, the wire on the other side gets a number of its own
-too. The wire keeps its choice when the project's setting changes, unless you tick <b>Apply to
-wires set one by one too</b> under the settings (it ticks itself when you change either
-setting).</li>
+too. The wire keeps its choice when the project's setting changes, unless <b>Apply to wires set
+one by one too</b> is ticked under the settings (it ticks itself when you change either
+setting; untick it to keep wires set one by one as they are).</li>
 </ul>
 <h3 id="taps">Taps</h3>
 <ul>
