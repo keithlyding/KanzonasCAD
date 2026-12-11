@@ -4555,6 +4555,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # strip's tag typed one of that strip, N none: Check project then lists it; with that
         # check turned off nothing is asked). Worked out from the wires and terminals after
         from kanzonascad import checks, strips
+        from kanzonascad import wires as W
         from kanzonascad.wires import bare_taps
         if rnd.random() < 0.15:
             with p.edit("bare taps check") as ed:
@@ -4615,8 +4616,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         assert len(terms) == 1 and terms[0].attrs.get("TAG") == tag.upper(), \
             "a terminal on a tap: %r, %r asked" % ([t.attrs for t in terms], tag)
-        assert any(G.dist(q, m) <= 1e-9 for _n, q in terms[0].pin_points()), \
-            "the terminal put on a tap isn't on it"
+        # (its middle on the junction, no wire cut, as Insert puts a terminal on one)
+        on = W.on_junction(s, terms[0])
+        assert on is not None and G.dist(on, m) <= 1e-9, \
+            "the terminal put on a tap isn't on it (on %r)" % (on,)
         assert not any(G.dist(q, m) <= 1e-9 for q, _ids in bare_taps(s)), \
             "a tap with a terminal on it still bare"
         assert len(p.undo_stack) == n + 1, "a terminal on a tap took %d steps" % (
