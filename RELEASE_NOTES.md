@@ -40,6 +40,10 @@ build fails without them.
 - Setting a field in the Properties panel for several terminal footprints could stop halfway to
   ask about a terminal number already used. It no longer asks there: the number is kept and
   the command line says which one is free.
+- A bus started off wires side by side, clicked on one of them, was drawn as a single wire
+  along it. It's now refused.
+- With Number tags automatically on, a tag freed on a page numbered i, ii, iii... is now taken
+  by the next such page's devices too (they share one count).
 
 ## 0.36.9
 

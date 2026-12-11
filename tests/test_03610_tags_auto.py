@@ -131,6 +131,29 @@ class TagsAutoTest(unittest.TestCase):
         got = [e.attrs.get("TAG") for s in pages for e in s.inserts()]
         self.assertEqual(sorted(got), ["CR1", "CR2", "CR3"])
 
+    def test_a_count_freed_on_one_roman_page_taken_on_the_next(self):
+        # (a device erased on page i leaves its count to page ii's devices, as on its own
+        # page: page iii kept F3 and F4, F2 free; the sweep, 0.36.10, seed 9603, step 1049)
+        self.p.settings["report_roman"] = True
+        pages = []
+        for title in ("Notes A", "Notes B"):
+            s = self.p.make_sheet(title)
+            s.kind = "report"
+            with self.p.edit("add sheet") as ed:
+                ed.add_sheet(s)
+            pages.append(s)
+        with self.p.edit("coils") as ed:
+            d = M.ensure_block(ed, self.p, self.coil)
+            for s, n in ((pages[0], 1), (pages[1], 2)):
+                for i in range(n):
+                    ed.add(s, M.Insert(d.name, (3.0, 8.0 - 2 * i), defn=d))
+        got = [[e.attrs.get("TAG") for e in s.inserts()] for s in pages]
+        self.assertEqual(got, [["CR1"], ["CR2", "CR3"]])
+        with self.p.edit("Erase") as ed:
+            ed.remove(pages[0], pages[0].inserts()[0].id)
+        self.assertEqual(sorted(e.attrs.get("TAG") for e in pages[1].inserts()),
+                         ["CR1", "CR2"])
+
     def test_opened_from_before_off(self):
         d = self.p.to_dict()
         d["settings"].pop("tags_auto", None)

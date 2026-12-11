@@ -1694,11 +1694,22 @@ WIRE_ALONG = ("That would lie on top of %s for part of its length (two wires dra
               "click a point off it, U takes the last point back, Enter ends the wire here")
 
 
-def _wire_along(sheet, pts):
+def _wire_along(sheet, pts, ends=()):
     """The first wire already there that the path pts would lie along for some length, or
-    None."""
+    None. A wire ending on a symbol's pin that the new wire starts or ends on (ends) is left
+    out: that pin's own lead, one circuit, as Bus leaves it (a wire from a terminal's pin
+    taken round the terminal leaves the pin along the wire already on it, test_pull)."""
     from .wires import along
-    return next(along(sheet, [tuple(q) for q in pts]), None)
+
+    def own_lead(o):
+        for q in (o.points[0], o.points[-1]):
+            if any(G.dist(q, x) <= 1e-9 for x in ends) and any(
+                    isinstance(e, M.Insert) and any(G.dist(q, r) <= 1e-9
+                                                    for _n, r in e.pin_points())
+                    for e in sheet.query_point(q, 1e-6)):
+                return True
+        return False
+    return next((o for o in along(sheet, [tuple(q) for q in pts]) if not own_lead(o)), None)
 
 
 BACK_OVER_OWN = ("That takes the bus's wires straight back over the wires they carry on: click "
@@ -1790,7 +1801,8 @@ class WireCmd(Command):
         # (nor laid along a wire already there: two wires drawn as one; a wire started on
         # one's last leg and clicked on straight down it, past its end: the battery, seed
         # 9503, step 66)
-        over = _wire_along(sheet, self.points[-1:] + list(new))
+        ends = (self.points[0], new[-1]) if new else self.points[:1]
+        over = _wire_along(sheet, self.points[-1:] + list(new), ends)
         if (hit is not None or over is not None) and self.hfirst is None:
             # (the corner the other way, when that one keeps clear of the pins: a wire to a
             # 3-pole symbol's middle pin from beyond it came down its column of pins, through
@@ -1803,7 +1815,8 @@ class WireCmd(Command):
                 self.hfirst = None
             if not doubles_back(self.points[-2:] + list(other)) and \
                     _through_pins(sheet, [self.points + list(other)]) is None and \
-                    _wire_along(sheet, self.points[-1:] + list(other)) is None:
+                    _wire_along(sheet, self.points[-1:] + list(other),
+                                (self.points[0],) + tuple(other[-1:])) is None:
                 new, hit, over = other, None, None
         if hit is not None:
             self.ctx.message(_through_message(hit, "wire"))
@@ -2130,15 +2143,24 @@ BUS_ALONG_WHY = "a wire of it would lie along wire %s (the two would look like o
 BUS_ALONG = "Not drawn: " + BUS_ALONG_WHY
 
 
-def _bus_along(sheet, paths):
+def _bus_along(sheet, paths, tapped=False):
     """The number (or "?") of the first wire already there that a wire of the bus would lie
     along for some length, joining another circuit to it, or None. From pins whose wires
     already leave that way, the bus ran over another circuit's wire, and Clean up made the two
     circuits one (the battery, seed 8362: a drive's T1-T3 bused out along their own motor
     leads, one crossing another's lead). A wire whose circuit reaches no pin but those the bus
     wire's own does (its lead from the same pin, or a stub joined to nothing) is left to Clean
-    up: it joins nothing new."""
+    up: it joins nothing new. tapped: the bus starts off wires side by side, where the wire
+    each one starts on is no lead of its own: one along it is two wires drawn as one (from
+    two wires 2" apart, a click on the other one drew a single wire up to it and along it;
+    the sweep, 0.36.10, seed 9611, step 493)."""
     from .wires import along, joined
+    if tapped:
+        tapped = set().union(*(joined(sheet, tuple(q[0])) for q in paths if q))
+        for q in paths:
+            for o in along(sheet, [tuple(x) for x in q]):
+                if o.id in tapped:
+                    return o.num or "?"
     for q in paths:
         q = [tuple(x) for x in q]
         mine = None
@@ -3312,7 +3334,7 @@ class BusCmd(Command):
         if near is not None:
             return "a wire of it would pass %s %s off without joining it (it would look " \
                 "joined): click a point that keeps it clear first" % (near[0], _fmt(near[1]))
-        over = _bus_along(sheet, paths)
+        over = _bus_along(sheet, paths, self.tap_start is not None)
         if over is not None:
             return BUS_ALONG_WHY % over
         return None
@@ -3406,7 +3428,7 @@ class BusCmd(Command):
             near = None if hit is not None or back or into else \
                 _bus_near_miss(sheet, paths, self.spacing if len(paths) > 1 else None)
             over = None if hit is not None or back or into or near is not None else \
-                _bus_along(sheet, paths)
+                _bus_along(sheet, paths, self.tap_start is not None)
             if hit is not None or back or into or near is not None or over is not None:
                 # (back over the wires it carries on, whichever way it was drawn: onto wires
                 # side by side too; the battery, 0.22.4, seed 468)

@@ -1244,8 +1244,9 @@ and it becomes CR601, the other CR602; move CR601 below CR603 and they change pl
 CR602 and the ones after it close the gap. Its contacts and footprint follow. A tag you typed,
 or locked (Lock this tag), stays and keeps its count. Changing the numbering order, the symbol
 standard (its letters given without asking) or the title block (where its zones end) renumbers
-the pages in the same step. Turning it on renumbers every page in one step (Undo takes it
-back). Off, a new device takes the lowest free count on its page and keeps
+the pages in the same step. Pages numbered i, ii, iii... share one count, so a change on one
+of them renumbers them all (CR2 erased on page i, page iii's CR3 becomes CR2). Turning it on
+renumbers every page in one step (Undo takes it back). Off, a new device takes the lowest free count on its page and keeps
 it until you use Renumber sheet or Update numbers.</p>
 <p><b>A symbol with no tag prefix</b> (one you made, an IO Link Master say) asks for one the
 first time you place it: <code>IO Link Master has no tag prefix: type one for its tag (IOL makes
@@ -1838,7 +1839,8 @@ the pin to it): a click whose leg would pass through one isn't taken, the comman
 which pin, and you click on the pin to end there, or elsewhere. Nor does a wire <b>lie on top
 of another wire</b> for part of its length (the two would look like one): such a click isn't
 taken either (the corner the other way is, when that one keeps clear), and the command line
-names the wire; click a point off it.</p>
+names the wire; click a point off it. The wire already on the pin it starts or ends on is the
+exception: that is one circuit, and Clean up makes the two one.</p>
 <p>A wire <b>goes around the symbols in its way</b>: when the leg to your click would run
 through a symbol's drawing, it goes round it instead (straight across and up or down, the
 fewest corners, 1/8 inch clear of it on paper), keeping off the wires already there (never
@@ -1924,7 +1926,8 @@ through that symbol), it goes on drawing and the command line says why.
 <b>Start it on a bus's open end</b> (the free ends of wires side by side, as far apart) and it
 carries that bus on: each wire joins its own, keeping its layer. <b>Start it on wires side by
 side</b> (on the middle of one of three phases running across the sheet) and it drops one wire
-off each, the first off the farthest back, each with a dot where it leaves its own; <b>end it
+off each, the first off the farthest back, each with a dot where it leaves its own (a click
+that would take one of them along one of those wires is refused: two wires drawn as one); <b>end it
 on them</b> (the last click on one of them, the bus arriving square) and each wire lands on its
 own, the first on the first it meets, crossing the others, and the bus is done: a vertical
 3-phase bus onto horizontal L1, L2, L3. Started anywhere else, it uses the last bus's count and spacing (the same on paper on a sheet of another scale; 3 wires,

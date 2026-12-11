@@ -450,9 +450,17 @@ def renumber_auto(ed, project, sheets):
     (pages numbered in Roman numerals share one count, DS1, DS2...: page vi took DS3 that page
     ii had just been given, both moving; the sweep, 0.36.10, seed 202612103, step 972).
     Returns how many changed."""
-    pages = [s for s in sheets if s.kind not in ("panel",) and not getattr(s, "report", None)
-             and s is not project.title_block and
-             any(is_device(e) for e in s.inserts())]
+    def page(s):
+        return s.kind not in ("panel",) and not getattr(s, "report", None) and \
+            s is not project.title_block and any(is_device(e) for e in s.inserts())
+    pages = [s for s in sheets if page(s)]
+    if any(tag_page(project, s) == "" for s in sheets if s is not project.title_block):
+        # (a count freed on one Roman page is taken by the next Roman page's devices too, as
+        # it is on its own page: F2 renamed on page i, page iii kept F3 and F4; the sweep,
+        # 0.36.10, seed 9603, step 1049. All of them, in the project's order)
+        roman = [s for s in project.sheets if tag_page(project, s) == "" and page(s)]
+        ids = {r.id for r in roman}
+        pages = roman + [s for s in pages if s.id not in ids]
     return sum(renumber_sheet(ed, project, s, others=pages[i + 1:])
                for i, s in enumerate(pages))
 

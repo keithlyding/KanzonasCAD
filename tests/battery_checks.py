@@ -2033,6 +2033,15 @@ def udt_standard(project, sheet, gid, lib):
                 e.defn.prefix
             if (e.defn.prefix, e.defn.role) == ("PS", "parent") and iec:
                 pre = "B"
+            w = tags.digits(project)
+            if "TAG" not in e.attrs and len(tags.used_counts(
+                    project, pre, tags.tag_page(project, sheet), skip={e.id},
+                    on=sheet)) >= 10 ** w - 1:
+                # (every count of its letters taken in the project's digits: left with none,
+                # as numbering leaves any device then (tags.give; asked whether to switch to
+                # more digits, No): the Roman pages' Q1 to Q99, seeds 9604 and 9606)
+                CHECKED["UDT: a device left with no tag, every count taken"] += 1
+                continue
             assert tags.split(e.attrs.get("TAG", ""), pre, tags.digits(project)), "%s tagged %s in a%s project" % (
                 e.block_name, e.attrs.get("TAG"), "n IEC" if iec else " JIC")
     CHECKED["UDT: symbols and letters of the project's standard" +
