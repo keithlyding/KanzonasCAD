@@ -4946,8 +4946,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # a copy of page 29's)
             # (a source on no wire carries nothing: not counted; the sweep, 0.33, seed 7808,
             # step 2463: page 14's source VII16 on no wire, the wire numbered on page vii)
+            # (by the source's name now: it follows its wire, renumbered when a Yes to more
+            # digits came in this step; the sweep, seed 9906, step 1387: page vi full at the
+            # number typed, three digits taken, page 19's source 1901 now 19001)
+            name = (sh.entities.get(src.id) or src).attrs.get("TAG")
             first = next(p.sheet_number(x) for x in p.sheets if any(
-                c.block == WN.ARROWS[0] and c.attrs.get("TAG") == src.attrs["TAG"] and
+                c.block == WN.ARROWS[0] and c.attrs.get("TAG") == name and
                 any(w.touches(c.pin_points()[0][1]) for w in x.wires())
                 for c in x.inserts()))
             why = BC.own_wire_number_wrong(p, sh, now[0], WN.split, first)
