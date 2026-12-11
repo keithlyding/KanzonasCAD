@@ -11191,7 +11191,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         sch = set()
         for sh in p.sheets:
             for e in sh.inserts():
-                if strips.is_terminal(e) and (e.attrs.get("TERM") or "").strip():
+                # (a terminal block of several poles with no number of its own: its poles are
+                # 1, 2, 3..., linked as such; the Linux build, seed 832, step 549: TB303's
+                # three-phase block with no TERM, footprint TB303-1 on its first pole)
+                if strips.is_terminal(e) and ((e.attrs.get("TERM") or "").strip() or
+                                              BC.block_poles(e)):
                     par = (e.attrs.get("PARENT") or "").strip()
                     if (dev_id and par == dev_id) or (
                             not par and (e.attrs.get("TAG") or "").strip().upper() == tag):
