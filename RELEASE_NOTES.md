@@ -21,6 +21,9 @@ build fails without them.
   takes the bus's with the terminal's (10005-22).
 - Wire gauge and color labels stay inside the border and off the title block. A label for
   wires near the sheet's edge could go out over the row letters.
+- Stretch no longer moves a symbol that its window only partly covers. A window over wire ends
+  beside a contact took the contact with them when it reached the contact's middle. A symbol
+  now moves only when the window takes all of it.
 
 ## 0.36.10
 

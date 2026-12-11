@@ -4192,6 +4192,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         d = rnd.choice([(0.5, 0.0), (-0.5, 0.0), (0.0, 0.5), (0.0, -1.0), (1.0, 0.5)])
         d = (d[0] * k, d[1] * k)
         before = {x.id: x for x in s.query(rect) if isinstance(x, M.Wire)}
+        syms = {x.id: x for x in s.query(rect) if isinstance(x, M.Insert)}
         n0 = len(p.undo_stack)
         v.run(C.StretchCmd)
         type_in(v, fmt(rect[:2]), fmt(rect[2:]), fmt(q), fmt((q[0] + d[0], q[1] + d[1])))
@@ -4224,6 +4225,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         "Stretch: an end at %s didn't go to %s" % (
                             x.points[i], want)
         BC.CHECKED["stretch moves the ends in the window"] += 1
+        # (0.36.11, the owner: "I'm trying to stretch these two wires and it's moving cr1601
+        # with it": a symbol moves only when the window takes all of it)
+        for x in syms.values():
+            bb = x.bbox()
+            got = s.entities.get(x.id)
+            if got is None or (inside(bb[:2]) and inside(bb[2:])):
+                continue
+            assert G.dist(got.pos, x.pos) < 1e-9, \
+                "Stretch moved %s (%s), not wholly in its window" % (
+                    x.attrs.get("TAG") or x.block, x.id)
+            BC.CHECKED["stretch leaves a symbol not wholly in its window"] += 1
 
     def pulled_on(want):
         # (0.18.3, the owner's choice: an end left less than wires.PULL from a pin or another

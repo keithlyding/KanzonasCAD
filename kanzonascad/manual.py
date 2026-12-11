@@ -3001,8 +3001,9 @@ the originals (the mirrored objects show while it asks). Text stays readable.</t
 <tr><td>Stretch</td><td>STRETCH, S</td><td>Drag a crossing window over the ends to move (the
 three ends of a bus, say), then a base point and where it goes. Wire ends in the window move
 and their wires stay square (a corner slides along, or a jog is added); a line's ends and a
-polyline's corners in it move; an object wholly in it, and a symbol, text or circle whose
-insertion point or center is in it, moves whole (wires on a symbol's pins follow). A wire
+polyline's corners in it move; an object wholly in it, and a text or circle whose
+insertion point or center is in it, moves whole; a symbol moves only when the window takes all
+of it (wires on its pins follow), so a window over wire ends beside a contact leaves it. A wire
 end it leaves less than 0.01" from a pin or another wire is put on it. One step.
 </td></tr>
 <tr><td>Array</td><td>ARRAY, AR</td><td>Copies of the selected objects in rows and columns

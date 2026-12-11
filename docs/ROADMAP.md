@@ -656,6 +656,9 @@ nobody understands).
     as page bounds"): a label's spot must lie inside the zone frame (inside the border and its
     zone letters) and off the corner title block; where no spot there is free, the first one
     on the page is used, and only with none on the page one off it.
+  - **Stretch leaves a symbol the window only partly takes** (0.36.11, the owner: "it's moving
+    cr1601 with it"): a departure from AutoCAD's STRETCH, which moves a block whose insertion
+    point is in the window (a symbol's is its middle). Texts and circles still go by theirs.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

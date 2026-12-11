@@ -1373,8 +1373,9 @@ def stretched(sheet, rect, dx, dy):
     """STRETCH (as AutoCAD's): what a crossing window rect (x0, y0, x1, y1) moved by dx, dy
     does: an object wholly inside moves; a wire's ends inside move, its next corner sliding
     along so it stays square (Wire.end_moved: a bus's three ends stretched together, the owner,
-    0.18); a line's ends and a polyline's corners inside move; a symbol, text, circle... whose
-    insertion point or center is inside moves (wires on a symbol's pins follow it). Returns
+    0.18); a line's ends and a polyline's corners inside move; a text, circle... whose
+    insertion point or center is inside moves; a symbol only wholly inside (wires on its pins
+    follow it). Returns
     the changed copies."""
     x0, y0, x1, y1 = rect
 
@@ -1404,7 +1405,10 @@ def stretched(sheet, rect, dx, dy):
             pts = [[q[0] + dx, q[1] + dy] if inside(q) else list(q) for q in e.points]
             if pts != [list(q) for q in e.points]:
                 out.append(e.copy(points=pts))
-        else:
+        elif not isinstance(e, M.Insert):
+            # (a symbol only wholly inside, above: the owner, Dec 11 2026, "I'm trying to
+            # stretch these two wires and it's moving cr1601 with it", a window over the wires'
+            # ends reaching a contact's middle)
             anchor = getattr(e, "pos", None) or getattr(e, "center", None)
             if anchor is not None and inside(anchor):
                 out.append(e.moved(dx, dy))
