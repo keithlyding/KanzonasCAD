@@ -652,6 +652,10 @@ nobody understands).
     bus to be able to tap wires off of it"): strip terminals only, the end dragged straight on
     past the pin it lands on; the run feeds the terminal as on a junction. The Wire command
     still refuses drawing through a pin (start the bus at the pin and stretch it instead).
+  - **Gauge labels on the page** (0.36.11, the owner: "It should treat inside the title block
+    as page bounds"): a label's spot must lie inside the zone frame (inside the border and its
+    zone letters) and off the corner title block; where no spot there is free, the first one
+    on the page is used, and only with none on the page one off it.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

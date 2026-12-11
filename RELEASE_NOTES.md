@@ -19,6 +19,8 @@ build fails without them.
   through the terminal, so a bus can continue below it to be tapped. It used to go round the
   terminal and leave it. The bus keeps its number and the wire on the terminal's other side
   takes the bus's with the terminal's (10005-22).
+- Wire gauge and color labels stay inside the border and off the title block. A label for
+  wires near the sheet's edge could go out over the row letters.
 
 ## 0.36.10
 

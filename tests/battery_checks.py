@@ -4272,7 +4272,10 @@ def gauge_label_choices(project, sheet):
                 assert "AWG" not in text and "kcmil" not in text, \
                     "wire %s's gauge is off, its label %r" % (w.id, text)
             if color:
-                assert color in text.split(" ", 2)[-1].split(", ") or text == color, \
+                # (the colors after its gauge, or the whole label with none: 'ORG, YEL' read
+                # as 'YEL' alone, seed 11212, step 1341)
+                cols = text[len(gauge_text(g)):].strip() if g else text
+                assert color in cols.split(", "), \
                     "wire %s's label %r without its color %s" % (w.id, text, color)
         CHECKED["gauge labels as each wire's choices say"] += 1
 

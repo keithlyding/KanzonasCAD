@@ -2223,7 +2223,8 @@ def gauge_labels(project, sheet):
     every = project.settings.get("wire_gauge_each", "group") == "each"
     colors = bool(project.settings.get("wire_color_shown", False))
     sig = (sheet.version, sheet.scale, h, gh, tuple(sorted(shown.items())), every, colors,
-           tuple(sorted((n, lay.wire_color) for n, lay in project.layers.items())))
+           tuple(sorted((n, lay.wire_color) for n, lay in project.layers.items())),
+           page_bounds(project, sheet))
     got = getattr(sheet, "_gauge_labels", None)
     if got is not None and got[0] == sig:
         return got[1]
@@ -2279,6 +2280,7 @@ def gauge_labels(project, sheet):
     bests = _one_per_bundle(bests, BUNDLE_GAP * sheet.k()) if not every else \
         [(g, c, a, b, [(a, b)]) for g, c, a, b in bests]
     beside = _beside_numbers(project, sheet, h)
+    pages = page_bounds(project, sheet)
     marks = []
     owners = []
     for g, colors, a, b, members in bests:
@@ -2328,9 +2330,10 @@ def gauge_labels(project, sheet):
                 continue
             q = Text((cx + h * 0.4 + gh, cy), text, gh, 90.0, "center") if up else \
                 Text((cx, cy - h * 0.4 - gh), text, gh, 0.0, "center")
-            if first is None:
-                first = q
             box = q.bbox()
+            # (no clear spot: the first on the page, else the first)
+            if first is None or off_page(first.bbox(), *pages) and not off_page(box, *pages):
+                first = q
             if not beside.taken(box, (a, b)) and not any(o.bbox() and o.bbox()[0] < box[2] and
                                                  o.bbox()[2] > box[0] and
                                                  o.bbox()[1] < box[3] and o.bbox()[3] > box[1]
@@ -2438,6 +2441,7 @@ def _beside_numbers(project, sheet, h):
     cell = 4.0 * h
     nums = {}
     taken = _text_boxes(labels(project, sheet), cell)
+    page, tb = page_bounds(project, sheet)
     for t in labels(project, sheet):
         x0, y0, x1, y1 = t.bbox()
         up = abs(t.angle - 90.0) < 1e-6
@@ -2488,7 +2492,7 @@ def _beside_numbers(project, sheet, h):
         """Is box on a wire number or a symbol (its drawing and texts: the owner, Dec 7 2026,
         a gauge label over a drive's "Dig Com")? A block the labeled piece (a-b) runs inside,
         a border or frame put in as a block, doesn't count."""
-        if taken(box):
+        if taken(box) or off_page(box, page, tb):
             return True
         mid = None if piece is None else ((piece[0][0] + piece[1][0]) / 2.0,
                                           (piece[0][1] + piece[1][1]) / 2.0)
@@ -2505,6 +2509,26 @@ def _beside_numbers(project, sheet, h):
         return False
     place.taken = blocked
     return place
+
+
+def page_bounds(project, sheet):
+    """(the zone frame: inside the border and its zone strips, a title block strip left out;
+    the corner title block's box or None) of sheet: where its gauge labels may go (the owner,
+    Dec 11 2026: "the wire gauge and color label should avoid the border. It should treat
+    inside the title block as page bounds"; a bundle's label went out over the row letters)."""
+    from .sheetframe import title_block_rect
+    tb = None
+    if not sheet.reserve and sheet is not project.title_block:
+        tb = title_block_rect(project, sheet)
+    return sheet.zone_frame(), tb
+
+
+def off_page(box, page, tb):
+    """Is box (x0, y0, x1, y1) not wholly inside page, or on the title block tb?"""
+    if box[0] < page[0] or box[1] < page[1] or box[2] > page[2] or box[3] > page[3]:
+        return True
+    return tb is not None and box[0] < tb[2] and box[2] > tb[0] and box[1] < tb[3] and \
+        box[3] > tb[1]
 
 
 def _text_boxes(texts, cell):

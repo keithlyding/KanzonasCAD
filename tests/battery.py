@@ -4851,8 +4851,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         with p.edit("a wire to land on") as ed:
             ed.add(s, M.Wire([o, (o[0] + 3.0 * k, o[1])]))
         want = rnd.choice(srcs)
+        # (by its id: adding the wire can renumber the source arrow's, which replaces it,
+        # 158-1 then 1058-1, the build's seed 836, step 119)
         win.pick_connector = lambda cands: next(
-            ((sh, c) for sh, c in cands if c is want[1]), None)
+            ((sh, c) for sh, c in cands if c.id == want[1].id), None)
         try:
             v.run(C.InsertCmd, lib.get("symbol", WN.ARROWS[1]), {})
             v.input_text(fmt(o))
@@ -9677,6 +9679,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 sw = list(sh.wires()) if sw is None else sw
                 j = BC._junction_under(sw, dict(e.pin_points()))
                 if j is None:
+                    # (0.36.11: or a run going on through one of its pins, ends elsewhere, a
+                    # wire leaving its other pin: numbered so as off a junction, 113-29 off
+                    # 113 run on through TB9-29's pin 1, seed 836, step 74)
+                    pp = [q for _n, q in e.pin_points()]
+                    for k, q in enumerate(pp):
+                        run = {w.num for w in sw if w.num and w.touches(q, 1e-6) and not any(
+                            G.dist(q, x) <= 1e-6 for x in (w.points[0], w.points[-1]))}
+                        if run:
+                            for w in sw:
+                                if w.num and w.num not in run and w.touches(pp[1 - k], 1e-6):
+                                    m = next((m for m in run if re.fullmatch(
+                                        re.escape(m) + "-" + re.escape(t) + "[a-z]*", w.num)),
+                                        None)
+                                    if m is not None:
+                                        # (a tap of the run, as off a junction: not a
+                                        # wire leaving a terminal of its own family)
+                                        jtap[w.num] = m
+                                        made.discard(w.num)
+                                        BC.CHECKED["terminal count: a branch off a run "
+                                                   "through a terminal's pin"] += 1
+                            break
                     continue
                 run = BC.run_numbers_at(sw, j)
                 for w in sw:
@@ -10711,6 +10734,75 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert norm(p.to_dict()) == before_doc, "Undo didn't put the stretch back"
         p.redo()
 
+    def op_gauge_edge():
+        # (0.36.11, the owner, Dec 11 2026: "the wire gauge and color label should avoid the
+        # border. It should treat inside the title block as page bounds": two wires of a size
+        # drawn in from the sheet's left edge, turning down a little way (the photo's, their
+        # bundle's label out over the row letters), or along the title block's top; with
+        # nothing else near, every label of theirs inside the zones and off the title block)
+        k = s.k()
+        page = s.zone_frame()
+        tb = None
+        if not s.reserve and s is not p.title_block:
+            from kanzonascad.sheetframe import title_block_rect
+            tb = title_block_rect(p, s)
+        paths = []
+        if tb is not None and rnd.random() < 0.4:
+            area = (tb[0] - 4.5 * k, tb[3], tb[2], tb[3] + 1.0 * k)
+            for j in range(2):
+                y = tb[3] + (0.12 + 0.25 * j) * k
+                paths.append([(tb[0] - 4.0 * k, y), (tb[2] - 0.2 * k, y)])
+        else:
+            y = page[1] + rnd.uniform(2.0, max(2.0, (page[3] - page[1]) / k - 1.5)) * k
+            if tb is not None and y - 1.2 * k < tb[3] and page[0] + 2.0 * k > tb[0]:
+                return
+            area = (page[0], y - 1.2 * k, page[0] + 2.0 * k, y + 0.6 * k)
+            for j, r in enumerate((1.3, 1.1)):
+                yy = y - 0.25 * j * k
+                paths.append([(page[0] + 0.25 * k, yy), (page[0] + r * k, yy),
+                              (page[0] + r * k, yy - 0.6 * k)])
+        if area[0] < page[0] or area[2] > page[2] or area[1] < page[1] or area[3] > page[3]:
+            return
+        if any(True for _e in s.query(area)):
+            return                      # (only with the edge's room free)
+        made = []
+        for pts in paths:
+            got_before = set(s.entities)
+            v.run(C.WireCmd)
+            type_in(v, *[fmt(q) for q in pts])
+            finish()
+            got = [e for i, e in s.entities.items() if i not in got_before and
+                   isinstance(e, M.Wire)]
+            if len(got) != 1:
+                return
+            made.append(got[0].id)
+        # (as the photo's: on two layers of a gauge and a color each, the colors shown, the
+        # label long enough to reach past the border: "14 AWG BLU/WHT, BLU")
+        lays = (("EDGE 24VDC BLU-WHT", "BLU/WHT"), ("EDGE 24VDC BLU", "BLU"))
+        with p.edit("wire size") as ed:
+            for name, color in lays:
+                if name not in p.layers:
+                    ed.layer(name, None, M.Layer(name, "#0000ff", awg="14",
+                                                 wire_color=color).to_dict())
+            for j, i in enumerate(made):
+                ed.change(s, s.entities[i].copy(awg=rnd.choice(["14", "16", "12"]),
+                                                layer=lays[j % 2][0], show_color=True,
+                                                show_gauge=None))
+        if not p.settings.get("wire_gauge_shown", True) or any(
+                not p.layers[n].visible for n, _c in lays if n in p.layers):
+            return
+        mine = [t for t, _m, runs in wirenums.gauge_owners(p, s)
+                if any(i in made for run in runs for i in run)]
+        assert mine, "wires of a size by the edge: no label"
+        for t in mine:
+            b = t.bbox()
+            assert page[0] <= b[0] and page[1] <= b[1] and b[2] <= page[2] and \
+                b[3] <= page[3], "gauge label %r at %s, outside the zones %s" % (t.text, b, page)
+            assert tb is None or not (b[0] < tb[2] and b[2] > tb[0] and b[1] < tb[3] and
+                                      b[3] > tb[1]), \
+                "gauge label %r at %s, on the title block %s" % (t.text, b, tb)
+        BC.CHECKED["gauge labels by the edge: inside the zones, off the title block"] += 1
+
     def junction_numbers(before_wires, after_wires, t, run, branch, shape, loose=(), others=()):
         """A terminal put on a junction: its wires as before, but the branch's number, worked
         out here from the project's settings and the run's number (0.34.4, the owner: "tb902-11
@@ -11680,7 +11772,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),

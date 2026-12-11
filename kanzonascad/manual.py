@@ -391,7 +391,9 @@ starter's conductors to its drive, a bus) show it <b>once</b>: a thin oval drawn
 where they run side by side, with a leader out at 45 degrees to the label, level; where there
 is no clear spot for that, beside the outside one (the rightmost of upright wires, the lowest
 of those across). The colors shown of them are listed once each in order across them (<b>12
-AWG BRN, ORG, YEL</b>). The labels and ovals can't be selected; to put one somewhere else,
+AWG BRN, ORG, YEL</b>). Labels stay on the page: inside the border and its row and column
+letters, and off the title block, unless the wire has no spot there at all. The labels and
+ovals can't be selected; to put one somewhere else,
 run <b>Scoot</b> and click it (see Scoot): it slides along its own wire and stays there.
 <b>Gauge and color shown</b>, On
 every wire, puts it back on each. The layers a bus adds (WIRE BROWN,
