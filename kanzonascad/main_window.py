@@ -1055,7 +1055,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # delete wire and trim wire, linear and aligned dimensions, and color label and wire
             # size", each button showing the one used last, SplitButton; and "a little pop out
             # button in applicable sections. The lesser used stuff can go in there", More,
-            # with his list, "except I use stretch quite often")
+            # with their list, "except I use stretch quite often")
             ("Symbols", "small", [split_button([a["insert_symbol"], a["insert_circuit"],
                                                 a["save_circuit"], a["insert_udt"],
                                                 a["make_udt"], a["udt_props"],
@@ -5218,7 +5218,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         terminal of its kind (the owner, Dec 7 2026: "If I manually choose one and it's
         duplicated, i need to be able to ask or it automatically tell me what the next
         available terminal available is"): the lowest free number instead ("free"), as typed
-        ("keep"), or None (cancelled). attrs as they are when nothing new is typed."""
+        ("keep"), or None (cancelled). attrs as they are when nothing new is typed. With a step
+        already open it never asks (a box waiting with a step half done): kept, and said."""
         from . import strips
         from .panelwiring import terminal_block
         d = defn if ins is None else ins.defn
@@ -5246,6 +5247,14 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if fp:
             where += " (panel)"
         free = strips.free_number(project, fp, tag, skip)
+        if project._edits_open:
+            # (never a box that waits with a step half done (the owner's program closed on them
+            # twice so, 0.36.9): kept as written and said; Check project lists it. The battery,
+            # seed 9507, step 406: an attribute set on several terminal footprints in the
+            # Properties panel, one's tag written TB908-2, number 2 already used)
+            self._say("%s-%s is already used at %s: kept as written (Check project lists it; "
+                      "%s-%s is free)" % (tag, num, where, tag, free), 10000)
+            return attrs
         got = self.ask_terminal_taken("%s-%s" % (tag, num), where, free)
         if got == "free":
             self._say("%s-%s is already used at %s: took %s-%s" % (tag, num, where, tag, free))

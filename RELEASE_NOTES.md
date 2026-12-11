@@ -17,6 +17,10 @@ build fails without them.
   remembers it for the next ones.
 - Belongs to, when placing a contact, lists each device's NO and NC contacts and where they
   are.
+- Wires numbered by their PLC address show the page they start on in front: 6-O:7/4
+  (Project properties, Schematic, "...with the page in front"; on to start, turn it off for
+  the address alone). An analog channel with both its voltage and current terminals wired
+  numbers them O:7/4V and O:7/4I instead of both O:7/4.
 
 - Checking for updates now follows the Kanzonas standard: only the first time you open
   KanzonasCAD each day, and at 8 AM if it's open then. If a check can't reach GitHub, the
@@ -33,6 +37,9 @@ build fails without them.
 - A wire going around a symbol could be laid on top of a wire already there (two PLC outputs
   wired together); it now takes its own way round. Drawing a wire along another one is
   refused, and the command line names the wire.
+- Setting a field in the Properties panel for several terminal footprints could stop halfway to
+  ask about a terminal number already used. It no longer asks there: the number is kept and
+  the command line says which one is free.
 
 ## 0.36.9
 

@@ -1,4 +1,4 @@
-"""What a crash leaves behind (the owner, Dec 10 2026: the program closed on him twice with no
+"""What a crash leaves behind (the owner, Dec 10 2026: the program closed on them twice with no
 message, and nothing told us where). Each run keeps a log of its own in the program's data
 folder, crash-<process id>.log: Python's record of a hard crash (faulthandler: every thread's
 place when Qt or Python dies), and any error Python catches, which is also said in a message,

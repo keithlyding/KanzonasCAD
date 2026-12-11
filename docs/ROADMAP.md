@@ -632,6 +632,13 @@ nobody understands).
     Copy, Paste and Ctrl+drag refuse a copy whose wire would lie on another wire for part of
     its length (two wires drawn as one), and say where. Paste in place onto its own sheet is
     refused for that reason too.
+  - **PLC address wire numbers show their page** (0.36.10; the owner, Dec 11 2026: "some way
+    of knowing what page it was on"): 6-O:7/4, the page of the module's point in front, as
+    part of the number (the owner first liked it but worried it read as slot 6, then chose
+    it: "6- in front of the wire number"); a setting, on to start. **An analog channel's V
+    and I** (the owner: "Letters V and I"): with both its voltage and current terminals
+    wired, O:7/4V and O:7/4I; a return (RTN) keeps a page number ("just give it a normal
+    wire number").
   - Not done (the owner: "No, schematic only"): a PLC module's slot on its footprint's label.
   - **Updates standard 2.0** (0.36.10; the owner, Dec 10 2026, Kanzonas-Site's
     updates/SPEC.md): checks only at the first start of the day and at 8 AM; a failed

@@ -55,7 +55,9 @@ class IoWireNumbersTest(unittest.TestCase):
 
     def set_io(self, on):
         with self.p.edit("settings") as ed:
-            ed.project_settings({"wire_numbers_io": on})
+            # (the addresses alone: the page in front and an analog channel's letters are
+            # tests/test_03610_io_page.py's)
+            ed.project_settings({"wire_numbers_io": on, "wire_numbers_io_page": False})
 
     def test_off_by_default_numbers_as_ever(self):
         self.assertFalse(wirenums.by_io_address(self.p))

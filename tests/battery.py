@@ -2531,7 +2531,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         names = used or [n for n in p.layers if n != "0"] or ["0"]
         name = rnd.choice(names)
         old = p.layers[name]
-        w, h = s.paper()
+        # (the pictures at 24 pixels a paper inch: on a sheet of 1:97, 24 a drawing inch made
+        # them 39,576 x 25,608 pixels, 4 GB each, the run killed for its memory: seed 9508,
+        # step 2031)
+        w, h = s.paper_inches()
+        kk = s.k() or 1.0
         dpi = 24
 
         def picture(screen):
@@ -2539,8 +2543,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             img.fill(Qt.white)
             qp = QPainter(img)
             if screen:
-                qp.scale(dpi, -dpi)
-                qp.translate(0, -h)
+                qp.scale(dpi / kk, -dpi / kk)
+                qp.translate(0, -h * kk)
                 R.SheetRenderer(p, s, False, False).paint(qp)
             else:
                 with mock.patch("kanzonascad.sheetframe.stamp_now", lambda: "12/10/2026"):
@@ -3533,11 +3537,22 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.CHECKED["a copy across a pin refused whole"] += 1
             # (no copied wire lies along a wire that was there, drawn over it as one: the
             # owner, Dec 10 2026, "Refuse and say why"; seed 36901, 15.5" along another)
+            def piece_of(w):
+                # (the points of a wire there before, along all its length: a wire the copy
+                # cut, where a copied symbol landed on it, is no copy; seed 9507 step 146, a
+                # bus wire along its own pin's lead, as Bus leaves them, cut by a copied fuse)
+                return [pts for pts in before.values()
+                        if all(any(G.dist_to_segment(q, a, b) <= 1e-6
+                                   for a, b in zip(pts, pts[1:])) for q in w.points)]
             for w in s.wires():
                 if w.id in had:
                     continue
                 for o in s.wires():
                     if o.id in had and BC.runs_along(w.points, o.points):
+                        if any(BC.runs_along(pts, before.get(o.id, o.points))
+                               for pts in piece_of(w)):
+                            BC.CHECKED["a cut wire along another as it was before"] += 1
+                            continue
                         raise AssertionError("a copied wire %r lies along wire %s %r" % (
                             w.points, o.num, o.points))
             BC.CHECKED["a copied wire lies along no wire"] += 1
@@ -7520,14 +7535,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 d = e.defn
                 if d is None or d.prefix != "PLC":
                     continue
-                pts = {}
+                pts, vi = {}, {}
                 for t in d.entities:
                     # (0.29: Rockwell's point labels, of any case, an analog channel's V or I
                     # terminal too: "IN-0", "In 0", "V in 0+", "IOUT-2"; never a return)
                     m = isinstance(t, M.Text) and re.match(
-                        r"(\S+)\s+(?:[VI] ?)?(IN|OUT)[ -](\d+)\+?$", t.text.strip(), re.I)
-                    if m:
-                        pts.setdefault(m.group(1), (m.group(2)[0].upper(), int(m.group(3))))
+                        r"(\S+)\s+(?:([VI]) ?)?(IN|OUT)[ -](\d+)\+?$", t.text.strip(), re.I)
+                    if m and m.group(1) not in pts:
+                        pts[m.group(1)] = (m.group(3)[0].upper(), int(m.group(4)))
+                        if m.group(2):
+                            vi.setdefault(pts[m.group(1)], {})[m.group(2).upper()] = m.group(1)
+                # (0.36.10, the owner: a channel with its V and I terminals both wired, the
+                # address and V or I; the page of the module's point in front, 6-O:7/4, with
+                # "...with the page in front" on)
+                pins_at = dict(e.pin_points())
+                wired = {nm for nm, q in pins_at.items() if any(
+                    getattr(w, "kind", "") == "wire" and w.touches(q, 1e-6)
+                    for w in sh.query_point(q, 1e-6))}
+                letter = {pin: v for both in vi.values() if len(both) == 2 and
+                          set(both.values()) <= wired for v, pin in both.items()}
+                front = "%s-" % p.sheet_number(sh) if \
+                    p.settings.get("wire_numbers_io_page", True) else ""
                 addr_sym = any(a["attr"] == "ADDR" for a in d.attr_texts)
                 for name, q in e.pin_points():
                     if addr_sym:
@@ -7541,6 +7569,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         slot = (e.attrs.get("SLOT") or "").strip()
                         a = (e.attrs.get("ADDR%d" % n) or "").strip() or (
                             "%s:%s/%d" % (kind, slot, n) if slot else "")
+                        if letter.get(name):
+                            BC.CHECKED["wire on an analog channel's V or I terminal, its "
+                                       "letter"] += 1
+                    if a:
+                        a = front + a + letter.get(name, "")
                     for w in sh.query_point(q, 1e-6):
                         if getattr(w, "kind", "") == "wire" and w.touches(q, 1e-6):
                             g = group[(sh.id, w.id)]
@@ -7743,6 +7776,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if v.cmd is not None:
                 v.input_text(fmt((q[0] - 2.0 * k, q[1])))
             finish()
+        if rnd.random() < 0.3:
+            # (0.36.10: the page in front of an address, 6-O:7/4, turned off or on again)
+            with p.edit("Schematic settings") as ed:
+                ed.project_settings({"wire_numbers_io_page": not p.settings.get(
+                    "wire_numbers_io_page", True)})
+            BC.CHECKED["wire numbers by address: the page in front switched"] += 1
         for on in (True, False):
             with p.edit("Schematic settings") as ed:
                 ed.project_settings({"wire_numbers_io": on})

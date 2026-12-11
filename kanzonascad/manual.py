@@ -2185,7 +2185,8 @@ or its Tag, in its attributes window or the Properties panel), asks <b>Terminal 
 already used</b>: where the other one is, and the strip's lowest free number. <b>Use</b> it
 takes that number, <b>Keep</b> keeps yours (one terminal drawn in two places on purpose;
 Check project marks a real duplicate), and Cancel changes nothing (Insert asks which strip
-again). Terminals
+again). A field set in the Properties panel for several terminals at once doesn't stop to ask:
+a used number is kept and the command line names the free one. Terminals
 tagged so before 0.31.1: <b>Update numbers and
 cross-references...</b> offers to convert them all (below); double-click one and OK converts
 that one.</li>
@@ -2553,7 +2554,14 @@ point's wire takes the point's <b>address</b> (ADDR). A module with no SLOT and 
 kept leaves its wires numbered as usual (by page), and the command line says so when it starts:
 <b>PLC1503 (page 15) has no SLOT: the wires on its I/O points take page numbers, not their
 addresses</b>; double-click the module and type its SLOT, and its wires take their
-addresses. A locked number (typed by hand) stays. A wire on
+addresses. <b>...with the page in front</b> (on to start) puts the page of the module's point
+before the address, so the number shows where the wire starts: <b>6-O:7/4</b> for output 4 of
+slot 7 drawn on page 6; turn it off for the address alone. An analog channel with both its
+voltage and its current terminal wired (a 1756-OF8's <b>VOUT-4</b> and <b>IOUT-4</b>, both
+channel 4) numbers the two wires with <b>V</b> and <b>I</b> after the address,
+<b>6-O:7/4V</b> and <b>6-O:7/4I</b>; with only one of them wired, its wire takes the address
+alone. A channel's return (RTN) is not a point: its wire is numbered as usual. A locked number
+(typed by hand) stays. A wire on
 two points takes the first of their addresses in order that no other wire has: beside a wire
 on I:2/7 alone, a wire on I:2/6 and I:2/7 is I:2/6, and a wire on I:2/7 and I:2/8 is I:2/8.
 Two separate wires with no other address to take (two modules both slot 3, two wires on one

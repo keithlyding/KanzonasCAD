@@ -146,6 +146,21 @@ class TerminalAskedBeforeTheStepTest(unittest.TestCase):
         self.assertEqual(self.asked, [("TB1-1", "2", 0)])
         self.assertEqual(self.b.s.entities[self.two.id].attrs["TERM"], "1")
 
+    def test_never_asked_inside_a_step(self):
+        # (0.36.10, the battery, seed 9507, step 406: an attribute set on several terminal
+        # footprints at once, one's tag written TB908-2 with 2 used, asked from inside the
+        # step; now kept as written and said, never a box waiting with a step half done)
+        from kanzonascad.props_panel import apply_changes
+        win, s = self.b.win, self.b.s
+        said = []
+        win._say = lambda text, ms=0: said.append(text)
+        with self.p.edit("an attribute") as ed:
+            cur = s.entities[self.two.id]
+            got = win.attribute_changes(self.p, s, cur, dict(cur.attrs, TERM="1"), {})
+            apply_changes(ed, got)
+        self.assertEqual(self.asked, [])
+        self.assertTrue(any("TB1-1 is already used" in t and "kept" in t for t in said), said)
+
     def test_cancelled_nothing_changed(self):
         self.answer = None
         n = len(self.p.undo_stack)

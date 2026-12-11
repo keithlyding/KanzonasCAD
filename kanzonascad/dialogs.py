@@ -770,6 +770,16 @@ def project_properties(parent, project, tab=0):
                        "I: or O: with the module's SLOT and the point. A PLC input or output "
                        "point takes its ADDR. A number typed and locked stays.")
     form.addRow("", wire_io)
+    wire_io_page = QCheckBox("...with the page in front (6-O:7/4 on page 6)")
+    wire_io_page.setObjectName("wire_numbers_io_page")
+    wire_io_page.setChecked(bool(st.get("wire_numbers_io_page", True)))
+    wire_io_page.setToolTip("The page of the module's point before its address, so a wire "
+                            "numbered by its address shows where it starts. An analog "
+                            "channel with both a voltage and a current terminal numbers their "
+                            "wires with V and I after the address (O:7/4V, O:7/4I).")
+    wire_io_page.setEnabled(wire_io.isChecked())
+    wire_io.toggled.connect(wire_io_page.setEnabled)
+    form.addRow("", wire_io_page)
     num_h = QDoubleSpinBox()
     num_h.setDecimals(4)
     num_h.setRange(0.01, 5)
@@ -1205,6 +1215,7 @@ def project_properties(parent, project, tab=0):
     settings["symbol_standard"] = std.currentData()
     settings["wire_numbers"] = wire_nums.isChecked()
     settings["wire_numbers_io"] = wire_io.isChecked()
+    settings["wire_numbers_io_page"] = wire_io_page.isChecked()
     settings["wire_number_height"] = num_h.value()
     settings["wire_label_ends"] = ends.value()
     settings["number_order"] = porder.currentData()
