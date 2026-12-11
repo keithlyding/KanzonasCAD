@@ -3982,6 +3982,41 @@ def _junction_under(wires, pins):
     return m if ends and len(ways) >= 3 else None
 
 
+def footprints_linked(project):
+    """(0.36.9) No footprint is left linked to no device while one device has its tag and no
+    footprint (the owner, Dec 10 2026: fuse blocks placed before their fuses were drawn stayed
+    their own, without the fuses' ratings): worked out here from every insert, not with the
+    program's tags.orphan_footprints."""
+    devs, fps, have = {}, {}, set()
+    for s in project.sheets:
+        for e in s.inserts():
+            d = e.defn
+            if d is None:
+                continue
+            tag = (e.attrs.get("TAG") or "").strip().upper()
+            if d.kind == "symbol" and d.role in ("device", "parent") and d.prefix and \
+                    e.attrs.get("DEV"):
+                devs.setdefault(tag, []).append(e)
+            elif d.kind == "footprint":
+                if e.attrs.get("PARENT"):
+                    have.add(e.attrs["PARENT"])
+                elif tag and not block_poles_fp(d):
+                    fps.setdefault(tag, []).append(e)
+    for tag, es in fps.items():
+        ds = devs.get(tag, [])
+        assert not (len(es) == 1 and len(ds) == 1 and ds[0].attrs["DEV"] not in have), \
+            "footprint %s linked to no device, while device %s has its tag and no footprint" % (
+                tag, ds[0].attrs["DEV"])
+    if fps:
+        CHECKED["a footprint with a device's tag is its footprint"] += 1
+
+
+def block_poles_fp(defn):
+    """A terminal block's footprint (it carries its strip's tag, not a device's)."""
+    from kanzonascad.panelwiring import terminal_block
+    return bool(terminal_block(defn))
+
+
 def sheets_follow_project(project):
     """(0.32) A sheet that follows the project's size and zones has them: one that doesn't
     is marked as having its own (else the next change of the project's settings puts the

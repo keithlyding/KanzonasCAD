@@ -715,6 +715,7 @@ def retag_copies(project, sheet, ents, links=True, keep_typed=False):
     page = tag_page(project, sheet)
     planned = {}                                   # prefix -> counts given in this batch
     free = None                     # (devices with no footprint yet, worked out once a batch)
+    by_tag = []                     # (terminals of a strip known by its tag alone)
     out = []
     for e in ents:
         if isinstance(e, Wire):
@@ -762,11 +763,39 @@ def retag_copies(project, sheet, ents, links=True, keep_typed=False):
             e = e.copy(attrs=attrs)
         elif numbered(e) and any(e.attrs.get(a) for a in NUMBER_ATTRS):
             # a copied terminal takes the next free number on its strip (an outlet, on its
-            # distribution block)
+            # distribution block): number_terminals numbers one linked to a Terminal strip;
+            # one going by its strip's tag alone, below
             e = e.copy(attrs={k: v for k, v in e.attrs.items() if k not in NUMBER_ATTRS})
+            if number_attr(e) == "TERM" and not e.attrs.get("PARENT") and \
+                    (e.attrs.get("TAG") or "").strip():
+                by_tag.append(e)
         e.id = None                     # (a copy: a new object, whatever kind it is)
         out.append(e)
+    _number_by_tag(project, sheet, by_tag)
     return out
+
+
+def _number_by_tag(project, sheet, ents):
+    """Copied terminals of a strip known by its tag alone (TB902: no Terminal strip so tagged)
+    take its lowest free numbers, in the sheet's numbering order, a run of them for a terminal
+    block of several poles (the owner, Dec 10 2026: "When I copy and paste a tb, it doesn't
+    automatically give me a terminal number"; before, they were left blank)."""
+    from . import strips
+    used = {}
+    key = order_key(sheet, project.number_order(sheet))
+    for e in sorted(ents, key=lambda x: key(x.pos)):
+        fp = e.defn.kind == "footprint"
+        tag = e.attrs["TAG"].strip().upper()
+        got = used.get((fp, tag))
+        if got is None:
+            got = used[(fp, tag)] = {int(n) for n in strips.held(project, fp, tag)
+                                     if n.isdigit()}
+        k = pole_count(e, "TERM")
+        n = 1
+        while any(n + i in got for i in range(k)):
+            n += 1
+        got.update(n + i for i in range(k))
+        e.attrs["TERM"] = str(n)
 
 
 # ---- contacts and their parent ------------------------------------------------------------
@@ -897,11 +926,20 @@ def parent_of(project, child, index=None):
     return (index if index is not None else devices(project)).get(dev)
 
 
-def candidates(project, sheet, prefix, pos):
+def candidates(project, sheet, prefix, pos, contact=None):
     """The devices a contact can belong to, as (sheet, device): parents (coils, operators)
     before plain devices, those with the contact's own prefix first (a CR contact: CR coils,
-    then M, TR... coils, since a contactor's auxiliary contact is the same symbol), then this
+    then M, TR... coils, since a contactor's auxiliary contact is the same symbol), then, for a
+    contact of a kind (contact: its block's, NO, NC...), the devices with no contact of that
+    kind yet (the owner, Dec 10 2026: placing CR contacts one after another offered CR1601,
+    "already taken", every time: "It needs to ask me the nearest untaken option"), then this
     sheet before the others, nearest first."""
+    taken = set()
+    if contact:
+        for s in project.sheets:
+            for e in s.inserts():
+                if is_child(e) and e.defn.contact == contact and e.attrs.get("PARENT"):
+                    taken.add(e.attrs["PARENT"])
     out = []
     for i, s in enumerate(project.sheets):
         for e in s.inserts():
@@ -909,7 +947,8 @@ def candidates(project, sheet, prefix, pos):
                 here = s is sheet
                 d = ((e.pos[0] - pos[0]) ** 2 + (e.pos[1] - pos[1]) ** 2) if here else 0.0
                 out.append(((0 if e.defn.role == "parent" else 1,
-                             0 if e.defn.prefix == prefix else 1, 0 if here else 1, i, d,
+                             0 if e.defn.prefix == prefix else 1,
+                             1 if e.attrs["DEV"] in taken else 0, 0 if here else 1, i, d,
                              e.attrs.get("TAG", "")), s, e))
     out.sort(key=lambda t: t[0])
     return [(s, e) for _k, s, e in out]
@@ -940,10 +979,50 @@ def link_attrs(attrs, parent):
     return out
 
 
+def orphan_footprints(project, index=None):
+    """[(sheet, footprint, device)]: footprints linked to no device whose tag is a device's
+    that has no footprint yet, one footprint and one device of that tag (the owner, Dec 10
+    2026: fuse blocks FU908 to FU911 placed before their fuses were drawn stayed footprints of
+    their own, without the fuses' ratings; "Yes absolutely" to linking them). A strip's
+    terminal footprints are left out (they carry the strip's tag, not a device's)."""
+    from .panelwiring import terminal_block
+    index = devices(project) if index is None else index
+    by_tag = {}
+    for _dev, (_s, e) in index.items():
+        by_tag.setdefault(e.attrs.get("TAG", "").strip().upper(), []).append(e)
+    have = set()
+    alone = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if not is_footprint(e):
+                continue
+            if e.attrs.get("PARENT"):
+                have.add(e.attrs["PARENT"])
+            elif e.attrs.get("TAG", "").strip() and not terminal_block(e.defn):
+                alone.setdefault(e.attrs["TAG"].strip().upper(), []).append((s, e))
+    out = []
+    for tag, fps in alone.items():
+        devs = by_tag.get(tag, [])
+        if len(fps) == 1 and len(devs) == 1 and devs[0].attrs["DEV"] not in have:
+            out.append((fps[0][0], fps[0][1], devs[0]))
+    return out
+
+
+def link_orphans(ed, project, index=None):
+    """Links the footprints orphan_footprints finds to their devices (ratings and all);
+    returns them, [(sheet, footprint as it was, device)]."""
+    got = orphan_footprints(project, index)
+    for s, e, dev in got:
+        ed.change(s, e.copy(attrs=link_footprint(e.attrs, dev, e.defn)))
+    return got
+
+
 def sync_children(ed, project):
     """Contacts show their parent's tag; a contact with a tag and no parent (never linked, or
-    its device was deleted) links itself to a device that has that tag now."""
+    its device was deleted) links itself to a device that has that tag now; so does a
+    footprint linked to no device (link_orphans)."""
     index = devices(project)
+    link_orphans(ed, project, index)
     by_tag = {}
     for dev, (_s, e) in index.items():
         by_tag.setdefault(e.attrs.get("TAG", "").upper(), e)

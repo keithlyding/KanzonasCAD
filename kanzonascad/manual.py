@@ -1293,7 +1293,10 @@ locked, and numbering skipped it: such wires in a project opened now are numbere
 destination arrow or off-sheet connector has no name (it shows ?) and isn't joined to the
 original's. A copied <b>footprint</b> is the next schematic device of its catalog number with
 no footprint yet (as Insert offers it); with none left it is no device's (it shows ?:
-double-click it to link it). A terminal's footprint keeps its strip. Saved circuits keep what was typed in them (a power rail's L1), as part of the
+double-click it to link it). A terminal's footprint keeps its strip. A schematic
+<b>terminal</b> known only by its strip's tag (TB5, with no Terminal strip symbol) takes the
+lowest numbers that strip doesn't hold yet, as one linked to a strip does (TB5-1 and TB5-2
+copied while the strip holds 1, 2 and 4: the copies are TB5-3 and TB5-5). Saved circuits keep what was typed in them (a power rail's L1), as part of the
 circuit.</li>
 <li>When a sheet's <b>page number changes</b> (typed in Sheet properties, or by moving sheets
 around, or a sheet added before it), its tags follow, keeping their numbers: CR601 becomes
@@ -1380,8 +1383,10 @@ renumber or retag the coil, or move its sheet, and its contacts change with it.<
 <h3 id="placing-a-contact">Placing a contact</h3>
 <ul>
 <li><b>Placing a contact</b>: after the click, the command line asks which device it belongs
-to. The nearest device with the contact's prefix (CR for a relay contact; on this sheet first)
-is offered as a button (or type its tag); type another tag (<code>M601</code>) to take that
+to, and offers the nearest device with the contact's prefix (CR for a relay contact; this
+sheet first) that has no contact of that kind (NO or NC) yet, as a button:
+<code>pick CR1602 (6-D1, the nearest with no NO contact yet)</code>. When every one already
+has one, the nearest is offered. Type another tag (<code>M601</code>) to take that
 device, or <b>L</b> for a list of them, or <b>P</b> to <b>pick it on the drawing</b>: go to any sheet
 (the Sheets panel) and click the device (the pick box lights a device as you go over it;
 wires and other objects don't light up, as they can't be picked); you come back and the
@@ -3328,7 +3333,19 @@ shown.</li>
 footprint) asks which schematic device it is, as a contact asks which coil: <b>Enter</b> takes
 the one offered (the next device with no footprint yet, in page order; one with the
 footprint's catalog number first), a typed tag takes that device, <b>L</b> lists them, <b>N</b>
-leaves it a footprint of its own. It then carries the device's tag (and its manufacturer,
+leaves it a footprint of its own. A footprint of its own becomes a device's footprint later,
+once a device gets its tag. For example, a footprint tagged FU908 placed before the schematic
+had a fuse FU908 links to that fuse once one is drawn or tagged FU908. That happens only when
+it is the only footprint and the device is the only one with that tag, with no footprint yet.
+A project opened with such footprints has them linked, and the command line names them; Undo
+takes it back. A footprint of a <b>PLC I/O module</b> (a module whose symbol has a SLOT) then
+asks for the module's slot: <code>Slot of PLC1501: Enter for 2, type its slot, or N to leave
+it without one</code>. Enter takes the slot offered (the module's own, else the lowest number
+from 1 that no other module has; 0 is the controller's), a number typed sets it, and N leaves
+the module as it is. The slot is the module's <b>SLOT</b>, the one its symbol shows and its
+points' addresses are made from (I:2/7), set in the same step as the footprint (one Undo). A
+slot another module already has is allowed, since another rack can have its own slot 2, and
+the command line warns that another module has it. A footprint linked to its device carries the device's tag (and its manufacturer,
 catalog number and description where neither it nor its footprint block has one: a
 footprint's own, typed on it or set in its block's <b>Properties...</b> in the library, come
 first; its window shows the block's grayed where the copy has none), shows it, and follows it: renumber the
@@ -3798,6 +3815,18 @@ folder (never over your own file, nor over a read-only project's; in the portabl
 <code>data\\recovery</code> beside
 the program). If KanzonasCAD doesn't close normally (a crash, a power
 cut), it offers to recover them the next time it starts.</li>
+<li><b>Crash log</b>: if KanzonasCAD closes unexpectedly, the next time it starts it says so
+and names the file that records what it was doing (<code>crash-last.log</code> in its data
+folder: on Windows %APPDATA%\\KanzonasCAD\\KanzonasCAD, ~/.local/share/KanzonasCAD/KanzonasCAD
+on Linux, the <b>data</b> folder in the portable version). An error it didn't expect is
+shown in a message naming its log, and the program keeps running. The log stays on your
+computer: KanzonasCAD never sends it anywhere. It holds the program's version, your Python and
+system versions, and for each error where in KanzonasCAD's own code it happened and the
+error's message, which can name a file you opened or saved, with its folder, and the folder
+KanzonasCAD runs from, which can include your user name, or a text from your drawing (a tag,
+say); look it over before you send it. To report it, open a new issue at
+github.com/keithlyding/KanzonasCAD/issues, say what you were doing and attach the file, to help
+get it fixed.</li>
 </ul>
 <h3 id="export-to-pdf">Export to PDF</h3>
 <ul>

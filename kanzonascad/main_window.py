@@ -1833,6 +1833,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 if why:
                     self.set_read_only(d, why)
                 self._put_back_kinds(d)
+                self._link_orphans(d)
         except Exception as ex:
             QMessageBox.warning(self, APP, "Couldn't open %s:\n%s" % (path, ex))
             return None
@@ -1861,6 +1862,22 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         box.exec()
         if box.clickedButton() is update:
             self.check_updates(True)
+
+    def _link_orphans(self, d):
+        """A project opened with footprints linked to no device whose tag a device has (placed
+        before it was drawn, as tags.link_orphans links them at every change now): linked,
+        one step (Undo takes it back), and said."""
+        from . import tags
+        if not tags.orphan_footprints(d.project):
+            return
+        with d.project.edit("Link footprints to their devices") as ed:
+            got = tags.link_orphans(ed, d.project)
+        names = sorted(e.attrs.get("TAG", "") for _s, e, _d in got)
+        one = len(got) == 1
+        self._say("Linked %d footprint%s to the device%s with %s tag%s: %s (Undo takes it "
+                  "back)" % (len(got), "" if one else "s", "" if one else "s",
+                             "its" if one else "their", "" if one else "s", ", ".join(names)),
+                  15000)
 
     def _put_back_kinds(self, d):
         """A project opened that lost a symbol or footprint to one of the other kind with
@@ -5209,6 +5226,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                                   num == (old.get("TERM") or "").strip()):
             return attrs
         skip = ins.id if ins is not None else None
+        if ins is not None and (ins.id, tag, num) in getattr(self, "_terminal_settled", ()):
+            return attrs                # (asked already, before the step: kept as typed)
         held = strips.number_taken(project, fp, tag, num, skip)
         if not held:
             return attrs

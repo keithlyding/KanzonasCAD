@@ -3879,6 +3879,9 @@ class InsertCmd(Command):
         self.link_name = None           # an off-sheet connector's name offered
         self.placed_mirror = None       # flipped as placed (_fit), once a point is picked
         self.by_hand = False            # turned or flipped by hand (R, F, V): kept as typed
+        self.slot_wait = None           # a PLC module's footprint: (point, attrs, device)
+        self.slot = None                # its slot as answered (None: the module's left as is)
+        self.slot_asked = False         # (asked once a placing)
 
     def begin(self):
         self._ask()
@@ -3997,6 +4000,8 @@ class InsertCmd(Command):
 
     def text(self, s):
         k = s.strip().upper()
+        if self.slot_wait is not None:
+            return self._slot_typed(k)
         if self.pending is not None and self.link_name is not None:
             # (paired with a chosen one, from a list or clicked on any sheet: the owner,
             # 0.18.5, "AutoCAD allows for specific ones, but I have to tell it where it is, by
@@ -4159,6 +4164,9 @@ class InsertCmd(Command):
         return True
 
     def enter(self):
+        if self.slot_wait is not None:
+            self._slot_typed("")
+            return
         if self.pending is not None and self.link_name is not None:
             self._place(self.pending, dict(self.attrs, TAG=self.link_name))
             return
@@ -4352,7 +4360,7 @@ class InsertCmd(Command):
                 and not self.attrs.get("TAG"):
             from . import tags
             project = self.ctx.project
-            self.cands = tags.candidates(project, self.ctx.sheet(), d.prefix, p)
+            self.cands = tags.candidates(project, self.ctx.sheet(), d.prefix, p, d.contact)
             if self.cands:
                 # (Enter places it on its own: linking is a choice, the owner, 0.17: "I don't
                 # want parent symbols to try to be children by default"; the nearest device is
@@ -4362,9 +4370,14 @@ class InsertCmd(Command):
                 tag = e.attrs.get("TAG", "?")
                 # (the default in angle brackets, first among the options: with the nearest
                 # device first in the brackets, it read as the default, the owner, 1 Dec 2026)
+                # (the nearest with no contact of this kind yet, when there is one)
+                free = d.contact and not any(
+                    c.attrs.get("PARENT") == e.attrs.get("DEV") and tags.is_child(c) and
+                    c.defn.contact == d.contact for sh in project.sheets for c in sh.inserts())
                 self.ctx.prompt("Belongs to <on its own>: type a tag, or pick %s (%s, the "
-                                "nearest)" % (tag, project.zone_text(s, e.pos[0], e.pos[1])
-                                              or "?"),
+                                "nearest%s)" % (tag, project.zone_text(s, e.pos[0], e.pos[1])
+                                                or "?", " with no %s contact yet" % d.contact
+                                                if free else ""),
                                 [("On its own", ""), ("%s (nearest)" % tag, tag),
                                  ("List", "L"), ("Pick on drawing", "P")])
                 return
@@ -4396,11 +4409,83 @@ class InsertCmd(Command):
                 return
         self._place(p, self.attrs)
 
+    def _slot_device(self, attrs):
+        """(sheet, device) of a footprint about to be placed linked to a PLC module (its
+        block has a SLOT spot), else None."""
+        from . import tags
+        if self.defn.kind != "footprint" or not attrs.get("PARENT"):
+            return None
+        got = tags.devices(self.ctx.project).get(attrs["PARENT"])
+        if got is None or got[1].defn is None or \
+                not any(a.get("attr") == "SLOT" for a in got[1].defn.attr_texts):
+            return None
+        return got
+
+    def _slot_offered(self, dev):
+        """The slot offered for PLC module dev: its own, else the lowest whole number from 1
+        no other module of the project has (slot 0: the controller's)."""
+        own = (dev.attrs.get("SLOT") or "").strip()
+        if own:
+            return own
+        used = set()
+        for s in self.ctx.project.sheets:
+            for e in s.inserts():
+                if e.id != dev.id and e.defn is not None and e.defn.kind == "symbol":
+                    v = (e.attrs.get("SLOT") or "").strip()
+                    if v.isdigit():
+                        used.add(int(v))
+        n = 1
+        while n in used:
+            n += 1
+        return str(n)
+
+    def _slot_typed(self, k):
+        """The slot answered for the PLC module whose footprint is being placed: Enter the one
+        offered, a number typed, N the module left as it is; then placed, in one step."""
+        p, attrs, (_s, dev) = self.slot_wait
+        if k == "N":
+            self.slot = None
+        elif not k:
+            self.slot = self._slot_offered(dev)
+        elif k.isdigit():
+            self.slot = str(int(k))
+            others = [e.attrs.get("TAG") or e.block for s in self.ctx.project.sheets
+                      for e in s.inserts() if e.id != dev.id and e.defn is not None and
+                      e.defn.kind == "symbol" and (e.attrs.get("SLOT") or "").strip().isdigit()
+                      and int(e.attrs["SLOT"]) == int(k)]
+            if others:
+                # (allowed: modules on another rack or adapter can share a slot number)
+                self.ctx.message("Slot %s is also %s's" % (self.slot, ", ".join(others)))
+        else:
+            self.ctx.message("A slot is a number (0, 1, 2...)")
+            return True
+        self.slot_wait = None
+        self._place(p, attrs)
+        return True
+
     def _place(self, p, attrs):
         project = self.ctx.project
         sheet = self.ctx.sheet()
+        dev = None if self.slot_asked else self._slot_device(attrs)
+        if dev is not None:
+            # (a PLC module's footprint: its slot asked as it is placed, the module's SLOT, what
+            # its points' addresses are made from; the owner, Dec 10 2026: "When I place a plc
+            # io card footprint, it needs to prompt me for what slot number it is")
+            self.slot_wait = (p, attrs, dev)
+            self.slot_asked = True
+            tag = dev[1].attrs.get("TAG") or dev[1].block
+            have = (dev[1].attrs.get("SLOT") or "").strip()
+            self.ctx.prompt("Slot of %s: Enter for %s%s, type its slot, or N to leave it %s" % (
+                tag, self._slot_offered(dev[1]), " (its slot now)" if have else "",
+                "as it is" if have else "without one"), [("None", "N")])
+            return
         warn = None
         with self.ctx.edit("Insert %s" % self.defn.name) as ed:
+            if self.slot is not None:
+                ds, d = self._slot_device(attrs)
+                cur = ds.entities.get(d.id, d)
+                if (cur.attrs.get("SLOT") or "").strip() != self.slot:
+                    ed.change(ds, cur.copy(attrs=dict(cur.attrs, SLOT=self.slot)))
             # the project keeps its own copy (a block already in it stays as it was), under
             # its name, or "name (footprint)" when a symbol already has that name (0.18)
             defn = M.ensure_block(ed, project, self.defn)
@@ -4445,6 +4530,7 @@ class InsertCmd(Command):
             note = pinless_note([defn])
             if note:
                 self.ctx.message(note)
+        self.slot, self.slot_asked = None, False
         self.ctx.set_selection(set())
         self.finish()
 

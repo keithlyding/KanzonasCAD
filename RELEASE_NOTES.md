@@ -6,6 +6,28 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.9
+
+**Fixed**
+- A terminal copied or pasted takes its strip's next free number, also when the strip has no
+  Terminal strip symbol (it was left with no number).
+- Placing a contact offers the nearest device that doesn't have a contact of that kind yet,
+  instead of the nearest one every time.
+- A footprint placed before its schematic device existed (tagged FU908, no fuse FU908 yet)
+  stayed a footprint of its own, so it lost the device's rating. It now becomes the device's
+  footprint once a device has that tag; projects opened with such footprints are linked, and
+  the command line says which.
+- Typing a terminal number its strip already has in the Properties panel asks before the
+  change starts, not halfway through it. This may stop a crash seen after choosing the next
+  free number; that crash couldn't be reproduced, so it isn't certain.
+
+**New**
+- Placing a PLC I/O module's footprint asks for the module's slot (Enter takes the next free
+  one). It sets the module's SLOT, which its I/O addresses are made from.
+- If KanzonasCAD closes unexpectedly, the next start says so and names a log of what it was
+  doing; an unexpected error shows a message naming its log. The log stays on your computer;
+  to report a crash, open an issue at github.com/keithlyding/KanzonasCAD/issues and attach it.
+
 ## 0.36.8
 
 **New**

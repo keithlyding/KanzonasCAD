@@ -596,6 +596,26 @@ nobody understands).
     strip's number isn't the block's, keep linking as before).
   - **Belongs to** shows its default as AutoCAD does, `Belongs to <on its own>`, with an On
     its own button first (the nearest device first in the brackets read as the default).
+    Since 0.36.9 it offers the nearest device with no contact of that kind yet (the owner,
+    Dec 10 2026: "It needs to ask me the nearest untaken option"); when every one has one,
+    the nearest. Decided here: "taken" means a contact of the same kind (NO, NC), as a relay
+    with an NO contact still has room for its NC.
+  - **Copied terminals numbered** (0.36.9; the owner, Dec 10 2026: "When I copy and paste a
+    tb, it doesn't automatically give me a terminal number"): a terminal known only by its
+    strip's tag takes that strip's lowest free numbers when copied or pasted, as one linked
+    to a strip already did. Not found: the crash the owner saw assigning a duplicate terminal
+    number in the Properties panel and taking the next free one (tried there, in the
+    double-click window and on the command line, on the owner's project: no crash here). The
+    panel now asks before the step starts, and a crash log (`crashlog.py`) names what a crash
+    was doing at the next start; if it happens again, ask for crash-last.log.
+  - **Footprints placed before their device** (0.36.9; the owner, Dec 10 2026, FU908 to
+    FU911 losing their rating): a footprint of its own becomes the device's once one has its
+    tag (only when exactly one footprint and one device share it, the device with no
+    footprint), also on opening a project (said, one Undo). Approved by the owner: "Yes
+    absolutely".
+  - **A PLC module's footprint asks for its slot** (0.36.9; the owner, Dec 10 2026): the
+    module's SLOT, the next free one offered. Decided here: it is the schematic module's SLOT
+    (one value, what the addresses use), not a separate slot on the footprint.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

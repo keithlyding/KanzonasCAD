@@ -101,17 +101,23 @@ class FootprintTagTest(unittest.TestCase):
         # not linked, kept the old tag when the device's page moved, naming nothing)
         c = self.coils[0]
         old = c.attrs["TAG"]
+        # (two footprints with the device's tag: neither is linked, which one is its own
+        # can't be told; one alone becomes its footprint since 0.36.9, test_0369_footprint_
+        # linked_later)
         a, b, z = self.place("5,5", "N"), self.place("9,5", "N"), self.place("13,5", "N")
+        a2 = self.place("5,9", "N")
         with self.p.edit("typed") as ed:
-            for e, tag in ((a, old), (b, old + "-4"), (z, "ZZ1")):
+            for e, tag in ((a, old), (a2, old), (b, old + "-4"), (z, "ZZ1")):
                 cur = self.panel.entities[e.id]
                 ed.change(self.panel, cur.copy(attrs=dict(cur.attrs, TAG=tag)))
         self.assertNotIn("PARENT", self.panel.entities[a.id].attrs)
+        self.assertNotIn("PARENT", self.panel.entities[a2.id].attrs)
         with self.p.edit("a sheet first") as ed:
             ed.add_sheet(self.p.make_sheet("Cover"), 0)
         new = self.sch.entities[c.id].attrs["TAG"]
         self.assertNotEqual(new, old)
         self.assertEqual(self.panel.entities[a.id].attrs["TAG"], new)
+        self.assertEqual(self.panel.entities[a2.id].attrs["TAG"], new)
         self.assertEqual(self.panel.entities[b.id].attrs["TAG"], new + "-4")
         self.assertEqual(self.panel.entities[z.id].attrs["TAG"], "ZZ1")
         self.p.undo()
