@@ -7979,6 +7979,71 @@ def _random_editing(log, out, ops, seed, drawing=None):
             [x.points for x in on])
         BC.CHECKED["symbol copied onto a wire cuts it"] += 1
 
+    def op_move_off_wire():
+        # (0.36.13, the owner, Dec 11 2026: "if I try to move schematic symbols to a different
+        # wire, it doesn't detach from the wire. I have to cut and paste"; asked: when it lands
+        # on a wire. A coil on one wire moved, or dragged, onto another: the first joined back
+        # up whole, the second cut between its pins and on both, one Undo step; worked out from
+        # the two wires as drawn)
+        k = s.k()
+        o = clear_of_drawing(k)
+        if o is None:
+            return
+        tol = 1e-6 * max(1.0, k)
+        top = o[1] + 3.0 * k
+        with p.edit("two wires") as ed:
+            ed.add(s, M.Wire([(o[0], top), (o[0] + 4.0 * k, top)]))
+            ed.add(s, M.Wire([o, (o[0] + 4.0 * k, o[1])]))
+        before = set(s.entities)
+        v.run(C.InsertCmd, lib.get("symbol", "Relay coil"), {})
+        v.input_text(fmt((o[0] + 2.0 * k, top)))
+        finish()
+        new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        if len(new) != 1 or abs(new[0].pos[1] - top) > tol:
+            return
+        coil = new[0]
+
+        def runs():
+            return sorted(tuple(tuple(q) for q in w.points) for w in s.wires())
+        was = runs()
+        n = len(p.undo_stack)
+        to = (coil.pos[0], o[1])
+        v.set_selection({coil.id})
+        how = rnd.choice(["move", "drag"])
+        if how == "move":
+            v.run(C.MoveCmd)
+            type_in(v, fmt(coil.pos), fmt(to))
+            finish()
+        else:
+            from PySide6.QtCore import QEvent, QPointF, Qt
+            from PySide6.QtGui import QMouseEvent
+            v._drag = {"start": coil.pos, "moved": True, "ents": [s.entities[coil.id]]}
+            at = v.to_screen(to)
+            v.mouseReleaseEvent(QMouseEvent(QEvent.MouseButtonRelease, QPointF(at), QPointF(at),
+                                            Qt.LeftButton, Qt.NoButton, Qt.NoModifier))
+        now = s.entities.get(coil.id)
+        if now is None or G.dist(now.pos, to) > tol:
+            return                      # (not dropped there: a snap or the drag's step)
+        pins = sorted(q for _n, q in now.pin_points())
+        whole = [w for w in s.wires() if all(abs(q[1] - top) <= tol for q in w.points) and
+                 min(q[0] for q in w.points) <= o[0] + tol and
+                 max(q[0] for q in w.points) >= o[0] + 4.0 * k - tol]
+        assert whole, "a coil %s off its wire left it in pieces: %r" % (
+            how + "d" if how == "move" else "dragged", runs())
+        on = [w for w in s.wires() if all(abs(q[1] - o[1]) <= tol for q in w.points)]
+        assert not [w for w in on if min(q[0] for q in w.points) < pins[-1][0] - tol and
+                    max(q[0] for q in w.points) > pins[0][0] + tol], \
+            "a coil moved onto a wire left it running between its pins: %r" % runs()
+        assert all(any(w.touches(q, tol) for w in on) for q in pins), \
+            "a coil moved onto a wire is off it: %r, pins %r" % (runs(), pins)
+        assert len(p.undo_stack) == n + 1, "moving a coil off its wire: %d Undo steps" % (
+            len(p.undo_stack) - n)
+        p.undo()
+        assert runs() == was and G.dist(s.entities[coil.id].pos, coil.pos) <= tol, \
+            "Undo of a coil moved off its wire: %r, was %r" % (runs(), was)
+        BC.CHECKED["a symbol moved onto another wire: off its old one, joined back up "
+                   "(%s)" % how] += 1
+
     def op_paste_same_place():
         # (0.26, the owner: "pressing Enter instead of clicking drops the pasted objects at the
         # exact coordinates they were copied from": copied on this sheet, pasted with Enter on
@@ -12165,7 +12230,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),

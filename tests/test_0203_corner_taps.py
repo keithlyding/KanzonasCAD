@@ -30,7 +30,8 @@ class CornerTapsTest(unittest.TestCase):
         self.v.run(C.WireCmd)
         type_in(self.v, *("%g,%g" % q for q in pts))
         while self.v.cmd is not None:
-            type_in(self.v, "")
+            # (0.36.13: no terminal on the taps, the drops numbered as taps)
+            type_in(self.v, "N" if self.v.cmd.tee is not None else "")
 
     def num_at(self, q):
         """The number of the wire running across from drive pin q (its drop)."""

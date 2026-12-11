@@ -272,6 +272,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         dock.setFeatures(QDockWidget.DockWidgetClosable | QDockWidget.DockWidgetMovable)
         dock.setTitleBarWidget(QWidget())
         self.addDockWidget(Qt.BottomDockWidgetArea, dock)
+        from . import typing_focus
+        self._typing_filter = typing_focus.install(self)
 
         self.sheet_list = QListWidget()
         # (Ctrl+click and Shift+click pick several sheets, for Print)
@@ -1756,6 +1758,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             self.family.remove(self)
         if getattr(self, "_manual_window", None) is not None:
             self._manual_window.close()
+        from . import typing_focus
+        typing_focus.remove(self._typing_filter)
         e.accept()
 
     # ---- opening and saving ----------------------------------------------------------------

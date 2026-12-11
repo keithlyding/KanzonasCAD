@@ -1035,6 +1035,47 @@ def break_under(ed, sheet, ins, skip=()):
     return cut
 
 
+def bare_taps(sheet):
+    """[(point, [wire ids there])] of the wires tapped off another with nothing to land on
+    there: a junction dot (junctions: no strip's terminal on it) with no symbol's pin (the
+    owner, Dec 11 2026: "For wires tapped off a bus, that should really only be for
+    distribution blocks. Otherwise, it should always be a terminal block or some sort of
+    device. No one strips wires in the middle and twists an end on wires anymore"). A wire on a
+    distribution block's pin isn't one: the pin is where it lands."""
+    out = []
+    for q in junctions(sheet):
+        if pins_on(sheet, q):
+            continue
+        ids = sorted(w.id for w in _near(sheet, q) if isinstance(w, Wire) and w.touches(q, TOL))
+        out.append((q, ids))
+    return out
+
+
+def lands_on(sheet, ins, skip=()):
+    """Would the symbol ins, where it is now, cut a wire (break_under): one not in skip with
+    two or more of its pins on it, not on a junction."""
+    pins = [q for _n, q in ins.pin_points()]
+    if len(pins) < 2 or on_junction(sheet, ins) is not None:
+        return False
+    return any(isinstance(w, Wire) and w.id not in skip and
+               sum(1 for q in pins if w.distance(q) <= TOL) >= 2
+               for w in sheet.query(ins.bbox()))
+
+
+def detach(ed, sheet, old):
+    """A symbol moved off its wire onto another (the owner, Dec 11 2026: "if I try to move
+    schematic symbols to a different wire, it doesn't detach from the wire. I have to cut and
+    paste"): the wires it sat on, old its copy from before the edit, are joined back up as
+    Delete component joins them (heal), and those left stay where they are instead of following
+    it (follow_pins leaves the wires an edit changed). Returns how many were joined."""
+    joined = heal(ed, sheet, old)
+    for _n, q in old.pin_points():
+        for w in _near(sheet, q):
+            if isinstance(w, Wire) and any(_same(w.points[i], q) for i in (0, -1)):
+                ed.change(sheet, sheet.entities[w.id])
+    return joined
+
+
 LEAD = 0.25         # the angled lead of a second wire on a pin: 1/4 inch along, on paper
                     # (the owner, 0.19.9: "Let's do 1/4 inch and see how it does"; was 1/8)
 

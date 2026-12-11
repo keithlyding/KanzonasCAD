@@ -1326,9 +1326,15 @@ class CadView(QWidget):
                                 olds = {ent.id: ent for ent in d["ents"]
                                         if isinstance(ent, M.Wire)}
                                 was = C.pins_met(sheet, olds)
+                                own = C.own_wires(sheet, d["ents"])
                                 for c in moved:
                                     ed.change(sheet, c)
                                     new.add(c.id)
+                                # (a symbol dropped on another wire: off its old one, that
+                                # joined back up, and the new one cut, as Move does)
+                                C.detach_moved(self, ed, sheet,
+                                               {ent.id: ent for ent in d["ents"]}, moved, own)
+                                C._cut_under(self, ed, sheet, moved, own)
                                 hit = C._pins_crossed(sheet, olds, was)
                                 if hit:
                                     raise C._CrossesPin(hit[0])
