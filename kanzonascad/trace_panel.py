@@ -118,6 +118,8 @@ class RowTable(QTreeWidget):
         self._plain = _SelectedPlain(self)
         self.setItemDelegateForColumn(2, self._plain)
         self.itemDoubleClicked.connect(lambda it, _c: self.goRequested.emit(it.data(0, Qt.UserRole)))
+        from .typing_focus import KEEPS_ENTER
+        self.setProperty(KEEPS_ENTER, True)     # (its Enter, not the command line's)
 
     def keyPressEvent(self, e):
         it = self.currentItem()

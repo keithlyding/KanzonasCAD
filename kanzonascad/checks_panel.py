@@ -37,6 +37,8 @@ class ProblemTable(QTreeWidget):
         self.itemClicked.connect(lambda it, _c: self.goRequested.emit(it.data(0, Qt.UserRole)))
         self._keyed = False
         self.currentItemChanged.connect(self._moved)
+        from .typing_focus import KEEPS_ENTER
+        self.setProperty(KEEPS_ENTER, True)     # (its Enter, not the command line's)
 
     def context_menu(self, it):
         """The menu of a row: Mark as OK, or Not OK for one marked."""

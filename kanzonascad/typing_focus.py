@@ -13,6 +13,20 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QAbstractSpin
 ENTER_KEYS = (Qt.Key_Return, Qt.Key_Enter)
 
 
+KEEPS_ENTER = "keepsEnter"
+
+
+def keeps_enter(w):
+    """Does w (or what holds it) use Enter itself when nothing is typed on the command line:
+    a list whose Enter goes to its row (Trace, Check project; the Linux build of 0.36.13 found
+    Trace's Enter taken by the command line). Such a widget sets the property KEEPS_ENTER."""
+    while w is not None:
+        if w.property(KEEPS_ENTER):
+            return True
+        w = w.parentWidget() if not w.isWindow() else None
+    return False
+
+
 def takes_text(w):
     """Does the widget w take typed text itself: a text box, a number box, a combo box one can
     type in, or a list or table with a cell being edited."""
@@ -59,8 +73,11 @@ class TypingToCommandLine(QObject):
         if isinstance(focus, QAbstractButton) and k in ENTER_KEYS + (Qt.Key_Space,):
             return False            # (a button with the focus is still pressed with them)
         if k in ENTER_KEYS + (Qt.Key_Space,):
-            if not win.cmdline.enter_typed():
-                v.enter()
+            if win.cmdline.enter_typed():
+                return True
+            if k in ENTER_KEYS and keeps_enter(focus):
+                return False        # (Trace's and Check project's Enter: go to the row)
+            v.enter()
             return True
         if k == Qt.Key_Escape:
             v.escape()

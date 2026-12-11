@@ -120,8 +120,9 @@ or a value.</li>
 text has the focus (a name in the Properties panel, a search box, a cell being edited): no need
 to click the drawing first, even just after picking a sheet in the Sheets panel. Enter, Space
 and Esc work there as on the drawing (Enter finishes a step or repeats the last command, Esc
-cancels); the arrow keys and Delete stay with the panel that has the focus, and a button with
-the focus is still pressed with Enter or Space.</li>
+cancels); the arrow keys and Delete stay with the panel that has the focus, a button with
+the focus is still pressed with Enter or Space, and with nothing typed, Enter in the {trace} or
+Check project list still goes to the row highlighted.</li>
 </ul>
 <h3 id="panels-and-status-bar">Panels and the status bar</h3>
 <ul>

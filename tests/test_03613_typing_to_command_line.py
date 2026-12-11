@@ -6,7 +6,7 @@ import unittest
 
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent
-from PySide6.QtWidgets import QApplication, QLineEdit
+from PySide6.QtWidgets import QApplication, QLineEdit, QTreeWidgetItem
 
 from tests.util import APP, window
 
@@ -70,6 +70,34 @@ class TypingToCommandLineTest(unittest.TestCase):
             key(w, k, " " if k == Qt.Key_Space else "")
             self.assertIsInstance(self.v.cmd, C.LineCmd)
             self.v.cancel()
+
+    def test_trace_and_check_project_keep_their_enter(self):
+        # (the Linux build of 0.36.13: Enter on a Trace row repeated the last command instead
+        # of going to the row; Check project's list does the same)
+        from kanzonascad.checks_panel import ProblemTable
+        from kanzonascad.trace_panel import RowTable
+        for cls in (RowTable, ProblemTable):
+            t = cls()
+            t.setParent(self.win)
+            t.show()
+            got = []
+            t.goRequested.connect(got.append)
+            it = QTreeWidgetItem(["x"])
+            it.setData(0, Qt.UserRole, "row")
+            t.addTopLevelItem(it)
+            t.setCurrentItem(it)
+            got.clear()
+            self.v.run(C.LineCmd)
+            self.v.enter()                      # (a last command Enter would repeat)
+            w = self.focus(t)
+            key(w, Qt.Key_Return)
+            self.assertEqual(got, ["row"], cls.__name__)
+            self.assertIsNone(self.v.cmd, cls.__name__)
+            typed(w, "line")                    # (typed: Enter runs it, wherever it is)
+            key(self.focus(t), Qt.Key_Return)
+            self.assertIsInstance(self.v.cmd, C.LineCmd, cls.__name__)
+            self.v.cancel()
+            t.deleteLater()
 
     def test_arrows_and_shortcuts_stay_with_the_panel(self):
         w = self.focus(self.win.sheet_list)
