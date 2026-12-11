@@ -54,6 +54,20 @@ class OutsideArrows(Base):
         self.assertFalse(any(x.ids == (dst.id,) for x in self.lost()))
         self.assertEqual(outside.landing(self.now(dst)), "from PLANT POWER MDP-1 CKT 12")
 
+    def test_shown_under_a_paired_arrows_place(self):
+        # (an arrow with its other half: its Comes from / Goes to on a line of its own, the
+        # owner, Dec 11 2026: "I need to be able to show this location description")
+        num = self.now(self.w).num
+        self.place(DST, (12.0, 3.0), self.now(self.src).attrs["TAG"])
+        before = shown(self.p, self.s, self.now(self.src))
+        self.assertTrue(before[0].startswith("%s / " % num) and "?" not in before[0], before)
+        self.set_ext(self.src, "To IO Link JB")
+        got = shown(self.p, self.s, self.now(self.src))
+        self.assertEqual(got[0], before[0])
+        self.assertIn("To IO Link JB", got[1:])
+        self.p.undo()
+        self.assertEqual(shown(self.p, self.s, self.now(self.src)), before)
+
     def test_the_properties_field(self):
         fields = props_panel.fields_for(self.win, self.p, self.s, [self.now(self.src)])
         keys = {f.key for _t, fs in fields for f, _v, _x in fs}

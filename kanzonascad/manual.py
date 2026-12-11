@@ -2413,8 +2413,9 @@ number on the other wire instead, and answer Destination).</li>
 power coming in from the plant's panel): put a Source arrow where the wire leaves, or a
 Destination arrow where it comes in, and type where it goes in its <b>Comes from / Goes to</b>
 field in the Properties panel ("CABINET B SW1 PORT 4", "PLANT POWER MDP-1 CKT 12"). The arrow
-shows that text under it in place of its other half's place, Check project doesn't ask for its
-other half, and the Wire list and the Device wiring list name it as where the wire goes: "to
+shows that text under it in place of its other half's place (an arrow that has its other half
+too shows it on a line of its own under that place: "To IO Link JB"), Check project doesn't ask
+for its other half, and the Wire list and the Device wiring list name it as where the wire goes: "to
 CABINET B SW1 PORT 4" for a source arrow, "from PLANT POWER MDP-1 CKT 12" for a destination.
 Clear the field to make it an ordinary arrow again.</li>
 </ul>
