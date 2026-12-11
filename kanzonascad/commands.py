@@ -1156,6 +1156,8 @@ class TrimCmd(Command):
         with self.ctx.edit("Trim") as ed:
             ed.remove(sheet, ent.id)
             for e in res:
+                if ent.group and not e.group:
+                    e.group = ent.group     # (its pieces stay in its group, 0.37)
                 ed.add(sheet, e)
         self.done += 1
 
@@ -5269,7 +5271,12 @@ class ArrayCmd(Command):
 
     def _make(self):
         from .tags import retag_copies
-        made = [self._placed(e, dx, dy, a) for dx, dy, a in self.copies() for e in self.ents]
+        from .groups import regroup
+        sheet = self.ctx.sheet()
+        made = []
+        for dx, dy, a in self.copies():
+            # (each copy of a group a group of its own, not one group of them all)
+            made += regroup(sheet, [self._placed(e, dx, dy, a) for e in self.ents])
         if not made:
             self.ctx.message("One row and one column: nothing to copy")
             self.finish()
@@ -5520,6 +5527,7 @@ class OffsetCmd(Command):
             self.ctx.message(why)
             return
         sheet = self.ctx.sheet()
+        got.group = None                # (a new object beside it, in no group: as AutoCAD's)
         with self.ctx.edit("Offset") as ed:
             ed.add(sheet, got)
         self._ask_object()
@@ -5723,6 +5731,44 @@ class ExplodeCmd(Command):
         self.ctx.set_selection(new)
         self.ctx.message("Exploded %d block(s)" % n if n else "Nothing to explode: select "
                          "symbols or footprints")
+        self.finish()
+
+
+class GroupCmd(Command):
+    """GROUP (0.37; the owner, Dec 11 2026: "the ability to group objects"; asked: as AutoCAD's
+    GROUP): the selected objects become one group, picked, moved, copied and erased together
+    (groups.py); one step of Undo."""
+    name, title = "GROUP", "Group"
+    selects = True
+
+    def begin(self):
+        from . import groups
+        sheet = self.ctx.sheet()
+        ids = {e.id for e in _selected(self.ctx)}
+        if len(ids) < 2:
+            self.ctx.message("A group needs two objects or more: select them, then Group")
+            self.finish()
+            return
+        with self.ctx.edit("Group") as ed:
+            groups.group(ed, sheet, ids)
+        self.ctx.set_selection(ids)
+        self.ctx.message("Grouped %d objects: a click picks them all (Ctrl+Shift+A picks "
+                         "them one by one)" % len(ids))
+        self.finish()
+
+
+class UngroupCmd(Command):
+    """UNGROUP (0.37): the groups of the selected objects taken apart, one step of Undo."""
+    name, title = "UNGROUP", "Ungroup"
+    selects = True
+
+    def begin(self):
+        from . import groups
+        sheet = self.ctx.sheet()
+        ids = {e.id for e in _selected(self.ctx)}
+        with self.ctx.edit("Ungroup") as ed:
+            n = groups.ungroup(ed, sheet, ids)
+        self.ctx.message("Ungrouped %d group(s)" % n if n else "Nothing selected is in a group")
         self.finish()
 
 
@@ -8275,6 +8321,8 @@ COMMANDS = {
     "BUS": (BusCmd, ["BU"]),
     "EXPLODE": (ExplodeCmd, ["X"]),
     "JOIN": (JoinCmd, ["J"]),
+    "GROUP": (GroupCmd, ["G"]),
+    "UNGROUP": (UngroupCmd, ["UG"]),
     "SIMPLIFY": (SimplifyCmd, ["SIMP"]),
     "DIMLINEAR": (DimLinearCmd, ["DLI", "DIM"]),
     "HATCH": (HatchCmd, ["H", "BHATCH", "BH", "FILL"]),

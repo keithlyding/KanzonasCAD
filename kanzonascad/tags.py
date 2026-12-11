@@ -734,7 +734,10 @@ def retag_copies(project, sheet, ents, links=True, keep_typed=False):
     off-sheet connector or arrow no name and no source it was linked to, so it joins nothing
     (circuits name theirs anew). A footprint (not a terminal's) becomes the next device of its
     catalog number with no footprint yet, else no device's ("?"). A blank copied stays blank. keep_typed: a saved circuit placed
-    keeps what was typed in it, as a part of its design (L1, a power rail's name)."""
+    keeps what was typed in it, as a part of its design (L1, a power rail's name). Copies of a
+    group are a group of their own (groups.regroup)."""
+    from .groups import regroup
+    regroup(sheet, ents)
     page = tag_page(project, sheet)
     planned = {}                                   # prefix -> counts given in this batch
     free = None                     # (devices with no footprint yet, worked out once a batch)

@@ -88,6 +88,10 @@ BUDGET = {
     "detail_follow": 0.5,       # a line added on the first sheet, the second drawn again
     "join": 1.0,                # 4,000 lines in 1,000 chains (and 1,000 gaps) joined, then drawn
     "join_undo": 1.0,           # that undone, then drawn
+    "group_make": 1.0,          # 20,000 lines made one group with GROUP, then drawn
+    "group_break": 1.0,         # that group taken apart with UNGROUP, then drawn
+    "group_window": 0.1,        # a window's 10,000 objects with their groups (10,000 pairs)
+    "group_pick": 0.05,         # a click's group, the first after an edit (its index made)
     "simplify": 4.0,            # 200 manufacturers' parts (20,400 objects) simplified with every
                                 # choice: duplicates, small details, outline only; then drawn
     "simplify_undo": 1.5,       # that undone, then drawn
@@ -1369,6 +1373,61 @@ def run(log_path):
                 "%.2f s; Join of 5,000 objects into 1,000 polylines %.2f s, undone %.2f s"
                 % (do, dz, dm, du, dj, dju))
     log.check("speed budget (dashed polygons, Join)", dash_polygons)
+
+    def groups_speed():
+        # (0.37: GROUP and UNGROUP of 20,000 lines, and what a window or click picks with
+        # 10,000 groups on the sheet)
+        w = state["win"]
+        p = M.Project.new()
+        s = p.sheets[0]
+        with p.edit("Lines") as ed:
+            ids = [ed.add(s, M.Line((1.0 + (i % 200) * 0.08, 1.0 + (i // 200) * 0.09),
+                                    (1.05 + (i % 200) * 0.08, 1.0 + (i // 200) * 0.09))).id
+                   for i in range(20000)]
+        d = w.add_document(p)
+        v = d.view
+        v.zoom("extents")
+        v.repaint()
+        v.set_selection(set(ids))
+        t = time.perf_counter()
+        v.run(C.GroupCmd)
+        v.repaint()
+        dg = time.perf_counter() - t
+        assert len({e.group for e in s.entities.values()}) == 1 and \
+            s.entities[ids[0]].group, "GROUP of 20,000 lines made no group"
+        assert dg < BUDGET["group_make"], "20,000 lines grouped in %.2f s" % dg
+        t = time.perf_counter()
+        v.run(C.UngroupCmd)
+        v.repaint()
+        du = time.perf_counter() - t
+        assert not any(e.group for e in s.entities.values()), "UNGROUP left a group"
+        assert du < BUDGET["group_break"], "20,000 lines ungrouped in %.2f s" % du
+        with p.edit("Pairs") as ed:
+            # (named here: GROUP's own naming of 10,000 groups one at a time would be the
+            # setup's whole time, not what is measured)
+            for n, (a, b) in enumerate(zip(ids[::2], ids[1::2])):
+                for i in (a, b):
+                    ed.group_set(s, s.entities[i], "P%d" % n)
+        half = set(ids[::2])
+        t = time.perf_counter()
+        got = v.grouped(half)
+        dw = time.perf_counter() - t
+        assert got == set(ids), "a window's objects with their groups: %d" % len(got)
+        assert dw < BUDGET["group_window"], "10,000 objects' groups found in %.3f s" % dw
+        with p.edit("Move") as ed:
+            ed.change(s, s.entities[ids[-1]].moved(0.01, 0.0))
+        t = time.perf_counter()
+        got = v.grouped({ids[0]})
+        dp = time.perf_counter() - t
+        assert got == {ids[0], ids[1]}, "a click picked %d of a group of 2" % len(got)
+        assert dp < BUDGET["group_pick"], "a click's group found in %.3f s" % dp
+        v.set_selection(set())
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        return ("20,000 lines grouped %.2f s, ungrouped %.2f s; with 10,000 groups, a window's "
+                "10,000 objects with their groups %.1f ms, a click's group after an edit "
+                "%.1f ms" % (dg, du, dw * 1000, dp * 1000))
+    log.check("speed budget (groups)", groups_speed)
 
     def dashed_lines():
         w = state["win"]

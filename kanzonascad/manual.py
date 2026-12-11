@@ -24,7 +24,8 @@ and reports come next.</i></p>
 group of buttons has its name under it (Rail and duct, Dimensions, Numbering...). Move, Copy,
 Rotate, Mirror, Stretch and Erase are on the Schematic and Panel tabs too (Modify; Mirror under
 its More), not only Home;
-the Home tab's Modify group also has <b>Join</b>, <b>Simplify</b> and <b>Explode</b>.
+the Home tab's Modify group also has <b>Join</b>, <b>Group</b>, <b>Ungroup</b>,
+<b>Simplify</b> and <b>Explode</b>.
 The Schematic and Panel tabs are laid out alike: what you draw first (Wire and Bus; DIN rail and
 Wire duct), then placing parts (Symbols; Footprints: the same buttons in the same order), Modify,
 Dimensions (Annotate on the Panel tab), the tab's own groups, and Parts, Layers and Settings at the right end. Double-click a
@@ -3135,6 +3136,20 @@ to 0.03" on paper, with the widest), overlaps, branches, arcs meeting lines. Wir
 out: a wire drawn on from another wire's end already joins it, and <b>Clean up wires</b>
 joins the rest; joining wires changes what is connected, which only the wire tools do. Closed
 polylines, circles and the rest are left out too.</td></tr>
+<tr><td>Group</td><td>GROUP, G</td><td>As AutoCAD's GROUP: the selected objects (two or
+more) become one group, in one step of Undo (Modify menu, Home tab). The objects stay as they
+are, each its own; a click, window or lasso that takes one of them takes the whole group, so
+it moves, copies, turns and erases as one. Each can still be changed by itself: its grips,
+the Properties panel, Trim. An object grouped again leaves the group it was in. A copy of a
+group (Copy objects, Ctrl+drag, Paste, Mirror, Array) is a group of its own, each copy of an
+Array its own; Offset makes a plain object. Groups are kept in the project and go out to a
+DXF as AutoCAD groups; a DXF's groups come in as groups. To pick one object of a group, turn
+<b>Pick groups whole</b> off (Modify menu, <b>Ctrl+Shift+A</b>, as in AutoCAD); it is on to
+start, and an object of a group on a layer turned off or locked is not picked with the
+others.</td></tr>
+<tr><td>Ungroup</td><td>UNGROUP, UG</td><td>The groups of the selected objects are taken
+apart (all of each group's objects, even if only one was selected), in one step of Undo; the
+objects stay where they are.</td></tr>
 <tr><td>Trim</td><td>TRIM, TR</td><td>Click the part of an object to cut away: it is trimmed
 back to the nearest crossing objects on either side (every object is a cutting edge, as in
 AutoCAD's quick mode). An object nothing crosses is erased. As the cursor goes over an
@@ -3645,7 +3660,10 @@ layers stay. A press that would leave a wire running through a pin is refused, a
 it.</li>
 <li>Over a <b>grip</b> of a selected object, the square jumps onto the grip and the arrow shows:
 a click there starts stretching it.</li>
-<li>Click an object to add it to the selection; <b>Shift</b>+click removes it. Hold
+<li>Click an object in a <b>group</b> (see Group under Drawing) and the whole group is
+selected, and a window or lasso that takes one of its objects takes them all;
+<b>Ctrl+Shift+A</b> (<b>Pick groups whole</b>, Modify menu) turns that off and on.</li>
+<li>Click an object to add it to the selection; <b>Shift</b>+click removes it (an object of a group: the group). Hold
 <b>Shift</b> for a window or lasso too, and what it catches is removed from the selection
 instead of added (as in AutoCAD).</li>
 <li><b>Window</b>: click in an empty spot, let go, move, and click again. <b>Left to
@@ -4232,6 +4250,8 @@ focus</td></tr>
 <tr><td>Right-click</td><td>In a command: Enter (Bus: a menu of its options, Enter first); with
 none: the drawing's menu</td></tr>
 <tr><td>Delete</td><td>Erase the selection</td></tr>
+<tr><td>Ctrl+Shift+A</td><td>Pick groups whole on/off (a click on an object of a group picks
+the group, or the object alone)</td></tr>
 <tr><td>Ctrl+arrows / Ctrl+Shift+arrows</td><td>Move the selection one snap step / a tenth of one</td></tr>
 <tr><td>Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S</td><td>New / Open / Save / Save as</td></tr>
 <tr><td>Ctrl+W / Ctrl+Q</td><td>Close project / Exit</td></tr>

@@ -709,6 +709,12 @@ nobody understands).
   - **Ctrl+Enter presses OK** in any dialog (0.36.13, the owner: "the same way it is done with
     KanzonasPDF"): its default button, else its button box's OK (`dialog_keys`). KanzonasPDF
     has it in its text windows only; here it is every dialog (my call: what was asked for).
+  - **Groups** (0.37, the owner, Dec 11 2026: "add the ability to group objects"; asked: as
+    AutoCAD's GROUP): GROUP and UNGROUP (`groups.py`, `Entity.group`), a click or window
+    taking the whole group, **Pick groups whole** (Ctrl+Shift+A, as AutoCAD's group selection
+    toggle) to pick one. My calls: a copy is a group of its own (each Array copy its own),
+    Offset's copy none; Trim's pieces stay in the group; an object on a layer off or locked
+    isn't picked with its group; groups go out to DXF as AutoCAD groups and come back in.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

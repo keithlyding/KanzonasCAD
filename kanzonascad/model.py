@@ -275,10 +275,13 @@ def _register(cls):
 
 class Entity:
     kind = "entity"
-    __slots__ = ("id", "layer", "color", "_bbox", "_snaps", "fixed")
+    __slots__ = ("id", "layer", "color", "_bbox", "_snaps", "fixed", "group")
 
     def __init__(self, layer="0", color=BYLAYER, id=None):
         self.id = id
+        # the group it is in (GROUP, 0.37: picked, moved, copied and erased with the others of
+        # its group on its sheet), or None
+        self.group = None
         self.layer = layer
         self.color = color
         self._bbox = None
@@ -295,6 +298,8 @@ class Entity:
             d["color"] = self.color
         if self.fixed:
             d["fixed"] = True
+        if self.group:
+            d["group"] = self.group
         d.update(self._data())
         return d
 
@@ -309,6 +314,7 @@ class Entity:
             raise ValueError("unknown entity kind %r" % d.get("kind"))
         e = cls._from(d, blocks or {}) if cls is Insert else cls._from(d)
         e.fixed = bool(d.get("fixed", False))
+        e.group = d.get("group") or None
         return e
 
     def copy(self, **changes):
@@ -3583,6 +3589,7 @@ class Insert(Entity):
         d = self.to_dict()
         d.update(changes)
         e = Insert._from(d, {self.block: self.defn} if self.defn is not None else {})
+        e.group = d.get("group") or None    # (its group kept, or the one asked for)
         return e
 
     # ---- placing the block's content -----------------------------------------------------
@@ -4988,6 +4995,7 @@ PROJECT_FIELDS = ["Customer", "Project", "Drawing number", "Drawn by", "Drawn da
 
 class Edit:
     """One undoable step: what each touched entity (or sheet) was before and after."""
+    _ungrouping = False     # (group_set: a group taken off, not kept from before)
 
     def __init__(self, project, name):
         self.project = project
@@ -5010,6 +5018,10 @@ class Edit:
         if ent.id is None:
             ent.id = sheet.new_id()
         old = sheet.entities.get(ent.id)
+        if old is not None and old.group and not ent.group and not self._ungrouping:
+            # (an object made anew in its place, a trim's or a stretch's, stays in its group:
+            # only Ungroup takes it out, group_set)
+            ent.group = old.group
         if isinstance(old, Insert) and isinstance(ent, Insert):
             self.pin_moves.append((sheet, pin_keys(old.pin_points()), pin_keys(ent.pin_points())))
         op = self._remember(sheet, ent.id)
@@ -5020,6 +5032,14 @@ class Edit:
     def change(self, sheet, ent):
         """Replace the entity with the same id."""
         return self.add(sheet, ent)
+
+    def group_set(self, sheet, ent, group):
+        """ent put in group (None: in none)."""
+        self._ungrouping = True
+        try:
+            return self.add(sheet, ent.copy(group=group))
+        finally:
+            self._ungrouping = False
 
     def remove(self, sheet, eid):
         if eid not in sheet.entities:

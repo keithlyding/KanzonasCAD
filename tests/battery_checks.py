@@ -79,6 +79,18 @@ def selectable(view, e):
     return view.layer_visible(e.layer) and not view.layer_locked(e.layer)
 
 
+def with_groups(view, ids):
+    """ids with every other selectable object in their groups (0.37), while groups are
+    picked whole: from every entity, not the sheet's groups index."""
+    if not ids or not view.group_pick:
+        return ids
+    ents = view.sheet().entities
+    names = {ents[i].group for i in ids if ents[i].group}
+    if not names:
+        return ids
+    return ids | {e.id for e in ents.values() if e.group in names and selectable(view, e)}
+
+
 def expected_window(view, start, end):
     """Ids a window from start to end (world points) must select, from every entity: dragged
     to the right a window (wholly inside), to the left a crossing (touching)."""
@@ -97,7 +109,7 @@ def expected_window(view, start, end):
         hit = (e.crosses(rect) or e.inside(rect)) if crossing else e.inside(rect)
         if hit:
             out.add(e.id)
-    return out
+    return with_groups(view, out)
 
 
 def expected_lasso(view, points, crossing):
@@ -117,7 +129,7 @@ def expected_lasso(view, points, crossing):
             hit = G.bbox_inside(box, poly.box) and poly.holds(e.outline(), box)
         if hit:
             out.add(e.id)
-    return out
+    return with_groups(view, out)
 
 
 # ---- snaps -------------------------------------------------------------------------------------

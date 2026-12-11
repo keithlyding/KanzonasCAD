@@ -2089,9 +2089,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 q = _spot(v, x)
                 if q is None or x.id in v.sel:
                     continue
+                had = set(v.sel)
                 _click(v, q)
                 assert x.id in v.sel, "a click on %r didn't add it" % (x,)
-                picks.append({x.id})
+                # (with its group, 0.37: a click takes a whole group)
+                assert v.sel - had == BC.with_groups(v, {x.id}) - had, \
+                    "a click on %r added %s, not its group" % (x, sorted(v.sel - had))
+                picks.append(v.sel - had)
                 clicked.append(x)
         elif how < 0.4:                                 # (a window around e: many at once)
             Qt, QPoint, QPointF, QTest = _qt()
@@ -2719,6 +2723,56 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 e.tag(), dev.attrs.get("TAG"))
             BC.CHECKED["dashed polygon belongs to a device"] += 1
         BC.CHECKED["dashed polygon"] += 1
+
+    def op_group():
+        # (0.37: GROUP and UNGROUP through their commands, as a user would). What they must
+        # do, worked out from the objects: GROUP puts what was selected in one new group and
+        # changes nothing else, in one step of Undo; a click on one of them then picks the
+        # whole group (but what is on a layer turned off or locked); UNGROUP of one object
+        # takes all of its group out of it
+        if rnd.random() < 0.3:
+            inside = [e for e in s.entities.values() if e.group]
+            if inside:
+                x = rnd.choice(inside)
+                was = {i for i, e in s.entities.items() if e.group == x.group}
+                v.set_selection({x.id})
+                n = len(p.undo_stack)
+                v.run(C.UngroupCmd)
+                finish()
+                assert all(s.entities[i].group is None for i in was), \
+                    "UNGROUP left objects of the group in it"
+                assert len(p.undo_stack) == n + 1, "UNGROUP took %d steps" % (
+                    len(p.undo_stack) - n)
+                BC.CHECKED["UNGROUP takes the whole group apart"] += 1
+                return
+        cand = [e for e in some(rnd.randint(2, 5)) if not isinstance(e, M.WireCross) and
+                BC.selectable(v, e)]
+        if len(cand) < 2:
+            return
+        ids = {e.id for e in cand}
+        had = {e.group for e in s.entities.values() if e.group}
+        rest = {i: e.to_dict() for i, e in s.entities.items() if i not in ids}
+        v.set_selection(ids)
+        n = len(p.undo_stack)
+        v.run(C.GroupCmd)
+        finish()
+        names = {s.entities[i].group for i in ids}
+        assert len(names) == 1 and None not in names, "GROUP made groups %s" % names
+        assert names.isdisjoint(had), "GROUP used a group's name already taken"
+        assert len(p.undo_stack) == n + 1, "GROUP took %d steps" % (len(p.undo_stack) - n)
+        assert {i: e.to_dict() for i, e in s.entities.items() if i not in ids} == rest, \
+            "GROUP changed an object not selected"
+        BC.CHECKED["GROUP makes one new group"] += 1
+        v.set_selection(set())
+        x = s.entities[rnd.choice(sorted(ids))]
+        q = _spot(v, x)
+        if q is not None:
+            _click(v, q)
+            assert ids <= v.sel and v.sel == BC.with_groups(v, {x.id}), \
+                "a click on an object of a group picked %d of its %d" % (
+                    len(v.sel & ids), len(ids))
+            BC.CHECKED["a click picks the whole group"] += 1
+        v.set_selection(set())
 
     def op_join():
         # (0.26: Join, through its command, as a user would: lines drawn end to end with LINE
@@ -12407,7 +12461,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
-             (op_dash_poly, 2), (op_join, 3), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
+             (op_dash_poly, 2), (op_join, 3), (op_group, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2), (op_terminal_numbers, 2),
@@ -13076,7 +13130,35 @@ def mixed_project(win):
         ed.project_settings({"number_order": "down"})
         ed.sheet_meta(p.sheets[0], number_order="across")
     assert [p.number_order(sh) for sh in p.sheets[:2]] == ["across", "down"]
+    # (0.37) a group made with GROUP: a bar and its hatch, as the owner drew jumpers
+    s0 = p.sheets[0]
+    v.show_sheet(s0.id)
+    with p.edit("a bar and its hatch") as ed:
+        two = [ed.add(s0, M.Polyline([(22, 1), (24, 1), (24, 1.25), (22, 1.25)], True)).id,
+               ed.add(s0, M.Hatch([[(22, 1), (24, 1), (24, 1.25), (22, 1.25)]], "ANSI31",
+                                  45.0, 0.0625)).id]
+    v.set_selection(set(two))
+    v.run(C.GroupCmd)
+    assert len({s0.entities[i].group for i in two} - {None}) == 1, "GROUP made no group"
+    v.set_selection(set())
     return p
+
+
+def dxf_groups_back(sheet, ents):
+    """Each group of sheet came back from its DXF as one group of its own: as many groups,
+    each with a piece or more for each of its objects (0.37)."""
+    mine, back = {}, {}
+    for e in sheet.entities.values():
+        if e.group:
+            mine[e.group] = mine.get(e.group, 0) + 1
+    for e in ents:
+        if e.group:
+            back[e.group] = back.get(e.group, 0) + 1
+    assert len(mine) == len(back), "%d groups out to DXF, %d back" % (len(mine), len(back))
+    assert all(a <= b for a, b in zip(sorted(mine.values()), sorted(back.values()))), \
+        "a group came back from DXF without its objects: %s, %s" % (mine, back)
+    if mine:
+        BC.CHECKED["DXF groups back as groups"] += 1
 
 
 def block_files(folder, rnd, names):
@@ -13192,6 +13274,7 @@ def files(log, out):
         fileio.export_dxf(p, s, dxf)
         ents, rep = fileio.read_dxf(dxf)
         assert len(ents) >= len(s.entities), (s.title, len(ents), len(s.entities))
+        dxf_groups_back(s, ents)
         # (0.20: every symbol and footprint out as a block and back as the same one, its tag
         # and its pins where they were; worked out from the sheet, not the export)
         mine = sorted((e for e in s.inserts() if e.defn is not None),

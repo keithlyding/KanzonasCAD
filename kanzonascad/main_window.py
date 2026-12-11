@@ -558,6 +558,16 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self._cmd_act("erase", "&Erase", C.EraseCmd, "Erase")
         self._cmd_act("trim", "&Trim", C.TrimCmd, "Trim")
         self._cmd_act("join", "&Join", C.JoinCmd, "Join")
+        self._cmd_act("group", "&Group", C.GroupCmd, "Group")
+        self._cmd_act("ungroup", "&Ungroup", C.UngroupCmd, "Ungroup")
+        A("group_pick", "Pick &groups whole", self.toggle_group_pick, checkable=True,
+          shortcut="Ctrl+Shift+A", icon="group_pick",
+          tip="On: a click or window on an object in a group picks the whole group. Off: one "
+              "object at a time (Ctrl+Shift+A)")
+        pick = self.acts["group_pick"]
+        pick.blockSignals(True)     # (checked at start without a message)
+        pick.setChecked(True)
+        pick.blockSignals(False)
         self._cmd_act("simplify", "Simplif&y...", C.SimplifyCmd, "Simplify")
         self._cmd_act("scoot", "Sc&oot", C.ScootCmd, "Scoot")
         self._cmd_act("align_dev", "&Align devices", C.AlignDevicesCmd, "Align")
@@ -927,6 +937,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         m = mb.addMenu("&Modify")
         for k in ("properties", None, "move", "copy", "rotate", "scale", "mirror", "stretch",
                   "array", "array_edit", "offset", "erase", "trim", "join", "simplify", "number", None,
+                  "group", "ungroup", "group_pick", None,
                   "scoot", "align_dev", "align_obj", "distribute", None, "trim_wire", "wire_label", "wire_size", "wire_color", "del_wire", "del_dot", "clean_wires", "del_comp", None,
                   "dim_units", "object_color", "FPLABEL", None, "lay_off", "lay_iso",
                   "lay_on", "lay_lock", "lay_unlock"):
@@ -1019,7 +1030,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["scale"], a["mirror"],
                                  a["stretch"], a["array"], a["array_edit"], a["offset"],
                                  a["erase"], a["trim"], a["join"], a["simplify"],
-                                 a["explode"]]),
+                                 a["explode"], a["group"], a["ungroup"]]),
             ("Clipboard", "small", [a["cut"], a["copy_clip"], a["paste"], a["select_all"]]),
             # (the owner, 0.17.4: "I also need the measuring tool repeated in home and
             # schematic tabs")
@@ -3718,6 +3729,13 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self.library_panel.refresh()
         self._say("Second library: %s" % folder if folder else "No second library")
 
+    def toggle_group_pick(self, on):
+        """Pick groups whole (Ctrl+Shift+A): a click or window on an object in a group takes
+        the whole group, or, off, one object at a time. It holds for every view."""
+        from .view import CadView
+        CadView.group_pick = bool(on)
+        self._say("Groups are picked whole" if on else "Objects in groups are picked one at a time")
+
     def toggle_save_second(self, on):
         """Save new blocks and parts to the second library (a block or part already in one
         is always saved back where it is)."""
@@ -5447,7 +5465,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                   "line", "polyline", "rect", "circle", "circle_d", "circle_2p", "circle_3p",
                   "circle_ttr", "arc", "text", "move", "copy", "rotate",
                   "scale", "mirror", "array", "array_edit", "offset", "dash_box", "dash_poly", "detail", "ladder", "number",
-                  "erase", "trim", "join", "simplify", "paste",
+                  "erase", "trim", "join", "simplify", "paste", "group", "ungroup", "group_pick",
                   "scoot", "align_dev", "align_obj", "distribute", "trim_wire", "wire_label", "wire_size", "wire_color", "del_wire", "del_dot",
                   "clean_wires", "del_comp", "wire_layers"):
             a[k].setEnabled(has)

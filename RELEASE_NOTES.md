@@ -6,6 +6,16 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37
+
+**New**
+- Groups, as in AutoCAD: select objects and use Group (Modify menu, Home tab, or GROUP) and a
+  click or window on any of them picks them all, so they move, copy and erase together. Each
+  object can still be changed by itself. Ungroup takes a group apart.
+- Pick groups whole (Ctrl+Shift+A) turns that off to pick one object of a group.
+- A copy of a group is a group of its own. Groups go out to a DXF as AutoCAD groups, and a
+  DXF's groups come in as groups.
+
 ## 0.36.13
 
 **New**
