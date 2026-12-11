@@ -27,6 +27,9 @@ build fails without them.
   length (two wires drawn as one); they refuse and say where.
 - Terminal count listed the wire leaving one terminal as a tap of another terminal's wire when
   the two were drawn together.
+- Objects on a dashed layer (or made dashed) drawn after a footprint with a label on the same
+  sheet were drawn with dashes far too long, showing one piece or nothing, on the screen, on
+  paper and in a PDF.
 
 ## 0.36.9
 
