@@ -1947,7 +1947,10 @@ across or straight up or down from the last point, with no corner (S again goes 
 corners; the next bus remembers). Started away from a symbol's pins (in open space, or off
 another bus), wire 1 is on top when the bus runs across and on the left when it runs up or
 down, so L1, L2, L3 read top to bottom or left to right. Your first click sets which way it
-runs; a bus started off another bus leaves it square. After a corner the wires turn together,
+runs, or type <b>V</b> (<b>Vertical</b>) or <b>H</b> (<b>Horizontal</b>), before the start or
+any click after, and the next leg leaves that way, up or down or across, toward whichever side
+the pointer is (with S, straight that way); a bus started off another bus or a symbol's pins
+leaves them square. After a corner the wires turn together,
 so the order follows the turn. Press <b>F</b> at any time while drawing to put the other wires
 on the other side. Started on a symbol's pins, the other wires go where its other pins are. <b>W</b> (<b>Swap 1 and 3</b>) swaps phases 1 and 3 where
 the bus lands on a device's pins, to run a motor backward: L1 lands on its third pin and L3 on
@@ -1962,7 +1965,8 @@ Each phase is one wire from its pin to the pin it lands on, so its wire number a
 (brown on the third pin, yellow on the first) go with it. A bus that doesn't land on pins
 draws its wires in order. A <b>right-click</b> while drawing a bus opens a menu: <b>Enter</b>
 (ends the bus, as a right-click does elsewhere), then the options the command line offers
-(Straight, Layers, Other side, Swap 1 and 3, Undo...), then <b>Cancel</b>. <b>L</b> picks each
+(Vertical, Horizontal, Straight, Layers, Other side, Swap 1 and 3, Undo...), then
+<b>Cancel</b>. <b>L</b> picks each
 wire's <b>layer</b>, and so its color:
 <b>Brown, orange, yellow (480 V)</b>, <b>Black, red, blue (208/240 V)</b>, <b>All black</b>,
 <b>Wires</b> (the WIRES layer), or a layer for each wire; the layers it needs are added to the

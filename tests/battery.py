@@ -4863,10 +4863,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         with p.edit("a wire to land on") as ed:
             ed.add(s, M.Wire([o, (o[0] + 3.0 * k, o[1])]))
         want = rnd.choice(srcs)
-        # (by its id: adding the wire can renumber the source arrow's, which replaces it,
-        # 158-1 then 1058-1, the build's seed 836, step 119)
+        # (by its sheet and id: adding the wire can renumber the source arrow's, which
+        # replaces it, 158-1 then 1058-1, the build's seed 836, step 119; ids are a sheet's
+        # own, two sources 136 on pages 1 and 3, seed 11242, step 364)
         win.pick_connector = lambda cands: next(
-            ((sh, c) for sh, c in cands if c.id == want[1].id), None)
+            ((sh, c) for sh, c in cands if sh is want[0] and c.id == want[1].id), None)
         try:
             v.run(C.InsertCmd, lib.get("symbol", WN.ARROWS[1]), {})
             v.input_text(fmt(o))
@@ -9701,9 +9702,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         if run:
                             for w in sw:
                                 if w.num and w.num not in run and w.touches(pp[1 - k], 1e-6):
-                                    m = next((m for m in run if re.fullmatch(
-                                        re.escape(m) + "-" + re.escape(t) + "[a-z]*", w.num)),
-                                        None)
+                                    # (the run's number and the terminal's, or, the run
+                                    # itself out of a terminal, the first feeder's: the
+                                    # owner's "should follow the last tb", 1036-7 run on
+                                    # through TB4-8 giving 1036-8, seed 11231, step 274)
+                                    m = next((m for m in run for b in [m] + [
+                                        m[:i] for i in range(len(m)) if m[i] == "-"]
+                                        if re.fullmatch(re.escape(b) + "-" + re.escape(t) +
+                                                        "[a-z]*", w.num)), None)
                                     if m is not None:
                                         # (a tap of the run, as off a junction: not a
                                         # wire leaving a terminal of its own family)
@@ -10746,6 +10752,66 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert norm(p.to_dict()) == before_doc, "Undo didn't put the stretch back"
         p.redo()
 
+    def op_bus_heading():
+        # (0.36.11, the owner, Dec 11 2026: "For bus wiring starting from nowhere, I want to be
+        # able to specify whether it runs vertically or horizontally": V or H typed, before
+        # the start or after a click; the next leg leaves that way though the click is
+        # farther the other way, wire 1 on the left of an upright bus, on top of one across)
+        a = clear_of_drawing(s.k())
+        if a is None:
+            return
+        k = s.k()
+        vert = rnd.random() < 0.5
+        key = "V" if vert else "H"
+        # (the click farther the other way than the way typed)
+        far, near = rnd.choice([3.0, -3.0]) * k, rnd.choice([1.0, -1.0]) * k
+        to = (a[0] + far, a[1] + near) if vert else (a[0] + near, a[1] + far)
+        r = 2.0 * k
+        if any(True for _e in s.query((min(a[0], to[0]) - r, min(a[1], to[1]) - r,
+                                       max(a[0], to[0]) + r, max(a[1], to[1]) + r))):
+            return                      # (nothing to go round: the way typed, plainly)
+        before = set(s.entities)
+        v.run(C.BusCmd)
+        if v.cmd is None:
+            return
+        cmd = v.cmd
+        if cmd.count != 3 and rnd.random() < 0.5:
+            type_in(v, "3")
+            if v.cmd is not None and getattr(v.cmd, "step", "") == "spacing":
+                v.enter()
+        before_start = rnd.random() < 0.5
+        if before_start:
+            type_in(v, key)
+        type_in(v, fmt(a))
+        if v.cmd is None or v.cmd.toward is not None or v.cmd.tap_start is not None or \
+                v.cmd.from_wires:
+            finish()
+            return                      # (started on pins or wires after all)
+        if not before_start:
+            type_in(v, key)
+        n = len(v.cmd.points)
+        type_in(v, fmt(to))
+        if v.cmd is not None and len(v.cmd.points) == n:
+            finish()
+            return                      # (the click wasn't taken: a symbol in the way)
+        finish()
+        made = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Wire)]
+        if not made:
+            return
+        # (the wire from the start: its first leg)
+        first = next((w for w in made if G.dist(w.points[0], a) < 1e-6 or
+                      G.dist(w.points[-1], a) < 1e-6), None)
+        if first is None:
+            return                      # (joined to something at its start)
+        pts = first.points if G.dist(first.points[0], a) < 1e-6 else first.points[::-1]
+        lead = (pts[0], pts[1])
+        upright = abs(lead[0][0] - lead[1][0]) < 1e-6
+        across = abs(lead[0][1] - lead[1][1]) < 1e-6
+        assert (upright if vert else across), \
+            "Bus with %s typed left its start %s: %s" % (key, "across" if vert else "up or down",
+                                                        pts)
+        BC.CHECKED["Bus: V or H, the first leg that way"] += 1
+
     def op_gauge_edge():
         # (0.36.11, the owner, Dec 11 2026: "the wire gauge and color label should avoid the
         # border. It should treat inside the title block as page bounds": two wires of a size
@@ -11784,7 +11850,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),

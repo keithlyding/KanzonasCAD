@@ -656,6 +656,10 @@ nobody understands).
     as page bounds"): a label's spot must lie inside the zone frame (inside the border and its
     zone letters) and off the corner title block; where no spot there is free, the first one
     on the page is used, and only with none on the page one off it.
+  - **Bus: Vertical (V) / Horizontal (H)** (0.36.11, the owner: "For bus wiring starting from
+    nowhere, I want to be able to specify whether it runs vertically or horizontally"): for the
+    next leg only (typed before the start: the first), up or down or across toward the pointer's
+    side; ignored for a first leg off pins or wires, which leaves them square.
   - **Stretch leaves a symbol the window only partly takes** (0.36.11, the owner: "it's moving
     cr1601 with it"): a departure from AutoCAD's STRETCH, which moves a block whose insertion
     point is in the window (a symbol's is its middle). Texts and circles still go by theirs.
