@@ -647,11 +647,12 @@ class Wire(Polyline):
     it can't go stale; moving a symbol drags the ends that sat on its pins."""
     kind = "wire"
     __slots__ = ("num", "num_lock", "own_num", "labels", "awg", "same_num", "show_color",
-                 "pin_tap", "tap_style", "gauge_at", "by_device", "end_texts")
+                 "pin_tap", "tap_style", "gauge_at", "by_device", "end_texts", "show_gauge")
 
     def __init__(self, points, closed=False, num=None, num_lock=False, own_num=False,
                  labels=(), awg="", same_num=False, show_color=None, pin_tap=False,
-                 tap_style="", gauge_at=(), by_device=None, end_texts=None, **kw):
+                 tap_style="", gauge_at=(), by_device=None, end_texts=None, show_gauge=None,
+                 **kw):
         kw.setdefault("layer", "WIRES")
         super().__init__(points, False, **kw)
         # its wire number (every wire of a connected group has the same: wirenums.py) and
@@ -679,6 +680,11 @@ class Wire(Polyline):
         # toggle-able option on a per-wire basis?")
         # (None: as the project, Project properties, Schematic, "...and its color"; 0.22.4)
         self.show_color = None if show_color is None else bool(show_color)
+        # its gauge written in its gauge label: True, False, or None for its layer's (Layers:
+        # gauge shown; a size of its own shows); off, the label shows its color alone, if that
+        # is shown (the owner, Dec 11 2026: "I can turn off color in a wire's label
+        # individually but not gauge size")
+        self.show_gauge = None if show_gauge is None else bool(show_gauge)
         # a second wire on a pin (a double landing) numbered as a tap off the wire already
         # there: as the project numbers taps, or its own same_num / own_num (the owner, 0.18.5:
         # "Give me the option each time, and changeable")
@@ -715,6 +721,8 @@ class Wire(Polyline):
             d["awg"] = self.awg
         if self.show_color is not None:
             d["show_color"] = self.show_color
+        if self.show_gauge is not None:
+            d["show_gauge"] = self.show_gauge
         if self.pin_tap:
             d["pin_tap"] = True
         if self.tap_style:
@@ -733,7 +741,8 @@ class Wire(Polyline):
                    d.get("own_num", False), d.get("labels") or (), d.get("awg", ""),
                    d.get("same_num", False), d.get("show_color"),
                    d.get("pin_tap", False), d.get("tap_style", ""), d.get("gauge_at") or (),
-                   d.get("by_device"), d.get("end_texts"), dash=d.get("dash"), layer=d.get("layer", "WIRES"), color=d.get("color"),
+                   d.get("by_device"), d.get("end_texts"), show_gauge=d.get("show_gauge"),
+                   dash=d.get("dash"), layer=d.get("layer", "WIRES"), color=d.get("color"),
                    id=d.get("id"))
 
     def length(self):

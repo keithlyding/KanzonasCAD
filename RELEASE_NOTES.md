@@ -6,6 +6,32 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.11
+
+**New**
+- A wire's gauge can be turned off in its label for that wire alone, as its color already
+  could: select the wires and set Gauge in its label in the Properties panel (As its layer,
+  Shown or Off). Off, the label shows only the wire's color if that's shown; Shown, the gauge
+  shows even on a layer whose gauge is hidden.
+
+- Bus: type **V** (Vertical) or **H** (Horizontal), before the start or after any click, to
+  say which way the bus runs from there. A bus started in open space used to go whichever way
+  the pointer was farther.
+- Command line: Enter runs the command highlighted in the list as you type, the first row
+  included, without pressing Down first. A short name or whole name typed exactly is always
+  the first row (AR is Array, ahead of Arc).
+
+**Fixed**
+- Stretching a wire's end straight on past the terminal pin it lands on now carries the wire on
+  through the terminal, so a bus can continue below it to be tapped. It used to go round the
+  terminal and leave it. The bus keeps its number and the wire on the terminal's other side
+  takes the bus's with the terminal's (10005-22).
+- Wire gauge and color labels stay inside the border and off the title block. A label for
+  wires near the sheet's edge could go out over the row letters.
+- Stretch no longer moves a symbol that its window only partly covers. A window over wire ends
+  beside a contact took the contact with them when it reached the contact's middle. A symbol
+  now moves only when the window takes all of it.
+
 ## 0.36.10
 
 **New**

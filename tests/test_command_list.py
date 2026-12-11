@@ -1,7 +1,9 @@
 """The command line's list of commands (Kanzonas-Site help/SPEC.md; the owner, Dec 10 2026:
 from two letters, as KanzonasPDF's CAD command line): it shows from 2 letters, matches the
 start of a name or of a word in it (or a CAD command's short name), the CAD commands first;
-Enter runs a row only after Up or Down, else only a sure match; commands that close a window
+Enter runs the row highlighted (the owner, Dec 11 2026: "whichever option in the drop down that
+is highlighted needs to be able to press enter to select it"), a name typed exactly being the
+first; with no list, only a sure match; commands that close a window
 or take something out only when typed in full; Esc clears what was typed first."""
 import unittest
 
@@ -79,23 +81,40 @@ class CommandListTest(unittest.TestCase):
         if picked.cad:
             self.assertIsInstance(self.v.cmd, C.COMMANDS[picked.cad][0])
 
-    def test_enter_without_arrows_runs_only_a_sure_match(self):
+    def test_enter_runs_the_highlighted_row(self):
         self.type("mirr")
         self.key(Qt.Key_Return)
         self.assertIsInstance(self.v.cmd, C.MirrorCmd)
         self.v.cancel()
         self.type("sh")                                     # two letters, several commands
-        self.key(Qt.Key_Return)
-        self.assertIsNone(self.v.cmd)
-        self.assertEqual(self.edit.selectedText(), "sh")
+        self.assertEqual(self.cl._list.currentRow(), 0)
+        top = self.cl._shown[0]
+        self.key(Qt.Key_Return)                             # (no Up or Down: the first row)
+        self.assertFalse(self.cl.list_shown())
+        self.assertEqual(self.cl.recent[:1], [top.name])    # (run from the list)
+        if self.v.cmd is not None:
+            self.v.cancel()
         self.type("zoom")                                   # a CAD name and menu commands
         self.key(Qt.Key_Return)
         self.assertIsInstance(self.v.cmd, C.ZoomCmd)
 
+    def test_a_name_typed_exactly_is_the_first_row(self):
+        # (AR is Array's short name, DU Dimension units': their rows first, before Arc and
+        # Duct, which come first among the CAD commands)
+        for typed, cad in (("ar", "ARRAY"), ("du", "DIMUNITS"), ("co", "COPY"),
+                           ("mirror", "MIRROR")):
+            self.type(typed)
+            self.assertEqual(self.cl._shown[0].cad, cad, (typed, self.rows()))
+        self.type("ar")
+        self.key(Qt.Key_Return)
+        self.assertIsInstance(self.v.cmd, C.COMMANDS["ARRAY"][0])
+
     def test_several_commands_say_so(self):
+        # (with no list: a name typed into the line in one go, Enter on a word of several)
         msgs = []
         self.cl.add_history = msgs.append
-        self.type("sheet")
+        self.edit.setText("sheet")
+        self.cl.hide_list()
         self.key(Qt.Key_Return)
         self.assertTrue(any("could be several commands" in m for m in msgs), msgs)
 

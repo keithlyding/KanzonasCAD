@@ -4192,6 +4192,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         d = rnd.choice([(0.5, 0.0), (-0.5, 0.0), (0.0, 0.5), (0.0, -1.0), (1.0, 0.5)])
         d = (d[0] * k, d[1] * k)
         before = {x.id: x for x in s.query(rect) if isinstance(x, M.Wire)}
+        syms = {x.id: x for x in s.query(rect) if isinstance(x, M.Insert)}
         n0 = len(p.undo_stack)
         v.run(C.StretchCmd)
         type_in(v, fmt(rect[:2]), fmt(rect[2:]), fmt(q), fmt((q[0] + d[0], q[1] + d[1])))
@@ -4224,6 +4225,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         "Stretch: an end at %s didn't go to %s" % (
                             x.points[i], want)
         BC.CHECKED["stretch moves the ends in the window"] += 1
+        # (0.36.11, the owner: "I'm trying to stretch these two wires and it's moving cr1601
+        # with it": a symbol moves only when the window takes all of it)
+        for x in syms.values():
+            bb = x.bbox()
+            got = s.entities.get(x.id)
+            if got is None or (inside(bb[:2]) and inside(bb[2:])):
+                continue
+            assert G.dist(got.pos, x.pos) < 1e-9, \
+                "Stretch moved %s (%s), not wholly in its window" % (
+                    x.attrs.get("TAG") or x.block, x.id)
+            BC.CHECKED["stretch leaves a symbol not wholly in its window"] += 1
 
     def pulled_on(want):
         # (0.18.3, the owner's choice: an end left less than wires.PULL from a pin or another
@@ -4540,7 +4552,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert now is not None and now.awg == want, (typed, now and now.awg)
         lay = p.layers.get(now.layer)
         g = now.awg or (lay.awg if lay is not None else "")
-        if p.settings.get("wire_gauge_shown", True) and g:
+        if p.settings.get("wire_gauge_shown", True) and g and now.show_gauge is not False:
             # (its gauge shown: the label of its run, or of the wires side by side with it of
             # that gauge, starts with it; the color only where asked, 0.18.3, the owner: "I
             # don't think we need to include the wire color")
@@ -4548,6 +4560,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             got = [t.text for t in wirenums.gauge_labels(p, s)]
             assert any(t == text or t.startswith(text + " ") for t in got), (text, now.layer)
         BC.CHECKED["wire size as typed"] += 1
+        BC.gauge_label_choices(p, s)
 
     def op_wire_label():
         # (0.17.2: Wire number label: a click on a wire shows its number there too, its
@@ -4850,8 +4863,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         with p.edit("a wire to land on") as ed:
             ed.add(s, M.Wire([o, (o[0] + 3.0 * k, o[1])]))
         want = rnd.choice(srcs)
+        # (by its sheet and id: adding the wire can renumber the source arrow's, which
+        # replaces it, 158-1 then 1058-1, the build's seed 836, step 119; ids are a sheet's
+        # own, two sources 136 on pages 1 and 3, seed 11242, step 364)
         win.pick_connector = lambda cands: next(
-            ((sh, c) for sh, c in cands if c is want[1]), None)
+            ((sh, c) for sh, c in cands if sh is want[0] and c.id == want[1].id), None)
         try:
             v.run(C.InsertCmd, lib.get("symbol", WN.ARROWS[1]), {})
             v.input_text(fmt(o))
@@ -4958,6 +4974,45 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert why is None, why
         BC.CHECKED["a source's wire keeps its page's number"] += 1
 
+    def op_gauge_label():
+        # (0.36.11: Gauge in its label set in the Properties panel for one to three wires, as
+        # the owner would: As its layer, Shown or Off; now and then the project's colors or a
+        # wire's own color turned on too, so a label of the color alone is seen. Each wire's
+        # label then as its choices say, one Undo step)
+        from kanzonascad import props_panel as PP
+        ws = s.wires()
+        if not ws:
+            return
+        if rnd.random() < 0.3:
+            with p.edit("wire colors") as ed:
+                ed.project_settings({"wire_color_shown": not p.settings.get("wire_color_shown")})
+        want = rnd.choice([None, True, False])
+        # (Off on wires that show a label now, where there are some: else it would change
+        # nothing on screen and catch nothing; with it put back, seed 11203 picked Off six
+        # times on unlabeled wires and passed)
+        wirenums.gauge_labels(p, s)
+        owned = {i for _t, _m, runs in (getattr(s, "_gauge_owners", None) or (None, []))[1]
+                 for run in runs for i in run}
+        pool = [w for w in ws if w.id in owned] if want is False else ws
+        pick = rnd.sample(pool or ws, min(len(pool or ws), rnd.randint(1, 3)))
+        if rnd.random() < 0.3:
+            with p.edit("a wire's color in its label") as ed:
+                w0 = s.entities[pick[0].id]
+                ed.change(s, w0.copy(show_color=not w0.show_color))
+        props_fill([w.id for w in pick])
+        if "gauge_label" not in win.props_panel.widgets:
+            return
+        if all(s.entities[w.id].show_gauge == want for w in pick):
+            return
+        n_undo = len(p.undo_stack)
+        props_set("gauge_label", want)
+        got = [s.entities[w.id].show_gauge for w in pick]
+        assert all(g == want for g in got), "Gauge in its label %r left %r" % (want, got)
+        assert len(p.undo_stack) == n_undo + 1, "Gauge in its label: not one step"
+        BC.CHECKED["gauge in its label as picked (%s)" % {None: "as its layer", True: "shown",
+                                                          False: "off"}[want]] += 1
+        BC.gauge_label_choices(p, s)
+
     def op_wire_color():
         # (0.18.4: Wire color label on the selected wires: on when any is off, else off;
         # worked out from the wires before)
@@ -4981,6 +5036,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert got.show_color == want, "Wire color label left a wire %s" % (
                     "showing" if got.show_color else "hiding")
         BC.CHECKED["wire color label as asked"] += 1
+        BC.gauge_label_choices(p, s)
 
     def op_fp_label_color():
         # (0.18.7: Panel settings, Footprint label color: every footprint's labels take it, or
@@ -5911,6 +5967,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return M.gauge_text(e.awg)
         if key == "color_label":
             return e.show_color
+        if key == "gauge_label":
+            return e.show_gauge
         if key == "wire_num":
             return e.num or ""
         if key == "wire_lock":
@@ -6146,6 +6204,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             QMessageBox.information = real_info
             win.__dict__.pop("ask_cross_reference", None)
         said = win.statusBar().currentMessage()
+        if key in ("gauge_label", "color_label", "gauge"):
+            BC.gauge_label_choices(p, s)
         if renum is not None:
             # (as the number typed on the wire: asked only when another wire has it; not
             # taken only when that question is cancelled or the wire has no open end for a
@@ -9632,6 +9692,32 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 sw = list(sh.wires()) if sw is None else sw
                 j = BC._junction_under(sw, dict(e.pin_points()))
                 if j is None:
+                    # (0.36.11: or a run going on through one of its pins, ends elsewhere, a
+                    # wire leaving its other pin: numbered so as off a junction, 113-29 off
+                    # 113 run on through TB9-29's pin 1, seed 836, step 74)
+                    pp = [q for _n, q in e.pin_points()]
+                    for k, q in enumerate(pp):
+                        run = {w.num for w in sw if w.num and w.touches(q, 1e-6) and not any(
+                            G.dist(q, x) <= 1e-6 for x in (w.points[0], w.points[-1]))}
+                        if run:
+                            for w in sw:
+                                if w.num and w.num not in run and w.touches(pp[1 - k], 1e-6):
+                                    # (the run's number and the terminal's, or, the run
+                                    # itself out of a terminal, the first feeder's: the
+                                    # owner's "should follow the last tb", 1036-7 run on
+                                    # through TB4-8 giving 1036-8, seed 11231, step 274)
+                                    m = next((m for m in run for b in [m] + [
+                                        m[:i] for i in range(len(m)) if m[i] == "-"]
+                                        if re.fullmatch(re.escape(b) + "-" + re.escape(t) +
+                                                        "[a-z]*", w.num)), None)
+                                    if m is not None:
+                                        # (a tap of the run, as off a junction: not a
+                                        # wire leaving a terminal of its own family)
+                                        jtap[w.num] = m
+                                        made.discard(w.num)
+                                        BC.CHECKED["terminal count: a branch off a run "
+                                                   "through a terminal's pin"] += 1
+                            break
                     continue
                 run = BC.run_numbers_at(sw, j)
                 for w in sw:
@@ -10591,6 +10677,257 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 off(n, m, TAP_END.pattern) for n in nums for m in nums if n != m), \
                 "wires through two terminals, numbers of their own: %s" % nums
             BC.CHECKED["wires leaving a terminal: numbers of their own"] += 1
+
+    def op_terminal_through():
+        # (0.36.11, the owner, Dec 11 2026: "I tried stretching the wire that was already going
+        # to the tb. I would like to be able to go through, so I can continue my bus": a wire
+        # coming down onto a terminal's pin, another leaving its other pin; the first one's end
+        # grip dragged straight on down past the pin. It stays on the pin, straight, and the
+        # terminal's other side is untouched; the bus keeps its number, the wire leaving the
+        # terminal takes the bus's and the terminal's; one Undo step)
+        a = clear_of_drawing(s.k())
+        if a is None:
+            return
+        k = s.k()
+        before = set(s.entities)
+        v.run(C.InsertCmd, lib.get("symbol", "Terminal"), {"TAG": "TB" + str(rnd.randint(1, 9))})
+        v.input_text(fmt((a[0] + 2.0 * k, a[1])))
+        finish()
+        new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        if len(new) != 1:
+            return
+        t = new[0]
+        if rnd.random() < 0.7:
+            with p.edit("terminal number") as ed:
+                ed.change(s, t.copy(attrs=dict(t.attrs, TERM=str(rnd.randint(1, 40)))))
+        t = s.entities[t.id]
+        (n1, q1), (n2, q2) = sorted(t.pin_points(), key=lambda np_: np_[1])
+        if abs(q1[1] - q2[1]) > 1e-6:
+            return                      # (a terminal turned upright: not this step's shape)
+        made = []
+        for u, w_ in (((q1[0], q1[1] + 2.0 * k), q1), (q2, (q2[0] + 3.0 * k, q2[1]))):
+            got_before = set(s.entities)
+            v.run(C.WireCmd)
+            type_in(v, fmt(u), fmt(w_))
+            finish()
+            got = [e for i, e in s.entities.items() if i not in got_before and
+                   isinstance(e, M.Wire)]
+            if len(got) != 1:
+                return
+            made.append(got[0].id)
+        bus = s.entities[made[0]]
+        if [tuple(q) for q in bus.points] != [(q1[0], q1[1] + 2.0 * k), tuple(q1)]:
+            return                      # (drawn another way: a pin or wire in the way)
+        end = (q1[0], q1[1] - rnd.choice([1.0, 2.0, 3.5]) * k)
+        if any(isinstance(e, (M.Insert, M.Wire)) and e.id not in made and e.id != t.id
+               for e in s.query((end[0] - 0.01, end[1] - 0.01, end[0] + 0.01, q1[1] - 0.01))):
+            return                      # (something below: not a clear way down)
+        n_undo = len(p.undo_stack)
+        before_doc = norm(p.to_dict())
+        v.set_selection({bus.id})
+        j = len(bus.points) - 1
+        v.run(C.GripCmd, bus, j, [])
+        type_in(v, fmt(end))
+        finish()
+        got = s.entities.get(bus.id)
+        assert got is not None and [tuple(q) for q in got.points] == [
+            (q1[0], q1[1] + 2.0 * k), end], "a wire stretched on through terminal pin %s took " \
+            "%s" % (n1, got and got.points)
+        assert not any(G.dist_to_segment(q2, a_, b_) <= 1e-6
+                       for a_, b_ in zip(got.points, got.points[1:])), \
+            "a wire stretched through a terminal touches its other pin"
+        BC.CHECKED["a wire stretched on through its terminal's pin: straight, stays on it"] += 1
+        out = s.entities.get(made[1])
+        term = (t.attrs.get("TERM") or "").strip()
+        if wirenums.enabled(p) and wirenums.terminal_mode(p) == "suffix" and term and \
+                out is not None and got.num and out.num and not got.num_lock and \
+                not out.num_lock and not out.own_num and not wirenums.tag_named(p, got) and \
+                not wirenums.tag_named(p, out) and not wirenums.by_io_address(p):
+            assert out.num == got.num + "-" + term, "through terminal %s: the bus %s, the wire " \
+                "leaving it %s (not %s-%s)" % (term, got.num, out.num, got.num, term)
+            BC.CHECKED["a bus through a terminal keeps its number, the wire leaving takes "
+                       "it and the terminal's"] += 1
+        assert len(p.undo_stack) == n_undo + 1, "stretched through a terminal: not one step"
+        p.undo()
+        assert norm(p.to_dict()) == before_doc, "Undo didn't put the stretch back"
+        p.redo()
+
+    def op_bus_heading():
+        # (0.36.11, the owner, Dec 11 2026: "For bus wiring starting from nowhere, I want to be
+        # able to specify whether it runs vertically or horizontally": V or H typed, before
+        # the start or after a click; the next leg leaves that way though the click is
+        # farther the other way, wire 1 on the left of an upright bus, on top of one across)
+        a = clear_of_drawing(s.k())
+        if a is None:
+            return
+        k = s.k()
+        vert = rnd.random() < 0.5
+        key = "V" if vert else "H"
+        # (the click farther the other way than the way typed)
+        far, near = rnd.choice([3.0, -3.0]) * k, rnd.choice([1.0, -1.0]) * k
+        to = (a[0] + far, a[1] + near) if vert else (a[0] + near, a[1] + far)
+        r = 2.0 * k
+        if any(True for _e in s.query((min(a[0], to[0]) - r, min(a[1], to[1]) - r,
+                                       max(a[0], to[0]) + r, max(a[1], to[1]) + r))):
+            return                      # (nothing to go round: the way typed, plainly)
+        before = set(s.entities)
+        v.run(C.BusCmd)
+        if v.cmd is None:
+            return
+        cmd = v.cmd
+        if cmd.count != 3 and rnd.random() < 0.5:
+            type_in(v, "3")
+            if v.cmd is not None and getattr(v.cmd, "step", "") == "spacing":
+                v.enter()
+        before_start = rnd.random() < 0.5
+        if before_start:
+            type_in(v, key)
+        type_in(v, fmt(a))
+        if v.cmd is None or v.cmd.toward is not None or v.cmd.tap_start is not None or \
+                v.cmd.from_wires:
+            finish()
+            return                      # (started on pins or wires after all)
+        if not before_start:
+            type_in(v, key)
+        n = len(v.cmd.points)
+        type_in(v, fmt(to))
+        if v.cmd is not None and len(v.cmd.points) == n:
+            finish()
+            return                      # (the click wasn't taken: a symbol in the way)
+        finish()
+        made = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Wire)]
+        if not made:
+            return
+        # (the wire from the start: its first leg)
+        first = next((w for w in made if G.dist(w.points[0], a) < 1e-6 or
+                      G.dist(w.points[-1], a) < 1e-6), None)
+        if first is None:
+            return                      # (joined to something at its start)
+        pts = first.points if G.dist(first.points[0], a) < 1e-6 else first.points[::-1]
+        lead = (pts[0], pts[1])
+        upright = abs(lead[0][0] - lead[1][0]) < 1e-6
+        across = abs(lead[0][1] - lead[1][1]) < 1e-6
+        assert (upright if vert else across), \
+            "Bus with %s typed left its start %s: %s" % (key, "across" if vert else "up or down",
+                                                        pts)
+        BC.CHECKED["Bus: V or H, the first leg that way"] += 1
+
+    def op_command_list():
+        # (0.36.11, the owner, Dec 11 2026: "whichever option in the drop down that is
+        # highlighted needs to be able to press enter to select it"): a CAD command's short name
+        # typed, or two letters of one, in the command line as keys; its list highlights the
+        # first row, a short name typed exactly being that row, and Enter runs it
+        from PySide6.QtCore import QEvent, Qt as _Qt
+        from PySide6.QtGui import QKeyEvent
+        from kanzonascad import commandline as CL
+        cl = win.cmdline
+        if v.cmd is not None or cl.commands is None:
+            return
+        cads = [en for en in cl.commands() if en.cad and en.enabled()]
+        shorts = [(x, en) for en in cads for x in en.shorts if len(x) >= 2 and x.isalpha()]
+        if not shorts:
+            return
+        x, en = rnd.choice(shorts)
+        typed = x.lower() if rnd.random() < 0.7 else x[:2].lower()
+        cl.edit.setFocus()
+        cl.edit.clear()
+        for ch in typed:
+            cl.edit.insert(ch)
+            cl.edit.textEdited.emit(cl.edit.text())
+        if not cl.list_shown():
+            cl.edit.clear()
+            return
+        shown = list(cl._shown)
+        assert cl._list.currentRow() == 0, "the command list: no row highlighted to start"
+        t = CL.fold(typed).strip()
+        exact = [e for e in shown if CL.fold(e.name).strip() == t or
+                 any(CL.fold(y).strip() == t for y in e.shorts)]
+        if exact:
+            assert shown[0] is exact[0], "the command list: %r typed, %s first, not %s" % (
+                typed, shown[0].name, exact[0].name)
+            BC.CHECKED["command list: a short name typed exactly is the first row"] += 1
+        top = shown[0]
+        if not top.cad:
+            cl.edit.clear()
+            cl.hide_list()
+            return                      # (a menu command: not run here)
+        cl.eventFilter(cl.edit, QKeyEvent(QEvent.Type.KeyPress, _Qt.Key_Return,
+                                          _Qt.KeyboardModifier.NoModifier))
+        assert not cl.list_shown(), "the command list still open after Enter"
+        assert cl.recent[:1] == [top.name], "Enter on %r ran %s, not the row highlighted, %s" % (
+            typed, cl.recent[:1], top.name)
+        BC.CHECKED["command list: Enter runs the row highlighted"] += 1
+        if v.cmd is not None:
+            v.cancel()
+
+    def op_gauge_edge():
+        # (0.36.11, the owner, Dec 11 2026: "the wire gauge and color label should avoid the
+        # border. It should treat inside the title block as page bounds": two wires of a size
+        # drawn in from the sheet's left edge, turning down a little way (the photo's, their
+        # bundle's label out over the row letters), or along the title block's top; with
+        # nothing else near, every label of theirs inside the zones and off the title block)
+        k = s.k()
+        page = s.zone_frame()
+        tb = None
+        if not s.reserve and s is not p.title_block:
+            from kanzonascad.sheetframe import title_block_rect
+            tb = title_block_rect(p, s)
+        paths = []
+        if tb is not None and rnd.random() < 0.4:
+            area = (tb[0] - 4.5 * k, tb[3], tb[2], tb[3] + 1.0 * k)
+            for j in range(2):
+                y = tb[3] + (0.12 + 0.25 * j) * k
+                paths.append([(tb[0] - 4.0 * k, y), (tb[2] - 0.2 * k, y)])
+        else:
+            y = page[1] + rnd.uniform(2.0, max(2.0, (page[3] - page[1]) / k - 1.5)) * k
+            if tb is not None and y - 1.2 * k < tb[3] and page[0] + 2.0 * k > tb[0]:
+                return
+            area = (page[0], y - 1.2 * k, page[0] + 2.0 * k, y + 0.6 * k)
+            for j, r in enumerate((1.3, 1.1)):
+                yy = y - 0.25 * j * k
+                paths.append([(page[0] + 0.25 * k, yy), (page[0] + r * k, yy),
+                              (page[0] + r * k, yy - 0.6 * k)])
+        if area[0] < page[0] or area[2] > page[2] or area[1] < page[1] or area[3] > page[3]:
+            return
+        if any(True for _e in s.query(area)):
+            return                      # (only with the edge's room free)
+        made = []
+        for pts in paths:
+            got_before = set(s.entities)
+            v.run(C.WireCmd)
+            type_in(v, *[fmt(q) for q in pts])
+            finish()
+            got = [e for i, e in s.entities.items() if i not in got_before and
+                   isinstance(e, M.Wire)]
+            if len(got) != 1:
+                return
+            made.append(got[0].id)
+        # (as the photo's: on two layers of a gauge and a color each, the colors shown, the
+        # label long enough to reach past the border: "14 AWG BLU/WHT, BLU")
+        lays = (("EDGE 24VDC BLU-WHT", "BLU/WHT"), ("EDGE 24VDC BLU", "BLU"))
+        with p.edit("wire size") as ed:
+            for name, color in lays:
+                if name not in p.layers:
+                    ed.layer(name, None, M.Layer(name, "#0000ff", awg="14",
+                                                 wire_color=color).to_dict())
+            for j, i in enumerate(made):
+                ed.change(s, s.entities[i].copy(awg=rnd.choice(["14", "16", "12"]),
+                                                layer=lays[j % 2][0], show_color=True,
+                                                show_gauge=None))
+        if not p.settings.get("wire_gauge_shown", True) or any(
+                not p.layers[n].visible for n, _c in lays if n in p.layers):
+            return
+        mine = [t for t, _m, runs in wirenums.gauge_owners(p, s)
+                if any(i in made for run in runs for i in run)]
+        assert mine, "wires of a size by the edge: no label"
+        for t in mine:
+            b = t.bbox()
+            assert page[0] <= b[0] and page[1] <= b[1] and b[2] <= page[2] and \
+                b[3] <= page[3], "gauge label %r at %s, outside the zones %s" % (t.text, b, page)
+            assert tb is None or not (b[0] < tb[2] and b[2] > tb[0] and b[1] < tb[3] and
+                                      b[3] > tb[1]), \
+                "gauge label %r at %s, on the title block %s" % (t.text, b, tb)
+        BC.CHECKED["gauge labels by the edge: inside the zones, off the title block"] += 1
 
     def junction_numbers(before_wires, after_wires, t, run, branch, shape, loose=(), others=()):
         """A terminal put on a junction: its wires as before, but the branch's number, worked
@@ -11561,7 +11898,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -11967,6 +12304,10 @@ def mixed_project(win):
         w0 = next(iter(p.sheets[0].wires()), None)
         if w0 is not None:
             ed.change(p.sheets[0], w0.copy(show_color=True))
+        w1 = next(iter(w for w in p.sheets[0].wires() if w0 is not None and w.id != w0.id), None)
+        if w1 is not None:
+            # (0.36.11: a wire's gauge off in its label)
+            ed.change(p.sheets[0], w1.copy(show_gauge=False))
     with p.edit("notes") as ed:
         s = p.sheets[0]
         ed.add(s, M.Leader([(14, 9), (15, 10), (16, 10)], "SEE NOTE 1"))

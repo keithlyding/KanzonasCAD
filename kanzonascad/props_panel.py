@@ -44,6 +44,7 @@ COLORS = (("ByLayer", M.BYLAYER), ("White/black", M.ADAPTIVE), ("Red", "#ff0000"
           ("Yellow", "#ffff00"), ("Green", "#00ff00"), ("Cyan", "#00ffff"),
           ("Blue", "#0000ff"), ("Magenta", "#ff00ff"))
 COLOR_LABELS = (("As the project", None), ("Shown", True), ("Off", False))
+GAUGE_LABELS = (("As its layer", None), ("Shown", True), ("Off", False))
 BY_DEVICE = (("As its layer", None), ("Yes", True), ("No", False))
 KIND_NAMES = {"symbol": "Symbol", "footprint": "Footprint", "block": "Block", "wire": "Wire",
               "text": "Text", "mtext": "Multiline text", "line": "Line", "circle": "Circle",
@@ -576,6 +577,10 @@ def wire_fields(win, project, sheet, ents):
         if cur.show_color != value:
             ed.change(s, cur.copy(show_color=value))
 
+    def gauge_label_put(ed, s, cur, value):
+        if cur.show_gauge != value:
+            ed.change(s, cur.copy(show_gauge=value))
+
     def by_device_put(ed, s, cur, value):
         # (its cable's: every wire of its group, as Lock number)
         got = wirenums.group_of(project, s, cur)
@@ -619,6 +624,10 @@ def wire_fields(win, project, sheet, ents):
               tip="Numbering leaves its number alone (every wire of its number)"),
         Field("gauge", "Gauge", "text", lambda e: M.gauge_text(e.awg), gauge_put,
               blank=blank, tip="Its own size (14, 1/0, 250 kcmil); blank: its layer's"),
+        Field("gauge_label", "Gauge in its label", "choice", lambda e: e.show_gauge,
+              gauge_label_put, choices=GAUGE_LABELS,
+              tip="Its gauge written in its gauge label: as its layer shows it (Layers), or "
+                  "this wire's own; off, the label shows its color alone, if that's shown"),
         Field("color_label", "Color in its label", "choice", lambda e: e.show_color,
               color_put, choices=COLOR_LABELS,
               tip="Its insulation color written in its gauge label: as Project properties "

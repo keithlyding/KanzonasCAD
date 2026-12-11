@@ -103,11 +103,14 @@ or short name (L, CO, RO...) and press Enter or Space. From two letters typed, a
 commands</b> opens above it: the commands whose name, or a word in it, starts with what you
 typed ("lay" finds Layers and Hide layer, never Ladder), capitals and accents ignored. The
 command-line commands come first ("Rotate   RO   (CAD)"), then the menus' commands, with their
-menu and shortcut ("Layers   (Project)"), those you used last first. Commands you can't use
-now are left out. Click a row to run it, or press Up or Down and then Enter. Without Up or
-Down, Enter runs only a sure match: a short name, a command's whole name, or with three letters
-or more the start of only one command's name; otherwise nothing runs, the text stays selected
-and the command line says why ("could be several commands"). Commands that close a window or
+menu and shortcut ("Layers   (Project)"), those you used last first; a short name or whole
+name typed exactly is the first row (AR: Array, before Arc). Commands you can't use now are left
+out. The highlighted row, the first to start, is the one <b>Enter</b> runs; Up and Down move
+the highlight, and a click runs a row. Space runs a row only after Up or Down (a name can have
+a space in it). With no list (a name typed in one go, or pasted), Enter runs only a sure match:
+a short name, a command's whole name, or with three letters or more the start of only one
+command's name; otherwise nothing runs, the text stays selected and the command line says why
+("could be several commands"). Commands that close a window or
 take something out (Exit, Close project, Close this window, Delete sheet, Delete, Cut) run only
 when you type their whole name, and are listed only then. <b>Esc</b> clears what you typed (and
 the list); pressed again, it cancels the command running or what is selected. Enter on an
@@ -380,13 +383,20 @@ shows it. The label shows the wire's insulation color too (<b>10 AWG BRN</b>) on
 when <b>...and its color</b> under that setting is ticked (off to start). <b>Wire color
 label</b> (WIRECOLOR, WCL; Modify menu, Schematic tab: Edit wires, on Wire size's button) turns the color the other way
 on the wires you select or click: on where the project leaves it off, off where it shows it;
-again, and it goes back. A wire keeps that choice whatever the project setting says. Wires
+again, and it goes back. A wire keeps that choice whatever the project setting says. Its
+gauge can be turned off or on for it alone too: select the wires and set <b>Gauge in its
+label</b> in the Properties panel (<b>As its layer</b>, <b>Shown</b> or <b>Off</b>). Off, the
+label shows only its color when that is shown (<b>BLU</b>), else no label at all; Shown, its
+gauge shows even where its layer's <b>Gauge shown</b> is No. <b>Show a wire layer's gauge
+beside its wires</b> off still turns every label off. Wires
 side by side of one gauge (within 3/4" of each other on paper, running along each other: a
 starter's conductors to its drive, a bus) show it <b>once</b>: a thin oval drawn across them
 where they run side by side, with a leader out at 45 degrees to the label, level; where there
 is no clear spot for that, beside the outside one (the rightmost of upright wires, the lowest
 of those across). The colors shown of them are listed once each in order across them (<b>12
-AWG BRN, ORG, YEL</b>). The labels and ovals can't be selected; to put one somewhere else,
+AWG BRN, ORG, YEL</b>). Labels stay on the page: inside the border and its row and column
+letters, and off the title block, unless the wire has no spot there at all. The labels and
+ovals can't be selected; to put one somewhere else,
 run <b>Scoot</b> and click it (see Scoot): it slides along its own wire and stays there.
 <b>Gauge and color shown</b>, On
 every wire, puts it back on each. The layers a bus adds (WIRE BROWN,
@@ -1717,7 +1727,8 @@ readable), as in its attributes window.</li>
 <li><b>Wire</b>: its <b>Wire number</b> (one wire at a time: typed, it is locked, and a number
 another wire has asks whether it is a cross-reference, as the Wire number window does),
 <b>Lock number</b>, <b>Named by device</b> and the <b>Label at</b> each end on a device (see
-Ethernet cables named by device), its <b>Gauge</b> (blank: its layer's), <b>Color in its label</b> (as the
+Ethernet cables named by device), its <b>Gauge</b> (blank: its layer's), <b>Gauge in its
+label</b> (as its layer, shown or off: see Wire gauge and color), <b>Color in its label</b> (as the
 project, shown or off: Wire color label) and its length.</li>
 <li><b>Text</b>: its wording and <b>Height</b> on paper (a multi-line note's lines are shown;
 double-click it to edit them). <b>Line</b>: its <b>Length</b> (kept from its first point) and
@@ -1939,7 +1950,10 @@ across or straight up or down from the last point, with no corner (S again goes 
 corners; the next bus remembers). Started away from a symbol's pins (in open space, or off
 another bus), wire 1 is on top when the bus runs across and on the left when it runs up or
 down, so L1, L2, L3 read top to bottom or left to right. Your first click sets which way it
-runs; a bus started off another bus leaves it square. After a corner the wires turn together,
+runs, or type <b>V</b> (<b>Vertical</b>) or <b>H</b> (<b>Horizontal</b>), before the start or
+any click after, and the next leg leaves that way, up or down or across, toward whichever side
+the pointer is (with S, straight that way); a bus started off another bus or a symbol's pins
+leaves them square. After a corner the wires turn together,
 so the order follows the turn. Press <b>F</b> at any time while drawing to put the other wires
 on the other side. Started on a symbol's pins, the other wires go where its other pins are. <b>W</b> (<b>Swap 1 and 3</b>) swaps phases 1 and 3 where
 the bus lands on a device's pins, to run a motor backward: L1 lands on its third pin and L3 on
@@ -1954,7 +1968,8 @@ Each phase is one wire from its pin to the pin it lands on, so its wire number a
 (brown on the third pin, yellow on the first) go with it. A bus that doesn't land on pins
 draws its wires in order. A <b>right-click</b> while drawing a bus opens a menu: <b>Enter</b>
 (ends the bus, as a right-click does elsewhere), then the options the command line offers
-(Straight, Layers, Other side, Swap 1 and 3, Undo...), then <b>Cancel</b>. <b>L</b> picks each
+(Vertical, Horizontal, Straight, Layers, Other side, Swap 1 and 3, Undo...), then
+<b>Cancel</b>. <b>L</b> picks each
 wire's <b>layer</b>, and so its color:
 <b>Brown, orange, yellow (480 V)</b>, <b>Black, red, blue (208/240 V)</b>, <b>All black</b>,
 <b>Wires</b> (the WIRES layer), or a layer for each wire; the layers it needs are added to the
@@ -2062,7 +2077,10 @@ line says so).</li>
 pin too, but the wire on its way there never passes through a pin or another wire's end it
 didn't touch before: it takes another square way, else round the symbols, else any square way
 through the gaps between the pins, else a straight slanted piece; the preview shows the plain
-drag), Trim and Erase work on
+drag). An end on a terminal strip's terminal pin dragged straight on past it is the one
+exception: the wire stays on that pin and carries on through it, so a bus coming down onto a
+terminal goes on below it to be tapped (unless it would touch the terminal's other side). Trim
+and Erase work on
 them (trimmed pieces stay wires), and they print and export (DXF) as polylines.</li>
 </ul>
 
@@ -2267,7 +2285,9 @@ Through a second terminal the wire follows the last terminal: the first wire's n
 that terminal's, 2011-11 into TB903-4 gives 2011-4 (a number you typed on the wire between,
 555, gives 555-4). A
 terminal on a junction (placed on a tee of a run and a drop) feeds the branch from the run: the
-run keeps its number, the branch takes it with the terminal's, 2011-31. Renumber the terminal
+run keeps its number, the branch takes it with the terminal's, 2011-31. So does a wire run on
+through one of a terminal's pins (its end stretched straight on past it): it keeps its number
+(10005), the wire on the terminal's other side takes 10005-22. Renumber the terminal
 and its wire follows. A branch that goes on through a destination or source arrow (or an
 off-sheet connector) lands where the wire past its other arrows of that name lands: the
 terminal plan's External to, the hole plan and the Device wiring list name that device
@@ -2988,8 +3008,9 @@ the originals (the mirrored objects show while it asks). Text stays readable.</t
 <tr><td>Stretch</td><td>STRETCH, S</td><td>Drag a crossing window over the ends to move (the
 three ends of a bus, say), then a base point and where it goes. Wire ends in the window move
 and their wires stay square (a corner slides along, or a jog is added); a line's ends and a
-polyline's corners in it move; an object wholly in it, and a symbol, text or circle whose
-insertion point or center is in it, moves whole (wires on a symbol's pins follow). A wire
+polyline's corners in it move; an object wholly in it, and a text or circle whose
+insertion point or center is in it, moves whole; a symbol moves only when the window takes all
+of it (wires on its pins follow), so a window over wire ends beside a contact leaves it. A wire
 end it leaves less than 0.01" from a pin or another wire is put on it. One step.
 </td></tr>
 <tr><td>Array</td><td>ARRAY, AR</td><td>Copies of the selected objects in rows and columns

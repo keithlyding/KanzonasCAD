@@ -1373,8 +1373,9 @@ def stretched(sheet, rect, dx, dy):
     """STRETCH (as AutoCAD's): what a crossing window rect (x0, y0, x1, y1) moved by dx, dy
     does: an object wholly inside moves; a wire's ends inside move, its next corner sliding
     along so it stays square (Wire.end_moved: a bus's three ends stretched together, the owner,
-    0.18); a line's ends and a polyline's corners inside move; a symbol, text, circle... whose
-    insertion point or center is inside moves (wires on a symbol's pins follow it). Returns
+    0.18); a line's ends and a polyline's corners inside move; a text, circle... whose
+    insertion point or center is inside moves; a symbol only wholly inside (wires on its pins
+    follow it). Returns
     the changed copies."""
     x0, y0, x1, y1 = rect
 
@@ -1404,7 +1405,10 @@ def stretched(sheet, rect, dx, dy):
             pts = [[q[0] + dx, q[1] + dy] if inside(q) else list(q) for q in e.points]
             if pts != [list(q) for q in e.points]:
                 out.append(e.copy(points=pts))
-        else:
+        elif not isinstance(e, M.Insert):
+            # (a symbol only wholly inside, above: the owner, Dec 11 2026, "I'm trying to
+            # stretch these two wires and it's moving cr1601 with it", a window over the wires'
+            # ends reaching a contact's middle)
             anchor = getattr(e, "pos", None) or getattr(e, "center", None)
             if anchor is not None and inside(anchor):
                 out.append(e.moved(dx, dy))
@@ -2539,7 +2543,8 @@ class BusCmd(Command):
     takes that side's pins (a disconnect's L1, L2, L3: how many and how far apart, the others
     landing on their pins whichever way it goes); anywhere else, the last count and spacing (N,
     D to change them). Then click the path as for a wire: across and up or down, turning 90
-    degrees at each click, all the wires turning together; S runs it straight instead (each
+    degrees at each click, all the wires turning together (V or H: the next leg leaves up or
+    down, or across, not as the pointer says); S runs it straight instead (each
     click straight across or straight up or down from the last, no corner). L picks each
     wire's layer (brown, orange, yellow...). F puts the other wires on the other side; W swaps
     phases 1 and 3 where the bus lands on a device's pins (L1 on its third pin, L3 on its
@@ -2584,10 +2589,17 @@ class BusCmd(Command):
         self.points = []
         self.picked = []                # Pick pins: (insert, pin name, point) clicked
         self.hfirst = None
+        # (V or H: the next leg leaves up or down, or across, whichever way the pointer is; for
+        # the leg after the point count it was typed at only (the owner, Dec 11 2026: "For bus
+        # wiring starting from nowhere, I want to be able to specify whether it runs vertically
+        # or horizontally")
+        self.heading = None             # True across, False up or down, None the pointer's
+        self.heading_at = 0
         self._ask_start()
 
     def _options(self):
-        opts = [("Straight" if not self.straight else "Corners", "S"), ("Layers", "L"),
+        opts = [("Vertical", "V"), ("Horizontal", "H"),
+                ("Straight" if not self.straight else "Corners", "S"), ("Layers", "L"),
                 ("Other side", "F")]
         if self.count >= 3:
             opts.append(("Swap 1 and 3" if not self.swap else "Phases in order", "W"))
@@ -2743,14 +2755,24 @@ class BusCmd(Command):
                 return [(p[0], a[1])] if across else [(a[0], p[1])]
             from .wires import route
             return route(a, p, across)
+        h = self._heading()
         if self.straight:
             # straight across or straight up or down from the last point: no corner
-            return [(p[0], a[1])] if abs(p[0] - a[0]) >= abs(p[1] - a[1]) else [(a[0], p[1])]
-        h = self.hfirst
+            if h is None:
+                h = abs(p[0] - a[0]) >= abs(p[1] - a[1])
+            return [(p[0], a[1])] if h else [(a[0], p[1])]
+        if h is None:
+            h = self.hfirst
         if h is None:
             h = abs(p[0] - a[0]) >= abs(p[1] - a[1])
         from .wires import route
         return route(a, p, h)
+
+    def _heading(self):
+        """True (across) or False (up or down) when V or H was typed for this leg, else None."""
+        if self.heading is not None and self.heading_at == len(self.points):
+            return self.heading
+        return None
 
     def _flip_for(self, pts):
         """Which side the other wires go: started on a symbol's pins, the side its other pins
@@ -2936,6 +2958,18 @@ class BusCmd(Command):
             return True
         if k == "F":
             self.flip = not self.flip
+            return True
+        if k in ("V", "H"):
+            if self.points and len(self.points) == 1 and (self.toward is not None or
+                                                          self.tap_start is not None):
+                self.ctx.message("The bus leaves %s square: it goes the way they point" % (
+                    "the pins" if self.toward is not None else "the wires"))
+                return True
+            # (typed before the start: for the first leg, from the start)
+            self.heading, self.heading_at = k == "H", max(1, len(self.points))
+            self.ctx.message("The bus %s from %s" % (
+                "runs across" if k == "H" else "runs up or down",
+                "its start" if not self.points else "this point"))
             return True
         if k == "W":
             if self.count < 3:

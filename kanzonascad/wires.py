@@ -554,9 +554,39 @@ def end_drag_clear(sheet, settings, old, new):
     # symbol to its other pin, the wire ran through it, that pole shorted; the sweep, 0.34,
     # seed 8305, step 1670: an overload's L2 to its T2)
     left = old.points[i]
-    met = {key for key, q in _met(sheet, old.points, old.id, inner=False, where=True).items()
-           if not _same(q, left)}
+    had = _met(sheet, old.points, old.id, inner=False, where=True)
+    met = {key for key, q in had.items() if not _same(q, left)}
+    if _through_own_terminal(sheet, old, new, i):
+        # (straight on through the strip terminal's pin it ended on, touching nothing else
+        # of it: the wire stays on that pin and carries on past it, a bus through a terminal
+        # to tap off below (the owner, Dec 11 2026: "I would like to be able to go through, so
+        # I can continue my bus"); it took a way round the terminal and left it)
+        met |= {key for key, q in had.items() if _same(q, left)}
     return _stretch_clear(sheet, settings, old, new, i, tuple(new.points[i]), met)
+
+
+def _through_own_terminal(sheet, old, new, i):
+    """Is wire old's end i, on a pin of a strip's terminal, dragged straight on along its last
+    leg past that pin (new), the pin now on its middle, with new touching no other pin of that
+    terminal (which would join its two sides)?"""
+    left = tuple(old.points[i])
+    prev = old.points[1] if i == 0 else old.points[-2]
+    end = new.points[i]
+    nxt = new.points[1] if i == 0 else new.points[-2]
+    # (the new last leg runs from where the old one started, through the pin, to the end)
+    if not _same(nxt, prev) or G.dist_to_segment(left, prev, end) > TOL or \
+            _same(left, end) or G.dist(prev, end) <= G.dist(prev, left):
+        return False
+    for ins in _near(sheet, left):
+        if terminal_middle(ins) is None:
+            continue
+        pins = [tuple(q) for _n, q in ins.pin_points()]
+        if not any(_same(q, left) for q in pins):
+            continue
+        return not any(not _same(q, left) and any(
+            G.dist_to_segment(q, a, b) <= TOL for a, b in zip(new.points, new.points[1:]))
+            for q in pins)
+    return False
 
 
 def run_line(w, k, to):
@@ -992,8 +1022,8 @@ def break_under(ed, sheet, ins, skip=()):
         # (both pieces keep its number to start: numbering gives the second its own)
         keep = dict(layer=w.layer, color=w.color, num=w.num, num_lock=w.num_lock,
                     own_num=w.own_num, same_num=w.same_num, awg=w.awg,
-                    show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style,
-                    dash=w.dash)
+                    show_color=w.show_color, show_gauge=w.show_gauge, pin_tap=w.pin_tap,
+                    tap_style=w.tap_style, dash=w.dash)
         ed.remove(sheet, w.id)
         if lo > TOL:
             ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, lo), **_cut_keeps(w, 0.0, lo),
@@ -1658,8 +1688,8 @@ def trim_wire(sheet, w, click):
     hi = min([s for s in cuts if s0 + TOL < s < total - TOL], default=total)
     keep = dict(layer=w.layer, color=w.color, num=w.num, num_lock=w.num_lock,
                 own_num=w.own_num, same_num=w.same_num, awg=w.awg,
-                    show_color=w.show_color, pin_tap=w.pin_tap, tap_style=w.tap_style,
-                    dash=w.dash)
+                    show_color=w.show_color, show_gauge=w.show_gauge, pin_tap=w.pin_tap,
+                    tap_style=w.tap_style, dash=w.dash)
     # (cut where it only crossed a wire: its ends stop short of that wire, unjoined; a piece
     # shorter than that goes)
     lo = stop_short(sheet, w, pts, cum, cuts, lo, -1)
@@ -1778,6 +1808,8 @@ def join_at(ed, sheet, points):
         ed.remove(sheet, b.id)
         ed.change(sheet, a.copy(points=merged, show_color=a.show_color if a.show_color is not
                                 None else b.show_color,
+                                show_gauge=a.show_gauge if a.show_gauge is not None else
+                                b.show_gauge,
                                 labels=_joined_labels(a, ia != -1, b, ib != 0),
                                 gauge_at=_joined_labels(a, ia != -1, b, ib != 0,
                                                         attr="gauge_at"),
@@ -1875,8 +1907,8 @@ def split_corner_taps(ed, sheet, ws):
             at = cum[i]
             keep = dict(layer=o.layer, color=o.color, num=o.num, num_lock=o.num_lock,
                         own_num=o.own_num, same_num=o.same_num, awg=o.awg,
-                        show_color=o.show_color, pin_tap=o.pin_tap, tap_style=o.tap_style,
-                        dash=o.dash)
+                        show_color=o.show_color, show_gauge=o.show_gauge,
+                        pin_tap=o.pin_tap, tap_style=o.tap_style, dash=o.dash)
             ed.remove(sheet, o.id)
             a = ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, at), **_cut_keeps(o, 0.0, at),
                                    **keep))

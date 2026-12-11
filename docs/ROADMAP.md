@@ -644,6 +644,31 @@ nobody understands).
     updates/SPEC.md): checks only at the first start of the day and at 8 AM; a failed
     automatic check says so in the status bar with Try again. update_schedule.py is the
     site's, copied unchanged (UPDATES_SOURCE.txt); change it there.
+  - **Gauge in its label, per wire** (0.36.11; the owner, Dec 11 2026: "I can turn off color
+    in a wire's label individually but not gauge size"): Properties panel, As its layer /
+    Shown / Off, beside Color in its label. Off shows the color alone if that's shown. No
+    command of its own (Wire color label has one); add one if asked.
+  - **A bus stretched on through a terminal's pin** (0.36.11, the owner: "so I can continue my
+    bus to be able to tap wires off of it"): strip terminals only, the end dragged straight on
+    past the pin it lands on; the run feeds the terminal as on a junction. The Wire command
+    still refuses drawing through a pin (start the bus at the pin and stretch it instead).
+  - **Gauge labels on the page** (0.36.11, the owner: "It should treat inside the title block
+    as page bounds"): a label's spot must lie inside the zone frame (inside the border and its
+    zone letters) and off the corner title block; where no spot there is free, the first one
+    on the page is used, and only with none on the page one off it.
+  - **Bus: Vertical (V) / Horizontal (H)** (0.36.11, the owner: "For bus wiring starting from
+    nowhere, I want to be able to specify whether it runs vertically or horizontally"): for the
+    next leg only (typed before the start: the first), up or down or across toward the pointer's
+    side; ignored for a first leg off pins or wires, which leaves them square.
+  - **Command line: Enter runs the row highlighted** (0.36.11, the owner: "whichever option in
+    the drop down that is highlighted needs to be able to press enter to select it"): a change
+    to Kanzonas-Site's help/SPEC.md rule (Enter ran a row only after Up or Down), passed to
+    that session; a short or whole name typed exactly is the first row; Space still only after
+    Up or Down; with no list, the sure-match rule as before. KanzonasPDF's CAD command line
+    follows the same spec: its own session decides.
+  - **Stretch leaves a symbol the window only partly takes** (0.36.11, the owner: "it's moving
+    cr1601 with it"): a departure from AutoCAD's STRETCH, which moves a block whose insertion
+    point is in the window (a symbol's is its middle). Texts and circles still go by theirs.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the
