@@ -5706,6 +5706,18 @@ class _EditContext:
             # would bring up to date only after: a bottom strip put in moved a starter out of
             # every zone, numbered in the old zones; seed 36996, step 301)
             ed.project.sync_reserve()
+            # (a contact or terminal placed in the step with a device's tag and not linked yet
+            # links itself to it first: it would otherwise hold that count as a leftover, and
+            # the device be renumbered off its own tag; a UDT's terminals put on strip X201
+            # made X201 X202, the exhaustive battery, 0.36.10, seed 36997, step 106)
+            from .tags import is_child
+            by_id = {s.id: s for s in ed.project.sheets}
+            if any(op[0] == "ent" and op[1] in by_id and is_child(
+                    by_id[op[1]].entities.get(op[2])) and
+                    by_id[op[1]].entities[op[2]].attrs.get("TAG") and
+                    not by_id[op[1]].entities[op[2]].attrs.get("PARENT") for op in ed.ops):
+                from .tags import sync_children
+                sync_children(ed, ed.project)
             touched = {op[1] for op in ed.ops if op[0] == "ent"}
             every = sheets or tags_on
             wires_only = "insert" not in kinds and not every

@@ -74,6 +74,23 @@ class TagsAutoTest(unittest.TestCase):
         self.p.undo()
         self.assertEqual([self.tag(low), self.tag(high)], ["CR101", "CR102"])
 
+    def test_a_terminal_placed_with_its_strips_tag_leaves_the_strip_its_tag(self):
+        # (a UDT's terminals put on strip TB101 aren't linked to it until the step ends: they
+        # held count 01 as leftovers and the strip was renumbered TB102 off its own terminals;
+        # the exhaustive battery, 0.36.10, seed 36997, step 106)
+        lib = self.win.library
+        self.v.run(C.InsertCmd, lib.get("symbol", "Terminal strip"), {})
+        type_in(self.v, "3,9")
+        strip = [e for e in self.s.inserts() if e.block_name == "Terminal strip"][0]
+        self.assertEqual(strip.attrs.get("TAG"), "TB101")
+        term = lib.get("symbol", "Terminal")
+        with self.p.edit("Insert UDT") as ed:
+            d = M.ensure_block(ed, self.p, term)
+            t = ed.add(self.s, M.Insert(d.name, (6.0, 5.0), defn=d,
+                                        attrs={"TAG": "TB101", "TERM": "1"}))
+        self.assertEqual(self.s.entities[strip.id].attrs.get("TAG"), "TB101")
+        self.assertEqual(self.s.entities[t.id].attrs.get("PARENT"), strip.attrs.get("DEV"))
+
     def test_opened_from_before_off(self):
         d = self.p.to_dict()
         d["settings"].pop("tags_auto", None)
