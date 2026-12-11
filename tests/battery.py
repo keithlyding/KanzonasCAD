@@ -4971,12 +4971,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if rnd.random() < 0.3:
             with p.edit("wire colors") as ed:
                 ed.project_settings({"wire_color_shown": not p.settings.get("wire_color_shown")})
-        pick = rnd.sample(ws, min(len(ws), rnd.randint(1, 3)))
+        want = rnd.choice([None, True, False])
+        # (Off on wires that show a label now, where there are some: else it would change
+        # nothing on screen and catch nothing; with it put back, seed 11203 picked Off six
+        # times on unlabeled wires and passed)
+        wirenums.gauge_labels(p, s)
+        owned = {i for _t, _m, runs in (getattr(s, "_gauge_owners", None) or (None, []))[1]
+                 for run in runs for i in run}
+        pool = [w for w in ws if w.id in owned] if want is False else ws
+        pick = rnd.sample(pool or ws, min(len(pool or ws), rnd.randint(1, 3)))
         if rnd.random() < 0.3:
             with p.edit("a wire's color in its label") as ed:
                 w0 = s.entities[pick[0].id]
                 ed.change(s, w0.copy(show_color=not w0.show_color))
-        want = rnd.choice([None, True, False])
         props_fill([w.id for w in pick])
         if "gauge_label" not in win.props_panel.widgets:
             return
