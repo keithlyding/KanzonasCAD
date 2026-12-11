@@ -827,7 +827,7 @@ def project_properties(parent, project, tab=0):
     terms = QComboBox()
     terms.setObjectName("terminal_numbers")
     for key, label in (("jumpered", "Off the feeding wire where terminals are jumpered "
-                                    "(2011-1, -2...), else numbers of their own"),
+                                    "(2011-1, -2...), otherwise numbers of their own"),
                        ("suffix", "The feeding wire's and the terminal's (2011-11 off "
                                   "TB902-11)"),
                        ("own", "A number of their own")):

@@ -2279,8 +2279,8 @@ don't join wires, so the number changes through a device or a terminal.</li>
 <li><b>Wires leaving a terminal</b> are numbered as Project properties, Schematic, <b>Wires
 leaving a terminal are numbered</b> says:
 <ul>
-<li><b>Off the feeding wire where terminals are jumpered, else numbers of their own</b> (new
-projects from 0.36.12): terminals jumpered together in Terminal strips (Add jumper) are one
+<li><b>Off the feeding wire where terminals are jumpered</b> (2011-1, -2...), otherwise
+numbers of their own (new projects from 0.36.12): terminals jumpered together in Terminal strips (Add jumper) are one
 bus. The wire on them first in the numbering order feeds it and keeps its number; every other
 wire on them takes that number with -1, -2... in the numbering order, ending as <b>Tap
 numbers end in</b> says: 2011 into TB902-11, jumpered to TB902-12 and TB902-13, gives 2011-1,
@@ -2317,7 +2317,7 @@ A number you typed (or locked) stays, and a wire you gave a number of its own (<
 it. Changing the setting renumbers those wires in one step (Undo puts them back).</li>
 <li><b>One terminal at a time</b>: select terminals and set <b>Wires leaving it</b> in the
 Properties panel: <b>As the project</b>; <b>Off the feeding wire (2011-1, -2...)</b>, jumpered
-or not (with the terminals jumpered to it, one count); <b>The feeding wire's and the
+or not (counting on through the terminals jumpered to it); <b>The feeding wire's and the
 terminal's (2011-11)</b>; or <b>Numbers of their own</b>, on a jumper or not. On a junction
 only The feeding wire's and the terminal's changes its branch; the others leave it numbered as
 a tap. A terminal keeps its setting when the project's changes. Undo puts it back.</li>
