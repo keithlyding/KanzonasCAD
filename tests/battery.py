@@ -10722,6 +10722,69 @@ def _random_editing(log, out, ops, seed, drawing=None):
             "alone": "the strip's tag alone, its lowest free", "free": "a free one as typed",
             "taken": "a used one, %s" % ("the lowest free" if answer == "free" else
                                          "kept as typed")}[how]] += 1
+    def op_props_terminal_strip():
+        # (0.36.13, the owner, Dec 11 2026: "I need to mass change the TB, and I can only double
+        # click on each one") schematic terminals of one pole selected, a strip's tag typed in
+        # the Properties panel's Tag: worked out here from the terminals, every one on that
+        # strip, linked to its Terminal strip symbol (none: no link), each keeping its number
+        # unless the strip or another one moved holds it, no two holding one; one step, undone
+        # exactly
+        from kanzonascad import strips as ST
+        terms = [e for e in s.inserts() if e.defn is not None and e.defn.kind == "symbol" and
+                 BC._has_term(e) and not BC.block_poles(e) and
+                 re.fullmatch(r"[A-Za-z]+[0-9]+", (e.attrs.get("TAG") or "").strip()) and
+                 (e.attrs.get("TERM") or "").strip().isdigit() and not v.layer_locked(e.layer)]
+        if not terms:
+            return
+        picked = rnd.sample(terms, min(len(terms), rnd.randint(1, 4)))
+        ids = {e.id for e in picked}
+        have = sorted({e.attrs["TAG"].strip().upper() for e in terms})
+        target = rnd.choice(have + ["TB9%d" % rnd.randint(0, 9)])
+        if ST.split_typed(p, target) is not None or (
+                tags_mod.find_tag(p, target) is not None and ST.strip_named(p, target) is None):
+            return                      # (a tag read as a strip's terminal, or a device's)
+        if all(e.attrs["TAG"].strip().upper() == target for e in picked):
+            return
+        held = set()
+        for sh in p.sheets:
+            for e in sh.inserts():
+                if e.id in ids or e.defn is None or e.defn.kind != "symbol" or \
+                        not BC._has_term(e) or (e.attrs.get("TAG") or "").strip().upper() != target:
+                    continue
+                poles = BC.block_poles(e)
+                nums = BC.block_pole_numbers(e, len(poles)) if poles else \
+                    [(e.attrs.get("TERM") or "").strip()]
+                held.update(n.upper() for n in nums if n)
+        props_fill(ids)
+        if props_widget("TAG") is None:
+            return
+        was = {i: sh_e.to_dict() for sh in p.sheets for i, sh_e in sh.entities.items()}
+        n = len(p.undo_stack)
+        props_set("TAG", rnd.choice([target, target.lower()]))
+        dev = ST.strip_named(p, target)
+        got = [s.entities[e.id] for e in picked]
+        nums = [(g.attrs.get("TERM") or "").strip() for g in got]
+        for e, g, num in zip(picked, got, nums):
+            assert g.attrs.get("TAG") == target, "a terminal's Tag typed %s: %s" % (
+                target, g.attrs.get("TAG"))
+            assert g.attrs.get("PARENT") == (dev.attrs.get("DEV") if dev is not None else None), \
+                "a terminal moved to %s linked to %r" % (target, g.attrs.get("PARENT"))
+            assert num not in held, "a terminal moved to %s took its number %s, held" % (
+                target, num)
+            old = e.attrs["TERM"].strip()
+            if old not in held and sum(x.attrs["TERM"].strip() == old for x in picked) == 1:
+                assert num == old, "a terminal moved to %s: %s, not its own free %s" % (
+                    target, num, old)
+        assert len(set(nums)) == len(nums), "terminals moved to %s share a number: %s" % (
+            target, nums)
+        assert len(p.undo_stack) == n + 1, "moving terminals to a strip took %d steps" % (
+            len(p.undo_stack) - n)
+        p.undo()
+        now = {i: sh_e.to_dict() for sh in p.sheets for i, sh_e in sh.entities.items()}
+        assert now == was, "Undo of terminals moved to a strip didn't put them back"
+        p.redo()
+        BC.CHECKED["Properties panel: terminals moved to a strip by their Tag"] += 1
+
     def op_props_terminal_taken():
         # (0.36.9, the owner, Dec 10 2026: the program closed on him twice after typing, in the
         # Properties panel, a terminal number its strip held, and choosing the next free one)
@@ -12342,7 +12405,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
              (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
-             (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
+             (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_join, 3), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),

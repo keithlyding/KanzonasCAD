@@ -702,6 +702,10 @@ nobody understands).
   - **Snaps reach what is being drawn** (0.36.13, the owner: "When I'm making a dashed polygon,
     it doesn't snap to itself or do apparent intersections"): `Command.drawn()`, the corners
     and sides clicked so far, for Dashed polygon and Polyline (Line commits each side already).
+  - **A terminal's Tag in the Properties panel** (0.36.13, the owner: "I need to mass change
+    the TB, and I can only double click on each one"; asked, yes): a strip's tag typed moves
+    every selected terminal to it. My call: each keeps its number unless that strip has it,
+    then the strip's lowest free one (renumbering them all would undo numbers chosen).
   - **Ctrl+Enter presses OK** in any dialog (0.36.13, the owner: "the same way it is done with
     KanzonasPDF"): its default button, else its button box's OK (`dialog_keys`). KanzonasPDF
     has it in its text windows only; here it is every dialog (my call: what was asked for).

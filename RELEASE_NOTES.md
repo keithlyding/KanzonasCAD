@@ -21,6 +21,9 @@ build fails without them.
 - An arrow paired with another shows its Comes from / Goes to on a line of its own under its
   place ("To IO Link JB").
 - Ctrl+Enter presses OK in any window that asks something.
+- A terminal's Tag is in the Properties panel: select several terminals and type another
+  strip's tag (TB1901) to move them all to that strip at once. Each keeps its number unless
+  that strip has it already, then takes the strip's lowest free number.
 - Help: a word or phrase in quotes is searched as whole words only ("arc" finds Arc, not
   search).
 

@@ -1717,7 +1717,10 @@ Y 4.500</code>.</li>
 <li><b>Symbol</b> or <b>Footprint</b>: its block, <b>Tag</b> (typed on a device, it is locked,
 as in its attributes window; on a footprint, the device with that tag is the one it is; on a
 source or destination arrow, its name, as in its attributes window (for a source arrow on a
-numbered wire, the wire's new number, as typed on the wire); a contact shows the device
+numbered wire, the wire's new number, as typed on the wire); on a terminal, its strip's tag:
+type another strip's tag (TB1901) with several terminals selected and every one moves to that
+strip in one step, linked to its Terminal strip symbol if it has one, keeping its number unless
+that strip has it already (then the strip's lowest free number); a contact shows the device
 it <b>Belongs to</b>), Description, Manufacturer, Catalog number, each
 attribute's value (a terminal's number, a PLC point's address, ratings; a linked footprint's
 ratings are its device's, as in its attributes window), a contact's <b>Pin numbers</b> (13-14;

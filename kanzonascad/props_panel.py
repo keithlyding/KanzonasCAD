@@ -254,6 +254,32 @@ def _angle_put(win, project, n, label=False):
     return put
 
 
+def _terminal_tag_put(win, project):
+    """The Tag put for a schematic terminal: the strip it is on (the owner, Dec 11 2026, several
+    terminals selected: "Why isn't tag name on here? I need to mass change the TB"). A strip's
+    tag typed moves it to that strip, linked to its Terminal strip symbol when there is one,
+    keeping its number unless the strip has it already (then the strip's lowest free number);
+    TB901-1 typed goes as in its window (strips.typed_terminal); anything else is as typed."""
+    from . import pull, strips, tags
+    plain = _attr_put(win, project, "TAG")
+
+    def put(ed, s, cur, value):
+        value = (value or "").strip().upper()
+        if cur.defn is None or cur.defn.kind != "symbol" or not pull.is_terminal(cur) or \
+                not value or strips.split_typed(project, value) is not None:
+            plain(ed, s, cur, value)
+            return
+        if value == (cur.attrs.get("TAG") or "").strip().upper():
+            return
+        attrs = dict(cur.attrs, TAG=value)
+        num = (attrs.get("TERM") or "").strip()
+        if num and strips.number_taken(project, False, value, num, cur.id):
+            attrs["TERM"] = strips.free_number(project, False, value, cur.id)
+        attrs = tags.link_attrs(attrs, strips.strip_named(project, value))
+        apply_changes(ed, win.attribute_changes(project, s, cur, attrs, {}))
+    return put
+
+
 def apply_changes(ed, changes):
     for sh, e in changes:
         ed.change(sh, e)
@@ -281,8 +307,14 @@ def block_fields(win, project, sheet, ents):
     names = {"TAG": "Tag", "DESC": "Description", "MFR": "Manufacturer",
              "CAT": "Catalog number"}
 
+    from . import pull
+
+    def terminal(e):
+        return e.defn is not None and e.defn.kind == "symbol" and pull.is_terminal(e)
+
     def tag_get(e):
-        return NA if tags.is_child(e) else e.attrs.get("TAG", "")
+        # (a contact's tag is its device's; a terminal's is its strip's, typed here to move it)
+        return NA if tags.is_child(e) and not terminal(e) else e.attrs.get("TAG", "")
     def tag_alone(cur, value):
         # (a source arrow on a numbered wire: its name typed is the wire's new number, as
         # typed on the wire; the owner, Nov 27 2026: "Renumber the wire")
@@ -300,9 +332,10 @@ def block_fields(win, project, sheet, ents):
             return "a source arrow's name is its wire's number: select it alone to renumber " \
                 "the wire"
         return None
-    out.append(Field("TAG", "Tag", "text", tag_get, _attr_put(win, project, "TAG"),
+    out.append(Field("TAG", "Tag", "text", tag_get, _terminal_tag_put(win, project),
                      alone=tag_alone, refuse=tag_refuse,
-                     tip="Its device tag; typed, it is locked (numbering leaves it alone)"
+                     tip="Its device tag; typed, it is locked (numbering leaves it alone). A "
+                     "terminal's is its strip's: a strip's tag typed moves it to that strip"
                      if not fp else "The device it is: typed, the device with that tag"))
     from . import outside
     out.append(Field(outside.KEY, "Comes from / Goes to", "text",
@@ -312,7 +345,8 @@ def block_fields(win, project, sheet, ents):
                      "POWER MDP-1, CABINET B SW1 PORT 4): shown on the arrow, which then "
                      "needs no other half here", blank="(in this project)"))
     out.append(Field("parent", "Belongs to", "info",
-                     lambda e: (e.attrs.get("TAG", "") or "?") if tags.is_child(e) else NA,
+                     lambda e: (e.attrs.get("TAG", "") or "?") if tags.is_child(e) and
+                     not terminal(e) else NA,
                      tip="A contact's device (its attributes window chooses it)"))
 
     def has_desc_lines(e):
