@@ -1,0 +1,7 @@
+# KanzonasCAD's update schedule (when it checks for updates) comes from Kanzonas-Site, the
+# single source of truth for how Kanzonas apps update (updates/SPEC.md there). Copied in
+# unchanged: don't edit kanzonascad/update_schedule.py by hand.
+repo: https://github.com/keithlyding/Kanzonas-Site
+commit: 50866bfbb002b6f77e2e6180f5f9b6f015abf86f
+path: updates/update_schedule.py
+sha256: fcfe6c34fa46ff937ee126cd7ce12283d9859a1347e0b15b39b6b9e0160190b9

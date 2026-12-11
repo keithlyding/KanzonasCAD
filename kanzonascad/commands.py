@@ -812,11 +812,17 @@ class CopyCmd(_TwoPoint):
                 hit = copies_cross(sheet, made)
                 if hit:
                     raise _CrossesPin(hit)
+                hit = copies_along(sheet, made, ed)
+                if hit:
+                    raise _LiesAlong(hit)
                 # (a placed UDT copied whole: a placed UDT of its own, 0.30)
                 udts.adopt_copies(ed, self.ctx.project, sheet, found,
                                   {e.id: c for e, c in zip(self.ents, made)})
         except _CrossesPin as why:
             say_crossed(self.ctx, why.args[0], "place the copy elsewhere", "Copied")
+            return
+        except _LiesAlong as why:
+            say_along(self.ctx, why.args[0], "place the copy elsewhere")
             return
         self.last = p
 
@@ -1268,6 +1274,43 @@ def copies_cross(sheet, made):
     return None
 
 
+class _LiesAlong(Exception):
+    """A copied or pasted wire lies along another wire: (the copy, the wire it lies on)."""
+
+
+def copies_along(sheet, made, ed=None):
+    """(copied wire, other wire) of the first copied or pasted wire (made: what the step
+    placed) lying along a wire that was there before for some length, drawn over it so the
+    two look like one, or None (the owner, Dec 10 2026: refused, and said why, as a copy
+    through a pin is; the battery, seed 36901, a copied wire 15.5" along another). With ed,
+    the step's edit, a wire it added is the copy's too: a piece of a copied wire that a copied
+    symbol cut (the sweep, 0.36.10, seed 9810, step 2415: a UDT pasted in place, its terminal
+    X1 cut its own run, and the piece was taken for a wire already there)."""
+    from .wires import along
+    mine = {e.id for e in made}
+    if ed is not None:
+        mine |= {op[2] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and
+                 op[3] is None}
+    for w in made:
+        cur = sheet.entities.get(w.id)
+        if not isinstance(cur, M.Wire):
+            continue
+        for o in along(sheet, [tuple(q) for q in cur.points], cur.id):
+            if o.id not in mine:
+                return cur, o
+    return None
+
+
+def say_along(ctx, hit, what, done="Copied"):
+    """Says why a copy was refused: hit, (the copy, the wire it would lie on)."""
+    w, o = hit
+
+    def name(x):
+        return "wire %s" % x.num if getattr(x, "num", None) else "a wire"
+    ctx.message("%s there, %s would lie on top of %s for part of its length (two wires drawn "
+                "as one): %s" % (done, name(w), name(o), what))
+
+
 def say_crossed(ctx, hit, what, done="Moved"):
     """Says why a move was refused: hit, (symbol, pin name), a pin a moved wire's run would
     pass through and so join to it (the owner, Dec 4 2026: Move refuses that, as grip drags
@@ -1489,12 +1532,18 @@ class PasteCmd(Command):
                 hit = copies_cross(sheet, made)
                 if hit:
                     raise _CrossesPin(hit)
+                hit = copies_along(sheet, made, ed)
+                if hit:
+                    raise _LiesAlong(hit)
                 # (a placed UDT copied whole: a placed UDT of its own here, 0.30)
                 from .udts import adopt_copies
                 adopt_copies(ed, self.ctx.project, sheet, self.udts,
                              {e.id: c for e, c in zip(self.ents, made) if e.id is not None})
         except _CrossesPin as why:
             say_crossed(self.ctx, why.args[0], "paste it elsewhere", "Pasted")
+            return
+        except _LiesAlong as why:
+            say_along(self.ctx, why.args[0], "paste it elsewhere", "Pasted")
             return
         self.ctx.set_selection(ids)
         self.finish()
@@ -1647,6 +1696,26 @@ def _beyond(pin, corner, out, q):
 
 BACK_OVER = ("That goes straight back over the wire just drawn: click on past it or off to "
              "the side, U takes the last point back, Enter ends the wire here")
+WIRE_ALONG = ("That would lie on top of %s for part of its length (two wires drawn as one): "
+              "click a point off it, U takes the last point back, Enter ends the wire here")
+
+
+def _wire_along(sheet, pts, ends=()):
+    """The first wire already there that the path pts would lie along for some length, or
+    None. A wire ending on a symbol's pin that the new wire starts or ends on (ends) is left
+    out: that pin's own lead, one circuit, as Bus leaves it (a wire from a terminal's pin
+    taken round the terminal leaves the pin along the wire already on it, test_pull)."""
+    from .wires import along
+
+    def own_lead(o):
+        for q in (o.points[0], o.points[-1]):
+            if any(G.dist(q, x) <= 1e-9 for x in ends) and any(
+                    isinstance(e, M.Insert) and any(G.dist(q, r) <= 1e-9
+                                                    for _n, r in e.pin_points())
+                    for e in sheet.query_point(q, 1e-6)):
+                return True
+        return False
+    return next((o for o in along(sheet, [tuple(q) for q in pts]) if not own_lead(o)), None)
 
 
 BACK_OVER_OWN = ("That takes the bus's wires straight back over the wires they carry on: click "
@@ -1733,8 +1802,14 @@ class WireCmd(Command):
             return
         # (a wire run through a symbol's pin is wired to it on the way: refused, as Bus's
         # are since 0.19.12; the battery saw a wire run down a PLC module's column of pins)
-        hit = _through_pins(self.ctx.sheet(), [self.points + list(new)])
-        if hit is not None and self.hfirst is None:
+        sheet = self.ctx.sheet()
+        hit = _through_pins(sheet, [self.points + list(new)])
+        # (nor laid along a wire already there: two wires drawn as one; a wire started on
+        # one's last leg and clicked on straight down it, past its end: the battery, seed
+        # 9503, step 66)
+        ends = (self.points[0], new[-1]) if new else self.points[:1]
+        over = _wire_along(sheet, self.points[-1:] + list(new), ends)
+        if (hit is not None or over is not None) and self.hfirst is None:
             # (the corner the other way, when that one keeps clear of the pins: a wire to a
             # 3-pole symbol's middle pin from beyond it came down its column of pins, through
             # L1 into L2, the battery's wire_around)
@@ -1745,10 +1820,15 @@ class WireCmd(Command):
             finally:
                 self.hfirst = None
             if not doubles_back(self.points[-2:] + list(other)) and \
-                    _through_pins(self.ctx.sheet(), [self.points + list(other)]) is None:
-                new, hit = other, None
+                    _through_pins(sheet, [self.points + list(other)]) is None and \
+                    _wire_along(sheet, self.points[-1:] + list(other),
+                                (self.points[0],) + tuple(other[-1:])) is None:
+                new, hit, over = other, None, None
         if hit is not None:
             self.ctx.message(_through_message(hit, "wire"))
+            return
+        if over is not None:
+            self.ctx.message(WIRE_ALONG % ("wire %s" % over.num if over.num else "a wire"))
             return
         self.points += new
         self.base = self.last = p
@@ -2069,15 +2149,24 @@ BUS_ALONG_WHY = "a wire of it would lie along wire %s (the two would look like o
 BUS_ALONG = "Not drawn: " + BUS_ALONG_WHY
 
 
-def _bus_along(sheet, paths):
+def _bus_along(sheet, paths, tapped=False):
     """The number (or "?") of the first wire already there that a wire of the bus would lie
     along for some length, joining another circuit to it, or None. From pins whose wires
     already leave that way, the bus ran over another circuit's wire, and Clean up made the two
     circuits one (the battery, seed 8362: a drive's T1-T3 bused out along their own motor
     leads, one crossing another's lead). A wire whose circuit reaches no pin but those the bus
     wire's own does (its lead from the same pin, or a stub joined to nothing) is left to Clean
-    up: it joins nothing new."""
+    up: it joins nothing new. tapped: the bus starts off wires side by side, where the wire
+    each one starts on is no lead of its own: one along it is two wires drawn as one (from
+    two wires 2" apart, a click on the other one drew a single wire up to it and along it;
+    the sweep, 0.36.10, seed 9611, step 493)."""
     from .wires import along, joined
+    if tapped:
+        tapped = set().union(*(joined(sheet, tuple(q[0])) for q in paths if q))
+        for q in paths:
+            for o in along(sheet, [tuple(x) for x in q]):
+                if o.id in tapped:
+                    return o.num or "?"
     for q in paths:
         q = [tuple(x) for x in q]
         mine = None
@@ -3251,7 +3340,7 @@ class BusCmd(Command):
         if near is not None:
             return "a wire of it would pass %s %s off without joining it (it would look " \
                 "joined): click a point that keeps it clear first" % (near[0], _fmt(near[1]))
-        over = _bus_along(sheet, paths)
+        over = _bus_along(sheet, paths, self.tap_start is not None)
         if over is not None:
             return BUS_ALONG_WHY % over
         return None
@@ -3345,7 +3434,7 @@ class BusCmd(Command):
             near = None if hit is not None or back or into else \
                 _bus_near_miss(sheet, paths, self.spacing if len(paths) > 1 else None)
             over = None if hit is not None or back or into or near is not None else \
-                _bus_along(sheet, paths)
+                _bus_along(sheet, paths, self.tap_start is not None)
             if hit is not None or back or into or near is not None or over is not None:
                 # (back over the wires it carries on, whichever way it was drawn: onto wires
                 # side by side too; the battery, 0.22.4, seed 468)
@@ -3882,6 +3971,9 @@ class InsertCmd(Command):
         self.slot_wait = None           # a PLC module's footprint: (point, attrs, device)
         self.slot = None                # its slot as answered (None: the module's left as is)
         self.slot_asked = False         # (asked once a placing)
+        self.prefix_wait = None         # a device with no tag prefix: (point, attrs)
+        self.prefix_asked = False
+        self.new_prefix = None          # the prefix typed for it (None: placed with no tag)
 
     def begin(self):
         self._ask()
@@ -4002,6 +4094,8 @@ class InsertCmd(Command):
         k = s.strip().upper()
         if self.slot_wait is not None:
             return self._slot_typed(k)
+        if self.prefix_wait is not None:
+            return self._prefix_typed(k)
         if self.pending is not None and self.link_name is not None:
             # (paired with a chosen one, from a list or clicked on any sheet: the owner,
             # 0.18.5, "AutoCAD allows for specific ones, but I have to tell it where it is, by
@@ -4166,6 +4260,9 @@ class InsertCmd(Command):
     def enter(self):
         if self.slot_wait is not None:
             self._slot_typed("")
+            return
+        if self.prefix_wait is not None:
+            self._prefix_typed("")
             return
         if self.pending is not None and self.link_name is not None:
             self._place(self.pending, dict(self.attrs, TAG=self.link_name))
@@ -4409,6 +4506,31 @@ class InsertCmd(Command):
                 return
         self._place(p, self.attrs)
 
+    def _needs_prefix(self, attrs):
+        """Whether the symbol about to be placed is a device with no tag prefix (in the
+        project's copy of its block, else the library's) that would otherwise be placed with
+        no tag: one of its own wiring (not an arrow, connector or distribution block), with a
+        tag spot and two pins or more, not a UDT (the owner, Dec 10 2026: an IO Link Master
+        placed with no tag; "Ask once, remember it")."""
+        d = self.ctx.project.blocks.get(self.defn.name) or self.defn
+        return d.kind == "symbol" and d.role in ("device", "parent") and not d.prefix and \
+            not d.wiring and d.tag_pos is not None and len(d.pins or ()) >= 2 and \
+            not (getattr(d, "category", "") or "").upper().endswith("UDT") and \
+            not (attrs.get("TAG") or "").strip()
+
+    def _prefix_typed(self, k):
+        """The tag prefix answered for a device whose block has none: letters (then letters
+        or digits), kept in the project's copy of its block; Enter places it with no tag."""
+        import re
+        p, attrs = self.prefix_wait
+        if k and not re.fullmatch(r"[A-Z][A-Z0-9]{0,7}", k):
+            self.ctx.message("A tag prefix is a letter, then letters or digits (IOL, CR, VFD)")
+            return True
+        self.prefix_wait = None
+        self.new_prefix = k or None
+        self._place(p, attrs)
+        return True
+
     def _slot_device(self, attrs):
         """(sheet, device) of a footprint about to be placed linked to a PLC module (its
         block has a SLOT spot), else None."""
@@ -4466,6 +4588,13 @@ class InsertCmd(Command):
     def _place(self, p, attrs):
         project = self.ctx.project
         sheet = self.ctx.sheet()
+        if not self.prefix_asked and self.defn.kind == "symbol" and self._needs_prefix(attrs):
+            # (asked once: the prefix kept in the project's block, so the next one has it)
+            self.prefix_wait = (p, attrs)
+            self.prefix_asked = True
+            self.ctx.prompt("%s has no tag prefix: type one for its tag (IOL makes IOL1601), "
+                            "or Enter to place it with no tag" % self.defn.name)
+            return
         dev = None if self.slot_asked else self._slot_device(attrs)
         if dev is not None:
             # (a PLC module's footprint: its slot asked as it is placed, the module's SLOT, what
@@ -4490,6 +4619,9 @@ class InsertCmd(Command):
             # its name, or "name (footprint)" when a symbol already has that name (0.18)
             defn = M.ensure_block(ed, project, self.defn)
             from . import tags
+            if self.new_prefix and defn.kind == "symbol" and not defn.prefix:
+                ed.block(M.BlockDef.from_dict(dict(defn.to_dict(), prefix=self.new_prefix)))
+                defn = project.blocks[defn.name]
             if defn.kind == "footprint":
                 attrs, warn = self._footprint_part(project, defn, attrs)
             ins = self._make(p, defn, self.placed_mirror).copy(attrs=attrs)
@@ -4531,6 +4663,7 @@ class InsertCmd(Command):
             if note:
                 self.ctx.message(note)
         self.slot, self.slot_asked = None, False
+        self.new_prefix, self.prefix_asked = None, False
         self.ctx.set_selection(set())
         self.finish()
 

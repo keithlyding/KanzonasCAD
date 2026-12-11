@@ -124,6 +124,8 @@ BUDGET = {
     "groups_move_all": 2.0,     # all 2,000 moved in one step
     "groups_undo": 1.0,         # that undone
     "fp_number": 1.0,           # 1,000 terminal footprints numbered along 20 DIN rails
+    "tags_auto_on": 2.0,        # Number tags automatically turned on: 1,000 devices, 20 pages
+    "tags_auto_move": 0.3,      # with it on, one of 50 devices on a page moved (one edit)
     "near_first": 0.1,          # (0.30.4) the first near-miss pass over its 24 sheets (the
                                 # first edit after opening it: 0.1 s here up to 0.30, 0.25 s
                                 # on the build's Linux computer, most of that retag)
@@ -650,6 +652,10 @@ def run(log_path):
         from PySide6.QtNetwork import QSslSocket
         from . import updates
         assert QSslSocket.supportsSsl(), "no TLS support: update checks can't reach GitHub"
+        # (the shared schedule, updates standard 2.0, in the packaged app too: it's imported
+        # only when the first check is due)
+        from . import update_schedule
+        assert update_schedule.SCHEDULE_VERSION == "2.0", update_schedule.SCHEDULE_VERSION
         app_dir = os.path.join(tmp, "app")
         os.makedirs(app_dir, exist_ok=True)
         good = os.path.join(tmp, "portable.zip")
@@ -1818,6 +1824,40 @@ def run(log_path):
         assert dn < BUDGET["fp_number"], "1,000 terminal footprints numbered in %.2f s" % dn
         return "1,000 terminal footprints on 20 rails numbered %.3f s" % dn
     log.check("speed budget (numbering terminal footprints)", number_footprints)
+
+    def tags_auto():
+        # (0.36.10) Number tags automatically: 20 pages of 50 relay coils each, 1,000
+        # devices tagged out of order; the setting turned on (every page renumbered in one
+        # step), then one coil moved to the top of its page (its page renumbered)
+        coil = state["win"].library.get("symbol", "Relay coil")
+        p = M.Project.new()
+        p.blocks[coil.name] = coil
+        while len(p.sheets) < 20:
+            p.sheets.append(p.make_sheet("Page %d" % (len(p.sheets) + 1), "schematic"))
+        for s in p.sheets:
+            for i in range(50):
+                s._put(M.Insert(coil.name, (1.5 + (i % 10) * 1.4, 1.5 + (i // 10) * 1.6),
+                                defn=coil, attrs={"TAG": "CR%d" % (900 - i)}))
+        t0 = time.perf_counter()
+        with p.edit("Project properties") as ed:
+            ed.project_settings(dict(p.settings, tags_auto=True))
+        on = time.perf_counter() - t0
+        s = p.sheets[5]
+        low = min(s.inserts(), key=lambda e: (e.pos[1], -e.pos[0]))
+        t0 = time.perf_counter()
+        with p.edit("Move") as ed:
+            ed.change(s, low.copy(pos=(1.5, 9.5)))
+        moved = time.perf_counter() - t0
+        from .tags import make, tag_page
+        first = make("CR", tag_page(p, s), 1)
+        assert s.entities[low.id].attrs.get("TAG") == first, \
+            "the coil moved to the top is %s, not %s" % (s.entities[low.id].attrs.get("TAG"), first)
+        tags = sorted(e.attrs["TAG"] for e in p.sheets[0].inserts())
+        assert len(set(tags)) == 50 and "CR101" in tags, "page 1 not renumbered: %r" % tags[:4]
+        assert on < BUDGET["tags_auto_on"], "1,000 tags numbered in %.2f s" % on
+        assert moved < BUDGET["tags_auto_move"], "a move with automatic tags took %.2f s" % moved
+        return "1,000 tags on 20 pages numbered %.3f s, one moved %.3f s" % (on, moved)
+    log.check("speed budget (automatic tags)", tags_auto)
 
     def panel_wiring():
         from . import panelwiring, wirenums

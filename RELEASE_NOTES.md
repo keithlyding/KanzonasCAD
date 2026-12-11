@@ -6,6 +6,45 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.10
+
+**New**
+- Number tags automatically (Project properties, Schematic; on for new projects): each
+  page's device tags stay in its numbering order after every change, as wire numbers do.
+  Place a relay above CR601 and it becomes CR601; move or erase one and the others follow.
+  Typed or locked tags stay. Turning it on renumbers every page in one step.
+- A symbol with no tag prefix (one you made) asks for one the first time it's placed, and
+  remembers it for the next ones.
+- Belongs to, when placing a contact, lists each device's NO and NC contacts and where they
+  are.
+- Wires numbered by their PLC address show the page they start on in front: 6-O:7/4
+  (Project properties, Schematic, "...with the page in front"; on to start, turn it off for
+  the address alone). An analog channel with both its voltage and current terminals wired
+  numbers them O:7/4V and O:7/4I instead of both O:7/4.
+
+- Checking for updates now follows the Kanzonas standard: only the first time you open
+  KanzonasCAD each day, and at 8 AM if it's open then. If a check can't reach GitHub, the
+  status bar says so, with Try again.
+
+**Fixed**
+- Copy, Paste and Ctrl+drag no longer put a wire on top of another wire for part of its
+  length (two wires drawn as one); they refuse and say where.
+- Terminal count listed the wire leaving one terminal as a tap of another terminal's wire when
+  the two were drawn together.
+- Objects on a dashed layer (or made dashed) drawn after a footprint with a label on the same
+  sheet were drawn with dashes far too long, showing one piece or nothing, on the screen, on
+  paper and in a PDF.
+- A wire going around a symbol could be laid on top of a wire already there (two PLC outputs
+  wired together); it now takes its own way round. Drawing a wire along another one is
+  refused, and the command line names the wire.
+- Setting a field in the Properties panel for several terminal footprints could stop halfway to
+  ask about a terminal number already used. It no longer asks there: the number is kept and
+  the command line says which one is free.
+- A bus started off wires side by side, clicked on one of them, was drawn as a single wire
+  along it. It's now refused.
+- With Number tags automatically on, a tag freed on a page numbered i, ii, iii... is now taken
+  by the next such page's devices too (they share one count).
+
 ## 0.36.9
 
 **Fixed**

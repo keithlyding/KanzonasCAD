@@ -233,7 +233,7 @@ class InAProjectTest(unittest.TestCase):
               "of8 2": self.wire_to(of8, "2", -2.0),    # (VOUT-4)
               "ib 0": self.wire_to(ib, "0")}            # (terminal 0: IN 0)
         with self.p.edit("settings") as ed:
-            ed.project_settings({"wire_numbers_io": True})
+            ed.project_settings({"wire_numbers_io": True, "wire_numbers_io_page": False})
         got = {k: self.num(w) for k, w in ws.items()}
         self.assertEqual({k: n for k, n in got.items() if k != "iq 9"},
                          {"iq 11": "I:4/8", "iq 10": "I:4/9", "iq 1": "I:4/0",

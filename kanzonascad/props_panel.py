@@ -1224,7 +1224,7 @@ class Properties:
                 not isinstance(value, ValueError):
             # (a terminal number its strip already holds: asked here, before the step starts,
             # not from inside it with the step half done; the owner, Dec 10 2026, the program
-            # closing on him twice after choosing the next free number in this panel)
+            # closing on them twice after choosing the next free number in this panel)
             value = self._terminal_asked(v.project, ents[0], f.key[5:], value)
             if value is None:
                 self.props_fill()

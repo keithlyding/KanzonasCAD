@@ -72,7 +72,7 @@ def by_io_address(project):
 # a module's terminal text: its pin's name, then its point as Rockwell prints it, of any case:
 # IN 0, OUT-3, In 0; an analog one's voltage or current terminal, V in 0+, I out 1+, VOUT-2,
 # IOUT-2 (both the channel's point); never a return or common (V/I in 0-, i RTN-0, RTN OUT-0)
-_IO_TEXT = re.compile(r"^(\S+)\s+(?:[VI] ?)?(IN|OUT)[ -](\d+)\+?$", re.IGNORECASE)
+_IO_TEXT = re.compile(r"^(\S+)\s+(?:([VI]) ?)?(IN|OUT)[ -](\d+)\+?$", re.IGNORECASE)
 
 
 def io_points(defn):
@@ -93,9 +93,43 @@ def point_terminals(defn):
         if isinstance(e, Text):
             m = _IO_TEXT.match(e.text.strip())
             if m and m.group(1) in names:
-                out.setdefault(m.group(1), ("I" if m.group(2).upper() == "IN" else "O",
-                                            int(m.group(3))))
+                out.setdefault(m.group(1), ("I" if m.group(3).upper() == "IN" else "O",
+                                            int(m.group(4))))
     return out
+
+
+def io_letters(defn):
+    """{pin name: ("V" or "I", the other terminal's pin name)} of a PLC module's analog points
+    whose channel has both a voltage and a current terminal (a 1756-OF8's VOUT-4 and IOUT-4,
+    both channel 4's point): with wires on both, each takes its address and that letter,
+    O:7/4V and O:7/4I (the owner, Dec 11 2026; a channel's return keeps a page number).
+    Empty where a channel has one terminal."""
+    if defn is None or defn.prefix != "PLC":
+        return {}
+    names = {p["name"] for p in defn.pins}
+    seen = {}
+    for e in defn.entities:
+        if isinstance(e, Text):
+            m = _IO_TEXT.match(e.text.strip())
+            if m and m.group(1) in names and m.group(2):
+                pt = (m.group(3).upper(), int(m.group(4)))
+                seen.setdefault(pt, {}).setdefault(m.group(2).upper(), m.group(1))
+    return {pin: (v, got["I" if v == "V" else "V"]) for got in seen.values() if len(got) == 2
+            for v, pin in got.items()}
+
+
+def io_page(project):
+    """Wires numbered by a PLC address carry the page of the module's point in front, 6-O:7/4
+    (wire_numbers_io_page, on to start; the owner, Dec 11 2026: "some way of knowing what page
+    it was on")."""
+    return bool(project.settings.get("wire_numbers_io_page", True))
+
+
+def io_number(project, sheet, addr, letter=""):
+    """The wire number of an address on sheet: the address and its letter (io_letters), the
+    sheet's page in front when io_page."""
+    a = addr + letter
+    return "%s-%s" % (project.sheet_number(sheet), a) if io_page(project) else a
 
 
 def is_io_point_symbol(defn):
@@ -679,7 +713,7 @@ def _summary(sheet, how, taps_mode, width, term_mode="own"):
     local = {r: (g[0], g[1], sorted(g[2], key=count), g[3]) for r, g in local.items()}
     links, dists, named, unnamed = [], [], [], []
     pdbs = []                   # (power distribution blocks: [(DEV or PARENT, outlet, {pole: root})])
-    ios = []                    # (PLC points: [(root, kind, point, attrs, PARENT)]; point None: its ADDR)
+    ios = []                    # (PLC points: [(root, kind, point, attrs, PARENT, V or I)]; point None: its ADDR)
     mods = []                   # (PLC modules: [(DEV, attrs)], for their continued pieces)
     terms = []                  # (terminals' poles, term_mode "suffix": [([roots], None, its
     #                             number, sort key)]; on a junction ([run's], [branch's], ...))
@@ -755,14 +789,18 @@ def _plc_summary(sheet, ins, roots, ios, mods):
         return
     # (every wire on a point, not the first only: a second wire on IN 6 kept a page number,
     # the battery, seed 435)
-    for name, rs in _pin_groups(sheet, ins, roots).items():
+    letters = io_letters(d) if pts else {}
+    on = _pin_groups(sheet, ins, roots)
+    for name, rs in on.items():
         for r in rs:
             if point:
-                ios.append((r, "", None, ins.attrs, ""))
+                ios.append((r, "", None, ins.attrs, "", ""))
             elif name in pts:
                 kind, n = pts[name]
                 ios.append((r, kind, n, ins.attrs,
-                            ins.attrs.get("PARENT", "") if d.role == "child" else ""))
+                            ins.attrs.get("PARENT", "") if d.role == "child" else "",
+                            letters[name][0] if name in letters and on.get(letters[name][1])
+                            else ""))
 
 
 def _count(num, width):
@@ -805,7 +843,7 @@ def _assemble_all(project):
             s, wire_order(project, s), mode, width, tmode)
         unnamed += [(s, iid, (s.id, rs[0])) for iid, rs in nameless]
         sums.append((i, s, local, dists, tapl, pdbs, terms))
-        plc_points += [(s, r, kind, n, attrs, parent) for r, kind, n, attrs, parent in ios]
+        plc_points += [(s,) + t for t in ios]
         for dev, attrs in mods:
             modules.setdefault(dev, attrs)
         every += [(i, s, local, t) for t in ins_named]
@@ -928,11 +966,13 @@ def _assemble_all(project):
     conns = {name: [find(names[name][0]) if name in names else None, ends]
              for name, ends in named.items()}
     io = {}
-    for s, r, kind, n, attrs, parent in plc_points:
+    for s, r, kind, n, attrs, parent, letter in plc_points:
         if n is None:
             a = (attrs.get("ADDR") or "").strip()
         else:
             a = io_address(kind, n, attrs, modules.get(parent) if parent else None)
+        if a:
+            a = io_number(project, s, a, letter)
         g = find((s.id, r))
         if a and g in info and a not in io.get(g, ()):
             io.setdefault(g, []).append(a)

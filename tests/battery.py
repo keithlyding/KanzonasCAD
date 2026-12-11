@@ -1024,6 +1024,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
     crnd = random.Random(seed * 7919 + 1)
     BC.CHECKED.clear()           # (the checks' own: the steps stay the same)
     win, v = window()
+    # (0.36.10: Number tags automatically, on for File > New, off for a project from before:
+    # half the seeds start with it on, by a number of their own so the steps stay as they
+    # were; op_tags_auto turns it off and on)
+    v.project.settings["tags_auto"] = random.Random(seed * 13 + 5).random() < 0.5
     # (0.34.6: a terminal number typed that its strip holds asks whether to take the lowest
     # free one instead; kept, as before, outside op_terminal_taken, which answers each way)
     win.ask_terminal_taken = _kept_asked_outside_a_step(win)
@@ -2527,7 +2531,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         names = used or [n for n in p.layers if n != "0"] or ["0"]
         name = rnd.choice(names)
         old = p.layers[name]
-        w, h = s.paper()
+        # (the pictures at 24 pixels a paper inch: on a sheet of 1:97, 24 a drawing inch made
+        # them 39,576 x 25,608 pixels, 4 GB each, the run killed for its memory: seed 9508,
+        # step 2031)
+        w, h = s.paper_inches()
+        kk = s.k() or 1.0
         dpi = 24
 
         def picture(screen):
@@ -2535,8 +2543,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             img.fill(Qt.white)
             qp = QPainter(img)
             if screen:
-                qp.scale(dpi, -dpi)
-                qp.translate(0, -h)
+                qp.scale(dpi / kk, -dpi / kk)
+                qp.translate(0, -h * kk)
                 R.SheetRenderer(p, s, False, False).paint(qp)
             else:
                 with mock.patch("kanzonascad.sheetframe.stamp_now", lambda: "12/10/2026"):
@@ -3527,6 +3535,31 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert not [i for i in s.entities if i not in had], \
                     "a copy refused across a pin left something copied"
                 BC.CHECKED["a copy across a pin refused whole"] += 1
+            # (no copied wire lies along a wire that was there, drawn over it as one: the
+            # owner, Dec 10 2026, "Refuse and say why"; seed 36901, 15.5" along another)
+            def piece_of(w):
+                # (the points of a wire there before, along all its length: a wire the copy
+                # cut, where a copied symbol landed on it, is no copy; seed 9507 step 146, a
+                # bus wire along its own pin's lead, as Bus leaves them, cut by a copied fuse)
+                return [pts for pts in before.values()
+                        if all(any(G.dist_to_segment(q, a, b) <= 1e-6
+                                   for a, b in zip(pts, pts[1:])) for q in w.points)]
+            for w in s.wires():
+                if w.id in had:
+                    continue
+                for o in s.wires():
+                    if o.id in had and BC.runs_along(w.points, o.points):
+                        if any(BC.runs_along(pts, before.get(o.id, o.points))
+                               for pts in piece_of(w)):
+                            BC.CHECKED["a cut wire along another as it was before"] += 1
+                            continue
+                        raise AssertionError("a copied wire %r lies along wire %s %r" % (
+                            w.points, o.num, o.points))
+            BC.CHECKED["a copied wire lies along no wire"] += 1
+            if any("would lie on top of" in m for m in msgs):
+                assert not [i for i in s.entities if i not in had], \
+                    "a copy refused along a wire left something copied"
+                BC.CHECKED["a copy along a wire refused whole"] += 1
             copied = [e for i, e in s.entities.items() if i not in had and by_tag(e)]
             for k, n in want_nums.items():
                 got = sorted(int(e.attrs.get("TERM") or 0) for e in copied
@@ -4350,10 +4383,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 s.number_order, pick)
         tags_after = {(sh.id, e.id): e.attrs.get("TAG") for sh in p.sheets
                       for e in sh.inserts() if tags_mod.is_device(e)}
-        assert tags_after == tags_before, "the numbering order changed, tags renumbered: %r" % (
-            sorted((k, tags_before[k], tags_after.get(k)) for k in tags_before
-                   if tags_before[k] != tags_after.get(k))[:4],)
-        BC.CHECKED["numbering order set, nothing renumbered"] += 1
+        if p.settings.get("tags_auto"):
+            # (Number tags automatically: the tags follow the new order, in the same step;
+            # BC.tags_in_order checks them after the step)
+            BC.CHECKED["numbering order set, automatic tags follow it"] += 1
+        else:
+            assert tags_after == tags_before, "the numbering order changed, tags renumbered: " \
+                "%r" % (sorted((k, tags_before[k], tags_after.get(k)) for k in tags_before
+                               if tags_before[k] != tags_after.get(k))[:4],)
+            BC.CHECKED["numbering order set, nothing renumbered"] += 1
         # the order in effect: the sheet's own, else the project's; wire numbers in it, or
         # across and down when they don't follow the tags along the wires
         # (on every sheet)
@@ -4908,8 +4946,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # a copy of page 29's)
             # (a source on no wire carries nothing: not counted; the sweep, 0.33, seed 7808,
             # step 2463: page 14's source VII16 on no wire, the wire numbered on page vii)
+            # (by the source's name now: it follows its wire, renumbered when a Yes to more
+            # digits came in this step; the sweep, seed 9906, step 1387: page vi full at the
+            # number typed, three digits taken, page 19's source 1901 now 19001)
+            name = (sh.entities.get(src.id) or src).attrs.get("TAG")
             first = next(p.sheet_number(x) for x in p.sheets if any(
-                c.block == WN.ARROWS[0] and c.attrs.get("TAG") == src.attrs["TAG"] and
+                c.block == WN.ARROWS[0] and c.attrs.get("TAG") == name and
                 any(w.touches(c.pin_points()[0][1]) for w in x.wires())
                 for c in x.inserts()))
             why = BC.own_wire_number_wrong(p, sh, now[0], WN.split, first)
@@ -5333,6 +5375,84 @@ def _random_editing(log, out, ops, seed, drawing=None):
             else:
                 BC.CHECKED["footprint takes a device with no tag yet"] += 1
 
+    def op_prefix_asked():
+        # (0.36.10, the owner, Dec 10 2026: an IO Link Master placed with no tag; "Ask once,
+        # remember it") a device of a block with no tag prefix placed through Insert: asked
+        # once; a prefix typed is kept in the project's copy of the block and tags it (its
+        # page's next count), Enter places it with no tag; one step
+        import string
+        if s.kind == "panel" or s.report:
+            return
+        name = "Gadget %d" % rnd.randint(1, 3)
+        have = p.blocks.get(name)
+        base = lib.get("symbol", rnd.choice(["Relay coil", "Pilot light"]))
+        d = have or M.BlockDef.from_dict(dict(base.to_dict(), name=name, prefix="",
+                                              role="device", category="Generic/Test"))
+        asked = not d.prefix
+        answer = rnd.choice(["", "".join(rnd.choice(string.ascii_uppercase)
+                                         for _ in range(rnd.randint(1, 3)))])
+        prompts = []
+
+        def heard(text, *_rest):
+            prompts.append(text)
+        before, n = set(s.entities), len(p.undo_stack)
+        k = s.k()
+        bb = s.extents()
+        at = (round(((bb[0] if bb is not None else 0.0) - 6.0 * k) / 0.25) * 0.25,
+              round((bb[1] if bb is not None else 0.0) / 0.25) * 0.25)
+        v.promptChanged.connect(heard)
+        try:
+            v.run(C.InsertCmd, d, {})
+            if v.cmd is not None:
+                v.input_text(fmt(at))
+            if v.cmd is not None and any("has no tag prefix" in t for t in prompts):
+                if answer:
+                    v.input_text(answer)
+                else:
+                    v.cmd.enter()
+            finish()
+        finally:
+            v.promptChanged.disconnect(heard)
+        new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)
+               and e.block == name]
+        if not new:
+            return
+        e = new[0]
+        said = [t for t in prompts if "has no tag prefix" in t]
+        assert bool(said) == asked, "a block with%s a prefix %sasked for one" % (
+            "out" if asked else "", "not " if asked else "")
+        assert len(p.undo_stack) == n + 1, "a device placed and its prefix kept: not one step"
+        pre = p.blocks[name].prefix
+        if asked:
+            assert pre == answer, "prefix %r typed, the block's is %r" % (answer, pre)
+        tag = (e.attrs.get("TAG") or "").strip().upper()
+        if pre:
+            from kanzonascad import tags as T
+            assert tag.startswith(T.prefix_for(p, p.blocks[name])) or not tag, \
+                "a device of prefix %s tagged %r" % (pre, tag)
+        else:
+            assert not tag, "a device of a block with no prefix tagged %r" % tag
+        BC.CHECKED["a block with no tag prefix asks once (%s)" % (
+            "not asked" if not asked else "typed" if answer else "Enter")] += 1
+
+    def op_tags_auto():
+        # (0.36.10, the owner, Dec 10 2026: "tag names need to auto create just like wire
+        # numbers", a setting on for new projects) Number tags automatically turned off or on,
+        # as Project properties does, in one step: turned on, every page's tags in order
+        # (BC.tags_in_order after the step); Undo gives every tag back
+        on = not p.settings.get("tags_auto", False)
+        before = {(sh.id, e.id): e.attrs.get("TAG") for sh in p.sheets for e in sh.inserts()}
+        n = len(p.undo_stack)
+        with p.edit("Project properties") as ed:
+            ed.project_settings({"tags_auto": on})
+        assert len(p.undo_stack) == n + 1, "Number tags automatically: not one step"
+        BC.CHECKED["Number tags automatically turned %s" % ("on" if on else "off")] += 1
+        if rnd.random() < 0.3:
+            win.undo()
+            got = {(sh.id, e.id): e.attrs.get("TAG") for sh in p.sheets for e in sh.inserts()}
+            assert got == before, "Undo of Number tags automatically didn't give the tags back"
+            win.redo()
+
     def op_plc_slot():
         # (0.36.9, the owner, Dec 10 2026: "When I place a plc io card footprint, it needs to
         # prompt me for what slot number it is") a footprint placed for a PLC I/O module (a
@@ -5363,6 +5483,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 d = M.ensure_block(ed, p, lib.get("symbol", rnd.choice(
                     ["1734-IB8 module", "1734-OB8 module"])))
                 e = ed.add(sh, M.Insert(d.name, at, defn=d, attrs=tags.new_attrs(p, sh, d, {})))
+            # (as the step left it: automatic tags can renumber it in its page's order; the
+            # sweep, 0.36.10, seed 9411, step 553: K106 given, then K103)
+            e = sh.entities[e.id]
             if not (e.attrs.get("TAG") or "").strip():
                 return
             mods = [(sh, e)]
@@ -6865,6 +6988,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         base = {n: num_at(q) for n, q in pdb.pin_points()}
         if None in base.values():
             return
+        # (drawn on a wire layer whose cables are named by device, ETHERNET: numbered by the
+        # devices' tags, as that layer asks, not by phase; the sweep, 0.36.10, seed 9409, step
+        # 2137: PDB1401-4)
+        if any(wirenums.tag_named(p, w) for w in s.wires()
+               if any(w.touches(q, tol) for _n, q in pdb.pin_points())):
+            BC.CHECKED["distribution block on a layer named by device: left out"] += 1
+            return
         assert len(set(base.values())) == 3, "a distribution block's phases share a number: %r" \
             % base
         for oid in outs:
@@ -7409,14 +7539,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 d = e.defn
                 if d is None or d.prefix != "PLC":
                     continue
-                pts = {}
+                pts, vi = {}, {}
                 for t in d.entities:
                     # (0.29: Rockwell's point labels, of any case, an analog channel's V or I
                     # terminal too: "IN-0", "In 0", "V in 0+", "IOUT-2"; never a return)
                     m = isinstance(t, M.Text) and re.match(
-                        r"(\S+)\s+(?:[VI] ?)?(IN|OUT)[ -](\d+)\+?$", t.text.strip(), re.I)
-                    if m:
-                        pts.setdefault(m.group(1), (m.group(2)[0].upper(), int(m.group(3))))
+                        r"(\S+)\s+(?:([VI]) ?)?(IN|OUT)[ -](\d+)\+?$", t.text.strip(), re.I)
+                    if m and m.group(1) not in pts:
+                        pts[m.group(1)] = (m.group(3)[0].upper(), int(m.group(4)))
+                        if m.group(2):
+                            vi.setdefault(pts[m.group(1)], {})[m.group(2).upper()] = m.group(1)
+                # (0.36.10, the owner: a channel with its V and I terminals both wired, the
+                # address and V or I; the page of the module's point in front, 6-O:7/4, with
+                # "...with the page in front" on)
+                pins_at = dict(e.pin_points())
+                wired = {nm for nm, q in pins_at.items() if any(
+                    getattr(w, "kind", "") == "wire" and w.touches(q, 1e-6)
+                    for w in sh.query_point(q, 1e-6))}
+                letter = {pin: v for both in vi.values() if len(both) == 2 and
+                          set(both.values()) <= wired for v, pin in both.items()}
+                front = "%s-" % p.sheet_number(sh) if \
+                    p.settings.get("wire_numbers_io_page", True) else ""
                 addr_sym = any(a["attr"] == "ADDR" for a in d.attr_texts)
                 for name, q in e.pin_points():
                     if addr_sym:
@@ -7430,6 +7573,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         slot = (e.attrs.get("SLOT") or "").strip()
                         a = (e.attrs.get("ADDR%d" % n) or "").strip() or (
                             "%s:%s/%d" % (kind, slot, n) if slot else "")
+                        if letter.get(name):
+                            BC.CHECKED["wire on an analog channel's V or I terminal, its "
+                                       "letter"] += 1
+                    if a:
+                        a = front + a + letter.get(name, "")
                     for w in sh.query_point(q, 1e-6):
                         if getattr(w, "kind", "") == "wire" and w.touches(q, 1e-6):
                             g = group[(sh.id, w.id)]
@@ -7632,6 +7780,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if v.cmd is not None:
                 v.input_text(fmt((q[0] - 2.0 * k, q[1])))
             finish()
+        if rnd.random() < 0.3:
+            # (0.36.10: the page in front of an address, 6-O:7/4, turned off or on again)
+            with p.edit("Schematic settings") as ed:
+                ed.project_settings({"wire_numbers_io_page": not p.settings.get(
+                    "wire_numbers_io_page", True)})
+            BC.CHECKED["wire numbers by address: the page in front switched"] += 1
         for on in (True, False):
             with p.edit("Schematic settings") as ed:
                 ed.project_settings({"wire_numbers_io": on})
@@ -8024,6 +8178,21 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 finish()
             finally:
                 v.messaged.disconnect(msgs.append)
+            if how == "paste in place" and any("would lie on top of" in m for m in msgs):
+                # (refused: a pasted wire would lie along a wire there, two wires drawn as one;
+                # the owner, Dec 10 2026, "Refuse and say why". Pasted in place onto its own
+                # sheet, its wires lie on the originals. Worked out here: a wire of it, where
+                # it was, runs along a wire of that sheet; and nothing changed)
+                assert norm(p.to_dict()) == doc, "paste in place refused, yet the drawing changed"
+                tol = 1e-6 * max(1.0, k)
+                hit = any(BC.runs_along(sh.entities[i].points, w.points, tol)
+                          for i in ids if isinstance(sh.entities[i], M.Wire)
+                          for w in to.wires())
+                assert hit, "paste in place refused along a wire, yet none lies along one"
+                BC.CHECKED["UDT paste in place refused: a wire along a wire"] += 1
+                if to is not sh:
+                    v.show_sheet(sh.id)
+                return
             if how == "paste in place" and any("would pass through pin" in m for m in msgs):
                 # (refused: a paste leaves no wire's run through a pin, as Move, the owner,
                 # Dec 4 2026; main's sweep, Dec 9 2026, seed 8804, step 1321. Worked out
@@ -8172,7 +8341,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # (as they were; only a wire of theirs under a symbol the rebuild put down is
                 # cut by it, as any symbol placed on a wire cuts it)
                 if len(p.undo_stack) == n_undo + 1 and \
-                        BC.udt_others_alone(sh, p.undo_stack[-1], was[g], now):
+                        BC.udt_others_alone(sh, p.undo_stack[-1], was[g], now,
+                                             auto=bool(p.settings.get("tags_auto"))):
                     BC.CHECKED["UDT: another's wire under a symbol put down, cut"] += 1
                 assert len(p.undo_stack) == n_undo + 1 or now == was[g], \
                     "UDT properties changed another placed UDT"
@@ -8482,6 +8652,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # (its page now: the 100th device can grow a bill of materials before it by a page, and
         # the sheet's page with it; the sweep, 0.33, seed 7912, step 289: page 16 became 17)
         page = BC.tag_page(p, s)
+        # (Number tags automatically: the page's devices numbered in its order, the 100th in
+        # that order the one left out or given the next count, not always the one placed;
+        # BC.tags_in_order checks the order after the step; the exhaustive battery, 0.36.10,
+        # seed 3610001, steps 557 and 1930: LT301)
+        auto = bool(p.settings.get("tags_auto"))
+
+        def untagged():
+            return [eid for eid in mine if eid in s.entities and
+                    "TAG" not in s.entities[eid].attrs]
         assert len(new) == 1 and len(asked_digits) == n_asked + (0 if declined else 1), \
             "the 100th %s: asked %d times" % (pre, len(asked_digits) - n_asked)
         BC.CHECKED["tag digits: the 100th asks once" if not declined else
@@ -8502,29 +8681,37 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     if x.id != new[0].id or sh is not s:
                         if c and c[0] == page:
                             taken.add(c[1])
-            assert got is not None and got[0] == page and got[1] not in taken and \
-                all(c in taken for c in range(1, got[1])), \
+            assert got is not None and got[0] == page and (auto or got[1] not in taken and
+                                                          all(c in taken for c in range(1, got[1]))), \
                 "the 100th is %s, not the lowest free count of page %s" % (mine_tag, page)
+            assert not untagged(), "after Yes, %d of the 100 without a tag" % len(untagged())
             for (sid, eid), (tag, lock, got) in before.items():
                 e = p.sheet_by_id(sid).entities[eid]
                 here = p.sheet_number(p.sheet_by_id(sid))
-                if lock or (tag and not tag.endswith("?") and
+                if lock or (not auto and tag and not tag.endswith("?") and
                             (got is None or got[0] != was_page.get(sid))):
                     assert e.attrs.get("TAG") == tag, "a typed tag %s changed" % tag
                 elif got is not None:
                     # (a tag of its sheet's page follows the page; another keeps its own)
-                    want = here if got[0] == was_page.get(sid) else got[0]
+                    # (with automatic tags, every one its sheet's page now, none on a page
+                    # numbered in Roman numerals, K3; the sweep, 0.36.10, seed 9401, step 651)
+                    want = BC.tag_page(p, p.sheet_by_id(sid)) if auto else \
+                        here if got[0] == was_page.get(sid) else got[0]
                     now = tags_mod.split(e.attrs.get("TAG", ""), tags_mod.tag_prefix(p, e), 3)
                     assert now is not None and now[0] == want, \
                         "%s became %s" % (tag, e.attrs.get("TAG"))
             BC.tag_digits_right(p, s, mine)
             p.undo()
-            assert tags_mod.digits(p) == 2 and s.entities[new[0].id].attrs.get("TAG") is None, \
+            assert tags_mod.digits(p) == 2 and (
+                len(untagged()) == 1 if auto else
+                s.entities[new[0].id].attrs.get("TAG") is None), \
                 "Undo didn't take the switch back"
             p.redo()
             BC.CHECKED["tag digits: Yes switched, one Undo step"] += 1
         else:
-            assert tags_mod.digits(p) == 2 and "TAG" not in new[0].attrs, new[0].attrs
+            assert tags_mod.digits(p) == 2 and (
+                len(untagged()) == 1 if auto else "TAG" not in new[0].attrs), \
+                (new[0].attrs, len(untagged()))
             said = win.cmdline.history.toPlainText()
             assert any("No tag left for page %s" % pg in said for pg in (page, was_page[s.id])), \
                 said[-300:]
@@ -9545,6 +9732,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if wirenums.by_io_address(p):
             for got in wirenums._assemble_all(p)[5].values():
                 addrs.update(got)
+        # (one PLC address on two wires apart, an analog channel's V and I terminals both
+        # wired, both tapped onto one net: two wires, two terminals, one number; the numbers
+        # can't tell them apart: seed 9507, step 49, O:7/4 twice in O:7/1's row)
+        in_rows = {t.strip() for r in rows for t in [r[0]] + r[1].split(",")}
+        for sh in p.sheets:
+            for n in addrs & in_rows:
+                ws = [w for w in sh.wires() if w.num == n]
+                group = {0} if ws else set()
+                grow = True
+                while grow:
+                    grow = False
+                    for i, y in enumerate(ws):
+                        if i not in group and any(
+                                ws[j].touches(q, 1e-6) or y.touches(r_, 1e-6)
+                                for j in group for q in (y.points[0], y.points[-1])
+                                for r_ in (ws[j].points[0], ws[j].points[-1])):
+                            group.add(i)
+                            grow = True
+                if len(group) < len(ws):
+                    BC.CHECKED["terminal count: one PLC address on two wires apart"] += 1
+                    return
         # each row a family (its number and its taps), headed by the number the others are -1,
         # -2... of (two wires each tapping the other, an outlet's 1006A and 1006A-1: shown the
         # other way round up to 0.22.2, the seed 12)
@@ -10056,7 +10264,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
         pages = {sh.id: p.sheet_number(sh) for sh in p.sheets}
         now = p.settings.get("symbol_standard", "jic")
         new = "jic" if now == "iec" else "iec"
-        retag = {(sh.id, e.id) for sh, e in tags_mod.to_retag(p, new)}
+        auto = bool(p.settings.get("tags_auto"))
+        retag = set() if auto else {(sh.id, e.id) for sh, e in tags_mod.to_retag(p, new)}
         answer = rnd.choice([QMessageBox.Yes, QMessageBox.No, QMessageBox.Cancel])
         asked = []
 
@@ -10079,6 +10288,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         assert p.settings.get("symbol_standard") == new, p.settings.get("symbol_standard")
         after = device_tags()
+        if auto:
+            # (Number tags automatically: not asked, the unlocked tags renumbered in the new
+            # letters in the step, BC.tags_in_order checks them; a locked tag kept)
+            for k, (tag, lock) in before.items():
+                if lock:
+                    assert after.get(k) == (tag, lock), "auto tags changed locked %r" % tag
+            assert len(p.undo_stack) == steps + 1, "the standard change took %d steps" % (
+                len(p.undo_stack) - steps)
+            BC.CHECKED["the symbol standard: automatic tags followed it unasked"] += 1
+            return
         for k, (tag, lock) in before.items():
             got = after.get(k)
             if k in retag and answer == QMessageBox.Yes:
@@ -10337,6 +10556,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         nums = [s.entities[i].num if i in s.entities else None for i in made]
         if not all(nums) or any(s.entities[i].num_lock for i in made):
             return                      # (a page full at its digits, or numbers typed)
+        if any(wirenums.tag_named(p, s.entities[i]) for i in made):
+            # (drawn on a wire layer whose cables are named by device: TB3, TB3 / TB4, TB4,
+            # as that layer asks; the sweep, 0.36.10, seed 9811, step 11)
+            BC.CHECKED["wires leaving a terminal on a layer named by device: left out"] += 1
+            return
         st = p.tap_style(s)
         one = {"-1": r"-\d+", "a": r"[a-z]+", "-a": r"-[a-z]+"}[st]
         two = {"-1": r"[a-z]+", "a": r"\d+", "-a": r"\d+"}[st]
@@ -10967,7 +11191,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         sch = set()
         for sh in p.sheets:
             for e in sh.inserts():
-                if strips.is_terminal(e) and (e.attrs.get("TERM") or "").strip():
+                # (a terminal block of several poles with no number of its own: its poles are
+                # 1, 2, 3..., linked as such; the Linux build, seed 832, step 549: TB303's
+                # three-phase block with no TERM, footprint TB303-1 on its first pole)
+                if strips.is_terminal(e) and ((e.attrs.get("TERM") or "").strip() or
+                                              BC.block_poles(e)):
                     par = (e.attrs.get("PARENT") or "").strip()
                     if (dev_id and par == dev_id) or (
                             not par and (e.attrs.get("TAG") or "").strip().upper() == tag):
@@ -11328,7 +11556,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
-             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_fp_before_device, 2), (op_plc_slot, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
+             (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_fp_before_device, 2), (op_plc_slot, 2), (op_tags_auto, 2), (op_prefix_asked, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
@@ -11372,6 +11600,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.bom_sheets_current(p)
             BC.sheets_follow_project(p)
             BC.footprints_linked(p)
+            BC.tags_in_order(p)
             BC.details_whole(p)
             check_sheet(s)
             blocks_known(p, s)

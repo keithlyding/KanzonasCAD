@@ -48,6 +48,10 @@ def window():
     w = MainWindow()
     w.resize(1200, 800)
     d = w.new_project()
+    # (the tests from before 0.36.10 number tags as a project from before does, a device
+    # keeping the count it was given; Number tags automatically, on for File > New, is tested
+    # on its own, tests/test_03610_tags_auto.py, and in the battery)
+    d.project.settings["tags_auto"] = False
     w.show()
     APP.processEvents()
     return w, d.view

@@ -241,6 +241,24 @@ class Window(unittest.TestCase):
         self.assertEqual(self.ink()[1], 0)
         dlg.close()
 
+    def test_a_layers_dashes_after_a_footprints_label(self):
+        # (a block with a text drawn before it, a footprint's tag label: the renderer took
+        # the text's color number for the sheet's scale, and every dashed object after it was
+        # drawn with dashes millions of inches long, one piece or nothing; the exhaustive
+        # battery, 0.36.10, seed 9409, step 1248)
+        fp = self.win.library.get("footprint", "Fuse holder 1-pole (DIN)")
+        with self.p.edit("dash") as ed:
+            ed.layer("FIELD", None, dict(M.Layer("FIELD").to_dict(), linetype="dashed"))
+            d = M.ensure_block(ed, self.p, fp)
+            ed.add(self.s, M.Insert(d.name, (1.0, 3.5), defn=d,
+                                    attrs={"TAG": "FU1"}).copy(label="tag"))
+            ed.remove(self.s, self.ln.id)
+            self.ln = ed.add(self.s, M.Line((0.5, 2.0), (3.5, 2.0), layer="FIELD"))
+        self.assertTrue(any(isinstance(w, M.Text) for w in self.s.inserts()[0].world_entities()))
+        inked, runs = self.ink()
+        self.assertLess(inked, 230)
+        self.assertGreaterEqual(runs, 3)
+
     def test_a_dashed_wire_cut_by_a_symbol_keeps_it(self):
         from kanzonascad import wires
         with self.p.edit("dash") as ed:

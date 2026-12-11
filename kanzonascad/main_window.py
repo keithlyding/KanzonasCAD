@@ -4,6 +4,7 @@ project, the Sheets panel, the command line and the status bar with the drafting
 import json
 import os
 import sys
+import time
 
 from PySide6.QtCore import Qt, QMimeData, QTimer, QByteArray, QPoint, QItemSelectionModel
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QGuiApplication
@@ -1054,7 +1055,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # delete wire and trim wire, linear and aligned dimensions, and color label and wire
             # size", each button showing the one used last, SplitButton; and "a little pop out
             # button in applicable sections. The lesser used stuff can go in there", More,
-            # with his list, "except I use stretch quite often")
+            # with their list, "except I use stretch quite often")
             ("Symbols", "small", [split_button([a["insert_symbol"], a["insert_circuit"],
                                                 a["save_circuit"], a["insert_udt"],
                                                 a["make_udt"], a["udt_props"],
@@ -1313,6 +1314,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             p = self._from_template(path)
         if p is None:
             p = M.Project.new()
+            # (its tags numbered automatically, as wire numbers: the owner, Dec 10 2026, "on
+            # for new projects"; a template keeps its own choice)
+            p.settings["tags_auto"] = True
         self._untitled += 1
         return self.add_document(p)
 
@@ -4685,13 +4689,18 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
 
     def pick_parent(self, cands):
         """The device a contact belongs to, picked from a list: (sheet, device) or None."""
+        from . import tags
         v = self.view()
         rows = []
+        # (each device's contacts beside it, so one with a spare can be picked: the owner, Dec
+        # 10 2026, "how bout giving me a list of contacts to choose from")
+        have = tags.contacts_by_device(v.project) if v else {}
         for s, e in cands:
             where = v.project.zone_text(s, e.pos[0], e.pos[1]) if v else ""
             desc = e.attrs.get("DESC", "")
-            rows.append("%s   %s   %s%s" % (e.attrs.get("TAG", "?"), where, e.block_name,
-                                            ("   " + desc) if desc else ""))
+            rows.append("%s   %s   %s%s   %s" % (
+                e.attrs.get("TAG", "?"), where, e.block_name, ("   " + desc) if desc else "",
+                tags.contacts_text(have.get(e.attrs.get("DEV")))))
         i = self._pick_row("Contact belongs to", "Pick the coil or device this contact belongs "
                            "to:", rows)
         return cands[i] if i is not None else None
@@ -5209,7 +5218,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         terminal of its kind (the owner, Dec 7 2026: "If I manually choose one and it's
         duplicated, i need to be able to ask or it automatically tell me what the next
         available terminal available is"): the lowest free number instead ("free"), as typed
-        ("keep"), or None (cancelled). attrs as they are when nothing new is typed."""
+        ("keep"), or None (cancelled). attrs as they are when nothing new is typed. With a step
+        already open it never asks (a box waiting with a step half done): kept, and said."""
         from . import strips
         from .panelwiring import terminal_block
         d = defn if ins is None else ins.defn
@@ -5237,6 +5247,14 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if fp:
             where += " (panel)"
         free = strips.free_number(project, fp, tag, skip)
+        if project._edits_open:
+            # (never a box that waits with a step half done (the owner's program closed on them
+            # twice so, 0.36.9): kept as written and said; Check project lists it. The battery,
+            # seed 9507, step 406: an attribute set on several terminal footprints in the
+            # Properties panel, one's tag written TB908-2, number 2 already used)
+            self._say("%s-%s is already used at %s: kept as written (Check project lists it; "
+                      "%s-%s is free)" % (tag, num, where, tag, free), 10000)
+            return attrs
         got = self.ask_terminal_taken("%s-%s" % (tag, num), where, free)
         if got == "free":
             self._say("%s-%s is already used at %s: took %s-%s" % (tag, num, where, tag, free))
@@ -5506,6 +5524,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             c = self._update_checker = UpdateChecker(self.settings, self)
             c.found.connect(self._update_found)
             c.result.connect(lambda t: QMessageBox.information(self, "Check for updates", t))
+            c.failed.connect(self._update_failed)
+            c.reached.connect(self._update_reached)
         return self._update_checker
 
     def _auto_updates_on(self):
@@ -5516,14 +5536,65 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         return self.settings.value("update_check", default) not in (False, "false")
 
     def start_update_check(self):
-        """At start-up, and every few hours while it stays open: at most once a day. First,
-        after Update now ran a setup, says if the update didn't take."""
+        """A few seconds after start-up. First, after Update now ran a setup, says if the
+        update didn't take. Then, as the updates standard 2.0 says (Kanzonas-Site's
+        updates/SPEC.md, update_schedule.py): asks GitHub only if this is the first start
+        today, and at 8 AM while it stays open (one single-shot timer, looking at the clock at
+        least once an hour; nothing else retries)."""
         self._update_outcome()
-        self._checker().check_if_due()
-        if getattr(self, "_update_timer", None) is None:
-            self._update_timer = QTimer(self, interval=6 * 3600 * 1000)
-            self._update_timer.timeout.connect(lambda: self._checker().check_if_due())
-            self._update_timer.start()
+        self._checker().check_at_start()
+        self._aim_update_timer()
+
+    def _aim_update_timer(self, now=None):
+        from . import update_schedule as us
+        now = time.time() if now is None else now
+        self._update_target = us.next_eight(now)
+        t = getattr(self, "_update_timer", None)
+        if t is None:
+            t = self._update_timer = QTimer(self, singleShot=True)
+            t.timeout.connect(self._update_timer_fired)
+        t.start(us.wait_ms(now, self._update_target))
+
+    def _update_timer_fired(self, now=None):
+        now = time.time() if now is None else now
+        self._checker().eight_oclock(now, self._update_target)
+        self._aim_update_timer(now)
+
+    def _update_failed(self, text):
+        """An automatic check couldn't reach GitHub: said in a notice in the status bar that
+        stays until closed or a check gets through, with Try again (updates standard 2.0: never
+        silently; it doesn't block work). A notice of a newer version already there stays."""
+        from PySide6.QtWidgets import QHBoxLayout, QPushButton
+        if getattr(self, "_update_bar", None) is not None and \
+                self._update_bar.objectName() == "update_notice":
+            return
+        self._close_update_notice()
+        bar = QWidget()
+        bar.setObjectName("update_failed")
+        h = QHBoxLayout(bar)
+        h.setContentsMargins(0, 0, 0, 0)
+        label = QLabel(text)
+        h.addWidget(label)
+        again = QPushButton("Try again")
+        again.setToolTip("Ask GitHub for updates now")
+        close = QPushButton("Close")
+        again.clicked.connect(lambda: (self._close_update_notice(), self.check_updates(True)))
+        close.clicked.connect(lambda: self._close_update_notice())
+        h.addWidget(again)
+        h.addWidget(close)
+        self._update_bar = bar
+        self._coords_room(False)
+        self.statusBar().clearMessage()
+        self.statusBar().addWidget(bar)
+        bar.show()
+        label.ensurePolished()
+        label.setMinimumWidth(label.sizeHint().width())
+
+    def _update_reached(self):
+        """GitHub answered: a notice that a check couldn't reach it goes."""
+        bar = getattr(self, "_update_bar", None)
+        if bar is not None and bar.objectName() == "update_failed":
+            self._close_update_notice()
 
     def check_updates(self, manual=True):
         self.statusBar().showMessage("Checking for updates...", 4000)

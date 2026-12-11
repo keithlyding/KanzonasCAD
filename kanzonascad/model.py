@@ -139,6 +139,7 @@ DEFAULT_SETTINGS = {
     "xref_height": 0.065,       # cross-reference text (0.08 before 0.18: "slightly smaller")
     "wire_numbers": True,       # wires numbered by themselves (wirenums.py)
     "wire_numbers_io": False,   # wires on PLC input/output points take the point's address
+    "wire_numbers_io_page": True,   # ...with the page of the point in front (6-O:7/4)
     # a wire tapped off another (its end on the other's middle): "same" its number, "suffix"
     # its number with -1, -2... in the numbering order (a tap off a tap: a, b...), "own" a
     # number of its own (the owner, 0.18.3: "all three wires tapping off the bus are still
@@ -158,6 +159,12 @@ DEFAULT_SETTINGS = {
     # and the wire numbers to agree"; on for new projects, a project from before keeps "order",
     # its wires already run in the field)
     "hole_order": "drawn",
+    # device tags numbered in each page's order by themselves after every change, as wire
+    # numbers are (unlocked ones; the owner, Dec 10 2026: "tag names need to auto create just
+    # like wire numbers"): turned on for a project started with File > New
+    # (MainWindow.new_project); off for any other, a project from before, a drawing opened or
+    # imported, its tags already on drawings
+    "tags_auto": False,
     "wire_number_height": 0.08,
     "dim_height": 0.1,          # dimension text, paper inches
     # the border with its zones and the title block drawn and printed on every sheet that
@@ -5681,9 +5688,58 @@ class _EditContext:
                 if e is not None and e.defn is not None and e.defn.kind == "footprint" \
                         and e.label_color != want:
                     ed.change(s, e.copy(label_color=want))
-        if sheets or "insert" in kinds or "dashbox" in kinds or "dashpoly" in kinds:
-            # a device added, removed or retagged: its contacts (and dashed boxes) show
-            # its tag
+        # (automatic tags turned on, or with them on any project setting changed (the symbol
+        # standard, the numbering order, the title block's place...) or the title block
+        # edited, whose outline sets every sheet's zones: every page renumbered in the step,
+        # in the project's letters and the order in effect; a sheet's own settings changed, a
+        # "meta" op, is among sheets)
+        tb = ed.project.title_block
+        tags_on = any(op[0] == "settings" and (op[1] or {}) != (op[2] or {}) or
+                      op[0] == "ent" and tb is not None and op[1] == tb.id for op in ed.ops)
+        retagged = False
+        if ed.project.settings.get("tags_auto", False) and (
+                sheets or tags_on or "insert" in kinds or "wire" in kinds or
+                any(op[0] == "block" for op in ed.ops)):
+            # devices placed, moved or erased, wires changed (a sheet numbered along them),
+            # the setting turned on: each such schematic sheet's unlocked tags in its order
+            # (wires alone change only a sheet numbered along its wires)
+            from .tags import renumber_auto
+            # (each sheet's zone grid as the title block now leaves it, which the step's end
+            # would bring up to date only after: a bottom strip put in moved a starter out of
+            # every zone, numbered in the old zones; seed 36996, step 301)
+            ed.project.sync_reserve()
+            # (a contact or terminal placed in the step with a device's tag and not linked yet
+            # links itself to it first: it would otherwise hold that count as a leftover, and
+            # the device be renumbered off its own tag; a UDT's terminals put on strip X201
+            # made X201 X202, the exhaustive battery, 0.36.10, seed 36997, step 106)
+            from .tags import is_child
+            by_id = {s.id: s for s in ed.project.sheets}
+            if any(op[0] == "ent" and op[1] in by_id and is_child(
+                    by_id[op[1]].entities.get(op[2])) and
+                    by_id[op[1]].entities[op[2]].attrs.get("TAG") and
+                    not by_id[op[1]].entities[op[2]].attrs.get("PARENT") for op in ed.ops):
+                from .tags import sync_children
+                sync_children(ed, ed.project)
+            touched = {op[1] for op in ed.ops if op[0] == "ent"}
+            # (a block changed in the step, its tag prefix given when the first of it was
+            # placed: its copies on every sheet are devices now, numbered with the others;
+            # the sweep, 0.36.10, seed 9407, step 1516: Gadget 1's copy on another page left
+            # with no tag)
+            blocks = {op[1] for op in ed.ops if op[0] == "block"}
+            if blocks:
+                touched |= {s.id for s in ed.project.sheets
+                            if any(e.block in blocks for e in s.inserts())}
+            every = sheets or tags_on
+            wires_only = "insert" not in kinds and not every and not blocks
+            n = len(ed.ops)
+            renumber_auto(ed, ed.project, [
+                s for s in ed.project.sheets if (every or s.id in touched) and not (
+                    wires_only and ed.project.number_order(s) != "wires")])
+            retagged = len(ed.ops) > n
+        if sheets or retagged or "insert" in kinds or "dashbox" in kinds or "dashpoly" in kinds:
+            # a device added, removed or retagged (automatic tags too, after wires alone
+            # changed: a footprint showed Q103 for its device's CB102, seed 36996, step 499):
+            # its contacts (and dashed boxes) show its tag
             from .tags import sync_children
             sync_children(ed, ed.project)
             # contact blocks put on (or taken off) a pushbutton's dashed line: their tag
@@ -5790,7 +5846,7 @@ class _EditContext:
                 drew = False
                 for _i in range(4):
                     again = False
-                    numbers = [(x.id, pj.sheet_number(x)) for x in pj.sheets]
+                    numbers = [(x.id, pj.sheet_number(x), bool(x.report)) for x in pj.sheets]
                     if any(x.report == "bom" for x in pj.sheets) and stale(pj, "bom"):
                         draw_report(self.ed, pj, "bom",
                                     model=changed_page(pj, "bom", self.ed.ops))
@@ -5807,11 +5863,15 @@ class _EditContext:
                     if not again:
                         break
                     drew = True
-                    if numbers != [(x.id, pj.sheet_number(x)) for x in pj.sheets]:
+                    if numbers != [(x.id, pj.sheet_number(x), bool(x.report))
+                                   for x in pj.sheets]:
                         # (its pages renumbered the sheets after them: device tags, their
                         # contacts, rungs and wire numbers follow their pages, and the bill of
                         # materials lists the tags; the battery, 0.32.3, seed 7101: M103
-                        # became M305 after the list was drawn)
+                        # became M305 after the list was drawn. Or a page of it with your own
+                        # drawing on it kept as a page of its own, no longer the list's: its
+                        # devices numbered as any page's with automatic tags; the sweep,
+                        # 0.36.10, seed 9404, step 2329: DS1101 left in an IEC project)
                         self._follow(True, kinds)
                 if drew and any(x.views for x in pj.sheets):
                     # (a list drawn again can rescale its pages or add some: the detail

@@ -2033,6 +2033,15 @@ def udt_standard(project, sheet, gid, lib):
                 e.defn.prefix
             if (e.defn.prefix, e.defn.role) == ("PS", "parent") and iec:
                 pre = "B"
+            w = tags.digits(project)
+            if "TAG" not in e.attrs and len(tags.used_counts(
+                    project, pre, tags.tag_page(project, sheet), skip={e.id},
+                    on=sheet)) >= 10 ** w - 1:
+                # (every count of its letters taken in the project's digits: left with none,
+                # as numbering leaves any device then (tags.give; asked whether to switch to
+                # more digits, No): the Roman pages' Q1 to Q99, seeds 9604 and 9606)
+                CHECKED["UDT: a device left with no tag, every count taken"] += 1
+                continue
             assert tags.split(e.attrs.get("TAG", ""), pre, tags.digits(project)), "%s tagged %s in a%s project" % (
                 e.block_name, e.attrs.get("TAG"), "n IEC" if iec else " JIC")
     CHECKED["UDT: symbols and letters of the project's standard" +
@@ -2159,8 +2168,24 @@ def udt_copied(project, sheet, was, to, gid, intact=False):
             e.attrs.get("DEV")}
     assert not (set(devs) & was["devs"]), "a copy's device kept the original's hidden id"
     new_tags = {e.attrs.get("TAG") for e in devs.values() if e.attrs.get("TAG_LOCK") != "1"}
-    assert not (new_tags & was["tags"]), "a copy took the original's tags %s" % (
-        new_tags & was["tags"])
+    # (with Number tags automatically on, the original's devices are numbered again too, in
+    # the sheet's order, the copy's may come first: no tag shared with the original as it is
+    # now)
+    had = was["tags"] if not project.settings.get("tags_auto") else {
+        e.attrs.get("TAG") for e in sheet.inserts() if e.attrs.get("DEV") in was["devs"]}
+    # (a device left with no tag, every count of its letters taken on its page in the
+    # project's digits: the Roman pages' Q1 to Q99, its original untagged too; the sweep,
+    # 0.36.10, seed 9811, step 2419)
+    from kanzonascad import tags as _tags
+    for e in devs.values():
+        if not e.attrs.get("TAG") and e.attrs.get("TAG_LOCK") != "1":
+            pre = _tags.tag_prefix(project, e)
+            assert len(_tags.used_counts(project, pre, _tags.tag_page(project, to))) >= \
+                10 ** _tags.digits(project) - 1, "a copy's %s left with no tag, counts free" % (
+                    e.block)
+            CHECKED["UDT copied: a device left with no tag, every count taken"] += 1
+    shared = (new_tags & had) - {None, ""}
+    assert not shared, "a copy took the original's tags %s" % shared
     # (numbered as the project numbers wires, the original's as they are now: a sheet's
     # wires are numbered again in their order, the copy's may come first; a number typed and
     # locked is copied as typed, and the wires joined to that wire share it; a copy pasted
@@ -2190,7 +2215,7 @@ def udt_copied(project, sheet, was, to, gid, intact=False):
                                                      else "")] += 1
 
 
-def udt_others_alone(sheet, ed, was, now):
+def udt_others_alone(sheet, ed, was, now, auto=False):
     """After UDT properties (edit ed) rebuilt a placed UDT of sheet, another one's members,
     was and now ({id: to_dict()} of those on the sheet before and after), are as they were,
     save for one thing the drawing asks for: a wire of it under a symbol the rebuild put down,
@@ -2201,7 +2226,9 @@ def udt_others_alone(sheet, ed, was, now):
     rebuild freed, as numbering numbers any group with none. A contact of it whose device had been erased, kept with its tag, is left alone too:
     the devices the rebuild puts down never take its tag (the long battery, 0.30, seed 5252: an
     overload contact F2502 left without its overload relay; the rebuild of another put down
-    fuses, given F2502, and the contact linked itself to them). Returns how many were cut."""
+    fuses, given F2502, and the contact linked itself to them). With automatic tags (auto: the
+    project's setting) a device of it may take another tag, the page's order of tags moved by
+    the devices the rebuild put down; tags_in_order checks those. Returns how many were cut."""
     put = [sheet.entities[op[2]] for op in ed.ops
            if op[0] == "ent" and op[1] == sheet.id and op[4] is not None and
            op[4].get("kind") == "insert" and op[2] in sheet.entities]
@@ -2303,6 +2330,15 @@ def udt_others_alone(sheet, ed, was, now):
             # the terminal shows its strip's tag; the long battery, 0.32.3, seed 32302, step
             # 2670: TBvii01 became TBviii01 with its strip)
             CHECKED["UDT: another's terminal following its strip, retagged with its page"] += 1
+            continue
+        if auto and d.get("kind") == "insert" and now.get(i) is not None and \
+                {k: x for k, x in d.items() if k != "attrs"} == \
+                {k: x for k, x in now[i].items() if k != "attrs"} and \
+                {k: x for k, x in d.get("attrs", {}).items() if k != "TAG"} == \
+                {k: x for k, x in now[i].get("attrs", {}).items() if k != "TAG"}:
+            # (automatic tags: the rebuilt UDT's new fuses take their places in the page's
+            # order, another's FU101 moved on to FU102; the battery, seed 9503, step 531)
+            CHECKED["UDT: another's device retagged in its page's order (automatic tags)"] += 1
             continue
         assert d.get("kind") == "wire" and i not in now and i in gone, \
             "UDT properties changed another placed UDT's %s %s" % (d.get("kind"), i)
@@ -2488,6 +2524,13 @@ def leftovers_not_taken(project, ed):
                                                        d.role == "child")):
             continue
         if a.get("TAG") and b.get("PARENT") and b.get("PARENT") != a.get("PARENT"):
+            if d.kind == "footprint" and not a.get("PARENT"):
+                # (a footprint of its own, placed first with a tag typed: it becomes the
+                # footprint of a device once one is drawn or tagged so, numbering included, as
+                # the manual says; panel page vii made page 9, its FU3 became FU903 and took
+                # the M12 footprint FU903 placed first; the sweep, 0.36.10, seed 9612, step 2617)
+                CHECKED["leftover contacts: a footprint placed first linked, not a leftover"] += 1
+                continue
             moved.append((a, b))
     if not moved:
         return 0
@@ -3279,6 +3322,16 @@ def panel_wiring_right(project):
             else:
                 continue
             pole = fp_pole.get(key)
+            if pole is not None and key in units and (pole[0] != key or any(
+                    not block_poles(e2) for _k2, _s2, e2 in units[key]["syms"])):
+                # (its number both a terminal of its own and a pole of a terminal block on the
+                # strip, two terminals 11: which the footprint is can't be told, left out,
+                # counted; the sweep, 0.36.10, seed 9402, step 782; and a block numbered 1, its
+                # poles 1 to 4, with a Terminal 1 on another sheet, both the strip's terminal 1:
+                # seed 9708, step 2734)
+                CHECKED["terminal wire labels: a number twice on a strip, left out"] += 1
+                unsure_here = True
+                continue
             if pole is not None:
                 key = pole[0]
             if key not in units:
@@ -3336,7 +3389,13 @@ def panel_wiring_right(project):
                          for k in range(1, len(pts) + 1) if k in g.at.get(r.num, {}))
             n_places = sum(1 for g, r in _hole_rows(project)
                            if "%s-%s" % (g.strip.tag, r.num) == uname)
-            assert len(mine) == filled // max(n_places, 1), \
+            # (footprints of it drawn on top of each other each show their labels: seed
+            # 9851, step 589, NT133-6-9 placed twice at one spot, 4 labels there for 2 holes)
+            twice = sum(1 for f2, u2 in jumpered_fps if u2 == uname and
+                        sorted(q for _n, q in f2.pin_points()) == sorted(pts))
+            if twice > 1:
+                CHECKED["terminal wire labels: a jumpered terminal's footprints on one spot"] += 1
+            assert len(mine) == twice * (filled // max(n_places, 1)), \
                 "%s's footprint: %d labels for %d filled holes" % (
                     uname, len(mine), filled // max(n_places, 1))
             for t in mine:
@@ -4087,3 +4146,77 @@ def bom_sheets_current(project):
     assert not report_sheets.stale(project, "bom"), \
         "the bill of materials' sheets don't list what the drawing gives it now"
     CHECKED["bill of materials sheets up to date"] += 1
+
+
+def runs_along(a, b, tol=1e-6):
+    """Whether a run of path a lies on a run of path b for some length (the same line, the
+    two overlapping by more than tol), worked out here segment by segment."""
+    for p, q in zip(a, a[1:]):
+        L = math.hypot(q[0] - p[0], q[1] - p[1])
+        if L <= tol:
+            continue
+        ux, uy = (q[0] - p[0]) / L, (q[1] - p[1]) / L
+        for c, d in zip(b, b[1:]):
+            # (both ends of b's run on a's line)
+            if abs((c[0] - p[0]) * uy - (c[1] - p[1]) * ux) > tol or \
+                    abs((d[0] - p[0]) * uy - (d[1] - p[1]) * ux) > tol:
+                continue
+            t0, t1 = sorted(((c[0] - p[0]) * ux + (c[1] - p[1]) * uy,
+                             (d[0] - p[0]) * ux + (d[1] - p[1]) * uy))
+            if min(t1, L) - max(t0, 0.0) > tol:
+                return True
+    return False
+
+
+def tags_in_order(project):
+    """Number tags automatically (0.36.10; the owner, Dec 10 2026): with the setting on, on
+    each schematic page numbered across or down (not along its wires), the unlocked devices of
+    one prefix, sorted here by zone (row, then column; column first numbered down), then from
+    the top and the left, carry counts that rise in that order, each the lowest the page's
+    locked and other tags of that prefix leave free after the one before."""
+    from kanzonascad import tags as T
+    if not project.settings.get("tags_auto"):
+        return
+    for s in project.sheets:
+        if s.kind == "panel" or getattr(s, "report", None) or s is project.title_block:
+            continue
+        how = project.number_order(s)
+        if how not in ("across", "down"):
+            continue
+        devs = [e for e in s.inserts() if T.is_device(e)]
+        if not devs:
+            continue
+        page = T.tag_page(project, s)
+        rows = {n: i for i, n in enumerate(s.row_labels())}
+        cols = {n: i for i, n in enumerate(s.col_labels())}
+
+        def key(e):
+            q = e.pos
+            z = s.zone_at(q[0], q[1])
+            r, c = (rows.get(z[0], 0), cols.get(z[1], 0)) if z else (0, 0)
+            return (c, r, -q[1], q[0]) if how == "down" else (r, c, -q[1], q[0])
+        by = {}
+        for e in devs:
+            if not T.locked(e):
+                by.setdefault(T.prefix_for(project, e.defn), []).append(e)
+        for pre, group in by.items():
+            group.sort(key=key)
+            # (counts held on this page by anything else: locked devices here, devices of
+            # this page on other sheets, leftovers; worked out by the program's own count of
+            # what is taken, less this sheet's unlocked devices)
+            taken = T.used_counts(project, pre, page, skip={e.id for e in group}, on=s)
+            n = 0
+            for e in group:
+                n += 1
+                while n in taken:
+                    n += 1
+                want = T.give(project, pre, page, n)
+                if not want:
+                    break
+                got = (e.attrs.get("TAG") or "").strip().upper()
+                assert got == want, \
+                    "tags numbered automatically: %s at %s on sheet %s is %s, not %s (in " \
+                    "order: %s)" % (e.block, tuple(round(c, 3) for c in e.pos),
+                                    project.sheet_number(s), got, want,
+                                    [x.attrs.get("TAG") for x in group])
+            CHECKED["tags numbered automatically, in each page's order"] += 1

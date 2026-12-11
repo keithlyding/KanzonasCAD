@@ -275,7 +275,7 @@ uses unless it has its own (8 rows, A to H, and 10 columns to start), the device
 for pages with more than 99, or 999, devices of one letter; see Device tags), <b>Wire number
 digits</b> (2, 3 or 4: 601, 6001 or 60001 on page 6; see Wire numbers), the <b>Numbering
 order</b> of every sheet that doesn't choose its own (Across, then down to start; see Device
-tags), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
+tags), <b>Number tags automatically</b> (see Device tags), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
 letters device tags are made of: changing it can ask to retag the unlocked devices, see IEC
 60617 symbols), and the symbol color.</li>
 <li><b>Panel</b> (also <b>Panel settings...</b>): the footprint and dimension colors,
@@ -691,7 +691,9 @@ keeping its page and count when that number is free (CR601 becomes K601; of a re
 a timer TR601, the second in the sheet's order becomes K602), in the same single Undo step as the change of standard; their contacts, terminals
 (TB601-1 becomes X601-1), cross-references and arrows follow, and locked tags are never
 changed. <b>No</b> keeps their tags (Renumber sheet gives a sheet's the new letters later).
-<b>Cancel</b> cancels the whole Project properties change. With no such tags it doesn't ask.
+<b>Cancel</b> cancels the whole Project properties change. With no such tags it doesn't ask,
+nor with Number tags automatically on: the unlocked devices then take the new letters in the
+same step.
 A device or contact with no tag yet shows the project's letter and a question mark: K?, X?,
 Q? in an IEC project (CR?, TB? in a JIC one), and so does every report that names it (the
 wire list, the terminal strip list and plan, the device wiring list, the pull list).</li>
@@ -1235,6 +1237,22 @@ page, below; four past 999). On page 6 that's <b>CR601</b>, CR602, <b>M601</b>, 
 page 12, CR1201. The <code>CR?</code> you may have seen before means a device still waiting
 for a number (Renumber sheet gives it one); in an IEC project it shows its letter, <code>K?</code>.
 A contact not yet linked to a device shows the same.</p>
+<p><b>Number tags automatically</b> (Project properties, Schematic; on for new projects, off
+for a project made before 0.36.10): after every change, each page's unlocked tags are put in
+its numbering order, as Renumber sheet does and as wire numbers are. Place a relay above CR601
+and it becomes CR601, the other CR602; move CR601 below CR603 and they change places; erase
+CR602 and the ones after it close the gap. Its contacts and footprint follow. A tag you typed,
+or locked (Lock this tag), stays and keeps its count. Changing the numbering order, the symbol
+standard (its letters given without asking) or the title block (where its zones end) renumbers
+the pages in the same step. Pages numbered i, ii, iii... share one count, so a change on one
+of them renumbers them all (CR2 erased on page i, page iii's CR3 becomes CR2). Turning it on
+renumbers every page in one step (Undo takes it back). Off, a new device takes the lowest free count on its page and keeps
+it until you use Renumber sheet or Update numbers.</p>
+<p><b>A symbol with no tag prefix</b> (one you made, an IO Link Master say) asks for one the
+first time you place it: <code>IO Link Master has no tag prefix: type one for its tag (IOL makes
+IOL1601), or Enter to place it with no tag</code>. A letter, then letters or digits. The prefix
+is kept in the project's copy of the block (Edit block shows it), so the next ones are tagged
+with it without asking. Ground, arrows, connectors and UDTs are not asked.</p>
 <p><b>Tags are always in capitals.</b> A tag typed in lowercase (in the attributes window or
 the Properties panel) turns to capitals as you type, and one in a drawing opened or pasted is
 put in capitals too: cr601 becomes CR601.</p>
@@ -1387,7 +1405,10 @@ to, and offers the nearest device with the contact's prefix (CR for a relay cont
 sheet first) that has no contact of that kind (NO or NC) yet, as a button:
 <code>pick CR1602 (6-D1, the nearest with no NO contact yet)</code>. When every one already
 has one, the nearest is offered. Type another tag (<code>M601</code>) to take that
-device, or <b>L</b> for a list of them, or <b>P</b> to <b>pick it on the drawing</b>: go to any sheet
+device, or <b>L</b> for a list of them (each with the contacts it already has, their pin
+numbers and where they are: <code>CR1602   6-D1   Relay coil   NO: 13-14 at 6-F3   NC:
+none</code>, so a relay with a spare can be picked, though it has one of that kind already),
+or <b>P</b> to <b>pick it on the drawing</b>: go to any sheet
 (the Sheets panel) and click the device (the pick box lights a device as you go over it;
 wires and other objects don't light up, as they can't be picked); you come back and the
 contact is placed, linked to it (Esc stops). A tag no device has yet is kept, and the contact links itself
@@ -1815,10 +1836,16 @@ other way. The wire <b>ends by itself</b> when you click a pin or another wire; 
 anywhere; so does Esc or starting another command (what is drawn is kept). U takes back
 the last click. A wire never runs <b>through a symbol's pin</b> on the way (that would wire
 the pin to it): a click whose leg would pass through one isn't taken, the command line says
-which pin, and you click on the pin to end there, or elsewhere.</p>
+which pin, and you click on the pin to end there, or elsewhere. Nor does a wire <b>lie on top
+of another wire</b> for part of its length (the two would look like one): such a click isn't
+taken either (the corner the other way is, when that one keeps clear), and the command line
+names the wire; click a point off it. The wire already on the pin it starts or ends on is the
+exception: that is one circuit, and Clean up makes the two one.</p>
 <p>A wire <b>goes around the symbols in its way</b>: when the leg to your click would run
 through a symbol's drawing, it goes round it instead (straight across and up or down, the
-fewest corners, 1/8 inch clear of it on paper), and it leaves a pin, and arrives at one,
+fewest corners, 1/8 inch clear of it on paper), keeping off the wires already there (never
+along one, nor turning or ending on one: a second wire round the same symbol takes the next
+channel out, 1/8 inch farther), and it leaves a pin, and arrives at one,
 straight out of the side the pin is on: a wire from above to a drive's L3 on its bottom edge
 goes down beside the drive and comes up into L3 from below. The preview shows the way it will
 go. With nothing in the way a wire is as it always was. A <b>bus</b> goes round them too, all
@@ -1899,7 +1926,8 @@ through that symbol), it goes on drawing and the command line says why.
 <b>Start it on a bus's open end</b> (the free ends of wires side by side, as far apart) and it
 carries that bus on: each wire joins its own, keeping its layer. <b>Start it on wires side by
 side</b> (on the middle of one of three phases running across the sheet) and it drops one wire
-off each, the first off the farthest back, each with a dot where it leaves its own; <b>end it
+off each, the first off the farthest back, each with a dot where it leaves its own (a click
+that would take one of them along one of those wires is refused: two wires drawn as one); <b>end it
 on them</b> (the last click on one of them, the bus arriving square) and each wire lands on its
 own, the first on the first it meets, crossing the others, and the bus is done: a vertical
 3-phase bus onto horizontal L1, L2, L3. Started anywhere else, it uses the last bus's count and spacing (the same on paper on a sheet of another scale; 3 wires,
@@ -2160,7 +2188,8 @@ or its Tag, in its attributes window or the Properties panel), asks <b>Terminal 
 already used</b>: where the other one is, and the strip's lowest free number. <b>Use</b> it
 takes that number, <b>Keep</b> keeps yours (one terminal drawn in two places on purpose;
 Check project marks a real duplicate), and Cancel changes nothing (Insert asks which strip
-again). Terminals
+again). A field set in the Properties panel for several terminals at once doesn't stop to ask:
+a used number is kept and the command line names the free one. Terminals
 tagged so before 0.31.1: <b>Update numbers and
 cross-references...</b> offers to convert them all (below); double-click one and OK converts
 that one.</li>
@@ -2528,7 +2557,14 @@ point's wire takes the point's <b>address</b> (ADDR). A module with no SLOT and 
 kept leaves its wires numbered as usual (by page), and the command line says so when it starts:
 <b>PLC1503 (page 15) has no SLOT: the wires on its I/O points take page numbers, not their
 addresses</b>; double-click the module and type its SLOT, and its wires take their
-addresses. A locked number (typed by hand) stays. A wire on
+addresses. <b>...with the page in front</b> (on to start) puts the page of the module's point
+before the address, so the number shows where the wire starts: <b>6-O:7/4</b> for output 4 of
+slot 7 drawn on page 6; turn it off for the address alone. An analog channel with both its
+voltage and its current terminal wired (a 1756-OF8's <b>VOUT-4</b> and <b>IOUT-4</b>, both
+channel 4) numbers the two wires with <b>V</b> and <b>I</b> after the address,
+<b>6-O:7/4V</b> and <b>6-O:7/4I</b>; with only one of them wired, its wire takes the address
+alone. A channel's return (RTN) is not a point: its wire is numbered as usual. A locked number
+(typed by hand) stays. A wire on
 two points takes the first of their addresses in order that no other wire has: beside a wire
 on I:2/7 alone, a wire on I:2/6 and I:2/7 is I:2/6, and a wire on I:2/7 and I:2/8 is I:2/8.
 Two separate wires with no other address to take (two modules both slot 3, two wires on one
@@ -2939,7 +2975,9 @@ there.</td></tr>
 you place (Enter ends). A copied wire end less than 0.01" from a pin or another wire is put on
 it. A copy that would leave a wire running through a pin (joining it to that pin, as the Wire
 command never draws one) isn't placed, and the command line says which pin: place it
-elsewhere.</td></tr>
+elsewhere. Nor is one that would lay a wire on top of another wire, along it for part of its
+length (two wires drawn as one: <code>Copied there, wire 601 would lie on top of wire 604 for
+part of its length</code>); Paste and a Ctrl+drag copy refuse it the same way.</td></tr>
 <tr><td>Rotate</td><td>ROTATE, RO</td><td>Select, base point, angle (a point or degrees).</td></tr>
 <tr><td>Scale</td><td>SCALE, SC</td><td>Select, base point, factor. Or <b>Reference</b> (R): pick
 two points of a length as drawn (or type it), then type the length it should be: this brings a
@@ -3518,8 +3556,8 @@ press there and <b>drag</b> to move the selection, and let go where it goes (on 
 and straight with Ortho). A move that would leave a wire running through a pin it didn't
 touch isn't made, as Move refuses it, and the command line says which pin: drop it elsewhere.
 Hold <b>Ctrl</b> when you let go to leave the originals and drop a
-<b>copy</b> (a + shows); a copy that would leave a wire running through a pin isn't dropped, as
-Copy objects refuses it. Undo puts it back. For exact distances use Move or Copy objects.</li>
+<b>copy</b> (a + shows); a copy that would leave a wire running through a pin, or lying on
+top of another wire, isn't dropped, as Copy objects refuses it. Undo puts it back. For exact distances use Move or Copy objects.</li>
 <li><b>Ctrl+arrow keys</b> move the selection one snap step (Drafting settings, 1/8 inch to
 start) left, right, up or down; <b>Ctrl+Shift+arrow</b> a tenth of a step, for fine placement.
 Each press is one Undo; wires on a moved symbol's pins come along, and objects on locked
@@ -4028,8 +4066,17 @@ KanzonasCAD is free to use, at home or at work, under the PolyForm Shield Licens
 License.</p>
 
 <h2 id="updates">Updates</h2>
-<p>KanzonasCAD asks GitHub for new versions by itself, at most once a day (also while it stays
-open), quietly: nothing shows unless there is one. Then a notice at the bottom of the window
+<p>KanzonasCAD asks GitHub for new versions by itself only the first time you open it each day,
+and at 8 AM (your computer's time) if it is open then; never at any other time. Opened first
+at 7:30, it checks at 7:30 and at 8:00; first at 9:00, only then. Left open for days, it checks
+each morning at 8; asleep at 8, soon after the computer wakes. It asks only GitHub's list of
+KanzonasCAD releases, sending nothing but its version (GitHub also sees your computer's
+internet address, as for anyone opening its releases page). When there is nothing new, nothing
+shows. When it can't reach GitHub (no connection, GitHub didn't answer or sent something
+unexpected, or GitHub's limit for your network was reached), the status bar says so, for
+example <b>Couldn't check for updates: no connection to GitHub.</b>, with <b>Try again</b>
+and <b>Close</b>; you can keep working, and it goes away once a check gets through. It never
+tries again by itself. When there is a new version, a notice at the bottom of the window
 (the status bar) says <b>KanzonasCAD 0.23 is available</b> (you have 0.22), with five buttons:
 <b>What's new</b> (what changed since your version), <b>Update now</b> (updates this copy; not
 there when it can't update itself), <b>Download</b> (opens the release page in your browser),
@@ -4077,7 +4124,7 @@ Update now: Download opens the release page.</li>
 touched.</li>
 </ul>
 <p><b>Check for updates...</b> (Help menu) checks now. <b>Check for updates automatically</b>
-turns the daily check on or off.</p>
+turns the automatic checks on or off (off, nothing is asked and nothing is said).</p>
 <h2 id="shortcuts">Keyboard shortcuts</h2>
 <table border="1" cellpadding="3" cellspacing="0">
 <tr><td>F1</td><td>User manual</td></tr>

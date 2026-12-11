@@ -28,7 +28,6 @@ How it updates depends on how KanzonasCAD runs:
 
 import hashlib
 import json
-import math
 import os
 import shutil
 import sys
@@ -45,7 +44,6 @@ from . import __version__
 REPO = "keithlyding/KanzonasCAD"
 API = "https://api.github.com/repos/" + REPO + "/releases?per_page=30"
 RELEASES_PAGE = "https://github.com/" + REPO + "/releases"
-DAY = 24 * 3600
 STAGING = "_update"              # folder beside KanzonasCAD.exe holding the unpacked version
 APPIMAGE = "KanzonasCAD-x86_64.AppImage"    # the Linux release file (its name never changes)
 APPIMAGE_MAX_BYTES = 1500 * 1000 * 1000     # a download past this stops (the build allows 400 MB)
@@ -53,6 +51,23 @@ GITHUB_HOSTS = ("github.com", "objects.githubusercontent.com",
                 "release-assets.githubusercontent.com")
 NOTES_OPEN = "<!-- kanzonascad-notes -->"
 NOTES_CLOSE = "<!-- /kanzonascad-notes -->"
+
+
+def failure_text(error, limited=False):
+    """What went wrong when a check couldn't reach GitHub, in plain words (updates standard
+    2.0: never a bare error code)."""
+    if limited:
+        return "Couldn't check for updates: GitHub's limit for this network was reached. " \
+               "Try again in an hour."
+    if error in (QNetworkReply.TimeoutError, QNetworkReply.OperationCanceledError):
+        return "Couldn't check for updates: GitHub didn't answer."
+    if error in (QNetworkReply.HostNotFoundError, QNetworkReply.ConnectionRefusedError,
+                 QNetworkReply.NetworkSessionFailedError, QNetworkReply.TemporaryNetworkFailureError,
+                 QNetworkReply.UnknownNetworkError, QNetworkReply.RemoteHostClosedError,
+                 QNetworkReply.ProxyConnectionRefusedError, QNetworkReply.ProxyNotFoundError,
+                 QNetworkReply.ProxyTimeoutError, QNetworkReply.SslHandshakeFailedError):
+        return "Couldn't check for updates: no connection to GitHub."
+    return "Couldn't check for updates: GitHub didn't answer as expected."
 
 
 # ---- versions and notes -------------------------------------------------------------------------
@@ -477,6 +492,8 @@ class UpdateChecker(QObject):
     it couldn't check)."""
     found = Signal(object, object)
     result = Signal(str)
+    failed = Signal(str)            # an automatic check couldn't reach GitHub: what went wrong
+    reached = Signal()              # GitHub answered (a notice of a failed check can go)
 
     def __init__(self, settings, parent=None):
         super().__init__(parent)
@@ -491,21 +508,33 @@ class UpdateChecker(QObject):
         default = "false" if paths.platform_updates() else "true"
         return self.settings.value("update_check", default) not in (False, "false")
 
-    def check_if_due(self):
-        if not self.enabled():
-            return
-        try:
-            last = float(self.settings.value("update_last", 0) or 0)
-        except (TypeError, ValueError):
-            last = 0
-        now = time.time()
-        if not math.isfinite(last) or last > now or now - last >= DAY:
+    def check_at_start(self, now=None):
+        """At start-up (updates standard 2.0, update_schedule.py): asks GitHub only the first
+        time KanzonasCAD is opened today; saves today as the day it was last opened either
+        way. True when it asked."""
+        from . import update_schedule as us
+        now = time.time() if now is None else now
+        due = us.start_check_due(now, self.settings.value("update_day", ""))
+        self.settings.setValue("update_day", us.today_key(now))
+        if due and self.enabled():
             self.check(manual=False)
+            return True
+        return False
+
+    def eight_oclock(self, now, target):
+        """The 8 AM timer fired (aimed at target): asks GitHub when 8:00 has come (late after
+        the computer slept through it). True when it asked."""
+        from . import update_schedule as us
+        if us.eight_due(now, target) and self.enabled():
+            self.check(manual=False)
+            return True
+        return False
 
     def check(self, manual=True):
         if self._reply is not None and self._reply.isRunning():
             if not manual:
                 return
+            self._reply.setProperty("replaced", True)     # (not a failure: asked again)
             self._reply.abort()
         if self.net is None:
             self.net = QNetworkAccessManager(self)
@@ -521,9 +550,12 @@ class UpdateChecker(QObject):
         if self._reply is reply:
             self._reply = None
         if reply.error() != QNetworkReply.NoError:
-            if manual and reply.error() != QNetworkReply.OperationCanceledError:
-                self.result.emit("Couldn't reach GitHub to check for updates (%s)."
-                                 % reply.errorString())
+            if not reply.property("replaced"):
+                # (a transfer timeout comes as OperationCanceledError too: GitHub didn't answer)
+                status = reply.attribute(QNetworkRequest.HttpStatusCodeAttribute)
+                limited = status in (403, 429) and bytes(
+                    reply.rawHeader(b"X-RateLimit-Remaining")) == b"0" or status == 429
+                self._failed(failure_text(reply.error(), limited), manual)
             return
         try:
             data = json.loads(bytes(reply.readAll()).decode("utf-8"))
@@ -531,13 +563,21 @@ class UpdateChecker(QObject):
             data = None
         self.handle(data, manual)
 
+    def _failed(self, text, manual):
+        """A check that couldn't reach GitHub always tells (updates standard 2.0): asked for, in
+        a message; automatic, in a notice that doesn't block work (failed)."""
+        if manual:
+            self.result.emit(text)
+        else:
+            self.failed.emit(text)
+
     def handle(self, data, manual):
         """What GitHub answered (a list of releases)."""
         if not isinstance(data, list):
-            if manual:
-                self.result.emit("GitHub sent an unexpected answer. Try again later.")
+            self._failed("Couldn't check for updates: GitHub sent something unexpected.",
+                         manual)
             return
-        self.settings.setValue("update_last", time.time())
+        self.reached.emit()
         rel = newest_release(data)
         if rel is None:
             if manual:

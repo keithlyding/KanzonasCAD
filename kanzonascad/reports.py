@@ -209,9 +209,14 @@ def terminal_count_rows(project):
     # battery, seed 12; a tap with two wires to choose from was put in the other's row, the
     # long battery, seed 4773)
     # (wires leaving a terminal aren't taps; a tap with a terminal on its junction is)
+    # (a tap the numbering numbers from elsewhere, as a wire leaving a terminal, is no tap of
+    # this one: two terminals' outputs shorted at a junction, 304-1 out of one terminal drawn
+    # onto 303-1 out of another, was listed as 303-1's tap; the battery, seed 36997. One that
+    # is both and numbered as the tap, 112-1a, stays: seed 3610003)
+    numbered = wirenums.tap_outputs(dist, list(taps), info)
     taps = [t[:3] for t in taps if len(t) == 3 or t[3] == "junction"]
     parent = {o: how[0] for o, how in wirenums.tap_outputs(dist, taps, info).items()
-              if len(how) == 3}
+              if len(how) == 3 and numbered.get(o, how)[0] == how[0]}
 
     def base(g):
         seen = set()

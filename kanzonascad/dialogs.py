@@ -719,6 +719,15 @@ def project_properties(parent, project, tab=0):
                     "typed. Fewer digits are refused while a page has more devices of a "
                     "letter than they count.")
     form.addRow("Tag count digits", tdig)
+    tauto = QCheckBox("Number tags automatically, in each page's order (as wire numbers)")
+    tauto.setObjectName("tags_auto")
+    tauto.setChecked(bool(st.get("tags_auto", False)))
+    tauto.setToolTip("After every change, each page's unlocked device tags are numbered in its "
+                     "numbering order, as Renumber sheet does: a device moved, placed or "
+                     "erased renumbers the others of its letter on that page. A tag typed or "
+                     "locked stays. On for new projects; turning it on renumbers every page "
+                     "in one step (Undo takes it back).")
+    form.addRow("", tauto)
     # (the owner, 0.22.1: "also put in IEC symbols"; a project's own, JIC to start)
     from .symbols_iec import STANDARDS, standard_of
     std = QComboBox()
@@ -761,6 +770,16 @@ def project_properties(parent, project, tab=0):
                        "I: or O: with the module's SLOT and the point. A PLC input or output "
                        "point takes its ADDR. A number typed and locked stays.")
     form.addRow("", wire_io)
+    wire_io_page = QCheckBox("...with the page in front (6-O:7/4 on page 6)")
+    wire_io_page.setObjectName("wire_numbers_io_page")
+    wire_io_page.setChecked(bool(st.get("wire_numbers_io_page", True)))
+    wire_io_page.setToolTip("The page of the module's point before its address, so a wire "
+                            "numbered by its address shows where it starts. An analog "
+                            "channel with both a voltage and a current terminal numbers their "
+                            "wires with V and I after the address (O:7/4V, O:7/4I).")
+    wire_io_page.setEnabled(wire_io.isChecked())
+    wire_io.toggled.connect(wire_io_page.setEnabled)
+    form.addRow("", wire_io_page)
     num_h = QDoubleSpinBox()
     num_h.setDecimals(4)
     num_h.setRange(0.01, 5)
@@ -1168,6 +1187,7 @@ def project_properties(parent, project, tab=0):
     settings["show_title_block"] = show_tb.isChecked()
     settings["tag_height"] = tag_h.value()
     settings["tag_digits"] = tdig.currentData()
+    settings["tags_auto"] = tauto.isChecked()
     if settings["tag_digits"] < _tags.digits(project):
         over = _tags.digits_fit(project, settings["tag_digits"])
         if over:
@@ -1195,6 +1215,7 @@ def project_properties(parent, project, tab=0):
     settings["symbol_standard"] = std.currentData()
     settings["wire_numbers"] = wire_nums.isChecked()
     settings["wire_numbers_io"] = wire_io.isChecked()
+    settings["wire_numbers_io_page"] = wire_io_page.isChecked()
     settings["wire_number_height"] = num_h.value()
     settings["wire_label_ends"] = ends.value()
     settings["number_order"] = porder.currentData()
@@ -1246,7 +1267,9 @@ def project_properties(parent, project, tab=0):
             and not changed_colors and not swap.isChecked() and not taps_all.isChecked():
         return False
     retag = False
-    if settings["symbol_standard"] != standard_of(project):
+    if settings["symbol_standard"] != standard_of(project) and not settings.get("tags_auto"):
+        # (with Number tags automatically on, the unlocked tags follow the new letters
+        # without asking: the next edit to a page would give them anyway)
         # (the owner, Nov 27 2026: switching asks, when tags of the other standard's letters
         # would be left; Cancel cancels the whole change)
         retag = ask_retag(parent, project, settings["symbol_standard"])

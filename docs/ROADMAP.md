@@ -616,6 +616,34 @@ nobody understands).
   - **A PLC module's footprint asks for its slot** (0.36.9; the owner, Dec 10 2026): the
     module's SLOT, the next free one offered. Decided here: it is the schematic module's SLOT
     (one value, what the addresses use), not a separate slot on the footprint.
+  - **Number tags automatically** (0.36.10; the owner, Dec 10 2026: "tag names need to auto
+    create just like wire numbers"; answers: both a new device tagged in order and the tags
+    following moves; a Project properties setting, on for new projects): after every change
+    each page's unlocked tags are in its numbering order, as Renumber sheet gives them. Off for
+    a project from before and for templates (their own setting; tick it in the template).
+    Decided here: with it on, changing the symbol standard gives the new letters without
+    asking (the next edit to a page would give them anyway); the numbering order, a project
+    setting or the title block changed renumber every page.
+  - **A symbol with no tag prefix asks once** (0.36.10; the owner: "Ask once, remember it"):
+    the prefix kept in the project's copy of the block.
+  - **Belongs to lists each device's contacts** (0.36.10; the owner: "how bout giving me a
+    list of contacts to choose from"): NO and NC with their pins and places.
+  - **A copy lying along a wire is refused** (0.36.10; the owner: "Refuse and say why"):
+    Copy, Paste and Ctrl+drag refuse a copy whose wire would lie on another wire for part of
+    its length (two wires drawn as one), and say where. Paste in place onto its own sheet is
+    refused for that reason too.
+  - **PLC address wire numbers show their page** (0.36.10; the owner, Dec 11 2026: "some way
+    of knowing what page it was on"): 6-O:7/4, the page of the module's point in front, as
+    part of the number (the owner first liked it but worried it read as slot 6, then chose
+    it: "6- in front of the wire number"); a setting, on to start. **An analog channel's V
+    and I** (the owner: "Letters V and I"): with both its voltage and current terminals
+    wired, O:7/4V and O:7/4I; a return (RTN) keeps a page number ("just give it a normal
+    wire number").
+  - Not done (the owner: "No, schematic only"): a PLC module's slot on its footprint's label.
+  - **Updates standard 2.0** (0.36.10; the owner, Dec 10 2026, Kanzonas-Site's
+    updates/SPEC.md): checks only at the first start of the day and at 8 AM; a failed
+    automatic check says so in the status bar with Try again. update_schedule.py is the
+    site's, copied unchanged (UPDATES_SOURCE.txt); change it there.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

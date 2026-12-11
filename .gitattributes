@@ -1,2 +1,3 @@
 *.bat text eol=crlf
 kanzonascad/help_window.py -text
+kanzonascad/update_schedule.py -text

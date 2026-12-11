@@ -23,8 +23,12 @@ class MoveCopyPullOnTest(unittest.TestCase):
         self.s, self.p = v.sheet(), v.project
         with self.p.edit("wires") as ed:
             self.up = ed.add(self.s, M.Wire([(X, 1.0), (X, 8.0)]))
-            self.w = ed.add(self.s, M.Wire([(9.0, 3.0), (9.0, 4.25), (12.0, 4.25)]))
-            self.far = ed.add(self.s, M.Wire([(2.0, 6.0), (4.0, 6.0)]))
+            # (its run across shorter than the 0.5" it is copied: the copy lies beside it, not
+            # along it, which Copy refuses since 0.36.10)
+            self.w = ed.add(self.s, M.Wire([(11.6, 3.0), (11.6, 4.25), (12.0, 4.25)]))
+            # (up and down: copied 0.5" over it lies beside itself, not along itself, which
+            # Copy refuses since 0.36.10)
+            self.far = ed.add(self.s, M.Wire([(2.0, 6.0), (2.0, 8.0)]))
 
     def tearDown(self):
         self.p.saved_at = len(self.p.undo_stack)
@@ -38,7 +42,7 @@ class MoveCopyPullOnTest(unittest.TestCase):
     def test_copy(self):
         self.v.set_selection({self.w.id, self.far.id})
         self.v.run(C.CopyCmd)
-        type_in(self.v, "9,3", "@0.5,0")
+        type_in(self.v, "11.6,3", "@0.5,0")
         if self.v.cmd is not None:
             self.v.cmd.enter()
         self.assertIsNone(self.v.cmd)
@@ -48,9 +52,9 @@ class MoveCopyPullOnTest(unittest.TestCase):
         self.assertTrue(self.joined(got), got.points)
         self.assertAlmostEqual(got.points[-1][0], X, places=9)       # (slid along its run)
         self.assertEqual(got.points[-1][1], 4.25)
-        self.assertEqual(got.points[0], (9.5, 3.0))                   # (the other end as typed)
+        self.assertEqual(got.points[0], (12.1, 3.0))                   # (the other end as typed)
         far = [e for e in new if e is not got][0]
-        self.assertEqual(far.points, [(2.5, 6.0), (4.5, 6.0)])        # (nothing near: as typed)
+        self.assertEqual(far.points, [(2.5, 6.0), (2.5, 8.0)])        # (nothing near: as typed)
         self.assertEqual(BC.near_misses(self.s), [])
         self.p.undo()
         self.assertEqual(len(self.s.wires()), 3)
@@ -58,12 +62,12 @@ class MoveCopyPullOnTest(unittest.TestCase):
     def test_move(self):
         self.v.set_selection({self.w.id})
         self.v.run(C.MoveCmd)
-        type_in(self.v, "9,3", "@0.5,0")
+        type_in(self.v, "11.6,3", "@0.5,0")
         self.assertIsNone(self.v.cmd)
         got = self.s.entities[self.w.id]
         self.assertTrue(self.joined(got), got.points)
         self.assertAlmostEqual(got.points[-1][0], X, places=9)
-        self.assertEqual(got.points[0], (9.5, 3.0))
+        self.assertEqual(got.points[0], (12.1, 3.0))
         self.assertEqual(BC.near_misses(self.s), [])
         self.p.undo()
         self.assertEqual(self.s.entities[self.w.id].points, self.w.points)
