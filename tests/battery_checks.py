@@ -2194,7 +2194,7 @@ def udt_copied(project, sheet, was, to, gid, intact=False):
                                                      else "")] += 1
 
 
-def udt_others_alone(sheet, ed, was, now):
+def udt_others_alone(sheet, ed, was, now, auto=False):
     """After UDT properties (edit ed) rebuilt a placed UDT of sheet, another one's members,
     was and now ({id: to_dict()} of those on the sheet before and after), are as they were,
     save for one thing the drawing asks for: a wire of it under a symbol the rebuild put down,
@@ -2205,7 +2205,9 @@ def udt_others_alone(sheet, ed, was, now):
     rebuild freed, as numbering numbers any group with none. A contact of it whose device had been erased, kept with its tag, is left alone too:
     the devices the rebuild puts down never take its tag (the long battery, 0.30, seed 5252: an
     overload contact F2502 left without its overload relay; the rebuild of another put down
-    fuses, given F2502, and the contact linked itself to them). Returns how many were cut."""
+    fuses, given F2502, and the contact linked itself to them). With automatic tags (auto: the
+    project's setting) a device of it may take another tag, the page's order of tags moved by
+    the devices the rebuild put down; tags_in_order checks those. Returns how many were cut."""
     put = [sheet.entities[op[2]] for op in ed.ops
            if op[0] == "ent" and op[1] == sheet.id and op[4] is not None and
            op[4].get("kind") == "insert" and op[2] in sheet.entities]
@@ -2307,6 +2309,15 @@ def udt_others_alone(sheet, ed, was, now):
             # the terminal shows its strip's tag; the long battery, 0.32.3, seed 32302, step
             # 2670: TBvii01 became TBviii01 with its strip)
             CHECKED["UDT: another's terminal following its strip, retagged with its page"] += 1
+            continue
+        if auto and d.get("kind") == "insert" and now.get(i) is not None and \
+                {k: x for k, x in d.items() if k != "attrs"} == \
+                {k: x for k, x in now[i].items() if k != "attrs"} and \
+                {k: x for k, x in d.get("attrs", {}).items() if k != "TAG"} == \
+                {k: x for k, x in now[i].get("attrs", {}).items() if k != "TAG"}:
+            # (automatic tags: the rebuilt UDT's new fuses take their places in the page's
+            # order, another's FU101 moved on to FU102; the battery, seed 9503, step 531)
+            CHECKED["UDT: another's device retagged in its page's order (automatic tags)"] += 1
             continue
         assert d.get("kind") == "wire" and i not in now and i in gone, \
             "UDT properties changed another placed UDT's %s %s" % (d.get("kind"), i)

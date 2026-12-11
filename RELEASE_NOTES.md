@@ -30,6 +30,9 @@ build fails without them.
 - Objects on a dashed layer (or made dashed) drawn after a footprint with a label on the same
   sheet were drawn with dashes far too long, showing one piece or nothing, on the screen, on
   paper and in a PDF.
+- A wire going around a symbol could be laid on top of a wire already there (two PLC outputs
+  wired together); it now takes its own way round. Drawing a wire along another one is
+  refused, and the command line names the wire.
 
 ## 0.36.9
 

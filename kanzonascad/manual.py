@@ -1835,10 +1835,15 @@ other way. The wire <b>ends by itself</b> when you click a pin or another wire; 
 anywhere; so does Esc or starting another command (what is drawn is kept). U takes back
 the last click. A wire never runs <b>through a symbol's pin</b> on the way (that would wire
 the pin to it): a click whose leg would pass through one isn't taken, the command line says
-which pin, and you click on the pin to end there, or elsewhere.</p>
+which pin, and you click on the pin to end there, or elsewhere. Nor does a wire <b>lie on top
+of another wire</b> for part of its length (the two would look like one): such a click isn't
+taken either (the corner the other way is, when that one keeps clear), and the command line
+names the wire; click a point off it.</p>
 <p>A wire <b>goes around the symbols in its way</b>: when the leg to your click would run
 through a symbol's drawing, it goes round it instead (straight across and up or down, the
-fewest corners, 1/8 inch clear of it on paper), and it leaves a pin, and arrives at one,
+fewest corners, 1/8 inch clear of it on paper), keeping off the wires already there (never
+along one, nor turning or ending on one: a second wire round the same symbol takes the next
+channel out, 1/8 inch farther), and it leaves a pin, and arrives at one,
 straight out of the side the pin is on: a wire from above to a drive's L3 on its bottom edge
 goes down beside the drive and comes up into L3 from below. The preview shows the way it will
 go. With nothing in the way a wire is as it always was. A <b>bus</b> goes round them too, all

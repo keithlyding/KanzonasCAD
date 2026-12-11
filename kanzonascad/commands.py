@@ -1690,6 +1690,15 @@ def _beyond(pin, corner, out, q):
 
 BACK_OVER = ("That goes straight back over the wire just drawn: click on past it or off to "
              "the side, U takes the last point back, Enter ends the wire here")
+WIRE_ALONG = ("That would lie on top of %s for part of its length (two wires drawn as one): "
+              "click a point off it, U takes the last point back, Enter ends the wire here")
+
+
+def _wire_along(sheet, pts):
+    """The first wire already there that the path pts would lie along for some length, or
+    None."""
+    from .wires import along
+    return next(along(sheet, [tuple(q) for q in pts]), None)
 
 
 BACK_OVER_OWN = ("That takes the bus's wires straight back over the wires they carry on: click "
@@ -1776,8 +1785,13 @@ class WireCmd(Command):
             return
         # (a wire run through a symbol's pin is wired to it on the way: refused, as Bus's
         # are since 0.19.12; the battery saw a wire run down a PLC module's column of pins)
-        hit = _through_pins(self.ctx.sheet(), [self.points + list(new)])
-        if hit is not None and self.hfirst is None:
+        sheet = self.ctx.sheet()
+        hit = _through_pins(sheet, [self.points + list(new)])
+        # (nor laid along a wire already there: two wires drawn as one; a wire started on
+        # one's last leg and clicked on straight down it, past its end: the battery, seed
+        # 9503, step 66)
+        over = _wire_along(sheet, self.points[-1:] + list(new))
+        if (hit is not None or over is not None) and self.hfirst is None:
             # (the corner the other way, when that one keeps clear of the pins: a wire to a
             # 3-pole symbol's middle pin from beyond it came down its column of pins, through
             # L1 into L2, the battery's wire_around)
@@ -1788,10 +1802,14 @@ class WireCmd(Command):
             finally:
                 self.hfirst = None
             if not doubles_back(self.points[-2:] + list(other)) and \
-                    _through_pins(self.ctx.sheet(), [self.points + list(other)]) is None:
-                new, hit = other, None
+                    _through_pins(sheet, [self.points + list(other)]) is None and \
+                    _wire_along(sheet, self.points[-1:] + list(other)) is None:
+                new, hit, over = other, None, None
         if hit is not None:
             self.ctx.message(_through_message(hit, "wire"))
+            return
+        if over is not None:
+            self.ctx.message(WIRE_ALONG % ("wire %s" % over.num if over.num else "a wire"))
             return
         self.points += new
         self.base = self.last = p

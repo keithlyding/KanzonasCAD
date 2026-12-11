@@ -8298,7 +8298,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # (as they were; only a wire of theirs under a symbol the rebuild put down is
                 # cut by it, as any symbol placed on a wire cuts it)
                 if len(p.undo_stack) == n_undo + 1 and \
-                        BC.udt_others_alone(sh, p.undo_stack[-1], was[g], now):
+                        BC.udt_others_alone(sh, p.undo_stack[-1], was[g], now,
+                                             auto=bool(p.settings.get("tags_auto"))):
                     BC.CHECKED["UDT: another's wire under a symbol put down, cut"] += 1
                 assert len(p.undo_stack) == n_undo + 1 or now == was[g], \
                     "UDT properties changed another placed UDT"
@@ -9688,6 +9689,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if wirenums.by_io_address(p):
             for got in wirenums._assemble_all(p)[5].values():
                 addrs.update(got)
+        # (one PLC address on two wires apart, an analog channel's V and I terminals both
+        # wired, both tapped onto one net: two wires, two terminals, one number; the numbers
+        # can't tell them apart: seed 9507, step 49, O:7/4 twice in O:7/1's row)
+        in_rows = {t.strip() for r in rows for t in [r[0]] + r[1].split(",")}
+        for sh in p.sheets:
+            for n in addrs & in_rows:
+                ws = [w for w in sh.wires() if w.num == n]
+                group = {0} if ws else set()
+                grow = True
+                while grow:
+                    grow = False
+                    for i, y in enumerate(ws):
+                        if i not in group and any(
+                                ws[j].touches(q, 1e-6) or y.touches(r_, 1e-6)
+                                for j in group for q in (y.points[0], y.points[-1])
+                                for r_ in (ws[j].points[0], ws[j].points[-1])):
+                            group.add(i)
+                            grow = True
+                if len(group) < len(ws):
+                    BC.CHECKED["terminal count: one PLC address on two wires apart"] += 1
+                    return
         # each row a family (its number and its taps), headed by the number the others are -1,
         # -2... of (two wires each tapping the other, an outlet's 1006A and 1006A-1: shown the
         # other way round up to 0.22.2, the seed 12)

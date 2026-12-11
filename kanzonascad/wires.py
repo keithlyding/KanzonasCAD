@@ -1359,14 +1359,60 @@ def route_around(sheet, a, b, plain, clear=CLEAR, extra=0.0, side=None):
         return plain
     g = 0.125 * k                               # (corners on the 1/8" grid)
 
+    import math
+    # (the wires already drawn there, kept clear as symbols are: a route laid along one, or
+    # turning or ending on one, would join the two; three wires from a PLC module's points,
+    # each drawn out the far side, went round it in one channel, one on another, O:7/1 and
+    # O:7/4 one wire: the battery, seed 9507, step 34)
+    wx0, wy0, wx1, wy1 = region
+    for _e, bb in boxes:
+        wx0, wy0 = min(wx0, bb[0] - c - pad), min(wy0, bb[1] - c - pad)
+        wx1, wy1 = max(wx1, bb[2] + c + pad), max(wy1, bb[3] + c + pad)
+    w_h, w_v, e_h, e_v = {}, {}, {}, {}
+    for o in sheet.query((wx0, wy0, wx1, wy1)):
+        if not isinstance(o, Wire):
+            continue
+        for q in (o.points[0], o.points[-1]):
+            e_h.setdefault(round(q[1], 6), []).append(q[0])
+            e_v.setdefault(round(q[0], 6), []).append(q[1])
+        for p0, p1 in zip(o.points, o.points[1:]):
+            if abs(p0[1] - p1[1]) < TOL:
+                w_h.setdefault(round(p0[1], 6), []).append(tuple(sorted((p0[0], p1[0]))))
+            elif abs(p0[0] - p1[0]) < TOL:
+                w_v.setdefault(round(p0[0], 6), []).append(tuple(sorted((p0[1], p1[1]))))
+
+    def on_wire(q):
+        return any(lo - TOL <= q[0] <= hi + TOL for lo, hi in w_h.get(round(q[1], 6), ())) or \
+            any(lo - TOL <= q[1] <= hi + TOL for lo, hi in w_v.get(round(q[0], 6), ()))
+
+    def along(p, q):
+        # (the leg lies along a wire for some length, or passes over a wire's end)
+        if abs(p[1] - q[1]) < TOL:
+            lo, hi, segs, ends, at = min(p[0], q[0]), max(p[0], q[0]), w_h, e_h, p[1]
+        else:
+            lo, hi, segs, ends, at = min(p[1], q[1]), max(p[1], q[1]), w_v, e_v, p[0]
+        key = round(at, 6)
+        if any(min(hi, s1) - max(lo, s0) > TOL for s0, s1 in segs.get(key, ())):
+            return True
+        for t in ends.get(key, ()):
+            if lo - TOL <= t <= hi + TOL:
+                e = (t, at) if segs is w_h else (at, t)
+                if not (_same(e, a) or _same(e, b)):
+                    return True
+        return False
+
     def out_pt(p):
         d = _out_of(sheet, p, boxes)
         if d is None:
             return p, None
-        return (p[0] + d[0] * (c + g), p[1] + d[1] * (c + g)), d
+        got = (p[0] + d[0] * (c + g), p[1] + d[1] * (c + g))
+        for _i in range(16):
+            if not on_wire(got):
+                break
+            got = (got[0] + d[0] * g, got[1] + d[1] * g)
+        return got, d
     a2, _da = out_pt(a)
     b2, _db = out_pt(b)
-    import math
     # (each box's sides on the 1/8" grid its symbol's first pin is on: the sheet's, or the same
     # grid moved off it with a drawing that is off it; on the sheet's grid, a run past such a
     # drawing went 0.0041" beside its pins: the long battery, 0.34, seed 8104, a terminal
@@ -1414,8 +1460,18 @@ def route_around(sheet, a, b, plain, clear=CLEAR, extra=0.0, side=None):
         return plain
     # (the grid lines, one per value to 9 places, each its exact value, a2's and b2's first: a
     # corner rounded off a pin's line left a last piece a hair off straight, seed 8104)
-    xs, ys = _lines([a2[0], b2[0]] + [q for bx in grown for q in (bx[0], bx[2])]), \
-        _lines([a2[1], b2[1]] + [q for bx in grown for q in (bx[1], bx[3])])
+    def free(v, step, segs, lo, hi):
+        # (a box's side moved out a grid step at a time off a wire run along it: the next
+        # channel out)
+        for _i in range(16):
+            if not any(min(hi, s1) - max(lo, s0) > TOL for s0, s1 in segs.get(round(v, 6), ())):
+                break
+            v += step
+        return v
+    more_x = [free(bx[i], s_ * g, w_v, bx[1], bx[3]) for bx in grown for i, s_ in ((0, -1), (2, 1))]
+    more_y = [free(bx[i], s_ * g, w_h, bx[0], bx[2]) for bx in grown for i, s_ in ((1, -1), (3, 1))]
+    xs, ys = _lines([a2[0], b2[0]] + [q for bx in grown for q in (bx[0], bx[2])] + more_x), \
+        _lines([a2[1], b2[1]] + [q for bx in grown for q in (bx[1], bx[3])] + more_y)
     xi = {round(x, 9): i for i, x in enumerate(xs)}
     yi = {round(y, 9): i for i, y in enumerate(ys)}
     start = (xi[round(a2[0], 9)], yi[round(a2[1], 9)])
@@ -1438,7 +1494,8 @@ def route_around(sheet, a, b, plain, clear=CLEAR, extra=0.0, side=None):
             if not (0 <= ni < len(xs) and 0 <= nj < len(ys)):
                 continue
             p, q = (xs[i], ys[j]), (xs[ni], ys[nj])
-            if inside(q) or blocked(p, q) or swept(p, q):
+            if inside(q) or blocked(p, q) or swept(p, q) or along(p, q) or (
+                    way is not None and way != w and on_wire(p)):
                 continue
             nc = cost + G.dist(p, q) + (BEND * k if way is not None and way != w else 0.0)
             if nc < best.get(((ni, nj), w), 1e300) - 1e-12:
