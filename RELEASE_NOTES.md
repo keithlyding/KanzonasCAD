@@ -14,6 +14,12 @@ build fails without them.
   Shown or Off). Off, the label shows only the wire's color if that's shown; Shown, the gauge
   shows even on a layer whose gauge is hidden.
 
+**Fixed**
+- Stretching a wire's end straight on past the terminal pin it lands on now carries the wire on
+  through the terminal, so a bus can continue below it to be tapped. It used to go round the
+  terminal and leave it. The bus keeps its number and the wire on the terminal's other side
+  takes the bus's with the terminal's (10005-22).
+
 ## 0.36.10
 
 **New**

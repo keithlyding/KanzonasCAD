@@ -2068,7 +2068,10 @@ line says so).</li>
 pin too, but the wire on its way there never passes through a pin or another wire's end it
 didn't touch before: it takes another square way, else round the symbols, else any square way
 through the gaps between the pins, else a straight slanted piece; the preview shows the plain
-drag), Trim and Erase work on
+drag). An end on a terminal strip's terminal pin dragged straight on past it is the one
+exception: the wire stays on that pin and carries on through it, so a bus coming down onto a
+terminal goes on below it to be tapped (unless it would touch the terminal's other side). Trim
+and Erase work on
 them (trimmed pieces stay wires), and they print and export (DXF) as polylines.</li>
 </ul>
 
@@ -2273,7 +2276,9 @@ Through a second terminal the wire follows the last terminal: the first wire's n
 that terminal's, 2011-11 into TB903-4 gives 2011-4 (a number you typed on the wire between,
 555, gives 555-4). A
 terminal on a junction (placed on a tee of a run and a drop) feeds the branch from the run: the
-run keeps its number, the branch takes it with the terminal's, 2011-31. Renumber the terminal
+run keeps its number, the branch takes it with the terminal's, 2011-31. So does a wire run on
+through one of a terminal's pins (its end stretched straight on past it): it keeps its number
+(10005), the wire on the terminal's other side takes 10005-22. Renumber the terminal
 and its wire follows. A branch that goes on through a destination or source arrow (or an
 off-sheet connector) lands where the wire past its other arrows of that name lands: the
 terminal plan's External to, the hole plan and the Device wiring list name that device

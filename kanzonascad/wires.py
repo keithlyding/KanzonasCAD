@@ -554,9 +554,39 @@ def end_drag_clear(sheet, settings, old, new):
     # symbol to its other pin, the wire ran through it, that pole shorted; the sweep, 0.34,
     # seed 8305, step 1670: an overload's L2 to its T2)
     left = old.points[i]
-    met = {key for key, q in _met(sheet, old.points, old.id, inner=False, where=True).items()
-           if not _same(q, left)}
+    had = _met(sheet, old.points, old.id, inner=False, where=True)
+    met = {key for key, q in had.items() if not _same(q, left)}
+    if _through_own_terminal(sheet, old, new, i):
+        # (straight on through the strip terminal's pin it ended on, touching nothing else
+        # of it: the wire stays on that pin and carries on past it, a bus through a terminal
+        # to tap off below (the owner, Dec 11 2026: "I would like to be able to go through, so
+        # I can continue my bus"); it took a way round the terminal and left it)
+        met |= {key for key, q in had.items() if _same(q, left)}
     return _stretch_clear(sheet, settings, old, new, i, tuple(new.points[i]), met)
+
+
+def _through_own_terminal(sheet, old, new, i):
+    """Is wire old's end i, on a pin of a strip's terminal, dragged straight on along its last
+    leg past that pin (new), the pin now on its middle, with new touching no other pin of that
+    terminal (which would join its two sides)?"""
+    left = tuple(old.points[i])
+    prev = old.points[1] if i == 0 else old.points[-2]
+    end = new.points[i]
+    nxt = new.points[1] if i == 0 else new.points[-2]
+    # (the new last leg runs from where the old one started, through the pin, to the end)
+    if not _same(nxt, prev) or G.dist_to_segment(left, prev, end) > TOL or \
+            _same(left, end) or G.dist(prev, end) <= G.dist(prev, left):
+        return False
+    for ins in _near(sheet, left):
+        if terminal_middle(ins) is None:
+            continue
+        pins = [tuple(q) for _n, q in ins.pin_points()]
+        if not any(_same(q, left) for q in pins):
+            continue
+        return not any(not _same(q, left) and any(
+            G.dist_to_segment(q, a, b) <= TOL for a, b in zip(new.points, new.points[1:]))
+            for q in pins)
+    return False
 
 
 def run_line(w, k, to):

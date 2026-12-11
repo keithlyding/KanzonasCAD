@@ -3683,6 +3683,11 @@ def stretched_clear_of_pins(project, ed, drag=False):
                 # an overload's L2 on to its T2, through L2)
                 met = on(q, p0, True) or any(
                     G.dist(q, p0[j]) <= 1e-6 and G.dist(p0[j], p1[j]) <= 1e-6 for j in (0, -1))
+                if on(q, p1, True) and not met and _through_own_terminal(e, q, p0, p1):
+                    # (0.36.11: an end on a strip terminal's pin stretched straight on past it,
+                    # the terminal's other pin untouched: the bus goes through it, as asked)
+                    CHECKED["a wire stretched on through its terminal's pin"] += 1
+                    continue
                 if on(q, p1, True) and not met:
                     hit.append("%s pin %s at %s" % (e.attrs.get("TAG") or e.block, name,
                                                     tuple(round(c, 4) for c in q)))
@@ -4270,3 +4275,27 @@ def gauge_label_choices(project, sheet):
                 assert color in text.split(" ", 2)[-1].split(", ") or text == color, \
                     "wire %s's label %r without its color %s" % (w.id, text, color)
         CHECKED["gauge labels as each wire's choices say"] += 1
+
+
+def _through_own_terminal(e, q, p0, p1):
+    """(0.36.11) Is pin q of e a strip terminal's (two pins, a TERM attribute), with the old
+    wire p0 ending on it and the new one p1 running on straight past it along the old end's
+    leg, touching the terminal's other pin nowhere? Worked out from the points alone."""
+    d = e.defn
+    if d is None or d.kind != "symbol" or len(d.pins) != 2 or \
+            not any(a.get("attr") == "TERM" for a in d.attr_texts):
+        return False
+    other = [x for _n, x in e.pin_points() if G.dist(x, q) > 1e-6]
+    if len(other) != 1 or any(G.dist_to_segment(other[0], a, b) <= 1e-6
+                              for a, b in zip(p1, p1[1:])):
+        return False
+    for j, k in ((0, 1), (-1, -2)):
+        if G.dist(p0[j], q) > 1e-6 or len(p0) < 2 or len(p1) < 2:
+            continue
+        prev, end = p0[k], p1[j]
+        # (the old leg into the pin, carried on: the same corner before it, the new end past
+        # the pin on that line)
+        if G.dist(p1[k], prev) <= 1e-6 and G.dist_to_segment(q, prev, end) <= 1e-6 and \
+                G.dist(prev, end) > G.dist(prev, q) + 1e-6:
+            return True
+    return False

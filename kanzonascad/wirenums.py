@@ -518,6 +518,30 @@ def _terminal_poles(sheet, ins, roots):
     return out
 
 
+def _through_terminal(sheet, ins, roots):
+    """([run's roots], [branch's roots]) of a strip's terminal (two pins) with a wire running
+    on through one of its pins (the pin on its middle: a bus stretched through it, the owner,
+    Dec 11 2026), the wires on its other pin the branch; else None. As on a junction, the run
+    feeds it and the branch leaves it, whatever the numbering order says (the bus's far end
+    would else put it after the branch, and the bus take the terminal's number)."""
+    from .wires import terminal_middle
+    if terminal_middle(ins) is None:
+        return None
+    pts = ins.pin_points()
+    for j, (_n, q) in enumerate(pts):
+        run = [roots[o.id] for o in wires_on(sheet, q) if o.id in roots and
+               not any(abs(e[0] - q[0]) <= 1e-6 and abs(e[1] - q[1]) <= 1e-6
+                       for e in (o.points[0], o.points[-1]))]
+        if not run:
+            continue
+        other = pts[1 - j][1]
+        branch = [roots[o.id] for o in wires_on(sheet, other) if o.id in roots]
+        run = list(dict.fromkeys(run))
+        branch = [r for r in dict.fromkeys(branch) if r not in run]
+        return (run, branch) if branch else None
+    return None
+
+
 def _junction_terminal(sheet, ins, roots):
     """([run's roots], [branch's roots]) of a strip's terminal on a junction (strips.
     junction_sides: the run in, the branch out), or None."""
@@ -724,7 +748,7 @@ def _summary(sheet, how, taps_mode, width, term_mode="own"):
         if d is not None and d.prefix == "PLC":
             _plc_summary(sheet, ins, roots, ios, mods)
         if term_mode == "suffix" and d is not None and d.kind == "symbol" and is_terminal(ins):
-            jt = _junction_terminal(sheet, ins, roots)
+            jt = _junction_terminal(sheet, ins, roots) or _through_terminal(sheet, ins, roots)
             got = [(jt[0], jt[1], (ins.attrs.get("TERM") or "").strip())] if jt else [
                 (rs, None, num) for rs, num in _terminal_poles(sheet, ins, roots)]
             if got:

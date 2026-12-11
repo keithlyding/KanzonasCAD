@@ -648,6 +648,10 @@ nobody understands).
     in a wire's label individually but not gauge size"): Properties panel, As its layer /
     Shown / Off, beside Color in its label. Off shows the color alone if that's shown. No
     command of its own (Wire color label has one); add one if asked.
+  - **A bus stretched on through a terminal's pin** (0.36.11, the owner: "so I can continue my
+    bus to be able to tap wires off of it"): strip terminals only, the end dragged straight on
+    past the pin it lands on; the run feeds the terminal as on a junction. The Wire command
+    still refuses drawing through a pin (start the bus at the pin and stretch it instead).
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

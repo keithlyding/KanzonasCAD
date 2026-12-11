@@ -10637,6 +10637,80 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 "wires through two terminals, numbers of their own: %s" % nums
             BC.CHECKED["wires leaving a terminal: numbers of their own"] += 1
 
+    def op_terminal_through():
+        # (0.36.11, the owner, Dec 11 2026: "I tried stretching the wire that was already going
+        # to the tb. I would like to be able to go through, so I can continue my bus": a wire
+        # coming down onto a terminal's pin, another leaving its other pin; the first one's end
+        # grip dragged straight on down past the pin. It stays on the pin, straight, and the
+        # terminal's other side is untouched; the bus keeps its number, the wire leaving the
+        # terminal takes the bus's and the terminal's; one Undo step)
+        a = clear_of_drawing(s.k())
+        if a is None:
+            return
+        k = s.k()
+        before = set(s.entities)
+        v.run(C.InsertCmd, lib.get("symbol", "Terminal"), {"TAG": "TB" + str(rnd.randint(1, 9))})
+        v.input_text(fmt((a[0] + 2.0 * k, a[1])))
+        finish()
+        new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        if len(new) != 1:
+            return
+        t = new[0]
+        if rnd.random() < 0.7:
+            with p.edit("terminal number") as ed:
+                ed.change(s, t.copy(attrs=dict(t.attrs, TERM=str(rnd.randint(1, 40)))))
+        t = s.entities[t.id]
+        (n1, q1), (n2, q2) = sorted(t.pin_points(), key=lambda np_: np_[1])
+        if abs(q1[1] - q2[1]) > 1e-6:
+            return                      # (a terminal turned upright: not this step's shape)
+        made = []
+        for u, w_ in (((q1[0], q1[1] + 2.0 * k), q1), (q2, (q2[0] + 3.0 * k, q2[1]))):
+            got_before = set(s.entities)
+            v.run(C.WireCmd)
+            type_in(v, fmt(u), fmt(w_))
+            finish()
+            got = [e for i, e in s.entities.items() if i not in got_before and
+                   isinstance(e, M.Wire)]
+            if len(got) != 1:
+                return
+            made.append(got[0].id)
+        bus = s.entities[made[0]]
+        if [tuple(q) for q in bus.points] != [(q1[0], q1[1] + 2.0 * k), tuple(q1)]:
+            return                      # (drawn another way: a pin or wire in the way)
+        end = (q1[0], q1[1] - rnd.choice([1.0, 2.0, 3.5]) * k)
+        if any(isinstance(e, (M.Insert, M.Wire)) and e.id not in made and e.id != t.id
+               for e in s.query((end[0] - 0.01, end[1] - 0.01, end[0] + 0.01, q1[1] - 0.01))):
+            return                      # (something below: not a clear way down)
+        n_undo = len(p.undo_stack)
+        before_doc = norm(p.to_dict())
+        v.set_selection({bus.id})
+        j = len(bus.points) - 1
+        v.run(C.GripCmd, bus, j, [])
+        type_in(v, fmt(end))
+        finish()
+        got = s.entities.get(bus.id)
+        assert got is not None and [tuple(q) for q in got.points] == [
+            (q1[0], q1[1] + 2.0 * k), end], "a wire stretched on through terminal pin %s took " \
+            "%s" % (n1, got and got.points)
+        assert not any(G.dist_to_segment(q2, a_, b_) <= 1e-6
+                       for a_, b_ in zip(got.points, got.points[1:])), \
+            "a wire stretched through a terminal touches its other pin"
+        BC.CHECKED["a wire stretched on through its terminal's pin: straight, stays on it"] += 1
+        out = s.entities.get(made[1])
+        term = (t.attrs.get("TERM") or "").strip()
+        if wirenums.enabled(p) and wirenums.terminal_mode(p) == "suffix" and term and \
+                out is not None and got.num and out.num and not got.num_lock and \
+                not out.num_lock and not out.own_num and not wirenums.tag_named(p, got) and \
+                not wirenums.tag_named(p, out) and not wirenums.by_io_address(p):
+            assert out.num == got.num + "-" + term, "through terminal %s: the bus %s, the wire " \
+                "leaving it %s (not %s-%s)" % (term, got.num, out.num, got.num, term)
+            BC.CHECKED["a bus through a terminal keeps its number, the wire leaving takes "
+                       "it and the terminal's"] += 1
+        assert len(p.undo_stack) == n_undo + 1, "stretched through a terminal: not one step"
+        p.undo()
+        assert norm(p.to_dict()) == before_doc, "Undo didn't put the stretch back"
+        p.redo()
+
     def junction_numbers(before_wires, after_wires, t, run, branch, shape, loose=(), others=()):
         """A terminal put on a junction: its wires as before, but the branch's number, worked
         out here from the project's settings and the run's number (0.34.4, the owner: "tb902-11
@@ -11606,7 +11680,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
