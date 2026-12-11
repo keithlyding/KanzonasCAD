@@ -9658,8 +9658,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return n.startswith(m) and bool(rest) and (
                 bool(TAP_END.fullmatch(rest)) or
                 (bool(re.fullmatch(r"\d+|[a-z]+", rest)) and bool(TAP_END.search(m))))
-        if wirenums.terminal_mode(p) == "suffix":
-            # (again until nothing new: an output found feeds the next terminal's)
+        if wirenums.terminal_mode(p) == "suffix" or any(
+                w.from_term for sh in p.sheets for w in sh.wires()):
+            # (again until nothing new: an output found feeds the next terminal's; 0.36.12, or
+            # a wire numbered from its terminal whatever the project says)
             grown = True
             while grown:
                 grown = False
@@ -10812,6 +10814,89 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                         pts)
         BC.CHECKED["Bus: V or H, the first leg that way"] += 1
 
+    def op_terminal_choice():
+        # (0.36.12, the owner, Dec 11 2026: "Shouldn't I be able to select if I want this as a
+        # new wire number or to be -1?": a wire on a terminal, its Wire number window asked
+        # with the terminal's choice and answered From the terminal, A new number of its own
+        # or As the project: from the terminal, the feeding wire's number and the terminal's
+        # whatever the project says; a number of its own, not from the other wire, and that
+        # one not from it; one Undo step)
+        a = clear_of_drawing(s.k())
+        if a is None or not wirenums.enabled(p):
+            return
+        k = s.k()
+        before = set(s.entities)
+        v.run(C.InsertCmd, lib.get("symbol", "Terminal"), {"TAG": "TB" + str(rnd.randint(1, 9))})
+        v.input_text(fmt((a[0] + 3.0 * k, a[1])))
+        finish()
+        new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        if len(new) != 1:
+            return
+        t = new[0]
+        with p.edit("terminal number") as ed:
+            ed.change(s, t.copy(attrs=dict(t.attrs, TERM=str(rnd.randint(1, 40)))))
+        t = s.entities[t.id]
+        (_n1, q1), (_n2, q2) = sorted(t.pin_points(), key=lambda np_: np_[1])
+        if abs(q1[1] - q2[1]) > 1e-6:
+            return                      # (a terminal turned upright: not this step's shape)
+        made = []
+        for u, w_ in (((q1[0] - 3.0 * k, q1[1]), q1), (q2, (q2[0] + 3.0 * k, q2[1]))):
+            got_before = set(s.entities)
+            v.run(C.WireCmd)
+            type_in(v, fmt(u), fmt(w_))
+            finish()
+            got = [e for i, e in s.entities.items() if i not in got_before and
+                   isinstance(e, M.Wire)]
+            if len(got) != 1 or len(got[0].points) != 2:
+                return
+            made.append(got[0].id)
+        if any(wirenums.taps(s, s.entities[i]) is not None or
+               wirenums.pin_partner(s, s.entities[i]) is not None for i in made):
+            return                      # (landed on another wire too: a tap's window instead)
+        pick = rnd.choice([1, 1, 0])
+        other = made[1 - pick]
+        choice = rnd.choice(["term", "own", ""])
+        n_undo = len(p.undo_stack)
+        before_doc = norm(p.to_dict())
+        asked = []
+
+        def ask(n, tap_of=None, own="", locked=False):
+            asked.append(win._asking_term)
+            return n, choice, locked
+        win.ask_wire_number = ask
+        try:
+            win.edit_wire_number(s.entities[made[pick]])
+        finally:
+            win.__dict__.pop("ask_wire_number", None)
+        assert asked and asked[0] is not None and asked[0][0].endswith(
+            "-" + t.attrs["TERM"]), "a wire on terminal %s-%s: its window asked %r" % (
+            t.attrs.get("TAG"), t.attrs.get("TERM"), asked)
+        BC.CHECKED["a wire on a terminal: its window offers how it leaves it"] += 1
+        me, it = s.entities[made[pick]], s.entities[other]
+        assert wirenums.wire_choice(me) == choice, "chose %r for a wire leaving a terminal, " \
+            "kept %r" % (choice, wirenums.wire_choice(me))
+        plain = me.num and it.num and not me.num_lock and not it.num_lock and not (
+            wirenums.tag_named(p, me) or wirenums.tag_named(p, it) or
+            wirenums.by_io_address(p))
+        term = t.attrs["TERM"]
+        if plain and choice == "term":
+            assert me.num == it.num + "-" + term, "a wire numbered from terminal %s: %s, the " \
+                "wire feeding it %s (%s)" % (term, me.num, it.num, choice or "the project's")
+            BC.CHECKED["a wire leaving a terminal, from the terminal: the feeder's and the "
+                       "terminal's"] += 1
+        elif plain and choice == "own":
+            assert not me.num.startswith(it.num + "-") and \
+                not it.num.startswith(me.num + "-"), "a wire on terminal %s given a number of " \
+                "its own: %s, the other %s" % (term, me.num, it.num)
+            BC.CHECKED["a wire leaving a terminal, a number of its own: neither from the "
+                       "other"] += 1
+        if len(p.undo_stack) != n_undo:
+            assert len(p.undo_stack) == n_undo + 1, "a terminal wire's choice: not one step"
+            p.undo()
+            assert norm(p.to_dict()) == before_doc, "Undo didn't put a terminal wire's " \
+                "choice back"
+            p.redo()
+
     def op_command_list():
         # (0.36.11, the owner, Dec 11 2026: "whichever option in the drop down that is
         # highlighted needs to be able to press enter to select it"): a CAD command's short name
@@ -11898,7 +11983,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -12417,6 +12502,17 @@ def mixed_project(win):
         strips.apply(ed, p, [lay])
     assert p.settings["strips"][tb.key] == {"order": ["1", "3", "2", "4"], "spares": ["4"],
                                             "jumpers": [["1", "3"]]}, p.settings["strips"]
+    # (0.36.12) a wire leaving a terminal numbered from it whatever the project says (its
+    # Wire number window's From the terminal)
+    t = [e for e in p.sheets[0].inserts() if strips.is_terminal(e) and e.pos[1] == 9.0][0]
+    q2 = dict(t.pin_points())["2"]
+    v.run(C.WireCmd)
+    type_in(v, "%g,%g" % q2, "%g,%g" % (q2[0] + 1, q2[1]))
+    if v.cmd is not None:
+        v.cmd.enter()
+    out = [w for w in p.sheets[0].wires() if tuple(w.points[0]) == tuple(q2)][0]
+    with p.edit("From the terminal") as ed:
+        ed.change(p.sheets[0], out.copy(from_term=True))
     # (0.31.1) M12 connectors, a wire on each one's pin 1; footprints placed for them below
     m12 = {}
     for name, tag, at in (("M12 connector 5-pin A-coded", "X1", "36,8"),

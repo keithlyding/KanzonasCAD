@@ -647,12 +647,13 @@ class Wire(Polyline):
     it can't go stale; moving a symbol drags the ends that sat on its pins."""
     kind = "wire"
     __slots__ = ("num", "num_lock", "own_num", "labels", "awg", "same_num", "show_color",
-                 "pin_tap", "tap_style", "gauge_at", "by_device", "end_texts", "show_gauge")
+                 "pin_tap", "tap_style", "gauge_at", "by_device", "end_texts", "show_gauge",
+                 "from_term")
 
     def __init__(self, points, closed=False, num=None, num_lock=False, own_num=False,
                  labels=(), awg="", same_num=False, show_color=None, pin_tap=False,
                  tap_style="", gauge_at=(), by_device=None, end_texts=None, show_gauge=None,
-                 **kw):
+                 from_term=False, **kw):
         kw.setdefault("layer", "WIRES")
         super().__init__(points, False, **kw)
         # its wire number (every wire of a connected group has the same: wirenums.py) and
@@ -669,6 +670,11 @@ class Wire(Polyline):
         # a tap that keeps the number of the wire it taps whatever the project's tap numbers
         # (0.18.3: S at the tap's question; a branch of a ladder rung, say)
         self.same_num = bool(same_num) and not self.own_num
+        # a wire leaving a terminal numbered from the wire feeding it and the terminal's number
+        # (9016-1 off TB903-1) whatever the project's Wires leaving a terminal says; own_num
+        # set, a number of its own (the owner, Dec 11 2026: "Shouldn't I be able to select if I
+        # want this as a new wire number or to be -1?")
+        self.from_term = bool(from_term) and not self.own_num and not self.same_num
         # its number shown again at these distances along it from its first point (Wire
         # number label: placed by hand; the number they show is never stored, so never stale)
         self.labels = sorted(round(float(t), 6) for t in (labels or ()) if float(t) >= 0)
@@ -715,6 +721,8 @@ class Wire(Polyline):
             d["own_num"] = True
         if self.same_num:
             d["same_num"] = True
+        if self.from_term:
+            d["from_term"] = True
         if self.labels:
             d["labels"] = list(self.labels)
         if self.awg:
@@ -742,6 +750,7 @@ class Wire(Polyline):
                    d.get("same_num", False), d.get("show_color"),
                    d.get("pin_tap", False), d.get("tap_style", ""), d.get("gauge_at") or (),
                    d.get("by_device"), d.get("end_texts"), show_gauge=d.get("show_gauge"),
+                   from_term=d.get("from_term", False),
                    dash=d.get("dash"), layer=d.get("layer", "WIRES"), color=d.get("color"),
                    id=d.get("id"))
 

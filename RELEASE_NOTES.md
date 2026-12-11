@@ -6,6 +6,15 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.12
+
+**New**
+- A wire on a terminal can choose how it's numbered, whatever the project says: double-click
+  it and set Leaving in its Wire number window to From the terminal (the feeding wire's number
+  and the terminal's, 9016-1) or A new number of its own. As the project numbers them is the
+  default. The choice stays with the wire through renumbering, and "Apply to wires set one by
+  one too" in Project properties puts every wire back to the project's setting.
+
 ## 0.36.11
 
 **New**

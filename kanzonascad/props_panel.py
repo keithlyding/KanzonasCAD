@@ -551,7 +551,7 @@ def wire_fields(win, project, sheet, ents):
         num = (value or "").strip()
         lock = cur.num_lock if num == (cur.num or "") else bool(num)
         v = win.view()
-        was = "own" if cur.own_num else "same" if cur.same_num else ""
+        was = wirenums.wire_choice(cur)
         win.apply_wire_number(v, cur, num, lock, was, was)
 
     def lock_put(ed, s, cur, value):

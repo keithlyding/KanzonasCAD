@@ -485,6 +485,46 @@ def pin_partner(sheet, w):
     return None
 
 
+def wire_choice(w):
+    """How a wire is numbered by its own choice, as the Wire number window says it: "own" a
+    number of its own, "same" the number of the wire it taps, "term" from the terminal it
+    leaves, "" as the project says."""
+    return "own" if w.own_num else "same" if w.same_num else "term" if w.from_term else ""
+
+
+def terminal_left(sheet, w):
+    """(the terminal's name, TB903-1, and the number of a wire on its other side, "" when
+    none) of a terminal symbol a wire has an end on, for the Wire number window's choice of how
+    a wire leaving a terminal is numbered; None when neither end is on one."""
+    from .pull import is_terminal
+    from .reports import pole_numbers, terminal_poles
+    from .wires import pins_on
+    for p in (w.points[0], w.points[-1]):
+        for ins, pin in pins_on(sheet, p):
+            if ins.defn is None or ins.defn.kind != "symbol" or not is_terminal(ins):
+                continue
+            poles = terminal_poles(ins)
+            nums = pole_numbers(ins) if len(poles) > 1 else [
+                (ins.attrs.get("TERM") or "").strip()]
+            k = next((i for i, pole in enumerate(poles) if pin in pole), None)
+            if k is None:
+                continue
+            term = (nums[k] if k < len(nums) else "") or ""
+            tag = (ins.attrs.get("TAG") or "").strip()
+            name = "%s-%s" % (tag, term) if tag and term else tag or term or "the terminal"
+            at = dict(ins.pin_points())
+            other = ""
+            for n in poles[k]:
+                if n is None or n not in at:
+                    continue
+                for o in _touching(sheet, at[n]):
+                    if o.kind == "wire" and o.id != w.id and o.num and o.num != w.num and \
+                            (_same_pt(at[n], o.points[0]) or _same_pt(at[n], o.points[-1])):
+                        other = other or o.num
+            return name, other
+    return None
+
+
 def tap_mode(project):
     """How a wire tapped off another is numbered: "same", "suffix" or "own"."""
     m = project.settings.get("tap_numbers", "same")
@@ -739,15 +779,17 @@ def _summary(sheet, how, taps_mode, width, term_mode="own"):
     pdbs = []                   # (power distribution blocks: [(DEV or PARENT, outlet, {pole: root})])
     ios = []                    # (PLC points: [(root, kind, point, attrs, PARENT, V or I)]; point None: its ADDR)
     mods = []                   # (PLC modules: [(DEV, attrs)], for their continued pieces)
-    terms = []                  # (terminals' poles, term_mode "suffix": [([roots], None, its
-    #                             number, sort key)]; on a junction ([run's], [branch's], ...))
-    if term_mode == "suffix":
+    terms = []                  # (terminals' poles, term_mode "suffix" or a wire numbered from
+    #                             its terminal on the sheet: [([roots], None, its number, sort
+    #                             key)]; on a junction ([run's], [branch's], ...))
+    want_terms = term_mode == "suffix" or any(w.from_term for w in sheet.wires())
+    if want_terms:
         from .pull import is_terminal
     for ins in sheet.inserts():
         d = ins.defn
         if d is not None and d.prefix == "PLC":
             _plc_summary(sheet, ins, roots, ios, mods)
-        if term_mode == "suffix" and d is not None and d.kind == "symbol" and is_terminal(ins):
+        if want_terms and d is not None and d.kind == "symbol" and is_terminal(ins):
             jt = _junction_terminal(sheet, ins, roots) or _through_terminal(sheet, ins, roots)
             got = [(jt[0], jt[1], (ins.attrs.get("TERM") or "").strip())] if jt else [
                 (rs, None, num) for rs, num in _terminal_poles(sheet, ins, roots)]
@@ -986,7 +1028,7 @@ def _assemble_all(project):
             # outlets are left out; None where outlet n has no wire there)
             dist.append((g, [outs.get(n, {}).get(j) for n in range(1, top + 1)]))
     if term_at:
-        _terminal_outputs(term_at, find, info, dist, tapped)
+        _terminal_outputs(term_at, find, info, dist, tapped, tmode == "suffix")
     conns = {name: [find(names[name][0]) if name in names else None, ends]
              for name, ends in named.items()}
     io = {}
@@ -1688,12 +1730,14 @@ def _name_unnamed(ed, used, unnamed, want):
             ed.change(s, ins.copy(attrs=dict(ins.attrs, TAG=num)))
 
 
-def _terminal_outputs(term_at, find, info, dist, tapped):
-    """Wires leaving a terminal (terminal_numbers "suffix"), added to tapped as (feeder, group,
+def _terminal_outputs(term_at, find, info, dist, tapped, every=True):
+    """Wires leaving a terminal (every: terminal_numbers "suffix"; else only those whose Wire
+    number window says "from the terminal", Wire.from_term), added to tapped as (feeder, group,
     (sheet's order, the terminal's place), "terminal", the terminal's number): on each pole,
     the wire first in the numbering order feeds it and the others leave it; on a junction the
     run feeds it and the branch leaves it ("junction": the tap it is marked with the number).
-    A wire given a number of its own, N, keeps it. A pole whose wires are one net already
+    A wire given a number of its own, N, keeps it and feeds nothing; a wire numbered from the
+    terminal is never the one feeding it while another one there isn't. A pole whose wires are one net already
     through taps or outlets (a wire leaving the terminal and tapping back onto its feeder) is
     left alone: numbered from each other both ways, one would take the other's number and
     Terminal count would see neither as a tap (the battery, seed 34404)."""
@@ -1724,6 +1768,12 @@ def _terminal_outputs(term_at, find, info, dist, tapped):
 
     def own(s, local, rs, g):
         return any(w.own_num for r in rs if find((s.id, r)) == g for w in local[r][1])
+
+    def asked(s, local, rs, g):
+        return any(w.from_term for r in rs if find((s.id, r)) == g for w in local[r][1])
+
+    def leaves(s, local, rs, g):
+        return not own(s, local, rs, g) and (every or asked(s, local, rs, g))
     for i, s, local, rs, br, num, k in term_at:
         if br is not None:
             if not num:
@@ -1736,7 +1786,7 @@ def _terminal_outputs(term_at, find, info, dist, tapped):
                 continue
             feed = min(runs, key=lambda g: info[g][0])
             for g in outs:
-                if g in runs or own(s, local, br, g):
+                if g in runs or not leaves(s, local, br, g):
                     continue
                 marked = False
                 for j, t in enumerate(tapped):
@@ -1750,9 +1800,15 @@ def _terminal_outputs(term_at, find, info, dist, tapped):
         gsx = groups(s, rs)
         if len(gsx) < 2:
             continue
-        feed = min(gsx, key=lambda g: info[g][0])
+        # (the first in the numbering order feeds it, but one asked to be numbered from the
+        # terminal leaves it whichever comes first, and one with a number of its own neither
+        # feeds it nor leaves it: chosen on the wire feeding it, the wire on the other side
+        # isn't numbered from it either)
+        mine = [g for g in gsx if not own(s, local, rs, g)]
+        plain = [g for g in mine if not asked(s, local, rs, g)]
+        feed = min(plain or mine or gsx, key=lambda g: info[g][0])
         for g in gsx:
-            if g == feed or root(g) == root(feed) or own(s, local, rs, g):
+            if g == feed or root(g) == root(feed) or not leaves(s, local, rs, g):
                 continue
             tapped.append((feed, g, (i, k), "terminal", num))
             join(feed, g)

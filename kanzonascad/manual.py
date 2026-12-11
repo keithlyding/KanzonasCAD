@@ -2304,6 +2304,16 @@ next free number of its page.</li>
 </ul>
 A number you typed (or locked) stays, and a wire you gave a number of its own (<b>N</b>) keeps
 it. Changing the setting renumbers those wires in one step (Undo puts them back).</li>
+<li><b>One wire at a time</b>: double-click a wire on a terminal and its Wire number window has
+<b>Leaving</b> (TB903-1, say) with three choices: <b>As the project numbers them</b>; <b>From
+the terminal</b>, the feeding wire's number and the terminal's (9016-1), whatever the project
+says; or <b>A new number of its own</b>, the next free number of its page. A wire set to From
+the terminal leaves the terminal even where it comes first in the numbering order, so the other
+wire there feeds it. A wire given a number of its own neither feeds the terminal nor takes a
+number from it: set on the wire feeding it, the wire on the other side gets a number of its own
+too. The wire keeps its choice when the project's setting changes, unless you tick <b>Apply to
+wires set one by one too</b> under the settings (it ticks itself when you change either
+setting).</li>
 </ul>
 <h3 id="taps">Taps</h3>
 <ul>
@@ -2334,9 +2344,9 @@ along it is the same wire, not a tap: to number a drop drawn as one wire with th
 on, draw the drop as a wire of its own.
 Changing it renumbers the taps in one step (Undo puts them back). A number you typed stays.
 A tap you set by itself (<b>N</b>, <b>S</b>, or the Wire number window's <b>Tapped off</b>)
-keeps its own choice whatever the project says; <b>Apply to taps set one by one too</b> under
+keeps its own choice whatever the project says; <b>Apply to wires set one by one too</b> under
 the setting (it ticks itself when you change the setting) makes them follow the project
-again.</li>
+again, wires leaving a terminal set one by one too.</li>
 <li><b>Tapping off a wire</b>: draw a wire from (or to) the middle of another and the command line
 asks: <b>Enter</b> numbers the tap as the project says, <b>S</b> gives it the same number as that
 wire whatever the project says (a branch of a ladder rung, say: a seal-in contact), <b>N</b>
@@ -2364,7 +2374,9 @@ on it, Trim), the part later in order takes a new number.</li>
 Untick it to keep the number for now but let numbering change it (Renumber sheet, a new page
 number, or a number that isn't of its sheet's page). Clear the number to let numbering give one
 back. For a tap, the same window has <b>Tapped off</b>: as the project numbers taps, the same
-number as the wire it taps, or a number of its own.</li>
+number as the wire it taps, or a number of its own. For a wire on a terminal, it has
+<b>Leaving</b> instead: as the project numbers them, from the terminal (9016-1), or a new
+number of its own (Wires leaving a terminal, above).</li>
 <li>Typing a number another wire already has asks whether this is a <b>cross-reference</b>:
 <b>Source</b> (this wire goes on to that one) or <b>Destination</b> (it comes from there) puts a
 pair of arrows with a new name on the open end of each wire (the end on nothing): a <b>Source
