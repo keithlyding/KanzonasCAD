@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.11
+
+**New**
+- A wire's gauge can be turned off in its label for that wire alone, as its color already
+  could: select the wires and set Gauge in its label in the Properties panel (As its layer,
+  Shown or Off). Off, the label shows only the wire's color if that's shown; Shown, the gauge
+  shows even on a layer whose gauge is hidden.
+
 ## 0.36.10
 
 **New**

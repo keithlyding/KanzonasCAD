@@ -4220,3 +4220,53 @@ def tags_in_order(project):
                                     project.sheet_number(s), got, want,
                                     [x.attrs.get("TAG") for x in group])
             CHECKED["tags numbered automatically, in each page's order"] += 1
+
+
+def gauge_label_choices(project, sheet):
+    """(0.36.11) Each wire's gauge label as its own choices say, worked out here from the wire,
+    its layer and the project: its gauge where Gauge in its label is Shown, or as its layer
+    when it has a size or its layer shows its gauge; never where it is Off; its color where
+    Color in its label (or the project) shows it. A wire with nothing to show is in no label;
+    one with something is labeled with it (its gauge first, the colors of its bundle after)."""
+    from kanzonascad import wirenums
+    from kanzonascad.model import gauge_text
+    wirenums.gauge_labels(project, sheet)
+    owners = (getattr(sheet, "_gauge_owners", None) or (None, []))[1]
+    if not project.settings.get("wire_gauge_shown", True):
+        assert not owners, "gauge labels with the project's turned off"
+        CHECKED["gauge labels: off in the project"] += 1
+        return
+    of = {}
+    for text, _mark, runs in owners:
+        for run in runs:
+            for i in run:
+                of.setdefault(i, []).append(text.text)
+    colors = bool(project.settings.get("wire_color_shown", False))
+    for w in sheet.wires():
+        lay = project.layers.get(w.layer)
+        layer_shows = lay is not None and lay.gauge_shown and bool(lay.wire_label())
+        g = str(w.awg or (lay.awg if lay is not None else "")).strip()
+        if w.show_gauge is False or not (w.show_gauge or w.awg or layer_shows):
+            g = ""
+        on = w.show_color if w.show_color is not None else colors
+        # (its color only on a wire labeled at all: a size of its own, its layer's label
+        # shown, or its gauge Shown)
+        color = (lay.wire_color or "") if lay is not None and on and (
+            w.show_gauge or w.awg or layer_shows) else ""
+        got = of.get(w.id, [])
+        if not g and not color:
+            assert not got, "wire %s (gauge %s, color %s) labeled %r" % (
+                w.id, w.show_gauge, w.show_color, got)
+            CHECKED["gauge labels: a wire with nothing to show has none"] += 1
+            continue
+        for text in got:
+            if g:
+                assert text == gauge_text(g) or text.startswith(gauge_text(g) + " "), \
+                    "wire %s's label %r, not its gauge %s" % (w.id, text, gauge_text(g))
+            else:
+                assert "AWG" not in text and "kcmil" not in text, \
+                    "wire %s's gauge is off, its label %r" % (w.id, text)
+            if color:
+                assert color in text.split(" ", 2)[-1].split(", ") or text == color, \
+                    "wire %s's label %r without its color %s" % (w.id, text, color)
+        CHECKED["gauge labels as each wire's choices say"] += 1

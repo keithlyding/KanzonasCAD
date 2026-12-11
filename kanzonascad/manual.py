@@ -380,7 +380,12 @@ shows it. The label shows the wire's insulation color too (<b>10 AWG BRN</b>) on
 when <b>...and its color</b> under that setting is ticked (off to start). <b>Wire color
 label</b> (WIRECOLOR, WCL; Modify menu, Schematic tab: Edit wires, on Wire size's button) turns the color the other way
 on the wires you select or click: on where the project leaves it off, off where it shows it;
-again, and it goes back. A wire keeps that choice whatever the project setting says. Wires
+again, and it goes back. A wire keeps that choice whatever the project setting says. Its
+gauge can be turned off or on for it alone too: select the wires and set <b>Gauge in its
+label</b> in the Properties panel (<b>As its layer</b>, <b>Shown</b> or <b>Off</b>). Off, the
+label shows only its color when that is shown (<b>BLU</b>), else no label at all; Shown, its
+gauge shows even where its layer's <b>Gauge shown</b> is No. <b>Show a wire layer's gauge
+beside its wires</b> off still turns every label off. Wires
 side by side of one gauge (within 3/4" of each other on paper, running along each other: a
 starter's conductors to its drive, a bus) show it <b>once</b>: a thin oval drawn across them
 where they run side by side, with a leader out at 45 degrees to the label, level; where there
@@ -1717,7 +1722,8 @@ readable), as in its attributes window.</li>
 <li><b>Wire</b>: its <b>Wire number</b> (one wire at a time: typed, it is locked, and a number
 another wire has asks whether it is a cross-reference, as the Wire number window does),
 <b>Lock number</b>, <b>Named by device</b> and the <b>Label at</b> each end on a device (see
-Ethernet cables named by device), its <b>Gauge</b> (blank: its layer's), <b>Color in its label</b> (as the
+Ethernet cables named by device), its <b>Gauge</b> (blank: its layer's), <b>Gauge in its
+label</b> (as its layer, shown or off: see Wire gauge and color), <b>Color in its label</b> (as the
 project, shown or off: Wire color label) and its length.</li>
 <li><b>Text</b>: its wording and <b>Height</b> on paper (a multi-line note's lines are shown;
 double-click it to edit them). <b>Line</b>: its <b>Length</b> (kept from its first point) and

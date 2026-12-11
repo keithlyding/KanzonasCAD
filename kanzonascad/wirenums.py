@@ -2208,10 +2208,13 @@ def gauge_labels(project, sheet):
     from .model import gauge_text
     labeled = []
     for w in sheet.wires():
-        if not (w.awg or w.layer in shown):
+        # (its own choice, Gauge in its label, over its layer's: off, its color alone if
+        # shown; on, its gauge even where its layer's is hidden)
+        if not (w.awg or w.layer in shown or w.show_gauge):
             continue
         lay = project.layers.get(w.layer)
-        g = str(w.awg or (lay.awg if lay is not None else "")).strip()
+        g = "" if w.show_gauge is False else \
+            str(w.awg or (lay.awg if lay is not None else "")).strip()
         on = w.show_color if w.show_color is not None else colors
         color = lay.wire_color if lay is not None and on else ""
         if g or color:

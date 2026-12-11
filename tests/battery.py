@@ -4540,7 +4540,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert now is not None and now.awg == want, (typed, now and now.awg)
         lay = p.layers.get(now.layer)
         g = now.awg or (lay.awg if lay is not None else "")
-        if p.settings.get("wire_gauge_shown", True) and g:
+        if p.settings.get("wire_gauge_shown", True) and g and now.show_gauge is not False:
             # (its gauge shown: the label of its run, or of the wires side by side with it of
             # that gauge, starts with it; the color only where asked, 0.18.3, the owner: "I
             # don't think we need to include the wire color")
@@ -4548,6 +4548,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             got = [t.text for t in wirenums.gauge_labels(p, s)]
             assert any(t == text or t.startswith(text + " ") for t in got), (text, now.layer)
         BC.CHECKED["wire size as typed"] += 1
+        BC.gauge_label_choices(p, s)
 
     def op_wire_label():
         # (0.17.2: Wire number label: a click on a wire shows its number there too, its
@@ -4958,6 +4959,38 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert why is None, why
         BC.CHECKED["a source's wire keeps its page's number"] += 1
 
+    def op_gauge_label():
+        # (0.36.11: Gauge in its label set in the Properties panel for one to three wires, as
+        # the owner would: As its layer, Shown or Off; now and then the project's colors or a
+        # wire's own color turned on too, so a label of the color alone is seen. Each wire's
+        # label then as its choices say, one Undo step)
+        from kanzonascad import props_panel as PP
+        ws = s.wires()
+        if not ws:
+            return
+        if rnd.random() < 0.3:
+            with p.edit("wire colors") as ed:
+                ed.project_settings({"wire_color_shown": not p.settings.get("wire_color_shown")})
+        pick = rnd.sample(ws, min(len(ws), rnd.randint(1, 3)))
+        if rnd.random() < 0.3:
+            with p.edit("a wire's color in its label") as ed:
+                w0 = s.entities[pick[0].id]
+                ed.change(s, w0.copy(show_color=not w0.show_color))
+        want = rnd.choice([None, True, False])
+        props_fill([w.id for w in pick])
+        if "gauge_label" not in win.props_panel.widgets:
+            return
+        if all(s.entities[w.id].show_gauge == want for w in pick):
+            return
+        n_undo = len(p.undo_stack)
+        props_set("gauge_label", want)
+        got = [s.entities[w.id].show_gauge for w in pick]
+        assert all(g == want for g in got), "Gauge in its label %r left %r" % (want, got)
+        assert len(p.undo_stack) == n_undo + 1, "Gauge in its label: not one step"
+        BC.CHECKED["gauge in its label as picked (%s)" % {None: "as its layer", True: "shown",
+                                                          False: "off"}[want]] += 1
+        BC.gauge_label_choices(p, s)
+
     def op_wire_color():
         # (0.18.4: Wire color label on the selected wires: on when any is off, else off;
         # worked out from the wires before)
@@ -4981,6 +5014,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert got.show_color == want, "Wire color label left a wire %s" % (
                     "showing" if got.show_color else "hiding")
         BC.CHECKED["wire color label as asked"] += 1
+        BC.gauge_label_choices(p, s)
 
     def op_fp_label_color():
         # (0.18.7: Panel settings, Footprint label color: every footprint's labels take it, or
@@ -5911,6 +5945,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return M.gauge_text(e.awg)
         if key == "color_label":
             return e.show_color
+        if key == "gauge_label":
+            return e.show_gauge
         if key == "wire_num":
             return e.num or ""
         if key == "wire_lock":
@@ -6146,6 +6182,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             QMessageBox.information = real_info
             win.__dict__.pop("ask_cross_reference", None)
         said = win.statusBar().currentMessage()
+        if key in ("gauge_label", "color_label", "gauge"):
+            BC.gauge_label_choices(p, s)
         if renum is not None:
             # (as the number typed on the wire: asked only when another wire has it; not
             # taken only when that question is cancelled or the wire has no open end for a
@@ -11561,7 +11599,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -11967,6 +12005,10 @@ def mixed_project(win):
         w0 = next(iter(p.sheets[0].wires()), None)
         if w0 is not None:
             ed.change(p.sheets[0], w0.copy(show_color=True))
+        w1 = next(iter(w for w in p.sheets[0].wires() if w0 is not None and w.id != w0.id), None)
+        if w1 is not None:
+            # (0.36.11: a wire's gauge off in its label)
+            ed.change(p.sheets[0], w1.copy(show_gauge=False))
     with p.edit("notes") as ed:
         s = p.sheets[0]
         ed.add(s, M.Leader([(14, 9), (15, 10), (16, 10)], "SEE NOTE 1"))

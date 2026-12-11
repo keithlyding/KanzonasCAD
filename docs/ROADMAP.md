@@ -644,6 +644,10 @@ nobody understands).
     updates/SPEC.md): checks only at the first start of the day and at 8 AM; a failed
     automatic check says so in the status bar with Try again. update_schedule.py is the
     site's, copied unchanged (UPDATES_SOURCE.txt); change it there.
+  - **Gauge in its label, per wire** (0.36.11; the owner, Dec 11 2026: "I can turn off color
+    in a wire's label individually but not gauge size"): Properties panel, As its layer /
+    Shown / Off, beside Color in its label. Off shows the color alone if that's shown. No
+    command of its own (Wire color label has one); add one if asked.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the
