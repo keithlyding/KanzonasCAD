@@ -1549,21 +1549,27 @@ down).</li>
 <h3 id="update-numbers-and-cross-references">Update numbers and cross-references</h3>
 <ul>
 <li><b>Update numbers and cross-references...</b> (Schematic tab: Numbering, Project menu) does
-it for more at once. Tick what to update: <b>Device tags</b>, <b>Wire numbers</b>,
-<b>Cross-references</b> (any of them, or all). Choose how: <b>Renumber in order</b> (01, 02...
-for tags and 001, 002... for wires, in each sheet's order; locked ones stay) or <b>Keep the
-numbers</b> (only what has no number gets one, and a number that isn't of its sheet's page is
-fixed, its count kept when free). And where: <b>This sheet</b>, <b>The whole project</b>, or
-<b>These sheets</b> (tick them in the list). One step: Undo takes it all back. Frozen sheets
-keep their cross-references. With Device tags ticked, when any terminal or terminal block
+it for more at once. One step: Undo takes it all back. Frozen sheets keep their
+cross-references.
+<ul>
+<li><b>What:</b> tick <b>Device tags</b>, <b>Wire numbers</b>, <b>Cross-references</b> (any of
+them, or all).</li>
+<li><b>How:</b> <b>Renumber in order</b> (01, 02... for tags and 001, 002... for wires, in each
+sheet's order; locked ones stay) or <b>Keep the numbers</b> (only what has no number gets one,
+and a number that isn't of its sheet's page is fixed, its count kept when free).</li>
+<li><b>Where:</b> <b>This sheet</b>, <b>The whole project</b>, or <b>These sheets</b> (tick them
+in the list).</li>
+<li><b>Terminals tagged TB901-1:</b> with Device tags ticked, when any terminal or terminal block
 footprint in the project is tagged like <b>TB901-1</b> with no Terminal number (typed so before
 0.31.1, which made each a strip of its own), it asks once whether to read them as strip TB901,
-terminal 1: <b>Yes</b> gives each its strip's tag and its Terminal number (linked to the
-Terminal strip TB901 when there is one; footprints then link to the schematic terminals of the
-same strip and number), in the same Undo step. A terminal whose number is already on its strip
-for another terminal (another footprint, for a footprint), including one just given in the same
-step, is left as it is, and the command line names it. A terminal block of several poles needs
-every one of its poles' numbers free; two terminals tagged alike are one terminal drawn twice. <b>No</b> leaves them all. Renumber sheet doesn't ask.</li>
+terminal 1. <b>Yes</b> gives each its strip's tag and its Terminal number (linked to the Terminal
+strip TB901 when there is one; footprints then link to the schematic terminals of the same strip
+and number), in the same Undo step. A terminal whose number is already on its strip for another
+terminal (another footprint, for a footprint), including one just given in the same step, is
+left as it is, and the command line names it. A terminal block of several poles needs every one
+of its poles' numbers free; two terminals tagged alike are one terminal drawn twice. <b>No</b>
+leaves them all. Renumber sheet doesn't ask.</li>
+</ul></li>
 </ul>
 <h3 id="lock-numbers">Lock numbers</h3>
 <ul>
