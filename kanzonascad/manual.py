@@ -3983,8 +3983,9 @@ in inches, one file per sheet, border and title block on layer BORDER. Each symb
 goes out as an AutoCAD <b>block</b> (defined once, placed wherever it is used, turned, scaled
 and flipped as it is), with its tag, description, maker, catalog number, location and ratings
 as <b>attributes</b>: those shown on the sheet where KanzonasCAD shows them, the others hidden,
-so AutoCAD's attribute editor and data extraction find all of them. Layers keep their names and
-colors; wires go out as polylines on their layers. AutoCAD opens the DXF and can save it as a
+so AutoCAD's attribute editor and data extraction find all of them. Layers keep their names
+(but see Layer names AutoCAD refuses, below) and colors; wires go out as polylines on their
+layers. AutoCAD opens the DXF and can save it as a
 DWG. A flipped symbol's own texts (the TR of a timer coil, a module's point names) stay
 readable in AutoCAD: AutoCAD would draw the texts inside a flipped block backwards, so in a
 block placed flipped they go out as locked attributes (KZTEXT1...) placed on each copy as
@@ -3992,6 +3993,10 @@ KanzonasCAD draws them. A DXF exported this way opens again in KanzonasCAD with 
 symbols, pins and attributes. To have everything broken into plain lines and texts instead, as before version
 0.20, untick <b>Export DXF with symbols and footprints as blocks</b> in Edit &gt; Options...,
 General.</li>
+<li><b>Layer names AutoCAD refuses:</b> a layer name can't hold <code>&lt; &gt; / \\ " : ; ? * = `</code>
+in a DXF, so a layer named with one goes out with <b>_</b> in its place (480V BLK-3/0 becomes
+480V BLK-3_0), its objects with it, and with a number added if that name is taken (A_B_2). The
+project keeps the name you gave it.</li>
 </ul>
 <h3 id="backups-and-autosave">Backups and autosave</h3>
 <ul>

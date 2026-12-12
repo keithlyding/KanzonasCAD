@@ -41,9 +41,11 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
     w, h = sheet.paper()
     doc.header["$LIMMIN"] = (0, 0)
     doc.header["$LIMMAX"] = (w, h)
+    lnames = dxf_layer_names(project.layers)
     for name, lay in project.layers.items():
         if name == "0":
             continue
+        name = lnames.get(name, name)
         # (a layer the new DXF already has, such as Defpoints from an imported drawing's
         # dimensions, is reused: layer names don't depend on case in DXF)
         dl = doc.layers.get(name) if doc.layers.has_entry(name) else doc.layers.add(name)
@@ -150,6 +152,16 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
     lay = "PANEL" if "PANEL" in project.layers else "0"
     for t in terminal_labels(project, sheet):
         ents.append(t.copy(layer=lay))
+    if lnames:
+        # (a layer whose name AutoCAD refuses goes out renamed, its objects with it)
+        for i, e in enumerate(ents):
+            if e.layer in lnames:
+                ents[i] = c = e.copy(layer=lnames[e.layer])
+                for keep in (weights, grouped):
+                    if id(e) in keep:
+                        keep[id(c)] = keep[id(e)]
+        placed = [ins.copy(layer=lnames[ins.layer]) if ins.layer in lnames else ins
+                  for ins in placed]
     pictures = 0
     members = {}                        # (a group: the DXF entities written for it)
     for e in ents:
@@ -209,6 +221,28 @@ def _write_picture(doc, msp, e, path, n):
     return msp.add_image(idef, insert=(e.pos[0], e.pos[1]),
                          size_in_units=(e.width, e.height), rotation=e.angle,
                          dxfattribs={"layer": e.layer or "0"})
+
+
+def dxf_layer_names(layers):
+    """{layer name: its name in a DXF} for the layers whose names AutoCAD refuses (< > / \\ \"
+    : ; ? * = `, as 480V BLK-3/0): those characters become _ (480V BLK-3_0), and a number is
+    added when that name is taken. The other layers keep their names."""
+    from ezdxf.lldxf.validator import is_valid_layer_name
+    from ezdxf.lldxf.const import INVALID_LAYER_NAME_CHARACTERS
+    used = {n.upper() for n in layers} | {FRAME_LAYER.upper(), "0", "DEFPOINTS"}
+    out = {}
+    for name in layers:
+        if is_valid_layer_name(name):
+            continue
+        clean = "".join("_" if ch in INVALID_LAYER_NAME_CHARACTERS else ch
+                        for ch in name).strip() or "LAYER"
+        new, n = clean, 1
+        while new.upper() in used:
+            n += 1
+            new = "%s_%d" % (clean, n)
+        used.add(new.upper())
+        out[name] = new
+    return out
 
 
 def _block_name(name, names):
