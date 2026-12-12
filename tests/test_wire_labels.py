@@ -56,6 +56,7 @@ class WireLabelTest(unittest.TestCase):
     def test_a_tap_asks_and_enter_keeps_the_number(self):
         self.wire((1.0, 5.0), (5.0, 5.0))
         self.wire((3.0, 5.0), (3.0, 7.0))               # (off its middle)
+        type_in(self.v, "N")                            # (0.36.13: no terminal on it)
         self.assertIsNotNone(self.v.cmd)
         self.assertIn("Tapped off wire", self.v._prompt[0])
         self.v.enter()
@@ -65,7 +66,7 @@ class WireLabelTest(unittest.TestCase):
     def test_n_gives_the_tap_a_number_of_its_own(self):
         self.wire((1.0, 5.0), (5.0, 5.0))
         self.wire((3.0, 5.0), (3.0, 7.0))
-        type_in(self.v, "N")
+        type_in(self.v, "N", "N")                       # (no terminal; then its own number)
         self.assertIsNone(self.v.cmd)
         a, b = self.num((1.0, 5.0)), self.num((3.0, 7.0))
         self.assertTrue(a and b)

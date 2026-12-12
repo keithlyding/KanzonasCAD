@@ -118,6 +118,11 @@ class Command:
         """Entities drawn while the cursor is at p."""
         return []
 
+    def drawn(self):
+        """The pieces drawn so far that aren't on the sheet yet (a polygon's sides): snaps
+        reach them as they reach the drawing."""
+        return []
+
     def pick(self, p):
         """An object picked at p while self.picking."""
 
@@ -238,6 +243,15 @@ class PolylineCmd(Command):
         if self.points:
             return [M.Polyline(self.points + [p], False)]
         return []
+
+    def drawn(self):
+        return _sides(self.points, self.ctx.layer())
+
+
+def _sides(points, layer):
+    """Lines between a run of corners clicked so far (Command.drawn)."""
+    return [M.Line(a, b, layer=layer) for a, b in zip(points, points[1:])
+            if G.dist(a, b) > 1e-9]
 
 
 def size_typed(cmd, text):
@@ -731,6 +745,36 @@ def _cut_under(ctx, ed, sheet, placed, skip=()):
         ctx.message("Wire cut to fit %s" % ", ".join(names))
 
 
+def own_wires(sheet, ents):
+    """Ids of the moved objects and of the wires on their pins (which follow them)."""
+    own = {e.id for e in ents}
+    for e in ents:
+        if isinstance(e, M.Insert):
+            for _n, q in e.pin_points():
+                own.update(w.id for w in sheet.query_point(q, 1e-6)
+                           if isinstance(w, M.Wire) and w.touches(q, 1e-6))
+    return own
+
+
+def detach_moved(ctx, ed, sheet, olds, moved, own):
+    """Symbols moved (alone, their wires not moved with them) onto another wire leave their
+    old wires joined back up behind them; elsewhere their wires follow them as before (the
+    owner's choice, Dec 11 2026). olds: {id: the symbol before the move}. Call once the moved
+    copies are written and before the wires are cut under them."""
+    from .wires import detach, lands_on
+    names, joined = [], 0
+    for e in moved:
+        old = olds.get(e.id)
+        if not isinstance(e, M.Insert) or not isinstance(old, M.Insert) or \
+                e.defn is None or e.defn.kind != "symbol" or not lands_on(sheet, e, own):
+            continue
+        joined += detach(ed, sheet, old)
+        names.append(e.attrs.get("TAG") or e.block_name)
+    if names:
+        ctx.message("%s moved off its wire%s" % (
+            ", ".join(names), "; %d wire(s) joined back up" % joined if joined else ""))
+
+
 class MoveCmd(_TwoPoint):
     name, title = "MOVE", "Move"
 
@@ -750,12 +794,7 @@ class MoveCmd(_TwoPoint):
         sheet = self.ctx.sheet()
         # (the moved symbols' own wires, and those moved with them, follow them: never cut;
         # a coil moved along its own wire took it for one it was dropped on, test_wires)
-        own = {e.id for e in self.ents}
-        for e in self.ents:
-            if isinstance(e, M.Insert):
-                for _n, q in e.pin_points():
-                    own.update(w.id for w in sheet.query_point(q, 1e-6)
-                               if isinstance(w, M.Wire) and w.touches(q, 1e-6))
+        own = own_wires(sheet, self.ents)
         from .wires import moved_ends, pull_on
         moved = self.result(p)
         olds = {e.id: sheet.entities.get(e.id) for e in moved if isinstance(e, M.Wire)}
@@ -763,8 +802,10 @@ class MoveCmd(_TwoPoint):
         try:
             with self.ctx.edit("Move") as ed:
                 ends = moved_ends(sheet, moved)
+                before = {e.id: e for e in self.ents}
                 for e in moved:
                     ed.change(sheet, e)
+                detach_moved(self.ctx, ed, sheet, before, moved, own)
                 _cut_under(self.ctx, ed, sheet, moved, own)
                 # (a wire end it leaves a hair from a pin or another wire is put on it, as
                 # Stretch does: the long battery, seed 5052)
@@ -1788,6 +1829,9 @@ class WireCmd(Command):
         return start + plain
 
     def point(self, p):
+        if self.tee is not None:
+            self.ctx.message("A terminal on the tap: Enter, a strip's tag, or N for none")
+            return
         if self.tapped is not None:
             self.ctx.message(self._tap_choices())
             return
@@ -1841,6 +1885,14 @@ class WireCmd(Command):
 
     def text(self, s):
         k = s.strip().upper()
+        if self.tee is not None:
+            if k in ("N", "NONE"):
+                self._tee_answer(None)
+                return True
+            if k and not k.startswith("-") and not k.endswith("-") and " " not in k:
+                self._tee_answer(k)
+                return True
+            return False
         if self.tapped is not None:
             if k in ("N", "S") and self.tapped_pin:
                 self._pin_choice("own" if k == "N" else "same")
@@ -1892,8 +1944,72 @@ class WireCmd(Command):
                     if tidy_new(ed, sheet, w) == "duplicate":
                         self.ctx.message("That wire is already there: not drawn twice")
             _flag_misses(self.ctx, [pts[0], pts[-1]])
-            if self._ask_tap(sheet, pts, set(sheet.entities) - before):
+            new = set(sheet.entities) - before
+            if self._ask_terminal(sheet, pts, new) or self._ask_tap(sheet, pts, new):
                 return
+        self.finish()
+
+    tee = None              # (a tap just drawn with nothing there to land on: asking)
+
+    def _ask_terminal(self, sheet, pts, new):
+        """Drawn off another wire where there is no terminal or device (wires.bare_taps): offer
+        a strip's terminal there, as Insert puts one on a junction (the owner, Dec 11 2026: a
+        tap "should always be a terminal block or some sort of device"; asked: offered as it is
+        drawn, Enter for yes). Not asked with Check project's "Wires tapped off another with no
+        terminal or device there" turned off. True when asking."""
+        from . import checks
+        from .wires import bare_taps
+        if "bare_taps" in checks.checks_off(self.ctx.project):
+            return False
+        ends = [tuple(pts[0]), tuple(pts[-1])]
+        q = next((q for q, _ids in bare_taps(sheet) for r in ends if G.dist(q, r) <= 1e-6),
+                 None)
+        if q is None:
+            return False
+        self.tee, self.tee_asked = q, (pts, new)
+        self.points = []
+        tags_ = self._tee_tags()
+        self.ctx.prompt("Tapped off a wire with no terminal there: a terminal on it? Enter for "
+                        "<%s>, a strip's tag (as TB901), or N: none" % tags_[0],
+                        [(t, t) for t in tags_] + [("None", "N")])
+        return True
+
+    def _tee_tags(self):
+        """The strips' tags offered for a terminal on a tap: the one used last first (TB1 in a
+        project with no strip yet)."""
+        from . import strips
+        have = sorted({st.tag for st in strips.find(self.ctx.project, wires=False, jumpers=False)
+                       if not strips.unassigned(st)}, key=strips.natural_order)
+        last = getattr(self.ctx, "tee_tag", None)
+        first = last or (have[0] if have else "TB1")
+        return [first] + [t for t in have if t != first][:3]
+
+    def _tee_answer(self, tag):
+        """The offer answered: a terminal of strip tag on the tap (None: none, and then the
+        tap's number asked as before)."""
+        sheet = self.ctx.sheet()
+        q, (pts, new) = self.tee, self.tee_asked
+        self.tee = None
+        if tag is None:
+            if not self._ask_tap(sheet, pts, new):
+                self.finish()
+            return
+        from . import junction_terms as JT
+        host = getattr(self.ctx, "host", None)
+        lib = getattr(host, "library", None)
+        defn = JT.terminal_block(self.ctx.project, lib) if lib is not None else \
+            M.project_block(self.ctx.project, "Terminal", "symbol")
+        if defn is None:
+            self.ctx.message("No Terminal symbol in the library: nothing placed")
+            self.finish()
+            return
+        with self.ctx.edit("Terminal on the tap") as ed:
+            got = JT.place(ed, self.ctx.project, defn, [(sheet, q)], tag)
+        self.ctx.tee_tag = tag
+        if got:
+            t = got[0][1]
+            self.ctx.message("Terminal %s-%s put on the tap" % (t.attrs.get("TAG", tag),
+                                                                t.attrs.get("TERM", "")))
         self.finish()
 
     def _ask_tap(self, sheet, pts, new=()):
@@ -1951,6 +2067,9 @@ class WireCmd(Command):
         return "Enter keeps its number, or N for a new number"
 
     def enter(self):
+        if self.tee is not None:
+            self._tee_answer(self._tee_tags()[0])
+            return
         if self.tapped is not None:
             if self.tapped_pin:
                 self._pin_choice("")
@@ -1960,7 +2079,7 @@ class WireCmd(Command):
 
     def cancel(self):
         # Esc, or starting another command, keeps what is drawn so far (as AutoCAD's PLINE)
-        if self.tapped is not None:
+        if self.tapped is not None or self.tee is not None:
             self.finish()
             return
         self._make()
@@ -4800,6 +4919,9 @@ class DashPolygonCmd(Command):
         if len(pts) < 3:
             return [M.Line(pts[0], pts[1])]
         return [M.DashPolygon(pts, height=self._height())]
+
+    def drawn(self):
+        return _sides(self.points, self.ctx.layer())
 
 
 def _area(pts):

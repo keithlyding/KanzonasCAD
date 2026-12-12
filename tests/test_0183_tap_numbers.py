@@ -209,8 +209,11 @@ class TapNumberTest(unittest.TestCase):
             ed.add(self.s, M.Wire([(1.0, 8.0), (12.0, 8.0)]))
         self.v.run(C.WireCmd)
         type_in(self.v, "3,8", "3,4")
-        if self.v.cmd is not None and self.v.cmd.tapped is None:
+        if self.v.cmd is not None and self.v.cmd.tapped is None and self.v.cmd.tee is None:
             self.v.cmd.enter()
+        # (0.36.13: a terminal offered on the tap first; N: none, the tap's number asked)
+        self.assertIn("a terminal on it?", self.v._prompt[0])
+        type_in(self.v, "N")
         self.assertIsNotNone(self.v.cmd)
         self.assertIn("-1, -2", self.v._prompt[0])
         if answer:

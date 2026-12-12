@@ -34,6 +34,7 @@ CHECKS = [
     ("lost_source", "Arrows and connectors with no other end", ERROR),
     ("near_miss", "Wire ends and pins almost touching without joining", WARNING),
     ("open_ends", "Wire ends joined to nothing", WARNING),
+    ("bare_taps", "Wires tapped off another with no terminal or device there", WARNING),
     ("no_footprint", "Devices without a footprint", WARNING),
     ("no_tag", "Devices without a tag", WARNING),
     ("lost_device", "Footprints with no schematic device", WARNING),
@@ -329,6 +330,19 @@ def _open_ends(project, level):
                           (q[0] - r, q[1] - r, q[0] + r, q[1] + r), (w.id,))
 
 
+def _bare_taps(project, level):
+    # (0.36.13, the owner: taps only on a distribution block, else a terminal or a device)
+    from .wires import bare_taps
+    for s in project.sheets:
+        r = 0.03 * s.k()
+        for q, ids in bare_taps(s):
+            nums = sorted({w.num for w in (s.entities.get(i) for i in ids)
+                           if w is not None and w.num})
+            yield Problem(level, "bare_taps", "Wire%s tapped at %.4g, %.4g with no terminal or "
+                          "device there" % (" " + ", ".join(nums) if nums else "", q[0], q[1]),
+                          s, (q[0] - r, q[1] - r, q[0] + r, q[1] + r), ids)
+
+
 def _no_footprint(project, level):
     from . import missing_fp
     for s, e in missing_fp.find(project).missing:
@@ -536,6 +550,7 @@ def _inches(v):
 _FIND = {"dup_tags": _dup_tags, "dup_wires": _dup_wires, "dup_sources": _dup_sources,
          "dup_terminals": _dup_terminals, "dup_footprints": _dup_footprints, "outlets": _outlets, "lost_parent": _lost_parent,
          "lost_source": _lost_source, "near_miss": _near_miss, "open_ends": _open_ends,
+         "bare_taps": _bare_taps,
          "no_footprint": _no_footprint, "no_tag": _no_tag, "lost_device": _lost_device, "overlap": _overlap,
          "outside": _outside,
          "small_text": _small_text, "no_catalog": _no_catalog}

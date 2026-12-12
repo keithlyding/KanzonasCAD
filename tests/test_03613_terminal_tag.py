@@ -1,0 +1,74 @@
+"""A terminal's Tag in the Properties panel (the owner, Dec 11 2026, several terminals of
+TB1902 selected: "Why isn't tag name on here? I need to mass change the TB, and I can only
+double click on each one"): a schematic terminal shows its strip's tag as Tag (no longer only
+Belongs to), and a strip's tag typed there moves every terminal selected to that strip in one
+step, linked to its Terminal strip symbol, each keeping its number unless that strip has it
+already (then the strip's lowest free number)."""
+import unittest
+
+from kanzonascad import model as M
+from kanzonascad import tags
+from tests.test_025_properties_panel import Base
+
+
+class TerminalTagTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.strip = self.win.library.get("symbol", "Terminal strip")
+        with self.p.edit("strip block") as ed:
+            ed.block(self.strip)
+        self.tb1 = self.strip_of("TB1901", (1, 9))
+        self.tb2 = self.strip_of("TB1902", (3, 9))
+
+    def strip_of(self, tag, at):
+        with self.p.edit("strip") as ed:
+            return ed.add(self.s, M.Insert(
+                self.strip.name, at, defn=self.p.blocks[self.strip.name],
+                attrs=tags.new_attrs(self.p, self.s, self.strip, {"TAG": tag})))
+
+    def terminal(self, strip, num, y):
+        return self.add(self.term, (6, y), attrs={"TAG": strip.attrs["TAG"], "TERM": num,
+                                                  "PARENT": strip.attrs["DEV"]})
+
+    def test_terminals_moved_to_another_strip_at_once(self):
+        a, b, c = (self.terminal(self.tb2, n, y) for n, y in (("1", 1), ("3", 2), ("4", 3)))
+        self.terminal(self.tb1, "3", 5)                 # (TB1901 has a 3 already)
+        self.win.properties()
+        self.select(a, b, c)
+        self.assertEqual(self.w("TAG").text(), "TB1902")
+        self.assertNotIn("parent", self.win.props_panel.widgets)
+        n = len(self.p.undo_stack)
+        self.type("TAG", "tb1901")
+        got = [self.s.entities[e.id].attrs for e in (a, b, c)]
+        self.assertEqual([g["TAG"] for g in got], ["TB1901"] * 3)
+        self.assertEqual([g["PARENT"] for g in got], [self.tb1.attrs["DEV"]] * 3)
+        self.assertEqual([g["TERM"] for g in got], ["1", "2", "4"])
+        self.assertEqual(len(self.p.undo_stack), n + 1)
+        self.p.undo()
+        self.assertEqual([self.s.entities[e.id].attrs["TAG"] for e in (a, b, c)],
+                         ["TB1902"] * 3)
+
+    def test_a_strip_with_no_strip_symbol(self):
+        a = self.terminal(self.tb2, "1", 1)
+        self.win.properties()
+        self.select(a)
+        self.type("TAG", "TB1950")
+        got = self.s.entities[a.id].attrs
+        self.assertEqual((got["TAG"], got["TERM"]), ("TB1950", "1"))
+        self.assertNotIn("PARENT", got)
+
+    def test_a_contact_still_belongs_to_its_device(self):
+        coil = self.add(self.coil, (2, 2), attrs=tags.new_attrs(self.p, self.s, self.coil,
+                                                                {"TAG": "CR1"}))
+        no = self.win.library.get("symbol", "Contact NO")
+        with self.p.edit("block") as ed:
+            ed.block(no)
+        k = self.add(no, (4, 2), attrs={"TAG": "CR1", "PARENT": coil.attrs["DEV"]})
+        self.win.properties()
+        self.select(k)
+        self.assertIn("parent", self.win.props_panel.widgets)
+        self.assertNotIn("TAG", self.win.props_panel.widgets)
+
+
+if __name__ == "__main__":
+    unittest.main()

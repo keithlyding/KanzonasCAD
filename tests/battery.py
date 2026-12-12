@@ -2632,6 +2632,35 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 "a dashed arc doesn't start and end with a dash"
         BC.CHECKED["a dashed object's dashes on it"] += 1
 
+    def own_snap_check():
+        # (0.36.13: a dashed polygon being drawn snaps to its own corners and the middles of
+        # its sides, before it is on the sheet, the owner: "it doesn't snap to itself"). Near
+        # a random one of them, Endpoint or Midpoint lands within the aperture on a point of
+        # that kind: one of its own, or of an object on the sheet
+        from kanzonascad.view import APERTURE
+        cmd = v.cmd
+        if cmd is None or len(cmd.points) < 2:
+            return
+        sides = [(a, b) for a, b in zip(cmd.points, cmd.points[1:]) if G.dist(a, b) > 1e-9]
+        if not sides:
+            return
+        kind = rnd.choice(["end", "mid"])
+        own = []
+        for a, b in sides:
+            own += [a, b] if kind == "end" else [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)]
+        q = rnd.choice(own)
+        r = APERTURE / v.scale
+        ang = rnd.uniform(0, 2 * math.pi)
+        d = rnd.uniform(0, 0.6) * r
+        at = (q[0] + d * math.cos(ang), q[1] + d * math.sin(ang))
+        got = v.object_snap(at, {kind})
+        assert got is not None, "a polygon being drawn: no %s snap on its own %r" % (kind, q)
+        assert got[0] == kind and G.dist(got[1], at) <= r + 1e-9, got
+        cands = own + BC.snap_candidates(v, at, r, kind)
+        assert any(G.dist(got[1], c) <= 1e-9 * max(1.0, abs(c[0]), abs(c[1])) for c in cands), \
+            "a polygon being drawn: %s snap at %r is no %s point" % (kind, got[1], kind)
+        BC.CHECKED["a polygon being drawn snaps to its own corners and sides"] += 1
+
     def op_dash_poly():
         # (0.26: a dashed polygon through its command and window: its corners clicked one by
         # one, closed with C or Enter; a note, belonging to nothing or to a device from the
@@ -2654,6 +2683,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             v.run(C.DashPolygonCmd)
             for q in pts:
                 v.input_text("#" + fmt(q))
+            own_snap_check()
             v.input_text(rnd.choice(["C", ""]))
             waiting = v.cmd is not None
         finally:
@@ -4473,8 +4503,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         v.input_text(fmt(m))
         if v.cmd is not None:
             v.input_text(fmt(to))
-        if v.cmd is not None and v.cmd.tapped is None:
+        if v.cmd is not None and v.cmd.tapped is None and v.cmd.tee is None:
             v.cmd.enter()
+        if v.cmd is not None and v.cmd.tee is not None:
+            v.input_text("N")           # (no terminal on it: op_bare_tap answers otherwise)
         asked = v.cmd is not None and v.cmd.tapped is not None
         assert asked, "a wire drawn off another's middle didn't ask about its number"
         said = rnd.choice(["N", "S", ""])
@@ -4514,6 +4546,84 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["tap numbered as asked"] += 1
             if how == "suffix":
                 BC.CHECKED["tap numbered -1, a or -a off the wire"] += 1
+
+    def op_bare_tap():
+        # (0.36.13: a wire drawn off the middle of another, with no terminal or device there,
+        # offers a strip's terminal on the tap, as it is drawn; the owner: a tap "should always
+        # be a terminal block or some sort of device". Enter puts one of the strip offered, a
+        # strip's tag typed one of that strip, N none: Check project then lists it; with that
+        # check turned off nothing is asked). Worked out from the wires and terminals after
+        from kanzonascad import checks, strips
+        from kanzonascad import wires as W
+        from kanzonascad.wires import bare_taps
+        if rnd.random() < 0.15:
+            with p.edit("bare taps check") as ed:
+                off = checks.checks_off(p) ^ {"bare_taps"}
+                ed.project_settings({"checks_off": sorted(off)})
+        asks = "bare_taps" not in checks.checks_off(p)
+        k = s.k()
+        o = clear_of_drawing(k)
+        if o is None:
+            return
+        a, b = o, (o[0] + 4.0 * k, o[1])
+        with p.edit("a wire to tap") as ed:
+            w = ed.add(s, M.Wire([a, b]))
+        m = (o[0] + 2.0 * k, o[1])
+        to = (m[0], m[1] + rnd.choice([-1, 1]) * 1.5 * k)
+        have = sorted({st.tag for st in strips.find(p, wires=False, jumpers=False)
+                       if not strips.unassigned(st)}, key=strips.natural_order)
+        offered = getattr(v, "tee_tag", None) or (have[0] if have else "TB1")
+        first, last = (m, to) if rnd.random() < 0.5 else (to, m)   # (off it, or onto it)
+        v.run(C.WireCmd)
+        v.input_text(fmt(first))
+        if v.cmd is not None:
+            v.input_text(fmt(last))
+        if v.cmd is not None and v.cmd.tee is None and v.cmd.tapped is None:
+            v.cmd.enter()
+        asked = v.cmd is not None and v.cmd.tee is not None
+        assert asked == asks, "a tap with no terminal: offered %s, the check %s" % (
+            asked, "on" if asks else "off")
+        if not asked:
+            finish()
+            BC.CHECKED["bare tap: nothing offered with its check off"] += 1
+            return
+        assert G.dist(v.cmd.tee, m) <= 1e-9, "a terminal offered at %r, not the tap" % (
+            v.cmd.tee,)
+        said = rnd.choice(["", "", "N", "TB9%d" % rnd.randint(0, 9), "esc"])
+        n = len(p.undo_stack)
+        before = set(s.entities)
+        if said == "esc":
+            v.escape()
+        elif said:
+            v.input_text(said)
+        else:
+            v.enter()
+        finish()
+        new = [e for i, e in s.entities.items() if i not in before]
+        terms = [e for e in new if isinstance(e, M.Insert)]
+        tag = {"": offered, "N": None, "esc": None}.get(said, said)
+        assert s.entities.get(w.id) is not None or not any(
+            x.touches(m) for x in s.wires()), "the wire tapped is gone"
+        if tag is None:
+            assert not terms, "no terminal asked for, %r put" % terms
+            assert any(G.dist(q, m) <= 1e-9 for q, _ids in bare_taps(s)), \
+                "a bare tap not found by bare_taps"
+            got = [x for x in checks.run(p, only={"bare_taps"}) if x.sheet is s and
+                   x.box[0] <= m[0] <= x.box[2] and x.box[1] <= m[1] <= x.box[3]]
+            assert got, "Check project doesn't list a bare tap at %r" % (m,)
+            BC.CHECKED["bare tap: none put, Check project lists it"] += 1
+            return
+        assert len(terms) == 1 and terms[0].attrs.get("TAG") == tag.upper(), \
+            "a terminal on a tap: %r, %r asked" % ([t.attrs for t in terms], tag)
+        # (its middle on the junction, no wire cut, as Insert puts a terminal on one)
+        on = W.on_junction(s, terms[0])
+        assert on is not None and G.dist(on, m) <= 1e-9, \
+            "the terminal put on a tap isn't on it (on %r)" % (on,)
+        assert not any(G.dist(q, m) <= 1e-9 for q, _ids in bare_taps(s)), \
+            "a tap with a terminal on it still bare"
+        assert len(p.undo_stack) == n + 1, "a terminal on a tap took %d steps" % (
+            len(p.undo_stack) - n)
+        BC.CHECKED["bare tap: a terminal put on it (%s)" % ("typed" if said else "Enter")] += 1
 
     def op_wire_size():
         # (0.18.2: Wire size: a wire clicked given a gauge of its own, or the layer's again;
@@ -6291,6 +6401,23 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if isinstance(want, float) and isinstance(got, float):
                 ok = abs((got - want + 180.0) % 360.0 - 180.0) < 1e-6 if "angle" in key or \
                     key == "rotation" else abs(got - want) < 1e-6
+            elif key == "TAG" and strips_mod.is_terminal(e) and isinstance(want, str) and \
+                    re.fullmatch(r"(.*[^\s-].*?)\s*-\s*(\d+)", want.strip()) and \
+                    not any((x.attrs.get("TAG") or "").strip().upper() == want.strip().upper()
+                            for sh in p.sheets for x in sh.inserts()
+                            if x.defn is not None and x.defn.kind == "symbol" and
+                            x.defn.role in ("device", "parent") and x.defn.prefix):
+                # (a schematic terminal's Tag typed as a strip's tag and number, TB901-1, is
+                # that strip's terminal 1 (the owner, Nov 30 2026), its number the strip's
+                # lowest free one when another terminal has it; unless a device (a symbol tagged
+                # by its own prefix: not an arrow) has that very tag. Worked out from the text: the part after the last dash all digits. A pick
+                # of arrows and a terminal, 134-1 typed: 0.36.13's build, seed 857, step 280)
+                head, _d, num = want.strip().upper().rpartition("-")
+                ok = got == head.strip() and bool((e.attrs.get("TERM") or "").strip())
+                if ok:
+                    BC.CHECKED["properties: a terminal's tag typed as strip and number%s" % (
+                        "" if e.attrs.get("TERM", "").strip() == num.strip() else
+                        " (number taken: another)")] += 1
             elif key == "TAG" and M.caps_tagged(e) and isinstance(want, str):
                 # (tags are always in capitals, the owner, Dec 10 2026; each object of a
                 # mixed pick by its own kind: the sweep, 0.36, seeds 9103, 9106: a device and
@@ -7978,6 +8105,71 @@ def _random_editing(log, out, ops, seed, drawing=None):
             {"copy": "copied", "move": "moved", "paste": "pasted"}[how],
             [x.points for x in on])
         BC.CHECKED["symbol copied onto a wire cuts it"] += 1
+
+    def op_move_off_wire():
+        # (0.36.13, the owner, Dec 11 2026: "if I try to move schematic symbols to a different
+        # wire, it doesn't detach from the wire. I have to cut and paste"; asked: when it lands
+        # on a wire. A coil on one wire moved, or dragged, onto another: the first joined back
+        # up whole, the second cut between its pins and on both, one Undo step; worked out from
+        # the two wires as drawn)
+        k = s.k()
+        o = clear_of_drawing(k)
+        if o is None:
+            return
+        tol = 1e-6 * max(1.0, k)
+        top = o[1] + 3.0 * k
+        with p.edit("two wires") as ed:
+            ed.add(s, M.Wire([(o[0], top), (o[0] + 4.0 * k, top)]))
+            ed.add(s, M.Wire([o, (o[0] + 4.0 * k, o[1])]))
+        before = set(s.entities)
+        v.run(C.InsertCmd, lib.get("symbol", "Relay coil"), {})
+        v.input_text(fmt((o[0] + 2.0 * k, top)))
+        finish()
+        new = [e for i, e in s.entities.items() if i not in before and isinstance(e, M.Insert)]
+        if len(new) != 1 or abs(new[0].pos[1] - top) > tol:
+            return
+        coil = new[0]
+
+        def runs():
+            return sorted(tuple(tuple(q) for q in w.points) for w in s.wires())
+        was = runs()
+        n = len(p.undo_stack)
+        to = (coil.pos[0], o[1])
+        v.set_selection({coil.id})
+        how = rnd.choice(["move", "drag"])
+        if how == "move":
+            v.run(C.MoveCmd)
+            type_in(v, fmt(coil.pos), fmt(to))
+            finish()
+        else:
+            from PySide6.QtCore import QEvent, QPointF, Qt
+            from PySide6.QtGui import QMouseEvent
+            v._drag = {"start": coil.pos, "moved": True, "ents": [s.entities[coil.id]]}
+            at = v.to_screen(to)
+            v.mouseReleaseEvent(QMouseEvent(QEvent.MouseButtonRelease, QPointF(at), QPointF(at),
+                                            Qt.LeftButton, Qt.NoButton, Qt.NoModifier))
+        now = s.entities.get(coil.id)
+        if now is None or G.dist(now.pos, to) > tol:
+            return                      # (not dropped there: a snap or the drag's step)
+        pins = sorted(q for _n, q in now.pin_points())
+        whole = [w for w in s.wires() if all(abs(q[1] - top) <= tol for q in w.points) and
+                 min(q[0] for q in w.points) <= o[0] + tol and
+                 max(q[0] for q in w.points) >= o[0] + 4.0 * k - tol]
+        assert whole, "a coil %s off its wire left it in pieces: %r" % (
+            how + "d" if how == "move" else "dragged", runs())
+        on = [w for w in s.wires() if all(abs(q[1] - o[1]) <= tol for q in w.points)]
+        assert not [w for w in on if min(q[0] for q in w.points) < pins[-1][0] - tol and
+                    max(q[0] for q in w.points) > pins[0][0] + tol], \
+            "a coil moved onto a wire left it running between its pins: %r" % runs()
+        assert all(any(w.touches(q, tol) for w in on) for q in pins), \
+            "a coil moved onto a wire is off it: %r, pins %r" % (runs(), pins)
+        assert len(p.undo_stack) == n + 1, "moving a coil off its wire: %d Undo steps" % (
+            len(p.undo_stack) - n)
+        p.undo()
+        assert runs() == was and G.dist(s.entities[coil.id].pos, coil.pos) <= tol, \
+            "Undo of a coil moved off its wire: %r, was %r" % (runs(), was)
+        BC.CHECKED["a symbol moved onto another wire: off its old one, joined back up "
+                   "(%s)" % how] += 1
 
     def op_paste_same_place():
         # (0.26, the owner: "pressing Enter instead of clicking drops the pasted objects at the
@@ -10546,6 +10738,69 @@ def _random_editing(log, out, ops, seed, drawing=None):
             "alone": "the strip's tag alone, its lowest free", "free": "a free one as typed",
             "taken": "a used one, %s" % ("the lowest free" if answer == "free" else
                                          "kept as typed")}[how]] += 1
+    def op_props_terminal_strip():
+        # (0.36.13, the owner, Dec 11 2026: "I need to mass change the TB, and I can only double
+        # click on each one") schematic terminals of one pole selected, a strip's tag typed in
+        # the Properties panel's Tag: worked out here from the terminals, every one on that
+        # strip, linked to its Terminal strip symbol (none: no link), each keeping its number
+        # unless the strip or another one moved holds it, no two holding one; one step, undone
+        # exactly
+        from kanzonascad import strips as ST
+        terms = [e for e in s.inserts() if e.defn is not None and e.defn.kind == "symbol" and
+                 BC._has_term(e) and not BC.block_poles(e) and
+                 re.fullmatch(r"[A-Za-z]+[0-9]+", (e.attrs.get("TAG") or "").strip()) and
+                 (e.attrs.get("TERM") or "").strip().isdigit() and not v.layer_locked(e.layer)]
+        if not terms:
+            return
+        picked = rnd.sample(terms, min(len(terms), rnd.randint(1, 4)))
+        ids = {e.id for e in picked}
+        have = sorted({e.attrs["TAG"].strip().upper() for e in terms})
+        target = rnd.choice(have + ["TB9%d" % rnd.randint(0, 9)])
+        if ST.split_typed(p, target) is not None or (
+                tags_mod.find_tag(p, target) is not None and ST.strip_named(p, target) is None):
+            return                      # (a tag read as a strip's terminal, or a device's)
+        if all(e.attrs["TAG"].strip().upper() == target for e in picked):
+            return
+        held = set()
+        for sh in p.sheets:
+            for e in sh.inserts():
+                if e.id in ids or e.defn is None or e.defn.kind != "symbol" or \
+                        not BC._has_term(e) or (e.attrs.get("TAG") or "").strip().upper() != target:
+                    continue
+                poles = BC.block_poles(e)
+                nums = BC.block_pole_numbers(e, len(poles)) if poles else \
+                    [(e.attrs.get("TERM") or "").strip()]
+                held.update(n.upper() for n in nums if n)
+        props_fill(ids)
+        if props_widget("TAG") is None:
+            return
+        was = {i: sh_e.to_dict() for sh in p.sheets for i, sh_e in sh.entities.items()}
+        n = len(p.undo_stack)
+        props_set("TAG", rnd.choice([target, target.lower()]))
+        dev = ST.strip_named(p, target)
+        got = [s.entities[e.id] for e in picked]
+        nums = [(g.attrs.get("TERM") or "").strip() for g in got]
+        for e, g, num in zip(picked, got, nums):
+            assert g.attrs.get("TAG") == target, "a terminal's Tag typed %s: %s" % (
+                target, g.attrs.get("TAG"))
+            assert g.attrs.get("PARENT") == (dev.attrs.get("DEV") if dev is not None else None), \
+                "a terminal moved to %s linked to %r" % (target, g.attrs.get("PARENT"))
+            assert num not in held, "a terminal moved to %s took its number %s, held" % (
+                target, num)
+            old = e.attrs["TERM"].strip()
+            if old not in held and sum(x.attrs["TERM"].strip() == old for x in picked) == 1:
+                assert num == old, "a terminal moved to %s: %s, not its own free %s" % (
+                    target, num, old)
+        assert len(set(nums)) == len(nums), "terminals moved to %s share a number: %s" % (
+            target, nums)
+        assert len(p.undo_stack) == n + 1, "moving terminals to a strip took %d steps" % (
+            len(p.undo_stack) - n)
+        p.undo()
+        now = {i: sh_e.to_dict() for sh in p.sheets for i, sh_e in sh.entities.items()}
+        assert now == was, "Undo of terminals moved to a strip didn't put them back"
+        p.redo()
+        BC.CHECKED["Properties panel: terminals moved to a strip by their Tag"] += 1
+
     def op_props_terminal_taken():
         # (0.36.9, the owner, Dec 10 2026: the program closed on him twice after typing, in the
         # Properties panel, a terminal number its strip held, and choosing the next free one)
@@ -12165,8 +12420,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
-             (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_taken, 2), (op_missing_fp, 2),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_join, 3), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),

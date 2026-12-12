@@ -343,6 +343,11 @@ def _worked_out(project):
                         far.append(n)
                 if far:
                     lines.append(", ".join(far))
+            if others and outside.ext(c):
+                # (its Comes from / Goes to on a line of its own under its other half's place,
+                # the owner, Dec 11 2026, an arrow to "To IO Link JB": "I need to be able to
+                # show this location description"; with no other half it is in that place)
+                lines.append(outside.ext(c))
             for i, item in enumerate(_arrow_lines(s, c, lines, hh)):
                 out[s.id].append(item)
                 # (the reference line leads to the other half; the device under it doesn't)

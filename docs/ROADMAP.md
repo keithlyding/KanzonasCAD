@@ -683,6 +683,32 @@ nobody understands).
     panel's Wires leaving it. My calls: a terminal on a junction in this mode still numbers
     its branch as a tap (6017-1 off the run), and a wire asking From the terminal on a jumper
     gets the feeder's and its terminal's number.
+  - **Typing goes to the command line** (0.36.13, the owner, Dec 11 2026: "whenever I type, as
+    long as a different text box is not focused on, I want typing to go to the command line";
+    asked: Enter, Space and Esc too; arrows and Delete stay with the panel):
+    `typing_focus.TypingToCommandLine`, an application event filter.
+  - **A symbol moved onto another wire detaches** (0.36.13, the owner: "if I try to move
+    schematic symbols to a different wire, it doesn't detach from the wire. I have to cut and
+    paste"; asked: only when it lands on a wire, in empty space its wires follow as before):
+    the old wire healed (`wires.detach`), the new one cut, by Move and by a drag.
+  - **Bare taps** (0.36.13, the owner: taps "should really only be for distribution blocks.
+    Otherwise, it should always be a terminal block or some sort of device"; asked: both, an
+    offer while drawing and a Check project warning): a tee with no pin there
+    (`wires.bare_taps`); a wire on a distribution block's pin is no tap. Enter puts a terminal
+    of the strip used last (else the first, else TB1); turning the check off turns the offer
+    off (my call: one switch for both).
+  - **A paired arrow's Comes from / Goes to shown** (0.36.13, the owner: "I need to be able to
+    show this location description"): on a line of its own under the arrow's place.
+  - **Snaps reach what is being drawn** (0.36.13, the owner: "When I'm making a dashed polygon,
+    it doesn't snap to itself or do apparent intersections"): `Command.drawn()`, the corners
+    and sides clicked so far, for Dashed polygon and Polyline (Line commits each side already).
+  - **A terminal's Tag in the Properties panel** (0.36.13, the owner: "I need to mass change
+    the TB, and I can only double click on each one"; asked, yes): a strip's tag typed moves
+    every selected terminal to it. My call: each keeps its number unless that strip has it,
+    then the strip's lowest free one (renumbering them all would undo numbers chosen).
+  - **Ctrl+Enter presses OK** in any dialog (0.36.13, the owner: "the same way it is done with
+    KanzonasPDF"): its default button, else its button box's OK (`dialog_keys`). KanzonasPDF
+    has it in its text windows only; here it is every dialog (my call: what was asked for).
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

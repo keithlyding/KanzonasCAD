@@ -6,6 +6,31 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.36.13
+
+**New**
+- Typing goes to the command line whenever no text box has the focus: no need to click the
+  drawing first, even right after picking a sheet in the Sheets panel. Enter, Space and Esc
+  work as on the drawing.
+- A schematic symbol moved or dragged onto another wire comes off its old wire, which is
+  joined back up, and the new wire is cut under it. Moved to empty space, its wires still
+  follow it.
+- A wire tapped off the middle of another, with no terminal or device there, offers a
+  terminal on the tap: Enter puts one, a strip's tag picks the strip, N leaves it bare. Check
+  project lists bare taps (turn that check off and nothing is offered).
+- An arrow paired with another shows its Comes from / Goes to on a line of its own under its
+  place ("To IO Link JB").
+- Ctrl+Enter presses OK in any window that asks something.
+- A terminal's Tag is in the Properties panel: select several terminals and type another
+  strip's tag (TB1901) to move them all to that strip at once. Each keeps its number unless
+  that strip has it already, then takes the strip's lowest free number.
+- Help: a word or phrase in quotes is searched as whole words only ("arc" finds Arc, not
+  search).
+
+**Fixed**
+- A dashed polygon or polyline being drawn snaps to its own corners and sides (Endpoint,
+  Midpoint, Intersection, Apparent intersection...).
+
 ## 0.36.12
 
 **New**
