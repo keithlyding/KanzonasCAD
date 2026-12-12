@@ -12,6 +12,9 @@ build fails without them.
 - Export to DXF no longer stops on a layer whose name AutoCAD doesn't allow (a / in
   480V BLK-3/0, or < > \ " : ; ? * = `). That layer goes out as 480V BLK-3_0, with its objects;
   the project keeps the name you gave it.
+- A symbol block's Part in cross-references or Tag prefix changed in Properties... now
+  links its copies at once: contacts to the devices of their tags. Before, they linked
+  only after some other change to the drawing.
 
 ## 0.37
 
