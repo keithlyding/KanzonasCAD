@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.12
+
+**Changed**
+- More of the user manual is split into short, named points: Number texts or attributes,
+  Report sheet, terminal blocks of several poles and Terminal count, terminal positions on
+  footprints, the Properties panel's Symbol or Footprint, Scoot, Dashed box, jumpered terminals,
+  and dragging a run of wire.
+
 ## 0.37.11
 
 **Changed**

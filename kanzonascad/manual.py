@@ -1604,28 +1604,32 @@ such as A1-A2, in drawings made before 0.36.1, stay as they are.</li>
 </ul>
 <h3 id="dashed-box-and-dashed-polygon">Dashed box and Dashed polygon</h3>
 <ul>
-<li><b>Dashed box</b> (DB; Draw menu, the Schematic tab's Draw group on the button it shares with Dashed
-polygon and Ladder, and the Panel tab's Annotate group, under More): a dashed outline around anything, with a note in it, that can belong to
-a device or to nothing. Pick two opposite corners; its window asks for the <b>Note</b> (several
-lines; or none), its <b>Justification</b> (where the note sits in the box: <b>Top left</b>,
-the default, inside its top left corner; or top, middle or bottom with left, center or right,
-as for a text; <b>Middle center</b> centers it) and what it <b>Belongs
-to</b>: <b>(nothing: a box with a note)</b>, a device
-from the list (every device in the project, by page; type in the box to find one, or type a
-tag such as <code>PDB1</code> or <code>M101</code>), or <b>Pick on drawing...</b>: go to any
-sheet and click the device, and you come back with the box made. A box that belongs to a
-device shows its tag above its top left corner, with where the device is beside it
-(<code>M101 2-E3</code>), follows it when it is renumbered or retagged, and is listed under the
-device like a contact (its zone). Its grips: the four corners (it stays a rectangle), the note
-and the tag (drag them anywhere). Double-click it to change its note or what it belongs to.
-Its text and dashes are paper-sized (the tag height in Project properties), it goes on layer
-NOTES, and it moves, copies, turns, prints and exports to DXF (as dashes and texts) like any
-object. Select one (or several, dashed polygons too) and the Properties panel's
-<b>Justification</b> moves the note, and <b>Text height (on paper)</b> sets the height of its note and tag, its dashes keeping their length, and
-<b>Line thickness (on paper)</b> how thick its dashes are drawn and printed, in inches on paper
-(0.02 is about half a millimeter; blank: the thin line everything else is drawn with). Both
-keep their size on paper when the sheet's scale changes, and a DXF gets the thickness as its
-dashes' lineweight.</li>
+<li><b>Dashed box</b> (DB; Draw menu, the Schematic tab's Draw group on the button it shares with
+Dashed polygon and Ladder, and the Panel tab's Annotate group, under More): a dashed outline
+around anything, with a note in it, that can belong to a device or to nothing. Pick two opposite
+corners; its window asks for the <b>Note</b> (several lines; or none), its
+<b>Justification</b> and what it <b>Belongs to</b>.</li>
+<li><b>Justification:</b> where the note sits in the box: <b>Top left</b>, the default, inside
+its top left corner; or top, middle or bottom with left, center or right, as for a text;
+<b>Middle center</b> centers it.</li>
+<li><b>Belongs to:</b> <b>(nothing: a box with a note)</b>, a device from the list (every device
+in the project, by page; type in the box to find one, or type a tag such as <code>PDB1</code>
+or <code>M101</code>), or <b>Pick on drawing...</b>: go to any sheet and click the device, and
+you come back with the box made.</li>
+<li><b>A device's box</b> shows its tag above its top left corner, with where the device is
+beside it (<code>M101 2-E3</code>), follows it when it is renumbered or retagged, and is listed
+under the device like a contact (its zone).</li>
+<li><b>Grips and editing:</b> its grips are the four corners (it stays a rectangle), the note and
+the tag (drag them anywhere). Double-click it to change its note or what it belongs to.</li>
+<li><b>Size and layer:</b> its text and dashes are paper-sized (the tag height in Project
+properties), it goes on layer NOTES, and it moves, copies, turns, prints and exports to DXF (as
+dashes and texts) like any object.</li>
+<li><b>In the Properties panel:</b> select one (or several, dashed polygons too) and
+<b>Justification</b> moves the note, <b>Text height (on paper)</b> sets the height of its note
+and tag, its dashes keeping their length, and <b>Line thickness (on paper)</b> how thick its
+dashes are drawn and printed, in inches on paper (0.02 is about half a millimeter; blank: the
+thin line everything else is drawn with). Both keep their size on paper when the sheet's scale
+changes, and a DXF gets the thickness as its dashes' lineweight.</li>
 <li><b>Dashed polygon</b> (DASHPOLY, DPOLY, DP; Draw menu, beside Dashed box, and the
 Schematic tab's Draw group on the button it shares with Dashed box and Ladder, and the Panel
 tab's Annotate group, under More): a dashed box of any shape, for a field
@@ -1809,29 +1813,33 @@ wires it is drawn with. The
 status bar shows the same while the mouse is over a symbol or footprint, beside the cursor's
 coordinates: its tag (or its block's name) and its insertion point, <code>CR101  X 6.250
 Y 4.500</code>.</li>
-<li><b>Symbol</b> or <b>Footprint</b>: its block, <b>Tag</b> (typed on a device, it is locked,
-as in its attributes window; on a footprint, the device with that tag is the one it is; on a
-source or destination arrow, its name, as in its attributes window (for a source arrow on a
-numbered wire, the wire's new number, as typed on the wire); on a terminal, its strip's tag:
-type another strip's tag (TB1901) with several terminals selected and every one moves to that
-strip in one step, linked to its Terminal strip symbol if it has one, keeping its number unless
-that strip has it already (then the strip's lowest free number); a contact shows the device
-it <b>Belongs to</b>), Description, Manufacturer, Catalog number, each
-attribute's value (a terminal's number, a PLC point's address, ratings; a linked footprint's
-ratings are its device's, as in its attributes window), a contact's <b>Pin numbers</b> (13-14;
-with one contact selected), a symbol's <b>Location</b>, a terminal's <b>Wires leaving it</b>
-(how the wires leaving it are numbered: see Wires leaving a terminal), <b>Lock
-this tag</b> and <b>No footprint needed</b>. Then <b>Text lines</b>: for a symbol, its tag and
-each attribute it can show, with <b>Shown</b>, its <b>Text size</b> on paper and its
-<b>Angle</b>. Leave Text size blank and the text takes its usual size, shown grayed in the
-box with whose it is: the project's Tag height (Project properties) for the tag, or its
-block's (Edit block) for an attribute, such as <i>0.06, the block's</i>. A copy brought from a
-sheet of another scale prints at another size, and the box says both: <i>0.03 (the block's
-0.06)</i>. A size typed there belongs to that copy, and is set on every selected symbol
-at once. It stays the same on paper when the project's Tag height or the sheet's scale
-changes; clear it to go back. Pin names keep the tag height. For a footprint, each line it can show (Tag, Part number, Description,
-Block name and its ratings) with <b>Shown</b>, its <b>Text size</b> on paper (blank: its
-block's, else the project's Footprint label height), its <b>Angle</b> and <b>Readable</b> (Keep
+<li><b>Symbol</b> or <b>Footprint</b>: its block, <b>Tag</b>, Description, Manufacturer, Catalog
+number, each attribute's value (a terminal's number, a PLC point's address, ratings; a linked
+footprint's ratings are its device's, as in its attributes window), a contact's <b>Pin
+numbers</b> (13-14; with one contact selected), a symbol's <b>Location</b>, a terminal's
+<b>Wires leaving it</b> (how the wires leaving it are numbered: see Wires leaving a terminal),
+<b>Lock this tag</b> and <b>No footprint needed</b>.</li>
+<li><b>Tag:</b> typed on a device, it is locked, as in its attributes window; on a footprint, the
+device with that tag is the one it is; on a source or destination arrow, its name, as in its
+attributes window (for a source arrow on a numbered wire, the wire's new number, as typed on
+the wire). A contact shows the device it <b>Belongs to</b>.</li>
+<li><b>Tag on terminals:</b> on a terminal, Tag is its strip's tag: type another strip's tag
+(TB1901) with several terminals selected and every one moves to that strip in one step, linked
+to its Terminal strip symbol if it has one, keeping its number unless that strip has it already
+(then the strip's lowest free number).</li>
+<li><b>Text lines</b> (a symbol): its tag and each attribute it can show, with <b>Shown</b>, its
+<b>Text size</b> on paper and its <b>Angle</b>. Pin names keep the tag height.</li>
+<li><b>Text size left blank:</b> the text takes its usual size, shown grayed in the box with
+whose it is: the project's Tag height (Project properties) for the tag, or its block's (Edit
+block) for an attribute, such as <i>0.06, the block's</i>. A copy brought from a sheet of
+another scale prints at another size, and the box says both: <i>0.03 (the block's
+0.06)</i>.</li>
+<li><b>Text size typed:</b> a size typed there belongs to that copy, and is set on every selected
+symbol at once. It stays the same on paper when the project's Tag height or the sheet's scale
+changes; clear it to go back.</li>
+<li><b>Text lines</b> (a footprint): each line it can show (Tag, Part number, Description, Block
+name and its ratings) with <b>Shown</b>, its <b>Text size</b> on paper (blank: its block's,
+else the project's Footprint label height), its <b>Angle</b> and <b>Readable</b> (Keep
 readable), as in its attributes window.</li>
 <li><b>Wire</b>: its <b>Wire number</b> (one wire at a time: typed, it is locked, and a number
 another wire has asks whether it is a cross-reference, as the Wire number window does),
@@ -1981,27 +1989,31 @@ wires (N) or closer ones (D). Project properties, Schematic,
 <b>Wires go around the symbols in their way</b> turns it off, and <b>...keeping this far from
 them</b> sets how far (on paper: 1/8 inch to start, 0.25 for 1/4 inch).</p>
 <h3 id="dragging-a-run-of-wire">Dragging a run of wire</h3>
-<p><b>Dragging a run of wire</b> (AutoCAD Electrical's Scoot on a wire): select a wire and
-drag the grip in the middle of one of its straight runs (or Scoot, click the wire, Enter, then
-click the run): a run up and down moves left or right, a run across moves up or down, and its
-neighbours stretch, staying square. The wires on it follow: a wire teed onto the run moves its
-end with it, a wire carrying the run straight on moves with it, and one joined at a corner
-stretches. An end of the run on a pin or another wire stays connected through a short jog. A
-run with a symbol's pin on its middle (or at a corner of it) isn't moved: the command line
-says so (move the symbol, or Scoot it along the wire). A dragged wire never passes through a
-symbol's pin it didn't touch before (that would wire the pin in, two circuits made one): the
-run goes where you put it, but a run whose new place would lie across a pin isn't moved (the
-command line names the pin: drop it to one side), and where a stretched neighbour or a jog
-would pass through a pin or another wire's end, that leg takes another way, as a moved
-symbol's wires do (see Moving a symbol drags its wires): another square way (the run then
-perhaps shorter on its line, the leg coming in from the pin's outer side), else round the
-symbols, else any square way through the gaps between the pins, else a straight slanted piece.
-The way it takes still runs past every pin the wire
-stays on (a pin on a neighbour the drag made longer keeps its wire: the leg comes back in at
-the neighbour's old corner). If no way clear of a pin is found for a leg, the run isn't
-moved and the command line names the pin (drag it less far, or to one side of the pin). The
-preview shows the plain drag; the clear way is worked out when you click.</p>
-<p>Drawing a wire or a bus, <b>pins and wire ends always pull the point onto them</b> (the
+<p><b>Dragging a run of wire</b> (AutoCAD Electrical's Scoot on a wire): select a wire and drag
+the grip in the middle of one of its straight runs (or Scoot, click the wire, Enter, then click
+the run): a run up and down moves left or right, a run across moves up or down, and its
+neighbours stretch, staying square. The preview shows the plain drag; the clear way (below) is
+worked out when you click.</p>
+<ul>
+<li><b>Wires on it follow:</b> a wire teed onto the run moves its end with it, a wire carrying
+the run straight on moves with it, and one joined at a corner stretches. An end of the run on a
+pin or another wire stays connected through a short jog.</li>
+<li><b>A pin on the run:</b> a run with a symbol's pin on its middle (or at a corner of it) isn't
+moved: the command line says so (move the symbol, or Scoot it along the wire).</li>
+<li><b>Never through a pin:</b> a dragged wire never passes through a symbol's pin it didn't
+touch before (that would wire the pin in, two circuits made one): the run goes where you put
+it, but a run whose new place would lie across a pin isn't moved (the command line names the
+pin: drop it to one side).</li>
+<li><b>Legs take another way:</b> where a stretched neighbour or a jog would pass through a pin
+or another wire's end, that leg takes another way, as a moved symbol's wires do (see Moving a
+symbol drags its wires): another square way (the run then perhaps shorter on its line, the leg
+coming in from the pin's outer side), else round the symbols, else any square way through the
+gaps between the pins, else a straight slanted piece. The way it takes still runs past every pin
+the wire stays on (a pin on a neighbour the drag made longer keeps its wire: the leg comes back
+in at the neighbour's old corner).</li>
+<li><b>No clear way:</b> if no way clear of a pin is found for a leg, the run isn't moved and the
+command line names the pin (drag it less far, or to one side of the pin).</li>
+</ul><p>Drawing a wire or a bus, <b>pins and wire ends always pull the point onto them</b> (the
 green snap marker shows it), even with Object snap (F3) off, so a wire lands exactly on the
 pin you click near; a symbol's insertion point (its middle, which is not a pin) is never a
 target then, nor the lines of a symbol's drawing. If a wire end still stops just short of a
@@ -2185,23 +2197,29 @@ lands on both of them, in the same step (Undo puts the wire back whole).</li>
 drive, a contact...), a base point, then where to. They move <b>with everything attached to
 them</b>: the symbols wired to them, and theirs (a motor brings its drive and its contactor;
 the drive brings the motor), and the wires between, straight across or up and down, whichever
-way the mouse goes more. Where the branch meets a bus (its drops tapping the bus's wires), the
-drops slide along the bus when you scoot along it, and stretch or shorten when you scoot
-toward or away from it; the bus and the other branches stay. Type <b>O</b> (Only these) to
-slide just the selected devices along their own wire, as AutoCAD Electrical's Scoot does,
-across a rung or up and down a vertical wire, however you move the mouse: the wires on their
-pins stretch on one side and shorten on the other, staying straight, and they stop short of a
-wire's far end or corner (<b>A</b> goes back to everything attached). A scoot that would
-pull a wire off a pin is refused and says why: a wire running uncut through a pin of what
-moves, across the way it goes, or a wire of the branch running on through a pin of a device
-that stays (cut it at that pin first with Trim wire, or select that device too).
-<b>A wire's gauge and color label</b> (or the oval of a group): with nothing selected, run
+way the mouse goes more.</li>
+<li><b>Along a bus:</b> where the branch meets a bus (its drops tapping the bus's wires), the
+drops slide along the bus when you scoot along it, and stretch or shorten when you scoot toward
+or away from it; the bus and the other branches stay.</li>
+<li><b>Only these (O):</b> type <b>O</b> to slide just the selected devices along their own wire,
+as AutoCAD Electrical's Scoot does, across a rung or up and down a vertical wire, however you
+move the mouse: the wires on their pins stretch on one side and shorten on the other, staying
+straight, and they stop short of a wire's far end or corner. <b>A</b> goes back to everything
+attached.</li>
+<li><b>When it's refused:</b> a scoot that would pull a wire off a pin is refused and says why: a
+wire running uncut through a pin of what moves, across the way it goes, or a wire of the branch
+running on through a pin of a device that stays (cut it at that pin first with Trim wire, or
+select that device too).</li>
+<li><b>A wire's gauge and color label</b> (or the oval of a group): with nothing selected, run
 Scoot and click the label or its oval, then where it goes: it slides along its own wire to the
 point nearest the click, the same distance from the wire, and stays there through moves, cuts,
-joins, saving and opening (one step; Undo puts it back). A group's oval stays within the stretch
-where its wires run side by side: a click where they don't is refused ("Those wires don't run
-side by side there"), and Scoot waits for another point. Type <b>R</b> at Scoot's first prompt to put every label on the
-sheet back where the program places them. The labels can't be selected otherwise.</li>
+joins, saving and opening (one step; Undo puts it back). The labels can't be selected
+otherwise.</li>
+<li><b>A group's oval</b> stays within the stretch where its wires run side by side: a click
+where they don't is refused ("Those wires don't run side by side there"), and Scoot waits for
+another point.</li>
+<li><b>Labels back (R):</b> type <b>R</b> at Scoot's first prompt to put every label on the sheet
+back where the program places them.</li>
 <li><b>Align devices</b> (AEALIGN; Modify menu, Schematic tab), as AutoCAD Electrical's
 Align: click the device to line up with, then the devices to line up, and press Enter. Each
 slides along its own wire (as Scoot) into line: the same column on rungs across, the same row
@@ -2865,54 +2883,64 @@ row per pole, its number with the pole's pins: <b>1 (L1-T1)</b>, <b>2 (L2-T2)</b
 <p><b>A terminal block of several poles</b> (one schematic symbol, "Terminal 3 phase w PE",
 for terminals that are separate pieces on the panel): each pole has a terminal number of its
 own, in the block's own pin order, counting on from its Terminal number (1, 2, 3, 4 when it has
-none; 7, 8, 9, 10 from 7). To number them otherwise, select the block and type them in the
-Properties panel's <b>Terminal numbers</b>, one for each pole: <b>5, 6, 7, 8</b>. A terminal
-footprint linked to the block (or carrying its tag) with the same Terminal number is that
-pole's footprint: the wiring list (TB201-2: its pins and wires, and where its footprint is)
-and the terminal wire labels go by it, the footprint's left pin being the pole's left pin.
-Four separate terminal symbols in a row are numbered and matched each on its own, as
-before.
-<b>Terminal count...</b> (the same places; on the ribbon, the Terminals button's menu) says
+none; 7, 8, 9, 10 from 7). Four separate terminal symbols in a row are numbered and matched
+each on its own.</p>
+<ul>
+<li><b>Numbering the poles yourself:</b> select the block and type them in the Properties
+panel's <b>Terminal numbers</b>, one for each pole: <b>5, 6, 7, 8</b>.</li>
+<li><b>A pole's footprint:</b> a terminal footprint linked to the block (or carrying its tag)
+with the same Terminal number is that pole's footprint: the wiring list (TB201-2: its pins and
+wires, and where its footprint is) and the terminal wire labels go by it, the footprint's left
+pin being the pole's left pin.</li>
+<li><b>Terminal count...</b> (the same places; on the ribbon, the Terminals button's menu) says
 how many terminals and jumpers the tapped wires need: every wire number tapped off (6001 with
 6001-1, 6001-2... and a tap off a tap, 6001-1a), its taps, the holes of its terminals, its wires
-(<b>Wires on it</b>: the number and one for each tap) and the terminals they fill, a wire in
-each hole, bridged by one jumper fewer than terminals (6001 tapped three times: 4 wires, in
-2-hole terminals 2 terminals and 1 jumper; 30 drops and the source: 16), with the sheets they
-are on and the totals at the bottom. A tapped wire with strips' terminals placed on its
-junctions counts the source and a drop at each of them instead, in the holes of their block
-(else of the project's Terminal symbol, 2 when it doesn't say). Up to 0.31 it counted a
-terminal a wire. It counts taps numbered -1, -2..., a, b... or -a, -b... (or with numbers of
-their own: Project properties, Schematic, <b>Wires tapped off a wire are numbered</b>); taps
-that keep the wire's number aren't told apart, and it says so. All three are worked out from the drawing each time they open; <b>Save as CSV or Excel...</b>
-writes them for a label printer (CSV) or as an Excel workbook (pick "Excel workbook" as the
-file's type: its header bold and kept in sight, columns wide enough, counts as numbers).</p>
-<h3 id="report-sheets">Report sheets</h3>
-<p><b>Report sheet...</b> (Reports menu; Output tab: Reports, Update report sheets on its menu) draws a report on sheets of the project, so it prints
-and goes into the PDF with the drawings: pick the bill of materials, wire list, terminal strip
-list, terminal plan, device wiring list, pull list, panel materials, devices without a footprint or the table
-of contents (below), and it comes in as a table (lines and texts on layer
-REPORT) on report sheets just after the sheet shown, as many as it takes ("Bill of Materials (1
-of 3)"), in the room the border and title block leave; a cell too long for its column ends in
-"…". Where that room is too narrow for its columns (a wide title block strip, say), the table
-is drawn smaller to fit. The bill of materials and the table of contents keep themselves up to date: an edit that
-changes what they list (a part added, erased, retagged or given a catalog number, a sheet
-added, moved or renumbered) draws them again in that same step, and one Undo puts both back;
-moving a part or drawing wires leaves them as they are. Drawn again, they take away only the
-table they drew: what you draw or paste on their pages stays, even copies of the table's own
-lines and texts. When one of them needs fewer pages, a page it no longer needs is taken
-away, but one you drew on stays as a sheet of its own, with only the table taken off it. A
-report's pages are all laid out alike (paper size, scale, zones, turn):
-change one page of the bill of materials or the table of contents and its other pages take
-the change in that same step. The other reports' pages take their first page's layout when
-they are drawn again.
-The other reports aren't kept up to
-date as you draw (that would slow every change on a big project): <b>Update report
-sheets</b> (Reports menu) draws every report sheet again from the drawing as it is, and picking a
-report that has sheets already draws it again there. One Undo each. Report sheets are titled in title case
-(Bill of Materials, Table of Contents, Devices without a Footprint); report sheets made before
-0.32.3 take their new titles the next time they are drawn (<b>Update report sheets</b> does it
-for all of them).</p>
-<h3 id="table-of-contents">Table of contents</h3>
+(<b>Wires on it</b>: the number and one for each tap) and the terminals they fill, with the
+sheets they are on and the totals at the bottom.</li>
+<li><b>How it counts:</b> a wire in each hole, bridged by one jumper fewer than terminals (6001
+tapped three times: 4 wires, in 2-hole terminals 2 terminals and 1 jumper; 30 drops and the
+source: 16). A tapped wire with strips' terminals placed on its junctions counts the source and
+a drop at each of them instead, in the holes of their block (else of the project's Terminal
+symbol, 2 when it doesn't say).</li>
+<li><b>Which taps it sees:</b> it counts taps numbered -1, -2..., a, b... or -a, -b... (or with
+numbers of their own: Project properties, Schematic, <b>Wires tapped off a wire are
+numbered</b>); taps that keep the wire's number aren't told apart, and it says so.</li>
+<li><b>Save as CSV or Excel...:</b> the wire list, the terminal strip list and Terminal count are
+worked out from the drawing each time they open; Save as CSV or Excel... writes them for a label
+printer (CSV) or as an Excel workbook (pick "Excel workbook" as the file's type: its header bold
+and kept in sight, columns wide enough, counts as numbers).</li>
+<li><b>Up to 0.31</b> Terminal count counted a terminal a wire.</li>
+</ul><h3 id="report-sheets">Report sheets</h3>
+<p><b>Report sheet...</b> (Reports menu; Output tab: Reports, Update report sheets on its menu)
+draws a report on sheets of the project, so it prints and goes into the PDF with the drawings:
+pick the bill of materials, wire list, terminal strip list, terminal plan, device wiring list,
+pull list, panel materials, devices without a footprint or the table of contents (below).</p>
+<ul>
+<li><b>How it is drawn:</b> it comes in as a table (lines and texts on layer REPORT) on report
+sheets just after the sheet shown, as many as it takes ("Bill of Materials (1 of 3)"), in the
+room the border and title block leave; a cell too long for its column ends in "…". Where that
+room is too narrow for its columns (a wide title block strip, say), the table is drawn smaller
+to fit.</li>
+<li><b>Kept up to date:</b> the bill of materials and the table of contents keep themselves up to
+date: an edit that changes what they list (a part added, erased, retagged or given a catalog
+number, a sheet added, moved or renumbered) draws them again in that same step, and one Undo
+puts both back; moving a part or drawing wires leaves them as they are.</li>
+<li><b>What you draw on them stays:</b> drawn again, they take away only the table they drew:
+what you draw or paste on their pages stays, even copies of the table's own lines and texts.
+When one of them needs fewer pages, a page it no longer needs is taken away, but one you drew
+on stays as a sheet of its own, with only the table taken off it.</li>
+<li><b>Page layout:</b> a report's pages are all laid out alike (paper size, scale, zones, turn):
+change one page of the bill of materials or the table of contents and its other pages take the
+change in that same step. The other reports' pages take their first page's layout when they
+are drawn again.</li>
+<li><b>Update report sheets:</b> the other reports aren't kept up to date as you draw (that would
+slow every change on a big project): <b>Update report sheets</b> (Reports menu) draws every
+report sheet again from the drawing as it is, and picking a report that has sheets already
+draws it again there. One Undo each.</li>
+<li><b>Titles:</b> report sheets are titled in title case (Bill of Materials, Table of Contents,
+Devices without a Footprint); report sheets made before 0.32.3 take their new titles the next
+time they are drawn (<b>Update report sheets</b> does it for all of them).</li>
+</ul><h3 id="table-of-contents">Table of contents</h3>
 <p><b>Table of contents</b> (Reports menu or the Output tab: Report sheet..., then Table of
 Contents) lists every sheet in the
 Sheets panel's order: its page, title and revision, as its title block shows them, the
@@ -2987,28 +3015,32 @@ row of its own too; renumbering them puts the new numbers in the block's <b>Term
 numbers</b>. <b>Save as CSV or Excel...</b> writes it, and
 <b>Report sheet...</b> draws it on sheets of the project (Terminal plan).</p>
 <h3 id="jumpered-terminals">Jumpered terminals</h3>
-<p><b>Jumpered terminals and their holes</b> (0.32). Terminals of a strip bridged by one jumper
-(on junctions of one wire, or jumpered in Terminal strips...) are one point: its wires go in
-their holes, as many a terminal as its block has (<b>Holes per terminal</b> in the symbol's
-<b>Block properties...</b> in the Library: 2 to 8; 2 on most terminals, a wire on each side;
-3 or 4 on multi-hole blocks).
-The source (the wire the terminals sit on) goes in the first hole of the first terminal, once:
-between the terminals the jumper carries it, so it takes no other hole. Then each terminal's
-other wires (on a junction, its drop) go in the holes of the terminal they are drawn on, so the
-plan agrees with the schematic and the wire numbers (2011-19 in a hole of TB902-19); a terminal
-drawn with more wires than holes sends the rest to the group's free holes, in the strip's order.
-That is Project properties, Schematic, <b>Wires on jumpered terminals go</b>: <b>On the terminal each is
-drawn on</b> for new projects; a project from before 0.35.7 keeps <b>In order, filling each
-terminal before the next</b>, where the wires fill the holes in order, terminal by terminal in
-the strip's order (as wires already run in the field are). One terminal number may be drawn on several junctions of its wire, up to its
-holes: each place is a wire in its holes, not a duplicate terminal. More wires than the group's
-holes is said on the command line and the terminal holding the extra wire is marked red
-(<b>Jumpered terminals TB5 (1, 2) have 4 hole(s) for 5 wires</b>); renumber a drop onto
-another terminal, or add one. The terminal plan, the device wiring list (its Pin column,
-<b>1 (hole 2)</b>, or <b>1 (jumper)</b> where the jumper carries the run) and the terminal wire
+<p><b>Jumpered terminals and their holes.</b> Terminals of a strip bridged by one jumper (on
+junctions of one wire, or jumpered in Terminal strips...) are one point: its wires go in their
+holes, as many a terminal as its block has. A terminal on no jumper has a wire on each
+side.</p>
+<ul>
+<li><b>Holes per terminal:</b> in the symbol's <b>Block properties...</b> in the Library: 2 to 8;
+2 on most terminals, a wire on each side; 3 or 4 on multi-hole blocks.</li>
+<li><b>The source</b> (the wire the terminals sit on) goes in the first hole of the first
+terminal, once: between the terminals the jumper carries it, so it takes no other hole.</li>
+<li><b>Wires on jumpered terminals go:</b> Project properties, Schematic. <b>On the terminal each
+is drawn on</b> (for new projects): each terminal's other wires (on a junction, its drop) go in
+the holes of the terminal they are drawn on, so the plan agrees with the schematic and the wire
+numbers (2011-19 in a hole of TB902-19); a terminal drawn with more wires than holes sends the
+rest to the group's free holes, in the strip's order. <b>In order, filling each terminal before
+the next</b> (kept by projects from before 0.35.7): the wires fill the holes in order, terminal
+by terminal in the strip's order (as wires already run in the field are).</li>
+<li><b>One number in several places:</b> one terminal number may be drawn on several junctions
+of its wire, up to its holes: each place is a wire in its holes, not a duplicate terminal.</li>
+<li><b>Too many wires:</b> more wires than the group's holes is said on the command line and the
+terminal holding the extra wire is marked red (<b>Jumpered terminals TB5 (1, 2) have 4 hole(s)
+for 5 wires</b>); renumber a drop onto another terminal, or add one.</li>
+<li><b>Where the holes show:</b> the terminal plan, the device wiring list (its Pin column, <b>1
+(hole 2)</b>, or <b>1 (jumper)</b> where the jumper carries the run) and the terminal wire
 labels on the panel (a footprint's terminals are its holes, in the block's order, each labeled
-with its wire) show the holes. A terminal on no jumper is as before: a wire on each side.</p>
-<p>Not yet: multi-level terminals (each level is a terminal of its own number for now) and
+with its wire).</li>
+</ul><p>Not yet: multi-level terminals (each level is a terminal of its own number for now) and
 jumpers drawn on the schematic. A strip on a panel sheet is its terminals' footprints on the
 rail, one Terminal block footprint for each terminal (Panel wiring, below).</p>
 
@@ -3047,27 +3079,33 @@ positions.</p>
 <p><b>Terminal positions.</b> A footprint's terminals are its block's pins, named as the
 device's pins: Edit block on the footprint, then <b>Add pin</b> (or Pins...) on the Block tab,
 a pin on each screw, named A1, A2, L1, T1, 13, 14... as the schematic symbols name them; Save
-block. One footprint stands for the whole device: a contactor footprint's A1 and A2 are its
-coil's, its L1-T3 its power contacts', its 13 and 14 its first NO contact's (the contacts' pin
-numbers: Contacts and cross-references). Of the program's own footprints, these come with
-them: the terminal blocks (1 on the top screw, 2 on the bottom one), the 1- and 3-pole breakers
-and fuse holders, the motor protector, the rotary disconnect; the contactors (L1-L3 over
-T1-T3, A1 and A2 on the left, the auxiliary contacts NO 13-14 and NC 21-22 on the right); the
-overload relay (L1-L3, T1-T3, and 95-96 NC, 97-98 NO on the right); and the relays, each pole
-a changeover contact with its common, NC and NO screws, the coil's A1 and A2 at the bottom:
-the 8-pin ice cube relay has 2 poles, the 14-pin one 4, the slim interface relay 1, and pole
-n's common is both <b>n1</b> and <b>n3</b>, its NC screw <b>n2</b> and its NO screw <b>n4</b>
-(pole 1: 11/13, 12, 14; pole 2: 21/23, 22, 24...), so a relay's NO contact 13-14 lands on pole
-1's common and NO screws and its NC 21-22 on pole 2's common and NC screws; the timer relay's 2
-poles are numbered for timed contacts (n5/n7 the common, n6 NC, n8 NO: 15/17, 16, 18 and 25/27,
-26, 28); the M12 connectors (each contact a pin, 1 to 5 or 1 to 4, where it is on the face). The power
-supplies, the PLC and the others have none yet. A terminal's footprint is a
-Terminal block footprint for that terminal: when you place one, type the terminal as
-<b>TB1-4</b> when asked which device it is (its strip's tag, a dash and its number), or
-double-click it and type its <b>Terminal number</b> (the Properties panel has it too). A footprint is a terminal's when its block's name or category says
-Terminal, its tag prefix is <b>TB</b> (Block properties), or it has a <b>TERM</b> attribute: a
-footprint named TB_Medium with the prefix TB is one.</p>
-<p><b>Terminal number on the label:</b> a terminal block footprint placed shows its tag alone
+block.</p>
+<ul>
+<li><b>One footprint, the whole device:</b> a contactor footprint's A1 and A2 are its coil's,
+its L1-T3 its power contacts', its 13 and 14 its first NO contact's (the contacts' pin numbers:
+Contacts and cross-references).</li>
+<li><b>Footprints that come with terminals:</b> the terminal blocks (1 on the top screw, 2 on the
+bottom one), the 1- and 3-pole breakers and fuse holders, the motor protector, the rotary
+disconnect; the contactors (L1-L3 over T1-T3, A1 and A2 on the left, the auxiliary contacts NO
+13-14 and NC 21-22 on the right); the overload relay (L1-L3, T1-T3, and 95-96 NC, 97-98 NO on
+the right); the M12 connectors (each contact a pin, 1 to 5 or 1 to 4, where it is on the face).
+The power supplies, the PLC and the others have none yet.</li>
+<li><b>Relays:</b> each pole a changeover contact with its common, NC and NO screws, the coil's
+A1 and A2 at the bottom: the 8-pin ice cube relay has 2 poles, the 14-pin one 4, the slim
+interface relay 1. Pole n's common is both <b>n1</b> and <b>n3</b>, its NC screw <b>n2</b> and
+its NO screw <b>n4</b> (pole 1: 11/13, 12, 14; pole 2: 21/23, 22, 24...), so a relay's NO
+contact 13-14 lands on pole 1's common and NO screws and its NC 21-22 on pole 2's common and NC
+screws.</li>
+<li><b>The timer relay:</b> its 2 poles are numbered for timed contacts (n5/n7 the common, n6 NC,
+n8 NO: 15/17, 16, 18 and 25/27, 26, 28).</li>
+<li><b>A terminal's footprint</b> is a Terminal block footprint for that terminal: when you place
+one, type the terminal as <b>TB1-4</b> when asked which device it is (its strip's tag, a dash
+and its number), or double-click it and type its <b>Terminal number</b> (the Properties panel
+has it too).</li>
+<li><b>Which footprints are terminals:</b> a footprint is a terminal's when its block's name or
+category says Terminal, its tag prefix is <b>TB</b> (Block properties), or it has a <b>TERM</b>
+attribute: a footprint named TB_Medium with the prefix TB is one.</li>
+</ul><p><b>Terminal number on the label:</b> a terminal block footprint placed shows its tag alone
 (<b>TB1</b>). Its number is kept, for panel wiring and the reports, but isn't written on it.
 To show <b>TB1-4</b>, tick <b>Terminal number on the tag line</b> in its window (Shown on it),
 or <b>Terminal number</b> in the Properties panel, for one or many at once. In a strip group the
@@ -3265,35 +3303,41 @@ the last one), pick the object, click the side; it goes on with the same distanc
 Enter. <b>T</b> (Through) instead of a distance: the copy passes through the point you click.
 A shape offset inward past its middle is refused (it would turn inside out); wires aren't
 offset (draw a bus). Nothing is left selected.</td></tr>
-<tr><td>Number texts or attributes</td><td>NUMBER, NUM, TCOUNT</td><td>Numbers the selected texts (single-
-and multi-line) in order, as AutoCAD's TCOUNT: <b>1, 2, 3</b>; <b>A, B, C</b> (Z, then AA,
-AB); <b>a, b, c</b>; or <b>A1, B2, C3</b> (the letter and the number together), from the start
-you give (a number, or a letter), by the step (2: 1, 3, 5), with as many digits as you ask
-(01, 02), a prefix before each (S: S1, S2, S3; TB1-: TB1-1...) and a suffix after. The
-<b>order</b>: top to bottom, then the next column to the right; or left to right, then the
-next row down (texts lined up on their insertion points make a column or a row, however long
-each is). The number <b>replaces</b> the text, or goes in front of it or after it. The
+<tr><td>Number texts or attributes</td><td>NUMBER, NUM, TCOUNT</td><td>Numbers the selected texts (single- and multi-line) in order, as AutoCAD's TCOUNT. The
 window shows what it gives and remembers your choices; one Undo puts the texts back.
 <ul>
+<li><b>Styles:</b> <b>1, 2, 3</b>; <b>A, B, C</b> (Z, then AA, AB); <b>a, b, c</b>; or <b>A1,
+B2, C3</b> (the letter and the number together), from the start you give (a number, or a
+letter), by the step (2: 1, 3, 5), with as many digits as you ask (01, 02), a prefix before
+each (S: S1, S2, S3; TB1-: TB1-1...) and a suffix after.</li>
+<li><b>Order:</b> top to bottom, then the next column to the right; or left to right, then the
+next row down (texts lined up on their insertion points make a column or a row, however long
+each is).</li>
+<li><b>Replace or add:</b> the number <b>replaces</b> the text, or goes in front of it or after
+it.</li>
 <li><b>An attribute of blocks:</b> with blocks selected (footprints or symbols) whose block has
 attributes, the window's <b>Number</b> picks one of them instead of the texts (IPHOST of the
-22 selected blocks), and each block that has it gets the next number in the order: blocks
-side by side whose boxes' middles are within half a block's height make a row (within half its
-width, a column), wherever each one's insertion point is, so drives of different sizes on one
-rail are one row; a block wholly above another (their boxes not side by side at all) is never
-in its row, even when other selected blocks are tall enough to reach both. Each is changed as its attributes window would change it (a footprint's
-attribute linked to its device's changes on the device too); one Undo puts them back. (Before
-0.35.2 the command was Number texts and numbered only texts.)</li>
+22 selected blocks), and each block that has it gets the next number in the order. Each is
+changed as its attributes window would change it (a footprint's attribute linked to its
+device's changes on the device too); one Undo puts them back.</li>
+<li><b>Rows and columns of blocks:</b> blocks side by side whose boxes' middles are within half
+a block's height make a row (within half its width, a column), wherever each one's insertion
+point is, so drives of different sizes on one rail are one row; a block wholly above another
+(their boxes not side by side at all) is never in its row, even when other selected blocks are
+tall enough to reach both.</li>
 <li><b>Tags of devices:</b> with devices selected (coils, pushbuttons, drives...), or footprints
 (each stands for its device), <b>Number</b> offers <b>Tag of the 5 selected devices</b>: each
 device is renamed in the order picked, as typing its tag in Properties renames it: the tag is
-locked (Renumber sheet leaves it), and its contacts and footprints show the new tag. Footprints
-selected on a panel sheet go in their order on the panel (VFD1, VFD2... left to right), however
-their devices lie on the schematic; two footprints of one device count once. A footprint of no
-device takes the tag itself. Nothing changes, and the command line says why, when a tag would be
-blank, two would get the same tag, or one is already another device's (tags the selected
-devices have now can be handed round among them). A device name or other attribute you added
-(DEVNAME...) is numbered the same way: pick it in <b>Number</b> instead.</li>
+locked (Renumber sheet leaves it), and its contacts and footprints show the new tag.</li>
+<li><b>Footprints selected:</b> footprints selected on a panel sheet go in their order on the
+panel (VFD1, VFD2... left to right), however their devices lie on the schematic; two footprints
+of one device count once. A footprint of no device takes the tag itself.</li>
+<li><b>When nothing changes:</b> nothing changes, and the command line says why, when a tag
+would be blank, two would get the same tag, or one is already another device's (tags the
+selected devices have now can be handed round among them).</li>
+<li><b>Device names:</b> a device name or other attribute you added (DEVNAME...) is numbered the
+same way: pick it in <b>Number</b> instead.</li>
+<li><b>Before 0.35.2</b> the command was Number texts and numbered only texts.</li>
 </ul></td></tr>
 <tr><td>Erase</td><td>ERASE, E, or Delete</td><td>Removes the selected objects.</td></tr>
 <tr><td>Simplify...</td><td>SIMPLIFY, SIMP</td><td>Removes detail you don't need from the
