@@ -5033,7 +5033,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             v.cursor = (a[0] + u[0] * 5.0, a[1] + u[1] * 5.0)
             type_in(v, str(n))
         finish()
-        new = [e for i, e in s.entities.items() if i not in before]
+        # (on a report sheet, a bill of materials say, the jumper joins the list and the sheet's
+        # table is drawn again on its layer REPORT: those pieces aren't what JUMPER made)
+        new = [e for i, e in s.entities.items() if i not in before and
+               not (s.report and e.layer == "REPORT")]
         assert len(new) == 1 and isinstance(new[0], M.Jumper), "JUMPER made %r" % (new,)
         j = new[0]
         assert j.poles() == n, "a jumper of %d poles, not %d" % (j.poles(), n)
