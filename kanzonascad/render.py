@@ -371,7 +371,7 @@ class SheetRenderer:
         self._sig = None
         self._frame = None
         self._frame_sig = None
-        self._dots = None               # (sheet version, path) of the wire junction dots
+        self._dots = None               # (sheet version, centers) of the wire junction dots
         self._xrefs = None              # (references shown, path) of the cross-references
         self._wiring = None             # (labels, their text items): terminal wire labels
         self._details = {}              # {detail id: DetailRenderer}: what each detail shows
@@ -581,14 +581,19 @@ class SheetRenderer:
         """Junction dots where wires join (worked out again only when the sheet changed)."""
         s = self.sheet
         if self._dots is None or self._dots[0] != s.version:
-            self._dots = (s.version, _dots_path(s, self._keeps))
-        path = self._dots[1]
-        if path.isEmpty():
+            self._dots = (s.version, _dot_points(s, self._keeps))
+        points = self._dots[1]
+        if not points:
             return
         color = self.pal.color(self.project, M.Wire([(0, 0), (1, 0)]))
         painter.setPen(Qt.NoPen)
         painter.setBrush(QBrush(color))
-        painter.drawPath(path)
+        # (each dot filled on its own, as the missing-footprint dots: 6,000 dots spread over a
+        # sheet, smoothed, took 1.2 s filled as one path and 0.034 s one by one, Qt's fill of
+        # one path slowing steeply with the shapes in it)
+        r = DOT_RADIUS
+        for q in points:
+            painter.drawEllipse(q, r, r)
 
     def _paint_dupes(self, painter):
         """A red frame round each duplicate tag and wire number (dupes.py): on the screen
@@ -979,14 +984,12 @@ def stripe_pen(color, pen_width):
     return pen
 
 
-def _dots_path(sheet, keep):
+def _dot_points(sheet, keep):
+    """The centers of the sheet's junction dots that keep(box) draws."""
     from .wires import junctions
-    path = QPainterPath()
     r = DOT_RADIUS
-    for x, y in junctions(sheet):
-        if keep((x - r, y - r, x + r, y + r)):
-            path.addEllipse(QPointF(x, y), r, r)
-    return path
+    return [QPointF(x, y) for x, y in junctions(sheet)
+            if keep((x - r, y - r, x + r, y + r))]
 
 
 def _box_of(*points):

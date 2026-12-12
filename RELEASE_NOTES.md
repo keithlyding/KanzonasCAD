@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.3
+
+**Fixed**
+- Sheets with many wire junction dots draw faster when zoomed out: 6,000 dots took 0.75 s to
+  draw, now 0.02 s.
+
 ## 0.37.2
 
 **New**
