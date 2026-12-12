@@ -3262,6 +3262,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             d = e.to_dict()
             if "attrs" in d:
                 d["attrs"] = {x: y for x, y in d["attrs"].items() if x != STRIPGRP}
+                if p.settings.get("tags_auto") and not tags_mod.locked(e):
+                    # (nor its tag with Number tags automatically on: the copies moved, the
+                    # page's order changed and a device that left the array renumbered,
+                    # CR802 to CR805, as tags_in_order checks after every step; the sweep,
+                    # 0.37, seed 10107, step 1409)
+                    d["attrs"].pop("TAG", None)
             return d
         left = {j: kept(s.entities[j]) for k, ids in a["items"].items()
                 if int(k) not in have for j in ids if j in s.entities}
@@ -8041,8 +8047,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert a_end in texts and wirenums.end_label(got, tags[1]) in texts, \
             "the ends of cable %s show %s" % (got, sorted(t for t in texts if tags[0] in t))
         BC.CHECKED["Named by device: a cable between two devices, from and to"] += 1
-        # (one of them renamed: the cable follows)
+        # (one of them renamed: the cable follows. To a tag no device has: K806X taken twice
+        # before by this step, each with a cable, made the renamed K806X a hub of three
+        # cables, named apart from them; the sweep, 0.37, seed 10108, step 1682)
         new_tag = tags[1] + "X"
+        while tags_mod.find_tag(p, new_tag) is not None:
+            new_tag += "X"
         e = s.entities[made[1].id]
         with p.edit("Properties") as ed:
             ed.change(s, e.copy(attrs=dict(e.attrs, TAG=new_tag, TAG_LOCK="1")))
