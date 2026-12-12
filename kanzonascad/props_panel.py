@@ -287,16 +287,24 @@ def _terminals_keeping_first(project):
     """The order terminals moved to a strip together are set in: those whose number the strip
     has free first, so each keeps it, then the others, given the strip's lowest free numbers
     after them (one given 4 first left a later 4, free on the strip, 6; the sweep, 0.37, seed
-    10212, step 364)."""
+    10212, step 364). Of several moved with one number, the first keeps it and the others
+    come last (a second 2 given 3 first left the 3 moved with them 4; the sweep, 0.37, seed
+    10312, step 2162)."""
     from . import strips
 
     def order(ents, value):
         tag = (value or "").strip().upper()
+        seen = set()
 
         def must_change(e):
-            num = (e.attrs.get("TERM") or "").strip()
-            return bool(num and strips.number_taken(project, False, tag, num, e.id))
-        return sorted(ents, key=must_change)
+            num = (e.attrs.get("TERM") or "").strip().upper()
+            if not num:
+                return False
+            again = num in seen
+            seen.add(num)
+            return again or bool(strips.number_taken(project, False, tag, num, e.id))
+        keys = [must_change(e) for e in ents]
+        return [e for _k, _i, e in sorted(zip(keys, range(len(ents)), ents))]
     return order
 
 
