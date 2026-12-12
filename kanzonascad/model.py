@@ -5932,6 +5932,28 @@ class _EditContext:
                 from .tags import sync_children
                 sync_children(ed, ed.project)
             touched = {op[1] for op in ed.ops if op[0] == "ent"}
+            # (a tag changed in the step frees or takes a count of the page it names, wherever
+            # it is: a device on page 28 tagged K701 by hand holds page 7's count 1, and
+            # retagged, page 7's devices take it though nothing on page 7 changed; the sweep,
+            # 0.37, seed 10106, step 1304. Every page a changed tag could name is renumbered:
+            # one more than needed is renumbered to the tags it already has)
+            from .tags import digits, tag_page
+            w = digits(ed.project)
+            named = set()
+            for op in ed.ops:
+                if op[0] != "ent" or op[1] not in by_id:
+                    continue
+                old = ((op[3] or {}).get("attrs") or {}).get("TAG") or ""
+                e = by_id[op[1]].entities.get(op[2])
+                new = (getattr(e, "attrs", None) or {}).get("TAG") or ""
+                if old != new:
+                    for t in (old.strip(), new.strip()):
+                        if len(t) > w and t[-w:].isdigit():
+                            named.add(t[:-w])
+            if named:
+                touched |= {s.id for s in ed.project.sheets
+                            if s.id not in touched and str(tag_page(ed.project, s)) and any(
+                                t.endswith(str(tag_page(ed.project, s))) for t in named)}
             # (a block changed in the step, its tag prefix given when the first of it was
             # placed: its copies on every sheet are devices now, numbered with the others;
             # the sweep, 0.36.10, seed 9407, step 1516: Gadget 1's copy on another page left

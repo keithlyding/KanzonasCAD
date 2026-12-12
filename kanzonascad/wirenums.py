@@ -2114,11 +2114,19 @@ def labels(project, sheet):
     wire's own."""
     if not enabled(project) or sheet is project.title_block:
         sheet._num_leaders = (None, [])
+        sheet._num_clear = (None, set())
         return []
     got = getattr(sheet, "_num_labels", None)
     ends_at = float(project.settings.get("wire_label_ends", 6.0) or 0.0)
+    # (the cross-references shown: worked out, not on the sheet, so the sheet's objects don't
+    # have them; a number kept clear of them as of anything else on the sheet, the owner,
+    # Dec 12 2026: "we need to make wire numbers try to avoid other things if at all possible.
+    # In this case, it's covering a cross reference". They change with other sheets too)
+    from . import xrefs
+    refs = tuple(tuple(x) for x in xrefs.shown(project, sheet))
     sig = (sheet.version, sheet.scale, project.settings.get("wire_number_height", 0.08),
-           ends_at, tuple(sorted(n for n, lay in project.layers.items() if lay.tag_numbers)))
+           ends_at, tuple(sorted(n for n, lay in project.layers.items() if lay.tag_numbers)),
+           refs)
     if got is not None and got[0] == sig:
         return got[1]
     k = sheet.k()
@@ -2133,6 +2141,9 @@ def labels(project, sheet):
     leader_layers = []                  # (each leader's wire's layer: hidden or not printed
                                         # with it)
     taken = []                          # (the numbers placed so far: boxes)
+    roomy = set()                       # (ids of those place() found clear room for: the
+                                        # battery checks they are clear of what's shown)
+    held = [xrefs.text_item(x).bbox() for x in refs]    # (the cross-references: boxes)
     busy = _busy_points(sheet)
 
     def text_at(num, q, a, b, side=1.0, off=0.4, layer="0"):
@@ -2154,7 +2165,7 @@ def labels(project, sheet):
         placed already come into box?"""
         g = 0.1 * h
         r = (box[0] - g, box[1] - g, box[2] + g, box[3] + g)
-        for o in taken:
+        for o in taken + held:
             if o[0] < r[2] and o[2] > r[0] and o[1] < r[3] and o[3] > r[1]:
                 return False
         for e in sheet.query(r):
@@ -2193,6 +2204,7 @@ def labels(project, sheet):
                     if clear(t.bbox(), own):
                         out.append(t)
                         taken.append(t.bbox())
+                        roomy.add(id(t))
                         return
         # no room beside it: off to the side, a little line back to the wire
         a, b, lay = pieces[0]
@@ -2203,6 +2215,7 @@ def labels(project, sheet):
                 if clear(t.bbox(), own):
                     out.append(t)
                     taken.append(t.bbox())
+                    roomy.add(id(t))
                     tb = t.bbox()
                     # (from the wire to the number's near edge)
                     if abs(a[1] - b[1]) > abs(a[0] - b[0]):
@@ -2299,6 +2312,7 @@ def labels(project, sheet):
         place(num, ws)
     sheet._num_labels = (sig, out)
     sheet._num_leaders = (sig, leaders, leader_layers)
+    sheet._num_clear = (sig, roomy)
     return out
 
 

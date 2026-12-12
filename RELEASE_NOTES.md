@@ -35,6 +35,12 @@ build fails without them.
   The text starts larger, 12 points, and keeps the size you choose.
 - Check project no longer says a source arrow is on two wires when its wire passes through a
   feed-through terminal with the same wire number on both sides.
+- Wire numbers stay clear of cross-references, as they do of symbols and other wires: one no
+  longer covers a contact's 2-F10 on the rung above.
+- With Number tags automatically on, a tag number freed or taken on another sheet now
+  renumbers the page it belongs to (a device typed K701 on page 28 kept page 7's devices off
+  K701 after it was retagged).
+- A jumper pitch or width typed in JUMPER is undone with the jumper.
 
 ## 0.36.13
 

@@ -5017,10 +5017,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         from kanzonascad import bom as bom_mod
         before = set(s.entities)
         v.run(C.JumperCmd)
+        pitch = float(p.settings.get("jumper_pitch", 5.2 / 25.4))
         if rnd.random() < 0.5:
+            # (kept in the project once the jumper is placed, in its step: until then the
+            # jumper drawn is the pitch typed)
             mm = rnd.choice(["5.2", "6.2", "8.2", "10.2"])
             type_in(v, "P%smm" % mm)
-        pitch = float(p.settings.get("jumper_pitch", 5.2 / 25.4))
+            pitch = float(mm) / 25.4
         a = pt()
         type_in(v, fmt(a))
         n = rnd.randint(2, 12)
@@ -5047,6 +5050,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert G.dist(c[-1], last) < tol * 10, "its last pole at %r, not %r" % (c[-1], last)
         assert abs(j.length() - n * pitch) < tol * 10, "a jumper %r long" % j.length()
         BC.CHECKED["a jumper as typed"] += 1
+        assert abs(float(p.settings.get("jumper_pitch", 5.2 / 25.4)) - pitch) < 1e-12, \
+            "the pitch typed for a jumper isn't kept in the project"
         every = sum(1 for sh in p.sheets for e in sh.entities.values()
                     if isinstance(e, M.Jumper))
         listed = sum(r["qty"] for r in bom_mod.rows(p) if r["kind"] == "jumper")
@@ -11354,6 +11359,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 return
             n_undo = len(p.undo_stack)
             lay.add_jumper(rows)
+            # (Add jumper bridges the terminals already jumpered to those picked too: a
+            # terminal of the same number elsewhere on the strip, its jumper fed by a wire of
+            # its own, feeds these as well; the sweep, 0.37, seed 10105, step 1635)
+            jid = lay.rows[rows[0]]["jumper"]
+            joined = any(r["jumper"] == jid and i not in rows for i, r in enumerate(lay.rows))
             with p.edit("Terminal strips") as ed:
                 strips_mod.apply(ed, p, [lay])
             assert len(p.undo_stack) == n_undo + 1, "jumpering terminals: not one step"
@@ -11384,6 +11394,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if jumpered:
             feeds = [m for m in nums if all(
                 n == m or n.startswith(m) and re.fullmatch(one, n[len(m):]) for n in nums)]
+            if not feeds and joined:
+                # (fed from a terminal of the jumper outside these: every wire counted off
+                # that one number)
+                bases = {re.sub(one + "$", "", n) for n in nums}
+                if len(bases) == 1 and all(n != b for n in nums for b in bases):
+                    feeds = sorted(bases)
+                    BC.CHECKED["terminals jumpered together: fed from a terminal already on "
+                               "the jumper"] += 1
             assert len(feeds) == 1, "wires on %s jumpered together: %s, not one wire's " \
                 "number and the others it with %s" % (
                     [tag + "-" + (e.attrs.get("TERM") or "") for e in ts], nums, st)
@@ -12612,6 +12630,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.sheets_follow_project(p)
             BC.footprints_linked(p)
             BC.tags_in_order(p)
+            BC.numbers_clear_of_xrefs(p, v.sheet())
             BC.details_whole(p)
             check_sheet(s)
             blocks_known(p, s)

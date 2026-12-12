@@ -2287,8 +2287,8 @@ three digits (<b>6001</b>, 6002...), past 999 with four (60001): see <b>More tha
 page</b> below. A project saved before KanzonasCAD 0.31 keeps three digits, so its numbers
 don't change; the examples below use three digits too (6001 reads 601 in a new project). The number shows above the wire (beside it when it runs up and down), on its
 longest straight piece, in the middle of the longest stretch clear of crossings and
-junctions, <b>where it is out of the way</b>: when another wire, a symbol or its texts, or
-another number is there, it moves along the wire, or to the other side of it, to the first
+junctions, <b>where it is out of the way</b>: when another wire, a symbol or its texts, a
+cross-reference, or another number is there, it moves along the wire, or to the other side of it, to the first
 spot where it touches nothing. With no room beside the wire anywhere, it is set off to the
 side with a <b>short line</b> back to the wire (drawn, printed and exported with it). A
 number you put with Wire number label stays where you put it. A wire longer than 6 inches on paper shows it near <b>both ends</b> instead (Project
