@@ -620,13 +620,15 @@ class SheetRenderer:
         painter.setBrush(Qt.NoBrush)
         g = 0.05 * self.sheet.k()
         r = 0.045 * self.sheet.k()
-        path = QPainterPath()
         for x0, y0, x1, y1 in boxes:
             painter.drawRect(QRectF(x0 - g, y0 - g, x1 - x0 + 2 * g, y1 - y0 + 2 * g))
-            path.addEllipse(QPointF(x1 + g, y1 + g), r, r)
+        # (each dot filled on its own: 1,500 of them filled as one path took 0.35 s, Qt's fill
+        # slowing steeply with the shapes in one path, and 0.009 s one by one; the Trace speed
+        # test's first lookup, which draws the sheet again, went over its 0.5 s on the build)
         painter.setPen(Qt.NoPen)
         painter.setBrush(QBrush(orange))
-        painter.drawPath(path)
+        for _x0, _y0, x1, y1 in boxes:
+            painter.drawEllipse(QPointF(x1 + g, y1 + g), r, r)
 
     def _paint_xrefs(self, painter, outlines, view=None):
         """Cross-references and wire numbers (worked out again only when what they show

@@ -48,6 +48,50 @@ class TerminalTagTest(Base):
         self.assertEqual([self.s.entities[e.id].attrs["TAG"] for e in (a, b, c)],
                          ["TB1902"] * 3)
 
+    def test_one_keeping_its_free_number_keeps_it_whatever_the_order(self):
+        # (TB1901 has 1, 2 and 3: moved with a 3, first, a 4 keeps its 4 and the 3 takes the
+        # next free number after it, 5; it took 4 first, and the 4 was given 6. The sweep,
+        # 0.37, seed 10212, step 364)
+        for n, y in (("1", 5), ("2", 6), ("3", 7)):
+            self.terminal(self.tb1, n, y)
+        a = self.terminal(self.tb2, "3", 1)
+        b = self.terminal(self.tb2, "4", 2)
+        self.win.properties()
+        self.select(a, b)
+        self.type("TAG", "TB1901")
+        self.assertEqual([self.s.entities[e.id].attrs["TERM"] for e in (a, b)], ["5", "4"])
+
+    def test_several_needing_new_numbers_are_all_moved(self):
+        # (two whose numbers the strip holds, and one keeping its own: all three moved, the
+        # two given the free numbers after it. Sorting them by the terminals holding their
+        # numbers compared terminals and stopped the step, and none moved; the sweep, 0.37,
+        # seed 10212, step 364)
+        for n, y in (("1", 5), ("2", 6), ("3", 7)):
+            self.terminal(self.tb1, n, y)
+        a = self.terminal(self.tb2, "4", 1)
+        b = self.terminal(self.tb2, "2", 2)
+        c = self.terminal(self.tb2, "3", 3)
+        self.win.properties()
+        self.select(a, b, c)
+        self.type("TAG", "tb1901")
+        got = [self.s.entities[e.id].attrs for e in (a, b, c)]
+        self.assertEqual([g["TAG"] for g in got], ["TB1901"] * 3)
+        self.assertEqual([g["TERM"] for g in got], ["4", "5", "6"])
+
+    def test_two_moved_with_one_number_leave_a_third_its_own(self):
+        # (1, 2, 3 and a second 2 moved to an empty strip: the second 2 takes the next free
+        # number after them, 4, and the 3 keeps its 3; it took 3 first, and the 3 was given
+        # 4. The sweep, 0.37, seed 10312, step 2162)
+        a = self.terminal(self.tb2, "1", 1)
+        b = self.terminal(self.tb2, "2", 2)
+        c = self.terminal(self.tb2, "2", 3)
+        d = self.terminal(self.tb2, "3", 4)
+        self.win.properties()
+        self.select(a, b, c, d)
+        self.type("TAG", "TB1950")
+        self.assertEqual([self.s.entities[e.id].attrs["TERM"] for e in (a, b, c, d)],
+                         ["1", "2", "4", "3"])
+
     def test_a_strip_with_no_strip_symbol(self):
         a = self.terminal(self.tb2, "1", 1)
         self.win.properties()

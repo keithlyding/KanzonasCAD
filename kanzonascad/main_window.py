@@ -28,6 +28,7 @@ from .checks_panel import Checking
 from .props_panel import Properties
 from .locking import Locking, is_read_only, READ_ONLY_SAVE
 from . import where_used
+from . import wirelayers
 from .commandline import CommandLine
 from .render import MISSING_COLOR, install_text_measure
 from .view import CadView
@@ -558,6 +559,16 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self._cmd_act("erase", "&Erase", C.EraseCmd, "Erase")
         self._cmd_act("trim", "&Trim", C.TrimCmd, "Trim")
         self._cmd_act("join", "&Join", C.JoinCmd, "Join")
+        self._cmd_act("group", "&Group", C.GroupCmd, "Group")
+        self._cmd_act("ungroup", "&Ungroup", C.UngroupCmd, "Ungroup")
+        A("group_pick", "Pick &groups whole", self.toggle_group_pick, checkable=True,
+          shortcut="Ctrl+Shift+A", icon="group_pick",
+          tip="On: a click or window on an object in a group picks the whole group. Off: one "
+              "object at a time (Ctrl+Shift+A)")
+        pick = self.acts["group_pick"]
+        pick.blockSignals(True)     # (checked at start without a message)
+        pick.setChecked(True)
+        pick.blockSignals(False)
         self._cmd_act("simplify", "Simplif&y...", C.SimplifyCmd, "Simplify")
         self._cmd_act("scoot", "Sc&oot", C.ScootCmd, "Scoot")
         self._cmd_act("align_dev", "&Align devices", C.AlignDevicesCmd, "Align")
@@ -598,6 +609,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self._cmd_act("wire_cross", "Wire cr&ossing", C.WireCrossCmd, "Crossing")
         self._cmd_act("rail", "DIN &rail", C.RailCmd, "DIN rail")
         self._cmd_act("duct", "&Wire duct", C.DuctCmd, "Wire duct")
+        self._cmd_act("jumper", "&Jumper", C.JumperCmd, "Jumper")
         A("bom", "&Bill of materials...", self.show_bom, icon="bom", label="Bill of materials",
           tip="Every part the project uses, once, with how many: by manufacturer and catalog "
               "number, with tags and sheets; rail and duct as stock lengths (save as CSV)")
@@ -915,7 +927,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                   "wire", "bus", "ladder",
                   "wire_cross", "sig_arrows", "fan", None,
                   "dim_linear", "dim_aligned", "leader", "dash_box", "dash_poly", "detail", None, "rail",
-                  "duct"):
+                  "duct", "jumper"):
             if k == "CIRCLE":
                 cm = m.addMenu("&Circle")
                 for ck in self.CIRCLE_KEYS:
@@ -927,6 +939,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         m = mb.addMenu("&Modify")
         for k in ("properties", None, "move", "copy", "rotate", "scale", "mirror", "stretch",
                   "array", "array_edit", "offset", "erase", "trim", "join", "simplify", "number", None,
+                  "group", "ungroup", "group_pick", None,
                   "scoot", "align_dev", "align_obj", "distribute", None, "trim_wire", "wire_label", "wire_size", "wire_color", "del_wire", "del_dot", "clean_wires", "del_comp", None,
                   "dim_units", "object_color", "FPLABEL", None, "lay_off", "lay_iso",
                   "lay_on", "lay_lock", "lay_unlock"):
@@ -1019,7 +1032,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["scale"], a["mirror"],
                                  a["stretch"], a["array"], a["array_edit"], a["offset"],
                                  a["erase"], a["trim"], a["join"], a["simplify"],
-                                 a["explode"]]),
+                                 a["explode"], a["group"], a["ungroup"]]),
             ("Clipboard", "small", [a["cut"], a["copy_clip"], a["paste"], a["select_all"]]),
             # (the owner, 0.17.4: "I also need the measuring tool repeated in home and
             # schematic tabs")
@@ -1090,7 +1103,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             ("Settings", "small", [a["schematic_settings"]]),
         ])
         r.add_tab("Panel", [
-            ("Rail and duct", "large", [a["rail"], a["duct"]]),
+            ("Rail and duct", "large", [a["rail"], a["duct"], a["jumper"]]),
             ("Footprints", "small", [a["insert_footprint"], a["make_block"], a["edit_block"],
                                      a["block_props"], a["explode"], a["attr_vis"],
                                      split_button([a[k] for k in self.LABEL_KEYS])]),
@@ -2943,8 +2956,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             box.blockSignals(True)
             box.clear()
             if v is not None:
-                for name, lay in v.project.layers.items():
-                    box.addItem(dialogs._swatch(lay.color), name)
+                for name in wirelayers.names(v.project):
+                    box.addItem(dialogs._swatch(v.project.layers[name].color), name)
                 if not sel:
                     box.setCurrentText(v.layer())
                 elif len(on) == 1:
@@ -2959,7 +2972,6 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         """The Schematic tab's wire layer box: the project's wire layers, showing the selected
         wires' layer (empty when they are on several), else the one this sheet's wires go
         on."""
-        from . import wirelayers
         box = self.sch_layer_box
         box.blockSignals(True)
         box.clear()
@@ -3070,7 +3082,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         v = self.view()
         if v is None:
             return
-        for name, lay in v.project.layers.items():
+        for name in wirelayers.names(v.project):
+            lay = v.project.layers[name]
             row = QWidget()
             hb = _HB(row)
             hb.setContentsMargins(8, 2, 8, 2)
@@ -3147,7 +3160,6 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
     def add_wire_layers(self):
         """Add wire layers: the preset's layers of the groups ticked (480 V, 120 V, 24 VDC,
         Ethernet) added in one step; layers the project has already are left as they are."""
-        from . import wirelayers
         v = self.view()
         if v is None:
             return
@@ -3542,7 +3554,6 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
     def project_properties(self, tab=0):
         v = self.view()
         if v is not None:
-            from . import wirelayers
             before = (wirelayers.project_wire_layer(v.project), wirelayers.start_mode(v.project))
             dialogs.project_properties(self, v.project, tab if isinstance(tab, int) else 0)
             if (wirelayers.project_wire_layer(v.project),
@@ -3717,6 +3728,13 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self.acts["library_save2"].setEnabled(self.library.second is not None)
         self.library_panel.refresh()
         self._say("Second library: %s" % folder if folder else "No second library")
+
+    def toggle_group_pick(self, on):
+        """Pick groups whole (Ctrl+Shift+A): a click or window on an object in a group takes
+        the whole group, or, off, one object at a time. It holds for every view."""
+        from .view import CadView
+        CadView.group_pick = bool(on)
+        self._say("Groups are picked whole" if on else "Objects in groups are picked one at a time")
 
     def toggle_save_second(self, on):
         """Save new blocks and parts to the second library (a block or part already in one
@@ -4373,8 +4391,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                       and type(ents[i]) is type(ins)] if ins.id in v.selection() else []
             new = dialogs.run_properties(self, v.project, ins, others)
             if new:
-                with v.project.edit("%s properties" % ("DIN rail" if isinstance(ins, M.Rail)
-                                                       else "Wire duct")) as ed:
+                kind = "DIN rail" if isinstance(ins, M.Rail) else \
+                    "Jumper" if isinstance(ins, M.Jumper) else "Wire duct"
+                with v.project.edit("%s properties" % kind) as ed:
                     for c in new:
                         ed.change(v.sheet(), c)
             return
@@ -4467,6 +4486,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             attrs = tags.link_footprint(attrs, got[1], ins.defn) if got is not None else \
                 {k: x for k, x in attrs.items() if k != "PARENT"}
         new = ins.copy(attrs=attrs, hidden=sorted(hidden))
+        if "extra" in shown and ins.defn is not None and ins.defn.kind == "symbol":
+            # (a symbol's other attributes shown under its tag, Model.extra_keys)
+            new = new.copy(label=",".join(shown["extra"]))
         if "label" in shown:
             new = new.copy(label=shown["label"], tag_h=ins.tag_h or float(
                 project.settings.get("fp_label_height", 0.08)) * sheet.k())
@@ -5442,12 +5464,12 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                   "schematic_settings", "panel_settings", "object_color", "renumber",
                   "update_numbers", "lock_numbers", "num_source", "sig_arrows", "fan", "stretch",
                   "xref_update", "xref_freeze", "xref_auto", "dim_linear", "dim_aligned", "dim_units", "leader", "hatch", "mtext", "use_tb",
-                  "rail", "duct", "materials", "missing_fp", "bom", "cables", "wire_list", "terminal_list", "terminal_strips", "terminal_plan", "terminal_count", "wiring_list", "attr_vis", "wire_cross", "lay_off", "lay_iso", "lay_on",
+                  "rail", "duct", "jumper", "materials", "missing_fp", "bom", "cables", "wire_list", "terminal_list", "terminal_strips", "terminal_plan", "terminal_count", "wiring_list", "attr_vis", "wire_cross", "lay_off", "lay_iso", "lay_on",
                   "lay_lock", "lay_unlock",
                   "line", "polyline", "rect", "circle", "circle_d", "circle_2p", "circle_3p",
                   "circle_ttr", "arc", "text", "move", "copy", "rotate",
                   "scale", "mirror", "array", "array_edit", "offset", "dash_box", "dash_poly", "detail", "ladder", "number",
-                  "erase", "trim", "join", "simplify", "paste",
+                  "erase", "trim", "join", "simplify", "paste", "group", "ungroup", "group_pick",
                   "scoot", "align_dev", "align_obj", "distribute", "trim_wire", "wire_label", "wire_size", "wire_color", "del_wire", "del_dot",
                   "clean_wires", "del_comp", "wire_layers"):
             a[k].setEnabled(has)

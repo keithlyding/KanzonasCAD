@@ -1734,6 +1734,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
                       max(a[0], b[0]) + 1e-6, max(a[1], b[1]) + 1e-6)
                 for e in s.query(bb):
                     if isinstance(e, M.Insert):
+                        pins = [q for _n, q in e.pin_points()]
+                        if strips_mod.is_terminal(e) and len(pins) == 2 and \
+                                BC.terminal_on_junction(s, e, (
+                                    (pins[0][0] + pins[1][0]) / 2.0,
+                                    (pins[0][1] + pins[1][1]) / 2.0)):
+                            # (a strip's terminal on a junction leaves every wire there whole,
+                            # running through its pins: the owner, Dec 1 2026; 0.36.13 offers
+                            # one on a tee as the wire is drawn, seed 37003 step 251)
+                            BC.CHECKED["%s through a terminal on its junction" % what] += 1
+                            continue
                         for n, q in e.pin_points():
                             assert any(G.dist(q, x) <= 1e-6 for x in ends) or \
                                 G.dist_to_segment(q, a, b) > 1e-6, \
@@ -2089,9 +2099,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 q = _spot(v, x)
                 if q is None or x.id in v.sel:
                     continue
+                had = set(v.sel)
                 _click(v, q)
                 assert x.id in v.sel, "a click on %r didn't add it" % (x,)
-                picks.append({x.id})
+                # (with its group, 0.37: a click takes a whole group)
+                assert v.sel - had == BC.with_groups(v, {x.id}) - had, \
+                    "a click on %r added %s, not its group" % (x, sorted(v.sel - had))
+                picks.append(v.sel - had)
                 clicked.append(x)
         elif how < 0.4:                                 # (a window around e: many at once)
             Qt, QPoint, QPointF, QTest = _qt()
@@ -2720,6 +2734,93 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["dashed polygon belongs to a device"] += 1
         BC.CHECKED["dashed polygon"] += 1
 
+    def op_symbol_extras():
+        # (0.37: a symbol shows any other attribute ticked under its tag, none to start; the
+        # owner, Dec 12 2026. Worked out from the copy's values: each ticked one with a value
+        # is drawn once, below its tag unless dragged; one not ticked isn't drawn)
+        syms = [e for e in s.inserts() if e.defn is not None and e.defn.kind == "symbol" and
+                e.defn.tag_pos is not None and "TAG" not in e.hidden and
+                not v.layer_locked(e.layer)]
+        if not syms:
+            return
+        e = rnd.choice(syms)
+        spots = {a["attr"] for a in e.defn.attr_texts}
+        value = rnd.choice(["ACME", "700-X%d" % rnd.randint(1, 99), "10"])
+        name = rnd.choice(["MFR", "CAT", "IPA"])
+        if name in spots or name in e.extra_keys():
+            return
+        before = [t.text for t in e.world_entities() if isinstance(t, M.Text)]
+        with p.edit("an attribute") as ed:
+            ed.change(s, e.copy(attrs=dict(e.attrs, **{name: value})))
+        e = s.entities[e.id]
+        if name not in e.extra_keys():
+            got = [t.text for t in e.world_entities() if isinstance(t, M.Text)]
+            assert got.count(value) == before.count(value), \
+                "%s typed on %s, not ticked, drawn anyway" % (name, e.block)
+        keys = [k for k in e.extra_keys() if k != name] + [name]
+        with p.edit("show it") as ed:
+            ed.change(s, e.copy(label=",".join(keys)))
+        e = s.entities[e.id]
+        got = [t for t in e.world_entities() if isinstance(t, M.Text) and t.text == value]
+        assert len(got) == before.count(value) + 1, "%s ticked on %s: %r drawn %d times" % (
+            name, e.block, value, len(got) - before.count(value))
+        tag = e.tag_text()
+        if tag is not None and name not in e.attr_at and abs(tag.angle) < 1e-9:
+            assert any(t.pos[1] < tag.pos[1] - 1e-9 for t in got), \
+                "%s ticked on %s: not under its tag" % (name, e.block)
+            BC.CHECKED["a symbol's other attribute ticked: under its tag"] += 1
+        BC.CHECKED["a symbol's other attribute: drawn only when ticked"] += 1
+
+    def op_group():
+        # (0.37: GROUP and UNGROUP through their commands, as a user would). What they must
+        # do, worked out from the objects: GROUP puts what was selected in one new group and
+        # changes nothing else, in one step of Undo; a click on one of them then picks the
+        # whole group (but what is on a layer turned off or locked); UNGROUP of one object
+        # takes all of its group out of it
+        if rnd.random() < 0.3:
+            inside = [e for e in s.entities.values() if e.group]
+            if inside:
+                x = rnd.choice(inside)
+                was = {i for i, e in s.entities.items() if e.group == x.group}
+                v.set_selection({x.id})
+                n = len(p.undo_stack)
+                v.run(C.UngroupCmd)
+                finish()
+                assert all(s.entities[i].group is None for i in was), \
+                    "UNGROUP left objects of the group in it"
+                assert len(p.undo_stack) == n + 1, "UNGROUP took %d steps" % (
+                    len(p.undo_stack) - n)
+                BC.CHECKED["UNGROUP takes the whole group apart"] += 1
+                return
+        cand = [e for e in some(rnd.randint(2, 5)) if not isinstance(e, M.WireCross) and
+                BC.selectable(v, e)]
+        if len(cand) < 2:
+            return
+        ids = {e.id for e in cand}
+        had = {e.group for e in s.entities.values() if e.group}
+        rest = {i: e.to_dict() for i, e in s.entities.items() if i not in ids}
+        v.set_selection(ids)
+        n = len(p.undo_stack)
+        v.run(C.GroupCmd)
+        finish()
+        names = {s.entities[i].group for i in ids}
+        assert len(names) == 1 and None not in names, "GROUP made groups %s" % names
+        assert names.isdisjoint(had), "GROUP used a group's name already taken"
+        assert len(p.undo_stack) == n + 1, "GROUP took %d steps" % (len(p.undo_stack) - n)
+        assert {i: e.to_dict() for i, e in s.entities.items() if i not in ids} == rest, \
+            "GROUP changed an object not selected"
+        BC.CHECKED["GROUP makes one new group"] += 1
+        v.set_selection(set())
+        x = s.entities[rnd.choice(sorted(ids))]
+        q = _spot(v, x)
+        if q is not None:
+            _click(v, q)
+            assert ids <= v.sel and v.sel == BC.with_groups(v, {x.id}), \
+                "a click on an object of a group picked %d of its %d" % (
+                    len(v.sel & ids), len(ids))
+            BC.CHECKED["a click picks the whole group"] += 1
+        v.set_selection(set())
+
     def op_join():
         # (0.26: Join, through its command, as a user would: lines drawn end to end with LINE
         # (and a polyline or an arc carried on from them, an end a hair off now and then),
@@ -3161,6 +3262,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             d = e.to_dict()
             if "attrs" in d:
                 d["attrs"] = {x: y for x, y in d["attrs"].items() if x != STRIPGRP}
+                if p.settings.get("tags_auto") and not tags_mod.locked(e):
+                    # (nor its tag with Number tags automatically on: the copies moved, the
+                    # page's order changed and a device that left the array renumbered,
+                    # CR802 to CR805, as tags_in_order checks after every step; the sweep,
+                    # 0.37, seed 10107, step 1409)
+                    d["attrs"].pop("TAG", None)
             return d
         left = {j: kept(s.entities[j]) for k, ids in a["items"].items()
                 if int(k) not in have for j in ids if j in s.entities}
@@ -3529,6 +3636,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             finish()
         finally:
             v.messaged.disconnect(msgs.append)
+        if cls is C.CopyCmd:
+            # (0.37.1, the owner, Dec 12 2026: "after copying, the object being copied needs to
+            # get unselected automatically": Copy ended, nothing is selected)
+            assert v.cmd is None and not v.selection(), \
+                "Copy ended with %d object(s) still selected" % len(v.selection())
+            BC.CHECKED["Copy lets go of what it copied"] += 1
         if cls is C.CopyCmd:
             # (a copied wire runs through no pin of a symbol that was there, anywhere but its
             # own ends: the Wire command refuses that, and Copy does too; worked out here from
@@ -4168,10 +4281,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                          prefix.upper(), tags_mod.digits(p))
                                     if got and got[0] == page:
                                         held.add(got[1])
+                    # (and one of another prefix whose tag is locked as one of these: an
+                    # IO-Link master locked as CR905 holds 5 from the relays; the long battery,
+                    # 0.37, seed 8761, step 2706)
                     for sx in p.sheets:
                         for e in sx.entities.values():
                             if not tags_mod.is_device(e) or \
-                                    tags_mod.tag_prefix(p, e) != prefix or \
+                                    tags_mod.tag_prefix(p, e) != prefix and \
+                                    not tags_mod.locked(e) or \
                                     (sx is sh and not tags_mod.locked(e)):
                                 continue
                             got = tags_mod.split(e.attrs.get("TAG", ""), prefix,
@@ -4905,6 +5022,57 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if v.cmd is not None:
             v.input_text(fmt((a[0] + 3, a[1])))
         finish()
+
+    def op_jumper():
+        # (0.37: a jumper across terminal blocks, through JUMPER as a user would: a pitch typed
+        # now and then, the first pole's center, then the last's or how many poles). What it
+        # must be, worked out from what was typed: as many poles as typed (or the nearest
+        # whole count to the point clicked), its first pole's center where clicked, the bar
+        # half a pitch past its first and last poles; and the bill of materials counts every
+        # jumper of the project
+        from kanzonascad import bom as bom_mod
+        before = set(s.entities)
+        v.run(C.JumperCmd)
+        pitch = float(p.settings.get("jumper_pitch", 5.2 / 25.4))
+        if rnd.random() < 0.5:
+            # (kept in the project once the jumper is placed, in its step: until then the
+            # jumper drawn is the pitch typed)
+            mm = rnd.choice(["5.2", "6.2", "8.2", "10.2"])
+            type_in(v, "P%smm" % mm)
+            pitch = float(mm) / 25.4
+        a = pt()
+        type_in(v, fmt(a))
+        n = rnd.randint(2, 12)
+        u = rnd.choice([(1, 0), (-1, 0), (0, 1), (0, -1)])
+        if rnd.random() < 0.5:
+            off = rnd.uniform(-0.45, 0.45) * pitch
+            b = (a[0] + u[0] * ((n - 1) * pitch + off), a[1] + u[1] * ((n - 1) * pitch + off))
+            type_in(v, fmt(b))
+        else:
+            v.cursor = (a[0] + u[0] * 5.0, a[1] + u[1] * 5.0)
+            type_in(v, str(n))
+        finish()
+        # (on a report sheet, a bill of materials say, the jumper joins the list and the sheet's
+        # table is drawn again on its layer REPORT: those pieces aren't what JUMPER made)
+        new = [e for i, e in s.entities.items() if i not in before and
+               not (s.report and e.layer == "REPORT")]
+        assert len(new) == 1 and isinstance(new[0], M.Jumper), "JUMPER made %r" % (new,)
+        j = new[0]
+        assert j.poles() == n, "a jumper of %d poles, not %d" % (j.poles(), n)
+        c = j.centers()
+        tol = 1e-9 * max(1.0, abs(a[0]) + abs(a[1]))
+        assert G.dist(c[0], a) < tol, "its first pole at %r, clicked %r" % (c[0], a)
+        last = (a[0] + u[0] * (n - 1) * pitch, a[1] + u[1] * (n - 1) * pitch)
+        assert G.dist(c[-1], last) < tol * 10, "its last pole at %r, not %r" % (c[-1], last)
+        assert abs(j.length() - n * pitch) < tol * 10, "a jumper %r long" % j.length()
+        BC.CHECKED["a jumper as typed"] += 1
+        assert abs(float(p.settings.get("jumper_pitch", 5.2 / 25.4)) - pitch) < 1e-12, \
+            "the pitch typed for a jumper isn't kept in the project"
+        every = sum(1 for sh in p.sheets for e in sh.entities.values()
+                    if isinstance(e, M.Jumper))
+        listed = sum(r["qty"] for r in bom_mod.rows(p) if r["kind"] == "jumper")
+        assert listed == every, "the bill of materials lists %d jumpers of %d" % (listed, every)
+        BC.CHECKED["jumpers on the bill of materials"] += 1
 
     def op_dim():
         # (0.34.10: now and then with its layer off, as the owner's drawing had it: placed, the
@@ -7883,8 +8051,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert a_end in texts and wirenums.end_label(got, tags[1]) in texts, \
             "the ends of cable %s show %s" % (got, sorted(t for t in texts if tags[0] in t))
         BC.CHECKED["Named by device: a cable between two devices, from and to"] += 1
-        # (one of them renamed: the cable follows)
+        # (one of them renamed: the cable follows. To a tag no device has: K806X taken twice
+        # before by this step, each with a cable, made the renamed K806X a hub of three
+        # cables, named apart from them; the sweep, 0.37, seed 10108, step 1682)
         new_tag = tags[1] + "X"
+        while tags_mod.find_tag(p, new_tag) is not None:
+            new_tag += "X"
         e = s.entities[made[1].id]
         with p.edit("Properties") as ed:
             ed.change(s, e.copy(attrs=dict(e.attrs, TAG=new_tag, TAG_LOCK="1")))
@@ -8409,9 +8581,34 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 for i in ids:
                     bb = G.bbox_union(bb, sh.entities[i].bbox())
                 base = (bb[0], bb[1])
-            v.run(C.CopyCmd)
-            type_in(v, fmt(base), fmt(o))
-            finish()
+            doc = norm(p.to_dict())
+            msgs = []
+            v.messaged.connect(msgs.append)
+            try:
+                v.run(C.CopyCmd)
+                type_in(v, fmt(base), fmt(o))
+                finish()
+            finally:
+                v.messaged.disconnect(msgs.append)
+            if any("would pass through pin" in m for m in msgs):
+                # (refused: a copy leaves no wire's run through a pin, as Move and paste do;
+                # the long battery, 0.37, seed 8773, step 1463. Worked out here: a wire of the
+                # copy, where it would go, runs through a pin of a symbol of the sheet or of the
+                # copy, not at its ends; and nothing changed)
+                assert norm(p.to_dict()) == doc, "copy refused, yet the drawing changed"
+                tol = 1e-6 * max(1.0, k)
+                dx, dy = o[0] - base[0], o[1] - base[1]
+                pins = [q for x in sh.inserts() for _n, q in x.pin_points()] + [
+                    (q[0] + dx, q[1] + dy) for i in ids if isinstance(sh.entities[i], M.Insert)
+                    for _n, q in sh.entities[i].pin_points()]
+                hit = any(G.dist_to_segment(q, a, b) <= tol and all(
+                    G.dist(q, y) > tol for y in (pts[0], pts[-1]))
+                    for i in ids if isinstance(sh.entities[i], M.Wire)
+                    for pts in ([(x + dx, y + dy) for x, y in sh.entities[i].points],)
+                    for a, b in zip(pts, pts[1:]) for q in pins)
+                assert hit, "copy refused through a pin, yet no wire of it runs through one"
+                BC.CHECKED["UDT copy refused: a wire's run through a pin"] += 1
+                return
         else:
             if not win.copy_clip():
                 return
@@ -9208,10 +9405,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # (nor a wire carrying a Roman page's number in, from a source arrow there to a
                 # destination here: the build's seed 616, vi02 on page 5 became vii02 with its
                 # source on contents page vi, as a destination takes its source's number)
-                from kanzonascad import tags as T
+                # (nor one left blank in a group numbered on a Roman page, no count left
+                # there: that page moved up has another wire's count free, or none; the long
+                # battery, 0.37, seed 8692, step 1999: 190 groups on page vii, two digits,
+                # one carried to page 26 got viii03 once page vii was viii)
+                from kanzonascad import tags as T, wirenums as WN
+                gs, info = WN._assemble_all(p)[:2]
+                blank = {(sh.id, w.id) for g, nodes in gs.items()
+                         if g in info and p.roman_page(info[g][1])
+                         for sh, ws in nodes for w in ws if w.num is None}
                 return {sh.id: (p.sheet_number(sh),
                                 sorted(str(w.num) for w in sh.wires()
-                                       if not re.match(r"[ivxlcdm]+\d", str(w.num))),
+                                       if not re.match(r"[ivxlcdm]+\d", str(w.num)) and
+                                       (sh.id, w.id) not in blank),
                                 sorted(str(e.attrs.get("TAG")) for e in sh.inserts()
                                        if T.is_device(e)))
                         for sh in p.sheets if not p.roman_page(sh)}
@@ -10783,6 +10989,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         for e, g, num in zip(picked, got, nums):
             assert g.attrs.get("TAG") == target, "a terminal's Tag typed %s: %s" % (
                 target, g.attrs.get("TAG"))
+            if e.attrs["TAG"].strip().upper() == target:
+                # (one on that strip already is left as it is, a link kept from a strip symbol
+                # since erased too: a leftover, as tags.py keeps them)
+                assert g.to_dict() == e.to_dict(), "a terminal on %s already was changed" % target
+                continue
             assert g.attrs.get("PARENT") == (dev.attrs.get("DEV") if dev is not None else None), \
                 "a terminal moved to %s linked to %r" % (target, g.attrs.get("PARENT"))
             assert num not in held, "a terminal moved to %s took its number %s, held" % (
@@ -11201,10 +11412,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if len(rows) != len(ts):
                 return
             n_undo = len(p.undo_stack)
+            # (the strip's jumper kept for numbers whose terminals were erased: new ones given
+            # those numbers are on it already, and Add jumper has nothing to add, no step; the
+            # long battery, 0.37, seed 8743, step 1476: TB5's 2-5 kept, the new 3, 4 and 5)
+            already = len({lay.rows[i]["jumper"] for i in rows} - {None}) == 1 and \
+                all(lay.rows[i]["jumper"] is not None for i in rows)
             lay.add_jumper(rows)
+            # (Add jumper bridges the terminals already jumpered to those picked too: a
+            # terminal of the same number elsewhere on the strip, its jumper fed by a wire of
+            # its own, feeds these as well; the sweep, 0.37, seed 10105, step 1635)
+            jid = lay.rows[rows[0]]["jumper"]
+            joined = any(r["jumper"] == jid and i not in rows for i, r in enumerate(lay.rows))
             with p.edit("Terminal strips") as ed:
                 strips_mod.apply(ed, p, [lay])
-            assert len(p.undo_stack) == n_undo + 1, "jumpering terminals: not one step"
+            assert len(p.undo_stack) == n_undo + (0 if already else 1), \
+                "jumpering terminals: %s" % ("a step for terminals on one jumper already"
+                                             if already else "not one step")
+            if already:
+                BC.CHECKED["terminals jumpered together: on a jumper the strip kept"] += 1
         own_way = None
         if not jumpered and rnd.random() < 0.5:
             own_way = rnd.choice(["count", "suffix", "own"])
@@ -11232,6 +11457,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if jumpered:
             feeds = [m for m in nums if all(
                 n == m or n.startswith(m) and re.fullmatch(one, n[len(m):]) for n in nums)]
+            if not feeds and joined:
+                # (fed from a terminal of the jumper outside these: every wire counted off
+                # that one number)
+                bases = {re.sub(one + "$", "", n) for n in nums}
+                if len(bases) == 1 and all(n != b for n in nums for b in bases):
+                    feeds = sorted(bases)
+                    BC.CHECKED["terminals jumpered together: fed from a terminal already on "
+                               "the jumper"] += 1
             assert len(feeds) == 1, "wires on %s jumpered together: %s, not one wire's " \
                 "number and the others it with %s" % (
                     [tag + "-" + (e.attrs.get("TERM") or "") for e in ts], nums, st)
@@ -12424,7 +12657,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
-             (op_dash_poly, 2), (op_join, 3), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
+             (op_dash_poly, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2), (op_terminal_numbers, 2),
@@ -12460,6 +12693,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.sheets_follow_project(p)
             BC.footprints_linked(p)
             BC.tags_in_order(p)
+            BC.numbers_clear_of_xrefs(p, v.sheet())
             BC.details_whole(p)
             check_sheet(s)
             blocks_known(p, s)
@@ -12685,6 +12919,10 @@ def mixed_project(win):
         v.cmd.enter()
     v.run(C.InsertCmd, lib.get("symbol", "Relay coil"), {"TAG": "CR1"})
     type_in(v, "12,7")
+    # (0.37) its catalog number shown under its tag (a symbol's other attribute, ticked)
+    cr1 = next(e for e in v.sheet().inserts() if e.attrs.get("TAG") == "CR1")
+    with p.edit("CR1's part shown") as ed:
+        ed.change(v.sheet(), cr1.copy(attrs=dict(cr1.attrs, CAT="700-HC14Z24"), label="CAT"))
     for x, y in ((3, 7), (5, 6)):
         v.run(C.InsertCmd, lib.get("symbol", "Contact NO"), {})
         type_in(v, "%d,%d" % (x, y))
@@ -12768,6 +13006,9 @@ def mixed_project(win):
         ed.sheet_meta(panel, kind="panel")
         ed.sheet_scale(panel, 0.25)
         ed.add(panel, M.Rail((4, 4), (34, 4), "TS35x7.5", *M.RAIL_PROFILES["TS35x7.5"][1:]))
+        # (0.37) a jumper across five terminals, with its part
+        ed.add(panel, M.Jumper((10, 4), (11, 4), 0.2, 0.2,
+                               {"MFR": "PHOENIX", "CAT": "3030174", "DESC": "Bridge"}))
         ed.add(panel, M.Duct((4, 10), (34, 10), "", 2, 3))
         ed.add(panel, M.Dimension((4, 4), (34, 4), (19, 1), height=0.125 * panel.k()))
         ed.add(panel, M.Dimension((4, 10), (5.5625, 10), (5, 12), height=0.125 * panel.k(),
@@ -12983,7 +13224,11 @@ def mixed_project(win):
         while v.cmd is not None:
             v.cmd.enter()
     tf = [e for e in panel.inserts() if e.attrs.get("TERM") == "1"]
-    assert len(tf) == 1 and tf[0].label_value("tag") == "TB1-1", [e.attrs for e in tf]
+    # (0.37: placed, a single-level terminal shows its tag alone, its number kept; ticked,
+    # TB1-1 again)
+    assert len(tf) == 1 and tf[0].attrs.get("TAG") == "TB1" and \
+        tf[0].label_value("tag") == "TB1", [(e.attrs, e.label_value("tag")) for e in tf]
+    assert tf[0].copy(hidden=[]).label_value("tag") == "TB1-1"
     for name, tag in (("M12 A-coded 5-pin female", "X1"), ("M12 D-coded 4-pin male", "X2")):
         xf = [e for e in panel.inserts() if e.block == name]
         assert len(xf) == 1 and xf[0].attrs.get("PARENT") == m12[tag].attrs["DEV"], [
@@ -13093,7 +13338,35 @@ def mixed_project(win):
         ed.project_settings({"number_order": "down"})
         ed.sheet_meta(p.sheets[0], number_order="across")
     assert [p.number_order(sh) for sh in p.sheets[:2]] == ["across", "down"]
+    # (0.37) a group made with GROUP: a bar and its hatch, as the owner drew jumpers
+    s0 = p.sheets[0]
+    v.show_sheet(s0.id)
+    with p.edit("a bar and its hatch") as ed:
+        two = [ed.add(s0, M.Polyline([(22, 1), (24, 1), (24, 1.25), (22, 1.25)], True)).id,
+               ed.add(s0, M.Hatch([[(22, 1), (24, 1), (24, 1.25), (22, 1.25)]], "ANSI31",
+                                  45.0, 0.0625)).id]
+    v.set_selection(set(two))
+    v.run(C.GroupCmd)
+    assert len({s0.entities[i].group for i in two} - {None}) == 1, "GROUP made no group"
+    v.set_selection(set())
     return p
+
+
+def dxf_groups_back(sheet, ents):
+    """Each group of sheet came back from its DXF as one group of its own: as many groups,
+    each with a piece or more for each of its objects (0.37)."""
+    mine, back = {}, {}
+    for e in sheet.entities.values():
+        if e.group:
+            mine[e.group] = mine.get(e.group, 0) + 1
+    for e in ents:
+        if e.group:
+            back[e.group] = back.get(e.group, 0) + 1
+    assert len(mine) == len(back), "%d groups out to DXF, %d back" % (len(mine), len(back))
+    assert all(a <= b for a, b in zip(sorted(mine.values()), sorted(back.values()))), \
+        "a group came back from DXF without its objects: %s, %s" % (mine, back)
+    if mine:
+        BC.CHECKED["DXF groups back as groups"] += 1
 
 
 def block_files(folder, rnd, names):
@@ -13209,6 +13482,7 @@ def files(log, out):
         fileio.export_dxf(p, s, dxf)
         ents, rep = fileio.read_dxf(dxf)
         assert len(ents) >= len(s.entities), (s.title, len(ents), len(s.entities))
+        dxf_groups_back(s, ents)
         # (0.20: every symbol and footprint out as a block and back as the same one, its tag
         # and its pins where they were; worked out from the sheet, not the export)
         mine = sorted((e for e in s.inserts() if e.defn is not None),

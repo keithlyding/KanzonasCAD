@@ -6,6 +6,50 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37
+
+**New**
+- Groups, as in AutoCAD: select objects and use Group (Modify menu, Home tab, or GROUP) and a
+  click or window on any of them picks them all, so they move, copy and erase together. Each
+  object can still be changed by itself. Ungroup takes a group apart.
+- Pick groups whole (Ctrl+Shift+A) turns that off to pick one object of a group.
+- A copy of a group is a group of its own. Groups go out to a DXF as AutoCAD groups, and a
+  DXF's groups come in as groups.
+- Jumper (Draw menu, Panel tab): a jumper across terminal blocks, drawn as one hatched bar.
+  Click the first terminal's center and the last's, or type how many poles; type P5.2mm for
+  the pitch. Double-click it to change its poles, pitch, width and part. The bill of
+  materials lists jumpers by catalog number.
+- Layers are listed alphabetically everywhere: the layer box, the layer list, Layers..., the
+  wire layer box and the Properties panel (WIRE 2 before WIRE 10).
+- A symbol can show any of its attributes under its tag (manufacturer, catalog number, an IP
+  address...): tick them in its window's Shown on the drawing, or for many symbols at once in
+  Show or hide attributes. Only the tag shows to start.
+- Joined lines work on symbols too: set IP = {IPNET}.{IPHOST} in the symbol block's
+  Properties and type each copy's last number.
+- A terminal block footprint placed shows its tag alone (TB1), with no -1. Its number is
+  kept for panel wiring; tick Terminal number to show TB1-1. Footprints placed before keep
+  showing their number.
+
+**Fixed**
+- In the user manual, A+ and A- change the text size again (they only changed the margins).
+  The text starts larger, 12 points, and keeps the size you choose.
+- Check project no longer says a source arrow is on two wires when its wire passes through a
+  feed-through terminal with the same wire number on both sides.
+- Wire numbers stay clear of cross-references, as they do of symbols and other wires: one no
+  longer covers a contact's 2-F10 on the rung above.
+- With Number tags automatically on, a tag number freed or taken on another sheet now
+  renumbers the page it belongs to (a device typed K701 on page 28 kept page 7's devices off
+  K701 after it was retagged). The same for pages numbered in Roman numerals, which share
+  one count (CR1, CR2...).
+- A jumper pitch or width typed in JUMPER is undone with the jumper.
+- Terminals moved to a strip together by typing its tag in Properties: each one whose
+  number the strip has free keeps it, whatever order they were selected in (one could
+  take another's number, leaving that one the next free number).
+- Copy objects lets go of what it copied: when it ends, nothing is left selected.
+- A sheet with many devices that have no footprint draws faster (their orange dots: 1,500
+  of them took a third of a second, now a hundredth).
+- Import blocks lists a big folder in shorter steps, so the program keeps answering.
+
 ## 0.36.13
 
 **New**

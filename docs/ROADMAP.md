@@ -709,6 +709,31 @@ nobody understands).
   - **Ctrl+Enter presses OK** in any dialog (0.36.13, the owner: "the same way it is done with
     KanzonasPDF"): its default button, else its button box's OK (`dialog_keys`). KanzonasPDF
     has it in its text windows only; here it is every dialog (my call: what was asked for).
+  - **Groups** (0.37, the owner, Dec 11 2026: "add the ability to group objects"; asked: as
+    AutoCAD's GROUP): GROUP and UNGROUP (`groups.py`, `Entity.group`), a click or window
+    taking the whole group, **Pick groups whole** (Ctrl+Shift+A, as AutoCAD's group selection
+    toggle) to pick one. My calls: a copy is a group of its own (each Array copy its own),
+    Offset's copy none; Trim's pieces stay in the group; an object on a layer off or locked
+    isn't picked with its group; groups go out to DXF as AutoCAD groups and come back in.
+  - **Jumpers** (0.37, the owner: "a jumper maker (panel drawing), similar to the way din rail
+    and wire duct works... all I'm using for the jumper is a rectangle and a hatch"; asked: a
+    bar with a hatch, on the bill of materials with its pole count): `model.Jumper`, JUMPER.
+    My calls: picked from the first pole's center to the last's (the count rounded), 5.2 mm
+    pitch to start (a common terminal block width); listed by catalog number, without one by
+    poles and pitch; not on Panel materials (bought whole, not cut from stock). Unsourced, as
+    I told the owner: jumpers are catalog parts in fixed pole counts in other ECAD programs.
+  - **Layers listed alphabetically** (0.37, the owner, Dec 12 2026: "make layers sort
+    alphabetically"; they were in the order made): every list (`wirelayers.names`,
+    `layer_key`). My call: numbers by value (WIRE 2 before WIRE 10), letters ignoring case.
+  - **A terminal's number off its tag line** (0.37, the owner: "I just don't need a single
+    level to have a -1 on the label"; asked: a tick of its own, off): a terminal block
+    footprint placed has "TERM" in its hidden attributes; the tick is in its window and the
+    Properties panel. My call: footprints placed before 0.37 keep TB1-4 (nothing changes on
+    an open drawing by itself); a strip group shows numbers alone as before.
+  - **Any attribute of a symbol shown under its tag** (0.37, the owner: "allow me to display
+    the other attributes as needed"; asked: lines under the tag) and **Joined lines on
+    symbols** (asked: as footprints, IP = {IPNET}.{IPHOST}): `Insert.extra_keys`, kept in
+    `Insert.label`, unticked to start; each line has a grip.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

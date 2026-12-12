@@ -157,7 +157,10 @@ class CommandListTest(unittest.TestCase):
         self.assertNotEqual(self.win.acts["grid"].isChecked(), on)
         self.assertEqual(self.cl.recent[:1], ["Grid display"])
         self.type("gr")
-        self.assertEqual(self.rows()[0], "Grid display")
+        # (the command line's own commands come first, Group among them since 0.37; of the
+        # rest, the one used last)
+        cad = {en.name for en in self.cl.matches("gr") if en.cad}
+        self.assertEqual([r for r in self.rows() if r not in cad][0], "Grid display")
 
     def test_a_click_runs_a_row(self):
         self.type("mirr")

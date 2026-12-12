@@ -19,7 +19,7 @@ def texts_of(ins):
     if t is not None:
         out.append(t)
     for name, q, ang, a in ins.attr_spots():
-        out.append(M.Text(q, M.attr_display(name, ins.attrs[name]), a["height"] * ins.scale,
+        out.append(M.Text(q, ins.shown_value(name), a["height"] * ins.scale,
                           ang, a.get("align", "center"), a.get("valign", "baseline")))
     return out
 
@@ -123,7 +123,7 @@ def tag_justified(e, how):
     texts = {"TAG": e.tag_text()}
     for name, q, ang, a in e.attr_spots():
         if name in names:
-            texts[name] = M.Text(q, M.attr_display(name, e.attrs[name]), a["height"] * e.scale,
+            texts[name] = M.Text(q, e.shown_value(name), a["height"] * e.scale,
                                  ang, a.get("align", "center"), a.get("valign", "baseline"))
     for n in names:
         t = texts.get(n)

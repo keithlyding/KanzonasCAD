@@ -826,6 +826,13 @@ class CopyCmd(_TwoPoint):
     def second_prompt(self):
         self.ctx.prompt("Specify second point (Enter to finish)")
 
+    def finish(self):
+        # (the objects copied are let go once Copy ends, as AutoCAD does: the owner, Dec 12
+        # 2026, "after copying, the object being copied needs to get unselected
+        # automatically")
+        super().finish()
+        self.ctx.set_selection(set())
+
     def result(self, p):
         dx, dy = self.delta(p)
         out = []
@@ -1156,6 +1163,8 @@ class TrimCmd(Command):
         with self.ctx.edit("Trim") as ed:
             ed.remove(sheet, ent.id)
             for e in res:
+                if ent.group and not e.group:
+                    e.group = ent.group     # (its pieces stay in its group, 0.37)
                 ed.add(sheet, e)
         self.done += 1
 
@@ -4787,6 +4796,13 @@ class InsertCmd(Command):
                 if show:
                     ins = ins.copy(label=show, tag_h=float(project.settings.get(
                         "fp_label_height", 0.08)) * sheet.k())
+                from .panelwiring import terminal_block
+                if terminal_block(defn) and not any(a["attr"] == "TERM"
+                                                    for a in defn.attr_texts):
+                    # (its tag alone, TB1, its number kept for panel wiring: the owner, Dec
+                    # 12 2026, "I just don't need a single level to have a -1 on the label";
+                    # ticked again in its window, Terminal number on the tag line)
+                    ins = ins.copy(hidden=sorted(set(ins.hidden) | {"TERM"}))
             if ins.layer not in project.layers:
                 ed.layer(ins.layer, None, M.Layer(ins.layer, M.ADAPTIVE).to_dict())
             from .wires import on_junction
@@ -5269,7 +5285,12 @@ class ArrayCmd(Command):
 
     def _make(self):
         from .tags import retag_copies
-        made = [self._placed(e, dx, dy, a) for dx, dy, a in self.copies() for e in self.ents]
+        from .groups import regroup
+        sheet = self.ctx.sheet()
+        made = []
+        for dx, dy, a in self.copies():
+            # (each copy of a group a group of its own, not one group of them all)
+            made += regroup(sheet, [self._placed(e, dx, dy, a) for e in self.ents])
         if not made:
             self.ctx.message("One row and one column: nothing to copy")
             self.finish()
@@ -5520,6 +5541,7 @@ class OffsetCmd(Command):
             self.ctx.message(why)
             return
         sheet = self.ctx.sheet()
+        got.group = None                # (a new object beside it, in no group: as AutoCAD's)
         with self.ctx.edit("Offset") as ed:
             ed.add(sheet, got)
         self._ask_object()
@@ -5723,6 +5745,44 @@ class ExplodeCmd(Command):
         self.ctx.set_selection(new)
         self.ctx.message("Exploded %d block(s)" % n if n else "Nothing to explode: select "
                          "symbols or footprints")
+        self.finish()
+
+
+class GroupCmd(Command):
+    """GROUP (0.37; the owner, Dec 11 2026: "the ability to group objects"; asked: as AutoCAD's
+    GROUP): the selected objects become one group, picked, moved, copied and erased together
+    (groups.py); one step of Undo."""
+    name, title = "GROUP", "Group"
+    selects = True
+
+    def begin(self):
+        from . import groups
+        sheet = self.ctx.sheet()
+        ids = {e.id for e in _selected(self.ctx)}
+        if len(ids) < 2:
+            self.ctx.message("A group needs two objects or more: select them, then Group")
+            self.finish()
+            return
+        with self.ctx.edit("Group") as ed:
+            groups.group(ed, sheet, ids)
+        self.ctx.set_selection(ids)
+        self.ctx.message("Grouped %d objects: a click picks them all (Ctrl+Shift+A picks "
+                         "them one by one)" % len(ids))
+        self.finish()
+
+
+class UngroupCmd(Command):
+    """UNGROUP (0.37): the groups of the selected objects taken apart, one step of Undo."""
+    name, title = "UNGROUP", "Ungroup"
+    selects = True
+
+    def begin(self):
+        from . import groups
+        sheet = self.ctx.sheet()
+        ids = {e.id for e in _selected(self.ctx)}
+        with self.ctx.edit("Ungroup") as ed:
+            n = groups.ungroup(ed, sheet, ids)
+        self.ctx.message("Ungrouped %d group(s)" % n if n else "Nothing selected is in a group")
         self.finish()
 
 
@@ -6291,6 +6351,92 @@ class RailCmd(_RunCmd):
         key = self._profile()
         _n, w, d = M.RAIL_PROFILES[key]
         return M.Rail(a, b, key, w, d)
+
+
+JUMPER_PITCHES = ("5.2", "6.2", "8.2", "10.2")    # (mm: common terminal block widths)
+
+
+class JumperCmd(_RunCmd):
+    """JUMPER (0.37; the owner, Dec 11 2026: "a jumper maker (panel drawing), similar to the
+    way din rail and wire duct works"): a jumper across terminal blocks, a hatched bar whole
+    poles long (model.Jumper). Click the first pole's center, then the last's (or type how
+    many poles, toward the cursor); before the first click, P and a pitch (P5.2mm, P0.25) or W
+    and a width (W0.2) set them, kept in the project for the next one (saved with the jumper,
+    in its step of Undo)."""
+    name, title = "JUMPER", "Jumper"
+
+    def _setting(self, key, default):
+        typed = getattr(self, "typed", {})
+        return float(typed.get(key, self.ctx.project.settings.get(key, default)))
+
+    def _pitch(self):
+        return self._setting("jumper_pitch", 5.2 / 25.4)
+
+    def _width(self):
+        return self._setting("jumper_width", 0.2)
+
+    def _prompt_start(self):
+        self.ctx.prompt("Specify the first pole's center (pitch %s, width %s; or type P and a "
+                        "pitch: P5.2mm, or W and a width: W0.2)" % (
+                            M.fmt_inches(self._pitch()), M.fmt_inches(self._width())),
+                        [("%s mm" % mm, "P%smm" % mm) for mm in JUMPER_PITCHES])
+
+    def end_prompt(self):
+        self.ctx.prompt("Specify the last pole's center, or type how many poles (toward the "
+                        "cursor)")
+
+    def text(self, s):
+        t = s.strip().upper()
+        if self.p1 is None and t[:1] in ("P", "W") and len(t) > 1:
+            v = parse_number(t[1:].lower())
+            if v is None or v <= 0:
+                return False
+            # (kept here and saved with the jumper: a setting changed outside an edit isn't
+            # undone or redone with it)
+            self.typed = dict(getattr(self, "typed", {}))
+            self.typed["jumper_pitch" if t[0] == "P" else "jumper_width"] = v
+            self._prompt_start()
+            return True
+        if self.p1 is not None and t.isdigit() and int(t) >= 1:
+            cur = getattr(self.ctx, "cursor", None)
+            aim = self._straight(self.ctx.resolve(cur)) if cur is not None else None
+            if aim is None or G.dist(self.p1, aim) < 1e-9:
+                aim = (self.p1[0] + 1.0, self.p1[1])
+            self._add(self.make(self.p1, aim, int(t)))
+            return True
+        return False
+
+    def point(self, p):
+        if self.p1 is None:
+            _RunCmd.point(self, p)
+            return
+        p = self._straight(p)
+        if G.dist(self.p1, p) < 1e-6:
+            return
+        self._add(self.make(self.p1, p))
+
+    def _add(self, e):
+        settings = self.ctx.project.settings
+        changed = {k: v for k, v in getattr(self, "typed", {}).items() if settings.get(k) != v}
+        with self.ctx.edit(self.title) as ed:
+            _layer_shown(self.ctx, ed, e.layer)
+            ed.add(self.ctx.sheet(), e)
+            if changed:
+                ed.project_settings(changed)
+        self.ctx.message("%s at %s (%s long)" % (e.name(), M.fmt_inches(e.pitch),
+                                                 M.fmt_inches(e.length())))
+        self.finish()
+
+    def make(self, a, b, poles=None):
+        """From the first pole's center a toward b: the last pole's center (its count rounded,
+        two at least), or poles of them."""
+        pitch = self._pitch()
+        d = G.dist(a, b)
+        n = poles if poles else max(2, int(round(d / pitch)) + 1)
+        ux, uy = ((b[0] - a[0]) / d, (b[1] - a[1]) / d) if d > 1e-12 else (1.0, 0.0)
+        return M.Jumper((a[0] - ux * pitch / 2, a[1] - uy * pitch / 2),
+                        (a[0] + ux * (n - 0.5) * pitch, a[1] + uy * (n - 0.5) * pitch),
+                        pitch, self._width())
 
 
 class DuctCmd(_RunCmd):
@@ -8275,6 +8421,8 @@ COMMANDS = {
     "BUS": (BusCmd, ["BU"]),
     "EXPLODE": (ExplodeCmd, ["X"]),
     "JOIN": (JoinCmd, ["J"]),
+    "GROUP": (GroupCmd, ["G"]),
+    "UNGROUP": (UngroupCmd, ["UG"]),
     "SIMPLIFY": (SimplifyCmd, ["SIMP"]),
     "DIMLINEAR": (DimLinearCmd, ["DLI", "DIM"]),
     "HATCH": (HatchCmd, ["H", "BHATCH", "BH", "FILL"]),
@@ -8291,6 +8439,7 @@ COMMANDS = {
     "NUMBER": (NumberCmd, ["NUM", "TCOUNT"]),
     "DIMALIGNED": (DimAlignedCmd, ["DAL"]),
     "DINRAIL": (RailCmd, ["RAIL", "DR"]),
+    "JUMPER": (JumperCmd, ["JMP"]),
     "DUCT": (DuctCmd, ["WIREWAY", "WD", "PANDUIT"]),     # (what people call it)
     "SCOOT": (ScootCmd, ["AESCOOT"]),
     "ADDPIN": (AddPinCmd, ["PIN", "AP"]),

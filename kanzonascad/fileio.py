@@ -64,6 +64,7 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
     ents = []
     placed = []                         # (block references written as INSERTs, blocks True)
     weights = {}                        # (id of a line written: its DXF lineweight)
+    grouped = {}                        # (id of a piece written: its object's group, 0.37)
     from . import crossings
     jumps = crossings.jumps(project, sheet)
     r = crossings.size(sheet)
@@ -82,6 +83,8 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
             # wires with gaps or loops: cut where they jump
             for pts in crossings.cut_wire(e, jumps, r):
                 ents.append(e.copy(points=[list(q) for q in pts]))
+                if e.group:
+                    grouped[id(ents[-1])] = e.group
             continue
         if blocks and isinstance(e, M.Insert) and e.defn is not None:
             placed.append(e)
@@ -89,6 +92,8 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
         # block references go out as their lines and texts, on the reference's layer
         parts = e.exploded() if isinstance(e, (M.Insert, M.Composite)) else [e]
         ents.extend(parts)
+        if e.group:
+            grouped.update((id(x), e.group) for x in parts)
         if isinstance(e, M.DashBox) and e.weight:
             # (a dashed box's thickness: its dashes' lineweight, on paper)
             lw = dxf_lineweight(e.weight / (1.0 if e.fixed else (sheet.k() or 1.0)))
@@ -146,21 +151,37 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
     for t in terminal_labels(project, sheet):
         ents.append(t.copy(layer=lay))
     pictures = 0
+    members = {}                        # (a group: the DXF entities written for it)
     for e in ents:
         if isinstance(e, M.Picture):
             pictures += 1
-            _write_picture(doc, msp, e, path, pictures)
-            continue
-        ent = _write(msp, e, sheet.k() or 1.0)
+            ent = _write_picture(doc, msp, e, path, pictures)
+        else:
+            ent = _write(msp, e, sheet.k() or 1.0)
         if ent is not None and id(e) in weights:
             ent.dxf.lineweight = weights[id(e)]
+        if ent is not None and id(e) in grouped:
+            members.setdefault(grouped[id(e)], []).append(ent)
     names = {}
     # (a block placed flipped somewhere: AutoCAD flips the texts of its drawing with it, so
     # they go out as attributes, each placed readable on every copy, as the program draws them)
     flipped = {ins.defn.name for ins in placed if ins.mirror}
     for ins in placed:
-        _write_insert(doc, msp, ins, names, flipped)
+        ref = _write_insert(doc, msp, ins, names, flipped)
+        if ins.group:
+            members.setdefault(ins.group, []).append(ref)
+    _write_groups(doc, members)
     doc.saveas(path)
+
+
+GROUP_PREFIX = "KZ"                 # (a group's DXF name: KZ and its own, as KZG12)
+
+
+def _write_groups(doc, members):
+    """The sheet's groups as AutoCAD GROUP objects (0.37), selectable as AutoCAD's GROUP
+    makes them: a click there picks the whole group too."""
+    for name in sorted(members):
+        doc.groups.new(GROUP_PREFIX + name, selectable=True).extend(members[name])
 
 
 PIN_TAG = "KZPIN"                   # (a block's pins, as hidden constant ATTDEFs: KZPIN1...)
@@ -185,8 +206,9 @@ def _write_picture(doc, msp, e, path, n):
     with open(os.path.join(os.path.dirname(os.path.abspath(path)), name), "wb") as f:
         f.write(raw)
     idef = doc.add_image_def(filename=name, size_in_pixel=(img.width(), img.height()))
-    msp.add_image(idef, insert=(e.pos[0], e.pos[1]), size_in_units=(e.width, e.height),
-                  rotation=e.angle, dxfattribs={"layer": e.layer or "0"})
+    return msp.add_image(idef, insert=(e.pos[0], e.pos[1]),
+                         size_in_units=(e.width, e.height), rotation=e.angle,
+                         dxfattribs={"layer": e.layer or "0"})
 
 
 def _block_name(name, names):
@@ -218,8 +240,8 @@ def _attr_names(ins):
         if k not in out and k not in _INTERNAL and not k.startswith("@") and \
                 (ins.attrs.get(k) or "").strip():
             out.append(k)
-    if d.kind == "footprint":
-        for k in M.label_keys(ins.label):
+    if d.kind in ("footprint", "symbol"):
+        for k in M.label_keys(ins.label) if d.kind == "footprint" else ins.extra_keys():
             if k.upper() not in out:
                 out.append(k.upper())
     return out
@@ -335,7 +357,7 @@ def _write_insert(doc, msp, ins, names, flipped=()):
     if t is not None and d.kind == "symbol":
         shown["TAG"] = t
     for name, q, ang, a in ins.attr_spots():
-        shown[name] = M.Text(q, M.attr_display(name, ins.attrs[name]),
+        shown[name] = M.Text(q, ins.shown_value(name),
                              a["height"] * ins.scale, ang, a.get("align", "center"),
                              a.get("valign", "baseline"))
     for k, lt in ins.label_texts():
@@ -374,6 +396,7 @@ def _write_insert(doc, msp, ins, names, flipped=()):
     if st is not None:
         # (a terminal strip's tag once over a group of its terminals: stripgroups.py)
         _write(msp, st.copy(layer=ins.layer or "0"))
+    return ref
 
 
 def _layer_color(dl, color):
@@ -534,8 +557,14 @@ def read_doc(doc, include_paperspace=False, units=None, keep_blocks=True):
         layers[dl.dxf.name] = _dxf_layer_color(dl)
     out, skipped = [], {}
     blocks = {"__layers__": layers}     # each block's drawing, read once (_block_parts)
+    in_group = _dxf_groups(doc)
     for de in doc.modelspace():
+        n = len(out)
         _read(de, k, out, skipped, 0, blocks, keep_blocks)
+        g = in_group.get(de.dxf.handle)
+        if g is not None:
+            for x in out[n:]:
+                x.group = g
     # some makers' drawings are drawn in a layout (paper space), model space all but empty:
     # then the layouts' drawing comes in too (their viewports don't: they show model space)
     from_layouts = 0
@@ -556,6 +585,22 @@ def read_doc(doc, include_paperspace=False, units=None, keep_blocks=True):
                  5: "centimeters", 6: "meters"}.get(units, "units %d (taken as inches)" % units)
     return _drawing_sized(out), {"layers": layers, "skipped": skipped, "units": unit_name,
                                  "from_layouts": from_layouts}
+
+
+def _dxf_groups(doc):
+    """{handle: group name} of the entities in the drawing's GROUP objects (0.37): what each
+    becomes comes in as one group (add_drawing gives it a name of the sheet's own)."""
+    out = {}
+    try:
+        groups = list(doc.groups)
+    except (AttributeError, KeyError):
+        return out                      # (a document with no GROUP dictionary: no groups)
+    for name, g in groups:
+        for de in g:
+            h = de.dxf.handle
+            if h is not None and h not in out:
+                out[h] = "DXF" + name
+    return out
 
 
 PAPER_FALLBACK = 20     # model space with fewer pieces than this: the layouts are read too
@@ -1547,6 +1592,8 @@ def add_drawing(project, sheet, ents, rep, path, at=None, anchor="center"):
             if name not in project.layers:
                 ed.layer(name, None, M.Layer(name, color).to_dict())
         ents = _own_blocks(ed, project, ents)
+        from .groups import regroup
+        regroup(sheet, ents)            # (a drawing's groups: names of this sheet's own)
         for e in ents:
             if e.layer not in project.layers:
                 ed.layer(e.layer, None, M.Layer(e.layer).to_dict())

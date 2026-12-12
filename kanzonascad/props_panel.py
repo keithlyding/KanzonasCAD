@@ -56,7 +56,7 @@ KIND_NAMES = {"symbol": "Symbol", "footprint": "Footprint", "block": "Block", "w
               "hatch": "Hatch", "leader": "Leader", "dashbox": "Dashed box",
               "dashpoly": "Dashed polygon", "callout": "Detail callout",
               "detail": "Detail view",
-              "ladder": "Ladder", "rail": "DIN rail", "duct": "Wire duct",
+              "ladder": "Ladder", "rail": "DIN rail", "duct": "Wire duct", "jumper": "Jumper",
               "picture": "Picture", "wirecross": "Wire crossing"}
 
 
@@ -67,13 +67,15 @@ class Field:
     inside the panel's one step; or alone(cur, value), a step of its own: a wire's number, or
     a source arrow's name renumbering its wire, with it selected alone: one that also has a
     put returns False when it leaves the value to put); refuse(ents, value): why the value
-    can't be set on these objects together, or None, asked before any is changed."""
+    can't be set on these objects together, or None, asked before any is changed; order(ents,
+    value): the objects in the order put sets them, when it matters."""
 
     def __init__(self, key, label, kind, get, put=None, alone=None, choices=(), lo=-1e9,
                  hi=1e9, step=0.125, decimals=4, suffix="", tip="", blank="", row=None,
-                 single=False, refuse=None):
+                 single=False, refuse=None, order=None):
         self.key, self.label, self.kind = key, label, kind
         self.get, self.put, self.alone, self.refuse = get, put, alone, refuse
+        self.order = order
         self.choices = tuple(choices)
         self.lo, self.hi, self.step, self.decimals = lo, hi, step, decimals
         self.suffix, self.tip, self.blank = suffix, tip, blank
@@ -134,7 +136,8 @@ def _moved_to(cur, axis, value):
 
 
 def general_fields(project):
-    layers = [(n, n) for n in project.layers]
+    from . import wirelayers
+    layers = [(n, n) for n in wirelayers.names(project)]
 
     def put_layer(ed, s, cur, value):
         if cur.layer != value:
@@ -280,6 +283,31 @@ def _terminal_tag_put(win, project):
     return put
 
 
+def _terminals_keeping_first(project):
+    """The order terminals moved to a strip together are set in: those whose number the strip
+    has free first, so each keeps it, then the others, given the strip's lowest free numbers
+    after them (one given 4 first left a later 4, free on the strip, 6; the sweep, 0.37, seed
+    10212, step 364). Of several moved with one number, the first keeps it and the others
+    come last (a second 2 given 3 first left the 3 moved with them 4; the sweep, 0.37, seed
+    10312, step 2162)."""
+    from . import strips
+
+    def order(ents, value):
+        tag = (value or "").strip().upper()
+        seen = set()
+
+        def must_change(e):
+            num = (e.attrs.get("TERM") or "").strip().upper()
+            if not num:
+                return False
+            again = num in seen
+            seen.add(num)
+            return again or bool(strips.number_taken(project, False, tag, num, e.id))
+        keys = [must_change(e) for e in ents]
+        return [e for _k, _i, e in sorted(zip(keys, range(len(ents)), ents))]
+    return order
+
+
 def apply_changes(ed, changes):
     for sh, e in changes:
         ed.change(sh, e)
@@ -334,6 +362,7 @@ def block_fields(win, project, sheet, ents):
         return None
     out.append(Field("TAG", "Tag", "text", tag_get, _terminal_tag_put(win, project),
                      alone=tag_alone, refuse=tag_refuse,
+                     order=_terminals_keeping_first(project),
                      tip="Its device tag; typed, it is locked (numbering leaves it alone). A "
                      "terminal's is its strip's: a strip's tag typed moves it to that strip"
                      if not fp else "The device it is: typed, the device with that tag"))
@@ -593,6 +622,19 @@ def footprint_lines(win, project, sheet, ents):
                   tip="Keep readable. Ticked: turned upside down or to read from the left, drawn facing "
                       "you (180 as 0, 270 as 90); unticked: exactly at its angle"),
         ]
+    from .panelwiring import terminal_block
+    if all(terminal_block(e.defn) and not any(a["attr"] == "TERM" for a in e.defn.attr_texts)
+           for e in ents):
+        # (TB1-4 or TB1, its number kept either way: the owner, Dec 12 2026)
+        def term_put(ed, s, cur, value):
+            hidden = set(cur.hidden)
+            (hidden.discard if value else hidden.add)("TERM")
+            apply_changes(ed, win.attribute_changes(project, s, cur, dict(cur.attrs),
+                                                    {"hidden": frozenset(hidden)}))
+        out.append(Field("label_TERMNUM", "Terminal number", "check",
+                         lambda e: "TERM" not in e.hidden, term_put,
+                         tip="Its terminal number on the tag line (TB1-4); unticked, the tag "
+                             "alone (TB1). The number is kept either way"))
     return out
 
 
@@ -1304,7 +1346,7 @@ class Properties:
             if not taken:
                 with v.project.edit("Properties: %s" % f.label) as ed:
                     s = s
-                    for e in ents:
+                    for e in (f.order(ents, value) if f.order is not None else ents):
                         cur = s.entities.get(e.id)
                         if cur is not None:
                             f.put(ed, s, cur, value)

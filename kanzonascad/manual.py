@@ -24,7 +24,8 @@ and reports come next.</i></p>
 group of buttons has its name under it (Rail and duct, Dimensions, Numbering...). Move, Copy,
 Rotate, Mirror, Stretch and Erase are on the Schematic and Panel tabs too (Modify; Mirror under
 its More), not only Home;
-the Home tab's Modify group also has <b>Join</b>, <b>Simplify</b> and <b>Explode</b>.
+the Home tab's Modify group also has <b>Join</b>, <b>Group</b>, <b>Ungroup</b>,
+<b>Simplify</b> and <b>Explode</b>.
 The Schematic and Panel tabs are laid out alike: what you draw first (Wire and Bus; DIN rail and
 Wire duct), then placing parts (Symbols; Footprints: the same buttons in the same order), Modify,
 Dimensions (Annotate on the Panel tab), the tab's own groups, and Parts, Layers and Settings at the right end. Double-click a
@@ -444,8 +445,11 @@ screen and can be picked and changed as any other, but is left out of prints and
 (as AutoCAD's Plot): notes to yourself, construction lines, a layer of markups for checking.
 <b>Layers...</b> lists them all (On, Locked, Print, color, current layer): On shows a light
 bulb, yellow when the layer is on, Locked a padlock, shut when it is locked, and Print a
-printer, crossed out (<b>No</b>) when the layer isn't printed; click any of them to switch it.
-A layer starts printed. A hidden layer isn't printed whatever Print says. Wire numbers and
+printer, crossed out (<b>No</b>) when the layer isn't printed; click any of them to switch it.</p>
+<p><b>Layer order:</b> every list of layers (the layer box, the layer list, Layers..., the wire
+layer box and the Properties panel's <b>Layer</b>) shows them alphabetically, numbers by value
+(WIRE 2 before WIRE 10), whatever order they were made in.</p>
+<p>A layer starts printed. A hidden layer isn't printed whatever Print says. Wire numbers and
 gauge labels go with their wire's layer: hidden or not printed with it (an oval and label over
 wires of several layers stay while any of them is shown). A DXF export marks a layer not
 printed as not plotted, so AutoCAD doesn't plot it either. Quicker, on the Home tab's Layers group (the layer box, the
@@ -1019,8 +1023,8 @@ turn it 90 degrees at a time): turned, it turns with the symbol when the symbol 
 afterward, as in AutoCAD; set back to the symbol's own angle, it is drawn as the symbol draws
 it again (the tag read across). <b>Show or hide attributes...</b> (Library menu; Schematic tab: Symbols, Panel tab:
 Footprints) does the same for every selected symbol and block at once: each attribute any of
-them shows is ticked when shown on all of them, unticked when hidden on all, partly ticked when
-it differs (left so); one undoable step. <b>Tag side</b> (TAGSIDE, TSD; Library menu next to
+them shows (and their other attributes) is ticked when shown on all of them, unticked when
+hidden on all, partly ticked when it differs (left so); one undoable step. <b>Tag side</b> (TAGSIDE, TSD; Library menu next to
 it; Schematic tab: Symbols, under More) moves the tags of every selected symbol at once: <b>Left</b>,
 <b>Right</b>, <b>Above</b> or <b>Below</b> puts each tag (and a strip terminal's number, under
 its tag) just past that side of the symbol's drawing, read across and justified away from it
@@ -1030,6 +1034,12 @@ staying where it is. One undoable step; each copy keeps its own, and it is saved
 project. <b>Explode</b> (X) turns placed
 blocks back into plain lines and texts. Delete in the Library panel removes your own symbols,
 footprints and parts (the built-in symbols and footprints stay).</p>
+<p><b>Other attributes on a symbol:</b> under its Shown on the drawing boxes, a symbol's window
+lists its other attributes, none ticked to start, so only the tag shows: its description,
+manufacturer and catalog number, its block's Joined lines (see Joined lines), and every
+attribute it has a value for (IPA, a rating with no spot of its own). Ticked, each is written
+under the tag, one a line, at the tag's size; drag one by its grip to put it elsewhere. Show or
+hide attributes... ticks them on many symbols at once.</p>
 
 <h3 id="manufacturer-family-series">Manufacturer, family and series</h3>
 <p>Every symbol and footprint can say who makes it, in three optional fields (Make block asks
@@ -2277,8 +2287,8 @@ three digits (<b>6001</b>, 6002...), past 999 with four (60001): see <b>More tha
 page</b> below. A project saved before KanzonasCAD 0.31 keeps three digits, so its numbers
 don't change; the examples below use three digits too (6001 reads 601 in a new project). The number shows above the wire (beside it when it runs up and down), on its
 longest straight piece, in the middle of the longest stretch clear of crossings and
-junctions, <b>where it is out of the way</b>: when another wire, a symbol or its texts, or
-another number is there, it moves along the wire, or to the other side of it, to the first
+junctions, <b>where it is out of the way</b>: when another wire, a symbol or its texts, a
+cross-reference, or another number is there, it moves along the wire, or to the other side of it, to the first
 spot where it touches nothing. With no room beside the wire anywhere, it is set off to the
 side with a <b>short line</b> back to the wire (drawn, printed and exported with it). A
 number you put with Wire number label stays where you put it. A wire longer than 6 inches on paper shows it near <b>both ends</b> instead (Project
@@ -2897,10 +2907,15 @@ poles are numbered for timed contacts (n5/n7 the common, n6 NC, n8 NO: 15/17, 16
 supplies, the PLC and the others have none yet. A terminal's footprint is a
 Terminal block footprint for that terminal: when you place one, type the terminal as
 <b>TB1-4</b> when asked which device it is (its strip's tag, a dash and its number), or
-double-click it and type its <b>Terminal number</b> (it then shows TB1-4; the Properties
-panel has it too). A footprint is a terminal's when its block's name or category says
+double-click it and type its <b>Terminal number</b> (the Properties panel has it too). A footprint is a terminal's when its block's name or category says
 Terminal, its tag prefix is <b>TB</b> (Block properties), or it has a <b>TERM</b> attribute: a
 footprint named TB_Medium with the prefix TB is one.</p>
+<p><b>Terminal number on the label:</b> a terminal block footprint placed shows its tag alone
+(<b>TB1</b>). Its number is kept, for panel wiring and the reports, but isn't written on it.
+To show <b>TB1-4</b>, tick <b>Terminal number on the tag line</b> in its window (Shown on it),
+or <b>Terminal number</b> in the Properties panel, for one or many at once. In a strip group the
+numbers show alone, as before. Footprints placed before 0.37 keep showing TB1-4 until you
+untick it.</p>
 <h3 id="number-terminal-footprints">Number terminal footprints</h3>
 <p><b>Number terminal footprints</b> (TERMNUM, NTF; Panel tab: Terminals; Terminals menu) numbers a
 strip's terminal block footprints in one go, in order along their DIN rail: select the
@@ -3048,7 +3063,7 @@ that wire is joined back up where the symbol was, and the wire it lands on is cu
 when it was inserted there; the command line says so. Moved to empty space, its wires follow
 it as before.</td></tr>
 <tr><td>Copy objects</td><td>COPY, CO, CP</td><td>Select, base point, then as many copies as
-you place (Enter ends). A copied wire end less than 0.01" from a pin or another wire is put on
+you place (Enter ends). When it ends, nothing is left selected. A copied wire end less than 0.01" from a pin or another wire is put on
 it. A copy that would leave a wire running through a pin (joining it to that pin, as the Wire
 command never draws one) isn't placed, and the command line says which pin: place it
 elsewhere. Nor is one that would lay a wire on top of another wire, along it for part of its
@@ -3135,6 +3150,11 @@ to 0.03" on paper, with the widest), overlaps, branches, arcs meeting lines. Wir
 out: a wire drawn on from another wire's end already joins it, and <b>Clean up wires</b>
 joins the rest; joining wires changes what is connected, which only the wire tools do. Closed
 polylines, circles and the rest are left out too.</td></tr>
+<tr><td>Group</td><td>GROUP, G</td><td>As AutoCAD's GROUP: the selected objects (two or
+more) become one group, picked and moved as one (see <b>Groups</b> below the table).</td></tr>
+<tr><td>Ungroup</td><td>UNGROUP, UG</td><td>The groups of the selected objects are taken
+apart (all of each group's objects, even if only one was selected), in one step of Undo; the
+objects stay where they are.</td></tr>
 <tr><td>Trim</td><td>TRIM, TR</td><td>Click the part of an object to cut away: it is trimmed
 back to the nearest crossing objects on either side (every object is a cutting edge, as in
 AutoCAD's quick mode). An object nothing crosses is erased. As the cursor goes over an
@@ -3168,12 +3188,39 @@ click one corner and then the other end of that edge (or type the length); the d
 side of that edge the cursor is on, F puts it on the other side. Before the first click, click a
 standard size on the command line or type one, width x depth: <code>2x3</code> (inches) or
 <code>50x75mm</code>.</td></tr>
+<tr><td>Jumper</td><td>JUMPER, JMP</td><td>A jumper (bridge) across terminal blocks: click the
+first pole's center, then the last pole's (or type how many poles, toward the cursor). Before
+the first click, type <b>P</b> and the pitch (<code>P5.2mm</code>, <code>P0.25</code>; or click
+5.2, 6.2, 8.2 or 10.2 mm on the command line) or <b>W</b> and its width (<code>W0.2</code>).
+See <b>Jumpers</b> under Panel sheets.</td></tr>
 </table>
 <p>Typed <b>Undo</b> (U) and <b>Redo</b> work on the command line too.</p>
 
 <p>On the Home tab, <b>Circle</b> has an arrow beside it listing all its ways; the button then
 shows the way you used last, as in AutoCAD (as every button with an arrow: see Menus and
 ribbon). The Draw menu has them under Circle.</p>
+
+<h3 id="groups">Groups</h3>
+<p>A group is objects that are picked as one. Make one with <b>Group</b> (GROUP; Modify menu,
+Home tab), one step of Undo.</p>
+<ul>
+<li><b>Picking:</b> a click, window or lasso that takes one object of a group takes the whole
+group, so it moves, copies, turns and erases as one.</li>
+<li><b>One object of a group:</b> turn <b>Pick groups whole</b> off (Modify menu,
+<b>Ctrl+Shift+A</b>, as in AutoCAD) to pick one alone; it is on to start.</li>
+<li><b>Changing one object:</b> the objects stay as they are, each its own; its grips, the
+Properties panel and Trim change it alone.</li>
+<li><b>Grouped again:</b> an object grouped again leaves the group it was in.</li>
+<li><b>Copies:</b> a copy of a group (Copy objects, Ctrl+drag, Paste, Mirror, Array) is a group
+of its own, each copy of an Array its own; Offset makes a plain object.</li>
+<li><b>Hidden or locked layers:</b> an object of a group on a layer turned off or locked is
+not picked with the others.</li>
+<li><b>DXF:</b> groups go out to a DXF as AutoCAD groups, and a DXF's groups come in as
+groups.</li>
+<li><b>Ungroup:</b> (UNGROUP, UG; Modify menu, Home tab) takes the groups of the selected objects apart (all of each
+group's objects, even if only one was selected), one step of Undo; the objects stay where they
+are.</li>
+</ul>
 
 <h3 id="typing-points">Typing points</h3>
 <ul>
@@ -3378,6 +3425,19 @@ that fills both); its length, manufacturer, catalog number and the length it is 
 (the project's to start: Project properties, Panel; 1 m rail and 6 ft duct). With other rails
 (or ducts) selected too, <b>Also the other selected...</b> gives them all the same size and part
 in one step, each keeping its own length.</li>
+<li><b>Jumper:</b> (Draw menu, Panel tab: Rail and duct) draws a jumper across terminal blocks at
+real size: a bar with a hatch, as one object, whole poles long. Click the first pole's center
+and then the last's (the count is the nearest whole number of poles to where you click), or
+type how many poles.</li>
+<li><b>Jumper pitch:</b> from one pole's center to the next, the terminal blocks' width (5.2 mm
+to start). The bar reaches half a pitch past the first and last poles, and its poles' centers
+snap (Center), so it lines up on the terminals.</li>
+<li><b>Jumper grips:</b> its end grips stretch it a whole pole at a time.</li>
+<li><b>Jumper properties:</b> double-click it for <b>Poles</b>, <b>Pitch</b> and <b>Width</b>
+(inches, or millimeters typed with mm), its manufacturer, catalog number and description. With
+other jumpers selected, <b>Also the other selected jumpers</b> gives them all the same.</li>
+<li><b>Jumpers on the bill of materials:</b> listed by their manufacturer and catalog number
+(how many), those without one by their poles and pitch.</li>
 </ul>
 <h3 id="footprints-on-panel-sheets">Footprints</h3>
 <ul>
@@ -3489,6 +3549,10 @@ typed yet; no line while none is), and its IPNET and IPHOST are no longer drawn 
 The block keeps only the pattern, never the values. On the bill of materials the device and its
 footprint are one part. Typing another tag on a footprint (double-click it) makes it that
 device's footprint, or, if no device has that tag, a footprint of its own showing it.</li>
+<li><b>Joined lines on a symbol:</b> a symbol block takes Joined lines too, in its
+Properties..., written the same way (<code>IP = {{IPNET}}.{{IPHOST}}</code>). Each copy offers
+the line in its window's Shown on the drawing, unticked to start, and writes it under its tag
+when ticked, from its own values.</li>
 <li><b>Footprints snap onto DIN rail.</b> While you place a footprint (Insert), move it,
 copy it or drag it, once its <b>DIN rail point</b> (the middle of its rail clip) comes over a
 rail it locks onto the rail's centerline and slides along the rail with the mouse, whatever
@@ -3521,7 +3585,8 @@ footprint placed with none) is not a part, while a device still waiting for its 
 is. A strip's terminal footprints, tagged TB1 and numbered, are a part each (TB1-1,
 TB1-2...). An AutoCAD Electrical schematic component brought in with a DXF or DWG (its TAG1:
 CR1, M1) is a part; its contacts (TAG2) are not. Tagged parts without a catalog number are
-listed by their block's name, or left out with the box unticked. DIN rail and wire duct come last, as
+listed by their block's name, or left out with the box unticked. Jumpers are listed by
+catalog number (without one, by their poles and pitch). DIN rail and wire duct come last, as
 the stock lengths to buy (Panel materials has their cuts). The lines are numbered: a
 leader's balloon (Leader, B) can show a part's item number on the panel. <b>Save as
 CSV or Excel...</b> writes it for a spreadsheet or a purchase order. Give parts their manufacturer and
@@ -3645,7 +3710,10 @@ layers stay. A press that would leave a wire running through a pin is refused, a
 it.</li>
 <li>Over a <b>grip</b> of a selected object, the square jumps onto the grip and the arrow shows:
 a click there starts stretching it.</li>
-<li>Click an object to add it to the selection; <b>Shift</b>+click removes it. Hold
+<li><b>Groups:</b> click an object in a group (see Groups) and the whole group is
+selected, and a window or lasso that takes one of its objects takes them all;
+<b>Ctrl+Shift+A</b> (<b>Pick groups whole</b>, Modify menu) turns that off and on.</li>
+<li>Click an object to add it to the selection; <b>Shift</b>+click removes it (an object of a group: the group). Hold
 <b>Shift</b> for a window or lasso too, and what it catches is removed from the selection
 instead of added (as in AutoCAD).</li>
 <li><b>Window</b>: click in an empty spot, let go, move, and click again. <b>Left to
@@ -4132,9 +4200,9 @@ not search or arcs (words outside quotes are found inside others too). The
 places found replace the contents on the left (click one to go there), every place in the
 chapter shown is marked, and Enter or F3 goes to the next one, Shift+Enter or Shift+F3 to the
 one before ("3 of 17"), from chapter to chapter.</li>
-<li><b>Back</b> and <b>Forward</b> (Alt+Left, Alt+Right) go through the places you visited;
-<b>A&minus;</b> and <b>A+</b> (Ctrl+minus, Ctrl+plus, or Ctrl and the mouse wheel) change the
-text size, which is remembered.</li>
+<li><b>Back</b> and <b>Forward</b> (Alt+Left, Alt+Right) go through the places you visited.</li>
+<li><b>Text size:</b> <b>A&minus;</b> and <b>A+</b> (Ctrl+minus, Ctrl+plus, or Ctrl and the
+mouse wheel) make the text smaller or larger. It starts at 12 points and is remembered.</li>
 <li><b>All commands</b>, the last chapter, lists every command: the command line's, with their
 short names, then each menu's, with its shortcut and what it does. It is made from the menus
 when the manual opens, so it always matches them.</li>
@@ -4232,6 +4300,8 @@ focus</td></tr>
 <tr><td>Right-click</td><td>In a command: Enter (Bus: a menu of its options, Enter first); with
 none: the drawing's menu</td></tr>
 <tr><td>Delete</td><td>Erase the selection</td></tr>
+<tr><td>Ctrl+Shift+A</td><td>Pick groups whole on/off (a click on an object of a group picks
+the group, or the object alone)</td></tr>
 <tr><td>Ctrl+arrows / Ctrl+Shift+arrows</td><td>Move the selection one snap step / a tenth of one</td></tr>
 <tr><td>Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S</td><td>New / Open / Save / Save as</td></tr>
 <tr><td>Ctrl+W / Ctrl+Q</td><td>Close project / Exit</td></tr>

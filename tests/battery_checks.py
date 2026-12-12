@@ -79,6 +79,18 @@ def selectable(view, e):
     return view.layer_visible(e.layer) and not view.layer_locked(e.layer)
 
 
+def with_groups(view, ids):
+    """ids with every other selectable object in their groups (0.37), while groups are
+    picked whole: from every entity, not the sheet's groups index."""
+    if not ids or not view.group_pick:
+        return ids
+    ents = view.sheet().entities
+    names = {ents[i].group for i in ids if ents[i].group}
+    if not names:
+        return ids
+    return ids | {e.id for e in ents.values() if e.group in names and selectable(view, e)}
+
+
 def expected_window(view, start, end):
     """Ids a window from start to end (world points) must select, from every entity: dragged
     to the right a window (wholly inside), to the left a crossing (touching)."""
@@ -97,7 +109,7 @@ def expected_window(view, start, end):
         hit = (e.crosses(rect) or e.inside(rect)) if crossing else e.inside(rect)
         if hit:
             out.add(e.id)
-    return out
+    return with_groups(view, out)
 
 
 def expected_lasso(view, points, crossing):
@@ -117,7 +129,7 @@ def expected_lasso(view, points, crossing):
             hit = G.bbox_inside(box, poly.box) and poly.holds(e.outline(), box)
         if hit:
             out.add(e.id)
-    return out
+    return with_groups(view, out)
 
 
 # ---- snaps -------------------------------------------------------------------------------------
@@ -3534,8 +3546,12 @@ def strip_groups_right(project):
                         "a group's first terminal shows %r over it" % (st and st.text)
                     CHECKED["a strip's tag once over its group"] += 1
             if shows:
-                want = e.attrs["TERM"].strip() if g else "%s-%s" % (
-                    e.attrs["TAG"].strip(), e.attrs["TERM"].strip())
+                # (out of a group, its number on the tag line only with Terminal number
+                # ticked, "TERM" not hidden: a single-level one placed starts with the tag
+                # alone, TB1, the owner, Dec 12 2026)
+                want = e.attrs["TERM"].strip() if g else e.attrs["TAG"].strip() if \
+                    "TERM" in e.hidden else "%s-%s" % (e.attrs["TAG"].strip(),
+                                                      e.attrs["TERM"].strip())
                 got = dict(e.label_texts()).get("tag")
                 assert got is not None and got.text == want, \
                     "terminal %s-%s shows %r, not %r" % (e.attrs["TAG"], e.attrs["TERM"],
@@ -3836,6 +3852,33 @@ def copies_blank(project, ed):
                     CHECKED["a copied source arrow follows its own wire"] += 1
 
 
+def _through_terminals(sheet, roots):
+    """roots with the wires on a terminal's two pins one group (a conductor through a
+    terminal is one wire for its arrows, 0.36.13): worked out from each terminal's pins and
+    the wires touching them, not dupes' own joining."""
+    from kanzonascad import strips
+    from kanzonascad.wires import TOL
+    up = dict(roots)
+    changed = True
+    while changed:
+        changed = False
+        for ins in sheet.inserts():
+            if not strips.is_terminal(ins):
+                continue
+            pins = [q for _n, q in ins.pin_points()]
+            if len(pins) != 2:
+                continue                # (a block of several poles: left as it was)
+            on = {up[w.id] for q in pins for w in sheet.query_point(q, TOL)
+                  if w.id in up and getattr(w, "kind", "") == "wire" and w.touches(q, TOL)}
+            if len(on) > 1:
+                low = min(on)
+                for k, v in up.items():
+                    if v in on and v != low:
+                        up[k] = low
+                        changed = True
+    return up
+
+
 def arrows_follow_sources(project):
     """(0.30.8, the owner: "Destination arrows and wire numbers need to always get their
     numbers from their sources"; a source "when not locked ... needs to take on the wire number
@@ -3878,7 +3921,7 @@ def arrows_follow_sources(project):
         roots = {}
         heads = []
         for s, e, w in own:
-            r = roots.setdefault(s.id, wirenums._sheet_groups(s))
+            r = roots.setdefault(s.id, _through_terminals(s, wirenums._sheet_groups(s)))
             mates = {x.id for x in s.wires() if r.get(x.id) == r.get(w.id)}
             if any((name, s.id, m) in chain for m in mates):
                 continue
@@ -4225,6 +4268,30 @@ def tags_in_order(project):
                                     project.sheet_number(s), got, want,
                                     [x.attrs.get("TAG") for x in group])
             CHECKED["tags numbered automatically, in each page's order"] += 1
+
+
+def numbers_clear_of_xrefs(project, sheet):
+    """(0.37.1, the owner, Dec 12 2026: "We need to make wire numbers try to avoid other things
+    if at all possible. In this case, it's covering a cross reference") every wire number the
+    program found room for comes into no cross-reference shown on the sheet, those worked out
+    here as the sheet shows them now (one brought by a change to another sheet too), not as
+    the numbers were placed."""
+    from kanzonascad import wirenums, xrefs
+    nums = wirenums.labels(project, sheet)
+    roomy = getattr(sheet, "_num_clear", (None, set()))[1]
+    refs = [xrefs.text_item(x) for x in xrefs.shown(project, sheet)]
+    if not nums or not refs:
+        return
+    boxes = [(r.text, r.bbox()) for r in refs]
+    for t in nums:
+        if id(t) not in roomy:
+            continue
+        a = t.bbox()
+        for text, b in boxes:
+            assert not (a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]), \
+                "wire number %s at %s on the cross-reference %s" % (
+                    t.text, tuple(round(c, 3) for c in t.pos), text)
+        CHECKED["wire numbers clear of cross-references"] += 1
 
 
 def gauge_label_choices(project, sheet):

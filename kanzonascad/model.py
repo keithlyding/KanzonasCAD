@@ -275,10 +275,13 @@ def _register(cls):
 
 class Entity:
     kind = "entity"
-    __slots__ = ("id", "layer", "color", "_bbox", "_snaps", "fixed")
+    __slots__ = ("id", "layer", "color", "_bbox", "_snaps", "fixed", "group")
 
     def __init__(self, layer="0", color=BYLAYER, id=None):
         self.id = id
+        # the group it is in (GROUP, 0.37: picked, moved, copied and erased with the others of
+        # its group on its sheet), or None
+        self.group = None
         self.layer = layer
         self.color = color
         self._bbox = None
@@ -295,6 +298,8 @@ class Entity:
             d["color"] = self.color
         if self.fixed:
             d["fixed"] = True
+        if self.group:
+            d["group"] = self.group
         d.update(self._data())
         return d
 
@@ -309,6 +314,7 @@ class Entity:
             raise ValueError("unknown entity kind %r" % d.get("kind"))
         e = cls._from(d, blocks or {}) if cls is Insert else cls._from(d)
         e.fixed = bool(d.get("fixed", False))
+        e.group = d.get("group") or None
         return e
 
     def copy(self, **changes):
@@ -2890,6 +2896,87 @@ class Duct(Run):
         return out
 
 
+@_register
+class Jumper(Run):
+    """A jumper (bridge) across terminal blocks, a panel part (0.37; the owner, Dec 11 2026: "a
+    jumper maker (panel drawing), similar to the way din rail and wire duct works... all I'm
+    using for the jumper is a rectangle and a hatch, but they're separate"; asked: a bar with a
+    hatch, its poles and pitch set by the user, on the bill of materials by catalog number). A
+    bar from p1 to p2 (its centerline), whole poles long: pitch from one pole's center to the
+    next, half a pitch past the first and last; width across. Hatched at 45 degrees. Its poles'
+    centers snap (Center). attrs: MFR, CAT, DESC of its part."""
+    kind = "jumper"
+    __slots__ = ("pitch",)
+    HATCH = 0.05            # the hatch lines' spacing, along the bar
+
+    def __init__(self, p1, p2, pitch=0.2, width=0.2, attrs=None, **kw):
+        super().__init__(p1, p2, "", width, 0.0, attrs, 0.0, **kw)
+        self.pitch = float(pitch) if pitch and float(pitch) > 0 else 0.2
+        L = self.length()
+        n = max(1, int(round(L / self.pitch)))
+        if abs(L - n * self.pitch) > 1e-9 * max(1.0, L):
+            # (whole poles long: the end made so; one already so is left exactly as given,
+            # so a move or turn and back ends where it was)
+            (ux, uy), _n = self.axes()
+            self.p2 = (self.p1[0] + ux * n * self.pitch, self.p1[1] + uy * n * self.pitch)
+
+    def _data(self):
+        d = {"p1": list(self.p1), "p2": list(self.p2), "pitch": self.pitch,
+             "width": self.width}
+        if self.attrs:
+            d["attrs"] = dict(self.attrs)
+        return d
+
+    @classmethod
+    def _from(cls, d):
+        return cls(d["p1"], d["p2"], d.get("pitch", 0.2), d.get("width", 0.2), d.get("attrs"),
+                   layer=d.get("layer", "PANEL"), color=d.get("color"), id=d.get("id"))
+
+    def poles(self):
+        return max(1, int(round(self.length() / self.pitch)))
+
+    def name(self):
+        return "Jumper, %d poles" % self.poles()
+
+    def centers(self):
+        """Its poles' centers, first to last."""
+        return [self.at((i + 0.5) * self.pitch, 0.0) for i in range(self.poles())]
+
+    def _more_snaps(self):
+        return [("center", q) for q in self.centers()]
+
+    def _details(self):
+        # diagonals s - t = c across the bar, clipped to it
+        L, h = self.length(), self.width / 2
+        out, c, n = [], -h + self.HATCH / 2, 0
+        while c < L + h and n < 20000:
+            a0, a1 = max(0.0, c - h), min(L, c + h)
+            if a1 > a0 + 1e-9:
+                out.append(Line(self.at(a0, a0 - c), self.at(a1, a1 - c)))
+            c += self.HATCH
+            n += 1
+        return out
+
+    def with_grip(self, i, p):
+        # (an end grip: whole poles, at least one)
+        got = Run.with_grip(self, i, p)
+        if i not in (0, 2) or not isinstance(got, Jumper):
+            return got
+        n = max(1, int(round(got.length() / self.pitch)))
+        if i == 2:
+            return got.with_length(n * self.pitch)
+        (ux, uy), _n = got.axes()
+        L = n * self.pitch
+        return got.copy(p1=[self.p2[0] - ux * L, self.p2[1] - uy * L])
+
+    def with_poles(self, n, pitch=None):
+        """A copy n poles long (at pitch), p1 staying where it is."""
+        pitch = float(pitch or self.pitch)
+        (ux, uy), _n = self.axes()
+        L = max(1, int(n)) * pitch
+        return self.copy(pitch=pitch, p2=[self.p1[0] + ux * L, self.p1[1] + uy * L])
+
+
 # ============================================================================================
 # Blocks: symbols (schematic, with pins and a tag) and footprints (panel outlines)
 # ============================================================================================
@@ -3451,6 +3538,28 @@ def footprint_attrs(defn):
     return out + [k for k in defn.label_joins if k not in out]
 
 
+_NOT_SHOWN = {"TAG", "DEV", "PARENT", "TAG_LOCK", "XREF", "XDEV", "FROM", "TAGLINK", "PART",
+              "SLOT", "NO_FP", "STRIPGRP", "PINS_TYPED", "PINS"}
+
+
+def symbol_extras(ins):
+    """What a symbol copy can show on the drawing besides its tag and its block's attribute
+    spots (extra_keys), in order: its description, manufacturer and catalog number, its
+    block's joined lines, then every other attribute it has a value for (IPA, a rating)."""
+    d = getattr(ins, "defn", None)
+    if d is None or d.kind != "symbol":
+        return []
+    spots = {a["attr"] for a in d.attr_texts}
+    out = []
+    for k in ["DESC", "MFR", "CAT"] + list(d.label_joins) + sorted(ins.attrs) + \
+            ins.extra_keys():
+        if k in out or k in spots or k in _NOT_SHOWN or not _LABEL_ATTR.match(k) or \
+                re.match(r"^TERM\d\d$", k):
+            continue
+        out.append(k)
+    return out
+
+
 def label_to_start(settings, defn):
     """What a footprint placed shows to start: its block's Shown to start lines, else the
     project's New footprints show ("" none)."""
@@ -3583,6 +3692,7 @@ class Insert(Entity):
         d = self.to_dict()
         d.update(changes)
         e = Insert._from(d, {self.block: self.defn} if self.defn is not None else {})
+        e.group = d.get("group") or None    # (its group kept, or the one asked for)
         return e
 
     # ---- placing the block's content -----------------------------------------------------
@@ -3784,6 +3894,58 @@ class Insert(Entity):
                 # height times scale)
                 a = dict(a, height=own / self.scale)
             out.append((name, q, ang, a))
+        return out + self._extra_spots(len(out))
+
+    def extra_keys(self):
+        """The attributes (and joined lines) this symbol copy shows with no spot of its own in
+        its block, ticked in its attributes window or the Properties panel (kept in label, as a
+        footprint's lines are; the owner, Dec 12 2026: "allow me to display the other
+        attributes as needed"), in that order; none to start, only the tag."""
+        d = self.defn
+        if d is None or d.kind != "symbol" or not self.label:
+            return []
+        spots = {a["attr"] for a in d.attr_texts}
+        return [k for k in label_keys(self.label)
+                if k not in LABELS and k != "TAG" and k not in spots]
+
+    def shown_value(self, name):
+        """What an attribute shown on the drawing says: a joined line's text (its block's
+        Joined lines) or the attribute's value as drawn (attr_display)."""
+        d = self.defn
+        if d is not None and name in d.label_joins:
+            return join_value(d.label_joins[name], self.attrs) or ""
+        return attr_display(name, self.attrs.get(name, ""))
+
+    def _extra_spots(self, _n):
+        """attr_spots' entries for extra_keys with a value: one under another below the tag,
+        read across at its height and justification, or each where it was dragged (attr_at,
+        as a block's attribute spot)."""
+        keys = [k for k in self.extra_keys() if k not in self.hidden and
+                self.shown_value(k).strip()]
+        if not keys:
+            return []
+        d = self.defn
+        t = self.tag_text()
+        if t is None:
+            t = Text(self.to_world(d.tag_pos if d.tag_pos is not None else (0.0, 0.0)), "", (
+                self.tag_h or d.tag_height) * self.scale, 0.0, "center", "baseline")
+        out, row = [], 0
+        for k in keys:
+            h = self.own_height(k) or t.height
+            at = self.attr_at.get(k)
+            if at:
+                q, ang = self.to_world(at[:2]), (at[2] + self.angle) % 360.0
+                align, valign = "center", "baseline"
+            else:
+                row += 1
+                q = (t.pos[0], t.pos[1] - LABEL_LINE * t.height * row)
+                ang, align, valign = 0.0, t.align, t.valign
+            if k in self.attr_rot:
+                ang = self._turned(k)
+            if k in self.attr_align:
+                align, valign = self.attr_align[k]
+            out.append((k, q, ang, {"attr": k, "height": h / (self.scale or 1.0),
+                                     "align": align, "valign": valign}))
         return out
 
     def attr_angle(self, name):
@@ -3802,7 +3964,8 @@ class Insert(Entity):
                 at = self.attr_at.get(name)
                 ang = at[2] if at else a.get("angle", 0.0)
                 return (ang + self.angle) % 360.0 if at or "angle" in a else ang % 360.0
-        return 0.0
+        at = self.attr_at.get(name)
+        return (at[2] + self.angle) % 360.0 if at else 0.0
 
     def with_attr_angle(self, name, angle):
         """A copy with that attribute's text drawn at angle (degrees on the drawing); from then
@@ -3835,7 +3998,7 @@ class Insert(Entity):
         for a in d.attr_texts:
             count[a["attr"]] = count.get(a["attr"], 0) + 1
         for name, q, _ang, _a in self.attr_spots():
-            if count[name] == 1 and name != "TAG":
+            if count.get(name, 1) == 1 and name != "TAG":
                 out.append((name, q))
         if d.role == "child" and not any(a["attr"] == "TERM" for a in d.attr_texts):
             # where its cross-reference (its device's place, 2-E6) goes: dragged to a place of
@@ -3876,10 +4039,14 @@ class Insert(Entity):
             if not v:
                 # (the footprint block's own, as the bill of materials takes it)
                 v = {"cat": d.catalog, "desc": d.description}.get(key, "")
-            if key == "tag" and v and self.attrs.get("TERM", "").strip():
+            if key == "tag" and v and self.attrs.get("TERM", "").strip() and (
+                    self.attrs.get("STRIPGRP") or "TERM" not in self.hidden):
                 # (a terminal's footprint: its strip and number, TB1-4; 0.28; in a group of
                 # its strip's terminals side by side, its number alone, the strip's tag once
-                # over the group: strip_text, stripgroups.py, 0.31.1)
+                # over the group: strip_text, stripgroups.py, 0.31.1. Its number left off
+                # with Terminal number unticked ("TERM" hidden): the tag alone, TB1, as a
+                # single-level terminal placed starts, the owner, Dec 12 2026: "I just don't
+                # need a single level to have a -1 on the label")
                 v = self.attrs["TERM"].strip() if self.attrs.get("STRIPGRP") else \
                     "%s-%s" % (v, self.attrs["TERM"].strip())
             return v or "?"
@@ -4047,7 +4214,7 @@ class Insert(Entity):
                         out.append(t)
                 out += self.pin_texts()
                 for name, q, ang, a in self.attr_spots():
-                    out.append(Text(q, attr_display(name, self.attrs[name]),
+                    out.append(Text(q, self.shown_value(name),
                                     a["height"] * self.scale, ang, a.get("align", "center"),
                                     a.get("valign", "baseline")))
             own = d is not None and d.own_colors
@@ -4988,6 +5155,7 @@ PROJECT_FIELDS = ["Customer", "Project", "Drawing number", "Drawn by", "Drawn da
 
 class Edit:
     """One undoable step: what each touched entity (or sheet) was before and after."""
+    _ungrouping = False     # (group_set: a group taken off, not kept from before)
 
     def __init__(self, project, name):
         self.project = project
@@ -5010,6 +5178,10 @@ class Edit:
         if ent.id is None:
             ent.id = sheet.new_id()
         old = sheet.entities.get(ent.id)
+        if old is not None and old.group and not ent.group and not self._ungrouping:
+            # (an object made anew in its place, a trim's or a stretch's, stays in its group:
+            # only Ungroup takes it out, group_set)
+            ent.group = old.group
         if isinstance(old, Insert) and isinstance(ent, Insert):
             self.pin_moves.append((sheet, pin_keys(old.pin_points()), pin_keys(ent.pin_points())))
         op = self._remember(sheet, ent.id)
@@ -5020,6 +5192,14 @@ class Edit:
     def change(self, sheet, ent):
         """Replace the entity with the same id."""
         return self.add(sheet, ent)
+
+    def group_set(self, sheet, ent, group):
+        """ent put in group (None: in none)."""
+        self._ungrouping = True
+        try:
+            return self.add(sheet, ent.copy(group=group))
+        finally:
+            self._ungrouping = False
 
     def remove(self, sheet, eid):
         if eid not in sheet.entities:
@@ -5652,7 +5832,7 @@ def _project_order(p):
         s.number_order = None if o == order else o
 
 
-_BOM_KINDS = {"insert", "rail", "duct"}     # (what the bill of materials reads)
+_BOM_KINDS = {"insert", "rail", "duct", "jumper"}     # (what the bill of materials reads)
 
 
 def _only_udts(op):
@@ -5752,6 +5932,38 @@ class _EditContext:
                 from .tags import sync_children
                 sync_children(ed, ed.project)
             touched = {op[1] for op in ed.ops if op[0] == "ent"}
+            # (a tag changed in the step frees or takes a count of the page it names, wherever
+            # it is: a device on page 28 tagged K701 by hand holds page 7's count 1, and
+            # retagged, page 7's devices take it though nothing on page 7 changed; the sweep,
+            # 0.37, seed 10106, step 1304. Every page a changed tag could name is renumbered:
+            # one more than needed is renumbered to the tags it already has)
+            from .tags import digits, tag_page
+            w = digits(ed.project)
+            named = set()
+            roman = False
+            for op in ed.ops:
+                if op[0] != "ent" or op[1] not in by_id:
+                    continue
+                old = ((op[3] or {}).get("attrs") or {}).get("TAG") or ""
+                e = by_id[op[1]].entities.get(op[2])
+                new = (getattr(e, "attrs", None) or {}).get("TAG") or ""
+                if old != new:
+                    for t in (old.strip(), new.strip()):
+                        if len(t) > w and t[-w:].isdigit():
+                            named.add(t[:-w])
+                        n = len(t) - len(t.rstrip("0123456789"))
+                        if 1 <= n <= w and len(t) > n:
+                            # (a tag of no page, Q6: the count the pages numbered in Roman
+                            # numerals share; one of them renumbered renumbers them all,
+                            # renumber_auto. The long battery, 0.37, seed 8693, step 2761)
+                            roman = True
+            pages = {s.id: str(tag_page(ed.project, s)) for s in ed.project.sheets
+                     if s is not ed.project.title_block}
+            if named:
+                touched |= {i for i, pg in pages.items()
+                            if i not in touched and pg and any(t.endswith(pg) for t in named)}
+            if roman:
+                touched |= {next((i for i, pg in pages.items() if not pg), None)} - {None}
             # (a block changed in the step, its tag prefix given when the first of it was
             # placed: its copies on every sheet are devices now, numbered with the others;
             # the sweep, 0.36.10, seed 9407, step 1516: Gadget 1's copy on another page left

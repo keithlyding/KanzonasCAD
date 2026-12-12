@@ -266,6 +266,20 @@ class CadView(QWidget):
             groups.setdefault(seq.get(i, 0), []).append(i)
         return [sorted(groups[n]) for n in sorted(groups, reverse=True)]
 
+    group_pick = True       # (a click or window takes a whole group; Ctrl+Shift+A turns it off)
+
+    def grouped(self, ids):
+        """ids picked with the others of their groups (while groups are picked whole), but
+        those on a layer turned off or locked: they can't be picked by themselves either."""
+        if not self.group_pick:
+            return set(ids)
+        from .groups import expand
+        ids = set(ids)
+        ents = self.sheet().entities
+        return ids | {i for i in expand(self.sheet(), ids) - ids
+                      if self.layer_visible(ents[i].layer) and
+                      not self.layer_locked(ents[i].layer)}
+
     def set_selection(self, ids):
         new = set(ids)
         old, seq = self.sel, self._pick_seq
@@ -1047,7 +1061,7 @@ class CadView(QWidget):
                                   self._preview_due)
             return
         ids = self._window_ids(self.cursor, limit=PREVIEW_LIMIT)
-        self._preview = ids if ids is not None else set()
+        self._preview = self.grouped(ids) if ids is not None else set()
         took = time.perf_counter() - now
         if took > 0.02:
             w["quiet_until"] = time.perf_counter() + min(took * 1.5, 0.25)
@@ -1086,7 +1100,7 @@ class CadView(QWidget):
     def _finish_window(self, end, shift=False):
         """The window or lasso done: what it caught is added to the selection, or, with
         Shift (held when it started or when it ends), taken out of it (as AutoCAD's)."""
-        found = self._window_ids(end)
+        found = self.grouped(self._window_ids(end))
         remove = shift or self._window.get("remove", False)
         self._window = None
         self._preview = set()
@@ -1277,10 +1291,11 @@ class CadView(QWidget):
                 self._drag = {"start": p, "moved": False,
                               "ents": [ents[i] for i in self.sel if i in ents]}
                 return
+            got = self.grouped({ent.id})
             if e.modifiers() & Qt.ShiftModifier:
-                self.set_selection(self.sel - {ent.id})
+                self.set_selection(self.sel - got)
             else:
-                self.set_selection(self.sel | {ent.id})
+                self.set_selection(self.sel | got)
         # (a press on an object picks it; dragged on from it, it is a window or lasso after
         # all, and the pick is undone: people start a window wherever the hand lands, on a
         # wire as often as not; the owner, 0.21.2: "if I move my mouse too quickly, the

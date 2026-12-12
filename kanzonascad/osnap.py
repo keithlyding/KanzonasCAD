@@ -58,7 +58,7 @@ def rank(kind, d, r):
 def _segments_and_curves(e):
     """An object's pieces (segments, arcs, circles), a block's placed ones included."""
     sub = getattr(e, "world_entities", None) or getattr(e, "parts", None)
-    if sub is not None and e.kind in ("insert", "dimension", "rail", "duct"):
+    if sub is not None and e.kind in ("insert", "dimension", "rail", "duct", "jumper"):
         out = []
         for w in sub():
             if w.kind != "text":
