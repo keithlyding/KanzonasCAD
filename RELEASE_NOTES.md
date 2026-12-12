@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.11
+
+**Changed**
+- More of the user manual is split into short, named points: Panel footprints, wire numbers by
+  PLC address, Bill of materials, Pin numbers and Object snap.
+
 ## 0.37.10
 
 **Changed**

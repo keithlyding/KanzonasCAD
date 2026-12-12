@@ -762,35 +762,40 @@ list).</li>
 <h3 id="panel-footprints">Panel footprints</h3>
 <ul>
 <li><b>Panel footprints</b>: the outline of a real part, at real size, for panel layouts.
-KanzonasCAD comes with generic ones at typical sizes, in the Generic categories: breakers 1, 2
-and 3 pole, fuse holders, a motor protector, a surge protector and a rotary disconnect
-(Protection); contactors, an overload relay, plug-in relays with their bases, a slim interface
-relay and a timer relay (Control); 24 VDC power supplies of 2.5, 5 and 10 A; terminal blocks
-(2.5, 4 and 10 mm2, ground and fuse terminals), an end plate and an end stop (Terminals); a PLC
-processor and an I/O module (PLC); control transformers of 100, 250 and 500 VA (Transformers,
-for the back panel); 22 mm pushbuttons, pilot lights and selector switches and a 40 mm
-emergency stop (Door devices); M12 connectors, male and female (Connectors, 0.31.1: <b>M12
-A-coded 5-pin male</b> and <b>female</b>, <b>M12 D-coded 4-pin male</b> and <b>female</b>),
-each a face view drawn to scale as seen from the mating side with the coding key up: the
-coupling nut (14.8 mm A-coded, 15.5 mm D-coded), the M12 thread, the contact carrier with its
-keys, the contacts on a 5 mm circle, numbered. On both codings the male's pins run 1 upper
-right, 2 upper left, 3 lower left, 4 lower right (counterclockwise) and the female's
-sockets, its mirror image, 1 upper left, 2 upper right, 3 lower right, 4 lower left
-(clockwise), the key between 1 and 2; the A-coded one has 5 in the middle, the D-coded one
-no middle contact, a wider key and a second, small key between 2 and 3, as Phoenix Contact's,
-binder's and Murrelektronik's drawings show them. Seen from the back (the wiring side) a face
-turns the other way: the male from the back reads as the female's face. The tag goes under
-it.
-DIN-rail devices are 18 mm a pole and about 90 mm tall; each one's
-description gives its size. They are typical, not any maker's: for a part you buy, draw its
-own from its maker's drawing (Make block), or Edit block one of these and save it under your
-own name. In the Allen-Bradley categories (0.29): PowerFlex 525 drives by frame, A to E, at
-the widths and heights Rockwell publishes nominally (check its dimension drawing for the
-mounting holes), and outlines of a 1769 I/O module and controller, a 1756 module and
-chassis of 4, 7, 10, 13 and 17 slots, a 5069 module and a 1734 POINT I/O module on its base,
-each named "(approximate)": their sizes are approximate, so draw them from Rockwell's dimension
-drawings before laying out a real panel. A footprint of yours with the same name replaces a
-built-in one.</li>
+KanzonasCAD comes with generic ones at typical sizes, in the Generic categories. A footprint of
+yours with the same name replaces a built-in one.</li>
+<li><b>The generic set:</b> breakers 1, 2 and 3 pole, fuse holders, a motor protector, a surge
+protector and a rotary disconnect (Protection); contactors, an overload relay, plug-in relays
+with their bases, a slim interface relay and a timer relay (Control); 24 VDC power supplies of
+2.5, 5 and 10 A; terminal blocks (2.5, 4 and 10 mm2, ground and fuse terminals), an end plate
+and an end stop (Terminals); a PLC processor and an I/O module (PLC); control transformers of
+100, 250 and 500 VA (Transformers, for the back panel); 22 mm pushbuttons, pilot lights and
+selector switches and a 40 mm emergency stop (Door devices); M12 connectors, male and female
+(Connectors).</li>
+<li><b>Their sizes:</b> DIN-rail devices are 18 mm a pole and about 90 mm tall; each one's
+description gives its size. They are typical, not any maker's: for a part you buy, draw its own
+from its maker's drawing (Make block), or Edit block one of these and save it under your own
+name.</li>
+<li><b>M12 connectors:</b> <b>M12 A-coded 5-pin male</b> and <b>female</b>, <b>M12 D-coded 4-pin
+male</b> and <b>female</b>, each a face view drawn to scale as seen from the mating side with
+the coding key up: the coupling nut (14.8 mm A-coded, 15.5 mm D-coded), the M12 thread, the
+contact carrier with its keys, the contacts on a 5 mm circle, numbered. The tag goes under
+it.</li>
+<li><b>M12 pin layout:</b> on both codings the male's pins run 1 upper right, 2 upper left, 3
+lower left, 4 lower right (counterclockwise) and the female's sockets, its mirror image, 1 upper
+left, 2 upper right, 3 lower right, 4 lower left (clockwise), the key between 1 and 2; the
+A-coded one has 5 in the middle, the D-coded one no middle contact, a wider key and a second,
+small key between 2 and 3, as Phoenix Contact's, binder's and Murrelektronik's drawings show
+them. Seen from the back (the wiring side) a face turns the other way: the male from the back
+reads as the female's face.</li>
+<li><b>Allen-Bradley footprints</b> (in the Allen-Bradley categories): PowerFlex 525 drives by
+frame, A to E, at the widths and heights Rockwell publishes nominally (check its dimension
+drawing for the mounting holes), and outlines of a 1769 I/O module and controller, a 1756
+module and chassis of 4, 7, 10, 13 and 17 slots, a 5069 module and a 1734 POINT I/O module on
+its base, each named "(approximate)": their sizes are approximate, so draw them from Rockwell's
+dimension drawings before laying out a real panel.</li>
+<li><b>When they came:</b> the Allen-Bradley footprints in 0.29, the M12 connectors in
+0.31.1.</li>
 </ul>
 <h3 id="parts">Parts</h3>
 <ul>
@@ -1565,32 +1570,37 @@ contacts too, or link them elsewhere (Belongs to), and the tag is free again.</l
 <ul>
 <li><b>Pin numbers</b>: a contact is numbered as it is placed, the way contactor and relay makers
 mark theirs: the first digit is the contact's number on its device, the second what it is
-(1-2 normally closed, 3-4 normally open, 5-6 a timed NC, 7-8 a timed NO). A device's first NO
-contact is <b>13-14</b> and its first NC <b>21-22</b>, whichever you draw first, as a
-contactor's own auxiliary contacts are marked; every other contact takes the lowest number no
-contact of that device uses, on any sheet: a second NC is <b>31-32</b>, then an NO
-<b>43-44</b>; a second NO before any NC is <b>23-24</b>; a timer's timed NO <b>17-18</b>. An
-overload contact (Overload contact NC) is <b>95-96</b>, an overload's NO <b>97-98</b>, while
-those are free on its device. A pushbutton, an emergency stop, a selector switch or a limit
-switch is numbered on itself (13-14 for an NO, 21-22 for an NC) and its contact blocks with it;
-a contact on its own (no device) is numbered as the first of its kind. The same in a project
-of IEC 60617 symbols: the IEC contacts are numbered on their device whatever its letters (K101's
-first NO is 13-14). The numbers show beside
-its pins (Shown on the drawing, <b>Pin names</b>, hides them on a copy), in the list under its
-device (<b>NO 13-14 6-D3</b>), in Trace (<b>NO contact 13-14</b>), in the wiring lists
-(<b>CR101:13</b>) and on the terminal wire labels, and go to DXF as the attributes TERM01 and
-TERM02 (AutoCAD Electrical's names for a symbol's pin numbers), which a DXF opened again
-keeps. Copy and Paste: a copy keeps its numbers unless its device has them already, then it
-takes the next free pair (a copy of 13-14 on the same coil is 23-24, or 33-34 when 21-22 is
-taken too); the same when a contact is linked to another device (Belongs to) or links itself
-to a device that took its tag. Type your own in its <b>Pin numbers</b> (double-click it, or the
+(1-2 normally closed, 3-4 normally open, 5-6 a timed NC, 7-8 a timed NO).</li>
+<li><b>Which pair a contact gets:</b> a device's first NO contact is <b>13-14</b> and its first NC
+<b>21-22</b>, whichever you draw first, as a contactor's own auxiliary contacts are marked;
+every other contact takes the lowest number no contact of that device uses, on any sheet: a
+second NC is <b>31-32</b>, then an NO <b>43-44</b>; a second NO before any NC is <b>23-24</b>;
+a timer's timed NO <b>17-18</b>. An overload contact (Overload contact NC) is <b>95-96</b>, an
+overload's NO <b>97-98</b>, while those are free on its device.</li>
+<li><b>Pushbuttons and switches:</b> a pushbutton, an emergency stop, a selector switch or a
+limit switch is numbered on itself (13-14 for an NO, 21-22 for an NC) and its contact blocks
+with it; a contact on its own (no device) is numbered as the first of its kind.</li>
+<li><b>IEC projects:</b> the same in a project of IEC 60617 symbols: the IEC contacts are
+numbered on their device whatever its letters (K101's first NO is 13-14).</li>
+<li><b>Where they show:</b> beside its pins (Shown on the drawing, <b>Pin names</b>, hides them
+on a copy), in the list under its device (<b>NO 13-14 6-D3</b>), in Trace (<b>NO contact
+13-14</b>), in the wiring lists (<b>CR101:13</b>) and on the terminal wire labels.</li>
+<li><b>In DXF:</b> they go to DXF as the attributes TERM01 and TERM02 (AutoCAD Electrical's
+names for a symbol's pin numbers), which a DXF opened again keeps.</li>
+<li><b>Copies:</b> with Copy and Paste, a copy keeps its numbers unless its device has them
+already, then it takes the next free pair (a copy of 13-14 on the same coil is 23-24, or 33-34
+when 21-22 is taken too); the same when a contact is linked to another device (Belongs to) or
+links itself to a device that took its tag.</li>
+<li><b>Typing your own:</b> type them in its <b>Pin numbers</b> (double-click it, or the
 Properties panel): two numbers, <code>13-14</code> or <code>13 14</code>; they are kept as
-typed, and left blank it shows its block's (1-2). When you rename a contact block's pins
-(Block properties), its copies that the program numbered show the new names. Numbers you typed
-stay as they are, and so do numbers in a form the program never gives, such as A1-A2, in
-drawings made before 0.36.1. Contactor power contacts (L1-T3), coils
-(A1, A2) and terminals keep their own names. Drawings made before 0.28 keep their contacts'
-1 and 2: nothing is renumbered when they are opened, moved or edited.</li>
+typed, and left blank it shows its block's (1-2).</li>
+<li><b>Renamed pins:</b> when you rename a contact block's pins (Block properties), its copies
+that the program numbered show the new names. Numbers you typed stay as they are.</li>
+<li><b>Not numbered:</b> contactor power contacts (L1-T3), coils (A1, A2) and terminals keep
+their own names.</li>
+<li><b>Older drawings:</b> drawings made before 0.28 keep their contacts' 1 and 2: nothing is
+renumbered when they are opened, moved or edited. Numbers in a form the program never gives,
+such as A1-A2, in drawings made before 0.36.1, stay as they are.</li>
 </ul>
 <h3 id="dashed-box-and-dashed-polygon">Dashed box and Dashed polygon</h3>
 <ul>
@@ -2775,28 +2785,31 @@ numbers and cross-references.</li>
 Schematic settings...; off to start): a wire on a PLC module's input or output point (a
 terminal marked <b>IN n</b>, <b>OUT n</b> or <b>IN-n</b>; not V, C, RTN or other power and
 common terminals) is numbered by that point's address, as if typed: the whole wire, up to
-the devices it lands on. The address is the one <b>Import I/O list...</b> brought in for the
-point, as the list writes it (Local:3:O.Data.0); otherwise it is made from the module's
-<b>SLOT</b> and the point: <b>O:3/0</b> for output 0 of slot 3, <b>I:2/7</b> for input 7 of
-slot 2 (a continued piece uses its module's SLOT). A <b>PLC input</b> or <b>PLC output</b>
-point's wire takes the point's <b>address</b> (ADDR). A module with no SLOT and no address
-kept leaves its wires numbered as usual (by page), and the command line says so when it starts:
-<b>PLC1503 (page 15) has no SLOT: the wires on its I/O points take page numbers, not their
-addresses</b>; double-click the module and type its SLOT, and its wires take their
-addresses. <b>...with the page in front</b> (on to start) puts the page of the module's point
-before the address, so the number shows where the wire starts: <b>6-O:7/4</b> for output 4 of
-slot 7 drawn on page 6; turn it off for the address alone. An analog channel with both its
-voltage and its current terminal wired (a 1756-OF8's <b>VOUT-4</b> and <b>IOUT-4</b>, both
-channel 4) numbers the two wires with <b>V</b> and <b>I</b> after the address,
-<b>6-O:7/4V</b> and <b>6-O:7/4I</b>; with only one of them wired, its wire takes the address
-alone. A channel's return (RTN) is not a point: its wire is numbered as usual. A locked number
-(typed by hand) stays. A wire on
-two points takes the first of their addresses in order that no other wire has: beside a wire
-on I:2/7 alone, a wire on I:2/6 and I:2/7 is I:2/6, and a wire on I:2/7 and I:2/8 is I:2/8.
-Two separate wires with no other address to take (two modules both slot 3, two wires on one
-terminal) both take it and are marked as duplicates, never joined. Changing
-the setting, a SLOT or an address renumbers them with that change; turned off, they take
-page numbers again.</li>
+the devices it lands on. A locked number (typed by hand) stays. Changing the setting, a SLOT or
+an address renumbers them with that change; turned off, they take page numbers again.</li>
+<li><b>Which address:</b> the one <b>Import I/O list...</b> brought in for the point, as the list
+writes it (Local:3:O.Data.0); otherwise it is made from the module's <b>SLOT</b> and the point:
+<b>O:3/0</b> for output 0 of slot 3, <b>I:2/7</b> for input 7 of slot 2 (a continued piece uses
+its module's SLOT). A <b>PLC input</b> or <b>PLC output</b> point's wire takes the point's
+<b>address</b> (ADDR).</li>
+<li><b>A module with no SLOT</b> and no address kept leaves its wires numbered as usual (by
+page), and the command line says so when it starts: <b>PLC1503 (page 15) has no SLOT: the wires
+on its I/O points take page numbers, not their addresses</b>; double-click the module and type
+its SLOT, and its wires take their addresses.</li>
+<li><b>...with the page in front</b> (on to start) puts the page of the module's point before
+the address, so the number shows where the wire starts: <b>6-O:7/4</b> for output 4 of slot 7
+drawn on page 6; turn it off for the address alone.</li>
+<li><b>Analog channels:</b> an analog channel with both its voltage and its current terminal
+wired (a 1756-OF8's <b>VOUT-4</b> and <b>IOUT-4</b>, both channel 4) numbers the two wires with
+<b>V</b> and <b>I</b> after the address, <b>6-O:7/4V</b> and <b>6-O:7/4I</b>; with only one of
+them wired, its wire takes the address alone. A channel's return (RTN) is not a point: its wire
+is numbered as usual.</li>
+<li><b>A wire on two points</b> takes the first of their addresses in order that no other wire
+has: beside a wire on I:2/7 alone, a wire on I:2/6 and I:2/7 is I:2/6, and a wire on I:2/7 and
+I:2/8 is I:2/8.</li>
+<li><b>Same address twice:</b> two separate wires with no other address to take (two modules
+both slot 3, two wires on one terminal) both take it and are marked as duplicates, never
+joined.</li>
 <li>Wire numbers go into PDF and DXF exports as text.</li>
 </ul>
 
@@ -3398,34 +3411,39 @@ picks them as usual, and Shift+click is a click as ever.</li>
 <h3 id="drafting-aids">Drafting aids</h3>
 <ul>
 <li><b>Object snap</b> (F3, OSNAP), as AutoCAD's: near the cursor, points snap onto objects;
-a yellow marker in AutoCAD's shape and the snap's name show which. The snaps:
-<b>Endpoint</b> (END), <b>Midpoint</b> (MID), <b>Center</b> (CEN), <b>Geometric center</b>
-(GCE: the middle of a closed polyline), <b>Node</b> (NOD: symbol pins, dimension points),
-a dimension's line snapping at its ends (Endpoint, as its extension lines' outer ends) and
-middle (Midpoint),
-<b>Quadrant</b> (QUA), <b>Intersection</b> (INT: where two lines, arcs or edges cross, a
-footprint's lines and the edges of wire duct and DIN rail included), <b>Insertion</b> (INS:
-blocks and text, a dimension's text too),
-<b>Perpendicular</b> (PER: square to a line, or on a circle in line with its center, from the
-last point), <b>Tangent</b> (TAN: touching a circle or arc, from the last point) and
-<b>Nearest</b> (NEA: the closest point on any object). And three that follow what the cursor
-has hovered over, as AutoCAD's tracking (a small green cross marks what was picked up):
-<b>Extension</b> (EXT: hover over a line's end, then move along the line past it: a dotted line
-follows it out; and, as AutoCAD's object snap tracking, hover over a wire's end, a pin, an
-intersection, a midpoint, a center or a quadrant and the points straight across and straight
-up or down from it snap (to center text under a box, hover the middle of the box's edge, then
-move straight down), first where
-that line meets the one you are drawing: draw a wire across, hover over another wire's end
-above, and the wire stops exactly under it; where such a line, or a line's extension, crosses
-a line, a wire or a circle, that crossing snaps too), <b>Parallel</b> (PAR: hover over a line, then move roughly its way from the
-last point: the new line runs parallel to it) and <b>Apparent intersection</b> (APP: hover
-over two lines, then near where they would meet if they were longer; or a line and a circle or
-arc, where the line extended would meet it; with <b>Ortho</b> on, the line straight across or
-up and down from the last point counts too: hover over a circle, or a line, and the point
-lands exactly where your Ortho line meets it or its extension). When several are in reach,
-ends, intersections, insertion points and pins go first, then centers and quadrants, then
-midpoints, then tracking, then Nearest; Perpendicular and Tangent go with centers only when
-their point is close to the mouse (farther, Nearest under the mouse wins).</li>
+a yellow marker in AutoCAD's shape and the snap's name show which.</li>
+<li><b>The point snaps:</b> <b>Endpoint</b> (END), <b>Midpoint</b> (MID), <b>Center</b> (CEN),
+<b>Geometric center</b> (GCE: the middle of a closed polyline), <b>Node</b> (NOD: symbol pins,
+dimension points), <b>Quadrant</b> (QUA), <b>Intersection</b> (INT: where two lines, arcs or
+edges cross, a footprint's lines and the edges of wire duct and DIN rail included),
+<b>Insertion</b> (INS: blocks and text, a dimension's text too), <b>Perpendicular</b> (PER:
+square to a line, or on a circle in line with its center, from the last point), <b>Tangent</b>
+(TAN: touching a circle or arc, from the last point) and <b>Nearest</b> (NEA: the closest point
+on any object). A dimension's line snaps at its ends (Endpoint, as its extension lines' outer
+ends) and middle (Midpoint).</li>
+<li><b>Tracking snaps:</b> three follow what the cursor has hovered over, as AutoCAD's tracking
+(a small green cross marks what was picked up): Extension, Parallel and Apparent
+intersection.</li>
+<li><b>Extension</b> (EXT): hover over a line's end, then move along the line past it: a dotted
+line follows it out. Where such a line, or a line's extension, crosses a line, a wire or a
+circle, that crossing snaps too.</li>
+<li><b>Straight across and up or down:</b> as AutoCAD's object snap tracking, Extension also
+picks up a wire's end, a pin, an intersection, a midpoint, a center or a quadrant you hover
+over: the points straight across and straight up or down from it snap, first where that line
+meets the one you are drawing. Draw a wire across, hover over another wire's end above, and
+the wire stops exactly under it; to center text under a box, hover the middle of the box's
+edge, then move straight down.</li>
+<li><b>Parallel</b> (PAR): hover over a line, then move roughly its way from the last point: the
+new line runs parallel to it.</li>
+<li><b>Apparent intersection</b> (APP): hover over two lines, then near where they would meet if
+they were longer; or a line and a circle or arc, where the line extended would meet it. With
+<b>Ortho</b> on, the line straight across or up and down from the last point counts too: hover
+over a circle, or a line, and the point lands exactly where your Ortho line meets it or its
+extension.</li>
+<li><b>Which snap wins:</b> when several are in reach, ends, intersections, insertion points and
+pins go first, then centers and quadrants, then midpoints, then tracking, then Nearest;
+Perpendicular and Tangent go with centers only when their point is close to the mouse
+(farther, Nearest under the mouse wins).</li>
 <li><b>What you are drawing snaps too</b>: the corners and sides of a polyline or a dashed
 polygon already clicked, before it is finished (to close a shape on its first corner, or line
 a corner up with an earlier side).</li>
@@ -3743,20 +3761,25 @@ Perpendicular), and Align objects.</li>
 <li><b>Bill of materials...</b> (Reports menu, Output tab: Reports) lists every part the project
 uses, once, with how many: one line per manufacturer and catalog number, with the
 description, the tags (CR1, CR2...) and the sheets they are on, smallest first, Roman pages
-before numbered ones (i, ii, 1, 2, 10; Panel materials lists its sheets the same way). A device and its panel
-footprint share a tag, so they are one part (the manufacturer, catalog number and description
-come from whichever has them); a contact belongs to its device and has no line of its own.
-Only tagged parts are listed: a block without a tag (an off-sheet connector, a ground, a
-footprint placed with none) is not a part, while a device still waiting for its number (CR?)
-is. A strip's terminal footprints, tagged TB1 and numbered, are a part each (TB1-1,
-TB1-2...). An AutoCAD Electrical schematic component brought in with a DXF or DWG (its TAG1:
-CR1, M1) is a part; its contacts (TAG2) are not. Tagged parts without a catalog number are
-listed by their block's name, or left out with the box unticked. Jumpers are listed by
-catalog number (without one, by their poles and pitch). DIN rail and wire duct come last, as
-the stock lengths to buy (Panel materials has their cuts). The lines are numbered: a
-leader's balloon (Leader, B) can show a part's item number on the panel. <b>Save as
-CSV or Excel...</b> writes it for a spreadsheet or a purchase order. Give parts their manufacturer and
-catalog number by double-clicking them, or through a part from the library.</li>
+before numbered ones (i, ii, 1, 2, 10; Panel materials lists its sheets the same way). Give
+parts their manufacturer and catalog number by double-clicking them, or through a part from the
+library.</li>
+<li><b>A device and its footprint</b> share a tag, so they are one part (the manufacturer,
+catalog number and description come from whichever has them); a contact belongs to its device
+and has no line of its own.</li>
+<li><b>What counts as a part:</b> only tagged parts are listed: a block without a tag (an
+off-sheet connector, a ground, a footprint placed with none) is not a part, while a device still
+waiting for its number (CR?) is. A strip's terminal footprints, tagged TB1 and numbered, are a
+part each (TB1-1, TB1-2...). An AutoCAD Electrical schematic component brought in with a DXF or
+DWG (its TAG1: CR1, M1) is a part; its contacts (TAG2) are not.</li>
+<li><b>No catalog number:</b> tagged parts without a catalog number are listed by their block's
+name, or left out with the box unticked. Jumpers are listed by catalog number (without one, by
+their poles and pitch).</li>
+<li><b>DIN rail and wire duct</b> come last, as the stock lengths to buy (Panel materials has their
+cuts).</li>
+<li><b>Item numbers:</b> the lines are numbered: a leader's balloon (Leader, B) can show a part's
+item number on the panel.</li>
+<li><b>Save as CSV or Excel...</b> writes it for a spreadsheet or a purchase order.</li>
 <li><b>Panel materials...</b> (Panel tab: Reports) lists the project's rail and duct per size and part:
 the pieces and their cut lengths, the total length, and how many stock lengths that takes
 (the cuts packed into stock lengths, longest first; saw cuts take no width). <b>Save as
