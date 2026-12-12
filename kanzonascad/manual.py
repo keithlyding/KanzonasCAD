@@ -3386,7 +3386,7 @@ in model space do.</li>
 leaders and dimension text you make in KanzonasCAD are <b>paper-sized</b>: new text at 1/8 inch prints 1/8 inch high
 whatever the scale. Changing a sheet's scale changes their heights with it (in one undoable
 step). A symbol's attributes print at the size its block gives them (Edit block), as its tag
-prints at the project's Tag height (before 0.37.3 they printed smaller on a sheet at 1:2 or
+prints at the project's Tag height (before 0.37.4 they printed smaller on a sheet at 1:2 or
 smaller; such a sheet's attributes grow to their size on paper when the project is opened).
 Text, dimensions and leaders that came with a DXF or DWG are <b>drawing-sized</b>: the
 program that drew them sized them for the drawing, so they keep their size in it when the
