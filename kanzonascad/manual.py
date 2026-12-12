@@ -4200,9 +4200,9 @@ not search or arcs (words outside quotes are found inside others too). The
 places found replace the contents on the left (click one to go there), every place in the
 chapter shown is marked, and Enter or F3 goes to the next one, Shift+Enter or Shift+F3 to the
 one before ("3 of 17"), from chapter to chapter.</li>
-<li><b>Back</b> and <b>Forward</b> (Alt+Left, Alt+Right) go through the places you visited;
-<b>A&minus;</b> and <b>A+</b> (Ctrl+minus, Ctrl+plus, or Ctrl and the mouse wheel) change the
-text size, which is remembered.</li>
+<li><b>Back</b> and <b>Forward</b> (Alt+Left, Alt+Right) go through the places you visited.</li>
+<li><b>Text size:</b> <b>A&minus;</b> and <b>A+</b> (Ctrl+minus, Ctrl+plus, or Ctrl and the
+mouse wheel) make the text smaller or larger. It starts at 12 points and is remembered.</li>
 <li><b>All commands</b>, the last chapter, lists every command: the command line's, with their
 short names, then each menu's, with its shortcut and what it does. It is made from the menus
 when the manual opens, so it always matches them.</li>

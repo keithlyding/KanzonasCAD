@@ -31,6 +31,8 @@ build fails without them.
   showing their number.
 
 **Fixed**
+- In the user manual, A+ and A- change the text size again (they only changed the margins).
+  The text starts larger, 12 points, and keeps the size you choose.
 - Check project no longer says a source arrow is on two wires when its wire passes through a
   feed-through terminal with the same wire number on both sides.
 
