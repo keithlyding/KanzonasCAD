@@ -10930,6 +10930,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         for e, g, num in zip(picked, got, nums):
             assert g.attrs.get("TAG") == target, "a terminal's Tag typed %s: %s" % (
                 target, g.attrs.get("TAG"))
+            if e.attrs["TAG"].strip().upper() == target:
+                # (one on that strip already is left as it is, a link kept from a strip symbol
+                # since erased too: a leftover, as tags.py keeps them)
+                assert g.to_dict() == e.to_dict(), "a terminal on %s already was changed" % target
+                continue
             assert g.attrs.get("PARENT") == (dev.attrs.get("DEV") if dev is not None else None), \
                 "a terminal moved to %s linked to %r" % (target, g.attrs.get("PARENT"))
             assert num not in held, "a terminal moved to %s took its number %s, held" % (
