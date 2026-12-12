@@ -12808,6 +12808,9 @@ def type_in_cmds(v, win):
 
 
 # ---- 3. files --------------------------------------------------------------------------------
+BAD_LAYER = "480V BLK-3/0"           # (a layer name AutoCAD refuses, as the owner's)
+
+
 def mixed_project(win):
     """A project with every kind of object: wires and a bus, symbols (contacts on a coil,
     3-pole, terminals), text, lines, circles, arcs, a crossing, a double landing, panel sheet
@@ -13019,6 +13022,11 @@ def mixed_project(win):
         ed.layer("CHECKING", None, M.Layer("CHECKING", "#ff8000", plot=False).to_dict())
         ed.add(s, M.Text((25, 13), "CHECK THIS RUNG", 0.1, layer="CHECKING"))
         ed.add(s, M.Line((25, 12.8), (28, 12.8), layer="CHECKING"))
+        # (0.37.1: a wire layer named as the owner's, with a / that a DXF layer name can't
+        # hold, and a line on it: Export to DXF stopped there)
+        ed.layer(BAD_LAYER, None, M.Layer(BAD_LAYER, "#ff0000", awg="3/0", wire_color="BLK",
+                                          wire=True).to_dict())
+        ed.add(s, M.Line((25, 14), (29, 14), layer=BAD_LAYER))
     # (0.33) a detail view: the panel's footprints round (30, 20), on the first sheet at twice
     # the panel's scale; its texts filled in when the edit closes
     with p.edit("Detail view") as ed:
@@ -13392,6 +13400,12 @@ def files(log, out):
         fileio.export_dxf(p, s, dxf)
         ents, rep = fileio.read_dxf(dxf)
         assert len(ents) >= len(s.entities), (s.title, len(ents), len(s.entities))
+        if any(e.layer == BAD_LAYER for e in s.entities.values()):
+            # (worked out here: AutoCAD refuses < > / \ " : ; ? * = ` in a layer's name)
+            out_name = "".join("_" if ch in '<>/\\":;?*=`' else ch for ch in BAD_LAYER)
+            assert any(isinstance(e, M.Line) and e.layer == out_name for e in ents), \
+                "DXF: the line on %s isn't on %s" % (BAD_LAYER, out_name)
+            notes.append("a layer AutoCAD can't name, out to DXF")
         dxf_groups_back(s, ents)
         # (0.20: every symbol and footprint out as a block and back as the same one, its tag
         # and its pins where they were; worked out from the sheet, not the export)
