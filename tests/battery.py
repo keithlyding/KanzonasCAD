@@ -8581,9 +8581,34 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 for i in ids:
                     bb = G.bbox_union(bb, sh.entities[i].bbox())
                 base = (bb[0], bb[1])
-            v.run(C.CopyCmd)
-            type_in(v, fmt(base), fmt(o))
-            finish()
+            doc = norm(p.to_dict())
+            msgs = []
+            v.messaged.connect(msgs.append)
+            try:
+                v.run(C.CopyCmd)
+                type_in(v, fmt(base), fmt(o))
+                finish()
+            finally:
+                v.messaged.disconnect(msgs.append)
+            if any("would pass through pin" in m for m in msgs):
+                # (refused: a copy leaves no wire's run through a pin, as Move and paste do;
+                # the long battery, 0.37, seed 8773, step 1463. Worked out here: a wire of the
+                # copy, where it would go, runs through a pin of a symbol of the sheet or of the
+                # copy, not at its ends; and nothing changed)
+                assert norm(p.to_dict()) == doc, "copy refused, yet the drawing changed"
+                tol = 1e-6 * max(1.0, k)
+                dx, dy = o[0] - base[0], o[1] - base[1]
+                pins = [q for x in sh.inserts() for _n, q in x.pin_points()] + [
+                    (q[0] + dx, q[1] + dy) for i in ids if isinstance(sh.entities[i], M.Insert)
+                    for _n, q in sh.entities[i].pin_points()]
+                hit = any(G.dist_to_segment(q, a, b) <= tol and all(
+                    G.dist(q, y) > tol for y in (pts[0], pts[-1]))
+                    for i in ids if isinstance(sh.entities[i], M.Wire)
+                    for pts in ([(x + dx, y + dy) for x, y in sh.entities[i].points],)
+                    for a, b in zip(pts, pts[1:]) for q in pins)
+                assert hit, "copy refused through a pin, yet no wire of it runs through one"
+                BC.CHECKED["UDT copy refused: a wire's run through a pin"] += 1
+                return
         else:
             if not win.copy_clip():
                 return
