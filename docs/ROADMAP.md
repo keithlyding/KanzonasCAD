@@ -744,7 +744,8 @@ nobody understands).
     lead-in in its middle is split; the window is template 3.0.4. Then the rework, a few topics
     at a time, each read by Kanzonas-Site: part 1 (0.37.8) Bus, Off-sheet connectors,
     Terminals, Wire layers, Which device a footprint is; part 2 (0.37.9) Wire gauge and color,
-    Schematic symbols, a symbol's window, Edit block.
+    Schematic symbols, a symbol's window, Edit block; part 3 (0.37.10) DIN rail snapping, the
+    1769 modules, Fan in/out, the Library popup, IEC 60617 symbols.
   - **Edit commands let go** (0.37.2, the owner, Dec 12 2026: Copy first, "after copying, the
     object being copied needs to get unselected automatically"; asked whether the others should
     too: "Yes, all of them"): Move, Copy, Rotate, Scale, Mirror and Array end with nothing

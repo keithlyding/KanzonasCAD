@@ -697,60 +697,67 @@ to be wired, named as Rockwell names them (Not used, No Connect, NC; (blank) whe
 the 1734 ones (0 to 7) as printed on their terminal blocks; the 5069 ones 0 to 17 (printed on
 the 5069-IB16's block; on the 5069-OB16's the same 18 positions counted from the top, as its
 diagram prints no numbers).</li>
-<li><b>When they came:</b> the M12 connectors in 0.31.1; the motor protection breaker, the
-electronic overload, the 3-position selector, the pilot light with color letter and the whole
-PLC modules in 0.29; the pushbutton lamp in 0.31.16.</li>
-<li><b>The 1769 modules' numbers are positions, not printed
-numbers</b>: Rockwell prints no screw numbers on a 1769 terminal block, so its 18 positions are
-numbered 1 to 18 from the top, the right and left columns taken in turn, as the door label lays
-them out; the 1769-OF2's blacked-out positions (1 to 4 and 15 to 18, no screw) have no pin.
-Each module's description names the Rockwell publication and page its terminals are from
-(installation instructions and user manuals of 2000 to 2022): check them against the module's
-door label before wiring. An analog channel's voltage and current terminals (VOUT-0 and
+<li><b>The 1769 modules' numbers are positions, not printed numbers</b>: Rockwell prints no
+screw numbers on a 1769 terminal block, so its 18 positions are numbered 1 to 18 from the top,
+the right and left columns taken in turn, as the door label lays them out; the 1769-OF2's
+blacked-out positions (1 to 4 and 15 to 18, no screw) have no pin.</li>
+<li><b>Check against the door label:</b> each module's description names the Rockwell
+publication and page its terminals are from (installation instructions and user manuals of
+2000 to 2022): check them against the module's door label before wiring. Edit block renames
+any terminal.</li>
+<li><b>Analog channels:</b> an analog channel's voltage and current terminals (VOUT-0 and
 IOUT-0, V in 0+ and I in 0+) are both that channel's point; its returns (i RTN-0, V/I in 0-)
-are not points. The 1756-IF8 is drawn for single-ended wiring (channel x on IN-x). The 1734 POINT
-I/O modules from before 0.29 keep their terminals 0 to 7. Edit block renames any terminal.
-Numbering wires by their PLC address and <b>Import I/O
+are not points. The 1756-IF8 is drawn for single-ended wiring (channel x on IN-x).</li>
+<li><b>Addresses and screw numbers:</b> numbering wires by their PLC address and <b>Import I/O
 list...</b> go by the point written beside the pin, not by the pin's name (position 11 of a
 1769-IQ16 in slot 4, IN 8, is I:4/8); the wiring list and the terminal wire labels name a
-module's pin by its screw number (<b>K201:11</b>, <b>PLC201:11</b>). Every symbol is drawn by
-KanzonasCAD from the standard conventions, none copied from a maker's or another program's
-drawings.
-A symbol of yours with the same name replaces a built-in one.</li>
+module's pin by its screw number (<b>K201:11</b>, <b>PLC201:11</b>).</li>
+<li><b>A symbol of yours</b> with the same name replaces a built-in one.</li>
+<li><b>Drawn here:</b> every symbol is drawn by KanzonasCAD from the standard conventions, none
+copied from a maker's or another program's drawings.</li>
+<li><b>When they came:</b> the M12 connectors in 0.31.1; the motor protection breaker, the
+electronic overload, the 3-position selector, the pilot light with color letter and the whole
+PLC modules in 0.29; the pushbutton lamp in 0.31.16. The 1734 POINT I/O modules from before 0.29 keep
+their terminals 0 to 7.</li>
 </ul>
 <h3 id="iec-60617-symbols">IEC 60617 symbols</h3>
 <ul>
 <li><b>IEC 60617 symbols</b>: a project can draw with IEC symbols instead of JIC ones:
 <b>Symbol standard</b> in Project properties (Schematic tab, also Schematic settings...), JIC/NFPA
 (US) or IEC 60617. Every project from before 0.29, and a new one, is JIC (a template saved
-with IEC gives new projects IEC). The IEC set, in the IEC categories, each named "(IEC)":
-relay, contactor and timer coils (a rectangle; the timer's with its delay box), make and break
-contacts and on-delay timed ones, pushbuttons (make, break), emergency stop, two-position
-selector switch, pushbutton contact blocks, fuse, circuit breaker and disconnector 1-pole,
-thermal overload and its break contact, indicator lamp, motor (M 1~), solenoid valve coil,
-control transformer, 3-pole circuit breaker, disconnector, fuses, contactor main contacts and
-thermal overload, motor 3-phase (M 3~), terminal and protective earth. In an IEC project,
-<b>Insert symbol...</b> offers these in place of the JIC symbols they stand for, and in a JIC
-project the JIC ones; the program's other symbols (PLC modules, drives, power supply,
-distribution blocks, connectors and arrows) and your own are offered in both. They are laid out
-as the JIC ones are, for horizontal rungs (pins left and right, 1/2 inch apart; three-pole ones
-with L1/T1 on top). In an IEC project, device tags are made of <b>IEC 81346-2 letters</b>
+with IEC gives new projects IEC).</li>
+<li><b>The IEC set</b>, in the IEC categories, each named "(IEC)": relay, contactor and timer
+coils (a rectangle; the timer's with its delay box), make and break contacts and on-delay timed
+ones, pushbuttons (make, break), emergency stop, two-position selector switch, pushbutton
+contact blocks, fuse, circuit breaker and disconnector 1-pole, thermal overload and its break
+contact, indicator lamp, motor (M 1~), solenoid valve coil, control transformer, 3-pole circuit
+breaker, disconnector, fuses, contactor main contacts and thermal overload, motor 3-phase (M
+3~), terminal and protective earth. They are laid out as the JIC ones are, for horizontal rungs
+(pins left and right, 1/2 inch apart; three-pole ones with L1/T1 on top).</li>
+<li><b>What Insert symbol offers:</b> in an IEC project, <b>Insert symbol...</b> offers these in
+place of the JIC symbols they stand for, and in a JIC project the JIC ones; the program's other
+symbols (PLC modules, drives, power supply, distribution blocks, connectors and arrows) and your
+own are offered in both.</li>
+<li><b>Tag letters:</b> in an IEC project, device tags are made of <b>IEC 81346-2 letters</b>
 instead of the US prefixes (Device tags, below): K601 for a relay, Q601 for a contactor, S601
 for a pushbutton, X601 for a terminal strip; the JIC and other symbols placed in it too.
-Contacts, cross-references, terminals, wire numbers and reports work the same. Changing the
-standard leaves the symbols already placed as they are. When unlocked devices have tags made of
-the other standard's letters, OK asks <b>Retag the unlocked devices with the IEC 81346-2
-letters?</b> (or the JIC letters, going back): <b>Yes</b> gives them all the new letters, each
-keeping its page and count when that number is free (CR601 becomes K601; of a relay CR601 and
-a timer TR601, the second in the sheet's order becomes K602), in the same single Undo step as the change of standard; their contacts, terminals
-(TB601-1 becomes X601-1), cross-references and arrows follow, and locked tags are never
-changed. <b>No</b> keeps their tags (Renumber sheet gives a sheet's the new letters later).
-<b>Cancel</b> cancels the whole Project properties change. With no such tags it doesn't ask,
-nor with Number tags automatically on: the unlocked devices then take the new letters in the
-same step.
-A device or contact with no tag yet shows the project's letter and a question mark: K?, X?,
-Q? in an IEC project (CR?, TB? in a JIC one), and so does every report that names it (the
-wire list, the terminal strip list and plan, the device wiring list, the pull list).</li>
+Contacts, cross-references, terminals, wire numbers and reports work the same.</li>
+<li><b>Changing the standard</b> leaves the symbols already placed as they are. When unlocked
+devices have tags made of the other standard's letters, OK asks <b>Retag the unlocked devices
+with the IEC 81346-2 letters?</b> (or the JIC letters, going back). With no such tags it doesn't
+ask, nor with Number tags automatically on: the unlocked devices then take the new letters in
+the same step.</li>
+<li><b>Yes</b> gives them all the new letters, each keeping its page and count when that number
+is free (CR601 becomes K601; of a relay CR601 and a timer TR601, the second in the sheet's order
+becomes K602), in the same single Undo step as the change of standard; their contacts,
+terminals (TB601-1 becomes X601-1), cross-references and arrows follow, and locked tags are
+never changed.</li>
+<li><b>No</b> keeps their tags (Renumber sheet gives a sheet's the new letters later).
+<b>Cancel</b> cancels the whole Project properties change.</li>
+<li><b>No tag yet:</b> a device or contact with no tag yet shows the project's letter and a
+question mark: K?, X?, Q? in an IEC project (CR?, TB? in a JIC one), and so does every report
+that names it (the wire list, the terminal strip list and plan, the device wiring list, the pull
+list).</li>
 </ul>
 <h3 id="panel-footprints">Panel footprints</h3>
 <ul>
@@ -827,32 +834,42 @@ copies stay as they are and the command line says which.</li>
 <p>The <b>Library</b> opens as a popup window, as AutoCAD Electrical's icon menu does, so the
 drawing keeps the whole width: <b>Insert symbol...</b> (Schematic tab) opens it on its Symbols,
 <b>Insert footprint...</b> (Panel tab) on its Footprints, and <b>Library...</b> (Library menu)
-as you left it; its Parts tab lists your parts. Type in its search box to find one.
-Double-click a symbol or footprint (or select it and click <b>Insert</b>): the popup gets out
-of the way and you click where it goes; type R to turn it 90 degrees, F to flip it
-horizontally (left and right swap) or V to flip it vertically (upside down) first, as it is
-on the drawing however it is turned.
-Once it is placed, <b>Enter</b> (or Space) inserts the same symbol again, with a tag of its
-own.
-A symbol with pins is held by its <b>first pin</b> (L1 on a 3-pole device, 1 on a contact, A1 on
-a coil): the point you click is where that pin goes, so click the pin or wire it is to join (a
-3-pole fuse clicked on a disconnect's T1 meets T1, T2 and T3 with its L1, L2 and L3). The
-command line says which pin it is held by; type B to hold it by the next pin, and after the
-last, by its base point (the middle of the library's symbols). Footprints are placed by their
-base point. Once placed, a symbol's grip (the one that moves it) is its first pin too, where
-a wire joins it, not its middle. Turned (R) and flipped (F, V) as you like, a symbol with several pins clicked onto
-wires or pins flips itself when that lands more of its pins: a 3-pole symbol turned either way
-onto a bus running up and down lands every pole on its own wire (the preview shows it as it
-will go). The popup opens again where you last put it. The JIC symbols' tags sit at one
-height above the wire (all the three-pole devices at one, all the one-line symbols at
-another), so the tags of symbols side by side line up; a project started before 0.16 takes
-the new heights with <b>Update blocks from library...</b>. A symbol turned sideways shows its
-tag beside it, read across, starting at its spot and running away from the symbol (clear of
-its poles), and its ratings (Rating, Amps, Volts...) one under the other from their first
-spot, read across too. Select a symbol to see a grip on its tag (and on a Rating or other attribute it
-shows at one spot): drag it anywhere, and it stays there on that copy, following the symbol
-when it is moved or turned (Undo puts it back). In the Parts tab, Insert asks whether to place
-the part's symbol or its footprint.</p>
+as you left it; its Parts tab lists your parts. Type in its search box to find one. The popup
+opens again where you last put it.</p>
+<ul>
+<li><b>Placing one:</b> double-click a symbol or footprint (or select it and click
+<b>Insert</b>): the popup gets out of the way and you click where it goes. In the Parts tab,
+Insert asks whether to place the part's symbol or its footprint.</li>
+<li><b>Turning and flipping (R, F, V):</b> type R to turn it 90 degrees, F to flip it
+horizontally (left and right swap) or V to flip it vertically (upside down) first, as it is on
+the drawing however it is turned.</li>
+<li><b>Again (Enter):</b> once it is placed, <b>Enter</b> (or Space) inserts the same symbol
+again, with a tag of its own.</li>
+<li><b>Held by its first pin:</b> a symbol with pins is held by its first pin (L1 on a 3-pole
+device, 1 on a contact, A1 on a coil): the point you click is where that pin goes, so click the
+pin or wire it is to join (a 3-pole fuse clicked on a disconnect's T1 meets T1, T2 and T3 with
+its L1, L2 and L3). Footprints are placed by their base point.</li>
+<li><b>Another pin (B):</b> the command line says which pin it is held by; type B to hold it by
+the next pin, and after the last, by its base point (the middle of the library's
+symbols).</li>
+<li><b>Its grip:</b> once placed, a symbol's grip (the one that moves it) is its first pin too,
+where a wire joins it, not its middle.</li>
+<li><b>It flips to land:</b> turned (R) and flipped (F, V) as you like, a symbol with several
+pins clicked onto wires or pins flips itself when that lands more of its pins: a 3-pole symbol
+turned either way onto a bus running up and down lands every pole on its own wire (the preview
+shows it as it will go).</li>
+<li><b>Tags line up:</b> the JIC symbols' tags sit at one height above the wire (all the
+three-pole devices at one, all the one-line symbols at another), so the tags of symbols side by
+side line up.</li>
+<li><b>Turned sideways:</b> a symbol turned sideways shows its tag beside it, read across,
+starting at its spot and running away from the symbol (clear of its poles), and its ratings
+(Rating, Amps, Volts...) one under the other from their first spot, read across too.</li>
+<li><b>Moving a tag:</b> select a symbol to see a grip on its tag (and on a Rating or other
+attribute it shows at one spot): drag it anywhere, and it stays there on that copy, following
+the symbol when it is moved or turned (Undo puts it back).</li>
+<li><b>Projects started before 0.16</b> take the tag heights with <b>Update blocks from
+library...</b>.</li>
+</ul>
 <h3 id="saved-circuits">Saved circuits</h3>
 <p>A circuit you draw again and again (a motor starter rung, a 3-wire control, an E-stop
 string, a pilot light) can be kept in the library and placed whole, as AutoCAD Electrical's
@@ -2717,32 +2734,38 @@ refused with a message.</li>
 <li><b>Fan in/out</b> (FAN, FANINOUT, FIO; Draw menu, Schematic tab: On the wire): a cable's
 conductors fanned in at each end, as AutoCAD Electrical's fan-in/out markers. Select the
 wires of the conductors (or start it with them selected), then click the cable's point, where
-they meet. Each wire's end nearer that point gets a <b>Fan in/out marker</b> showing its
-conductor number, 1, 2, 3... from the left-hand side as seen going toward the point (top to
-bottom for wires coming in from the left), and from each marker a line to the point, drawn as a
-cable fans in: straight on the way the wires run, in at 45 degrees onto the line they all come
+they meet. One step to undo.</li>
+<li><b>Markers:</b> each wire's end nearer that point gets a <b>Fan in/out marker</b> showing
+its conductor number, 1, 2, 3... from the left-hand side as seen going toward the point (top to
+bottom for wires coming in from the left). The markers show their number, not a
+cross-reference. A wire whose end has a marker already is passed over.</li>
+<li><b>The lines to the point:</b> from each marker a line goes to the point, drawn as a cable
+fans in: straight on the way the wires run, in at 45 degrees onto the line they all come
 together on, and on from there as one line (turning square into the point when it is off to
 one side). When the wires are spread wider than they are from the point, the lines go straight
-to it instead. Each conductor's wire number stands just past its marker, over its line toward
-the point, so a port's numbers never print over each other.
-Then type the cable's name, or press Enter for the one offered: a cable waiting for its other
-end on another sheet, else the next free <b>W</b> with the page and two digits (W2101 on page
-21). At the cable's other end, do the same with the same name: the two markers of one cable
-and number are one wire, with one wire number through, as off-sheet connectors are. The
-markers show their number, not a cross-reference. The command line says how many conductors
-matched the other end, which are still waiting for it, and any number with more than two
-ends. A wire whose end has a marker already is passed over. One step to undo.
-<br>A connector's pins can be the conductors too, such as an IO-Link master's M12 port with
-its pins drawn in a square: while Fan in/out asks you to select, click one of the port's pins.
-It picks every pin of that port (the pins close together round it, not the next port's) and
-rings them; click a picked pin to leave it out, or pins of another port to add them, then
-press Enter and click the cable's point. The port's markers stand in a column on the cable's
-side of it, a quarter inch apart on paper and at least a quarter inch past its pins, numbered
-by the pin (pin 3 is conductor 3). Each pin gets a short wire to its marker, at 45 degrees and
-then straight, the pins farther from the cable passing outside the nearer ones, so the wires
-never cross the port or each other; from the column the lines go on to the point as above. A
-pin that already has a wire is left out: select that wire instead. Pins and wires can be
-mixed; then the conductors are numbered 1, 2, 3... in order.</li>
+to it instead.</li>
+<li><b>Wire numbers:</b> each conductor's wire number stands just past its marker, over its line
+toward the point, so a port's numbers never print over each other.</li>
+<li><b>The cable's name:</b> then type the cable's name, or press Enter for the one offered: a
+cable waiting for its other end on another sheet, else the next free <b>W</b> with the page and
+two digits (W2101 on page 21).</li>
+<li><b>The other end:</b> at the cable's other end, do the same with the same name: the two
+markers of one cable and number are one wire, with one wire number through, as off-sheet
+connectors are. The command line says how many conductors matched the other end, which are
+still waiting for it, and any number with more than two ends.</li>
+<li><b>A connector's pins as conductors:</b> a connector's pins can be the conductors too, such
+as an IO-Link master's M12 port with its pins drawn in a square: while Fan in/out asks you to
+select, click one of the port's pins. It picks every pin of that port (the pins close together
+round it, not the next port's) and rings them; click a picked pin to leave it out, or pins of
+another port to add them, then press Enter and click the cable's point. A pin that already has
+a wire is left out: select that wire instead.</li>
+<li><b>How a port is drawn:</b> the port's markers stand in a column on the cable's side of it,
+a quarter inch apart on paper and at least a quarter inch past its pins, numbered by the pin
+(pin 3 is conductor 3). Each pin gets a short wire to its marker, at 45 degrees and then
+straight, the pins farther from the cable passing outside the nearer ones, so the wires never
+cross the port or each other; from the column the lines go on to the point as above.</li>
+<li><b>Pins and wires mixed:</b> pins and wires can be selected together; then the conductors
+are numbered 1, 2, 3... in order.</li>
 <li>Project properties, Schematic: <b>Number wires</b> (on to start) and the height of wire
 numbers and cross-references.</li>
 </ul>
@@ -3691,24 +3714,29 @@ The block keeps only the pattern, never the values.</li>
 Properties..., written the same way (<code>IP = {{IPNET}}.{{IPHOST}}</code>). Each copy offers
 the line in its window's Shown on the drawing, unticked to start, and writes it under its tag
 when ticked, from its own values.</li>
-<li><b>Footprints snap onto DIN rail.</b> While you place a footprint (Insert), move it,
-copy it or drag it, once its <b>DIN rail point</b> (the middle of its rail clip) comes over a
-rail it locks onto the rail's centerline and slides along the rail with the mouse, whatever
-its base point is; a short yellow line and "On DIN rail" show it. Brought within about ten
-pixels of the end of a footprint already on that rail, it butts against it ("On DIN rail,
-against the next one"), as devices sit side by side on a real rail; a copy butts against the
-one it was copied from. It works on rails across and up and down, and on footprints turned
-either way. Take it off the rail by moving it away; with the object snaps off (F3) it isn't
-held at all. A point or distance you type (<code>@0,-0.5</code>, a length) is never pulled:
-the whole selection goes exactly as typed. A point you snap to wins: with the cursor on an object snap (an intersection on
-a duct's or rail's edge, an end), the part goes exactly where you snapped, held by the point
-you picked it up by, and isn't pulled onto the rail. Moving a rail together with what is on it moves them all as they are. A
-footprint's DIN rail point is the middle of its drawing unless its block says otherwise:
-parts whose clip isn't halfway up (many breakers, contactors, power supplies) get theirs in
-<b>Edit block...</b> (see <b>Changing a library block</b>); changing it there offers to
-move the copies already on a rail so they stay on it. The rail's own snaps still work
-for anything else: a mounting slot's center (Center, for an end stop or a screw), the middle
-of a long edge (Midpoint), its centerline (Nearest, Perpendicular), and Align objects.</li>
+<li><b>Footprints snap onto DIN rail.</b> While you place a footprint (Insert), move it, copy it
+or drag it, once its <b>DIN rail point</b> (the middle of its rail clip) comes over a rail it
+locks onto the rail's centerline and slides along the rail with the mouse, whatever its base
+point is; a short yellow line and "On DIN rail" show it. It works on rails across and up and
+down, and on footprints turned either way.</li>
+<li><b>Against the next one:</b> brought within about ten pixels of the end of a footprint
+already on that rail, it butts against it ("On DIN rail, against the next one"), as devices sit
+side by side on a real rail; a copy butts against the one it was copied from.</li>
+<li><b>Off the rail:</b> take it off the rail by moving it away; with the object snaps off (F3)
+it isn't held at all.</li>
+<li><b>Typed points:</b> a point or distance you type (<code>@0,-0.5</code>, a length) is never
+pulled: the whole selection goes exactly as typed.</li>
+<li><b>Snapped points:</b> a point you snap to wins: with the cursor on an object snap (an
+intersection on a duct's or rail's edge, an end), the part goes exactly where you snapped, held
+by the point you picked it up by, and isn't pulled onto the rail.</li>
+<li><b>Moving a rail</b> together with what is on it moves them all as they are.</li>
+<li><b>Where the clip is:</b> a footprint's DIN rail point is the middle of its drawing unless
+its block says otherwise: parts whose clip isn't halfway up (many breakers, contactors, power
+supplies) get theirs in <b>Edit block...</b> (see <b>Changing a library block</b>); changing it
+there offers to move the copies already on a rail so they stay on it.</li>
+<li><b>The rail's own snaps</b> still work for anything else: a mounting slot's center (Center,
+for an end stop or a screw), the middle of a long edge (Midpoint), its centerline (Nearest,
+Perpendicular), and Align objects.</li>
 </ul>
 <h3 id="bill-of-materials">Bill of materials</h3>
 <ul>
