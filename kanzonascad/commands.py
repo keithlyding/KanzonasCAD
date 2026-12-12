@@ -717,6 +717,14 @@ class _TwoPoint(Command):
     def second_prompt(self):
         self.ctx.prompt("Specify second point")
 
+    def finish(self):
+        # (the objects edited are let go once the command ends, as AutoCAD does: Copy first,
+        # the owner, Dec 12 2026, "after copying, the object being copied needs to get
+        # unselected automatically"; then Move, Rotate, Scale and Mirror, asked the same day
+        # whether they should too: "Yes, all of them")
+        super().finish()
+        self.ctx.set_selection(set())
+
     def delta(self, p):
         """How far the objects go for the second point p: a footprint coming over a DIN rail
         locks onto it (CadView.rail_magnet; the same for the preview and the click)."""
@@ -825,13 +833,6 @@ class CopyCmd(_TwoPoint):
 
     def second_prompt(self):
         self.ctx.prompt("Specify second point (Enter to finish)")
-
-    def finish(self):
-        # (the objects copied are let go once Copy ends, as AutoCAD does: the owner, Dec 12
-        # 2026, "after copying, the object being copied needs to get unselected
-        # automatically")
-        super().finish()
-        self.ctx.set_selection(set())
 
     def result(self, p):
         dx, dy = self.delta(p)
@@ -5204,6 +5205,11 @@ class ArrayCmd(Command):
                        "Distance between rows (up; negative: down)",
                        "Distance between columns (across; negative: left)"],
                  "P": ["Number of items in all", "Angle to fill (degrees; Enter: 360)"]}
+
+    def finish(self):
+        # (its objects let go once it ends, as Move and Copy do: the owner, Dec 12 2026)
+        super().finish()
+        self.ctx.set_selection(set())
 
     def _ask(self):
         q = self.QUESTIONS[self.mode]

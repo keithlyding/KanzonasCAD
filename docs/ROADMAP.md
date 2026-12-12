@@ -739,6 +739,16 @@ nobody understands).
     left, zones not counted, as AutoCAD Electrical's "Left to right, moving down"; Down, then
     across down each ladder rung by rung, then the next (asked: "However Autocad electrical
     does it"). For every project; the release notes warn at the top and bottom.
+  - **Symbol attributes paper-sized** (0.37.4, the owner, Dec 12 2026, asked about the block
+    editor's 0.06 shown as "0.03 block" on a page at 1:2: "Both (C)"): a symbol's attributes
+    print at their block's size on any sheet scale, as its tag does (one from a DXF keeps its
+    drawn size), and the Properties panel's blank sizes say whose they are ("0.06, the
+    block's").
+  - **Edit commands let go** (0.37.2, the owner, Dec 12 2026: Copy first, "after copying, the
+    object being copied needs to get unselected automatically"; asked whether the others should
+    too: "Yes, all of them"): Move, Copy, Rotate, Scale, Mirror and Array end with nothing
+    selected, as AutoCAD does (by Enter or Esc); Stretch and Offset already started with
+    nothing selected.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

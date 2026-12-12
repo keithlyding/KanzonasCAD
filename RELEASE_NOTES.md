@@ -23,6 +23,31 @@ you don't want changed before renumbering.
 **WARNING: this version can change your tag and wire numbers.** Lock what you don't want
 renumbered before you renumber.
 
+## 0.37.4
+
+**Fixed**
+- A symbol's attributes (ratings, descriptions...) now print at the size their block gives
+  them on any sheet scale, as its tag does. On a page at 1:2 they printed at half size; such
+  pages' attributes grow to their right size when the project is opened. Symbols that came
+  from a DXF or DWG keep the size they were drawn at.
+- The Properties panel's grayed text sizes now say whose they are: "0.06, the block's" or
+  "0.1, the project's". A copy brought from a sheet of another scale shows both:
+  "0.03 (the block's 0.06)".
+- Changing the project's Tag height kept tags the right size only on sheets at 1:1; on a sheet
+  at 1:2 they came out at half size. They now follow each sheet's scale.
+
+## 0.37.3
+
+**Fixed**
+- Sheets with many wire junction dots draw faster when zoomed out: 6,000 dots took 0.75 s to
+  draw, now 0.02 s.
+
+## 0.37.2
+
+**New**
+- Move, Rotate, Scale, Mirror and Array leave nothing selected when they end, as Copy now
+  does (and as AutoCAD does), whether ended with Enter or Esc.
+
 ## 0.37.1
 
 **Fixed**
