@@ -20,21 +20,24 @@ and reports come next.</i></p>
 <ul>
 <li><b>Menus and ribbon</b> along the top, as in KanzonasPDF. The ribbon's tabs are
 <b>Home</b>, <b>Schematic</b>, <b>Panel</b>, <b>Sheets</b>, <b>Output</b> and <b>View</b>, and
-<b>Block</b> while you edit a block; each
-group of buttons has its name under it (Rail and duct, Dimensions, Numbering...). Move, Copy,
-Rotate, Mirror, Stretch and Erase are on the Schematic and Panel tabs too (Modify; Mirror under
-its More), not only Home;
-the Home tab's Modify group also has <b>Join</b>, <b>Group</b>, <b>Ungroup</b>,
-<b>Simplify</b> and <b>Explode</b>.
-The Schematic and Panel tabs are laid out alike: what you draw first (Wire and Bus; DIN rail and
-Wire duct), then placing parts (Symbols; Footprints: the same buttons in the same order), Modify,
-Dimensions (Annotate on the Panel tab), the tab's own groups, and Parts, Layers and Settings at the right end. Double-click a
-tab name (or <b>Collapse ribbon</b>, Ctrl+F1) to fold it away; click a tab to open it again.
-<b>Ribbon group names</b> (View) turns the names off, for a more compact ribbon, and on
-again. When the window is too narrow for a tab, its groups shrink from the right: big
-buttons become small ones with their names beside them, then icons alone (the name shows
-when you hold the mouse over one); widen the window and they grow back. Only a tab that
+<b>Block</b> while you edit a block; each group of buttons has its name under it (Rail and duct,
+Dimensions, Numbering...).
+<ul>
+<li><b>Modify everywhere:</b> Move, Copy, Rotate, Mirror, Stretch and Erase are on the Schematic
+and Panel tabs too (Modify; Mirror under its More), not only Home; the Home tab's Modify group
+also has <b>Join</b>, <b>Group</b>, <b>Ungroup</b>, <b>Simplify</b> and <b>Explode</b>.</li>
+<li><b>Schematic and Panel alike:</b> what you draw first (Wire and Bus; DIN rail and Wire duct),
+then placing parts (Symbols; Footprints: the same buttons in the same order), Modify, Dimensions
+(Annotate on the Panel tab), the tab's own groups, and Parts, Layers and Settings at the right
+end.</li>
+<li><b>Folding it away:</b> double-click a tab name (or <b>Collapse ribbon</b>, Ctrl+F1); click a
+tab to open it again. <b>Ribbon group names</b> (View) turns the names off, for a more compact
+ribbon, and on again.</li>
+<li><b>A narrow window:</b> when the window is too narrow for a tab, its groups shrink from the
+right: big buttons become small ones with their names beside them, then icons alone (the name
+shows when you hold the mouse over one); widen the window and they grow back. Only a tab that
 still doesn't fit as icons scrolls sideways (the mouse wheel over it).</li>
+</ul></li>
 <li>A button with an arrow beside it holds several commands; the arrow lists them all, and
 the button shows the one you used last (however you started it), even after KanzonasCAD
 restarts. Among them:
@@ -1452,19 +1455,28 @@ CR11000). With four, past 9,999 a new device is left CR? and it says so.</li>
 <ul>
 <li><b>Copies</b> (Copy, Paste, Mirror keeping the original, Ctrl+drag, Array, Duplicate
 sheet) get their own tag; a device pasted onto another page takes that page's number (CR601
-pasted on page 7 becomes CR701 when that's free). A tag you typed (locked) isn't copied: the
-copy is left without one, shown CR?, still locked, for you to type (numbering leaves it so),
-so a copy never repeats a typed tag. A wire number you typed isn't copied either: the copy's
-wire is numbered as any new wire (the next number; before 0.34.13 it was left blank and
-locked, and numbering skipped it: such wires in a project opened now are numbered). A copied source arrow takes its new wire's number; a copied
+pasted on page 7 becomes CR701 when that's free).
+<ul>
+<li><b>Typed tags:</b> a tag you typed (locked) isn't copied: the copy is left without one,
+shown CR?, still locked, for you to type (numbering leaves it so), so a copy never repeats a
+typed tag.</li>
+<li><b>Typed wire numbers</b> aren't copied either: the copy's wire is numbered as any new wire
+(the next number).</li>
+<li><b>Arrows and connectors:</b> a copied source arrow takes its new wire's number; a copied
 destination arrow or off-sheet connector has no name (it shows ?) and isn't joined to the
-original's. A copied <b>footprint</b> is the next schematic device of its catalog number with
-no footprint yet (as Insert offers it); with none left it is no device's (it shows ?:
-double-click it to link it). A terminal's footprint keeps its strip. A schematic
-<b>terminal</b> known only by its strip's tag (TB5, with no Terminal strip symbol) takes the
-lowest numbers that strip doesn't hold yet, as one linked to a strip does (TB5-1 and TB5-2
-copied while the strip holds 1, 2 and 4: the copies are TB5-3 and TB5-5). Saved circuits keep what was typed in them (a power rail's L1), as part of the
+original's.</li>
+<li><b>Footprints:</b> a copied footprint is the next schematic device of its catalog number
+with no footprint yet (as Insert offers it); with none left it is no device's (it shows ?:
+double-click it to link it). A terminal's footprint keeps its strip.</li>
+<li><b>Terminals:</b> a schematic terminal known only by its strip's tag (TB5, with no Terminal
+strip symbol) takes the lowest numbers that strip doesn't hold yet, as one linked to a strip
+does (TB5-1 and TB5-2 copied while the strip holds 1, 2 and 4: the copies are TB5-3 and
+TB5-5).</li>
+<li><b>Saved circuits</b> keep what was typed in them (a power rail's L1), as part of the
 circuit.</li>
+<li><b>Before 0.34.13</b> a copied wire with a typed number was left blank and locked, and
+numbering skipped it: such wires in a project opened now are numbered.</li>
+</ul></li>
 <li>When a sheet's <b>page number changes</b> (typed in Sheet properties, or by moving sheets
 around, or a sheet added before it), its tags follow, keeping their numbers: CR601 becomes
 CR701, even when every page after it moves up at once (a number another device already has
@@ -2024,18 +2036,22 @@ is one step to undo.</li>
 <h2 id="wires">Wires</h2>
 <p><b>Wire</b> (W; Draw menu and the Schematic tab) draws a wire on layer WIRES (move wires
 to another layer afterward like any object: select them and pick the layer in the Layer box;
-they stay wires). Click where it
-starts (a symbol's pin, another wire, or anywhere), then where it goes: it runs straight across
-and up or down, with one corner per click; the corner follows the cursor, and F flips it the
-other way. The wire <b>ends by itself</b> when you click a pin or another wire; Enter ends it
-anywhere; so does Esc or starting another command (what is drawn is kept). U takes back
-the last click. A wire never runs <b>through a symbol's pin</b> on the way (that would wire
-the pin to it): a click whose leg would pass through one isn't taken, the command line says
-which pin, and you click on the pin to end there, or elsewhere. Nor does a wire <b>lie on top
-of another wire</b> for part of its length (the two would look like one): such a click isn't
-taken either (the corner the other way is, when that one keeps clear), and the command line
-names the wire; click a point off it. The wire already on the pin it starts or ends on is the
-exception: that is one circuit, and Clean up makes the two one.</p>
+they stay wires).</p>
+<ul>
+<li><b>Drawing it:</b> click where it starts (a symbol's pin, another wire, or anywhere), then
+where it goes: it runs straight across and up or down, with one corner per click; the corner
+follows the cursor, and F flips it the other way. U takes back the last click.</li>
+<li><b>Ending it:</b> the wire <b>ends by itself</b> when you click a pin or another wire; Enter
+ends it anywhere; so does Esc or starting another command (what is drawn is kept).</li>
+<li><b>Never through a pin:</b> a wire never runs through a symbol's pin on the way (that would
+wire the pin to it): a click whose leg would pass through one isn't taken, the command line says
+which pin, and you click on the pin to end there, or elsewhere.</li>
+<li><b>Never on another wire:</b> nor does a wire lie on top of another wire for part of its
+length (the two would look like one): such a click isn't taken either (the corner the other way
+is, when that one keeps clear), and the command line names the wire; click a point off it. The
+wire already on the pin it starts or ends on is the exception: that is one circuit, and Clean up
+makes the two one.</li>
+</ul>
 <p>A wire <b>goes around the symbols in its way</b>: when the leg to your click would run
 through a symbol's drawing, it goes round it instead (straight across and up or down, the
 fewest corners, 1/8 inch clear of it on paper). The preview shows the way it will go. With
@@ -2461,34 +2477,45 @@ shown under it.</li>
 <li><b>PLC I/O modules</b>, drawn whole (Library, JIC/PLC): a box with the module's catalog
 number at the top and its terminals down one side, one a rung (1/2" apart), each a pin
 with its terminal number and what it is (<b>0  IN 0</b>); each point keeps its own wire
-number. An input module's terminals are on its left, where its field devices' wires come in;
-an output module's (1734-OB8, OB8E, OE4C and the generic output modules: sourcing) on its
-right, so it sits on the left of the sheet with its loads to its right. Its tag goes above (PLC prefix: PLC601), and its
-<b>SLOT</b> (double-click it, type 3) over the catalog number. Rockwell POINT I/O, as their
-wiring diagrams give: <b>1734-IB8</b> (inputs 0-7), <b>1734-OB8</b> and <b>1734-OB8E</b>
-(outputs 0-7), <b>1734-IE8C</b> (current inputs 0-7), <b>1734-OE4C</b> (outputs 0-3, C on 4
-and 5, V on 6 and 7), and the <b>1734-VTM</b> and <b>1734-CTM</b> that bring V and C to the
-IB8 and OB8 (all eight terminals V, or C). For any other make, <b>PLC digital input</b>,
-<b>digital output</b>, <b>analog input</b> and <b>analog output module</b> of 4, 8 or 16
-points: <b>Edit block...</b> renames their terminals to match the module, and Save block as
-keeps it in your library under its own name. Each carries its manufacturer and catalog
-number, so the Bill of materials lists it; PLC input and output points can belong to it as to
-a PLC I/O card. To put the terminals on the right, Mirror it.</li>
-<li><b>Import I/O list...</b> (Project menu) brings in an I/O list as its modules: a CSV file or
-an Excel workbook (its first sheet) whose first row names the columns, in any order:
-<b>Slot</b> (or Rack), <b>Catalog</b> (or Catalog number, Module, Part), <b>Point</b> (or
-Channel), <b>Address</b>, <b>Tag</b> and <b>Description</b>. The rows of one slot are one
-module, the library's symbol of that catalog number (1734-IB8...) or a generic module by its
-name; each goes on a sheet of its own ("Slot 2 - 1734-IB8") after the sheet shown, its slot
-shown, its tag of that page, and each point's address, tag and description written beside its
-terminal, where the field wire comes in (layer PLC I/O): an input module a third of the way
-across with the texts to its left, an output module at the left of the sheet with the texts to
-its right. When your title block leaves no room there, the module and its texts are moved
-clear of it, or, when they fit nowhere at the sheet's scale, the sheet gets the biggest scale
-they fit at (as Fit does). Each point's address is also kept on the module (attributes ADDR0, ADDR1..., not
-shown), for <b>Number wires on PLC I/O points by their address</b>. A module the library
-hasn't got, or a point a module hasn't got, is left out and named on the command line. One
-Undo takes it all back.</li>
+number.
+<ul>
+<li><b>Which side:</b> an input module's terminals are on its left, where its field devices'
+wires come in; an output module's (1734-OB8, OB8E, OE4C and the generic output modules:
+sourcing) on its right, so it sits on the left of the sheet with its loads to its right. To put
+the terminals on the other side, Mirror it.</li>
+<li><b>Tag and slot:</b> its tag goes above (PLC prefix: PLC601), and its <b>SLOT</b>
+(double-click it, type 3) over the catalog number.</li>
+<li><b>Rockwell POINT I/O</b>, as their wiring diagrams give: <b>1734-IB8</b> (inputs 0-7),
+<b>1734-OB8</b> and <b>1734-OB8E</b> (outputs 0-7), <b>1734-IE8C</b> (current inputs 0-7),
+<b>1734-OE4C</b> (outputs 0-3, C on 4 and 5, V on 6 and 7), and the <b>1734-VTM</b> and
+<b>1734-CTM</b> that bring V and C to the IB8 and OB8 (all eight terminals V, or C).</li>
+<li><b>Any other make:</b> <b>PLC digital input</b>, <b>digital output</b>, <b>analog input</b>
+and <b>analog output module</b> of 4, 8 or 16 points: <b>Edit block...</b> renames their
+terminals to match the module, and Save block as keeps it in your library under its own
+name.</li>
+<li><b>Parts and points:</b> each carries its manufacturer and catalog number, so the Bill of
+materials lists it; PLC input and output points can belong to it as to a PLC I/O card.</li>
+</ul></li>
+<li><b>Import I/O list...</b> (Project menu) brings in an I/O list as its modules. One Undo
+takes it all back.
+<ul>
+<li><b>The file:</b> a CSV file or an Excel workbook (its first sheet) whose first row names the
+columns, in any order: <b>Slot</b> (or Rack), <b>Catalog</b> (or Catalog number, Module, Part),
+<b>Point</b> (or Channel), <b>Address</b>, <b>Tag</b> and <b>Description</b>.</li>
+<li><b>The modules:</b> the rows of one slot are one module, the library's symbol of that
+catalog number (1734-IB8...) or a generic module by its name; each goes on a sheet of its own
+("Slot 2 - 1734-IB8") after the sheet shown, its slot shown, its tag of that page. A module the
+library hasn't got, or a point a module hasn't got, is left out and named on the command
+line.</li>
+<li><b>The points:</b> each point's address, tag and description are written beside its
+terminal, where the field wire comes in (layer PLC I/O). Each point's address is also kept on
+the module (attributes ADDR0, ADDR1..., not shown), for <b>Number wires on PLC I/O points by
+their address</b>.</li>
+<li><b>Where they go:</b> an input module a third of the way across with the texts to its left,
+an output module at the left of the sheet with the texts to its right. When your title block
+leaves no room there, the module and its texts are moved clear of it, or, when they fit nowhere
+at the sheet's scale, the sheet gets the biggest scale they fit at (as Fit does).</li>
+</ul></li>
 <li><b>Two terminals a channel</b>: <b>PLC analog input module, 4, 8 or 16 channels IN/RTN</b>,
 each channel's input above its return, numbered as a 1756-IF16 is drawn (IN-0 on terminal 2,
 RTN-0 on 1, IN-1 on 4...).</li>
@@ -2502,17 +2529,23 @@ follows it when the module is renumbered or retagged.</li>
 
 <h2 id="wire-numbers">Wire numbers</h2>
 <p>Every wire gets its number by itself: the page number and a two-digit count, <b>601</b>,
-602... on page 6 (on page 12, 1201). A project with more than 99 wires on a page counts with
-three digits (<b>6001</b>, 6002...), past 999 with four (60001): see <b>More than 99 on a
-page</b> below. A project saved before KanzonasCAD 0.31 keeps three digits, so its numbers
-don't change; the examples below use three digits too (6001 reads 601 in a new project). The number shows above the wire (beside it when it runs up and down), on its
-longest straight piece, in the middle of the longest stretch clear of crossings and
-junctions, <b>where it is out of the way</b>: when another wire, a symbol or its texts, a
-cross-reference, or another number is there, it moves along the wire, or to the other side of it, to the first
-spot where it touches nothing. With no room beside the wire anywhere, it is set off to the
-side with a <b>short line</b> back to the wire (drawn, printed and exported with it). A
-number you put with Wire number label stays where you put it. A wire longer than 6 inches on paper shows it near <b>both ends</b> instead (Project
-properties, Schematic: <b>Number near both ends of wires longer than</b>; Off for one).</p>
+602... on page 6 (on page 12, 1201).</p>
+<ul>
+<li><b>More digits:</b> a project with more than 99 wires on a page counts with three digits
+(<b>6001</b>, 6002...), past 999 with four (60001): see <b>More than 99 on a page</b> below. A
+project saved before KanzonasCAD 0.31 keeps three digits, so its numbers don't change; the
+examples below use three digits too (6001 reads 601 in a new project).</li>
+<li><b>Where it shows:</b> above the wire (beside it when it runs up and down), on its longest
+straight piece, in the middle of the longest stretch clear of crossings and junctions.</li>
+<li><b>Out of the way:</b> when another wire, a symbol or its texts, a cross-reference, or
+another number is there, it moves along the wire, or to the other side of it, to the first spot
+where it touches nothing. With no room beside the wire anywhere, it is set off to the side with
+a <b>short line</b> back to the wire (drawn, printed and exported with it). A number you put with
+Wire number label stays where you put it.</li>
+<li><b>Near both ends:</b> a wire longer than 6 inches on paper shows it near both ends instead
+(Project properties, Schematic: <b>Number near both ends of wires longer than</b>; Off for
+one).</li>
+</ul>
 <ul>
 <li><b>One number per connected wire</b>: wires joined end to end share it. A symbol's pins
 don't join wires, so the number changes through a device or a terminal.</li>
@@ -2711,16 +2744,20 @@ number", and the blanks a copy leaves for you to type.</li>
 <li><b>Near misses are marked too.</b> A wire end or a symbol's pin that almost touches a wire,
 a wire end or another symbol's pin without being joined to it (nearer than 0.01", drawing
 units, but not on it) gets a red frame round the spot, on every sheet, until you fix it (on
-the screen only: it doesn't print), and when one appears the command line says where, how far
-and from what ("A wire end at 5.073, 4.323 is 0.0089" from a wire without joining it (sheet
-1)"). It looks connected and isn't. This happens most with a symbol turned to an odd angle
-(45 degrees): its pins aren't on the grid, so a pin, or a wire run from one, can stop a few
-thousandths from a wire it has nothing to do with. The program doesn't join them for you (that
-could wire two circuits together). To clear the mark, either move the two apart (Move the
-wire or the symbol away), or join them on purpose: draw the wire onto the pin or wire with the
-snaps, or drag its end with a grip (an end left less than 0.01" from a pin or wire is put on
-it). Crossing wires that pass through each other with no end near aren't marked, nor are ends
+the screen only: it doesn't print). It looks connected and isn't.
+<ul>
+<li><b>The command line</b> says where, how far and from what when one appears ("A wire end at
+5.073, 4.323 is 0.0089" from a wire without joining it (sheet 1)").</li>
+<li><b>Why it happens:</b> most often with a symbol turned to an odd angle (45 degrees): its pins
+aren't on the grid, so a pin, or a wire run from one, can stop a few thousandths from a wire it
+has nothing to do with.</li>
+<li><b>Clearing it:</b> the program doesn't join them for you (that could wire two circuits
+together). Either move the two apart (Move the wire or the symbol away), or join them on
+purpose: draw the wire onto the pin or wire with the snaps, or drag its end with a grip (an end
+left less than 0.01" from a pin or wire is put on it).</li>
+<li><b>Not marked:</b> crossing wires that pass through each other with no end near, and ends
 and pins on slanted runs (where a slanted wire crosses is chance).</li>
+</ul></li>
 <li>When a sheet's page number changes, its unlocked wire numbers follow (6001 becomes 7001),
 as device tags do.</li>
 <li><b>Renumber sheet</b> also numbers the sheet's unlocked wires again, 01, 02... (001,
@@ -3749,18 +3786,23 @@ one snap step); wires on a moved symbol's pins follow. One Undo puts them back.<
 <h3 id="din-rail-and-wire-duct">DIN rail and Wire duct</h3>
 <ul>
 <li><b>DIN rail</b> and <b>Wire duct</b> (Draw menu, Panel tab) are drawn at real size from
-one end to the other (a rail along its middle, a duct along one edge, from a corner): the rail's outline, lips and mounting slots; the duct's outline, its finger slots
-along both edges (one every half inch) and its mounting holes along the middle (every 3
-inches). <b>Wire duct drawn with a light hatch</b> (Panel settings) adds light diagonal lines
-across every duct, as a mask; new ducts take it too. They always go straight across or straight up and down (a snap off that line only sets
-the length), and their end grips stretch them along their own line. Stretch one
-with its end grips (or double-click it and type its length), move it with its middle grip. A duct's depth isn't drawn (it's a view from the front) but is part of its
-size: it goes on the materials list and the bill of materials. Double-click a piece for its
-properties: a rail's profile; a duct's <b>Width</b> and <b>Depth</b> (or a <b>Standard size</b>
-that fills both); its length, manufacturer, catalog number and the length it is bought in
-(the project's to start: Project properties, Panel; 1 m rail and 6 ft duct). With other rails
-(or ducts) selected too, <b>Also the other selected...</b> gives them all the same size and part
-in one step, each keeping its own length.</li>
+one end to the other (a rail along its middle, a duct along one edge, from a corner): the rail's
+outline, lips and mounting slots; the duct's outline, its finger slots along both edges (one
+every half inch) and its mounting holes along the middle (every 3 inches).
+<ul>
+<li><b>Straight only:</b> they always go straight across or straight up and down (a snap off
+that line only sets the length). Stretch one with its end grips, along its own line (or
+double-click it and type its length); move it with its middle grip.</li>
+<li><b>Wire duct drawn with a light hatch</b> (Panel settings) adds light diagonal lines across
+every duct, as a mask; new ducts take it too.</li>
+<li><b>Depth:</b> a duct's depth isn't drawn (it's a view from the front) but is part of its
+size: it goes on the materials list and the bill of materials.</li>
+<li><b>Properties:</b> double-click a piece: a rail's profile; a duct's <b>Width</b> and
+<b>Depth</b> (or a <b>Standard size</b> that fills both); its length, manufacturer, catalog
+number and the length it is bought in (the project's to start: Project properties, Panel; 1 m
+rail and 6 ft duct). With other rails (or ducts) selected too, <b>Also the other selected...</b>
+gives them all the same size and part in one step, each keeping its own length.</li>
+</ul></li>
 <li><b>Jumper:</b> (Draw menu, Panel tab: Rail and duct) draws a jumper across terminal blocks at
 real size: a bar with a hatch, as one object, whole poles long. Click the first pole's center
 and then the last's (the count is the nearest whole number of poles to where you click), or
@@ -4402,21 +4444,25 @@ get it fixed.</li>
 </ul>
 <h3 id="export-to-pdf">Export to PDF</h3>
 <ul>
-<li><b>Export to PDF...</b>: every sheet at its real size, vector lines. Its window asks for
-the file's name and, in <b>Save as type</b>, <b>PDF in black and white</b> (everything printed
-black on white) or <b>PDF in color</b> (each layer in its color on white paper). Layers that
-are hidden or not printed are left out (see Layers). The pick is
-remembered for the next export (it is also Export to PDF in the layers' colors in Edit &gt;
-Options..., General). Each cross-reference in the PDF is a link: click one in your PDF
-reader and it goes to the page of the sheet it names, zoomed in on what it names, with its
-neighbors in view. The line under a coil leads to that contact, the place under a contact to
-its coil, a source or destination arrow's "2046 / 7-A2" to its other half, an off-sheet
-connector's place to the connector there (one link per place where it lists several). A
-frozen sheet's reference that is out of date leads to the zone it says (one saying "2-?", a
-place outside the zones, to the middle of sheet 2). A reference to a sheet
-that isn't in the PDF has no link. (The links need the pypdf library, part of the installed
-and portable programs; run from source without it, the PDF is written without links and the
-command line says so.)</li>
+<li><b>Export to PDF...</b>: every sheet at its real size, vector lines.
+<ul>
+<li><b>Black or color:</b> its window asks for the file's name and, in <b>Save as type</b>,
+<b>PDF in black and white</b> (everything printed black on white) or <b>PDF in color</b> (each
+layer in its color on white paper). The pick is remembered for the next export (it is also
+Export to PDF in the layers' colors in Edit &gt; Options..., General). Layers that are hidden or
+not printed are left out (see Layers).</li>
+<li><b>Cross-references are links:</b> click one in your PDF reader and it goes to the page of
+the sheet it names, zoomed in on what it names, with its neighbors in view. The line under a coil
+leads to that contact, the place under a contact to its coil, a source or destination arrow's
+"2046 / 7-A2" to its other half, an off-sheet connector's place to the connector there (one link
+per place where it lists several).</li>
+<li><b>Links that can't lead anywhere:</b> a frozen sheet's reference that is out of date leads
+to the zone it says (one saying "2-?", a place outside the zones, to the middle of sheet 2). A
+reference to a sheet that isn't in the PDF has no link.</li>
+<li><b>The pypdf library:</b> the links need it; it is part of the installed and portable
+programs. Run from source without it, the PDF is written without links and the command line says
+so.</li>
+</ul></li>
 <li><b>When a file can't be written</b> (any export: PDF, DXF, a report saved as CSV or Excel,
 the pull list, Print into a PDF file): a message says so and why. Most often the file is open
 in another program: Adobe Acrobat or Reader, or Excel, keeps a file it shows locked on Windows,
@@ -4603,22 +4649,27 @@ License.</p>
 
 <h2 id="updates">Updates</h2>
 <p>KanzonasCAD asks GitHub for new versions by itself only the first time you open it each day,
-and at 8 AM (your computer's time) if it is open then; never at any other time. Opened first
-at 7:30, it checks at 7:30 and at 8:00; first at 9:00, only then. Left open for days, it checks
-each morning at 8; asleep at 8, soon after the computer wakes. It asks only GitHub's list of
-KanzonasCAD releases, sending nothing but its version (GitHub also sees your computer's
-internet address, as for anyone opening its releases page). When there is nothing new, nothing
-shows. When it can't reach GitHub (no connection, GitHub didn't answer or sent something
-unexpected, or GitHub's limit for your network was reached), the status bar says so, for
-example <b>Couldn't check for updates: no connection to GitHub.</b>, with <b>Try again</b>
+and at 8 AM (your computer's time) if it is open then; never at any other time.</p>
+<ul>
+<li><b>When:</b> opened first at 7:30, it checks at 7:30 and at 8:00; first at 9:00, only then.
+Left open for days, it checks each morning at 8; asleep at 8, soon after the computer
+wakes.</li>
+<li><b>What it sends:</b> it asks only GitHub's list of KanzonasCAD releases, sending nothing but
+its version (GitHub also sees your computer's internet address, as for anyone opening its
+releases page).</li>
+<li><b>Nothing new:</b> nothing shows.</li>
+<li><b>No answer:</b> when it can't reach GitHub (no connection, GitHub didn't answer or sent
+something unexpected, or GitHub's limit for your network was reached), the status bar says so,
+for example <b>Couldn't check for updates: no connection to GitHub.</b>, with <b>Try again</b>
 and <b>Close</b>; you can keep working, and it goes away once a check gets through. It never
-tries again by itself. When there is a new version, a notice at the bottom of the window
-(the status bar) says <b>KanzonasCAD 0.23 is available</b> (you have 0.22), with five buttons:
-<b>What's new</b> (what changed since your version), <b>Update now</b> (updates this copy; not
-there when it can't update itself), <b>Download</b> (opens the release page in your browser),
-<b>Skip this version</b> (you're not told about it again; a newer one still shows) and
-<b>Later</b>. Nothing pops up, and nothing is downloaded or installed until you click a
-button.</p>
+tries again by itself.</li>
+<li><b>A new version:</b> a notice at the bottom of the window (the status bar) says
+<b>KanzonasCAD 0.23 is available</b> (you have 0.22), with five buttons: <b>What's new</b> (what
+changed since your version), <b>Update now</b> (updates this copy; not there when it can't update
+itself), <b>Download</b> (opens the release page in your browser), <b>Skip this version</b>
+(you're not told about it again; a newer one still shows) and <b>Later</b>. Nothing pops up, and
+nothing is downloaded or installed until you click a button.</li>
+</ul>
 <p><b>Check for updates...</b> (Help menu), or What's new, opens the update box: what's new
 since your version, the notes of every version newer than yours, newest first (a version
 without notes has a link to its release page), what Update now does for your copy, and the
