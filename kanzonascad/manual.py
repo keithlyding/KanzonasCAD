@@ -3217,7 +3217,7 @@ of its own, each copy of an Array its own; Offset makes a plain object.</li>
 not picked with the others.</li>
 <li><b>DXF:</b> groups go out to a DXF as AutoCAD groups, and a DXF's groups come in as
 groups.</li>
-<li><b>Ungroup</b> (UNGROUP, UG) takes the groups of the selected objects apart (all of each
+<li><b>Ungroup:</b> (UNGROUP, UG; Modify menu, Home tab) takes the groups of the selected objects apart (all of each
 group's objects, even if only one was selected), one step of Undo; the objects stay where they
 are.</li>
 </ul>
@@ -3425,7 +3425,7 @@ that fills both); its length, manufacturer, catalog number and the length it is 
 (the project's to start: Project properties, Panel; 1 m rail and 6 ft duct). With other rails
 (or ducts) selected too, <b>Also the other selected...</b> gives them all the same size and part
 in one step, each keeping its own length.</li>
-<li><b>Jumper</b> (Draw menu, Panel tab: Rail and duct) draws a jumper across terminal blocks at
+<li><b>Jumper:</b> (Draw menu, Panel tab: Rail and duct) draws a jumper across terminal blocks at
 real size: a bar with a hatch, as one object, whole poles long. Click the first pole's center
 and then the last's (the count is the nearest whole number of poles to where you click), or
 type how many poles.</li>
@@ -3710,7 +3710,7 @@ layers stay. A press that would leave a wire running through a pin is refused, a
 it.</li>
 <li>Over a <b>grip</b> of a selected object, the square jumps onto the grip and the arrow shows:
 a click there starts stretching it.</li>
-<li>Click an object in a <b>group</b> (see Groups) and the whole group is
+<li><b>Groups:</b> click an object in a group (see Groups) and the whole group is
 selected, and a window or lasso that takes one of its objects takes them all;
 <b>Ctrl+Shift+A</b> (<b>Pick groups whole</b>, Modify menu) turns that off and on.</li>
 <li>Click an object to add it to the selection; <b>Shift</b>+click removes it (an object of a group: the group). Hold
