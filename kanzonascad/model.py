@@ -5979,10 +5979,15 @@ class _EditContext:
                 s for s in ed.project.sheets if (every or s.id in touched) and not (
                     wires_only and ed.project.number_order(s) != "wires")])
             retagged = len(ed.ops) > n
-        if sheets or retagged or "insert" in kinds or "dashbox" in kinds or "dashpoly" in kinds:
+        if sheets or retagged or "insert" in kinds or "dashbox" in kinds or "dashpoly" in kinds \
+                or any(op[0] == "block" for op in ed.ops):
             # a device added, removed or retagged (automatic tags too, after wires alone
             # changed: a footprint showed Q103 for its device's CB102, seed 36996, step 499):
-            # its contacts (and dashed boxes) show its tag
+            # its contacts (and dashed boxes) show its tag. A block changed too: its role or
+            # tag prefix set in Properties... makes its copies devices or contacts, linked at
+            # once (the owner, Dec 12 2026: "Why aren't my IOL devices linking?", IO Link
+            # Master Power a contact and IO Link Master a parent with no prefix, the roles the
+            # wrong way round; set right, nothing linked until some other change)
             from .tags import sync_children
             sync_children(ed, ed.project)
             # contact blocks put on (or taken off) a pushbutton's dashed line: their tag
