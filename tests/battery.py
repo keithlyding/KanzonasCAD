@@ -4281,10 +4281,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                          prefix.upper(), tags_mod.digits(p))
                                     if got and got[0] == page:
                                         held.add(got[1])
+                    # (and one of another prefix whose tag is locked as one of these: an
+                    # IO-Link master locked as CR905 holds 5 from the relays; the long battery,
+                    # 0.37, seed 8761, step 2706)
                     for sx in p.sheets:
                         for e in sx.entities.values():
                             if not tags_mod.is_device(e) or \
-                                    tags_mod.tag_prefix(p, e) != prefix or \
+                                    tags_mod.tag_prefix(p, e) != prefix and \
+                                    not tags_mod.locked(e) or \
                                     (sx is sh and not tags_mod.locked(e)):
                                 continue
                             got = tags_mod.split(e.attrs.get("TAG", ""), prefix,
