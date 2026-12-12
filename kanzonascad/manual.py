@@ -70,20 +70,24 @@ cables, the wire and device wiring lists, report sheets), then Library, Window a
 </ul>
 <h3 id="the-block-tab">The Block tab</h3>
 <ul>
-<li><b>The Block tab</b> holds a block's own tools: <b>Save block</b>, <b>Save block as...</b>,
-<b>Block properties...</b> (in a block's tab, that block's: nothing to select), <b>Duplicate
-block...</b>, <b>Add pin</b>, <b>Pins...</b>, <b>Add attribute</b>, <b>Linear dimension</b> and
-<b>Aligned dimension</b> (Measure: to measure the block as you draw it; a dimension drawn in
-a block's tab isn't saved into the block, so its copies don't carry it; one the block already
-had stays), <b>Edit block...</b> and <b>Update blocks from library...</b>, and <b>Explode</b>
-and <b>Color</b> (Modify: a block placed inside the block you are editing, taken apart there;
-one piece of the block given a color of its own). It shows up and
-opens by itself in a block's tab (Edit block..., on the Schematic tab's Symbols group and the
-Panel tab's Footprints group, opens one), and goes away when you leave it. <b>Block
-properties...</b> is also beside Edit block... on those two groups, for a block selected in the
-drawing. To have it all the time, turn
-on <b>Block tab</b> (View menu, and the View tab's Ribbon group). The same commands are always
-in the Library menu.</li>
+<li><b>The Block tab</b> holds a block's own tools. The same commands are always in the Library
+menu.
+<ul>
+<li><b>Its tools:</b> <b>Save block</b>, <b>Save block as...</b>, <b>Block properties...</b> (in
+a block's tab, that block's: nothing to select), <b>Duplicate block...</b>, <b>Add pin</b>,
+<b>Pins...</b>, <b>Add attribute</b>, <b>Linear dimension</b> and <b>Aligned dimension</b>
+(Measure: to measure the block as you draw it; a dimension drawn in a block's tab isn't saved into
+the block, so its copies don't carry it; one the block already had stays), <b>Edit block...</b>
+and <b>Update blocks from library...</b>, and <b>Explode</b> and <b>Color</b> (Modify: a block
+placed inside the block you are editing, taken apart there; one piece of the block given a color
+of its own).</li>
+<li><b>When it shows:</b> it shows up and opens by itself in a block's tab (Edit block..., on the
+Schematic tab's Symbols group and the Panel tab's Footprints group, opens one), and goes away when
+you leave it. <b>Block properties...</b> is also beside Edit block... on those two groups, for a
+block selected in the drawing.</li>
+<li><b>All the time:</b> turn on <b>Block tab</b> (View menu, and the View tab's Ribbon
+group).</li>
+</ul></li>
 </ul>
 <h3 id="project-tabs-and-sheets-panel">Project tabs and the Sheets panel</h3>
 <ul>
@@ -2700,16 +2704,20 @@ terminal's (2011-11)</b>; or <b>Numbers of their own</b>, on a jumper or not. On
 only The feeding wire's and the terminal's changes its branch; the others leave it numbered as
 a tap. A terminal keeps its setting when the project's changes. Undo puts it back.</li>
 <li><b>One wire at a time</b>: double-click a wire on a terminal and its Wire number window has
-<b>Leaving</b> (TB903-1, say) with three choices: <b>As the project numbers them</b> (<b>As
-the terminal numbers them</b> where the terminal says); <b>From
-the terminal</b>, the feeding wire's number and the terminal's (9016-1), whatever the project
-says; or <b>A new number of its own</b>, the next free number of its page. A wire set to From
-the terminal leaves the terminal even where it comes first in the numbering order, so the other
-wire there feeds it. A wire given a number of its own neither feeds the terminal nor takes a
-number from it: set on the wire feeding it, the wire on the other side gets a number of its own
-too. The wire keeps its choice when the project's setting changes, unless <b>Apply to wires set
-one by one too</b> is ticked under the settings (it ticks itself when you change either
+<b>Leaving</b> (TB903-1, say) with three choices:
+<ul>
+<li><b>As the project numbers them</b> (<b>As the terminal numbers them</b> where the terminal
+says).</li>
+<li><b>From the terminal:</b> the feeding wire's number and the terminal's (9016-1), whatever the
+project says. A wire set so leaves the terminal even where it comes first in the numbering order,
+so the other wire there feeds it.</li>
+<li><b>A new number of its own:</b> the next free number of its page. Such a wire neither feeds
+the terminal nor takes a number from it: set on the wire feeding it, the wire on the other side
+gets a number of its own too.</li>
+<li><b>When the project's setting changes,</b> the wire keeps its choice, unless <b>Apply to wires
+set one by one too</b> is ticked under the settings (it ticks itself when you change either
 setting; untick it to keep wires set one by one as they are).</li>
+</ul></li>
 </ul>
 <h3 id="taps">Taps</h3>
 <ul>
@@ -3258,14 +3266,18 @@ step (Edit, Undo takes it back). <b>Cancel</b> keeps nothing.</p>
 <p><b>Terminal plan...</b> (Terminals menu; Output tab, on the Terminals button's menu) lists every
 strip, terminal by terminal in its order: its number, the wire and what it goes to on its
 internal side and on its external side, its jumper (<b>J1: 1, 2, 3</b>: the terminals it
-bridges), where it is drawn, spares included, and for a jumpered terminal its <b>Holes</b>:
-the wire in each (<b>1: 6001 → LT0:1 (source), 2: 6001-1 → LT1:1, 3: spare</b>). A terminal
-block of several poles (a 3-phase terminal with PE) is a terminal per pole, as in the terminal
-strip list: its number with the pole's pins (<b>2 (3-4)</b>), the pole's left pin its
-internal side and its right pin its external side. In <b>Terminal strips...</b> each pole is a
-row of its own too; renumbering them puts the new numbers in the block's <b>Terminal
-numbers</b>. <b>Save as CSV or Excel...</b> writes it, and
-<b>Report sheet...</b> draws it on sheets of the project (Terminal plan).</p>
+bridges), where it is drawn, spares included.</p>
+<ul>
+<li><b>Jumpered terminals:</b> their <b>Holes</b>, the wire in each (<b>1: 6001 → LT0:1 (source),
+2: 6001-1 → LT1:1, 3: spare</b>).</li>
+<li><b>Terminal blocks of several poles</b> (a 3-phase terminal with PE): a terminal per pole, as
+in the terminal strip list: its number with the pole's pins (<b>2 (3-4)</b>), the pole's left pin
+its internal side and its right pin its external side. In <b>Terminal strips...</b> each pole is
+a row of its own too; renumbering them puts the new numbers in the block's <b>Terminal
+numbers</b>.</li>
+<li><b>Saving and drawing it:</b> <b>Save as CSV or Excel...</b> writes it, and <b>Report
+sheet...</b> draws it on sheets of the project (Terminal plan).</li>
+</ul>
 <h3 id="jumpered-terminals">Jumpered terminals</h3>
 <p><b>Jumpered terminals and their holes.</b> Terminals of a strip bridged by one jumper (on
 junctions of one wire, or jumpered in Terminal strips...) are one point: its wires go in their
@@ -3524,15 +3536,19 @@ text, height, wrap width and the point it hangs from (top left ... bottom right)
 <li><b>DXF and DWG:</b> a DXF's or DWG's MTEXT comes in as one, and DXF export writes it as
 MTEXT.</li>
 </ul></td></tr>
-<tr><td>Move</td><td>MOVE, M</td><td>Select, base point, second point. A wire end it leaves
-less than 0.01" from a pin or another wire is put on it (never onto a pin or wire the same
-wire already reaches: a wire shorter than that keeps its length). A move that would leave a wire running
-through a pin it didn't touch (joining it to that pin) is refused, and the command line says
-which pin: move it less far, or to one side of the pin. An end put on a pin still lands
-there. A schematic symbol moved (or dragged) onto another wire comes off the wire it was on:
-that wire is joined back up where the symbol was, and the wire it lands on is cut under it, as
-when it was inserted there; the command line says so. Moved to empty space, its wires follow
-it as before. When it ends, nothing is left selected.</td></tr>
+<tr><td>Move</td><td>MOVE, M</td><td>Select, base point, second point. When it ends, nothing is left selected.
+<ul>
+<li><b>Near ends:</b> a wire end it leaves less than 0.01" from a pin or another wire is put on it
+(never onto a pin or wire the same wire already reaches: a wire shorter than that keeps its
+length).</li>
+<li><b>Through a pin:</b> a move that would leave a wire running through a pin it didn't touch
+(joining it to that pin) is refused, and the command line says which pin: move it less far, or to
+one side of the pin. An end put on a pin still lands there.</li>
+<li><b>Onto another wire:</b> a schematic symbol moved (or dragged) onto another wire comes off
+the wire it was on: that wire is joined back up where the symbol was, and the wire it lands on is
+cut under it, as when it was inserted there; the command line says so. Moved to empty space, its
+wires follow it as before.</li>
+</ul></td></tr>
 <tr><td>Copy objects</td><td>COPY, CO, CP</td><td>Select, base point, then as many copies as
 you place (Enter ends). When it ends, nothing is left selected. A copied wire end less than 0.01" from a pin or another wire is put on
 it. A copy that would leave a wire running through a pin (joining it to that pin, as the Wire
@@ -3845,14 +3861,18 @@ its side beside it, so you can draw the outside of the cabinet as well as the ba
 size is kept with the sheet, and the next panel sheet offers the one you used last.</li>
 <li><b>Rotate sheet clockwise</b> (Ctrl+Shift+Plus) and <b>Rotate sheet counterclockwise</b>
 (Ctrl+Shift+Minus), in the Sheets menu and on the Sheets tab, turn a sheet a quarter turn, for
-a tall, narrow cabinet on a tall sheet. The border, the zones and the title block turn with it,
-as if you turned the paper; the drawing stays upright and keeps its place from the middle of
-the paper, unless something would then run past the border or lie over the title block: then
-it moves to the middle of the free room (one undoable step). Grid references follow the turned zones. Sheet properties and the Sheet scale window
-set it too (<b>Rotation</b>: upright, turned clockwise, upside down, turned counterclockwise).
-When a quarter turn would print the drawing (or the cabinet) bigger, the Sheet scale window
-says so ("Turned tall it prints bigger: 1:4 instead of 1:5") with a <b>Turn it</b> button; Fit
-never turns a sheet by itself. PDF pages print the sheet as turned.</li>
+a tall, narrow cabinet on a tall sheet. PDF pages print the sheet as turned.
+<ul>
+<li><b>What turns:</b> the border, the zones and the title block turn with it, as if you turned
+the paper; grid references follow the turned zones. The drawing stays upright and keeps its place
+from the middle of the paper, unless something would then run past the border or lie over the
+title block: then it moves to the middle of the free room (one undoable step).</li>
+<li><b>Rotation</b> in Sheet properties and the Sheet scale window sets it too (upright, turned
+clockwise, upside down, turned counterclockwise).</li>
+<li><b>Turn it:</b> when a quarter turn would print the drawing (or the cabinet) bigger, the Sheet
+scale window says so ("Turned tall it prints bigger: 1:4 instead of 1:5") with a <b>Turn it</b>
+button; Fit never turns a sheet by itself.</li>
+</ul></li>
 <li>Click <b>Scale 1:4</b> in the status bar for a short list: <b>Fit</b> (with the scale it
 would pick), the common scales, and <b>More...</b> (the Sheet scale window). A sheet's scale
 is also in Sheet properties.</li>
@@ -4266,25 +4286,32 @@ right</b> (blue) selects what is wholly inside; <b>right to left</b> (green, das
 selects what it crosses.</li>
 <li><b>Lasso</b>: press in an empty spot, hold the button and draw around the objects, then
 let go: it is a lasso from the moment you drag, however fast the mouse goes and however
-straight the drag (as in AutoCAD; for a rectangle, click corner to corner as above). Dragged
-first to the <b>right</b> it is a window lasso (blue: what is wholly inside); to the
-<b>left</b>, a crossing lasso (green: what it touches too). Let go with no move between, away
-from where you pressed, and it is the window between the two. Pressed on an object not
-selected, it is picked when pressed and let go of again once you drag on: a quick drag nearly
-straight from there is a window from where you pressed to where you let go, left to right or
-right to left as above, and once the drag bends away from that straight line it is a lasso
-until you let go, whatever its shape.</li>
+straight the drag (as in AutoCAD; for a rectangle, click corner to corner as above).
+<ul>
+<li><b>Window or crossing:</b> dragged first to the <b>right</b> it is a window lasso (blue: what
+is wholly inside); to the <b>left</b>, a crossing lasso (green: what it touches too).</li>
+<li><b>No move between:</b> let go with no move between, away from where you pressed, and it is
+the window between the two.</li>
+<li><b>Pressed on an object</b> not selected, it is picked when pressed and let go of again once
+you drag on: a quick drag nearly straight from there is a window from where you pressed to where
+you let go, left to right or right to left as above, and once the drag bends away from that
+straight line it is a lasso until you let go, whatever its shape.</li>
+</ul></li>
 <li>While a window or lasso is open, the objects it would select light up (with up to 25,000 objects within its reach; past that, the window works the same, and shows what it selected when you click).</li>
 <li><b>Select all</b> (Ctrl+A); Esc clears the selection.</li>
 <li>Selected objects show blue <b>grips</b>. Click a grip, then click where it goes, to stretch
 that end, corner, radius or text position (a symbol: its insertion point, its tag, an
-attribute shown; multi-line text: also its box's sides, for its width). A polyline or rectangle also has a grip in the <b>middle of each side</b>:
+attribute shown; multi-line text: also its box's sides, for its width).
+<ul>
+<li><b>Middle of a side:</b> a polyline or rectangle also has a grip in the middle of each side:
 drag it and that side moves straight out or in (a rectangle stays a rectangle, longer or
-shorter); a wire has its corners only. <b>Shift+click</b> grips to pick several (on any of
-the selected objects: the ends of a bus's wires, say): they turn red; click one of them and
-then where it goes, and all of them move the same way, in one step (a wire's end that would
-pass through a pin on the way goes round it, each wire its own way). Shift+click a picked grip
-again to put it back; Esc drops them all.</li>
+shorter); a wire has its corners only.</li>
+<li><b>Several grips:</b> <b>Shift+click</b> grips to pick several (on any of the selected
+objects: the ends of a bus's wires, say): they turn red; click one of them and then where it
+goes, and all of them move the same way, in one step (a wire's end that would pass through a pin
+on the way goes round it, each wire its own way). Shift+click a picked grip again to put it back;
+Esc drops them all.</li>
+</ul></li>
 <li>Select first, then start Move, Copy objects, Rotate... (or start the command and then
 select, pressing Enter when done).</li>
 <li>Right-click: Enter while a command runs; otherwise a menu with Repeat, the clipboard and
@@ -4383,17 +4410,21 @@ this size), moved to the middle of the sheet when it fits, and, when it is bigge
 sheet, the sheet gets the biggest scale it fits at (as <b>Fit</b> does; the drawing and its
 text stay their real size). The command line says what was done; Sheet scale... changes the
 scale.</li>
-<li><b>Import DXF or DWG into this sheet...</b> keeps the drawing's own coordinates. It reads
-lines, polylines (2D and 3D, flattened onto the page; polyface and mesh polylines as their
-edges), circles, arcs, text and multi-line text (MTEXT), ellipses and splines (as polylines),
-blocks and dimensions (exploded, with their values), and the outlines of hatches, solids,
-traces and 3D faces (their fills aren't drawn); drawings in millimeters are converted to
-inches. Points and objects with no 2D shape (3D solids, regions, images) are left out, and a
-message names them. A drawing whose model space is empty or nearly so (fewer than 20
-objects) but whose layouts (paper space) hold more is read from its layouts instead, as many
-manufacturers' and older drawings keep their geometry there; the command line says so.
-Opening a DXF or DWG reads it the same way. It opens in the folder you last imported from
-(manufacturers' drawings usually sit together).</li>
+<li><b>Import DXF or DWG into this sheet...</b> keeps the drawing's own coordinates. Opening a
+DXF or DWG reads it the same way. It opens in the folder you last imported from (manufacturers'
+drawings usually sit together).
+<ul>
+<li><b>What it reads:</b> lines, polylines (2D and 3D, flattened onto the page; polyface and mesh
+polylines as their edges), circles, arcs, text and multi-line text (MTEXT), ellipses and splines
+(as polylines), blocks and dimensions (exploded, with their values), and the outlines of hatches,
+solids, traces and 3D faces (their fills aren't drawn); drawings in millimeters are converted to
+inches.</li>
+<li><b>Left out:</b> points and objects with no 2D shape (3D solids, regions, images), and a
+message names them.</li>
+<li><b>Layouts:</b> a drawing whose model space is empty or nearly so (fewer than 20 objects) but
+whose layouts (paper space) hold more is read from its layouts instead, as many manufacturers'
+and older drawings keep their geometry there; the command line says so.</li>
+</ul></li>
 </ul>
 <h3 id="simplify">Simplify</h3>
 <ul>
@@ -4575,15 +4606,18 @@ cut), it offers to recover them the next time it starts.</li>
 <li><b>Crash log</b>: if KanzonasCAD closes unexpectedly, the next time it starts it says so
 and names the file that records what it was doing (<code>crash-last.log</code> in its data
 folder: on Windows %APPDATA%\\KanzonasCAD\\KanzonasCAD, ~/.local/share/KanzonasCAD/KanzonasCAD
-on Linux, the <b>data</b> folder in the portable version). An error it didn't expect is
-shown in a message naming its log, and the program keeps running. The log stays on your
-computer: KanzonasCAD never sends it anywhere. It holds the program's version, your Python and
-system versions, and for each error where in KanzonasCAD's own code it happened and the
-error's message, which can name a file you opened or saved, with its folder, and the folder
-KanzonasCAD runs from, which can include your user name, or a text from your drawing (a tag,
-say); look it over before you send it. To report it, open a new issue at
-github.com/keithlyding/KanzonasCAD/issues, say what you were doing and attach the file, to help
-get it fixed.</li>
+on Linux, the <b>data</b> folder in the portable version).
+<ul>
+<li><b>Errors it didn't expect</b> are shown in a message naming its log, and the program keeps
+running.</li>
+<li><b>What it holds:</b> the program's version, your Python and system versions, and for each
+error where in KanzonasCAD's own code it happened and the error's message, which can name a file
+you opened or saved, with its folder, and the folder KanzonasCAD runs from, which can include
+your user name, or a text from your drawing (a tag, say); look it over before you send it. The
+log stays on your computer: KanzonasCAD never sends it anywhere.</li>
+<li><b>Reporting it:</b> open a new issue at github.com/keithlyding/KanzonasCAD/issues, say what
+you were doing and attach the file, to help get it fixed.</li>
+</ul></li>
 </ul>
 <h3 id="export-to-pdf">Export to PDF</h3>
 <ul>
