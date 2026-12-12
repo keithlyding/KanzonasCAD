@@ -6545,6 +6545,23 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if isinstance(want, float) and isinstance(got, float):
                 ok = abs((got - want + 180.0) % 360.0 - 180.0) < 1e-6 if "angle" in key or \
                     key == "rotation" else abs(got - want) < 1e-6
+            elif key == "TAG" and strips_mod.is_terminal(e) and isinstance(want, str) and \
+                    re.fullmatch(r"(.*[^\s-].*?)\s*-\s*(\d+)", want.strip()) and \
+                    not any((x.attrs.get("TAG") or "").strip().upper() == want.strip().upper()
+                            for sh in p.sheets for x in sh.inserts()
+                            if x.defn is not None and x.defn.kind == "symbol" and
+                            x.defn.role in ("device", "parent") and x.defn.prefix):
+                # (a schematic terminal's Tag typed as a strip's tag and number, TB901-1, is
+                # that strip's terminal 1 (the owner, Nov 30 2026), its number the strip's
+                # lowest free one when another terminal has it; unless a device (a symbol tagged
+                # by its own prefix: not an arrow) has that very tag. Worked out from the text: the part after the last dash all digits. A pick
+                # of arrows and a terminal, 134-1 typed: 0.36.13's build, seed 857, step 280)
+                head, _d, num = want.strip().upper().rpartition("-")
+                ok = got == head.strip() and bool((e.attrs.get("TERM") or "").strip())
+                if ok:
+                    BC.CHECKED["properties: a terminal's tag typed as strip and number%s" % (
+                        "" if e.attrs.get("TERM", "").strip() == num.strip() else
+                        " (number taken: another)")] += 1
             elif key == "TAG" and M.caps_tagged(e) and isinstance(want, str):
                 # (tags are always in capitals, the owner, Dec 10 2026; each object of a
                 # mixed pick by its own kind: the sweep, 0.36, seeds 9103, 9106: a device and
