@@ -322,57 +322,71 @@ layer it sits on, or its own color if you gave it one. A layer's <b>line type</b
 same way (Continuous or Dashed, clicked in Layers; see Dashed lines and wires).</p>
 <h3 id="wire-layers">Wire layers</h3>
 <p><b>Wire layers</b> are WIRES, a layer named WIRE..., one with a gauge or wire color, one Add
-wire layers made, and one made in Project properties, Wire layers. Each sheet has a <b>default
-wire layer</b>, saved with the project: its own (Sheet properties: <b>Wire layer</b>) or, set
-to <b>As the project</b>, the project's (Project properties, Wire layers: <b>New wires go
-on</b>, WIRES to start). The Schematic tab's layer box is the <b>wire layer</b> box: it lists
-the wire layers only and shows the one wires go on. Pick another and the wires you draw on that
-sheet go on it, while lines and text stay on the current layer; picking a wire layer in the
-Home tab's layer box, or making one current in Layers..., picks it too. Pick a layer that isn't
-a wire layer (0, to draw lines) and wires go back on the sheet's default. Each sheet keeps its
-own pick while the project is open (another sheet shows its own); a pick isn't saved. What a
-sheet starts on, when you open the project or go to a sheet with no pick of its own, is
-Project properties, Wire layers: <b>A sheet starts on</b>: <b>The layer most of the sheet's
-wires are on</b> (to start; by count, not length: the one used most; a sheet with no wires on a
-wire layer starts on its default); <b>The sheet's default wire layer</b>; or <b>The wire
-layer last picked, on every sheet</b> (a pick on one sheet is every sheet's, until you pick
-another or a layer that isn't a wire layer; each sheet's default until the first pick after
-opening). A project saved before 0.34.7 on the sheet's default switches to the layer most
-used the first time it is opened; pick the sheet's default again there and it stays. Changing
-a default (Sheet properties, or Project properties) or this choice drops the picks it covers so
-it is used at once. With wires selected,
-picking in the wire layer box moves them to it (other objects stay where they are). A wire (or a bus wire, with the Bus layers left at Wires)
+wire layers made, and one made in Project properties, Wire layers. A wire's layer gives it its
+voltage, color and gauge.</p>
+<ul>
+<li><b>A sheet's default wire layer:</b> each sheet has one, saved with the project: its own
+(Sheet properties: <b>Wire layer</b>) or, set to <b>As the project</b>, the project's (Project
+properties, Wire layers: <b>New wires go on</b>, WIRES to start).</li>
+<li><b>The wire layer box:</b> the Schematic tab's layer box lists the wire layers only and
+shows the one wires go on. Pick another and the wires you draw on that sheet go on it, while
+lines and text stay on the current layer. Picking a wire layer in the Home tab's layer box, or
+making one current in Layers..., picks it too. Pick a layer that isn't a wire layer (0, to draw
+lines) and wires go back on the sheet's default.</li>
+<li><b>Moving wires to a layer:</b> with wires selected, picking in the wire layer box moves
+them to it (other objects stay where they are).</li>
+<li><b>Picks per sheet:</b> each sheet keeps its own pick while the project is open (another
+sheet shows its own); a pick isn't saved. Changing a default (Sheet properties, or Project
+properties) or the choice below drops the picks it covers so it is used at once.</li>
+<li><b>A sheet starts on:</b> what a sheet starts on, when you open the project or go to a sheet
+with no pick of its own, is Project properties, Wire layers: <b>A sheet starts on</b>: <b>The
+layer most of the sheet's wires are on</b> (to start; by count, not length: the one used most;
+a sheet with no wires on a wire layer starts on its default); <b>The sheet's default wire
+layer</b>; or <b>The wire layer last picked, on every sheet</b> (a pick on one sheet is every
+sheet's, until you pick another or a layer that isn't a wire layer; each sheet's default until
+the first pick after opening).</li>
+<li><b>A wire drawn from another wire</b> (or a bus wire, with the Bus layers left at Wires)
 that starts or ends on another wire, a tap off it or carrying it on, takes that wire's layer
 instead: it is the same conductor, so the same voltage, color and gauge (a size typed on the
-new wire is still its own), and the rubber band shows it in that color as you draw. A wire
-joining wires of two different layers stays on the wire layer picked (or the default), and the command line warns
-that two conductors may be tied together. A wire on its own that starts on a symbol's pin (or, failing that, ends
-on one) first takes <b>the layer of the wire across</b>, when the current passes straight
-through the symbol. Draw 480V BRN, 480V ORG and 480V YEL wires into a contactor's L1, L2 and L3,
-and the wires (or the bus) drawn out of T1, T2 and T3 come out brown, orange and yellow. The
-same goes from T1 back to L1, from a fuse's 1 to its 2, and out of a distribution block's
-outputs.
-It is on for contacts, fuses, breakers, disconnects, overloads, reactors, distribution blocks,
-terminals and starters, and set for each symbol in the Library's <b>Block properties...</b>:
-<b>Wire layer passes through (a wire drawn from a pin takes the layer of the wire on the pin
-across)</b>. It is never on for a transformer, a power supply, a drive or a PLC module (tag
-prefix T, PS, VFD or PLC), where the conductor changes, and it is off by default for a coil,
-a light, a solenoid or a motor. Otherwise the wire takes <b>the layer the pin gives</b>, whatever layer is picked: a PLC module's input or
-output point (an analog channel's V or I terminal too), or its supply (V, +VDC, DC-0(+), +24V
-dc, LA+), 24VDC BLU; its common (C, COM, DC COM 1, GND-0, RTN, RTN OUT-0, ANLG Com, dc NEUT,
-LA-, an analog return), 24VDC BLU-WHT; its NC, Not used and No Connect ones nothing; a motor's or
-drive's power terminal (L1-L3, T1-T3, U, V, W), 480V BLK, and its ground (PE), 480V GRN; a
-control transformer's H terminals 480V BLK, X1 120V RED and X2 120V WHT; a power supply's L
-120V RED, N 120V WHT, + 24VDC BLU and - 24VDC BLU-WHT. A pin given a wire layer of its own
-(<b>Pins...</b>, in a block's tab) gives that one. Only a layer the project has is used (<b>Add
-wire layers...</b> brings in all of these), and the command line says which layer and pin. Project
-properties, Schematic: <b>A wire takes its layer from the pin it starts on</b> (on to start) turns
-both off. Symbols go on
-SYMBOLS, footprints on PANEL and dimensions on DIMENSIONS: the Schematic and Panel tabs of
-Project properties set those colors, which recolors everything on them. On the black drawing,
-black (or nearly black) objects are drawn white, and on a white one, white objects are drawn
-black, so nothing disappears (as AutoCAD's color 7); their color stays as you set it, and they
-print in it.</p>
+new wire is still its own), and the rubber band shows it in that color as you draw.</li>
+<li><b>A wire joining two layers:</b> a wire joining wires of two different layers stays on the
+wire layer picked (or the default), and the command line warns that two conductors may be tied
+together.</li>
+<li><b>The layer of the wire across:</b> a wire on its own that starts on a symbol's pin (or,
+failing that, ends on one) first takes the layer of the wire across, when the current passes
+straight through the symbol. Draw 480V BRN, 480V ORG and 480V YEL wires into a contactor's L1,
+L2 and L3, and the wires (or the bus) drawn out of T1, T2 and T3 come out brown, orange and
+yellow. The same goes from T1 back to L1, from a fuse's 1 to its 2, and out of a distribution
+block's outputs.</li>
+<li><b>Which symbols pass it through:</b> it is on for contacts, fuses, breakers, disconnects,
+overloads, reactors, distribution blocks, terminals and starters, and set for each symbol in
+the Library's <b>Block properties...</b>: <b>Wire layer passes through (a wire drawn from a pin
+takes the layer of the wire on the pin across)</b>. It is never on for a transformer, a power
+supply, a drive or a PLC module (tag prefix T, PS, VFD or PLC), where the conductor changes,
+and it is off by default for a coil, a light, a solenoid or a motor.</li>
+<li><b>The layer the pin gives:</b> otherwise the wire takes the layer the pin gives, whatever
+layer is picked:
+a PLC module's input or output point (an analog channel's V or I terminal too), or its supply
+(V, +VDC, DC-0(+), +24V dc, LA+), 24VDC BLU; its common (C, COM, DC COM 1, GND-0, RTN, RTN
+OUT-0, ANLG Com, dc NEUT, LA-, an analog return), 24VDC BLU-WHT; its NC, Not used and No
+Connect ones nothing; a motor's or drive's power terminal (L1-L3, T1-T3, U, V, W), 480V BLK,
+and its ground (PE), 480V GRN; a control transformer's H terminals 480V BLK, X1 120V RED and X2
+120V WHT; a power supply's L 120V RED, N 120V WHT, + 24VDC BLU and - 24VDC BLU-WHT. A pin given
+a wire layer of its own (<b>Pins...</b>, in a block's tab) gives that one. Only a layer the
+project has is used (<b>Add wire layers...</b> brings in all of these), and the command line
+says which layer and pin.</li>
+<li><b>Turning both off:</b> Project properties, Schematic: <b>A wire takes its layer from the
+pin it starts on</b> (on to start) turns off both the layer of the wire across and the layer
+the pin gives.</li>
+<li><b>Other objects' layers:</b> symbols go on SYMBOLS, footprints on PANEL and dimensions on
+DIMENSIONS: the Schematic and Panel tabs of Project properties set those colors, which recolors
+everything on them.</li>
+<li><b>Black and white objects:</b> on the black drawing, black (or nearly black) objects are
+drawn white, and on a white one, white objects are drawn black, so nothing disappears (as
+AutoCAD's color 7); their color stays as you set it, and they print in it.</li>
+<li><b>Projects saved before 0.34.7</b> on the sheet's default switch to the layer most used the
+first time they are opened; pick the sheet's default again there and it stays.</li>
+</ul>
 <h3 id="wire-gauge-and-color">Wire gauge and color</h3>
 <p><b>Wire gauge and color</b>: in <b>Layers...</b>, double-click a wire layer's <b>AWG</b> or
 <b>Wire color</b> to give its wires a gauge (14, 10, 2/0...) and insulation color (BLK, BRN,
@@ -1929,84 +1943,104 @@ and from what ("A wire end stops 0.01" short of pin 2 of CR101 without joining i
 goes with the next change. Move the end onto the pin (its grip, with the snap) to join it.</p>
 <h3 id="bus">Bus</h3>
 <p><b>Bus</b> (BU; Draw menu and the Schematic tab) draws several wires side by side, three
-phases say. A bus never runs through a symbol's pin on the way (that would wire the pin to it):
-a click that would take one of its wires through a pin (leaving its pins back through the same
-symbol's other pins, or across another symbol) isn't taken, and the command line says which
-pin is in the way; click somewhere else, or U takes the last point back. Nor are its wires
-ever joined to each other: a click that would turn the bus back into its own width (one of its
-wires ending on another) isn't taken either, nor one where a wire of it would pass a hair
-(under 1/32" on paper, never more than a quarter of the bus's own spacing, and for a pin
-under 1/32" at its symbol's own size) beside a pin or another wire's end without joining it:
-it would look joined and isn't. Nor one where a wire of it would lie along another circuit's wire
-already there (another pole's lead, where the drive's leads already leave the way the bus goes,
-say): the two would look like one wire and join, and the command line names the wire; click a
-point that keeps clear of it. Along a wire of its own circuit (its pin's own lead) or a loose
-wire joined to nothing, it is drawn and Clean up makes them one. <b>Start it on a symbol's pin</b> (a disconnect's L1, L2 or L3, a breaker's T1...)
-and it takes that side of the symbol: as many wires as it has pins there, as far apart as they
-are, the first from its first pin and the others from the others, whichever way you head off
-(the first leg leaves the pins square); whichever pin you start on, the next clicks are where
-that pin's wire goes. To start from only some of a side's pins (a safety relay's S52, S12,
-S21 and S22, not S11 above them), type <b>P</b> (<b>Pick pins</b>) first and click each pin, in
-any order: each one picked shows a short stub, a pin clicked again is left out, and Enter goes
-on, the bus with a wire from each of them, the first from the first in the symbol's order. They
-must be one symbol's pins, in one line and evenly spaced (every other pin is fine; a bus keeps
-its wires the same distance apart, so draw an odd one as a wire). Click a pin of a symbol with
-as many pins as far apart (any of a fuse
-block's L1, L2, L3) and the bus lands wire for wire (T1 on L1, T2 on L2...) and is done,
-arriving square onto its pins: when it can't with the corners you have, it takes one more (a
-Z: across, up or down, across again), each wire on its own pin and none crossing another.
-<b>Click on or near a device</b> (on its drawing, near a pin, or a pin of a side the bus can't
-land on as it is) and the bus lands on the device's <b>nearest pins</b>: as many as it has wires,
-the ones nearest where you clicked, on a side that faces the bus (a fuse block turned with its L
-side away: its T side). The bus comes square at the side, and when the pins are closer
-together or farther apart than its wires (a drive's control terminals, 1/4" apart, from a bus
-1/2" apart), each wire jogs over onto its own pin near the end, none crossing another, the
-wires and the pins in the same order across (a symbol turned round: wire 1 lands on the pin
-across from it, not L1). When no way there lands (a side with fewer pins than the bus has
+phases say. Each wire of the bus is an ordinary wire, connecting wherever its ends land,
+whatever its layer. Enter or Esc ends it.</p>
+<ul>
+<li><b>How many and how far apart:</b> started in open space, it uses the last bus's count and
+spacing (the same on paper on a sheet of another scale; 3 wires, 1/2 inch to start). Type
+<b>N</b> (or just the number) for how many, then how far apart (1/2 inch; 12mm works too), or
+<b>D</b> for the spacing alone.</li>
+<li><b>The path:</b> click it as for a wire: every click turns it 90 degrees, as many times as
+you need, and all the wires turn together, keeping their spacing.</li>
+<li><b>Straight (S):</b> each click goes straight across or straight up or down from the last
+point, with no corner. S again goes back to corners; the next bus remembers.</li>
+<li><b>Which way it runs (V, H):</b> your first click sets which way it runs, or type <b>V</b>
+(<b>Vertical</b>) or <b>H</b> (<b>Horizontal</b>), before the start or any click after, and the
+next leg leaves that way, up or down or across, toward whichever side the pointer is (with S,
+straight that way). A bus started off another bus or a symbol's pins leaves them square.</li>
+<li><b>Wire order:</b> started away from a symbol's pins (in open space, or off another bus),
+wire 1 is on top when the bus runs across and on the left when it runs up or down, so L1, L2,
+L3 read top to bottom or left to right. After a corner the wires turn together, so the order
+follows the turn. Started on a symbol's pins, the other wires go where its other pins
+are.</li>
+<li><b>Other side (F):</b> press <b>F</b> at any time while drawing to put the other wires on
+the other side.</li>
+<li><b>Start it on a symbol's pin</b> (a disconnect's L1, L2 or L3, a breaker's T1...): it
+takes that side of the symbol: as many wires as it has pins there, as far apart as they are,
+the first from its first pin and the others from the others, whichever way you head off (the
+first leg leaves the pins square). Whichever pin you start on, the next clicks are where that
+pin's wire goes.</li>
+<li><b>Pick pins (P):</b> to start from only some of a side's pins (a safety relay's S52, S12,
+S21 and S22, not S11 above them), type <b>P</b> first and click each pin, in any order: each
+one picked shows a short stub, a pin clicked again is left out, and Enter goes on, the bus
+with a wire from each of them, the first from the first in the symbol's order. They must be
+one symbol's pins, in one line and evenly spaced (every other pin is fine; a bus keeps its
+wires the same distance apart, so draw an odd one as a wire).</li>
+<li><b>Land on a symbol's pins:</b> click a pin of a symbol with as many pins as far apart (any
+of a fuse block's L1, L2, L3) and the bus lands wire for wire (T1 on L1, T2 on L2...) and is
+done, arriving square onto its pins. When it can't with the corners you have, it takes one
+more (a Z: across, up or down, across again), each wire on its own pin and none crossing
+another.</li>
+<li><b>Click on or near a device</b> (on its drawing, near a pin, or a pin of a side the bus
+can't land on as it is): the bus lands on the device's <b>nearest pins</b>, as many as it has
+wires, the ones nearest where you clicked, on a side that faces the bus (a fuse block turned
+with its L side away: its T side).</li>
+<li><b>Pins spaced otherwise:</b> the bus comes square at the side, and when the pins are
+closer together or farther apart than its wires (a drive's control terminals, 1/4" apart, from
+a bus 1/2" apart), each wire jogs over onto its own pin near the end, none crossing another,
+the wires and the pins in the same order across (a symbol turned round: wire 1 lands on the
+pin across from it, not L1).</li>
+<li><b>When it can't land:</b> when no way there lands (a side with fewer pins than the bus has
 wires, or no way round what's in between, or a bus started on a symbol's pins heading back
-through that symbol), it goes on drawing and the command line says why.
-<b>Start it on a bus's open end</b> (the free ends of wires side by side, as far apart) and it
-carries that bus on: each wire joins its own, keeping its layer. <b>Start it on wires side by
-side</b> (on the middle of one of three phases running across the sheet) and it drops one wire
-off each, the first off the farthest back, each with a dot where it leaves its own (a click
-that would take one of them along one of those wires is refused: two wires drawn as one); <b>end it
-on them</b> (the last click on one of them, the bus arriving square) and each wire lands on its
-own, the first on the first it meets, crossing the others, and the bus is done: a vertical
-3-phase bus onto horizontal L1, L2, L3. Started anywhere else, it uses the last bus's count and spacing (the same on paper on a sheet of another scale; 3 wires,
-1/2 inch to start): type <b>N</b> (or just the number) for how many, then how far apart (1/2
-inch; 12mm works too), or <b>D</b> for the spacing alone. Then click the path as for a wire:
-every click turns it 90 degrees, as many times as you need, and all the wires turn together,
-keeping their spacing. <b>S</b> runs it <b>straight</b> instead: each click goes straight
-across or straight up or down from the last point, with no corner (S again goes back to
-corners; the next bus remembers). Started away from a symbol's pins (in open space, or off
-another bus), wire 1 is on top when the bus runs across and on the left when it runs up or
-down, so L1, L2, L3 read top to bottom or left to right. Your first click sets which way it
-runs, or type <b>V</b> (<b>Vertical</b>) or <b>H</b> (<b>Horizontal</b>), before the start or
-any click after, and the next leg leaves that way, up or down or across, toward whichever side
-the pointer is (with S, straight that way); a bus started off another bus or a symbol's pins
-leaves them square. After a corner the wires turn together,
-so the order follows the turn. Press <b>F</b> at any time while drawing to put the other wires
-on the other side. Started on a symbol's pins, the other wires go where its other pins are. <b>W</b> (<b>Swap 1 and 3</b>) swaps phases 1 and 3 where
-the bus lands on a device's pins, to run a motor backward: L1 lands on its third pin and L3 on
-its first, L2 in the middle as it is. The two wires cross over just before the pins (or before
-the jogs onto pins spaced otherwise) in square steps an eighth of an inch apart on paper: L3
-steps across onto the first pin's line, L1 steps out to a line of its own beside the first,
-then across to the third pin's line, so every crossing is a plain cross, never a joint. The
-rubber band shows it before you click; W again (<b>Phases in order</b>) lands them in order.
-It needs half an inch on paper of straight run before the pins: with less, the click isn't
-taken and the command line says so (click a point farther out first, or W to land in order).
-Each phase is one wire from its pin to the pin it lands on, so its wire number and its layer
-(brown on the third pin, yellow on the first) go with it. A bus that doesn't land on pins
-draws its wires in order. A <b>right-click</b> while drawing a bus opens a menu: <b>Enter</b>
-(ends the bus, as a right-click does elsewhere), then the options the command line offers
-(Vertical, Horizontal, Straight, Layers, Other side, Swap 1 and 3, Undo...), then
-<b>Cancel</b>. <b>L</b> picks each
-wire's <b>layer</b>, and so its color:
-<b>Brown, orange, yellow (480 V)</b>, <b>Black, red, blue (208/240 V)</b>, <b>All black</b>,
-<b>Wires</b> (the WIRES layer), or a layer for each wire; the layers it needs are added to the
-project (WIRE BROWN, WIRE ORANGE...; black prints black and shows white on the black drawing
-area), and the next bus remembers the choice. Enter or Esc ends it; each wire of the bus is an
-ordinary wire, connecting wherever its ends land, whatever its layer.</p>
+through that symbol), it goes on drawing and the command line says why. A bus that doesn't
+land on pins draws its wires in order.</li>
+<li><b>Start it on a bus's open end</b> (the free ends of wires side by side, as far apart):
+it carries that bus on: each wire joins its own, keeping its layer.</li>
+<li><b>Start it on wires side by side</b> (on the middle of one of three phases running across
+the sheet): it drops one wire off each, the first off the farthest back, each with a dot where
+it leaves its own. A click that would take one of them along one of those wires is refused:
+two wires drawn as one.</li>
+<li><b>End it on wires side by side</b> (the last click on one of them, the bus arriving
+square): each wire lands on its own, the first on the first it meets, crossing the others, and
+the bus is done: a vertical 3-phase bus onto horizontal L1, L2, L3.</li>
+<li><b>Swap 1 and 3 (W):</b> swaps phases 1 and 3 where the bus lands on a device's pins, to
+run a motor backward: L1 lands on its third pin and L3 on its first, L2 in the middle as it
+is. The rubber band shows it before you click; W again (<b>Phases in order</b>) lands them in
+order.</li>
+<li><b>How the swap is drawn:</b> the two wires cross over just before the pins (or before the
+jogs onto pins spaced otherwise) in square steps an eighth of an inch apart on paper: L3 steps
+across onto the first pin's line, L1 steps out to a line of its own beside the first, then
+across to the third pin's line, so every crossing is a plain cross, never a joint. Each phase
+is one wire from its pin to the pin it lands on, so its wire number and its layer (brown on
+the third pin, yellow on the first) go with it.</li>
+<li><b>Room for the swap:</b> it needs half an inch on paper of straight run before the pins.
+With less, the click isn't taken and the command line says so (click a point farther out
+first, or W to land in order).</li>
+<li><b>Layers (L):</b> picks each wire's <b>layer</b>, and so its color: <b>Brown, orange,
+yellow (480 V)</b>, <b>Black, red, blue (208/240 V)</b>, <b>All black</b>, <b>Wires</b> (the
+WIRES layer), or a layer for each wire. The layers it needs are added to the project (WIRE
+BROWN, WIRE ORANGE...; black prints black and shows white on the black drawing area), and the
+next bus remembers the choice.</li>
+<li><b>Right-click menu:</b> a right-click while drawing a bus opens a menu: <b>Enter</b> (ends
+the bus, as a right-click does elsewhere), then the options the command line offers (Vertical,
+Horizontal, Straight, Layers, Other side, Swap 1 and 3, Undo...), then <b>Cancel</b>.</li>
+<li><b>Never through a pin:</b> a click that would take one of its wires through a symbol's pin
+(leaving its pins back through the same symbol's other pins, or across another symbol) isn't
+taken, since that would wire the pin to it. The command line says which pin is in the way;
+click somewhere else, or U takes the last point back.</li>
+<li><b>Never joined to itself:</b> a click that would turn the bus back into its own width (one
+of its wires ending on another) isn't taken.</li>
+<li><b>Never a hair away:</b> nor is a click where a wire of it would pass a hair (under 1/32"
+on paper, never more than a quarter of the bus's own spacing, and for a pin under 1/32" at its
+symbol's own size) beside a pin or another wire's end without joining it: it would look joined
+and isn't.</li>
+<li><b>Never along another circuit's wire:</b> nor one where a wire of it would lie along
+another circuit's wire already there (another pole's lead, where the drive's leads already
+leave the way the bus goes, say): the two would look like one wire and join, and the command
+line names the wire; click a point that keeps clear of it. Along a wire of its own circuit (its
+pin's own lead) or a loose wire joined to nothing, it is drawn and Clean up makes them
+one.</li>
+</ul>
 <h3 id="connections-and-crossings">Connections and crossings</h3>
 <ul>
 <li><b>Connections</b> are worked out from where wire ends are, never stored: a wire end on a
@@ -2188,62 +2222,68 @@ takes a tag, TB601). Placing a terminal asks which strip, as a contact asks for 
 shows the strip's tag and numbers itself on the strip: 1, 2, 3... (the lowest free number;
 a copy takes the next one). Double-click a terminal to type its number instead. The strip
 lists where its terminals are. <b>Terminal strips...</b> puts a strip's terminals in order,
-renumbers them and adds spares and jumpers (Terminal strips, below). <b>A terminal on a
-junction</b> (a tee, a wire running on with a drop off it, as a 24 VDC distribution rail; or
-a + joined with a dot): click the terminal on the junction, or near it (within the terminal's
-length), and its circle goes exactly on the junction, in place of the dot, turned along the
-run, the way that keeps its tag and number off the wires: on a ladder's right-hand rail, with
-the rungs coming in from the left, they go on the right; when neither way is clear, they go
-to whichever side of it is (as Tag side puts them). No wire is cut: every wire at the junction lands on the terminal, the run on its
-internal side and the branch on its external side (in the terminal plan and Terminal strips),
-and the branch keeps its tap number (10004-1). At a + the straight pair with the lower wire
-number is the run. Terminals of one strip on junctions of one wire are jumpered (a jumper
-worked out from the drawing, shown in Terminal strips and the terminal plan; one not numbered
-yet is on it too, and shows it in Terminal strips once you number it there), and Terminal
-count counts the terminals placed on a tapped wire's junctions (with one jumper fewer)
-instead of one per tap. A wire only passing over the point, or crossing another with no dot,
-is no junction: a terminal dropped on a plain wire goes in line as before, cutting it.
-Typed R, F or V before you click turns it on the junction as you turned it. Move, Copy and
-Paste onto a junction keep its angle, and cut no wire there either.
-<b>Terminals on junctions</b> (TERMJ, TJ; Terminals menu, and the Schematic tab's On the wire
+renumbers them and adds spares and jumpers (Terminal strips, below).</li>
+<li><b>A terminal on a junction</b> (a tee, a wire running on with a drop off it, as a 24 VDC
+distribution rail; or a + joined with a dot): click the terminal on the junction, or near it
+(within the terminal's length), and its circle goes exactly on the junction, in place of the
+dot, turned along the run, the way that keeps its tag and number off the wires: on a ladder's
+right-hand rail, with the rungs coming in from the left, they go on the right; when neither
+way is clear, they go to whichever side of it is (as Tag side puts them). Typed R, F or V
+before you click turns it on the junction as you turned it.</li>
+<li><b>No wire is cut at a junction:</b> every wire at the junction lands on the terminal, the
+run on its internal side and the branch on its external side (in the terminal plan and
+Terminal strips), and the branch keeps its tap number (10004-1). At a + the straight pair with
+the lower wire number is the run. Move, Copy and Paste onto a junction keep its angle, and cut
+no wire there either.</li>
+<li><b>Jumpered on one wire:</b> terminals of one strip on junctions of one wire are jumpered (a
+jumper worked out from the drawing, shown in Terminal strips and the terminal plan; one not
+numbered yet is on it too, and shows it in Terminal strips once you number it there), and
+Terminal count counts the terminals placed on a tapped wire's junctions (with one jumper
+fewer) instead of one per tap.</li>
+<li><b>Not a junction:</b> a wire only passing over the point, or crossing another with no dot,
+is no junction: a terminal dropped on a plain wire goes in line as before, cutting it.</li>
+<li><b>Terminals on junctions</b> (TERMJ, TJ; Terminals menu, and the Schematic tab's On the wire
 group) puts a strip's terminals on many junctions at once, each as above. On the sheet shown,
 select the wires that branch off where terminals go (the drops to each drive's S1, say) and
 run it, or run it and select them, Enter when done: a terminal goes on each junction they
-branch off from (selecting the run itself gives none). For other sheets, type <b>L</b>
-instead: tick the sheets in the list and type wire numbers (10004, 10005); every junction on
-those wires and their taps on the ticked sheets gets one. Not every tap is a terminal, so
-there is no whole-project choice, and a junction that has a terminal already is left alone.
-Then type the strip's tag (TB5; its button when the project has strips) and the first number
-(Enter: the lowest free on the strip). They are numbered in order along each bus from its
-start (its end on a symbol's pin, the source; else its first end top to bottom, left to
+branch off from (selecting the run itself gives none). Then type the strip's tag (TB5; its
+button when the project has strips) and the first number (Enter: the lowest free on the
+strip). One Undo step.</li>
+<li><b>Terminals on junctions, other sheets (L):</b> type <b>L</b> instead of selecting: tick the
+sheets in the list and type wire numbers (10004, 10005); every junction on those wires and
+their taps on the ticked sheets gets one. Not every tap is a terminal, so there is no
+whole-project choice, and a junction that has a terminal already is left alone.</li>
+<li><b>Terminals on junctions, their order:</b> they are numbered in order along each bus from
+its start (its end on a symbol's pin, the source; else its first end top to bottom, left to
 right), sheets in order, passing over numbers the strip has, and those on one wire are
-jumpered. Each terminal takes as many wires as its block has holes (<b>Holes per terminal</b>,
-below; 2 on the Terminal symbol): the wire's source goes in the first hole of its first
-terminal and the drops fill the rest, so with 2-hole terminals the first drop shares TB5-1 with
-the source and the next two are both TB5-2 (one number drawn on two junctions); with 3-hole
-ones TB5-1 takes the source and two drops. A wire that has terminals of the strip already starts
-its new drops on terminals of their own. One Undo step.
-<b>Typing a terminal's strip and number as its Tag</b>, <b>TB901-1</b> (in its attributes
+jumpered.</li>
+<li><b>Terminals on junctions, holes:</b> each terminal takes as many wires as its block has
+holes (<b>Holes per terminal</b>, below; 2 on the Terminal symbol): the wire's source goes in
+the first hole of its first terminal and the drops fill the rest, so with 2-hole terminals the
+first drop shares TB5-1 with the source and the next two are both TB5-2 (one number drawn on
+two junctions); with 3-hole ones TB5-1 takes the source and two drops. A wire that has
+terminals of the strip already starts its new drops on terminals of their own.</li>
+<li><b>Typing a terminal's strip and number as its Tag</b>, <b>TB901-1</b> (in its attributes
 window, the Properties panel or when Insert asks which strip), makes it terminal 1 of strip
 TB901: its Tag TB901 and its Terminal number 1, linked to the Terminal strip TB901 when
 there is one. The same goes for a terminal block's footprint (TB901-24). Only when what
 follows the last dash is a number, and no device is tagged with the whole of it; anything
-else stays the tag as typed. <b>The strip's tag alone</b>, TB901, on a terminal with no
-Terminal number of its own (typed as its Tag, or when Insert asks which strip it belongs to),
-gives it the strip's <b>lowest free</b> number (1, 2 and 7 used: 3; 1 to 10 used: 11),
-counted among the schematic terminals for a symbol and among the footprints for a footprint,
-whether or not a Terminal strip symbol has that tag; a new strip's tag (TB, then no dash:
-TB902) starts at 1, and anything else (TB901-A, a word) stays a tag as typed.
-<b>A number its strip already holds</b>, typed (TB901-3 when Insert asks, its Terminal number,
+else stays the tag as typed.</li>
+<li><b>The strip's tag alone</b>, TB901, on a terminal with no Terminal number of its own
+(typed as its Tag, or when Insert asks which strip it belongs to), gives it the strip's
+<b>lowest free</b> number (1, 2 and 7 used: 3; 1 to 10 used: 11), counted among the schematic
+terminals for a symbol and among the footprints for a footprint, whether or not a Terminal
+strip symbol has that tag. A new strip's tag (TB, then no dash: TB902) starts at 1, and
+anything else (TB901-A, a word) stays a tag as typed.</li>
+<li><b>A number its strip already holds</b>, typed (TB901-3 when Insert asks, its Terminal number,
 or its Tag, in its attributes window or the Properties panel), asks <b>Terminal number
 already used</b>: where the other one is, and the strip's lowest free number. <b>Use</b> it
 takes that number, <b>Keep</b> keeps yours (one terminal drawn in two places on purpose;
 Check project marks a real duplicate), and Cancel changes nothing (Insert asks which strip
 again). A field set in the Properties panel for several terminals at once doesn't stop to ask:
-a used number is kept and the command line names the free one. Terminals
-tagged so before 0.31.1: <b>Update numbers and
-cross-references...</b> offers to convert them all (below); double-click one and OK converts
-that one.</li>
+a used number is kept and the command line names the free one.</li>
+<li><b>Terminals tagged so before 0.31.1:</b> <b>Update numbers and cross-references...</b>
+offers to convert them all (below); double-click one and OK converts that one.</li>
 <li><b>PLC input</b> and <b>PLC output</b> points belong to a <b>PLC I/O card</b> the same
 way, and list under it; double-click a point to type its <b>address</b> (I:0/3, %I0.3...),
 shown under it.</li>
@@ -2534,63 +2574,93 @@ whose phases are spaced other than 1/2" (its L1 clicked on the top wire), the bl
 is drawn to fit them, as "Distribution block 3-pole (0.75" poles)".</li>
 </ul>
 <h3 id="off-sheet-connectors">Off-sheet connectors</h3>
+<p><b>Off-sheet connector</b> (Library, JIC/Wiring): place one where a wire leaves the sheet
+and one where it comes back on another sheet, with the same name. <b>Source arrow</b> and
+<b>Destination arrow</b> (Library, JIC/Wiring) do the same job, drawn as arrows on the wire's
+end.</p>
 <ul>
-<li><b>Off-sheet connector</b> (Library, JIC/Wiring): place one where a wire leaves the sheet
-and one where it comes back on another sheet, with the same name. Placing one asks its name:
-Enter takes the one offered (a connector still waiting for its other end, else the next free
-letter). The wire keeps the number of the sheet it starts on, and beside each connector its
-other end's place shows (<b>7-A2</b>), outside the connector on the side away from its wire,
-whichever way the connector is turned. <b>Source arrow</b> and <b>Destination arrow</b>
-(Library, JIC/Wiring) are the same, drawn as arrows on the wire's end: a source arrow points
-away from the line where the wire leaves, a destination arrow's tip is on the line, pointing
-into it, where the wire arrives. Past each arrow's far end (not over the wire), the wire's
-number and the other arrow's place (<b>2046 / 7-A2</b>), turned the way the arrow is: on a wire
-running up and down it reads up, in line with the wire (as that wire's number reads); across,
-it is level. A source arrow placed on the end of a numbered wire is named by the wire's number (2046):
-nothing to type (unless another source arrow has that name: then it asks). It keeps following
-it: when the wire is renumbered (a number typed, Renumber sheet, Update numbers), the source
-arrow takes the new number and its destination arrows follow their source. A source arrow
-never numbers its wire by an old name: it always takes its own wire's number, unless that
-number was typed through it (below). A wire has one source: a second source arrow of the same
-name on another wire (a rung copied before 0.30.8, which kept its arrow's name) isn't joined
-to the first; numbering gives its wire a number of its own and the arrow takes it, as
-Renumber sheet, Update numbers or any edit on the project does for a project saved so. It
-takes its wire's number also when another arrow pair already goes by that number on the same
-wire (a number typed on a wire it is joined to), but not one a pair on another wire has. Two
-sources of one name that each wire's typed number holds are marked as a duplicate ("two
-sources named 9003"). A destination arrow and its wire always show their source's number, on
-every sheet the wire reaches; a number typed on a destination's wire numbers the whole wire,
-its source included. A wire carried on by
-arrows is numbered where its source is (page 6: 6012), whatever sheets its destinations are
-on. A number locked on a destination's wire before an arrow joined it to the source (typed
-there earlier) doesn't take the source's wire over: the source keeps a number of its own page and
-the destination follows; a number typed on either side once they are joined numbers the whole
-wire. So a name typed for a source arrow on a numbered wire (its attributes window, or Tag in
-the Properties panel) renumbers the wire, as that number typed on the wire does: the wire takes
-it, locked, its destination arrows and their wires follow, and a number another wire already
-has asks whether it is a cross-reference, as there (cancelled, the name stays as it was); one
-step, with the rest of the window's answer, that Undo takes back. A name the arrows of another wire already go by (6010A, for a wire numbered 6010a or 6010A) would join the two wires: typed for a source arrow it is refused, with a message, and nothing changes, unless you answer Source or Destination to the cross-reference question (asked when a wire is numbered that, and only of use when those arrows are on it). When the arrows of that name are on a third wire, not the one with that number, it is refused whatever the answer (taking it would join that wire too): the message says so; rename or erase those arrows, or type another name. A name another pair already goes by is left alone, so two pairs never join. A destination arrow
-offers the name of a source still waiting for it (or <b>List...</b> on the command line picks the one it continues from a list of them, wire number and place, waiting ones first; <b>Pick on drawing</b> lets you go to its sheet and click it, and comes back; a destination paired either way is <b>linked</b> to that source arrow: it shows that one whatever the order of the others, and follows it when its wire is renumbered, until that source arrow is deleted. Double-click a destination arrow to change it: <b>Comes from</b> lists every source arrow, or <b>Automatic</b> pairs it by order; a name typed for a linked destination, with Comes from left as it was, or its Tag in the Properties panel, pairs it by that name instead, no longer linked); placed, its wire takes the source's number
-and its layer (480V BRN, with its color and gauge). Each arrow shows only its other half's
-place: a destination its source, a source its destination. A wire carried on over several
-sheets (page 4 to 5 to 6, a destination and a source on page 5) shows only the next or the
-previous hop: page 4's source shows page 5, page 6's destination shows page 5's source. A
-source carried to two sheets with no hop between them shows both. Hops on one sheet work the
-same way: a ladder's rail with a destination at its head and a source at its foot is one run,
-in the order the runs start across the sheet, so the left ladder's foot feeds the right ladder's
-head and the right ladder's foot goes on to the next sheet. A source with nothing after it yet
-shows <b>?</b>. On a second line under it,
-the device the wire goes straight to at the other arrow (<b>VFD201</b>), so you see where the
-wire goes and to what without turning to that page. Terminals on the way are passed through to
-the device past them; a terminal with nothing past it, or a T past it, shows itself
-(<b>TB1-12</b>). It
-is set at three levels, each overriding the one before: <b>Source and destination arrows show
-the device at the other end</b> (Project properties, Schematic; on to start), <b>Arrows show
-the far device</b> in Sheet properties (<b>As the project</b>, <b>Shown</b> or <b>Off</b>, for
-that sheet), and <b>Show the far device</b> in an arrow's attributes (double-click it:
-<b>As the sheet</b>, <b>Shown</b> or <b>Off</b>, for that arrow alone). Nothing shows when that
-wire lands on nothing there, tees off to more than one device, or carries on to another
-arrow.</li>
+<li><b>Its name:</b> placing a connector asks its name. Enter takes the one offered (a
+connector still waiting for its other end, else the next free letter).</li>
+<li><b>Where the other end is:</b> the wire keeps the number of the sheet it starts on, and
+beside each connector its other end's place shows (<b>7-A2</b>), outside the connector on the
+side away from its wire, whichever way the connector is turned.</li>
+<li><b>How arrows are drawn:</b> a source arrow points away from the line where the wire
+leaves; a destination arrow's tip is on the line, pointing into it, where the wire
+arrives.</li>
+<li><b>An arrow's text:</b> past each arrow's far end (not over the wire), the wire's number and
+the other arrow's place (<b>2046 / 7-A2</b>), turned the way the arrow is: on a wire running up
+and down it reads up, in line with the wire (as that wire's number reads); across, it is
+level.</li>
+<li><b>A source arrow's name:</b> placed on the end of a numbered wire, it is named by the
+wire's number (2046): nothing to type (unless another source arrow has that name: then it
+asks). It keeps following it: when the wire is renumbered (a number typed, Renumber sheet,
+Update numbers), the source arrow takes the new number and its destination arrows follow
+their source. A source arrow never numbers its wire by an old name: it always takes its own
+wire's number, unless that number was typed through it (below).</li>
+<li><b>One source per wire:</b> a second source arrow of the same name on another wire isn't
+joined to the first; numbering gives its wire a number of its own and the arrow takes it, as
+Renumber sheet, Update numbers or any edit on the project does. It takes its wire's number
+also when another arrow pair already goes by that number on the same wire (a number typed on
+a wire it is joined to), but not one a pair on another wire has. Two sources of one name that
+each wire's typed number holds are marked as a duplicate ("two sources named 9003").</li>
+<li><b>Numbered where its source is:</b> a destination arrow and its wire always show their
+source's number, on every sheet the wire reaches. A wire carried on by arrows is numbered where
+its source is (page 6: 6012), whatever sheets its destinations are on.</li>
+<li><b>A number typed on either side:</b> a number typed on a destination's wire numbers the
+whole wire, its source included, once they are joined. A number locked on a destination's
+wire before an arrow joined it to the source (typed there earlier) doesn't take the source's
+wire over: the source keeps a number of its own page and the destination follows.</li>
+<li><b>A name typed for a source arrow</b> on a numbered wire (its attributes window, or Tag
+in the Properties panel) renumbers the wire, as that number typed on the wire does: the wire
+takes it, locked, its destination arrows and their wires follow, and a number another wire
+already has asks whether it is a cross-reference, as there (cancelled, the name stays as it
+was). One step, with the rest of the window's answer, that Undo takes back.</li>
+<li><b>A name another wire's arrows have:</b> a name the arrows of another wire already go by
+(6010A, for a wire numbered 6010a or 6010A) would join the two wires. Typed for a source arrow
+it is refused, with a message, and nothing changes, unless you answer Source or Destination to
+the cross-reference question (asked when a wire is numbered that, and only of use when those
+arrows are on it). When the arrows of that name are on a third wire, not the one with that
+number, it is refused whatever the answer (taking it would join that wire too): the message
+says so; rename or erase those arrows, or type another name. A name another pair already goes
+by is left alone, so two pairs never join.</li>
+<li><b>Placing a destination arrow:</b> it offers the name of a source still waiting for it.
+Placed, its wire takes the source's number and its layer (480V BRN, with its color and
+gauge).</li>
+<li><b>List... and Pick on drawing:</b> while placing a destination arrow, <b>List...</b> on
+the command line picks the source it continues from a list of them (wire number and place,
+waiting ones first); <b>Pick on drawing</b> lets you go to its sheet and click it, and comes
+back. A destination paired either way is <b>linked</b> to that source arrow: it shows that one
+whatever the order of the others, and follows it when its wire is renumbered, until that
+source arrow is deleted.</li>
+<li><b>Comes from:</b> double-click a destination arrow to change it: <b>Comes from</b> lists
+every source arrow, or <b>Automatic</b> pairs it by order. A name typed for a linked
+destination, with Comes from left as it was, or its Tag in the Properties panel, pairs it by
+that name instead, no longer linked.</li>
+<li><b>Which place each arrow shows:</b> only its other half's: a destination its source, a
+source its destination. A source with nothing after it yet shows <b>?</b>.</li>
+<li><b>Over several sheets:</b> a wire carried on over several sheets (page 4 to 5 to 6, a
+destination and a source on page 5) shows only the next or the previous hop: page 4's source
+shows page 5, page 6's destination shows page 5's source. A source carried to two sheets with
+no hop between them shows both.</li>
+<li><b>Hops on one sheet:</b> these work the same way: a ladder's rail with a destination at its
+head and a source at its foot is one run, in the order the runs start across the sheet, so the
+left ladder's foot feeds the right ladder's head and the right ladder's foot goes on to the
+next sheet.</li>
+<li><b>The far device:</b> on a second line under an arrow's text, the device the wire goes
+straight to at the other arrow (<b>VFD201</b>), so you see where the wire goes and to what
+without turning to that page. Terminals on the way are passed through to the device past them;
+a terminal with nothing past it, or a T past it, shows itself (<b>TB1-12</b>). Nothing shows
+when that wire lands on nothing there, tees off to more than one device, or carries on to
+another arrow.</li>
+<li><b>Showing the far device:</b> it is set at three levels, each overriding the one before:
+<b>Source and destination arrows show the device at the other end</b> (Project properties,
+Schematic; on to start), <b>Arrows show the far device</b> in Sheet properties (<b>As the
+project</b>, <b>Shown</b> or <b>Off</b>, for that sheet), and <b>Show the far device</b> in an
+arrow's attributes (double-click it: <b>As the sheet</b>, <b>Shown</b> or <b>Off</b>, for that
+arrow alone).</li>
+<li><b>Projects from before 0.30.8:</b> a rung copied then kept its arrow's name, giving a
+second source of that name; numbering gives its wire a number of its own, as above, when such a
+project is renumbered or edited.</li>
 </ul>
 <h3 id="source-destination-arrows-and-fan-in-out">Source/destination arrows and Fan in/out</h3>
 <ul>
@@ -3526,36 +3596,47 @@ readable for a line that takes its block's angle makes that line the copy's own,
 block's angle. Undo takes each change back, and DXF exports and printing draw the lines as
 shown.</li>
 <li><b>Which device a footprint is</b>: placing a footprint (Insert footprint, or a part's
-footprint) asks which schematic device it is, as a contact asks which coil: <b>Enter</b> takes
-the one offered (the next device with no footprint yet, in page order; one with the
-footprint's catalog number first), a typed tag takes that device, <b>L</b> lists them, <b>N</b>
-leaves it a footprint of its own. A footprint of its own becomes a device's footprint later,
-once a device gets its tag. For example, a footprint tagged FU908 placed before the schematic
-had a fuse FU908 links to that fuse once one is drawn or tagged FU908. That happens only when
-it is the only footprint and the device is the only one with that tag, with no footprint yet.
-A project opened with such footprints has them linked, and the command line names them; Undo
-takes it back. A footprint of a <b>PLC I/O module</b> (a module whose symbol has a SLOT) then
-asks for the module's slot: <code>Slot of PLC1501: Enter for 2, type its slot, or N to leave
-it without one</code>. Enter takes the slot offered (the module's own, else the lowest number
-from 1 that no other module has; 0 is the controller's), a number typed sets it, and N leaves
-the module as it is. The slot is the module's <b>SLOT</b>, the one its symbol shows and its
-points' addresses are made from (I:2/7), set in the same step as the footprint (one Undo). A
-slot another module already has is allowed, since another rack can have its own slot 2, and
-the command line warns that another module has it. A footprint linked to its device carries the device's tag (and its manufacturer,
-catalog number and description where neither it nor its footprint block has one: a
-footprint's own, typed on it or set in its block's <b>Properties...</b> in the library, come
-first; its window shows the block's grayed where the copy has none), shows it, and follows it: renumber the
-schematic and the panel's labels change with it. It has the device's ratings too
-(horsepower, volts, amps, full-load amps, VA, primary and secondary volts, rating): its
-window (double-click it) lists them under <b>From its device</b>, and they are the same on
-both: change one there or on the symbol and the other has it (one step for Undo). Tick them
-under <b>Shown on it</b> to write them on the footprint (5HP, 480V). An attribute you add to
-the device's block (Edit block, Add attribute: IPA on a drive) is one of these too: listed
-under From its device, kept the same on both, and offered under Shown on it, off to start.
-An attribute added to the footprint block itself is offered under Shown on it as well:
-ticked, it is written on the footprint as a label line, at the label's size (Footprint label
-height), and no longer at its own spot in the block, where on a 1:8 panel it printed an
-eighth of its size. (Up to 0.35 neither could be shown as a label line.)</li>
+footprint) asks which schematic device it is, as a contact asks which coil.</li>
+<li><b>How placing asks:</b> <b>Enter</b> takes the one offered (the next device with no
+footprint yet, in page order; one with the footprint's catalog number first), a typed tag takes
+that device, <b>L</b> lists them, <b>N</b> leaves it a footprint of its own.</li>
+<li><b>A footprint placed before its device:</b> a footprint of its own becomes a device's
+footprint later, once a device gets its tag. For example, a footprint tagged FU908 placed
+before the schematic had a fuse FU908 links to that fuse once one is drawn or tagged FU908.
+That happens only when it is the only footprint and the device is the only one with that tag,
+with no footprint yet. A project opened with such footprints has them linked, and the command
+line names them; Undo takes it back.</li>
+<li><b>A PLC module's slot:</b> a footprint of a <b>PLC I/O module</b> (a module whose symbol has
+a SLOT) then asks for the module's slot: <code>Slot of PLC1501: Enter for 2, type its slot, or N
+to leave it without one</code>. Enter takes the slot offered (the module's own, else the lowest
+number from 1 that no other module has; 0 is the controller's), a number typed sets it, and N
+leaves the module as it is. The slot is the module's <b>SLOT</b>, the one its symbol shows and
+its points' addresses are made from (I:2/7), set in the same step as the footprint (one Undo).
+A slot another module already has is allowed, since another rack can have its own slot 2, and
+the command line warns that another module has it.</li>
+<li><b>What a linked footprint carries:</b> a footprint linked to its device carries the
+device's tag, shows it, and follows it: renumber the schematic and the panel's labels change
+with it. It carries the device's manufacturer, catalog number and description too, where
+neither it nor its footprint block has one: a footprint's own, typed on it or set in its
+block's <b>Properties...</b> in the library, come first; its window shows the block's grayed
+where the copy has none.</li>
+<li><b>Ratings:</b> it has the device's ratings too (horsepower, volts, amps, full-load amps,
+VA, primary and secondary volts, rating): its window (double-click it) lists them under
+<b>From its device</b>, and they are the same on both: change one there or on the symbol and the
+other has it (one step for Undo). Tick them under <b>Shown on it</b> to write them on the
+footprint (5HP, 480V).</li>
+<li><b>Attributes on the device's block:</b> an attribute you add to the device's block (Edit
+block, Add attribute: IPA on a drive) is one of these too: listed under From its device, kept
+the same on both, and offered under Shown on it, off to start.</li>
+<li><b>Attributes on the footprint block:</b> an attribute added to the footprint block itself
+is offered under Shown on it as well: ticked, it is written on the footprint as a label line,
+at the label's size (Footprint label height), and no longer at its own spot in the block, where
+on a 1:8 panel it printed an eighth of its size. (Up to 0.35 neither kind could be shown as a
+label line.)</li>
+<li><b>Bill of materials:</b> on the bill of materials the device and its footprint are one
+part.</li>
+<li><b>Retyping the tag:</b> typing another tag on a footprint (double-click it) makes it that
+device's footprint, or, if no device has that tag, a footprint of its own showing it.</li>
 <li><b>Joined lines:</b> a line made of several attributes, as an IP address from the network's
 first three numbers and each drive's own: in the footprint block's <b>Properties...</b>,
 <b>Joined lines</b>, type one a line, a name, =, then the attributes in braces with what goes
@@ -3564,9 +3645,7 @@ block, Add attribute), then type their values on the copies: select all the driv
 and type IPNET once in the Properties panel, then each one's IPHOST. Each copy offers IP under
 Shown on it, off to start; ticked, it shows 192.168.10.21 from its own values (? for one not
 typed yet; no line while none is), and its IPNET and IPHOST are no longer drawn at their spots.
-The block keeps only the pattern, never the values. On the bill of materials the device and its
-footprint are one part. Typing another tag on a footprint (double-click it) makes it that
-device's footprint, or, if no device has that tag, a footprint of its own showing it.</li>
+The block keeps only the pattern, never the values.</li>
 <li><b>Joined lines on a symbol:</b> a symbol block takes Joined lines too, in its
 Properties..., written the same way (<code>IP = {{IPNET}}.{{IPHOST}}</code>). Each copy offers
 the line in its window's Shown on the drawing, unticked to start, and writes it under its tag

@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.8
+
+**Changed**
+- The user manual's longest topics are split into short, named points you can skim: Bus,
+  Off-sheet connectors, Terminals, Wire layers and Which device a footprint is.
+
 ## 0.37.7
 
 **Changed**
