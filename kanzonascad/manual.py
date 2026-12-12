@@ -3710,7 +3710,7 @@ layers stay. A press that would leave a wire running through a pin is refused, a
 it.</li>
 <li>Over a <b>grip</b> of a selected object, the square jumps onto the grip and the arrow shows:
 a click there starts stretching it.</li>
-<li>Click an object in a <b>group</b> (see Group under Drawing) and the whole group is
+<li>Click an object in a <b>group</b> (see Groups) and the whole group is
 selected, and a window or lasso that takes one of its objects takes them all;
 <b>Ctrl+Shift+A</b> (<b>Pick groups whole</b>, Modify menu) turns that off and on.</li>
 <li>Click an object to add it to the selection; <b>Shift</b>+click removes it (an object of a group: the group). Hold
