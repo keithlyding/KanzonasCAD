@@ -6,6 +6,19 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.4
+
+**Fixed**
+- A symbol's attributes (ratings, descriptions...) now print at the size their block gives
+  them on any sheet scale, as its tag does. On a page at 1:2 they printed at half size; such
+  pages' attributes grow to their right size when the project is opened. Symbols that came
+  from a DXF or DWG keep the size they were drawn at.
+- The Properties panel's grayed text sizes now say whose they are: "0.06, the block's" or
+  "0.1, the project's". A copy brought from a sheet of another scale shows both:
+  "0.03 (the block's 0.06)".
+- Changing the project's Tag height kept tags the right size only on sheets at 1:1; on a sheet
+  at 1:2 they came out at half size. They now follow each sheet's scale.
+
 ## 0.37.1
 
 **Fixed**

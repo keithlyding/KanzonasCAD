@@ -3822,6 +3822,16 @@ class Insert(Entity):
         size = self.label_sizes.get(label_size_key(name))
         return size * (self.label_k or 1.0) if size else None
 
+    def paper_attrs(self):
+        """Are its attributes' texts paper-sized, the same size printed at any sheet scale
+        (their block's height, in paper inches, times label_k)? A symbol's whose tag is (tag_h:
+        placed by KanzonasCAD), as its tag (the owner, Dec 12 2026: the block editor said
+        0.06, the Properties panel 0.03 on a page at 1:2, asked: "Both (C)": attributes
+        paper-sized like tags, and the panel saying which size is which). One read from a
+        DXF or DWG keeps the sizes its program drew, as its tag."""
+        d = self.defn
+        return bool(d is not None and d.kind == "symbol" and self.tag_h and not self.fixed)
+
     def _turned(self, name):
         """The angle on the drawing of an attribute turned on this copy (attr_rot), or of a
         footprint's label line ("@KEY") turned in its block (BlockDef.label_rot)."""
@@ -3893,6 +3903,10 @@ class Insert(Entity):
                 # (its own size on this copy: its spot's height, as every reader of it takes
                 # height times scale)
                 a = dict(a, height=own / self.scale)
+            elif self.paper_attrs() and self.label_k and self.label_k != 1.0:
+                # (its block's size on paper, as its tag: grown with the sheet's units per
+                # paper inch, label_k)
+                a = dict(a, height=a["height"] * self.label_k)
             out.append((name, q, ang, a))
         return out + self._extra_spots(len(out))
 
@@ -4907,10 +4921,11 @@ class Sheet:
         old = self.entities.get(ent.id)
         if old is not None:
             self.index.remove(ent.id)
-        if isinstance(ent, Insert) and ent.label_k is None and (ent.label or ent.label_sizes):
+        if isinstance(ent, Insert) and ent.label_k is None and (
+                ent.label or ent.label_sizes or ent.paper_attrs()):
             # (a footprint's label lines' sizes, a symbol's texts' own, are paper inches: this
             # sheet's units for them, once, as its tag_h took them; before it is drawn or
-            # indexed here)
+            # indexed here. A symbol's attributes too, when its tag is paper-sized: 0.37.3)
             ent.label_k = self.k()
             ent._world = ent._bbox = ent._snaps = ent._body = None
         self.entities[ent.id] = ent
@@ -5286,7 +5301,10 @@ class Edit:
             for s in p.sheets:
                 for e in list(s.entities.values()):
                     if isinstance(e, Insert) and e.defn is not None and e.defn.kind == "symbol":
-                        self.change(s, e.copy(tag_h=after["tag_height"]))
+                        # (paper inches times the sheet's units per paper inch, as a symbol
+                        # placed there takes it: up to 0.37.1 a sheet at 1:2's tags were set
+                        # to half their size on paper)
+                        self.change(s, e.copy(tag_h=after["tag_height"] * s.k()))
         if after.get("fp_label_height") != before.get("fp_label_height"):
             for s in p.sheets:
                 for e in list(s.entities.values()):

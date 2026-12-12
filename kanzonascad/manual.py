@@ -1740,8 +1740,10 @@ with one contact selected), a symbol's <b>Location</b>, a terminal's <b>Wires le
 this tag</b> and <b>No footprint needed</b>. Then <b>Text lines</b>: for a symbol, its tag and
 each attribute it can show, with <b>Shown</b>, its <b>Text size</b> on paper and its
 <b>Angle</b>. Leave Text size blank and the text takes its usual size, shown grayed in the
-box: the project's Tag height (Project properties) for the tag, or its block's (Edit block)
-for an attribute. A size typed there belongs to that copy, and is set on every selected symbol
+box with whose it is: the project's Tag height (Project properties) for the tag, or its
+block's (Edit block) for an attribute, such as <i>0.06, the block's</i>. A copy brought from a
+sheet of another scale prints at another size, and the box says both: <i>0.03 (the block's
+0.06)</i>. A size typed there belongs to that copy, and is set on every selected symbol
 at once. It stays the same on paper when the project's Tag height or the sheet's scale
 changes; clear it to go back. Pin names keep the tag height. For a footprint, each line it can show (Tag, Part number, Description,
 Block name and its ratings) with <b>Shown</b>, its <b>Text size</b> on paper (blank: its
@@ -3380,12 +3382,15 @@ block (at the left and above it, nothing on it) fits.</li>
 scale, so the sheet prints at its paper size (PDF) with the drawing at that scale. DXF
 exports hold the real-size drawing with the border enlarged around it, as AutoCAD drawings
 in model space do.</li>
-<li>Text, multi-line text, tags, cross-references, wire numbers, leaders and dimension text
-you make in KanzonasCAD are <b>paper-sized</b>: new text at 1/8 inch prints 1/8 inch high
+<li>Text, multi-line text, tags, a symbol's attributes, cross-references, wire numbers,
+leaders and dimension text you make in KanzonasCAD are <b>paper-sized</b>: new text at 1/8 inch prints 1/8 inch high
 whatever the scale. Changing a sheet's scale changes their heights with it (in one undoable
-step). Text, dimensions and leaders that came with a DXF or DWG are <b>drawing-sized</b>: the
+step). A symbol's attributes print at the size its block gives them (Edit block), as its tag
+prints at the project's Tag height (before 0.37.3 they printed smaller on a sheet at 1:2 or
+smaller; such a sheet's attributes grow to their size on paper when the project is opened).
+Text, dimensions and leaders that came with a DXF or DWG are <b>drawing-sized</b>: the
 program that drew them sized them for the drawing, so they keep their size in it when the
-scale changes. In Sheet scale..., untick <b>Text and dimensions keep their size on paper</b>
+scale changes; so do the tags and attributes of the symbols that came with one. In Sheet scale..., untick <b>Text and dimensions keep their size on paper</b>
 to change no text at all (for a drawing imported before version 0.15.2, whose text isn't
 marked as drawing-sized).</li>
 <li>Footprints aren't scaled by hand on a panel sheet (Scale leaves them out and says so):
