@@ -4,6 +4,7 @@ or in line, a sheet can choose its own (Sheet properties) and a wire its own (Pr
 Wire number window). In line, the number is centered on its wire and a gap is wiped round it:
 on the screen and printed, and cut out of the wire in a DXF."""
 import os
+import sys
 import tempfile
 import unittest
 
@@ -104,36 +105,41 @@ class InLineTest(unittest.TestCase):
             v.project.saved_at = len(v.project.undo_stack)
             win.close()
 
-    def test_gap_drawn_in_the_paper_color(self):
-        self.assertTrue(APP)
+    def _shot(self):
         p, s = project_with(([(2.0, 5.0), (8.0, 5.0)], "601"))
         p.settings["wire_num_spot"] = "inline"
         (cx, cy), _u, half, _lay, t = wirenums.label_gaps(p, s)[0]
-        box = t.bbox()
         k = 100.0
+        r = render.SheetRenderer(p, s)
+        img = QImage(1100, 1000, QImage.Format_ARGB32_Premultiplied)
+        img.fill(0)
+        painter = QPainter(img)
+        painter.translate(0, 1000)
+        painter.scale(k, -k)
+        r.paint(painter)
+        painter.end()
 
-        def shot():
-            r = render.SheetRenderer(p, s)
-            img = QImage(1100, 1000, QImage.Format_ARGB32_Premultiplied)
-            img.fill(0)
-            painter = QPainter(img)
-            painter.translate(0, 1000)
-            painter.scale(k, -k)
-            r.paint(painter)
-            painter.end()
-            return img
-
-        def at(img, x, y):
+        def at(x, y):
             return img.pixelColor(int(round(x * k)), int(round(1000 - y * k)))
-        img = shot()
-        ink = at(img, 3.0, 5.0)                       # (the wire, away from its number)
-        paper = at(img, 3.0, 4.5)
+        return at, (cx, cy), half, t.bbox()
+
+    def test_gap_drawn_in_the_paper_color(self):
+        self.assertTrue(APP)
+        at, (cx, _cy), half, box = self._shot()
+        ink = at(3.0, 5.0)                            # (the wire, away from its number)
+        paper = at(3.0, 4.5)
         self.assertNotEqual(ink, paper)
         # (in the gap, just past the number's end: paper, not wire)
         gx = (box[2] + cx + half) / 2.0
-        self.assertEqual(at(img, gx, 5.0), paper)
-        # (the number is drawn in the gap: some pixel in its box is inked)
-        inked = any(at(img, box[0] + (box[2] - box[0]) * i / 40.0, cy) != paper
+        self.assertEqual(at(gx, 5.0), paper)
+
+    @unittest.skipIf(sys.platform == "win32", "Windows' offscreen Qt draws no text")
+    def test_number_drawn_in_its_gap(self):
+        self.assertTrue(APP)
+        at, (_cx, cy), _half, box = self._shot()
+        paper = at(3.0, 4.5)
+        # (some pixel across the number's box is inked)
+        inked = any(at(box[0] + (box[2] - box[0]) * i / 40.0, cy) != paper
                     for i in range(41))
         self.assertTrue(inked)
 
