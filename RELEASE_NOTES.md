@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.2
+
+**New**
+- Move, Rotate, Scale, Mirror and Array leave nothing selected when they end, as Copy now
+  does (and as AutoCAD does), whether ended with Enter or Esc.
+
 ## 0.37.1
 
 **Fixed**
