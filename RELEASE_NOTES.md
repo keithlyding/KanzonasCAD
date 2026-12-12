@@ -12,6 +12,12 @@ build fails without them.
 - Sheets with many wire junction dots draw faster when zoomed out: 6,000 dots took 0.75 s to
   draw, now 0.02 s.
 
+## 0.37.2
+
+**New**
+- Move, Rotate, Scale, Mirror and Array leave nothing selected when they end, as Copy now
+  does (and as AutoCAD does), whether ended with Enter or Esc.
+
 ## 0.37.1
 
 **Fixed**

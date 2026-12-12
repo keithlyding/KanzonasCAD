@@ -3061,7 +3061,7 @@ which pin: move it less far, or to one side of the pin. An end put on a pin stil
 there. A schematic symbol moved (or dragged) onto another wire comes off the wire it was on:
 that wire is joined back up where the symbol was, and the wire it lands on is cut under it, as
 when it was inserted there; the command line says so. Moved to empty space, its wires follow
-it as before.</td></tr>
+it as before. When it ends, nothing is left selected.</td></tr>
 <tr><td>Copy objects</td><td>COPY, CO, CP</td><td>Select, base point, then as many copies as
 you place (Enter ends). When it ends, nothing is left selected. A copied wire end less than 0.01" from a pin or another wire is put on
 it. A copy that would leave a wire running through a pin (joining it to that pin, as the Wire
@@ -3069,27 +3069,30 @@ command never draws one) isn't placed, and the command line says which pin: plac
 elsewhere. Nor is one that would lay a wire on top of another wire, along it for part of its
 length (two wires drawn as one: <code>Copied there, wire 601 would lie on top of wire 604 for
 part of its length</code>); Paste and a Ctrl+drag copy refuse it the same way.</td></tr>
-<tr><td>Rotate</td><td>ROTATE, RO</td><td>Select, base point, angle (a point or degrees).</td></tr>
+<tr><td>Rotate</td><td>ROTATE, RO</td><td>Select, base point, angle (a point or degrees). When it ends, nothing is
+left selected.</td></tr>
 <tr><td>Scale</td><td>SCALE, SC</td><td>Select, base point, factor. Or <b>Reference</b> (R): pick
 two points of a length as drawn (or type it), then type the length it should be: this brings a
 manufacturer's drawing to its real size. Lengths can be typed in millimeters:
-<code>45mm</code>. On a panel sheet, footprints are left out (they're real size).</td></tr>
+<code>45mm</code>. On a panel sheet, footprints are left out (they're real size). When it ends,
+nothing is left selected.</td></tr>
 <tr><td>Mirror</td><td>MIRROR, MI</td><td>Select, two points of the mirror line, keep or erase
-the originals (the mirrored objects show while it asks). Text stays readable.</td></tr>
+the originals (the mirrored objects show while it asks). Text stays readable. When it ends,
+nothing is left selected.</td></tr>
 <tr><td>Stretch</td><td>STRETCH, S</td><td>Drag a crossing window over the ends to move (the
 three ends of a bus, say), then a base point and where it goes. Wire ends in the window move
 and their wires stay square (a corner slides along, or a jog is added); a line's ends and a
 polyline's corners in it move; an object wholly in it, and a text or circle whose
 insertion point or center is in it, moves whole; a symbol moves only when the window takes all
 of it (wires on its pins follow), so a window over wire ends beside a contact leaves it. A wire
-end it leaves less than 0.01" from a pin or another wire is put on it. One step.
-</td></tr>
+end it leaves less than 0.01" from a pin or another wire is put on it. One step. Nothing is
+left selected.</td></tr>
 <tr><td>Array</td><td>ARRAY, AR</td><td>Copies of the selected objects in rows and columns
 (R, to start: how many rows, how many columns, the distance between rows (up; negative: down)
 and between columns (across; negative: left)) or round a center (P: the center, how many in
 all, the angle they fill: Enter for 360; each copy turned with it). Copied devices get tags of
 their own, as with Copy; one Undo takes the whole array back. The copies stay an array, kept
-with the sheet: Edit array changes it later.</td></tr>
+with the sheet: Edit array changes it later. When it ends, nothing is left selected.</td></tr>
 <tr><td>Edit array</td><td>ARRAYEDIT, AE</td><td>Select any object of an array made with Array
 (Modify menu, Home tab), then type its numbers again, each offered as it is (Enter keeps it):
 rows, columns and the distances between them, or how many round its center and the angle they
@@ -3103,7 +3106,7 @@ arc, a set distance away: smaller or bigger, on the side you click. Type the dis
 the last one), pick the object, click the side; it goes on with the same distance until
 Enter. <b>T</b> (Through) instead of a distance: the copy passes through the point you click.
 A shape offset inward past its middle is refused (it would turn inside out); wires aren't
-offset (draw a bus).</td></tr>
+offset (draw a bus). Nothing is left selected.</td></tr>
 <tr><td>Number texts or attributes</td><td>NUMBER, NUM, TCOUNT</td><td>Numbers the selected texts (single-
 and multi-line) in order, as AutoCAD's TCOUNT: <b>1, 2, 3</b>; <b>A, B, C</b> (Z, then AA,
 AB); <b>a, b, c</b>; or <b>A1, B2, C3</b> (the letter and the number together), from the start

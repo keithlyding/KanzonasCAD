@@ -3209,6 +3209,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             type_in(v, "P", fmt(pt()), str(n), "360")
             shifts = None
         finish()
+        assert v.cmd is None and not v.selection(), \
+            "Array ended with %d object(s) still selected" % len(v.selection())
+        BC.CHECKED["Array lets go of what it copied"] += 1
         # (what the step drew on a list's page of its own, a bill of materials drawn again for
         # the parts it copied, isn't a copy; nor is a callout or detail copied without its
         # other half made: the sweep, 0.33, seeds 6802, 6804, 6808 and 6809)
@@ -3642,6 +3645,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert v.cmd is None and not v.selection(), \
                 "Copy ended with %d object(s) still selected" % len(v.selection())
             BC.CHECKED["Copy lets go of what it copied"] += 1
+        else:
+            # (Move too, and Rotate and Array below: the owner, Dec 12 2026, "Yes, all of them")
+            assert v.cmd is None and not v.selection(), \
+                "Move ended with %d object(s) still selected" % len(v.selection())
+            BC.CHECKED["Move lets go of what it moved"] += 1
         if cls is C.CopyCmd:
             # (a copied wire runs through no pin of a symbol that was there, anywhere but its
             # own ends: the Wire command refuses that, and Copy does too; worked out here from
@@ -3833,6 +3841,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if v.cmd is not None:
                 v.input_text(rnd.choice(["90", "180", "270"]))
         finish()
+        assert v.cmd is None and not v.selection(), \
+            "Rotate ended with %d object(s) still selected" % len(v.selection())
+        BC.CHECKED["Rotate lets go of what it turned"] += 1
 
     def op_erase():
         sel = some(2)
