@@ -200,25 +200,32 @@ of every wire number (601, 602 ... on page 6; 6001 once the project has three-di
 numbers). A table of contents page is numbered i, ii... apart from them (Table of
 contents, below).</p>
 <p><b>Pages numbered i, ii, iii...</b> (Project properties, General tab: <b>Page numbers i,
-ii, iii...</b>, a tick for <b>Panel sheets</b>, <b>Report sheets</b> (bill of materials,
-wire list...) and <b>Other sheets</b> (cover, title page, notes...); all off to start, so a
-project opens numbered as it was): the sheets of the kinds ticked take lowercase Roman page
-numbers, i, ii, iii..., counted together in their order in the list (with the table of
-contents, always Roman unless its own Page numbers say 1, 2, 3...), and every other sheet 1, 2, 3..., counting only those. A sheet can
-choose for itself: <b>Page numbers</b> in its Sheet properties is <b>As the project</b> (what
-its kind's tick says), <b>i, ii, iii...</b> or <b>1, 2, 3...</b>. A sheet's kind is set in
-its Sheet properties too. So adding,
-removing or moving a panel page never changes a schematic page's number, nor its wire numbers
-and tags. The Roman page is everywhere a page number is: grid references and cross-references
-(ii-D1), the title block, the Sheets panel, reports and the wire numbers given on a panel page
-(ii01). Tags never carry a Roman page: a device on a page numbered i, ii, iii... is tagged CR1,
-CR2... (the prefix and a count shared by all the project's Roman pages), so it never reads like
-a numbered page's tag (CR101 is page 1, then two digits). Renumber sheet and Update numbers
-change an older project's Roman-page tags (CRII01) to this form. The title block's {{Sheets}} still counts every sheet;
-<code>{{Sheet}} OF {{Last sheet}}</code> gives the last page's number instead. A page number typed in Sheet
-properties stays as typed. Turning it on or off renumbers the pages it changes, and their
-unlocked wire numbers and tags follow, in one step (Undo takes it back). The printed set and
-the PDF keep the order of the Sheets panel: put the panel pages where you want them there.</p>
+ii, iii...</b>, a tick for <b>Panel sheets</b>, <b>Report sheets</b> (bill of materials, wire
+list...) and <b>Other sheets</b> (cover, title page, notes...); all off to start, so a project
+opens numbered as it was): the sheets of the kinds ticked take lowercase Roman page numbers, i,
+ii, iii..., counted together in their order in the list, and every other sheet 1, 2, 3...,
+counting only those. So adding, removing or moving a panel page never changes a schematic page's
+number, nor its wire numbers and tags.</p>
+<ul>
+<li><b>The table of contents</b> is always Roman unless its own Page numbers say 1, 2,
+3....</li>
+<li><b>One sheet's own:</b> <b>Page numbers</b> in its Sheet properties is <b>As the project</b>
+(what its kind's tick says), <b>i, ii, iii...</b> or <b>1, 2, 3...</b>. A sheet's kind is set
+in its Sheet properties too. A page number typed in Sheet properties stays as typed.</li>
+<li><b>Where the Roman page shows:</b> everywhere a page number is: grid references and
+cross-references (ii-D1), the title block, the Sheets panel, reports and the wire numbers given
+on a panel page (ii01).</li>
+<li><b>Tags on Roman pages:</b> tags never carry a Roman page: a device on a page numbered i, ii,
+iii... is tagged CR1, CR2... (the prefix and a count shared by all the project's Roman pages),
+so it never reads like a numbered page's tag (CR101 is page 1, then two digits). Renumber sheet
+and Update numbers change an older project's Roman-page tags (CRII01) to this form.</li>
+<li><b>In the title block:</b> {{Sheets}} still counts every sheet; <code>{{Sheet}} OF {{Last
+sheet}}</code> gives the last page's number instead.</li>
+<li><b>Turning it on or off</b> renumbers the pages it changes, and their unlocked wire numbers
+and tags follow, in one step (Undo takes it back).</li>
+<li><b>Printed order:</b> the printed set and the PDF keep the order of the Sheets panel: put the
+panel pages where you want them there.</li>
+</ul>
 <h3 id="adding-and-moving-sheets">Adding, moving and deleting sheets</h3>
 <ul>
 <li><b>New sheet</b> adds a sheet after the one shown, the same size and zones.</li>
@@ -800,24 +807,28 @@ dimension drawings before laying out a real panel.</li>
 <h3 id="parts">Parts</h3>
 <ul>
 <li><b>Parts</b>: a manufacturer and catalog number linked to a schematic symbol and a panel
-footprint. Placing a part fills in its manufacturer, catalog number and description. Built in
-(0.29), marked "(built in)" in the Parts tab: Allen-Bradley parts by catalog number, each with
-its symbol and footprint: 100-C contactors (100-C09D10 to 100-C43D00, 120V AC coil) and
-their 100-FA11 and 100-FA20 auxiliary contacts, 140M-C2E motor protection circuit breakers
-(1.6 A to 16 A) and the 140M-C-AFA11 auxiliary contact, the E300 electronic overload relay
-(its catalog number depends on the modules chosen: left blank), 700-HA plug-in relays (120V AC
-and 24V DC coils), 800F-X10 and 800F-X01 contact blocks, 1492-J3, J4 and JG3 terminal blocks
-with the 1492-EBJ3 end barrier and 1492-EAJ35 end anchor, 1606-XLP power supplies (30, 50,
-100 W), PowerFlex 525 drives (480V, 0.5 to 15 HP), the PLC modules above, the 1756-L83E and
-1769-L33ER controllers, the 1756-PA72 power supply, 1756 chassis and the 1734-AENT adapter.
-Each Allen-Bradley part's notes say what to check in Rockwell's selection guide before ordering (coil
-voltage, current range); where no footprint of its own is built in, it uses the generic one
-nearest its size. Also four generic parts (0.31.1), with no maker or catalog number: <b>M12 5-pin A-coded
-connector, male (pins)</b> and <b>female (sockets)</b>, <b>M12 4-pin D-coded connector, male
-(pins)</b> and <b>female (sockets)</b>, each its coding's M12 connector symbol with the
-footprint of its gender (<b>Assign part...</b> on a placed connector says which it is).
-Assign part... offers them for the devices of their symbols. A built-in part
-can't be deleted; changed (double-click it), your copy takes its place.</li>
+footprint. Placing a part fills in its manufacturer, catalog number and description.</li>
+<li><b>Built-in Allen-Bradley parts</b>, marked "(built in)" in the Parts tab, by catalog number,
+each with its symbol and footprint: 100-C contactors (100-C09D10 to 100-C43D00, 120V AC coil)
+and their 100-FA11 and 100-FA20 auxiliary contacts, 140M-C2E motor protection circuit breakers
+(1.6 A to 16 A) and the 140M-C-AFA11 auxiliary contact, the E300 electronic overload relay (its
+catalog number depends on the modules chosen: left blank), 700-HA plug-in relays (120V AC and
+24V DC coils), 800F-X10 and 800F-X01 contact blocks, 1492-J3, J4 and JG3 terminal blocks with
+the 1492-EBJ3 end barrier and 1492-EAJ35 end anchor, 1606-XLP power supplies (30, 50, 100 W),
+PowerFlex 525 drives (480V, 0.5 to 15 HP), the PLC modules above, the 1756-L83E and 1769-L33ER
+controllers, the 1756-PA72 power supply, 1756 chassis and the 1734-AENT adapter.</li>
+<li><b>Before ordering:</b> each Allen-Bradley part's notes say what to check in Rockwell's
+selection guide (coil voltage, current range); where no footprint of its own is built in, it
+uses the generic one nearest its size.</li>
+<li><b>Generic M12 parts</b>, with no maker or catalog number: <b>M12 5-pin A-coded connector,
+male (pins)</b> and <b>female (sockets)</b>, <b>M12 4-pin D-coded connector, male (pins)</b>
+and <b>female (sockets)</b>, each its coding's M12 connector symbol with the footprint of its
+gender (<b>Assign part...</b> on a placed connector says which it is). Assign part... offers
+them for the devices of their symbols.</li>
+<li><b>Changing a built-in part:</b> a built-in part can't be deleted; changed (double-click it),
+your copy takes its place.</li>
+<li><b>When they came:</b> the Allen-Bradley parts in 0.29, the generic M12 parts in
+0.31.1.</li>
 <li><b>A symbol and a footprint with the same name</b> (a starter's schematic symbol and its
 panel footprint, both "Starter") stay apart in a project: placed from the Library, made with
 Make block, brought in by Import I/O list or pasted, the one that comes second is kept as
@@ -1658,24 +1669,31 @@ see Ladders), and go into PDF and DXF exports as text.</li>
 </ul>
 <h3 id="ladders">Ladders</h3>
 <ul>
-<li><b>Ladders</b> (LADDER, LAD; Draw menu, and the Schematic tab: Draw, the Dashed box button's menu, with Dashed polygon): a ladder's two rails,
-its rungs numbered down the left of the left rail. Click the top of the left rail, then the top
-of the right rail (or type the width; the rails stay level), then the bottom (or type how many
-rungs, or Enter: down to the bottom of the sheet). Before the first click, <b>F</b> gives it a
-first number of its own and <b>S</b> the rungs' spacing (1/2 inch to start: Project
-properties, General, <b>Rung spacing</b>). Rungs are numbered from the page: page 6 gives 600,
-601, 602... (or, with Project properties, General, <b>Rung numbers</b> set to the page, a dash,
-the rung: 6-01, 6-02...), and a second ladder on the sheet carries on from the first (left to
-right, then top down). On a page numbered in Roman numerals the rungs are the page, then the
-rung from 00 (ii00, ii01...; a first rung typed keeps the page too: ii649), as its wire numbers are, so they never repeat page 2's. Renumbering pages renumbers them. Its rails' ends and every rung's ends
-are snap points, for wires. Its grips: the left rail's top (moves it), the right rail's top
-(its width) and the left rail's bottom (how many rungs). Double-click it for its first number
-(blank: from the page), its rungs and their spacing. It goes on layer LADDER and moves, copies,
-prints and exports to DXF (as lines and texts) like any object.
-<br>With <b>References</b> set to <b>Ladder</b> (Project properties, General; or one sheet's,
-Sheet properties), a device's place is the number of the rung it is on, not its grid zone:
-cross-references (<b>NO 603</b> under a coil, <b>603</b> beside a contact), off-sheet arrows,
-reports and the status bar read it. A device off every ladder still gives its grid zone.</li>
+<li><b>Ladders</b> (LADDER, LAD; Draw menu, and the Schematic tab: Draw, the Dashed box button's
+menu, with Dashed polygon): a ladder's two rails, its rungs numbered down the left of the left
+rail. Click the top of the left rail, then the top of the right rail (or type the width; the
+rails stay level), then the bottom (or type how many rungs, or Enter: down to the bottom of the
+sheet). It goes on layer LADDER and moves, copies, prints and exports to DXF (as lines and
+texts) like any object.</li>
+<li><b>First number (F) and spacing (S):</b> before the first click, <b>F</b> gives it a first
+number of its own and <b>S</b> the rungs' spacing (1/2 inch to start: Project properties,
+General, <b>Rung spacing</b>).</li>
+<li><b>Rung numbers:</b> rungs are numbered from the page: page 6 gives 600, 601, 602... (or, with
+Project properties, General, <b>Rung numbers</b> set to the page, a dash, the rung: 6-01,
+6-02...), and a second ladder on the sheet carries on from the first (left to right, then top
+down). Renumbering pages renumbers them.</li>
+<li><b>On a Roman page:</b> the rungs are the page, then the rung from 00 (ii00, ii01...; a first
+rung typed keeps the page too: ii649), as its wire numbers are, so they never repeat page
+2's.</li>
+<li><b>Snaps and grips:</b> its rails' ends and every rung's ends are snap points, for wires. Its
+grips: the left rail's top (moves it), the right rail's top (its width) and the left rail's
+bottom (how many rungs). Double-click it for its first number (blank: from the page), its rungs
+and their spacing.</li>
+<li><b>References by rung:</b> with <b>References</b> set to <b>Ladder</b> (Project properties,
+General; or one sheet's, Sheet properties), a device's place is the number of the rung it is on,
+not its grid zone: cross-references (<b>NO 603</b> under a coil, <b>603</b> beside a contact),
+off-sheet arrows, reports and the status bar read it. A device off every ladder still gives its
+grid zone.</li>
 <li><b>Moving a contact's reference</b>: select the contact; the grip under it is its
 reference's. Drag it anywhere, inside a big block (a drive's control terminals) say: it
 stays there, moving and turning with the block.</li>
@@ -2447,27 +2465,32 @@ side by side for a motor) gives each wire leaving it the next free number of its
 wire takes. A terminal on a junction (a run with a branch off it) leaves its branch numbered
 as a tap, as Tap numbers says. Terminal count doesn't count the wires leaving jumpered
 terminals as taps.</li>
-<li><b>The feeding wire's number and the terminal's</b> (new projects from 0.34.4 to 0.36.11): the wire feeding a
-terminal keeps its number, and each other wire on the terminal takes it with a dash and the
-terminal's number: 2011 into TB902-11, 2011-11 out of it; 10004 into TB1001-22, 10004-22.
-Through a second terminal the wire follows the last terminal: the first wire's number and
-that terminal's, 2011-11 into TB903-4 gives 2011-4 (a number you typed on the wire between,
-555, gives 555-4). A
-terminal on a junction (placed on a tee of a run and a drop) feeds the branch from the run: the
-run keeps its number, the branch takes it with the terminal's, 2011-31. So does a wire run on
-through one of a terminal's pins (its end stretched straight on past it): it keeps its number
-(10005), the wire on the terminal's other side takes 10005-22. Renumber the terminal
-and its wire follows. A branch that goes on through a destination or source arrow (or an
+<li><b>The feeding wire's number and the terminal's</b> (new projects from 0.34.4 to 0.36.11):
+the wire feeding a terminal keeps its number, and each other wire on the terminal takes it with
+a dash and the terminal's number: 2011 into TB902-11, 2011-11 out of it; 10004 into TB1001-22,
+10004-22. Renumber the terminal and its wire follows. Terminal count doesn't count them as
+taps.</li>
+<li><b>Which wire feeds it:</b> the one of its wires first in the numbering order (across and
+down: the one to the left or above). On a terminal block of several poles each pole is a
+terminal of its own, with its pole's number.</li>
+<li><b>Through a second terminal:</b> the wire follows the last terminal: the first wire's number
+and that terminal's, 2011-11 into TB903-4 gives 2011-4 (a number you typed on the wire between,
+555, gives 555-4).</li>
+<li><b>A terminal on a junction</b> (placed on a tee of a run and a drop) feeds the branch from
+the run: the run keeps its number, the branch takes it with the terminal's, 2011-31.</li>
+<li><b>A wire run on through a pin:</b> so does a wire run on through one of a terminal's pins
+(its end stretched straight on past it): it keeps its number (10005), the wire on the
+terminal's other side takes 10005-22.</li>
+<li><b>Through an arrow:</b> a branch that goes on through a destination or source arrow (or an
 off-sheet connector) lands where the wire past its other arrows of that name lands: the
-terminal plan's External to, the hole plan and the Device wiring list name that device
-(TB902-2 to ETH101's pin on another page), not the arrow. (Up to 0.35.3 such a branch showed
-as landing nowhere.) The wire feeding a terminal is the one of its wires first in the
-numbering order (across and down: the one to the left or above). On a terminal block of
-several poles each pole is a terminal of its own, with its pole's number. Two wires off one
-feeder through terminals of the same number (TB902-5 and TB903-5) take 2011-5 and 2011-5a. A
-terminal with no number yet gives -1, -2 instead, ending as <b>Tap numbers end in</b> says; on
-a junction it changes nothing: the branch is numbered as any tap is (Tap numbers). Terminal
-count doesn't count them as taps.</li>
+terminal plan's External to, the hole plan and the Device wiring list name that device (TB902-2
+to ETH101's pin on another page), not the arrow.</li>
+<li><b>Same terminal number twice:</b> two wires off one feeder through terminals of the same
+number (TB902-5 and TB903-5) take 2011-5 and 2011-5a.</li>
+<li><b>No terminal number yet:</b> a terminal with no number yet gives -1, -2 instead, ending as
+<b>Tap numbers end in</b> says; on a junction it changes nothing: the branch is numbered as any
+tap is (Tap numbers).</li>
+<li><b>Up to 0.35.3</b> a branch through an arrow showed as landing nowhere.</li>
 <li><b>A number of their own</b> (projects from before 0.34.4 keep this one): each takes the
 next free number of its page.</li>
 </ul>
@@ -2592,23 +2615,27 @@ Clear the field to make it an ordinary arrow again.</li>
 that aren't joined have, anywhere in the project, gets a <b>red frame</b> round it on the
 drawing, on every sheet it is on, until you fix it (on the screen only: it doesn't print). When
 one appears (a tag typed, something pasted, a number locked), the command line says which and
-on what sheets. Two source arrows of one name on two wires are a duplicate too ("two sources
-named 9003": a wire has one source and its destinations), marked red at each. So is a
-strip's <b>terminal number used twice</b> ("duplicate terminal TB901-3"): among its schematic
-terminals (each terminal of a terminal block of several counted), and apart from them among
-its terminal footprints ("TB901-3 (panel)"); a schematic terminal and its footprint sharing a
-number is how they are matched, not a duplicate. Two <b>footprints of one device</b> (or of
-one tag) are a duplicate too ("2 footprints of CR201"), marked red at each (not a terminal's
-footprints: they share their strip's tag). A <b>footprint tagged with what no schematic device
-has</b> (a terminal's: no strip of that tag) gets an <b>orange</b> frame instead (red is for
-duplicates, orange for what doesn't exist, as for a device without a footprint; Project
-properties' orange marks setting turns both off), and the command line says so ("Footprint
-CR9: no device CR9 on the schematics"), until a device takes that tag or the
-footprint is linked to one (double-click it). Not
-duplicates: a contact or a footprint showing its device's tag, wires joined by off-sheet
-connectors or one source and its destination arrows (one wire, on any sheets; a source beside
-a destination of its name carries the wire on), a number kept with "No: just the same number",
-and the blanks a copy leaves for you to type.</li>
+on what sheets.</li>
+<li><b>Two sources of one name:</b> two source arrows of one name on two wires are a duplicate
+too ("two sources named 9003": a wire has one source and its destinations), marked red at
+each.</li>
+<li><b>A terminal number used twice:</b> so is a strip's <b>terminal number used twice</b>
+("duplicate terminal TB901-3"): among its schematic terminals (each terminal of a terminal block
+of several counted), and apart from them among its terminal footprints ("TB901-3 (panel)"); a
+schematic terminal and its footprint sharing a number is how they are matched, not a
+duplicate.</li>
+<li><b>Two footprints of one device</b> (or of one tag) are a duplicate too ("2 footprints of
+CR201"), marked red at each (not a terminal's footprints: they share their strip's tag).</li>
+<li><b>A footprint with no device:</b> a <b>footprint tagged with what no schematic device
+has</b> (a terminal's: no strip of that tag) gets an <b>orange</b> frame instead, and the
+command line says so ("Footprint CR9: no device CR9 on the schematics"), until a device takes
+that tag or the footprint is linked to one (double-click it). Red is for duplicates, orange for
+what doesn't exist, as for a device without a footprint; Project properties' orange marks
+setting turns both off.</li>
+<li><b>Not duplicates:</b> a contact or a footprint showing its device's tag, wires joined by
+off-sheet connectors or one source and its destination arrows (one wire, on any sheets; a source
+beside a destination of its name carries the wire on), a number kept with "No: just the same
+number", and the blanks a copy leaves for you to type.</li>
 <li><b>Near misses are marked too.</b> A wire end or a symbol's pin that almost touches a wire,
 a wire end or another symbol's pin without being joined to it (nearer than 0.01", drawing
 units, but not on it) gets a red frame round the spot, on every sheet, until you fix it (on
@@ -3545,19 +3572,22 @@ where it is: green, and the box isn't ticked. Pick 1:1, 1:2, 1:3, 1:4, 1:5,
 <li><b>Fit</b> picks the biggest of those scales (the architectural ones on a sheet that has
 one) at which the drawing fits inside the border and clear of the title block; past 1:20, the
 next whole 1:N that fits (1:23). It picks the scale for the drawing as a whole, beside or
-above the title block. When at that scale nothing would run past the border or lie over the
-title block where the drawing is (a drawing at the left and top right, nothing on the title
+above the title block.</li>
+<li><b>Moving the drawing:</b> when at that scale nothing would run past the border or lie over
+the title block where the drawing is (a drawing at the left and top right, nothing on the title
 block in the corner between them), Fit leaves it where it is; else it moves the whole drawing
-beside or above the title block, centered, with a little space kept around it if there is
-room for that.
-It moves the drawing by whole inches (by 1/2", 1/4" or 1/8" when the room is tight), so a drawing
-on the snap grid stays on it and new wires still meet the old ones; turning a sheet and opening a
-DXF or DWG move it the same way.
-It measures the drawing as it will be at each scale it tries: text, dimensions and tags keep
-their size on paper, so they take more of the drawing at a smaller scale. On a page of the
-bill of materials or the table of contents, which keep themselves up to date, Fit (and the
-status bar's "doesn't fit") measures only what else you drew there: the table is drawn again
-at its place on the paper at whatever scale the page gets. With nothing drawn yet, give the <b>Cabinet size</b> (width, height and,
+beside or above the title block, centered, with a little space kept around it if there is room
+for that.</li>
+<li><b>Whole inches:</b> it moves the drawing by whole inches (by 1/2", 1/4" or 1/8" when the
+room is tight), so a drawing on the snap grid stays on it and new wires still meet the old ones;
+turning a sheet and opening a DXF or DWG move it the same way.</li>
+<li><b>Text at each scale:</b> it measures the drawing as it will be at each scale it tries:
+text, dimensions and tags keep their size on paper, so they take more of the drawing at a
+smaller scale.</li>
+<li><b>Report pages:</b> on a page of the bill of materials or the table of contents, which keep
+themselves up to date, Fit (and the status bar's "doesn't fit") measures only what else you drew
+there: the table is drawn again at its place on the paper at whatever scale the page gets.</li>
+<li><b>Cabinet size:</b> with nothing drawn yet, give the <b>Cabinet size</b> (width, height and,
 optionally, depth, in inches): Fit then makes room for the cabinet's front and, with a depth,
 its side beside it, so you can draw the outside of the cabinet as well as the backplate. The
 size is kept with the sheet, and the next panel sheet offers the one you used last.</li>
@@ -3656,28 +3686,33 @@ other jumpers selected, <b>Also the other selected jumpers</b> gives them all th
 <h3 id="footprints-on-panel-sheets">Footprints</h3>
 <ul>
 <li><b>Footprint label</b> (Modify menu, the Panel tab's Footprints group, or a right-click
-with footprints selected): what the selected footprints show written on them. <b>Show tag</b>
-(M1, CR3), <b>Show part number</b> (its catalog number; the block's own when the copy has
-none), <b>Show description</b> and <b>Show block name</b> each turn that line on, and picked
-again, off: a footprint can show several at once, one under the other (a tick shows what
-every selected footprint shows). <b>No label</b> takes them all off. A footprint you place
-shows its tag to start (one with no tag yet shows ?, and its tag once it has one; the copy
-Make block puts back too): Project properties,
-Panel, <b>New footprints show</b> picks another. Select one or many, pick one: one step, Undo
-takes it back. Double-click a footprint for the rest: <b>Shown on it</b> lists everything it
-can show, its device's ratings too (see below). The lines are centered on the part (or at its
-block's label spot, set in Edit block, each line where the block places it), turned up the
-page or reading from the right as the
-part is turned. Each shown line has a grip: select the footprint and drag a line's grip to put
-that line anywhere; it then stays there on the part, moving and turning with it. They are
-<b>0.08"</b> tall on paper to start: Panel settings, <b>Footprint label height</b>, sets it
-(and <b>Footprint label color</b>, <b>In a color of their own</b>, draws them in a color of
-their own on every footprint, so a tag stays readable on a white footprint on layer 0;
-unticked, they take the footprint's color)
-for every footprint in the project (projects made before 0.18.1 take 0.08" when opened; their
-labels were the tag height). An empty tag or description shows "?"; an empty rating shows no
-line. It prints and goes into PDF and DXF exports. Changing the tag, part number or
-description (double-click the footprint) changes the label.</li>
+with footprints selected): what the selected footprints show written on them. Select one or
+many, pick one: one step, Undo takes it back. Double-click a footprint for the rest: <b>Shown
+on it</b> lists everything it can show, its device's ratings too (see below).</li>
+<li><b>Show tag, part number, description, block name:</b> <b>Show tag</b> (M1, CR3), <b>Show
+part number</b> (its catalog number; the block's own when the copy has none), <b>Show
+description</b> and <b>Show block name</b> each turn that line on, and picked again, off: a
+footprint can show several at once, one under the other (a tick shows what every selected
+footprint shows). <b>No label</b> takes them all off.</li>
+<li><b>New footprints show:</b> a footprint you place shows its tag to start (one with no tag yet
+shows ?, and its tag once it has one; the copy Make block puts back too): Project properties,
+Panel, <b>New footprints show</b> picks another.</li>
+<li><b>Where the lines go:</b> centered on the part (or at its block's label spot, set in Edit
+block, each line where the block places it), turned up the page or reading from the right as
+the part is turned.</li>
+<li><b>Moving a line:</b> each shown line has a grip: select the footprint and drag a line's grip
+to put that line anywhere; it then stays there on the part, moving and turning with it.</li>
+<li><b>Height and color:</b> they are <b>0.08"</b> tall on paper to start: Panel settings,
+<b>Footprint label height</b>, sets it for every footprint in the project. <b>Footprint label
+color</b>, <b>In a color of their own</b>, draws them in a color of their own on every
+footprint, so a tag stays readable on a white footprint on layer 0; unticked, they take the
+footprint's color.</li>
+<li><b>Empty values:</b> an empty tag or description shows "?"; an empty rating shows no
+line.</li>
+<li><b>Printing and changes:</b> it prints and goes into PDF and DXF exports. Changing the tag,
+part number or description (double-click the footprint) changes the label.</li>
+<li><b>Projects made before 0.18.1</b> take 0.08" when opened; their labels were the tag
+height.</li>
 <li><b>Lines shown to start:</b> Block properties..., <b>Label lines</b>, has a <b>Shown to
 start</b> tick for each line (in a block's tab too). A copy of the footprint you place then
 shows the lines ticked (a drive's Tag and IP, say); with none ticked it shows what the
@@ -3833,17 +3868,20 @@ in.</li>
 <h3 id="dimensions">Dimensions</h3>
 <ul>
 <li><b>Linear dimension</b> (DLI) and <b>Aligned dimension</b> (DAL), Draw menu and the Home,
-Schematic and Panel tabs (Dimensions; Annotate on the Panel tab; one button: its arrow lists both), measure the true distance, so they're right at any scale; they show inches with two
-decimals (12.50") or, as Project properties, Panel, <b>Dimension units</b> says, fractional
-to the nearest 1/8, 1/16, 1/32 or 1/64 (1-9/16", 3/4"). Changing it there changes the
-dimensions already drawn too, unless you untick <b>Change the dimensions already drawn
-too</b>. The second point follows Ortho and Polar from the first, as any point
-does, except that an object snap at the mouse is taken first (so a corner off the Ortho line
-still snaps). Their grips move the measured points
-and the line; they go on layer DIMENSIONS (its color: Project properties, Panel). When that
-layer is off, placing a dimension turns it on (the command line says so; Undo turns it off
+Schematic and Panel tabs (Dimensions; Annotate on the Panel tab; one button: its arrow lists
+both), measure the true distance, so they're right at any scale. Their grips move the measured
+points and the line. Dimension text height: Project properties.</li>
+<li><b>How they read:</b> inches with two decimals (12.50") or, as Project properties, Panel,
+<b>Dimension units</b> says, fractional to the nearest 1/8, 1/16, 1/32 or 1/64 (1-9/16", 3/4").
+Changing it there changes the dimensions already drawn too, unless you untick <b>Change the
+dimensions already drawn too</b>.</li>
+<li><b>The second point</b> follows Ortho and Polar from the first, as any point does, except
+that an object snap at the mouse is taken first (so a corner off the Ortho line still
+snaps).</li>
+<li><b>Their layer:</b> they go on layer DIMENSIONS (its color: Project properties, Panel). When
+that layer is off, placing a dimension turns it on (the command line says so; Undo turns it off
 again with the dimension), so the dimension doesn't vanish as it's placed. The same goes for a
-leader, and for a duct or rail on its layer. Dimension text height: Project properties.</li>
+leader, and for a duct or rail on its layer.</li>
 <li><b>Dimension units</b> (DIMUNITS, DU; Modify menu, the Home tab's Dimensions, and under More
 in the Schematic tab's Dimensions and the Panel tab's Annotate): the selected dimensions, or dimensions you click (Enter when done), read
 <b>D</b> decimal or <b>F</b> fractional (to the project's precision, 1/16 unless it says
@@ -3853,17 +3891,21 @@ another), or type the precision: 1/8, 1/16, 1/32, 1/64. Each dimension keeps its
 <ul>
 <li><b>Hatch</b> (H; Draw menu, Home tab) fills an area: click inside a closed shape (a closed
 polyline, a rectangle, a circle) and it is filled, the smallest shape around the click; closed
-shapes inside it stay open (islands: a cutout's holes, a label). The buttons, or typing their
-names, choose the pattern: <b>Solid</b>, <b>45 lines</b> (ANSI31), <b>Crosshatch</b>
-(ANSI37) or <b>Level lines</b>; <b>Spacing</b> (SP) the space between the lines, in real
-inches, and <b>Angle</b> (AN) their angle. Click more areas, Enter to finish; the pattern is
-remembered. A hatch is its own object, not tied to the shapes it was made in: it moves,
-copies, rotates and scales with them when selected with them. Click a solid fill anywhere on it
-to select it, and a patterned hatch on its lines or its outline: a press in the gaps between its
-lines starts a selection window there, as in AutoCAD. On screen a fill is under the lines; printed black and white (PDF), fills print light gray
-so the lines and texts on them stay readable. DXF and DWG hatches come in as hatches (their
-pattern: ANSI31 and ANSI37 by name, any other as its lines), and go out as HATCH
-entities.</li>
+shapes inside it stay open (islands: a cutout's holes, a label). Click more areas, Enter to
+finish.</li>
+<li><b>Pattern, spacing and angle:</b> the buttons, or typing their names, choose the pattern:
+<b>Solid</b>, <b>45 lines</b> (ANSI31), <b>Crosshatch</b> (ANSI37) or <b>Level lines</b>;
+<b>Spacing</b> (SP) the space between the lines, in real inches, and <b>Angle</b> (AN) their
+angle. The pattern is remembered.</li>
+<li><b>Its own object:</b> a hatch is not tied to the shapes it was made in: it moves, copies,
+rotates and scales with them when selected with them.</li>
+<li><b>Selecting one:</b> click a solid fill anywhere on it to select it, and a patterned hatch on
+its lines or its outline: a press in the gaps between its lines starts a selection window there,
+as in AutoCAD.</li>
+<li><b>Drawn and printed:</b> on screen a fill is under the lines; printed black and white (PDF),
+fills print light gray so the lines and texts on them stay readable.</li>
+<li><b>DXF and DWG:</b> their hatches come in as hatches (their pattern: ANSI31 and ANSI37 by
+name, any other as its lines), and go out as HATCH entities.</li>
 <li><b>Leader</b> (LE; Draw menu and the Home and Schematic tabs' Dimensions, the Panel tab's Annotate) points at a part with an arrow
 and says something about it: AutoCAD's leader and multileader in one. Pick the arrow's point
 (on the part), then one or more points where the line goes, and press Enter. Then type the
@@ -4155,27 +4197,32 @@ says why: save it as a PNG to bring it in as a picture.</li>
 <h3 id="what-a-dxf-or-dwg-keeps">What a DXF or DWG keeps</h3>
 <ul>
 <li><b>Blocks stay blocks.</b> Opening or importing a DXF or DWG keeps each named block as a
-block of the project: every copy (a terminal, an I/O module, a drive, the border) is one
-object you click, move, copy, label (Footprint label) and list, placed where the other program
-put it, at its scale and turned or mirrored as it was. Their attributes come with them, as
-the copy's own: AutoCAD Electrical's <b>P_TAG1</b> or <b>TAG1</b> becomes its tag,
-<b>DESC1</b> to <b>DESC3</b> its description, <b>MFG</b> its manufacturer, <b>CAT</b> its
-catalog number; any other (RATING1, TERM...) keeps its name (double-click the copy to see
-them all; an AutoCAD Electrical block's description lines, DESC1 to DESC3, are fields of their
-own there, and its description is them joined). The values show as they do in AutoCAD: each
-copy's attributes hidden on it stay hidden (AutoCAD Electrical hides most of them copy by copy:
-location, installation, ratings...), those moved on it stay where they were moved to (and go
-with the copy when you move or turn it), each keeps its alignment, and the description lines
-show one under the other. A block with
-AutoCAD Electrical's TAG1 comes in as a schematic symbol, any other as a panel footprint
-(with no pins: wires don't attach to imported symbols). Their pieces keep their own colors
-(or their layer's), as the other program shows them: a manufacturer's colored parts look as
-they did (white or black pieces follow the copy's color). <b>Explode</b> takes a copy apart into
-its lines and texts; <b>Edit block...</b> opens its drawing, and <b>Save block</b> puts it in
-your library to use again. A block of the same name already in the project and different is
-not replaced: the imported one is named "name (2)". Blocks scaled differently across and up
-and down, arrays (MINSERT) and anonymous ones (a dimension's drawing) still come in as their
-lines and texts.</li>
+block of the project: every copy (a terminal, an I/O module, a drive, the border) is one object
+you click, move, copy, label (Footprint label) and list, placed where the other program put it,
+at its scale and turned or mirrored as it was.</li>
+<li><b>Symbol or footprint:</b> a block with AutoCAD Electrical's TAG1 comes in as a schematic
+symbol, any other as a panel footprint (with no pins: wires don't attach to imported
+symbols).</li>
+<li><b>Their attributes</b> come with them, as the copy's own: AutoCAD Electrical's
+<b>P_TAG1</b> or <b>TAG1</b> becomes its tag, <b>DESC1</b> to <b>DESC3</b> its description,
+<b>MFG</b> its manufacturer, <b>CAT</b> its catalog number; any other (RATING1, TERM...) keeps
+its name. Double-click the copy to see them all; an AutoCAD Electrical block's description lines,
+DESC1 to DESC3, are fields of their own there, and its description is them joined.</li>
+<li><b>Shown as in AutoCAD:</b> each copy's attributes hidden on it stay hidden (AutoCAD
+Electrical hides most of them copy by copy: location, installation, ratings...), those moved on
+it stay where they were moved to (and go with the copy when you move or turn it), each keeps its
+alignment, and the description lines show one under the other.</li>
+<li><b>Colors:</b> their pieces keep their own colors (or their layer's), as the other program
+shows them: a manufacturer's colored parts look as they did (white or black pieces follow the
+copy's color).</li>
+<li><b>Explode, Edit block, Save block:</b> <b>Explode</b> takes a copy apart into its lines and
+texts; <b>Edit block...</b> opens its drawing, and <b>Save block</b> puts it in your library to
+use again.</li>
+<li><b>A name already used:</b> a block of the same name already in the project and different is
+not replaced: the imported one is named "name (2)".</li>
+<li><b>Brought in as lines:</b> blocks scaled differently across and up and down, arrays
+(MINSERT) and anonymous ones (a dimension's drawing) still come in as their lines and
+texts.</li>
 <li><b>Dimensions stay dimensions.</b> A linear dimension (across or up and down) or an
 aligned one in a DXF or DWG comes in as a KanzonasCAD dimension: it measures the true distance,
 its grips move its points and line, and it follows Sheet scale. A text it was given (34 mm /

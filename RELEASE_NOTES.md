@@ -6,6 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.13
+
+**Changed**
+- The last long topics of the user manual are split into short, named points: Footprint label,
+  feeding wire numbers, Fit, Roman page numbers, Ladders, duplicates, DXF blocks, Parts,
+  dimensions and Hatch.
+
 ## 0.37.12
 
 **Changed**

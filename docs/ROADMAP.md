@@ -747,7 +747,7 @@ nobody understands).
     Schematic symbols, a symbol's window, Edit block; part 3 (0.37.10) DIN rail snapping, the
     1769 modules, Fan in/out, the Library popup, IEC 60617 symbols; part 4 (0.37.11) Panel
     footprints, PLC address numbering, Bill of materials, Pin numbers, Object snap; part 5
-    (0.37.12) nine more of the longest.
+    (0.37.12) nine more of the longest; part 6 (0.37.13) the rest of them.
   - **Edit commands let go** (0.37.2, the owner, Dec 12 2026: Copy first, "after copying, the
     object being copied needs to get unselected automatically"; asked whether the others should
     too: "Yes, all of them"): Move, Copy, Rotate, Scale, Mirror and Array end with nothing
