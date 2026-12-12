@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.9
+
+**Changed**
+- More of the user manual is split into short, named points: Wire gauge and color, Schematic
+  symbols, a symbol's window (double-click), and Edit block.
+
 ## 0.37.8
 
 **Changed**

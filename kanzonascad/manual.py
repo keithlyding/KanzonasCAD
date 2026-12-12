@@ -391,41 +391,51 @@ first time they are opened; pick the sheet's default again there and it stays.</
 <p><b>Wire gauge and color</b>: in <b>Layers...</b>, double-click a wire layer's <b>AWG</b> or
 <b>Wire color</b> to give its wires a gauge (14, 10, 2/0...) and insulation color (BLK, BRN,
 GRN/YEL...), picked from the usual ones or typed. Each run of joined wires on that layer then
-shows its gauge, <b>10 AWG</b>: in line with its number, just after it (<b>2018&nbsp;&nbsp;12
-AWG</b>), when the wire's straight piece has room and nothing is in the way (another wire,
-a number, a symbol or its pin texts), else on the other side of the wire from its number
-(under it, or right of it on an upright wire), slid along the wire off any other wire's number
-or label and off symbols; on a symbol only when the wire has no clear spot (Scoot then moves
-it along the wire); smaller (Project properties, Schematic: <b>Gauge label
-height</b>, 0.06" to start); <b>Show a wire layer's gauge beside its wires</b> there turns it
-off for the whole project, and a layer's <b>Gauge shown</b> in <b>Layers...</b> (click it: Yes
-or No) for that layer's wires only: control power all of one gauge and color (24VDC BLU,
-BLU-WHT), say, where the label would only crowd a breaker. A wire given a gauge of its own still
-shows it. The label shows the wire's insulation color too (<b>10 AWG BRN</b>) on every wire
-when <b>...and its color</b> under that setting is ticked (off to start). <b>Wire color
-label</b> (WIRECOLOR, WCL; Modify menu, Schematic tab: Edit wires, on Wire size's button) turns the color the other way
-on the wires you select or click: on where the project leaves it off, off where it shows it;
-again, and it goes back. A wire keeps that choice whatever the project setting says. Its
-gauge can be turned off or on for it alone too: select the wires and set <b>Gauge in its
-label</b> in the Properties panel (<b>As its layer</b>, <b>Shown</b> or <b>Off</b>). Off, the
-label shows only its color when that is shown (<b>BLU</b>), else no label at all; Shown, its
-gauge shows even where its layer's <b>Gauge shown</b> is No. <b>Show a wire layer's gauge
-beside its wires</b> off still turns every label off. Wires
-side by side of one gauge (within 3/4" of each other on paper, running along each other: a
-starter's conductors to its drive, a bus) show it <b>once</b>: a thin oval drawn across them
-where they run side by side, with a leader out at 45 degrees to the label, level; where there
-is no clear spot for that, beside the outside one (the rightmost of upright wires, the lowest
-of those across). The colors shown of them are listed once each in order across them (<b>12
-AWG BRN, ORG, YEL</b>). Labels stay on the page: inside the border and its row and column
-letters, and off the title block, unless the wire has no spot there at all. The labels and
-ovals can't be selected; to put one somewhere else,
-run <b>Scoot</b> and click it (see Scoot): it slides along its own wire and stays there.
-<b>Gauge and color shown</b>, On
-every wire, puts it back on each. The layers a bus adds (WIRE BROWN,
-WIRE ORANGE...) come with their color's name; give them a gauge once and every wire on them
-shows it. A wire color of two names, <b>BLU/WHT</b> say, draws the layer's wires striped: the
-layer's color with stripes of the second (a 24 VDC common), on the screen and printed (not when
-printing in black only).</p>
+shows its gauge, <b>10 AWG</b>.</p>
+<ul>
+<li><b>Where the label goes:</b> in line with its number, just after it (<b>2018&nbsp;&nbsp;12
+AWG</b>), when the wire's straight piece has room and nothing is in the way (another wire, a
+number, a symbol or its pin texts), else on the other side of the wire from its number (under
+it, or right of it on an upright wire), slid along the wire off any other wire's number or
+label and off symbols; on a symbol only when the wire has no clear spot (Scoot then moves it
+along the wire).</li>
+<li><b>Its size:</b> smaller than the number (Project properties, Schematic: <b>Gauge label
+height</b>, 0.06" to start).</li>
+<li><b>On the page:</b> labels stay inside the border and its row and column letters, and off
+the title block, unless the wire has no spot there at all.</li>
+<li><b>Moving a label:</b> the labels and ovals can't be selected; to put one somewhere else,
+run <b>Scoot</b> and click it (see Scoot): it slides along its own wire and stays there.</li>
+<li><b>Turning gauges off:</b> <b>Show a wire layer's gauge beside its wires</b> (Project
+properties, Schematic) turns it off for the whole project, and a layer's <b>Gauge shown</b> in
+<b>Layers...</b> (click it: Yes or No) for that layer's wires only: control power all of one
+gauge and color (24VDC BLU, BLU-WHT), say, where the label would only crowd a breaker. A wire
+given a gauge of its own still shows it.</li>
+<li><b>Gauge in its label:</b> a wire's gauge can be turned off or on for it alone: select the
+wires and set <b>Gauge in its label</b> in the Properties panel (<b>As its layer</b>,
+<b>Shown</b> or <b>Off</b>). Off, the label shows only its color when that is shown
+(<b>BLU</b>), else no label at all; Shown, its gauge shows even where its layer's <b>Gauge
+shown</b> is No. <b>Show a wire layer's gauge beside its wires</b> off still turns every label
+off.</li>
+<li><b>Its color in the label:</b> the label shows the wire's insulation color too (<b>10 AWG
+BRN</b>) on every wire when <b>...and its color</b> under that setting is ticked (off to
+start).</li>
+<li><b>Wire color label</b> (WIRECOLOR, WCL; Modify menu, Schematic tab: Edit wires, on Wire
+size's button) turns the color the other way on the wires you select or click: on where the
+project leaves it off, off where it shows it; again, and it goes back. A wire keeps that choice
+whatever the project setting says. <b>Gauge and color shown</b>, On every wire, puts it back on
+each.</li>
+<li><b>Wires side by side:</b> wires of one gauge within 3/4" of each other on paper, running
+along each other (a starter's conductors to its drive, a bus), show it <b>once</b>: a thin oval
+drawn across them where they run side by side, with a leader out at 45 degrees to the label,
+level; where there is no clear spot for that, beside the outside one (the rightmost of upright
+wires, the lowest of those across). The colors shown of them are listed once each in order
+across them (<b>12 AWG BRN, ORG, YEL</b>).</li>
+<li><b>A bus's layers:</b> the layers a bus adds (WIRE BROWN, WIRE ORANGE...) come with their
+color's name; give them a gauge once and every wire on them shows it.</li>
+<li><b>Striped wires:</b> a wire color of two names, <b>BLU/WHT</b> say, draws the layer's wires
+striped: the layer's color with stripes of the second (a 24 VDC common), on the screen and
+printed (not when printing in black only).</li>
+</ul>
 <h3 id="add-wire-layers">Add wire layers</h3>
 <p><b>Add wire layers...</b> (Format menu, Schematic tab: Layers; also the <b>Wire layers...</b>
 button in Layers...) adds a layer for each wire of the systems you tick, with its color, gauge
@@ -647,41 +657,49 @@ timed contacts, pushbuttons, E-stop, selector, limit/pressure/temperature/float 
 fuse, breaker, disconnect, overload heater and contact, pilot light, motor, solenoid, control
 transformer, terminal strip and terminal, ground, distribution block, off-sheet connector;
 three-phase: 3-pole breaker, disconnect and fuses, fused disconnect, contactor power contacts,
-overload heaters, starter, motor, drive control terminals, variable frequency drive; power supply; PLC I/O card with input and output points).
-Since 0.31.1 also two M12 connectors (IEC 61076-2-101; JIC/Wiring, offered in JIC and IEC
-projects alike), their contacts in a column 1/4 inch apart with the wires landing on the left,
-tagged <b>X</b> (X101: X is also IEC 81346-2's letter for connectors). <b>M12 connector 5-pin
-A-coded</b>, for sensors and actuators: contacts 1 to 5; its description gives the sensor
-cable colors of IEC 60947-5-2: 1 brown (BN), 2 white (WH), 3 blue (BU), 4 black (BK), 5 gray
-(GY); some 5-wire cordsets have green-yellow on 5, so check the cordset's data sheet. <b>M12
-connector 4-pin D-coded</b>, for Ethernet (100 Mbit/s: PROFINET, EtherNet/IP, EtherCAT):
-contacts 1 to 4, each with its signal beside its number: 1 TD+, 2 RD+, 3 TD-, 4 RD- (as on
-a device's port; a switch's port has TD and RD the other way round); its description gives
-the PROFINET cable colors 1 yellow (YE), 2 white (WH), 3 orange (OG), 4 blue (BU), and other
-Ethernet cordsets may differ. Each needs a footprint, as any device: <b>M12 A-coded 5-pin
-male</b> or <b>female</b>, <b>M12 D-coded 4-pin male</b> or <b>female</b> (Panel footprints,
-below).
-Since 0.29 also: a <b>Motor protection circuit breaker 3-pole</b> (a manual motor starter
-such as Allen-Bradley's 140M: breaker poles and their thermal trip, L1-L3 in, T1-T3 out 1 inch
-away, its auxiliary contacts belonging to it), an <b>Overload relay, electronic 3-pole</b> (the
-wires through its current sensors, as an E300 or 193; its <b>Overload contact NC</b> and the
-new <b>Overload contact NO</b>, 97-98 alarm, belong to it), a <b>Selector switch
-3-position</b> (Hand-Off-Auto: an X over the position each contact is closed in; its contact
-blocks <b>Selector switch 3-position contact, closed left</b> and <b>closed right</b> belong to
-it), a <b>Pilot light with color letter</b> (its COLOR attribute, R, G, A..., shown in the
-lamp; since 0.31.16 also as <b>Pushbutton lamp with color letter</b>, the light of an
-illuminated pushbutton: Contacts and cross-references, below), and PLC I/O modules drawn whole by catalog number (ControlLogix 1756-IB16, 1756-OB16E,
+overload heaters, starter, motor, drive control terminals, variable frequency drive; power supply; PLC I/O card with input and output points).</li>
+<li><b>M12 connectors</b> (IEC 61076-2-101; JIC/Wiring, offered in JIC and IEC projects alike):
+their contacts in a column 1/4 inch apart with the wires landing on the left, tagged <b>X</b>
+(X101: X is also IEC 81346-2's letter for connectors). Each needs a footprint, as any device:
+<b>M12 A-coded 5-pin male</b> or <b>female</b>, <b>M12 D-coded 4-pin male</b> or
+<b>female</b> (Panel footprints, below).</li>
+<li><b>M12 connector 5-pin A-coded</b>, for sensors and actuators: contacts 1 to 5; its
+description gives the sensor cable colors of IEC 60947-5-2: 1 brown (BN), 2 white (WH), 3 blue
+(BU), 4 black (BK), 5 gray (GY); some 5-wire cordsets have green-yellow on 5, so check the
+cordset's data sheet.</li>
+<li><b>M12 connector 4-pin D-coded</b>, for Ethernet (100 Mbit/s: PROFINET, EtherNet/IP,
+EtherCAT): contacts 1 to 4, each with its signal beside its number: 1 TD+, 2 RD+, 3 TD-, 4 RD-
+(as on a device's port; a switch's port has TD and RD the other way round); its description
+gives the PROFINET cable colors 1 yellow (YE), 2 white (WH), 3 orange (OG), 4 blue (BU), and
+other Ethernet cordsets may differ.</li>
+<li><b>Motor protection circuit breaker 3-pole</b>: a manual motor starter such as
+Allen-Bradley's 140M: breaker poles and their thermal trip, L1-L3 in, T1-T3 out 1 inch away,
+its auxiliary contacts belonging to it.</li>
+<li><b>Overload relay, electronic 3-pole</b>: the wires through its current sensors, as an E300
+or 193; its <b>Overload contact NC</b> and the <b>Overload contact NO</b>, 97-98 alarm, belong
+to it.</li>
+<li><b>Selector switch 3-position</b>: Hand-Off-Auto, an X over the position each contact is
+closed in; its contact blocks <b>Selector switch 3-position contact, closed left</b> and
+<b>closed right</b> belong to it.</li>
+<li><b>Pilot light with color letter</b>: its COLOR attribute, R, G, A..., shown in the lamp;
+also as <b>Pushbutton lamp with color letter</b>, the light of an illuminated pushbutton
+(Contacts and cross-references, below).</li>
+<li><b>PLC I/O modules drawn whole by catalog number:</b> ControlLogix 1756-IB16, 1756-OB16E,
 1756-IF8, 1756-OF8; CompactLogix 1769-IQ16, 1769-OB16, 1769-OW8, 1769-IF4, 1769-OF2; Compact
-5000 5069-IB16, 5069-OB16; POINT I/O 1734-IB4, 1734-OB4E, beside the 1734 ones from before).
-A module's pins are named by its terminal (screw) numbers as Rockwell's own wiring diagram for
-it gives them, the point beside each as Rockwell prints it (<b>2  IN-1</b>, <b>11  IN 8</b>,
-<b>3  IOUT-0</b>), every screw a pin: the points, the commons and supplies (GND-0, RTN OUT-0,
-DC-0(+), DC COM 1, +VDC, ANLG Com, +24V dc, LA+, LA-, V, C) and the ones not to be wired, named as
-Rockwell names them (Not used, No Connect, NC; (blank) where the 1769-OW8's diagram leaves a
-position unlabeled). Where the numbers come from: the 1756 modules (1 to 20; 1 to 36 on the
-1756-IF8) and the 1734 ones (0 to 7) as printed on their terminal blocks; the 5069 ones 0 to 17
-(printed on the 5069-IB16's block; on the 5069-OB16's the same 18 positions counted from the
-top, as its diagram prints no numbers).</li>
+5000 5069-IB16, 5069-OB16; POINT I/O 1734-IB4, 1734-OB4E, beside the other 1734 ones.</li>
+<li><b>A module's pins:</b> named by its terminal (screw) numbers as Rockwell's own wiring
+diagram for it gives them, the point beside each as Rockwell prints it (<b>2  IN-1</b>,
+<b>11  IN 8</b>, <b>3  IOUT-0</b>), every screw a pin: the points, the commons and supplies
+(GND-0, RTN OUT-0, DC-0(+), DC COM 1, +VDC, ANLG Com, +24V dc, LA+, LA-, V, C) and the ones not
+to be wired, named as Rockwell names them (Not used, No Connect, NC; (blank) where the
+1769-OW8's diagram leaves a position unlabeled).</li>
+<li><b>Where the numbers come from:</b> the 1756 modules (1 to 20; 1 to 36 on the 1756-IF8) and
+the 1734 ones (0 to 7) as printed on their terminal blocks; the 5069 ones 0 to 17 (printed on
+the 5069-IB16's block; on the 5069-OB16's the same 18 positions counted from the top, as its
+diagram prints no numbers).</li>
+<li><b>When they came:</b> the M12 connectors in 0.31.1; the motor protection breaker, the
+electronic overload, the 3-position selector, the pilot light with color letter and the whole
+PLC modules in 0.29; the pushbutton lamp in 0.31.16.</li>
 <li><b>The 1769 modules' numbers are positions, not printed
 numbers</b>: Rockwell prints no screw numbers on a 1769 terminal block, so its 18 positions are
 numbered 1 to 18 from the top, the right and left columns taken in turn, as the door label lays
@@ -1015,40 +1033,49 @@ way round: select one device with a catalog number and it is saved to your libra
 with its manufacturer, description, symbol and the footprint linked to it (saving it again
 updates that part).</p>
 <p>Double-click a placed symbol or footprint to change its tag, description, manufacturer and
-catalog number, or pick one of the library's parts for it. Fuses, circuit breakers,
-disconnects, overloads, motors, the control transformer, the VFD and the power supply also
-have a <b>Rating</b> (30A, 5HP, 500VA...): typed there, it shows <b>in a fuse's box</b> (in
-each of a three-pole fuse block's), and under the other symbols (at one height for every
-one-line symbol and another for every three-pole one, so a row's ratings line up), and on the bill of materials it is added to the description (two fuses without a catalog
-number but with different ratings are different lines). A project started before 0.16 gets the
-Rating with <b>Update blocks from library...</b>. They also have a field for each of their
-ratings, as applies: a motor <b>Horsepower</b>, <b>Volts</b> and <b>Full-load amps</b>; a drive
-and a starter Horsepower, Volts and <b>Amps</b>; breakers and disconnects Amps and Volts; fuses
-Volts (their amps are the Rating in the box); overload heaters Amps; the control transformer
-<b>VA</b>, <b>Primary volts</b> and <b>Secondary volts</b>; the power supply Volts and Amps. A
-plain number gets its unit on the drawing (5 shows as 5HP, 460 as 460V, 7.6 as 7.6A FLA);
-anything else (1/2 HP, 480V 3PH) shows as typed. They show under the Rating, each on a line of
-its own; an empty or hidden one leaves no gap. The bill of materials adds them to the
-description (a 5HP motor and a 10HP one are different lines). A project started before 0.17.5
-gets them with <b>Update blocks from library...</b>. Its <b>Shown on the drawing</b>
-boxes choose which of its attributes (its tag, a terminal's number, an imported block's
-location, rating...) show on this copy; a hidden one keeps its value, and reports still use
-it. Beside each is its <b>Angle</b>, the angle its text is drawn at on the drawing (the arrows
-turn it 90 degrees at a time): turned, it turns with the symbol when the symbol is turned
-afterward, as in AutoCAD; set back to the symbol's own angle, it is drawn as the symbol draws
-it again (the tag read across). <b>Show or hide attributes...</b> (Library menu; Schematic tab: Symbols, Panel tab:
+catalog number, or pick one of the library's parts for it.</p>
+<ul>
+<li><b>Rating:</b> fuses, circuit breakers, disconnects, overloads, motors, the control
+transformer, the VFD and the power supply also have a <b>Rating</b> (30A, 5HP, 500VA...).
+Typed there, it shows <b>in a fuse's box</b> (in each of a three-pole fuse block's), and under
+the other symbols (at one height for every one-line symbol and another for every three-pole
+one, so a row's ratings line up).</li>
+<li><b>Ratings of their own:</b> they also have a field for each of their ratings, as applies: a
+motor <b>Horsepower</b>, <b>Volts</b> and <b>Full-load amps</b>; a drive and a starter
+Horsepower, Volts and <b>Amps</b>; breakers and disconnects Amps and Volts; fuses Volts (their
+amps are the Rating in the box); overload heaters Amps; the control transformer <b>VA</b>,
+<b>Primary volts</b> and <b>Secondary volts</b>; the power supply Volts and Amps. They show
+under the Rating, each on a line of its own; an empty or hidden one leaves no gap.</li>
+<li><b>Units:</b> a plain number gets its unit on the drawing (5 shows as 5HP, 460 as 460V, 7.6
+as 7.6A FLA); anything else (1/2 HP, 480V 3PH) shows as typed.</li>
+<li><b>On the bill of materials:</b> the Rating and the ratings are added to the description,
+so two fuses without a catalog number but with different ratings are different lines, and so
+are a 5HP motor and a 10HP one.</li>
+<li><b>Shown on the drawing:</b> these boxes choose which of its attributes (its tag, a
+terminal's number, an imported block's location, rating...) show on this copy; a hidden one
+keeps its value, and reports still use it.</li>
+<li><b>Angle:</b> beside each is its <b>Angle</b>, the angle its text is drawn at on the drawing
+(the arrows turn it 90 degrees at a time): turned, it turns with the symbol when the symbol is
+turned afterward, as in AutoCAD; set back to the symbol's own angle, it is drawn as the symbol
+draws it again (the tag read across).</li>
+<li><b>Show or hide attributes...</b> (Library menu; Schematic tab: Symbols, Panel tab:
 Footprints) does the same for every selected symbol and block at once: each attribute any of
 them shows (and their other attributes) is ticked when shown on all of them, unticked when
-hidden on all, partly ticked when it differs (left so); one undoable step. <b>Tag side</b> (TAGSIDE, TSD; Library menu next to
-it; Schematic tab: Symbols, under More) moves the tags of every selected symbol at once: <b>Left</b>,
-<b>Right</b>, <b>Above</b> or <b>Below</b> puts each tag (and a strip terminal's number, under
-its tag) just past that side of the symbol's drawing, read across and justified away from it
-(on the right: left-justified); <b>Default</b> puts them back as the block has them; <b>J</b>
-then <b>Left</b>, <b>Center</b> or <b>Right</b> changes only their justification, the text
-staying where it is. One undoable step; each copy keeps its own, and it is saved with the
-project. <b>Explode</b> (X) turns placed
-blocks back into plain lines and texts. Delete in the Library panel removes your own symbols,
-footprints and parts (the built-in symbols and footprints stay).</p>
+hidden on all, partly ticked when it differs (left so); one undoable step.</li>
+<li><b>Tag side</b> (TAGSIDE, TSD; Library menu next to it; Schematic tab: Symbols, under More)
+moves the tags of every selected symbol at once: <b>Left</b>, <b>Right</b>, <b>Above</b> or
+<b>Below</b> puts each tag (and a strip terminal's number, under its tag) just past that side
+of the symbol's drawing, read across and justified away from it (on the right:
+left-justified); <b>Default</b> puts them back as the block has them; <b>J</b> then
+<b>Left</b>, <b>Center</b> or <b>Right</b> changes only their justification, the text staying
+where it is. One undoable step; each copy keeps its own, and it is saved with the
+project.</li>
+<li><b>Explode</b> (X) turns placed blocks back into plain lines and texts.</li>
+<li><b>Deleting from the library:</b> Delete in the Library panel removes your own symbols,
+footprints and parts (the built-in symbols and footprints stay).</li>
+<li><b>Older projects:</b> a project started before 0.16 gets the Rating, and one started before
+0.17.5 the ratings of their own, with <b>Update blocks from library...</b>.</li>
+</ul>
 <p><b>Other attributes on a symbol:</b> under its Shown on the drawing boxes, a symbol's window
 lists its other attributes, none ticked to start, so only the tag shows: its description,
 manufacturer and catalog number, its block's Joined lines (see Joined lines), and every
@@ -1115,71 +1142,85 @@ under the new name, removes your file under the old one and points your parts at
 name.</li>
 <li><b>Edit block...</b> (a button in the Library popup, its right-click menu, or the Library
 menu, the Schematic tab's Symbols group, the Panel tab's Footprints group and the Block tab,
-for a block selected in the drawing): the library's
-copy of the block opens in a tab of its own, <b>Block: name</b>, as AutoCAD's Block Editor
-does. Change it with every normal command (Move, Copy, Trim, Text, grips, Undo...). The cross
-is the <b>base point</b> (on the locked layer BLOCK BASE POINT); each green text on layer BLOCK
-PINS is a <b>pin</b>: its insertion point, marked with a small ring, is where wires attach, and
-its text is the pin's name (edit the text to rename it, move it with its grip, copy it to add
-a pin, erase it to remove one). <b>Add pin</b> (ADDPIN, PIN, AP; Library menu and the Block
-tab, in that tab) adds pins by clicking: click where the pin goes (the
-snaps help: a line's end), then type its name or press Enter for the one offered (one more than
-the highest number: 15 after 13 and 14, A3 after A1 and A2); it goes on with the next pin until
-Enter or Esc. A name already there is asked again. <b>Pins...</b> (the same places) lists the
-pins in their order, with each one's name and place (X and Y in inches from the base point):
-double-click a name or a place to change it (a pin put in the wrong spot: type where it goes);
-drag a row, or <b>Move up</b> and <b>Move down</b>, to change the order (the order a bus lands
-on them wire for wire, and the order Properties... lists them); <b>Delete</b> takes a pin out;
-<b>Find</b> selects it on the drawing and puts it in the middle of the view; <b>Wire layer</b>
-(double-click it) gives a pin a wire layer of its own: a wire started on that pin goes on that
-layer when the project has it (blank: worked out from the block, as Layers describes). OK makes
-all of it one step (Undo takes it back); two pins with the same name are refused. A pin's name in a block's tab is a text you can justify like any other
-(double-click it: Left, Center, Right, or More... for top, middle or bottom too); the block
-keeps it, and a copy showing its pin names shows it so; left as it opened, it follows the
-pin's side: the side its lead line comes in from (or the nearest edge of the block), so a pin
-on the bottom edge near a corner (PE2 beside T3 on a drive) reads as a bottom pin. The blue text on BLOCK TAG is where the tag goes, and texts on
-BLOCK ATTRIBUTES are where a terminal's number, a PLC address or a rating shows; their
+for a block selected in the drawing): the library's copy of the block opens in a tab of its
+own, <b>Block: name</b>, as AutoCAD's Block Editor does. Change it with every normal command
+(Move, Copy, Trim, Text, grips, Undo...). Leaving the block's tab, the ribbon goes back to the
+tab it was on.</li>
+<li><b>Base point:</b> the cross is the block's base point (on the locked layer BLOCK BASE
+POINT).</li>
+<li><b>Pins:</b> each green text on layer BLOCK PINS is a <b>pin</b>: its insertion point, marked
+with a small ring, is where wires attach, and its text is the pin's name (edit the text to
+rename it, move it with its grip, copy it to add a pin, erase it to remove one).</li>
+<li><b>Add pin</b> (ADDPIN, PIN, AP; Library menu and the Block tab, in that tab) adds pins by
+clicking: click where the pin goes (the snaps help: a line's end), then type its name or press
+Enter for the one offered (one more than the highest number: 15 after 13 and 14, A3 after A1
+and A2); it goes on with the next pin until Enter or Esc. A name already there is asked
+again.</li>
+<li><b>Pins...</b> (the same places) lists the pins in their order, with each one's name and
+place (X and Y in inches from the base point): double-click a name or a place to change it (a
+pin put in the wrong spot: type where it goes). OK makes all of it one step (Undo takes it
+back); two pins with the same name are refused.</li>
+<li><b>Pin order:</b> in Pins..., drag a row, or <b>Move up</b> and <b>Move down</b>, to change
+the order (the order a bus lands on them wire for wire, and the order Properties... lists
+them); <b>Delete</b> takes a pin out; <b>Find</b> selects it on the drawing and puts it in the
+middle of the view.</li>
+<li><b>A pin's wire layer:</b> in Pins..., <b>Wire layer</b> (double-click it) gives a pin a wire
+layer of its own: a wire started on that pin goes on that layer when the project has it
+(blank: worked out from the block, as Layers describes).</li>
+<li><b>A pin name's justification:</b> a pin's name in a block's tab is a text you can justify
+like any other (double-click it: Left, Center, Right, or More... for top, middle or bottom
+too); the block keeps it, and a copy showing its pin names shows it so. Left as it opened, it
+follows the pin's side: the side its lead line comes in from (or the nearest edge of the
+block), so a pin on the bottom edge near a corner (PE2 beside T3 on a drive) reads as a bottom
+pin.</li>
+<li><b>Tag and attribute spots:</b> the blue text on BLOCK TAG is where the tag goes, and texts
+on BLOCK ATTRIBUTES are where a terminal's number, a PLC address or a rating shows; their
 alignment and angle (Edit text: middle center, say, so a rating sits in the middle of a fuse
-whichever way it is turned) are kept with the block. <b>Add attribute</b> (ADDATTR, ATTDEF,
-ATT, AA; Library menu and the Block tab, in that tab) gives the block one more: type its name
-(HP, VOLTS, FLA, KW... one word, no spaces; TAG has its own marker), then click where its
-value shows, or type <b>S</b> to put it under the block's ratings (RATING, HP, VOLTS...), in
-their stack, so it closes up with them when one above it is empty (a rating's text copied
-straight down under the stack joins it too); it goes on with the next name until Enter or Esc.
-Each copy of the block then has a box for it in <b>Properties...</b>: an empty one shows
+whichever way it is turned) are kept with the block.</li>
+<li><b>Add attribute</b> (ADDATTR, ATTDEF, ATT, AA; Library menu and the Block tab, in that tab)
+gives the block one more: type its name (HP, VOLTS, FLA, KW... one word, no spaces; TAG has its
+own marker), then click where its value shows; it goes on with the next name until Enter or
+Esc. Each copy of the block then has a box for it in <b>Properties...</b>: an empty one shows
 nothing. HP, VOLTS, AMPS, FLA, VA, PRI and SEC typed as a plain number show their unit (5 shows
 5HP); any other attribute shows as typed.</li>
-<li><b>Color one piece</b>: select a piece in the
-block's tab (a small rectangle, say) and give it a color with <b>Color</b> (the Block tab's
-Modify group, or the Home tab) or the Properties panel's Color; it stays on its layer. Save
-block keeps it: every copy draws that piece in its color and the rest of the block in the
-copy's own color (its layer's, or one given to the copy), in print, PDF and DXF export too (the
-piece's own color there; the rest by block). ByLayer gives the piece back the copy's color. A
-block whose pieces have no color of their own draws all in the copy's color, as before. Make
-block keeps a color given to a piece before it was made a block in the same way. Leaving the
-block's tab, the ribbon goes back to the tab it was on. A footprint has a pink
-<b>DIN RAIL</b> text on layer BLOCK DIN RAIL: its insertion point (a ring, with a dashed line
-across the part where the rail's centerline runs) is the middle of the part's rail clip. Move
-it to where the rail's center crosses the part (its height on the part is what counts on a
-rail across; snap to the clip's drawing if it has one) and the part sits right on the rail
-when placed; left where it opened, it stays as it was: where a DIN rail crossed the drawing
-when Make block made it, else the middle of the drawing (which follows the drawing when it
-changes); erased, it goes back to the middle. Saving a changed rail point offers to keep the
-copies already on a DIN rail on it (below). The blue <b>LABEL</b> text on layer BLOCK TAG is
-where its <b>Footprint label</b> goes: where Make block put it (one made before 0.34.11,
-the middle of the drawing); moved, that spot. The purple texts on layer BLOCK LABEL LINES
-are its label's lines, each named by its key: <b>TAG</b>, each attribute of the block's own
-(Add attribute) and each joined line (<b>IP</b>...). Move one and that line goes there on
-every copy of the footprint, turning and flipping with it, while the other lines close up at
-the label spot; a line dragged to a place of its own on a copy keeps it. Left in their column
-under LABEL, or erased, a line stays in the label's stack. To place another line (the part
-number, a rating), copy a purple text and type its key: CAT, DESC, HP... <b>Save block</b>
-(Library menu, the ribbon's Block tab, or Save, Ctrl+S, in that tab) puts it back in your library: the
-pins keep their order (or the one set in Pins...), new ones come after, and the block's tab
-closes, back to the drawing it was opened from. Closing the tab with changes not saved asks
-first. <b>Save block as...</b> (Library menu and the Block tab, in that tab) saves it under a new
-name instead, with its catalog number left blank: the block it was opened from stays as it
-was in your library, and the tab closes too.</li>
+<li><b>Under the ratings (S):</b> while adding an attribute, type <b>S</b> instead of clicking
+to put it under the block's ratings (RATING, HP, VOLTS...), in their stack, so it closes up
+with them when one above it is empty (a rating's text copied straight down under the stack
+joins it too).</li>
+<li><b>Color one piece</b>: select a piece in the block's tab (a small rectangle, say) and give
+it a color with <b>Color</b> (the Block tab's Modify group, or the Home tab) or the Properties
+panel's Color; it stays on its layer. Save block keeps it: every copy draws that piece in its
+color and the rest of the block in the copy's own color (its layer's, or one given to the
+copy), in print, PDF and DXF export too (the piece's own color there; the rest by block).
+ByLayer gives the piece back the copy's color. A block whose pieces have no color of their own
+draws all in the copy's color. Make block keeps a color given to a piece before it was made a
+block in the same way.</li>
+<li><b>A footprint's DIN rail point:</b> a footprint has a pink <b>DIN RAIL</b> text on layer
+BLOCK DIN RAIL: its insertion point (a ring, with a dashed line across the part where the
+rail's centerline runs) is the middle of the part's rail clip. Move it to where the rail's
+center crosses the part (its height on the part is what counts on a rail across; snap to the
+clip's drawing if it has one) and the part sits right on the rail when placed. Left where it
+opened, it stays as it was: where a DIN rail crossed the drawing when Make block made it, else
+the middle of the drawing (which follows the drawing when it changes); erased, it goes back to
+the middle. Saving a changed rail point offers to keep the copies already on a DIN rail on it
+(below).</li>
+<li><b>A footprint's label spot:</b> the blue <b>LABEL</b> text on layer BLOCK TAG is where its
+<b>Footprint label</b> goes: where Make block put it (one made before 0.34.11, the middle of the
+drawing); moved, that spot.</li>
+<li><b>A footprint's label lines:</b> the purple texts on layer BLOCK LABEL LINES are its label's
+lines, each named by its key: <b>TAG</b>, each attribute of the block's own (Add attribute) and
+each joined line (<b>IP</b>...). Move one and that line goes there on every copy of the
+footprint, turning and flipping with it, while the other lines close up at the label spot; a
+line dragged to a place of its own on a copy keeps it. Left in their column under LABEL, or
+erased, a line stays in the label's stack. To place another line (the part number, a rating),
+copy a purple text and type its key: CAT, DESC, HP...</li>
+<li><b>Save block</b> (Library menu, the ribbon's Block tab, or Save, Ctrl+S, in that tab) puts
+it back in your library: the pins keep their order (or the one set in Pins...), new ones come
+after, and the block's tab closes, back to the drawing it was opened from. Closing the tab with
+changes not saved asks first.</li>
+<li><b>Save block as...</b> (Library menu and the Block tab, in that tab) saves it under a new
+name instead, with its catalog number left blank: the block it was opened from stays as it was
+in your library, and the tab closes too.</li>
 <li><b>Duplicate...</b> (a button in the Library popup, its right-click menu, or
 <b>Duplicate block...</b> in the Library menu and the Block tab, for a block selected in the
 drawing): to make a block that is almost like one you have (a footprint of
