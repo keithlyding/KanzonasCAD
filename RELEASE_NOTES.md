@@ -41,6 +41,7 @@ build fails without them.
   renumbers the page it belongs to (a device typed K701 on page 28 kept page 7's devices off
   K701 after it was retagged).
 - A jumper pitch or width typed in JUMPER is undone with the jumper.
+- Copy objects lets go of what it copied: when it ends, nothing is left selected.
 
 ## 0.36.13
 

@@ -826,6 +826,13 @@ class CopyCmd(_TwoPoint):
     def second_prompt(self):
         self.ctx.prompt("Specify second point (Enter to finish)")
 
+    def finish(self):
+        # (the objects copied are let go once Copy ends, as AutoCAD does: the owner, Dec 12
+        # 2026, "after copying, the object being copied needs to get unselected
+        # automatically")
+        super().finish()
+        self.ctx.set_selection(set())
+
     def result(self, p):
         dx, dy = self.delta(p)
         out = []

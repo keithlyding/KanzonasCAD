@@ -3631,6 +3631,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         finally:
             v.messaged.disconnect(msgs.append)
         if cls is C.CopyCmd:
+            # (0.37.1, the owner, Dec 12 2026: "after copying, the object being copied needs to
+            # get unselected automatically": Copy ended, nothing is selected)
+            assert v.cmd is None and not v.selection(), \
+                "Copy ended with %d object(s) still selected" % len(v.selection())
+            BC.CHECKED["Copy lets go of what it copied"] += 1
+        if cls is C.CopyCmd:
             # (a copied wire runs through no pin of a symbol that was there, anywhere but its
             # own ends: the Wire command refuses that, and Copy does too; worked out here from
             # every pin, not from the program's own test. Seed 8421: a motor lead copied half

@@ -3063,7 +3063,7 @@ that wire is joined back up where the symbol was, and the wire it lands on is cu
 when it was inserted there; the command line says so. Moved to empty space, its wires follow
 it as before.</td></tr>
 <tr><td>Copy objects</td><td>COPY, CO, CP</td><td>Select, base point, then as many copies as
-you place (Enter ends). A copied wire end less than 0.01" from a pin or another wire is put on
+you place (Enter ends). When it ends, nothing is left selected. A copied wire end less than 0.01" from a pin or another wire is put on
 it. A copy that would leave a wire running through a pin (joining it to that pin, as the Wire
 command never draws one) isn't placed, and the command line says which pin: place it
 elsewhere. Nor is one that would lay a wire on top of another wire, along it for part of its
