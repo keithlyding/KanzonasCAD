@@ -446,6 +446,9 @@ screen and can be picked and changed as any other, but is left out of prints and
 <b>Layers...</b> lists them all (On, Locked, Print, color, current layer): On shows a light
 bulb, yellow when the layer is on, Locked a padlock, shut when it is locked, and Print a
 printer, crossed out (<b>No</b>) when the layer isn't printed; click any of them to switch it.
+Every list of layers (the layer box, the layer list, Layers..., the wire layer box and the
+Properties panel's <b>Layer</b>) shows them alphabetically, numbers by value (WIRE 2 before
+WIRE 10), whatever order they were made in.
 A layer starts printed. A hidden layer isn't printed whatever Print says. Wire numbers and
 gauge labels go with their wire's layer: hidden or not printed with it (an oval and label over
 wires of several layers stay while any of them is shown). A DXF export marks a layer not

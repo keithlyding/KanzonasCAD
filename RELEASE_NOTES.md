@@ -19,6 +19,12 @@ build fails without them.
   Click the first terminal's center and the last's, or type how many poles; type P5.2mm for
   the pitch. Double-click it to change its poles, pitch, width and part. The bill of
   materials lists jumpers by catalog number.
+- Layers are listed alphabetically everywhere: the layer box, the layer list, Layers..., the
+  wire layer box and the Properties panel (WIRE 2 before WIRE 10).
+
+**Fixed**
+- Check project no longer says a source arrow is on two wires when its wire passes through a
+  feed-through terminal with the same wire number on both sides.
 
 ## 0.36.13
 

@@ -10,6 +10,8 @@ name's color in stripes along it.
 
 No Qt here (the model's side)."""
 
+import re
+
 from .model import Layer, gauge_text
 
 # the insulation colors the Layers window offers, as drawn (the first of two names is the
@@ -79,9 +81,27 @@ def is_wire_layer(project, name):
         or is_preset(name)
 
 
+_DIGITS = re.compile(r"(\d+)")
+
+
+def layer_key(name):
+    """A layer name's place in a list of layers: A to Z whatever the case, its digits by value
+    (WIRE 2 before WIRE 10), and two that differ only in case by their text, so the order
+    never depends on the order they were made in."""
+    return ([(0, int(x), "") if x.isdigit() else (1, 0, x)
+             for x in _DIGITS.split(name.casefold()) if x], name)
+
+
+def names(project):
+    """The project's layers' names as every list of them shows them: alphabetical (the owner,
+    Dec 12 2026; they were in the order they were made). The project keeps its own order,
+    which a bus's layers follow."""
+    return sorted(project.layers, key=layer_key)
+
+
 def wire_layers(project):
-    """The project's wire layers' names, in the layers' order."""
-    return [n for n in project.layers if is_wire_layer(project, n)]
+    """The project's wire layers' names, alphabetical (names)."""
+    return [n for n in names(project) if is_wire_layer(project, n)]
 
 
 def project_wire_layer(project):

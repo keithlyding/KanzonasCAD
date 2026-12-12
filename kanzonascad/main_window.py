@@ -28,6 +28,7 @@ from .checks_panel import Checking
 from .props_panel import Properties
 from .locking import Locking, is_read_only, READ_ONLY_SAVE
 from . import where_used
+from . import wirelayers
 from .commandline import CommandLine
 from .render import MISSING_COLOR, install_text_measure
 from .view import CadView
@@ -2955,8 +2956,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             box.blockSignals(True)
             box.clear()
             if v is not None:
-                for name, lay in v.project.layers.items():
-                    box.addItem(dialogs._swatch(lay.color), name)
+                for name in wirelayers.names(v.project):
+                    box.addItem(dialogs._swatch(v.project.layers[name].color), name)
                 if not sel:
                     box.setCurrentText(v.layer())
                 elif len(on) == 1:
@@ -2971,7 +2972,6 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         """The Schematic tab's wire layer box: the project's wire layers, showing the selected
         wires' layer (empty when they are on several), else the one this sheet's wires go
         on."""
-        from . import wirelayers
         box = self.sch_layer_box
         box.blockSignals(True)
         box.clear()
@@ -3082,7 +3082,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         v = self.view()
         if v is None:
             return
-        for name, lay in v.project.layers.items():
+        for name in wirelayers.names(v.project):
+            lay = v.project.layers[name]
             row = QWidget()
             hb = _HB(row)
             hb.setContentsMargins(8, 2, 8, 2)
@@ -3159,7 +3160,6 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
     def add_wire_layers(self):
         """Add wire layers: the preset's layers of the groups ticked (480 V, 120 V, 24 VDC,
         Ethernet) added in one step; layers the project has already are left as they are."""
-        from . import wirelayers
         v = self.view()
         if v is None:
             return
@@ -3554,7 +3554,6 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
     def project_properties(self, tab=0):
         v = self.view()
         if v is not None:
-            from . import wirelayers
             before = (wirelayers.project_wire_layer(v.project), wirelayers.start_mode(v.project))
             dialogs.project_properties(self, v.project, tab if isinstance(tab, int) else 0)
             if (wirelayers.project_wire_layer(v.project),

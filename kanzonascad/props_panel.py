@@ -134,7 +134,8 @@ def _moved_to(cur, axis, value):
 
 
 def general_fields(project):
-    layers = [(n, n) for n in project.layers]
+    from . import wirelayers
+    layers = [(n, n) for n in wirelayers.names(project)]
 
     def put_layer(ed, s, cur, value):
         if cur.layer != value:

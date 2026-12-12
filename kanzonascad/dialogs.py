@@ -1462,7 +1462,7 @@ class LayersDialog(QDialog):
         from . import theme, wirelayers
         t = self.table
         names = (wirelayers.wire_layers(self.project) if self.wires_only
-                 else list(self.project.layers))
+                 else wirelayers.names(self.project))
         t.setRowCount(len(names))
         for r, name in enumerate(names):
             lay = self.project.layers[name]
