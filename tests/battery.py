@@ -11383,6 +11383,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if len(rows) != len(ts):
                 return
             n_undo = len(p.undo_stack)
+            # (the strip's jumper kept for numbers whose terminals were erased: new ones given
+            # those numbers are on it already, and Add jumper has nothing to add, no step; the
+            # long battery, 0.37, seed 8743, step 1476: TB5's 2-5 kept, the new 3, 4 and 5)
+            already = len({lay.rows[i]["jumper"] for i in rows} - {None}) == 1 and \
+                all(lay.rows[i]["jumper"] is not None for i in rows)
             lay.add_jumper(rows)
             # (Add jumper bridges the terminals already jumpered to those picked too: a
             # terminal of the same number elsewhere on the strip, its jumper fed by a wire of
@@ -11391,7 +11396,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             joined = any(r["jumper"] == jid and i not in rows for i, r in enumerate(lay.rows))
             with p.edit("Terminal strips") as ed:
                 strips_mod.apply(ed, p, [lay])
-            assert len(p.undo_stack) == n_undo + 1, "jumpering terminals: not one step"
+            assert len(p.undo_stack) == n_undo + (0 if already else 1), \
+                "jumpering terminals: %s" % ("a step for terminals on one jumper already"
+                                             if already else "not one step")
+            if already:
+                BC.CHECKED["terminals jumpered together: on a jumper the strip kept"] += 1
         own_way = None
         if not jumpered and rnd.random() < 0.5:
             own_way = rnd.choice(["count", "suffix", "own"])
