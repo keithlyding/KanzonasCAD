@@ -843,18 +843,22 @@ your copy takes its place.</li>
 panel footprint, both "Starter") stay apart in a project: placed from the Library, made with
 Make block, brought in by Import I/O list or pasted, the one that comes second is kept as
 "name (footprint)" or "name (symbol)", so a footprint never takes a symbol's drawing, or the
-other way round. Everywhere you read it, it goes by its own name: the Properties panel, the
-bill of materials, Trace, Devices without a footprint, a footprint label showing its block's
-name, the Library. Edit block..., Block properties..., Update blocks from library..., Save to
-library as part and saving a changed block find each by its own name and kind. In a DXF
-export a block name stands for one block only (AutoCAD's names don't say what kind a block
-is), so there the second one keeps its "name (footprint)" (or "name (symbol)") block name;
-opened again in KanzonasCAD it is the same footprint. A project saved by an earlier version
-in which one had already taken the other's place (its symbol copies on schematic sheets
-drawing the footprint, or its footprint copies on panel sheets drawing the symbol) is mended
-when it opens: the lost one comes back from your library, its copies drawn with it again, and
-the command line says so (one step: Undo takes it back). When your library hasn't got it, its
-copies stay as they are and the command line says which.</li>
+other way round.
+<ul>
+<li><b>Its own name everywhere:</b> the Properties panel, the bill of materials, Trace, Devices
+without a footprint, a footprint label showing its block's name, the Library. Edit block...,
+Block properties..., Update blocks from library..., Save to library as part and saving a
+changed block find each by its own name and kind.</li>
+<li><b>In a DXF export</b> a block name stands for one block only (AutoCAD's names don't say
+what kind a block is), so there the second one keeps its "name (footprint)" (or "name
+(symbol)") block name; opened again in KanzonasCAD it is the same footprint.</li>
+<li><b>Older projects:</b> a project saved by an earlier version in which one had already taken
+the other's place (its symbol copies on schematic sheets drawing the footprint, or its
+footprint copies on panel sheets drawing the symbol) is mended when it opens: the lost one comes
+back from your library, its copies drawn with it again, and the command line says so (one step:
+Undo takes it back). When your library hasn't got it, its copies stay as they are and the
+command line says which.</li>
+</ul></li>
 </ul>
 <h3 id="the-library-popup">The Library popup</h3>
 <p>The <b>Library</b> opens as a popup window, as AutoCAD Electrical's icon menu does, so the
@@ -1392,22 +1396,29 @@ put in capitals too: cr601 becomes CR601.</p>
 <h3 id="iec-81346-letters">IEC 81346 letters</h3>
 <p><b>IEC 81346 letters</b>: in a project whose <b>Symbol standard</b> is IEC 60617 (Project
 properties, Schematic), the tag is made of the device's IEC 81346-2 class letter instead of its
-symbol's prefix, by what the device does: <b>K</b> control relays, timing relays and PLC
-modules (K601, K602); <b>Q</b> contactors (coil and main contacts, one device), circuit
-breakers, motor protection circuit breakers and disconnects; <b>S</b> pushbuttons, selector
-switches and emergency stops; <b>B</b> limit, pressure, temperature and float switches
-(sensors); <b>F</b> fuses and overload relays; <b>P</b> pilot lights; <b>M</b> motors and
-solenoids; <b>T</b> transformers, power supplies and drives; <b>X</b> terminal strips (X601,
-its terminals X601-1, X601-2...) and distribution blocks. Devices of one letter share its
-counts on a page (a contactor Q601, a breaker Q602). A symbol of yours with a prefix of its
-own keeps it. The symbol's prefix (Block properties) still says what kind of device it is:
-which contacts are offered for it, a PLC module, a terminal strip. A tag made of the other
-letters, from before the project's standard was changed (No to "Retag the unlocked devices"),
-is kept and still follows its page (Update numbers keeping the numbers keeps it too);
-<b>Renumber sheet</b> (or Update numbers renumbering) gives it the project's letters, and copies
-take them. A panel footprint that has a device's tag typed on it without being
-linked to it (imported, or typed before the device had that tag) follows the device's tag too
-when its page changes (TB2402 becomes TB2502 with its strip, TB2402-4 becomes TB2502-4).</p>
+symbol's prefix, by what the device does.</p>
+<ul>
+<li><b>The letters:</b> <b>K</b> control relays, timing relays and PLC modules (K601, K602);
+<b>Q</b> contactors (coil and main contacts, one device), circuit breakers, motor protection
+circuit breakers and disconnects; <b>S</b> pushbuttons, selector switches and emergency stops;
+<b>B</b> limit, pressure, temperature and float switches (sensors); <b>F</b> fuses and overload
+relays; <b>P</b> pilot lights; <b>M</b> motors and solenoids; <b>T</b> transformers, power
+supplies and drives; <b>X</b> terminal strips (X601, its terminals X601-1, X601-2...) and
+distribution blocks.</li>
+<li><b>Shared counts:</b> devices of one letter share its counts on a page (a contactor Q601, a
+breaker Q602).</li>
+<li><b>Your own prefixes:</b> a symbol of yours with a prefix of its own keeps it. The symbol's
+prefix (Block properties) still says what kind of device it is: which contacts are offered for
+it, a PLC module, a terminal strip.</li>
+<li><b>Tags from before a change of standard</b> (No to "Retag the unlocked devices") are kept
+and still follow their page (Update numbers keeping the numbers keeps them too);
+<b>Renumber sheet</b> (or Update numbers renumbering) gives them the project's letters, and
+copies take them.</li>
+<li><b>Footprints with a typed tag:</b> a panel footprint that has a device's tag typed on it
+without being linked to it (imported, or typed before the device had that tag) follows the
+device's tag too when its page changes (TB2402 becomes TB2502 with its strip, TB2402-4 becomes
+TB2502-4).</li>
+</ul>
 <ul>
 <li>A new device takes the <b>lowest free</b> number for its prefix on its page, so deleting
 CR602 frees 02 for the next relay, once nothing else holds CR602: a contact (or a panel
@@ -1480,22 +1491,25 @@ sheets had (across then down, or down then across), those sheets follow it, and 
 theirs as their own. Locked tags stay and their numbers are skipped. Only devices hold numbers: a footprint, contact or power section carrying a device's
 tag takes the device's new tag, and never makes it skip one.</li>
 <li><b>Along the wires</b> follows a bus however it winds round the sheet (right along the top
-row, down the side and back left along the next, say). <b>Numbering source</b> (NUMSOURCE;
-Schematic tab: Numbering, under More; Project menu): click the symbol the wires start from (the disconnect)
-and the sheet is numbered along the wires from it (its numbering order set to Along the wires,
-or left as the project when the project's is), as you would trace them: each branch off the
-bus in the order its drop leaves the bus, and everything down that branch (its contactor, drive
-and motor) with the same count, M209, VFD209 and MTR209. Wire numbers follow too: a branch's
-own wires get their numbers before the next branch's (a drop off the bus is the bus's wire and
-has its number). Devices the wires don't reach from the source come after, across then down;
-a sheet numbered along the wires with no source picked (the project's order along the wires,
-say) is numbered across, then down, and Renumber sheet says so.
-Renumber sheet or Update numbers then numbers it so. A bus wire that doubles back on itself
-(Clean up wires straightens it) can upset the order. Whether wire numbers follow the tags'
-order or go across and down is a project setting (Project properties, Schematic: <b>Wire
-numbers follow the tags' numbering order</b>, on to start) that a sheet can override (Sheet
-properties: <b>Wire numbers in</b>: as the project, the tags' order, or across, then
+row, down the side and back left along the next, say).
+<ul>
+<li><b>Numbering source</b> (NUMSOURCE; Schematic tab: Numbering, under More; Project menu):
+click the symbol the wires start from (the disconnect) and the sheet is numbered along the
+wires from it (its numbering order set to Along the wires, or left as the project when the
+project's is), as you would trace them: each branch off the bus in the order its drop leaves
+the bus, and everything down that branch (its contactor, drive and motor) with the same count,
+M209, VFD209 and MTR209. Renumber sheet or Update numbers then numbers it so.</li>
+<li><b>Devices not reached</b> from the source come after, across then down; a sheet numbered
+along the wires with no source picked (the project's order along the wires, say) is numbered
+across, then down, and Renumber sheet says so. A bus wire that doubles back on itself (Clean up
+wires straightens it) can upset the order.</li>
+<li><b>Wire numbers</b> follow too: a branch's own wires get their numbers before the next
+branch's (a drop off the bus is the bus's wire and has its number). Whether wire numbers follow
+the tags' order or go across and down is a project setting (Project properties, Schematic:
+<b>Wire numbers follow the tags' numbering order</b>, on to start) that a sheet can override
+(Sheet properties: <b>Wire numbers in</b>: as the project, the tags' order, or across, then
 down).</li>
+</ul></li>
 </ul>
 <h3 id="update-numbers-and-cross-references">Update numbers and cross-references</h3>
 <ul>
@@ -1568,19 +1582,24 @@ contact of a coil: its auxiliary and overload contacts belong to it.</li>
 <b>Pushbutton contact NC</b>, <b>Selector switch contact NO</b>, <b>Selector switch contact
 NC</b>): more contacts of one pushbutton, emergency stop or selector switch, on other rungs (an
 E-stop's second NC for another circuit, an NO to a PLC input). They belong to it as any contact
-does (PB or SS: the nearest pushbutton or switch is offered). A block has no tag of its
-own, so for a switch standing alone with a normally closed contact, place <b>Selector switch
-2-position NC</b> (since 0.34.9; closed in OFF, open in ON): a device, tagged by itself as
-<b>Selector switch 2-position</b> is (SS901 on page 9), and contact blocks can belong to it. Placed in its column on its sheet
-(straight above or below it), they are joined to it by a <b>dashed line</b> drawn by itself, from
-the operator through the farthest block, as one operator works them all; it follows them when
-they move, and a block moved out of the column leaves it. Blocks joined by the line show no
-tag and no reference of their own, and aren't listed under the operator (the line shows where
-they belong; only the operator shows the tag); one on another sheet, or out of the column, shows
-its tag and reference and is listed as usual. A block's tag you hide yourself (double-click it,
-Shown on the drawing) stays hidden either way, and one you show yourself on the line (Shown on
-the drawing, or Tag ticked in the Properties panel) stays shown. Relay
-contacts are never joined this way.</li>
+does (PB or SS: the nearest pushbutton or switch is offered).
+<ul>
+<li><b>A switch standing alone:</b> a block has no tag of its own, so for a switch standing
+alone with a normally closed contact, place <b>Selector switch 2-position NC</b> (closed in OFF,
+open in ON): a device, tagged by itself as <b>Selector switch 2-position</b> is (SS901 on page
+9), and contact blocks can belong to it.</li>
+<li><b>The dashed line:</b> placed in its column on its sheet (straight above or below it),
+they are joined to it by a <b>dashed line</b> drawn by itself, from the operator through the
+farthest block, as one operator works them all; it follows them when they move, and a block
+moved out of the column leaves it. Relay contacts are never joined this way.</li>
+<li><b>Their tags:</b> blocks joined by the line show no tag and no reference of their own, and
+aren't listed under the operator (the line shows where they belong; only the operator shows the
+tag); one on another sheet, or out of the column, shows its tag and reference and is listed as
+usual. A block's tag you hide yourself (double-click it, Shown on the drawing) stays hidden
+either way, and one you show yourself on the line (Shown on the drawing, or Tag ticked in the
+Properties panel) stays shown.</li>
+<li><b>Since 0.34.9:</b> Selector switch 2-position NC is in the Library.</li>
+</ul></li>
 <li><b>The light of an illuminated pushbutton</b> (or emergency stop): <b>Pushbutton lamp</b>
 (Library, JIC/Pushbuttons and switches; drawn as a pilot light, its terminals X1 and X2) or
 <b>Pushbutton lamp with color letter</b> (its COLOR, R, G, A..., in the lamp), and <b>Pushbutton
@@ -2019,19 +2038,24 @@ names the wire; click a point off it. The wire already on the pin it starts or e
 exception: that is one circuit, and Clean up makes the two one.</p>
 <p>A wire <b>goes around the symbols in its way</b>: when the leg to your click would run
 through a symbol's drawing, it goes round it instead (straight across and up or down, the
-fewest corners, 1/8 inch clear of it on paper), keeping off the wires already there (never
-along one, nor turning or ending on one: a second wire round the same symbol takes the next
-channel out, 1/8 inch farther), and it leaves a pin, and arrives at one,
-straight out of the side the pin is on: a wire from above to a drive's L3 on its bottom edge
-goes down beside the drive and comes up into L3 from below. The preview shows the way it will
-go. With nothing in the way a wire is as it always was. A <b>bus</b> goes round them too, all
-its wires: as close as the clearance lets it when its other wires are on the outside of the
-turns, with room for them when they are on the inside. When there is no way round for a bus
-that wide from where you clicked (its other wires already past the symbol), the click isn't
-taken and the command line says so: click farther from the symbol, or start again with fewer
-wires (N) or closer ones (D). Project properties, Schematic,
-<b>Wires go around the symbols in their way</b> turns it off, and <b>...keeping this far from
-them</b> sets how far (on paper: 1/8 inch to start, 0.25 for 1/4 inch).</p>
+fewest corners, 1/8 inch clear of it on paper). The preview shows the way it will go. With
+nothing in the way a wire is as it always was.</p>
+<ul>
+<li><b>Other wires:</b> it keeps off the wires already there (never along one, nor turning or
+ending on one: a second wire round the same symbol takes the next channel out, 1/8 inch
+farther).</li>
+<li><b>Pins:</b> it leaves a pin, and arrives at one, straight out of the side the pin is on: a
+wire from above to a drive's L3 on its bottom edge goes down beside the drive and comes up into
+L3 from below.</li>
+<li><b>A bus</b> goes round them too, all its wires: as close as the clearance lets it when its
+other wires are on the outside of the turns, with room for them when they are on the inside.
+When there is no way round for a bus that wide from where you clicked (its other wires already
+past the symbol), the click isn't taken and the command line says so: click farther from the
+symbol, or start again with fewer wires (N) or closer ones (D).</li>
+<li><b>The settings:</b> Project properties, Schematic, <b>Wires go around the symbols in their
+way</b> turns it off, and <b>...keeping this far from them</b> sets how far (on paper: 1/8 inch
+to start, 0.25 for 1/4 inch).</li>
+</ul>
 <h3 id="dragging-a-run-of-wire">Dragging a run of wire</h3>
 <p><b>Dragging a run of wire</b> (AutoCAD Electrical's Scoot on a wire): select a wire and drag
 the grip in the middle of one of its straight runs (or Scoot, click the wire, Enter, then click
@@ -2315,20 +2339,25 @@ leaves its three wires whole. Wires are joined only where two pins face each oth
 each with one wire carrying straight on. <b>Erase</b> (the Delete key) still just erases,
 leaving the gap.</li>
 <li><b>Clean up wires</b> (WIRECLEAN; under the group's More): cleans the selected wires, or every wire on the sheet
-when none is selected, in one step (Undo puts it back): wires of no length and extra points
-(repeated, or in the middle of a straight run) go, a wire drawn over another goes, and two
-wires meeting end to end with nothing else there (no pin, no third wire) become one. A wire
-ending on another wire's corner and carrying straight on from it (a column of drives fed one
-after another, each drop drawn on from the corner of the one before) cuts that wire at the
-corner, so its leg turning off to the device is a tap of the run with a number of its own
-(9005-1, 9005-2...); Wire does this as you draw, and Clean up wires does it for a drawing made
-before version 0.19.11. The device where the run ends keeps the run's number. The
-command line then says what it did and how many wire ends connect to nothing, which is
-usually a wire stopping short of where it should go. A wire that runs straight back over
-itself at an end (drawn out past where it was needed and clicked back) loses the doubled piece,
-so it is one straight wire again. <b>Wire</b> and <b>Bus</b> don't take such a click: the command
-line says so, and you click on past it or off to the side, U takes the last point back, or
-Enter ends the wire there.</li>
+when none is selected, in one step (Undo puts it back). The command line then says what it did
+and how many wire ends connect to nothing, which is usually a wire stopping short of where it
+should go.
+<ul>
+<li><b>What goes:</b> wires of no length and extra points (repeated, or in the middle of a
+straight run), and a wire drawn over another.</li>
+<li><b>Joined:</b> two wires meeting end to end with nothing else there (no pin, no third wire)
+become one.</li>
+<li><b>Cut at a corner:</b> a wire ending on another wire's corner and carrying straight on from
+it (a column of drives fed one after another, each drop drawn on from the corner of the one
+before) cuts that wire at the corner, so its leg turning off to the device is a tap of the run
+with a number of its own (9005-1, 9005-2...); Wire does this as you draw, and Clean up wires
+does it for a drawing made before version 0.19.11. The device where the run ends keeps the
+run's number.</li>
+<li><b>Doubled back:</b> a wire that runs straight back over itself at an end (drawn out past
+where it was needed and clicked back) loses the doubled piece, so it is one straight wire again.
+<b>Wire</b> and <b>Bus</b> don't take such a click: the command line says so, and you click on
+past it or off to the side, U takes the last point back, or Enter ends the wire there.</li>
+</ul></li>
 <li><b>Cleanup as you draw</b>: a wire drawn exactly where one already runs isn't added twice,
 and a wire drawn on from another wire's free end joins it, so it is one wire. Trim wire and
 Delete wire join the wires they leave meeting end to end. Turn it off with <b>Clean up wires
@@ -2560,17 +2589,22 @@ numbered as Project properties, Schematic, <b>Wires tapped off a wire are number
 <li><b>The wire's number with -1, -2, -3</b> (new projects): the drops off bus wire 2007 are
 2007-1, 2007-2, 2007-3 in the sheet's numbering order, those off 2008 are 2008-1, 2008-2...,
 and a tap off a tap takes a letter, 2007-1a, 2007-1b. The wires past the device a drop lands
-on are numbered as usual. Adding or removing a drop renumbers the others on that wire
-(unless their numbers are locked). A new drop never takes a number a locked wire has: off a
-wire whose drops were locked at 2007-1 to 2007-3, a new one is 2007-4 wherever it is. <b>Tap numbers end in</b>, just under it, picks how:
-<b>-1, -2, -3</b> (2007-1), <b>a, b, c</b> (2007a) or <b>-a, -b, -c</b> (2007-a). A tap off a
-tap takes the other kind, without a dash: 2007-1a, 2007a1, 2007-a1, and one off that the first
-kind again (2007-1a1). Letters are lowercase, so a tap is never taken for a distribution
-block outlet's 2007A; after z come aa, ab... A sheet can choose otherwise (Sheet properties,
-<b>Tap numbers end in</b>), and so can a tap (double-click it: the Wire number window's <b>Tap
-number ends in</b>; the choice goes with the whole wire, and copies, cuts and trims keep it).
-The tap's own choice comes first, then its sheet's, then the project's. Changing any of them
-renumbers the taps it touches (Undo puts them back).</li>
+on are numbered as usual.
+<ul>
+<li><b>Adding or removing a drop</b> renumbers the others on that wire (unless their numbers are
+locked). A new drop never takes a number a locked wire has: off a wire whose drops were locked
+at 2007-1 to 2007-3, a new one is 2007-4 wherever it is.</li>
+<li><b>Tap numbers end in</b>, just under it, picks how: <b>-1, -2, -3</b> (2007-1), <b>a, b,
+c</b> (2007a) or <b>-a, -b, -c</b> (2007-a). A tap off a tap takes the other kind, without a
+dash: 2007-1a, 2007a1, 2007-a1, and one off that the first kind again (2007-1a1). Letters are
+lowercase, so a tap is never taken for a distribution block outlet's 2007A; after z come aa,
+ab...</li>
+<li><b>A sheet or a tap</b> can choose otherwise (Sheet properties, <b>Tap numbers end in</b>;
+double-click a tap: the Wire number window's <b>Tap number ends in</b>; the choice goes with the
+whole wire, and copies, cuts and trims keep it). The tap's own choice comes first, then its
+sheet's, then the project's. Changing any of them renumbers the taps it touches (Undo puts them
+back).</li>
+</ul></li>
 <li><b>The same number as the wire</b> (projects from before 0.18.3 keep this one): a tap is
 one wire with the wire it taps.</li>
 <li><b>A number of its own</b>: each tap takes the next free number of its page.</li>
@@ -3235,21 +3269,25 @@ in projects made before 0.31.1, which open as they were drawn.</p>
 <h3 id="terminal-wire-labels">Terminal wire labels</h3>
 <p><b>Terminal wire labels</b> (Panel tab: Terminals) turns the labels on or off for the panel
 sheet shown (each panel sheet has its own; one step to Undo, kept with the project): each
-terminal of each footprint is labeled with its wire number and where the wire goes, <b>6001 →
-CR101:A1</b> (another location shown with it, <b>6001 → LT1:1 (FIELD)</b>; a wire landing
-nowhere else shows its number alone; one landing on more than three pins, a common or a
-neutral, names the first two and how many more, <b>6010 → CR201:A2, CR202:A2 +4</b>, the
-wiring list naming them all), a line for each wire on it. The footprint of a jumpered
-terminal (above: Jumpered terminals and their holes) is labeled hole by hole instead: its
-terminals in the block's order are its holes, each with the wire in it. A label starts just off its
-pin and runs out of the footprint on the side the pin is on, read across or upward however
-the footprint is turned or flipped. They are <b>0.05"</b> tall on paper to start: Panel
-settings, <b>Terminal wire label height</b>, sets it for the project (on a 1:8 panel sheet they
-are drawn eight times larger and print the size set), in the Footprint label color when the
-project gives one. They follow every change to the schematic, wire numbers, tags and
-locations (and Undo), print, and go into PDF and DXF exports (DXF: layer PANEL). Turning them
-on says on the command line how many terminals got a label and which footprints have no
-terminal positions.</p>
+terminal of each footprint is labeled with its wire number and where the wire goes, a line for
+each wire on it. Turning them on says on the command line how many terminals got a label and
+which footprints have no terminal positions.</p>
+<ul>
+<li><b>What a label says:</b> <b>6001 → CR101:A1</b> (another location shown with it, <b>6001 →
+LT1:1 (FIELD)</b>); a wire landing nowhere else shows its number alone; one landing on more than
+three pins, a common or a neutral, names the first two and how many more, <b>6010 → CR201:A2,
+CR202:A2 +4</b>, the wiring list naming them all.</li>
+<li><b>Jumpered terminals:</b> the footprint of a jumpered terminal (above: Jumpered terminals
+and their holes) is labeled hole by hole instead: its terminals in the block's order are its
+holes, each with the wire in it.</li>
+<li><b>Where they go:</b> a label starts just off its pin and runs out of the footprint on the
+side the pin is on, read across or upward however the footprint is turned or flipped.</li>
+<li><b>Their size:</b> <b>0.05"</b> tall on paper to start: Panel settings, <b>Terminal wire
+label height</b>, sets it for the project (on a 1:8 panel sheet they are drawn eight times
+larger and print the size set), in the Footprint label color when the project gives one.</li>
+<li><b>Kept up to date:</b> they follow every change to the schematic, wire numbers, tags and
+locations (and Undo), print, and go into PDF and DXF exports (DXF: layer PANEL).</li>
+</ul>
 
 <h2 id="cables-between-panels">Cables between panels</h2>
 <p><b>Cables between locations...</b> (Reports menu, Output tab: Reports) lists what has to be
@@ -4238,20 +4276,24 @@ symbols. Drag a PDF from Explorer onto the drawing to bring it in where you let 
 window asks for the page and size first). A PDF that asks for a password to open can't be
 read.</li>
 <li><b>Import picture or SVG into this sheet...</b> (File menu, Output tab), or a picture or
-SVG dragged onto the drawing. A <b>picture</b> (PNG, JPEG, BMP or GIF: a company logo, a drawing
-to trace over) is kept in the project itself, so the project carries it wherever it goes and the
-picture file isn't needed again. It comes in 2" wide on paper, in the middle of the view (or
-where it was dropped), selected; drag a corner grip to size it (it keeps its shape, from the
-corner across), or move, copy, rotate and scale it like anything else. It is drawn under the
-lines, printed and put in PDFs; mirrored, it lands where the mirror puts it but isn't flipped.
-To have a logo on every sheet, put it in the title block (Edit title block). Exported to DXF, a
-picture goes out as an AutoCAD image with its file beside the DXF (sheet-picture-1.png), as
-AutoCAD keeps them; a DXF with its pictures beside it brings them back in. An <b>SVG</b> comes
-in as real lines, polylines, circles and texts you can snap to and edit: its shapes, paths
-(curves and arcs as short straight pieces) and texts, at the size the SVG says (or 96 to the
-inch); colors, fills, gradients and fonts are left out. An SVG too detailed to be worth editing
-(more than 20,000 pieces or 5,000 elements, or over 5 MB) isn't brought in, and the message
-says why: save it as a PNG to bring it in as a picture.</li>
+SVG dragged onto the drawing.
+<ul>
+<li><b>A picture</b> (PNG, JPEG, BMP or GIF: a company logo, a drawing to trace over) is kept
+in the project itself, so the project carries it wherever it goes and the picture file isn't
+needed again. It comes in 2" wide on paper, in the middle of the view (or where it was dropped),
+selected; drag a corner grip to size it (it keeps its shape, from the corner across), or move,
+copy, rotate and scale it like anything else. It is drawn under the lines, printed and put in
+PDFs; mirrored, it lands where the mirror puts it but isn't flipped. To have a logo on every
+sheet, put it in the title block (Edit title block).</li>
+<li><b>Pictures in DXF:</b> exported to DXF, a picture goes out as an AutoCAD image with its file
+beside the DXF (sheet-picture-1.png), as AutoCAD keeps them; a DXF with its pictures beside it
+brings them back in.</li>
+<li><b>An SVG</b> comes in as real lines, polylines, circles and texts you can snap to and edit:
+its shapes, paths (curves and arcs as short straight pieces) and texts, at the size the SVG says
+(or 96 to the inch); colors, fills, gradients and fonts are left out. An SVG too detailed to be
+worth editing (more than 20,000 pieces or 5,000 elements, or over 5 MB) isn't brought in, and
+the message says why: save it as a PNG to bring it in as a picture.</li>
+</ul></li>
 </ul>
 <h3 id="what-a-dxf-or-dwg-keeps">What a DXF or DWG keeps</h3>
 <ul>
