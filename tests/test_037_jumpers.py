@@ -136,6 +136,22 @@ class JumpersTest(unittest.TestCase):
         self.p.undo()
         self.assertEqual(self.jumpers(), [])
 
+    def test_pitch_typed_undone_and_redone_with_the_jumper(self):
+        # (battery seed 10107: P and W wrote the setting outside any edit, so after Undo all
+        # and Redo all the project kept the pitch it had before)
+        self.assertNotIn("jumper_pitch", self.p.settings)
+        self.draw("P6.2mm", "W0.3", "1,1", "3")
+        self.assertAlmostEqual(self.p.settings["jumper_pitch"], 6.2 / 25.4)
+        self.assertAlmostEqual(self.p.settings["jumper_width"], 0.3)
+        self.p.undo()
+        self.assertEqual(self.jumpers(), [])
+        self.assertNotIn("jumper_pitch", self.p.settings)
+        self.assertNotIn("jumper_width", self.p.settings)
+        self.p.redo()
+        self.assertEqual(len(self.jumpers()), 1)
+        self.assertAlmostEqual(self.p.settings["jumper_pitch"], 6.2 / 25.4)
+        self.assertAlmostEqual(self.jumpers()[0].pitch, 6.2 / 25.4)
+
     def test_properties_change_poles_and_part(self):
         from kanzonascad import dialogs
         j = self.draw("P0.2", "1,1", "1.6,1")

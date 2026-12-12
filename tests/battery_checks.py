@@ -4270,6 +4270,30 @@ def tags_in_order(project):
             CHECKED["tags numbered automatically, in each page's order"] += 1
 
 
+def numbers_clear_of_xrefs(project, sheet):
+    """(0.37.1, the owner, Dec 12 2026: "We need to make wire numbers try to avoid other things
+    if at all possible. In this case, it's covering a cross reference") every wire number the
+    program found room for comes into no cross-reference shown on the sheet, those worked out
+    here as the sheet shows them now (one brought by a change to another sheet too), not as
+    the numbers were placed."""
+    from kanzonascad import wirenums, xrefs
+    nums = wirenums.labels(project, sheet)
+    roomy = getattr(sheet, "_num_clear", (None, set()))[1]
+    refs = [xrefs.text_item(x) for x in xrefs.shown(project, sheet)]
+    if not nums or not refs:
+        return
+    boxes = [(r.text, r.bbox()) for r in refs]
+    for t in nums:
+        if id(t) not in roomy:
+            continue
+        a = t.bbox()
+        for text, b in boxes:
+            assert not (a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]), \
+                "wire number %s at %s on the cross-reference %s" % (
+                    t.text, tuple(round(c, 3) for c in t.pos), text)
+        CHECKED["wire numbers clear of cross-references"] += 1
+
+
 def gauge_label_choices(project, sheet):
     """(0.36.11) Each wire's gauge label as its own choices say, worked out here from the wire,
     its layer and the project: its gauge where Gauge in its label is Shown, or as its layer

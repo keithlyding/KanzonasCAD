@@ -2287,8 +2287,8 @@ three digits (<b>6001</b>, 6002...), past 999 with four (60001): see <b>More tha
 page</b> below. A project saved before KanzonasCAD 0.31 keeps three digits, so its numbers
 don't change; the examples below use three digits too (6001 reads 601 in a new project). The number shows above the wire (beside it when it runs up and down), on its
 longest straight piece, in the middle of the longest stretch clear of crossings and
-junctions, <b>where it is out of the way</b>: when another wire, a symbol or its texts, or
-another number is there, it moves along the wire, or to the other side of it, to the first
+junctions, <b>where it is out of the way</b>: when another wire, a symbol or its texts, a
+cross-reference, or another number is there, it moves along the wire, or to the other side of it, to the first
 spot where it touches nothing. With no room beside the wire anywhere, it is set off to the
 side with a <b>short line</b> back to the wire (drawn, printed and exported with it). A
 number you put with Wire number label stays where you put it. A wire longer than 6 inches on paper shows it near <b>both ends</b> instead (Project
@@ -3063,7 +3063,7 @@ that wire is joined back up where the symbol was, and the wire it lands on is cu
 when it was inserted there; the command line says so. Moved to empty space, its wires follow
 it as before.</td></tr>
 <tr><td>Copy objects</td><td>COPY, CO, CP</td><td>Select, base point, then as many copies as
-you place (Enter ends). A copied wire end less than 0.01" from a pin or another wire is put on
+you place (Enter ends). When it ends, nothing is left selected. A copied wire end less than 0.01" from a pin or another wire is put on
 it. A copy that would leave a wire running through a pin (joining it to that pin, as the Wire
 command never draws one) isn't placed, and the command line says which pin: place it
 elsewhere. Nor is one that would lay a wire on top of another wire, along it for part of its

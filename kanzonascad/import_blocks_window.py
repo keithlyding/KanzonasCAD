@@ -22,7 +22,7 @@ TITLE = "Import blocks from folder"
 KINDS = (("symbol", "Schematic symbol"), ("footprint", "Panel footprint"))
 CHOICE_LABELS = (("skip", "Skip it"), ("replace", "Replace it"), ("both", "Keep both"))
 THUMB = 40
-FILL_ROWS = 25          # (rows listed between two turns of the event loop)
+FILL_ROWS = 15          # (rows listed between two turns of the event loop)
 WRITERS = 8             # (block files written at once: put_in)
 BATCH = 64              # (block files written in one batch at most: put_in)
 READ_AHEAD = 4          # (files read ahead at once: scan)
@@ -466,6 +466,11 @@ class ImportBlocksDialog(QDialog):
             choice.currentIndexChanged.connect(lambda _n, i=i: self._choice_changed(i))
             t.setCellWidget(i, 5, choice)
         self._filling = False
+        # (the columns sized and the status counted in a step of their own, after the last
+        # rows: together with them, 0.107 s on the Linux build, over its 0.1)
+        self.fill_step = max(self.fill_step, time.perf_counter() - t0)
+        QApplication.processEvents()
+        t0 = time.perf_counter()
         t.resizeColumnsToContents()
         self.refresh_status()
         self.fill_step = max(self.fill_step, time.perf_counter() - t0)
