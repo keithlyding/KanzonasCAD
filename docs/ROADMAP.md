@@ -857,6 +857,12 @@ nobody understands).
   ending on a fan marker shows its number just past the marker, over its line; fans.RUN made
   half an inch so the number fits before the lines turn). Same day, for 0.32.3: Move refuses
   leaving a wire's run through a pin ("B").
+- Fan in/out's middle snap (0.37.15; owner, Dec 12 2026: "can the fan in/fan out be able to
+  snap to the center point of the wires? Right now, I can't get it to snap in the very middle
+  of the wires"): while it asks for the cable's point, the middle of the conductors' ends
+  nearer the cursor is a Midpoint snap (fans.Middle through `FanCmd.drawn`), picked up for
+  Extension like any midpoint. A cable as a part on the bill of materials was proposed the
+  same day, waiting for the owner's choice.
 - Simplify (0.35; owner, Dec 8 2026: "when I pull drawings from manufacturers websites, some
   of their drawings have so much unneeded detail. I have to manually go in and delete lines and
   stuff"). Asked what goes: duplicates and overlaps, small details, inside detail (outline

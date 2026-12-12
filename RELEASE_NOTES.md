@@ -6,6 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.15
+
+**New**
+- Fan in/out: while it asks for the cable's point, the middle of the selected wires' ends is a
+  Midpoint snap. With Extension on too, you can put the point off to the side, level with the
+  middle.
+
 ## 0.37.5
 
 **WARNING: this version can change your tag and wire numbers.** The next time a sheet is

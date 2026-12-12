@@ -2631,6 +2631,11 @@ then straight, the pins farther from the cable passing outside the nearer ones, 
 never cross the port or each other; from the column the lines go on to the point as above. A
 pin that already has a wire is left out: select that wire instead. Pins and wires can be
 mixed; then the conductors are numbered 1, 2, 3... in order.</li>
+<li><b>The middle of the wires</b> (Fan in/out): while Fan in/out asks for the cable's
+point, the middle of the conductors' ends is a <b>Midpoint</b> snap: halfway between the first
+and last end, at the end of the wires nearer the cursor. To put the point off to the side and
+level with that middle, tick Midpoint and <b>Extension</b> in Object snap, hover over the
+middle, then move along the way the wires run: the point stays in line with it.</li>
 <li>Project properties, Schematic: <b>Number wires</b> (on to start) and the height of wire
 numbers and cross-references.</li>
 </ul>

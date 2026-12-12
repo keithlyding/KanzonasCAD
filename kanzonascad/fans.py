@@ -86,6 +86,40 @@ def ends(sheet, wires, q):
                                       t[1][0], t[1][1]))
 
 
+class Middle(M.Entity):
+    """The middle of the conductors' ends, offered as a Midpoint snap while Fan in/out asks
+    for the cable's point (the owner, Dec 12 2026: "I can't get it to snap in the very middle
+    of the wires"): halfway between the first and last end in conductor order. Snapping only:
+    it has no line of its own, so it gives no Nearest or Intersection and is never drawn."""
+
+    def __init__(self, a, b):
+        super().__init__()
+        self.mid = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+
+    def _compute_bbox(self):
+        x, y = self.mid
+        return (x, y, x, y)
+
+    def _compute_snaps(self):
+        return [("mid", self.mid)]
+
+    def distance(self, p):
+        return math.hypot(p[0] - self.mid[0], p[1] - self.mid[1])
+
+    def crosses(self, rect):
+        return False
+
+    def pieces(self):
+        return []
+
+
+def middle(items):
+    """A Middle for items (ends(...) pairs and Stubs, in conductor order), or None for fewer
+    than two."""
+    pts = [x.end if isinstance(x, Stub) else x[1] for x in items]
+    return Middle(pts[0], pts[-1]) if len(pts) >= 2 else None
+
+
 STUB = 0.25        # paper inches: the wire out from a connector's pin to its marker
 APART = 0.25       # paper inches at least between two markers of one connector
 NEAR = 1.5         # a connector's pins: each within this many times the closest spacing

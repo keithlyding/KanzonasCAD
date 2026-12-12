@@ -7086,6 +7086,16 @@ class FanCmd(Command):
                 out.append(M.Circle(pins[k][1], r))
         return out
 
+    def drawn(self):
+        # (the middle of the conductors' ends nearer the cursor: a Midpoint snap for the
+        # cable's point)
+        from . import fans
+        p = getattr(self.ctx, "cursor", None)
+        if self.step != "point" or p is None:
+            return []
+        m = fans.middle(self._items(p))
+        return [m] if m is not None else []
+
     def preview(self, p):
         from . import fans
         if self.step != "point":
