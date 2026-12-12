@@ -2243,16 +2243,19 @@ Align: click the device to line up with, then the devices to line up, and press 
 slides along its own wire (as Scoot) into line: the same column on rungs across, the same row
 on wires up and down. One that would leave its wire stops where its wire ends (the command
 line says so).</li>
-<li>Wires are ordinary objects otherwise: grips stretch their corners (an end dropped less than
-0.01" from a pin or another wire is put on it; an end dragged lands where you drop it, on a
-pin too, but the wire on its way there never passes through a pin or another wire's end it
-didn't touch before: it takes another square way, else round the symbols, else any square way
-through the gaps between the pins, else a straight slanted piece; the preview shows the plain
-drag). An end on a terminal strip's terminal pin dragged straight on past it is the one
-exception: the wire stays on that pin and carries on through it, so a bus coming down onto a
-terminal goes on below it to be tapped (unless it would touch the terminal's other side). Trim
-and Erase work on
-them (trimmed pieces stay wires), and they print and export (DXF) as polylines.</li>
+<li><b>Grips:</b> wires are ordinary objects otherwise: grips stretch their corners. An end
+dropped less than 0.01" from a pin or another wire is put on it; an end dragged lands where you
+drop it, on a pin too.</li>
+<li><b>A dragged wire's way:</b> the wire on its way to where it's dropped never passes through a
+pin or another wire's end it didn't touch before: it takes another square way, else round the
+symbols, else any square way through the gaps between the pins, else a straight slanted piece;
+the preview shows the plain drag.</li>
+<li><b>Through a terminal:</b> an end on a terminal strip's terminal pin dragged straight on past
+it is the one exception: the wire stays on that pin and carries on through it, so a bus coming
+down onto a terminal goes on below it to be tapped (unless it would touch the terminal's other
+side).</li>
+<li><b>Trim, Erase, print:</b> Trim and Erase work on them (trimmed pieces stay wires), and they
+print and export (DXF) as polylines.</li>
 </ul>
 
 <h3 id="editing-wires">Editing wires</h3>
@@ -2969,16 +2972,19 @@ Devices without a Footprint); report sheets made before 0.32.3 take their new ti
 time they are drawn (<b>Update report sheets</b> does it for all of them).</li>
 </ul><h3 id="table-of-contents">Table of contents</h3>
 <p><b>Table of contents</b> (Reports menu or the Output tab: Report sheet..., then Table of
-Contents) lists every sheet in the
-Sheets panel's order: its page, title and revision, as its title block shows them, the
-contents page itself too. It comes in at the front of the set (move it to second in the
-Sheets panel if a cover sheet goes first) and its pages are numbered in lowercase Roman
-numerals, i, ii..., counted apart from the others, so no schematic page, wire number or tag
-renumbers; with other kinds numbered i, ii, iii... too, they and the contents pages are one Roman
-sequence (contents i, panel pages ii, iii...). It keeps itself up to date: a sheet added,
-removed, moved, renamed or renumbered, or a revision changed, and it is drawn again in that
-same step, taking as many pages as it needs. Only its table (layer REPORT) is redrawn:
-anything else you draw on its page stays.</p>
+Contents) lists every sheet in the Sheets panel's order: its page, title and revision, as its
+title block shows them, the contents page itself too.</p>
+<ul>
+<li><b>Where it goes:</b> it comes in at the front of the set (move it to second in the Sheets
+panel if a cover sheet goes first).</li>
+<li><b>Its page numbers:</b> its pages are numbered in lowercase Roman numerals, i, ii...,
+counted apart from the others, so no schematic page, wire number or tag renumbers; with other
+kinds numbered i, ii, iii... too, they and the contents pages are one Roman sequence (contents
+i, panel pages ii, iii...).</li>
+<li><b>Kept up to date:</b> a sheet added, removed, moved, renamed or renumbered, or a revision
+changed, and it is drawn again in that same step, taking as many pages as it needs. Only its
+table (layer REPORT) is redrawn: anything else you draw on its page stays.</li>
+</ul>
 
 <h2 id="terminal-strips">Terminal strips</h2>
 <p>A terminal strip is the terminals that share its tag (TB1): the <b>Terminals</b> placed on a
