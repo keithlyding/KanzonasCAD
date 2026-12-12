@@ -46,6 +46,9 @@ build fails without them.
   number the strip has free keeps it, whatever order they were selected in (one could
   take another's number, leaving that one the next free number).
 - Copy objects lets go of what it copied: when it ends, nothing is left selected.
+- A sheet with many devices that have no footprint draws faster (their orange dots: 1,500
+  of them took a third of a second, now a hundredth).
+- Import blocks lists a big folder in shorter steps, so the program keeps answering.
 
 ## 0.36.13
 
