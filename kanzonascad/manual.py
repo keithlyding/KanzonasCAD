@@ -262,18 +262,24 @@ page numbers); dragging in the Sheets panel, unlocked, moves a sheet any distanc
 <h3 id="sheet-properties">Sheet properties</h3>
 <ul>
 <li><b>Sheet properties...</b> (or double-click the sheet in the Sheets panel): what belongs to
-one sheet: its title, its <b>type</b> (Schematic, Panel, Report or Other: every tool works on
-every sheet; the type brings up the matching ribbon tab and shows in the Sheets panel), its
-<b>location</b> (the panel or box what it shows is in: MCP, JB-1, FIELD; see Cables between
-panels), page number and, if it differs from the project's, its own revision, and its
-default <b>wire layer</b> (the layer new wires on it go on: as the project, or one of its own;
-see Colors and layers), its <b>Numbering order</b> (as the project, or its own: see Device
-tags), its <b>References</b> (as the project, Grid or Ladder: see Ladders), and
-how its <b>Tap numbers end in</b> (as the project, -1, a or -a: see Wire numbers).
-Its size and zones are the project's unless you tick "This sheet has its own size and zones";
-then set how many columns run along the top and the first one's number (11 makes a sheet
+one sheet.
+<ul>
+<li><b>Title, page number and revision</b> (its own revision, if it differs from the
+project's).</li>
+<li><b>Type:</b> Schematic, Panel, Report or Other: every tool works on every sheet; the type
+brings up the matching ribbon tab and shows in the Sheets panel.</li>
+<li><b>Location:</b> the panel or box what it shows is in: MCP, JB-1, FIELD; see Cables between
+panels.</li>
+<li><b>Default wire layer:</b> the layer new wires on it go on: as the project, or one of its
+own; see Colors and layers.</li>
+<li><b>Numbering order</b> (as the project, or its own: see Device tags), <b>References</b> (as
+the project, Grid or Ladder: see Ladders), and how its <b>Tap numbers end in</b> (as the
+project, -1, a or -a: see Wire numbers).</li>
+<li><b>Size and zones:</b> the project's unless you tick "This sheet has its own size and
+zones"; then set how many columns run along the top and the first one's number (11 makes a sheet
 continue 11 to 20), and how many rows run down the left and the first one's letter. Grid
 references follow the zones as they are set: change them and every reference updates.</li>
+</ul></li>
 <li><b>Several sheets at once</b>: select them in the Sheets panel (Ctrl+click, Shift+click; the
 one shown among them) and open Sheet properties: its title says how many. A field the sheets
 already share shows it; one they differ in shows <b>*varies*</b>, and each sheet keeps its own
@@ -607,15 +613,20 @@ tag, description...) show braces as typed.</p>
 drawing from another program (open or import its DXF or DWG), select it on the sheet (the
 block, or its lines and texts) and click Use as title block. It becomes the project's title
 block, shown on every sheet in the same place, and leaves the sheet; the old title block goes
-(Undo brings it back). It must be on the sheet's paper: objects reaching past its edge are
-refused (move the title block onto the sheet, where it goes, first). A block's attributes become fields: AutoCAD Electrical's (through its
-WD_TB attribute, or by name: DWGNO and DWGNAM the drawing number, SHEET and SHEETMAX the sheet
-and how many, NEXTSHEET, PREVSHEET, FIRSTSHEET and LASTSHEET the next, previous, first and last
-sheets' numbers, DWGDESC and TITLE the sheet title, DATE, REV, SCALE, DRAWN, CHECKED, CUSTOMER,
-PROJECT), revision rows (REV1, REV1DET, BY1, RD1: <code>{{Rev 1}}</code>, its description, by and
-date; KanzonasCAD's Rev 1 is the latest revision), any other its own name, a field of the
-project to fill in Project properties. Their values come along into Project properties when the
-project's are empty. The sheet must be upright (not turned) to do it.</p>
+(Undo brings it back).</p>
+<ul>
+<li><b>On the paper, upright:</b> it must be on the sheet's paper: objects reaching past its edge
+are refused (move the title block onto the sheet, where it goes, first). The sheet must be
+upright (not turned) to do it.</li>
+<li><b>Attributes become fields:</b> AutoCAD Electrical's (through its WD_TB attribute, or by
+name: DWGNO and DWGNAM the drawing number, SHEET and SHEETMAX the sheet and how many, NEXTSHEET,
+PREVSHEET, FIRSTSHEET and LASTSHEET the next, previous, first and last sheets' numbers, DWGDESC
+and TITLE the sheet title, DATE, REV, SCALE, DRAWN, CHECKED, CUSTOMER, PROJECT), revision rows
+(REV1, REV1DET, BY1, RD1: <code>{{Rev 1}}</code>, its description, by and date; KanzonasCAD's
+Rev 1 is the latest revision), any other its own name, a field of the project to fill in
+Project properties.</li>
+<li><b>Their values</b> come along into Project properties when the project's are empty.</li>
+</ul>
 <h3 id="show-on-sheets">Show on sheets</h3>
 <p><b>Show on sheets</b> (Project properties, General): untick <b>Border and zones</b> or
 <b>Title block</b> to leave them off every sheet: not drawn, printed or exported. A sheet can
@@ -1000,17 +1011,19 @@ parts, nothing changed on the drawing.</li>
 point (Enter: the lower left corner of what is selected) and give it a name, a category and a
 description; the <b>UDT editor</b> opens. Insert UDT's <b>New from saved circuit...</b> makes
 one from a circuit saved with Save circuit..., and <b>Edit...</b> opens the editor on any UDT.
-In the editor, select objects under Members and choices, then:
-<b>Make optional...</b> (left out, straight wires bridge each pin to the pin across, L1 to T1);
-<b>Make a choice...</b> (what is selected becomes its first alternative); with the choice
-selected, <b>Add alternative...</b> (a symbol of the library put where the first one is, held
-by its first pin, with a short wire from each of its pins to where the first one's pin of the
-same name was); <b>Default</b> (the alternative chosen to start); <b>Remove</b>. The Values tab
-lists its values and their defaults; the Rating rules tab, each device's rated attributes
-(RATING, AMPS, HP, VOLTS, FLA) and how each is worked out. Save keeps it in the library's
-<b>udts</b> folder (the second library, with Save new blocks and parts to the second library
-ticked); Delete in Insert UDT takes one of yours out (drawings it was placed in keep what it
-put there).</li>
+<ul>
+<li><b>Members and choices:</b> select objects there, then: <b>Make optional...</b> (left out,
+straight wires bridge each pin to the pin across, L1 to T1); <b>Make a choice...</b> (what is
+selected becomes its first alternative); with the choice selected, <b>Add alternative...</b> (a
+symbol of the library put where the first one is, held by its first pin, with a short wire from
+each of its pins to where the first one's pin of the same name was); <b>Default</b> (the
+alternative chosen to start); <b>Remove</b>.</li>
+<li><b>The Values tab</b> lists its values and their defaults; <b>the Rating rules tab</b>, each
+device's rated attributes (RATING, AMPS, HP, VOLTS, FLA) and how each is worked out.</li>
+<li><b>Saving:</b> Save keeps it in the library's <b>udts</b> folder (the second library, with
+Save new blocks and parts to the second library ticked); Delete in Insert UDT takes one of yours
+out (drawings it was placed in keep what it put there).</li>
+</ul></li>
 <li><b>Update from UDT...</b> (Library menu; typed UPDATEUDT): a change to a UDT in the library
 never reaches placed ones by itself. This brings the placed UDTs (those with an object
 selected, else all of the project) to their UDT as it now is, listing what will change first:
@@ -1019,19 +1032,24 @@ values, rating rules and ratings unless <b>Also give them the UDT's values and r
 rules</b> is ticked; even then, their overridden ratings stay unless <b>...and replace their
 overridden ratings</b> is ticked too.</li>
 </ul>
-<p><b>Ratings</b> are worked out automatically and can be overridden. From the horsepower,
-volts and phase, the motor's full-load current is taken from the NEC's tables (Table 430.250
-for three-phase motors at 200, 208, 230, 460 and 575 V; Table 430.248 for single-phase motors at
-115, 200, 208 and 230 V; a nameplate voltage takes its table column, 480 V the 460 V one, as
-430.6(A)(1) says). Each device's rating then follows its rule: a value copied (HP, VOLTS), the
-motor's table current, its FLA (typed as a value, else the table's), or a percent of the table
-current rounded up to the next standard size (240.6(A); fuses also 1, 3, 6 and 10 A). The
-built-in UDTs start at Table 430.52's most: dual-element fuses 175% of the table current,
-inverse-time breakers 250%; the disconnect at 115% (430.110(A)) rounded up to a switch size (30,
-60, 100, 200 A); the manual motor starter, overload and reactors at the motor's FLA. The percent
-is the UDT's own: type 150 for your shop's rule, or a drive maker's in its place. A motor size
-or voltage the tables don't have gives no current: type the FLA, or the rating. <b>Check the
-ratings against the code edition in force</b>; conductor sizes are not worked out.</p>
+<p><b>Ratings</b> are worked out automatically and can be overridden. <b>Check the ratings
+against the code edition in force</b>; conductor sizes are not worked out.</p>
+<ul>
+<li><b>The motor's current:</b> from the horsepower, volts and phase, the motor's full-load
+current is taken from the NEC's tables (Table 430.250 for three-phase motors at 200, 208, 230,
+460 and 575 V; Table 430.248 for single-phase motors at 115, 200, 208 and 230 V; a nameplate
+voltage takes its table column, 480 V the 460 V one, as 430.6(A)(1) says). A motor size or
+voltage the tables don't have gives no current: type the FLA, or the rating.</li>
+<li><b>Each device's rule:</b> a value copied (HP, VOLTS), the motor's table current, its FLA
+(typed as a value, else the table's), or a percent of the table current rounded up to the next
+standard size (240.6(A); fuses also 1, 3, 6 and 10 A).</li>
+<li><b>The built-in UDTs</b> start at Table 430.52's most: dual-element fuses 175% of the table
+current, inverse-time breakers 250%; the disconnect at 115% (430.110(A)) rounded up to a switch
+size (30, 60, 100, 200 A); the manual motor starter, overload and reactors at the motor's
+FLA.</li>
+<li><b>Your own percent:</b> the percent is the UDT's own: type 150 for your shop's rule, or a
+drive maker's in its place.</li>
+</ul>
 <p>In UDT properties, type over a rating's value to override it: it is kept through every
 rebuild, shown as overridden, until <b>Back to automatic</b>. A rating typed on the drawing
 (double-click the device) counts as overridden too. Values and ratings are each placed UDT's
@@ -1049,18 +1067,23 @@ overridden ratings stay unless <b>Also replace the ratings overridden on those</
 the two ends of a dimension you know (the part's width say) and type its real length
 (<code>45mm</code> or <code>1.77</code>).</li>
 <li>Select it and use <b>Make block</b> (B). Pick the <b>base point</b> (the point it is placed
-by), then fill in the name, kind (schematic symbol or panel footprint: it starts on panel
-footprint on a panel sheet, on schematic symbol otherwise), category and description, and,
-if you like, its manufacturer, family, series and catalog number (see below). For a symbol also: its part in cross-references (a device on its own, a coil or
+by), then fill in:
+<ul>
+<li><b>For every block:</b> the name, kind (schematic symbol or panel footprint: it starts on
+panel footprint on a panel sheet, on schematic symbol otherwise), category and description, and,
+if you like, its manufacturer, family, series and catalog number (see below).</li>
+<li><b>For a symbol also:</b> its part in cross-references (a device on its own, a coil or
 operator with contacts elsewhere, or a contact), the contact type (or <b>Lamp</b>, an
 illuminated pushbutton's light: Contacts and cross-references), the tag prefix (CR, M, PB...),
-what wire numbers do through it (nothing; a distribution block; an off-sheet connector: see
-Wire numbers) and the pin names, and whether the <b>pin names show on the drawing</b>
-(ticked to start for a symbol you make: its terminal numbers, 13, 14, A1, written just inside
-each pin, above the wire or beside it, read across however the symbol is turned; untick it
-when your drawing already has them as text). Block properties changes it later (Update
-blocks from library brings it to a project), and on one copy it is <b>Pin names</b> in the
-attributes window's Shown on the drawing (or Show or hide attributes).</li>
+what wire numbers do through it (nothing; a distribution block; an off-sheet connector: see Wire
+numbers) and the pin names.</li>
+<li><b>Pin names show on the drawing:</b> ticked to start for a symbol you make: its terminal
+numbers, 13, 14, A1, written just inside each pin, above the wire or beside it, read across
+however the symbol is turned; untick it when your drawing already has them as text. Block
+properties changes it later (Update blocks from library brings it to a project), and on one copy
+it is <b>Pin names</b> in the attributes window's Shown on the drawing (or Show or hide
+attributes).</li>
+</ul></li>
 <li>For a symbol, click each <b>pin</b> in order and press Enter, then click where the
 <b>tag</b> goes (Enter puts it above). For a footprint, click where its <b>label</b> goes
 (Enter puts it just above the drawing, at the middle of its top edge). A footprint made from
@@ -1615,16 +1638,20 @@ Properties panel) stays shown.</li>
 <li><b>The light of an illuminated pushbutton</b> (or emergency stop): <b>Pushbutton lamp</b>
 (Library, JIC/Pushbuttons and switches; drawn as a pilot light, its terminals X1 and X2) or
 <b>Pushbutton lamp with color letter</b> (its COLOR, R, G, A..., in the lamp), and <b>Pushbutton
-lamp (IEC)</b> in a project of IEC symbols. It belongs to the pushbutton as a contact block
-does: placed, it offers the nearest pushbutton (or type its tag, L, P), takes its tag, follows
-it, and is joined by the dashed line when in its column. It is listed under the pushbutton as
-<b>LAMP 10-D3</b>, not as a contact; Where used calls it a Lamp. It needs no footprint of its
-own: the pushbutton's footprint is its footprint, so it isn't in the missing footprints check,
-and panel wiring lists its X1 and X2 wires on the pushbutton. A pilot light placed before
-(LT1001) can't be turned into one: erase it and place a Pushbutton lamp at the same point
-(its pins are where the pilot light's were, so its wires land on them again), then give it the
-pushbutton. A lamp block of your own is one when its Block properties say it is <b>A contact of
+lamp (IEC)</b> in a project of IEC symbols.
+<ul>
+<li><b>It belongs to the pushbutton</b> as a contact block does: placed, it offers the nearest
+pushbutton (or type its tag, L, P), takes its tag, follows it, and is joined by the dashed line
+when in its column. It is listed under the pushbutton as <b>LAMP 10-D3</b>, not as a contact;
+Where used calls it a Lamp.</li>
+<li><b>No footprint of its own:</b> the pushbutton's footprint is its footprint, so it isn't in
+the missing footprints check, and panel wiring lists its X1 and X2 wires on the pushbutton.</li>
+<li><b>A pilot light placed before</b> (LT1001) can't be turned into one: erase it and place a
+Pushbutton lamp at the same point (its pins are where the pilot light's were, so its wires land
+on them again), then give it the pushbutton.</li>
+<li><b>A lamp block of your own</b> is one when its Block properties say it is <b>A contact of
 another device</b> with contact type <b>Lamp</b> and its prefix is the pushbutton's (PB).</li>
+</ul></li>
 <li><b>Changing it later</b>: double-click the contact. "Belongs to" lists the project's
 devices; pick one or type a tag. Deleting a coil leaves its contacts unlinked (showing
 <b>?</b>), still tagged with its tag, until you type that tag on a device (the coil put back,
@@ -1700,19 +1727,24 @@ thin line everything else is drawn with). Both keep their size on paper when the
 changes, and a DXF gets the thickness as its dashes' lineweight.</li>
 <li><b>Dashed polygon</b> (DASHPOLY, DPOLY, DP; Draw menu, beside Dashed box, and the
 Schematic tab's Draw group on the button it shares with Dashed box and Ladder, and the Panel
-tab's Annotate group, under More): a dashed box of any shape, for a field
-device, an assembly or a part of a drawing that isn't a rectangle. Click its corners one by
-one, as for a polyline (<b>U</b> takes the last one back; the rubber band shows it closed;
-the object snaps reach the corners and sides already clicked, as a polyline's do: Endpoint,
-Midpoint, Intersection, Nearest, Perpendicular and Apparent intersection),
-then press Enter or type <b>C</b> to close it: three corners at least, not all in a line. Its
-window is the Dashed box's (<b>Note</b>, <b>Justification</b>, <b>Belongs to</b>, <b>Pick
-on drawing...</b>); the note starts inside its top left corner (justified otherwise, it sits
-as it would in the box around the polygon) and the tag of the device it belongs to sits above that
-corner. A corner's grip moves that corner alone; the note and tag drag anywhere; double-click
-it to change its note or what it belongs to. Everything else is a dashed box's: paper-sized,
-layer NOTES, listed under its device, and it moves, copies, turns, mirrors, stretches, prints
-and exports like any object.</li>
+tab's Annotate group, under More): a dashed box of any shape, for a field device, an assembly or
+a part of a drawing that isn't a rectangle.
+<ul>
+<li><b>Drawing it:</b> click its corners one by one, as for a polyline (<b>U</b> takes the last
+one back; the rubber band shows it closed; the object snaps reach the corners and sides already
+clicked, as a polyline's do: Endpoint, Midpoint, Intersection, Nearest, Perpendicular and
+Apparent intersection), then press Enter or type <b>C</b> to close it: three corners at least,
+not all in a line.</li>
+<li><b>Its window</b> is the Dashed box's (<b>Note</b>, <b>Justification</b>, <b>Belongs
+to</b>, <b>Pick on drawing...</b>); the note starts inside its top left corner (justified
+otherwise, it sits as it would in the box around the polygon) and the tag of the device it
+belongs to sits above that corner.</li>
+<li><b>Changing it:</b> a corner's grip moves that corner alone; the note and tag drag anywhere;
+double-click it to change its note or what it belongs to.</li>
+<li><b>Like a dashed box</b> in everything else: paper-sized, layer NOTES, listed under its
+device, and it moves, copies, turns, mirrors, stretches, prints and exports like any
+object.</li>
+</ul></li>
 </ul>
 <h3 id="cross-references">Cross-references</h3>
 <ul>
@@ -2690,20 +2722,24 @@ back. For a tap, the same window has <b>Tapped off</b>: as the project numbers t
 number as the wire it taps, or a number of its own. For a wire on a terminal, it has
 <b>Leaving</b> instead: as the project numbers them, from the terminal (9016-1), or a new
 number of its own (Wires leaving a terminal, above).</li>
-<li>Typing a number another wire already has asks whether this is a <b>cross-reference</b>:
-<b>Source</b> (this wire goes on to that one) or <b>Destination</b> (it comes from there) puts a
-pair of arrows with a new name on the open end of each wire (the end on nothing): a <b>Source
-arrow</b> pointing out where the wire leaves and a <b>Destination arrow</b> pointing in where it
-arrives. They are then one wire with that number, and each shows
-the other's place under it (7-A2). One step: Undo takes it all back. <b>No: just the same
-number</b> gives this wire the number as typed, without connectors, and locks it (numbering
-would give an unlocked one a free number again), and that number is then kept on purpose: it
-isn't marked as a duplicate. A wire with no open end
-(both ends on pins or wires) says so: draw it out to where it leaves the sheet first.
-A wire has one source arrow: when the other wire leaves through one already, Destination puts
-just a Destination arrow of its name on this wire (it arrives from there), and Source is
+<li>Typing a number another wire already has asks whether this is a <b>cross-reference</b>.
+One step: Undo takes it all back.
+<ul>
+<li><b>Source</b> (this wire goes on to that one) or <b>Destination</b> (it comes from there)
+puts a pair of arrows with a new name on the open end of each wire (the end on nothing): a
+<b>Source arrow</b> pointing out where the wire leaves and a <b>Destination arrow</b> pointing in
+where it arrives. They are then one wire with that number, and each shows the other's place
+under it (7-A2).</li>
+<li><b>No: just the same number</b> gives this wire the number as typed, without connectors, and
+locks it (numbering would give an unlocked one a free number again), and that number is then
+kept on purpose: it isn't marked as a duplicate.</li>
+<li><b>No open end:</b> a wire with both ends on pins or wires says so: draw it out to where it
+leaves the sheet first.</li>
+<li><b>One source arrow a wire:</b> when the other wire leaves through one already, Destination
+puts just a Destination arrow of its name on this wire (it arrives from there), and Source is
 refused with a message; when this wire has a source arrow already, both are refused (type its
 number on the other wire instead, and answer Destination).</li>
+</ul></li>
 <li><b>Wires to or from outside these drawings</b> (an Ethernet cable from another cabinet,
 power coming in from the plant's panel): put a Source arrow where the wire leaves, or a
 Destination arrow where it comes in, and type where it goes in its <b>Comes from / Goes to</b>
@@ -3293,16 +3329,21 @@ and <b>Save block</b> (Yes to update its copies).</p>
 <p><b>A strip's tag once over its terminals:</b> terminals of one strip placed side by side in a
 row (butted, or with an end plate between; turned alike, their middles on one line) show the
 strip's tag once, centered over the row just past its top edge, and each terminal only its
-number (1, 2, 3, 4), like a printed marker strip. Any number of terminals makes a group; one
-on its own, another strip's, one past the gap (an end stop between) or in another row shows
-TB1-4 as before. The tag and the numbers take the tag line's size and angle (the copy's,
-else its block's: Block properties, Label lines). It follows every change: move a terminal
-out of the row and it shows TB1-4 again, and the rest regroup; a terminal whose tag line you
-turned off (Footprint label) stays off and doesn't split the row. It prints and goes into PDF
-and DXF exports (the strip's tag as a text, each terminal's TAG attribute still its strip's
-tag). Panel settings, <b>Terminal strips: tag once over each group, numbers on each</b>
-turns it off for the project (each terminal shows TB1-4); it is on in new projects and off
-in projects made before 0.31.1, which open as they were drawn.</p>
+number (1, 2, 3, 4), like a printed marker strip.</p>
+<ul>
+<li><b>What makes a group:</b> any number of terminals; one on its own, another strip's, one past
+the gap (an end stop between) or in another row shows TB1-4 as before.</li>
+<li><b>Size and angle:</b> the tag and the numbers take the tag line's (the copy's, else its
+block's: Block properties, Label lines).</li>
+<li><b>It follows every change:</b> move a terminal out of the row and it shows TB1-4 again, and
+the rest regroup; a terminal whose tag line you turned off (Footprint label) stays off and
+doesn't split the row.</li>
+<li><b>Printing and export:</b> it prints and goes into PDF and DXF exports (the strip's tag as a
+text, each terminal's TAG attribute still its strip's tag).</li>
+<li><b>Turning it off:</b> Panel settings, <b>Terminal strips: tag once over each group, numbers
+on each</b> turns it off for the project (each terminal shows TB1-4); it is on in new projects
+and off in projects made before 0.31.1, which open as they were drawn.</li>
+</ul>
 <h3 id="terminal-wire-labels">Terminal wire labels</h3>
 <p><b>Terminal wire labels</b> (Panel tab: Terminals) turns the labels on or off for the panel
 sheet shown (each panel sheet has its own; one step to Undo, kept with the project): each
@@ -3379,19 +3420,22 @@ the circles that fit, you get the one touching nearest your picks.</td></tr>
 <tr><td>Arc (3 points)</td><td>ARC, A</td><td>Start, a point on the arc, end.</td></tr>
 <tr><td>Text</td><td>TEXT, T, DT</td><td>Click where the text goes, then type each line and
 press Enter; Enter on an empty line ends. One click only: unlike AutoCAD's TEXT, a second click
-doesn't set the height. Before the click, type <b>H</b> for the height (inches on paper: 1/8
-to start), <b>R</b> for the rotation (degrees), or <b>J</b> (Justify) for where the point sits
-on the text, as in AutoCAD: TL, TC, TR (top), ML, MC, MR (middle), BL, BC, BR (bottom), or L,
-C, R (on the baseline). All three are kept for the next texts.
-<b>Double-click a text</b> to change its wording where it is: an edit box opens over it,
+doesn't set the height.
+<ul>
+<li><b>Before the click:</b> type <b>H</b> for the height (inches on paper: 1/8 to start),
+<b>R</b> for the rotation (degrees), or <b>J</b> (Justify) for where the point sits on the text,
+as in AutoCAD: TL, TC, TR (top), ML, MC, MR (middle), BL, BC, BR (bottom), or L, C, R (on the
+baseline). All three are kept for the next texts.</li>
+<li><b>Double-click a text</b> to change its wording where it is: an edit box opens over it,
 Enter keeps what you typed (one Undo), Esc leaves it as it was, and clicking elsewhere keeps it
-too. Just above the box, <b>Left</b>, <b>Center</b> and <b>Right</b> justify it (kept with
-what you typed, the same Undo; a multi-line note keeps its top, middle or bottom), and
-<b>More...</b> keeps what you typed and opens its window. Right-click it and pick <b>Text
-properties...</b> (or More...) for its wording, height, angle and
+too. Just above the box, <b>Left</b>, <b>Center</b> and <b>Right</b> justify it (kept with what
+you typed, the same Undo; a multi-line note keeps its top, middle or bottom), and <b>More...</b>
+keeps what you typed and opens its window.</li>
+<li><b>Text properties...</b> (right-click it, or More...): its wording, height, angle and
 justification (a new justification moves the text around its insertion point; tick "Keep the
-text where it is", unticked to start, to move only the insertion point instead, which is where
-it snaps and turns around).</td></tr>
+text where it is", unticked to start, to move only the insertion point instead, which is where it
+snaps and turns around).</li>
+</ul></td></tr>
 <tr><td>Multiline text</td><td>MTEXT, MT, NOTE</td><td>One text of several lines (a note): click a
 corner of its box, then the opposite corner (its lines wrap at the box's width), or press
 Enter after the first corner for no wrapping; type the text in the box that opens (Enter starts
@@ -3501,18 +3545,22 @@ selected objects, such as a drawing from a manufacturer's website (Modify menu, 
 duplicates and overlaps, small details, or everything but the outline. See <b>Simplify</b>
 under Files.</td></tr>
 <tr><td>Join</td><td>JOIN, J</td><td>As AutoCAD's JOIN: the selected lines, arcs and
-polylines that touch end to end become one object, in one step of Undo. Lines in a line become
-one line; arcs of one circle, one arc (a circle when they go all the way round); any other
-chain of lines and polylines, one polyline (closed when it comes back to where it started), on
-the layer and in the color of the first of them drawn. Ends touch when they are within a
-millionth of an inch, as wires' ends join. Nothing joins where three or more ends meet (a
-branch), where one lies back over the other (an overlap), or an arc to a line (polylines are
-straight here). The command line says what it joined (<code>Joined 4 objects into 1: 1
-polyline</code>) and what it couldn't, with where: ends close but not touching (a gap of up
-to 0.03" on paper, with the widest), overlaps, branches, arcs meeting lines. Wires are left
-out: a wire drawn on from another wire's end already joins it, and <b>Clean up wires</b>
-joins the rest; joining wires changes what is connected, which only the wire tools do. Closed
-polylines, circles and the rest are left out too.</td></tr>
+polylines that touch end to end become one object, in one step of Undo.
+<ul>
+<li><b>What they become:</b> lines in a line become one line; arcs of one circle, one arc (a
+circle when they go all the way round); any other chain of lines and polylines, one polyline
+(closed when it comes back to where it started), on the layer and in the color of the first of
+them drawn.</li>
+<li><b>Touching:</b> ends touch when they are within a millionth of an inch, as wires' ends join.
+Nothing joins where three or more ends meet (a branch), where one lies back over the other (an
+overlap), or an arc to a line (polylines are straight here).</li>
+<li><b>The command line</b> says what it joined (<code>Joined 4 objects into 1: 1
+polyline</code>) and what it couldn't, with where: ends close but not touching (a gap of up to
+0.03" on paper, with the widest), overlaps, branches, arcs meeting lines.</li>
+<li><b>Left out:</b> wires (a wire drawn on from another wire's end already joins it, and
+<b>Clean up wires</b> joins the rest; joining wires changes what is connected, which only the
+wire tools do), and closed polylines, circles and the rest.</li>
+</ul></td></tr>
 <tr><td>Group</td><td>GROUP, G</td><td>As AutoCAD's GROUP: the selected objects (two or
 more) become one group, picked and moved as one (see <b>Groups</b> below the table).</td></tr>
 <tr><td>Ungroup</td><td>UNGROUP, UG</td><td>The groups of the selected objects are taken
@@ -4399,20 +4447,25 @@ made it always works.</li>
 <h3 id="export-to-dxf">Export to DXF</h3>
 <ul>
 <li><b>Export this sheet to DXF...</b> and <b>Export all sheets to DXF...</b>: AutoCAD 2013 DXF
-in inches, one file per sheet, border and title block on layer BORDER. Each symbol and footprint
-goes out as an AutoCAD <b>block</b> (defined once, placed wherever it is used, turned, scaled
-and flipped as it is), with its tag, description, maker, catalog number, location and ratings
-as <b>attributes</b>: those shown on the sheet where KanzonasCAD shows them, the others hidden,
-so AutoCAD's attribute editor and data extraction find all of them. Layers keep their names
-(but see Layer names AutoCAD refuses, below) and colors; wires go out as polylines on their
-layers. AutoCAD opens the DXF and can save it as a
-DWG. A flipped symbol's own texts (the TR of a timer coil, a module's point names) stay
-readable in AutoCAD: AutoCAD would draw the texts inside a flipped block backwards, so in a
-block placed flipped they go out as locked attributes (KZTEXT1...) placed on each copy as
-KanzonasCAD draws them. A DXF exported this way opens again in KanzonasCAD with the same
-symbols, pins and attributes. To have everything broken into plain lines and texts instead, as before version
-0.20, untick <b>Export DXF with symbols and footprints as blocks</b> in Edit &gt; Options...,
-General.</li>
+in inches, one file per sheet, border and title block on layer BORDER. AutoCAD opens the DXF and
+can save it as a DWG. A DXF exported this way opens again in KanzonasCAD with the same symbols,
+pins and attributes.
+<ul>
+<li><b>Blocks and attributes:</b> each symbol and footprint goes out as an AutoCAD <b>block</b>
+(defined once, placed wherever it is used, turned, scaled and flipped as it is), with its tag,
+description, maker, catalog number, location and ratings as <b>attributes</b>: those shown on the
+sheet where KanzonasCAD shows them, the others hidden, so AutoCAD's attribute editor and data
+extraction find all of them.</li>
+<li><b>Layers and wires:</b> layers keep their names (but see Layer names AutoCAD refuses, below)
+and colors; wires go out as polylines on their layers.</li>
+<li><b>Flipped symbols:</b> a flipped symbol's own texts (the TR of a timer coil, a module's point
+names) stay readable in AutoCAD: AutoCAD would draw the texts inside a flipped block backwards,
+so in a block placed flipped they go out as locked attributes (KZTEXT1...) placed on each copy as
+KanzonasCAD draws them.</li>
+<li><b>Plain lines instead:</b> to have everything broken into plain lines and texts, as before
+version 0.20, untick <b>Export DXF with symbols and footprints as blocks</b> in Edit &gt;
+Options..., General.</li>
+</ul></li>
 <li><b>Layer names AutoCAD refuses:</b> a layer name can't hold <code>&lt; &gt; / \\ " : ; ? * = `</code>
 in a DXF, so a layer named with one goes out with <b>_</b> in its place (480V BLK-3/0 becomes
 480V BLK-3_0), its objects with it, and with a number added if that name is taken (A_B_2). The
