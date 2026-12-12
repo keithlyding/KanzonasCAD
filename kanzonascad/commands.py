@@ -6354,14 +6354,19 @@ class JumperCmd(_RunCmd):
     way din rail and wire duct works"): a jumper across terminal blocks, a hatched bar whole
     poles long (model.Jumper). Click the first pole's center, then the last's (or type how
     many poles, toward the cursor); before the first click, P and a pitch (P5.2mm, P0.25) or W
-    and a width (W0.2) set them, kept in the project for the next one."""
+    and a width (W0.2) set them, kept in the project for the next one (saved with the jumper,
+    in its step of Undo)."""
     name, title = "JUMPER", "Jumper"
 
+    def _setting(self, key, default):
+        typed = getattr(self, "typed", {})
+        return float(typed.get(key, self.ctx.project.settings.get(key, default)))
+
     def _pitch(self):
-        return float(self.ctx.project.settings.get("jumper_pitch", 5.2 / 25.4))
+        return self._setting("jumper_pitch", 5.2 / 25.4)
 
     def _width(self):
-        return float(self.ctx.project.settings.get("jumper_width", 0.2))
+        return self._setting("jumper_width", 0.2)
 
     def _prompt_start(self):
         self.ctx.prompt("Specify the first pole's center (pitch %s, width %s; or type P and a "
@@ -6379,7 +6384,10 @@ class JumperCmd(_RunCmd):
             v = parse_number(t[1:].lower())
             if v is None or v <= 0:
                 return False
-            self.ctx.project.settings["jumper_pitch" if t[0] == "P" else "jumper_width"] = v
+            # (kept here and saved with the jumper: a setting changed outside an edit isn't
+            # undone or redone with it)
+            self.typed = dict(getattr(self, "typed", {}))
+            self.typed["jumper_pitch" if t[0] == "P" else "jumper_width"] = v
             self._prompt_start()
             return True
         if self.p1 is not None and t.isdigit() and int(t) >= 1:
@@ -6401,9 +6409,13 @@ class JumperCmd(_RunCmd):
         self._add(self.make(self.p1, p))
 
     def _add(self, e):
+        settings = self.ctx.project.settings
+        changed = {k: v for k, v in getattr(self, "typed", {}).items() if settings.get(k) != v}
         with self.ctx.edit(self.title) as ed:
             _layer_shown(self.ctx, ed, e.layer)
             ed.add(self.ctx.sheet(), e)
+            if changed:
+                ed.project_settings(changed)
         self.ctx.message("%s at %s (%s long)" % (e.name(), M.fmt_inches(e.pitch),
                                                  M.fmt_inches(e.length())))
         self.finish()
