@@ -295,7 +295,7 @@ def _terminals_keeping_first(project):
 
         def must_change(e):
             num = (e.attrs.get("TERM") or "").strip()
-            return bool(num) and strips.number_taken(project, False, tag, num, e.id)
+            return bool(num and strips.number_taken(project, False, tag, num, e.id))
         return sorted(ents, key=must_change)
     return order
 

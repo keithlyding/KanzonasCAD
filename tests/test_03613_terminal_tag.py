@@ -61,6 +61,23 @@ class TerminalTagTest(Base):
         self.type("TAG", "TB1901")
         self.assertEqual([self.s.entities[e.id].attrs["TERM"] for e in (a, b)], ["5", "4"])
 
+    def test_several_needing_new_numbers_are_all_moved(self):
+        # (two whose numbers the strip holds, and one keeping its own: all three moved, the
+        # two given the free numbers after it. Sorting them by the terminals holding their
+        # numbers compared terminals and stopped the step, and none moved; the sweep, 0.37,
+        # seed 10212, step 364)
+        for n, y in (("1", 5), ("2", 6), ("3", 7)):
+            self.terminal(self.tb1, n, y)
+        a = self.terminal(self.tb2, "4", 1)
+        b = self.terminal(self.tb2, "2", 2)
+        c = self.terminal(self.tb2, "3", 3)
+        self.win.properties()
+        self.select(a, b, c)
+        self.type("TAG", "tb1901")
+        got = [self.s.entities[e.id].attrs for e in (a, b, c)]
+        self.assertEqual([g["TAG"] for g in got], ["TB1901"] * 3)
+        self.assertEqual([g["TERM"] for g in got], ["4", "5", "6"])
+
     def test_a_strip_with_no_strip_symbol(self):
         a = self.terminal(self.tb2, "1", 1)
         self.win.properties()
