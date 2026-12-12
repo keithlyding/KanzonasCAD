@@ -313,16 +313,20 @@ letters device tags are made of: changing it can ask to retag the unlocked devic
 <li><b>Panel</b> (also <b>Panel settings...</b>): the footprint and dimension colors,
 <b>Mark devices without a footprint on the drawing</b> (on to start: see Devices without a
 footprint), and <b>Terminal wire label height</b> (see Panel wiring).</li>
-<li><b>Wire layers</b>: <b>New wires go on</b>, the wire layer new wires go on on every sheet
-that hasn't one of its own (WIRES to start); <b>A sheet starts on</b>, the wire layer a sheet
-starts on (see Colors and layers); and the project's wire layers in a list, as in
-Layers...: <b>New</b> makes a wire layer of any name (CONTROL, say), <b>Add preset...</b> adds
-the 480 V, 120 V, 24 VDC and Ethernet ones, and Rename, Color..., Delete, the gauge (AWG), wire
-color, Gauge shown and Named by device (Yes: its wires numbered by the devices they connect,
-as Ethernet cables) work as in Layers.... Changes in the list are made at once (Undo takes
-them back), even if you then click Cancel. Drag a divider between the column titles to widen
-or narrow a column, or double-click it to fit the column to its longest text (as in Excel;
-Layers... too).</li>
+<li><b>Wire layers</b>:
+<ul>
+<li><b>New wires go on:</b> the wire layer new wires go on on every sheet that hasn't one of its
+own (WIRES to start).</li>
+<li><b>A sheet starts on:</b> the wire layer a sheet starts on (see Colors and layers).</li>
+<li><b>The project's wire layers</b> in a list, as in Layers...: <b>New</b> makes a wire layer of
+any name (CONTROL, say), <b>Add preset...</b> adds the 480 V, 120 V, 24 VDC and Ethernet ones,
+and Rename, Color..., Delete, the gauge (AWG), wire color, Gauge shown and Named by device (Yes:
+its wires numbered by the devices they connect, as Ethernet cables) work as in Layers....
+Changes in the list are made at once (Undo takes them back), even if you then click
+Cancel.</li>
+<li><b>Columns:</b> drag a divider between the column titles to widen or narrow a column, or
+double-click it to fit the column to its longest text (as in Excel; Layers... too).</li>
+</ul></li>
 </ul></li>
 <li><b>Edit title block</b>: see below.</li>
 <li><b>Layers...</b>: add, rename, recolor, switch off, lock and delete layers, and choose the
@@ -515,16 +519,19 @@ or leave it out of prints and PDFs).</li>
 Both are always there: any sheet can hold a schematic, a panel layout, or both.</p>
 
 <h2 id="the-title-block">The title block</h2>
-<p>The title block is a small drawing of its own, the same on every sheet of the project.
-<b>Edit title block</b> (Sheets menu and Sheets tab) opens it in a tab of its own, as Edit
+<p>The title block is a small drawing of its own, the same on every sheet of the project.</p>
+<ul>
+<li><b>Edit title block</b> (Sheets menu and Sheets tab) opens it in a tab of its own, as Edit
 block opens a block, with the <b>Title block</b> ribbon tab: draw, move, trim, erase and type
 text there with the usual commands, or <b>Import DXF or DWG into this sheet...</b> to bring in
-your company's title block and move it into the lower right corner. Your drawing stays as it
-was in its own tab meanwhile. <b>Save title block</b> (the Title block tab and the Sheets menu,
-or Ctrl+S) puts it in the project as one step (Undo in the drawing takes it back), closes the
-tab and goes back to the drawing, on the Sheets tab. <b>Close title block</b> (or closing its
-tab) leaves the project's title block as it was, asking first if you changed anything: Save,
-Discard or Cancel. Edit title block again while its tab is open shows that tab.</p>
+your company's title block and move it into the lower right corner. Your drawing stays as it was
+in its own tab meanwhile. Edit title block again while its tab is open shows that tab.</li>
+<li><b>Save title block</b> (the Title block tab and the Sheets menu, or Ctrl+S) puts it in the
+project as one step (Undo in the drawing takes it back), closes the tab and goes back to the
+drawing, on the Sheets tab.</li>
+<li><b>Close title block</b> (or closing its tab) leaves the project's title block as it was,
+asking first if you changed anything: Save, Discard or Cancel.</li>
+</ul>
 <h3 id="title-blocks-you-keep">Title blocks you keep</h3>
 <p><b>Title blocks you keep.</b> In the title block's tab, <b>Save as title block...</b> keeps the
 title block you drew in your library under a name of your own (your company's, a customer's),
@@ -937,16 +944,23 @@ it put there). Double-click one, or <b>Insert</b>: it follows the mouse; type R 
 degrees, S then a number to scale it, and click where its base point goes. Enter afterward
 places the same circuit again.</li>
 </ol>
-<p>Placed, it is one step (Undo takes it all back): every device takes a new tag of the sheet's
-page, the lowest free ones (CR101 saved on page 1 is CR701 on page 7, and never a tag already
-taken; a tag you typed and locked stays as it is) and a new hidden id; each contact whose
-coil came with it belongs to the new coil, so its cross-references work at once, while one
-whose device was left out is placed on its own, its tag cleared (double-click it to link it);
-its wires take the sheet's numbers, as if drawn there (numbers you typed and locked stay); its
-off-sheet connectors and source and destination arrows take new names, the same within the
-circuit, so a pair in it stays a pair and none joins a wire of the drawing by accident; its
-terminals number themselves on their strips; its tags and footprint labels take this
-project's heights; and the sheet's wires under its symbols are cut to them, as Paste does. A block the project already has keeps its own drawing.</p>
+<p>Placed, it is one step (Undo takes it all back). A block the project already has keeps its
+own drawing.</p>
+<ul>
+<li><b>Tags:</b> every device takes a new tag of the sheet's page, the lowest free ones (CR101
+saved on page 1 is CR701 on page 7, and never a tag already taken; a tag you typed and locked
+stays as it is) and a new hidden id.</li>
+<li><b>Contacts:</b> each contact whose coil came with it belongs to the new coil, so its
+cross-references work at once, while one whose device was left out is placed on its own, its tag
+cleared (double-click it to link it).</li>
+<li><b>Wires:</b> they take the sheet's numbers, as if drawn there (numbers you typed and locked
+stay), and the sheet's wires under its symbols are cut to them, as Paste does.</li>
+<li><b>Connectors and arrows:</b> its off-sheet connectors and source and destination arrows take
+new names, the same within the circuit, so a pair in it stays a pair and none joins a wire of the
+drawing by accident.</li>
+<li><b>Terminals and texts:</b> its terminals number themselves on their strips; its tags and
+footprint labels take this project's heights.</li>
+</ul>
 <h3 id="udts">UDTs</h3>
 <p>A <b>UDT</b> (a user-defined type, as in PLCs and Ignition) is a circuit type: a whole motor
 circuit, say, with <b>choices</b> (a manual motor starter or fuses), <b>optional parts</b> (a
@@ -1170,34 +1184,42 @@ Rockwell it is the hardware series letter on the label (Series A, B, C...); othe
 "series" for a sub-line of a family. Leave it blank if you don't need it.</li>
 <li><b>Catalog number</b>: the manufacturer's part number for this exact part, as on its label
 and in its catalog (1756-A10, 1769-L33ER, 3RT2015-1BB41...). Placing the block fills it in as
-the placed copy's catalog number (CAT), as a part does. Give one when the block is one part
-(a footprint usually is); leave it empty for a generic symbol many parts use, and link those
-parts to it with <b>New part...</b> instead. A footprint placed with Insert takes its block's
-catalog number, manufacturer and description, the project's copy of the block first (as
-Block properties set them there), and a device it is linked to with none doesn't blank them.
-Linked to a device that has a different catalog number, the footprint takes the device's
-(and the device's manufacturer, or none), and the command line says so: change one of them
-so they agree. The built-in footprints have no catalog number of their own: place a part, or
-give the block one with Block properties.</li>
+the placed copy's catalog number (CAT), as a part does.
+<ul>
+<li><b>When to give one:</b> when the block is one part (a footprint usually is); leave it empty
+for a generic symbol many parts use, and link those parts to it with <b>New part...</b> instead.
+The built-in footprints have no catalog number of their own: place a part, or give the block one
+with Block properties.</li>
+<li><b>A placed footprint</b> takes its block's catalog number, manufacturer and description, the
+project's copy of the block first (as Block properties set them there), and a device it is linked
+to with none doesn't blank them.</li>
+<li><b>A device with another one:</b> linked to a device that has a different catalog number, the
+footprint takes the device's (and the device's manufacturer, or none), and the command line says
+so: change one of them so they agree.</li>
+</ul></li>
 </ul>
 <p>Makers name things differently, and there is no one right way: pick a way of writing each
 name and keep to it (Allen-Bradley or Rockwell Automation, not both), so your blocks group
 together. Each field offers what your library already holds (the families of the
 manufacturer typed, the series of that family); the list grows from what you type. The
 <b>?</b> button beside Manufacturer opens this section.</p>
-<p>In the Library popup, the search box also finds a manufacturer, family or series, and the
-two lists above the symbols (<b>All manufacturers</b>, <b>All families</b>) show only one
-manufacturer's blocks, or one family's; the manufacturer list also filters the Parts tab. The
-third list, <b>All phases</b>, shows only the <b>Three-phase</b> blocks or only the
-<b>Single-phase and control</b> ones. A block is three-phase when it has pins L1-L3, T1-T3 or
-U, V, W, or says 3-pole, 3-phase or 3ph in its name or description (the breakers,
+<p>In the Library popup, the search box also finds a manufacturer, family or series.</p>
+<ul>
+<li><b>Manufacturers and families:</b> the two lists above the symbols (<b>All
+manufacturers</b>, <b>All families</b>) show only one manufacturer's blocks, or one family's; the
+manufacturer list also filters the Parts tab.</li>
+<li><b>Phases:</b> the third list, <b>All phases</b>, shows only the <b>Three-phase</b> blocks or
+only the <b>Single-phase and control</b> ones. A block is three-phase when it has pins L1-L3,
+T1-T3 or U, V, W, or says 3-pole, 3-phase or 3ph in its name or description (the breakers,
 disconnects, fuses, contactor power contacts, overloads and starter of three poles, the
 three-phase motor and the drive); <b>Phases</b> in its Properties... (Automatic, Three-phase,
-Single-phase or control) sets it when that guess is wrong. A
-block's tooltip shows all three. Placing a block whose manufacturer is set fills in the placed
-copy's manufacturer (as a part does; a part's own manufacturer wins), and <b>New part...</b>
-with a symbol or footprint selected in the Library starts the part with that block and its
-manufacturer.</p>
+Single-phase or control) sets it when that guess is wrong.</li>
+<li><b>The tooltip</b> of a block shows all three.</li>
+<li><b>Placing it:</b> placing a block whose manufacturer is set fills in the placed copy's
+manufacturer (as a part does; a part's own manufacturer wins), and <b>New part...</b> with a
+symbol or footprint selected in the Library starts the part with that block and its
+manufacturer.</li>
+</ul>
 
 <h3 id="changing-a-library-block">Changing a library block</h3>
 <p>Select a symbol or footprint in the Library popup (or one placed in the drawing) and use:</p>
@@ -1207,12 +1229,15 @@ manufacturer.</p>
 name, category, description, manufacturer, family, series, for a footprint its <b>Label text
 sizes</b> (each label line's size; see Footprint label) and, for a symbol, its part in
 cross-references, contact, tag prefix, wire numbers through it and its pin names in order
-(renaming pins; Edit block adds or removes them). Those last are grayed out on a panel
-footprint (Make block makes one when you are on a panel sheet): change its <b>Kind</b> to
-<b>Schematic symbol</b> to give it a tag prefix and the rest (it gets a tag spot above its
-drawing; Edit block... adds its pins); the kind can change either way. Renaming it saves it
-under the new name, removes your file under the old one and points your parts at the new
-name.</li>
+(renaming pins; Edit block adds or removes them).
+<ul>
+<li><b>Kind:</b> those last are grayed out on a panel footprint (Make block makes one when you
+are on a panel sheet): change its <b>Kind</b> to <b>Schematic symbol</b> to give it a tag prefix
+and the rest (it gets a tag spot above its drawing; Edit block... adds its pins); the kind can
+change either way.</li>
+<li><b>Renaming it</b> saves it under the new name, removes your file under the old one and
+points your parts at the new name.</li>
+</ul></li>
 <li><b>Edit block...</b> (a button in the Library popup, its right-click menu, or the Library
 menu, the Schematic tab's Symbols group, the Panel tab's Footprints group and the Block tab,
 for a block selected in the drawing): the library's copy of the block opens in a tab of its
@@ -1355,16 +1380,20 @@ AutoCAD's dimension arrowheads (names starting with _) are left out. A drawing w
 blocks and a drawing of its own besides is listed as the blocks plus the whole drawing (as one
 block, unticked to start).</li>
 <li>The window lists every block found, with a picture of it, its kind, how many pins were
-found, its file and its <b>status</b>: <b>New</b>, <b>Name already in the library</b> (a block
-of that name and kind is in your libraries, or among KanzonasCAD's own, or earlier in the
-list), or <b>Can't be read</b> with the reason (a damaged file is listed this way; the others
-still come in). Untick the ones you don't want (<b>Tick all</b>, <b>Tick none</b>). The
-<b>Kind</b> is a guess: a block with wire connection attributes (below) is a <b>Schematic
+found and its file.
+<ul>
+<li><b>Status:</b> <b>New</b>, <b>Name already in the library</b> (a block of that name and kind
+is in your libraries, or among KanzonasCAD's own, or earlier in the list), or <b>Can't be
+read</b> with the reason (a damaged file is listed this way; the others still come in). Untick
+the ones you don't want (<b>Tick all</b>, <b>Tick none</b>).</li>
+<li><b>Kind:</b> a guess: a block with wire connection attributes (below) is a <b>Schematic
 symbol</b>, any other a <b>Panel footprint</b>; change it on a row, or select rows and click
 Schematic symbol or Panel footprint beside <b>Selected rows</b> (all rows when none is
-selected). For a name already in the library choose, on its row or for the selected rows,
-<b>Skip it</b> (to start), <b>Replace it</b> (the imported block takes its place) or <b>Keep
-both</b> (the imported one is saved as "name (2)").</li>
+selected).</li>
+<li><b>A name already in the library:</b> choose, on its row or for the selected rows, <b>Skip
+it</b> (to start), <b>Replace it</b> (the imported block takes its place) or <b>Keep both</b>
+(the imported one is saved as "name (2)").</li>
+</ul></li>
 <li>Choose the <b>Category</b> they go in (Imported to start) and, when you have a second
 library folder, which library they go to (<b>Put them in</b>; a read-only one can't be picked),
 then click <b>Import</b>. A progress window shows them going in; <b>Cancel</b> there leaves your
@@ -1374,15 +1403,21 @@ and why, and the Library popup opens on them.</li>
 <p><b>Pins from AutoCAD Electrical's wire connection attributes.</b> AutoCAD Electrical marks
 each point of a schematic symbol where a wire connects with an attribute definition named
 X?TERMnn: the ? is the direction the wire leaves (1 right, 2 up, 4 left, 8 down), nn the
-connection's number (X1TERM01, X4TERM02...). Each one becomes a <b>pin</b> of the block, at its
-insertion point, in the order of their numbers, named by the pin number AutoCAD Electrical shows
-there (the default value of the attribute TERMnn with the same number: A1, 13...), else by the
-number itself (1, 2...); the pin names show on the drawing when those numbers were shown. The
-<b>tag</b> goes where its TAG1 is, and a block named in AutoCAD Electrical's way (H or V, then
-its family: HCR1, VPB11) gets that family as its <b>tag prefix</b> (CR, PB). Its description
-lines, maker and catalog number fields (DESC1-3, MFG, CAT) come in as attributes as when a
-drawing is opened; attributes that were hidden stay hidden. A drawing in millimeters (or any
-other unit it names) is scaled to inches, as when one is opened.</p>
+connection's number (X1TERM01, X4TERM02...).</p>
+<ul>
+<li><b>Pins:</b> each one becomes a pin of the block, at its insertion point, in the order of
+their numbers, named by the pin number AutoCAD Electrical shows there (the default value of the
+attribute TERMnn with the same number: A1, 13...), else by the number itself (1, 2...); the pin
+names show on the drawing when those numbers were shown.</li>
+<li><b>Tag and prefix:</b> the tag goes where its TAG1 is, and a block named in AutoCAD
+Electrical's way (H or V, then its family: HCR1, VPB11) gets that family as its tag prefix (CR,
+PB).</li>
+<li><b>Other attributes:</b> its description lines, maker and catalog number fields (DESC1-3,
+MFG, CAT) come in as attributes as when a drawing is opened; attributes that were hidden stay
+hidden.</li>
+<li><b>Units:</b> a drawing in millimeters (or any other unit it names) is scaled to inches, as
+when one is opened.</li>
+</ul>
 <p><b>What doesn't carry over</b>: AutoCAD Electrical's own cross-reference and wire-numbering
 behavior (its parent and child symbols, contact counts, wire number attributes: every imported
 symbol is a device on its own until you say otherwise), dynamic block parameters (a dynamic
@@ -1404,13 +1439,19 @@ A contact not yet linked to a device shows the same.</p>
 for a project made before 0.36.10): after every change, each page's unlocked tags are put in
 its numbering order, as Renumber sheet does and as wire numbers are. Place a relay above CR601
 and it becomes CR601, the other CR602; move CR601 below CR603 and they change places; erase
-CR602 and the ones after it close the gap. Its contacts and footprint follow. A tag you typed,
-or locked (Lock this tag), stays and keeps its count. Changing the numbering order, the symbol
-standard (its letters given without asking) or the title block (where its zones end) renumbers
-the pages in the same step. Pages numbered i, ii, iii... share one count, so a change on one
-of them renumbers them all (CR2 erased on page i, page iii's CR3 becomes CR2). Turning it on
-renumbers every page in one step (Undo takes it back). Off, a new device takes the lowest free count on its page and keeps
-it until you use Renumber sheet or Update numbers.</p>
+CR602 and the ones after it close the gap. Its contacts and footprint follow.</p>
+<ul>
+<li><b>Typed tags:</b> a tag you typed, or locked (Lock this tag), stays and keeps its
+count.</li>
+<li><b>Other changes that renumber:</b> changing the numbering order, the symbol standard (its
+letters given without asking) or the title block (where its zones end) renumbers the pages in the
+same step.</li>
+<li><b>Roman pages:</b> pages numbered i, ii, iii... share one count, so a change on one of them
+renumbers them all (CR2 erased on page i, page iii's CR3 becomes CR2).</li>
+<li><b>On and off:</b> turning it on renumbers every page in one step (Undo takes it back). Off,
+a new device takes the lowest free count on its page and keeps it until you use Renumber sheet or
+Update numbers.</li>
+</ul>
 <p><b>A symbol with no tag prefix</b> (one you made, an IO Link Master say) asks for one the
 first time you place it: <code>IO Link Master has no tag prefix: type one for its tag (IOL makes
 IOL1601), or Enter to place it with no tag</code>. A letter, then letters or digits. The prefix
@@ -1516,15 +1557,20 @@ panel).</li>
 <ul>
 <li><b>Renumber sheet</b> (Schematic tab, Project menu) numbers the sheet's unlocked devices
 01, 02... per prefix in the sheet's <b>numbering order</b>: across then down, or down then
-across, or <b>along the wires</b>. The project sets it (Project properties, Schematic:
-<b>Numbering order</b>, Across, then down to start) for every sheet that doesn't choose its own
-(Sheet properties: <b>Numbering order</b>, As the project to start, or one of the three).
-Changing either renumbers nothing by itself: Renumber sheet and Update numbers (renumbering)
-then number in it. A project saved before there was a
-project setting opens numbering exactly as it did: the project takes the order most of its
-sheets had (across then down, or down then across), those sheets follow it, and the others keep
-theirs as their own. Locked tags stay and their numbers are skipped. Only devices hold numbers: a footprint, contact or power section carrying a device's
+across, or <b>along the wires</b>.
+<ul>
+<li><b>The order:</b> the project sets it (Project properties, Schematic: <b>Numbering
+order</b>, Across, then down to start) for every sheet that doesn't choose its own (Sheet
+properties: <b>Numbering order</b>, As the project to start, or one of the three). Changing
+either renumbers nothing by itself: Renumber sheet and Update numbers (renumbering) then number
+in it.</li>
+<li><b>Locked tags</b> stay and their numbers are skipped.</li>
+<li><b>Only devices hold numbers:</b> a footprint, contact or power section carrying a device's
 tag takes the device's new tag, and never makes it skip one.</li>
+<li><b>Older projects:</b> a project saved before there was a project setting opens numbering
+exactly as it did: the project takes the order most of its sheets had (across then down, or down
+then across), those sheets follow it, and the others keep theirs as their own.</li>
+</ul></li>
 <li><b>Along the wires</b> follows a bus however it winds round the sheet (right along the top
 row, down the side and back left along the next, say).
 <ul>
@@ -1918,14 +1964,17 @@ to float it; where it is and whether it is open are kept for next time.</p>
 few colors, or Other... for any), for wires, lines, polylines, rectangles, arcs and circles
 its <b>Line type</b> (ByLayer, Continuous or Dashed: see Dashed lines and wires), and where it makes sense its <b>Position X</b> and <b>Y</b>
 (its insertion point, in drawing inches) and <b>Rotation</b> (turned about that point; a symbol
-moved this way takes its wires with it). For a symbol or footprint, Position X and Y are where
-it is placed: type a value and it moves there, its wires with it, in one step of Undo. They
+moved this way takes its wires with it).
+<ul>
+<li><b>Moving a symbol by its position:</b> for a symbol or footprint, Position X and Y are
+where it is placed: type a value and it moves there, its wires with it, in one step of Undo. They
 show four decimals, and what is finer than that is kept: something off the grid by a hair (a
-circuit copied from an odd point) moves by what you changed, so it stays in line with the
-wires it is drawn with. The
-status bar shows the same while the mouse is over a symbol or footprint, beside the cursor's
-coordinates: its tag (or its block's name) and its insertion point, <code>CR101  X 6.250
-Y 4.500</code>.</li>
+circuit copied from an odd point) moves by what you changed, so it stays in line with the wires
+it is drawn with.</li>
+<li><b>In the status bar:</b> the same shows while the mouse is over a symbol or footprint,
+beside the cursor's coordinates: its tag (or its block's name) and its insertion point,
+<code>CR101  X 6.250 Y 4.500</code>.</li>
+</ul></li>
 <li><b>Symbol</b> or <b>Footprint</b>: its block, <b>Tag</b>, Description, Manufacturer, Catalog
 number, each attribute's value (a terminal's number, a PLC point's address, ratings; a linked
 footprint's ratings are its device's, as in its attributes window), a contact's <b>Pin
@@ -2041,17 +2090,24 @@ a power distribution block has, or more wires than jumpered terminals have holes
 whose device isn't in the project; a destination arrow with no source arrow of its name, or an
 off-sheet connector with no other end. The duplicates are the ones also framed in red on the
 drawing.</li>
-<li><b>Warnings</b>: a wire end or pin almost touching a wire, wire end or pin without joining
-it (also framed in red); a wire end joined to nothing (no wire, no pin: an incoming supply
-drawn that way shows here too); a wire tapped off the middle of another with no terminal or
-device there (see Wire numbers, A terminal on a tap); a device without a footprint (see Devices without a
-footprint); a device with no tag (a symbol with two pins or more, its tag blank: often a block
-of your own made without a tag prefix; give it one in its properties, or a tag prefix in Block
-properties; terminals, arrows, fan in/out markers and grounds aren't listed); a footprint on a
-panel sheet with no device or strip of its tag on the
-schematics; footprints overlapping each other on a panel sheet (side by side, touching, is
-fine); a footprint not wholly inside the enclosure (see below); text printing smaller than the
-minimum; a source arrow with no destination.</li>
+<li><b>Warnings</b>:
+<ul>
+<li>a wire end or pin almost touching a wire, wire end or pin without joining it (also framed in
+red);</li>
+<li>a wire end joined to nothing (no wire, no pin: an incoming supply drawn that way shows here
+too);</li>
+<li>a wire tapped off the middle of another with no terminal or device there (see Wire numbers, A
+terminal on a tap);</li>
+<li>a device without a footprint (see Devices without a footprint);</li>
+<li>a device with no tag (a symbol with two pins or more, its tag blank: often a block of your own
+made without a tag prefix; give it one in its properties, or a tag prefix in Block properties;
+terminals, arrows, fan in/out markers and grounds aren't listed);</li>
+<li>a footprint on a panel sheet with no device or strip of its tag on the schematics;</li>
+<li>footprints overlapping each other on a panel sheet (side by side, touching, is fine);</li>
+<li>a footprint not wholly inside the enclosure (see below);</li>
+<li>text printing smaller than the minimum;</li>
+<li>a source arrow with no destination.</li>
+</ul></li>
 <li><b>The enclosure</b> of a panel sheet is the largest closed outline (a closed polyline or a
 rectangle) drawn on a layer named PANEL, ENCLOSURE or BACKPANEL, in any case. A footprint
 touching its edge from inside is fine. A panel sheet with no such outline isn't checked.</li>
@@ -2286,13 +2342,16 @@ has no turn to bend toward, so it keeps straight, both ends on their pins.</li>
 <li><b>Junction dots</b>: a dot goes only where a wire taps off another: where <b>three or more
 wire ends meet</b>, or where a wire <b>ends on another wire's middle or bend</b> (a T), so that
 wires leave the point three or more ways. Two wires meeting end to end get no dot, straight or
-turning a corner. A wire carried on from a free end of another
-joins it into one wire, with no dot; carried on from a point that is already a bend, or where
-two wires already meet end to end, it makes three: a dot (on the screen both look like the end
-of one wire). <b>Delete dot</b> (DELDOT, DD; Modify menu, Schematic tab: Edit wires, under More): click a
+turning a corner.
+<ul>
+<li><b>Carried on:</b> a wire carried on from a free end of another joins it into one wire, with
+no dot; carried on from a point that is already a bend, or where two wires already meet end to
+end, it makes three: a dot (on the screen both look like the end of one wire).</li>
+<li><b>Delete dot</b> (DELDOT, DD; Modify menu, Schematic tab: Edit wires, under More): click a
 dot and it goes from the drawing, the print and the PDF; the wires still join there. Click the
 same spot again (or Undo) to bring it back; keep clicking, Enter ends. It is kept with the
 sheet.</li>
+</ul></li>
 </ul>
 <h3 id="moving-a-symbol-drags-its-wires">Moving a symbol drags its wires</h3>
 <ul>
@@ -2833,15 +2892,21 @@ left unnumbered and it says so. Wires numbered by a PLC point's address aren't c
 of the wire on its input with A, B, C... added (6001A, 6001B; after Z come AA, AB...).</li>
 <li><b>Power distribution block</b> (Library, JIC/Wiring: <b>Distribution block 3-pole</b> and
 <b>Distribution block outlet 3-pole</b>): the block, tagged PDB101..., takes the three phases
-on its L1, L2 and L3, where the feeder ends; type how many outlets it has a phase in its
-<b>OUTLETS</b> attribute as on its part (1:18, or 18), shown under it. Each outlet belongs to a
-block (placing one asks which, as a contact asks for its coil) and numbers itself on it:
-<b>PDB101-1</b>, <b>PDB101-2</b>..., on any sheet, with a cross-reference to where its block
-is. The wires on an outlet's T1, T2 and T3 take their phase's number with the outlet's letter:
-outlet 1's are 6001A, 6002A, 6003A, outlet 2's 6001B... (each phase keeps its own number).
-More outlets than OUTLETS says are marked red and named on the command line. Placed on a bus
-whose phases are spaced other than 1/2" (its L1 clicked on the top wire), the block or outlet
-is drawn to fit them, as "Distribution block 3-pole (0.75" poles)".</li>
+on its L1, L2 and L3, where the feeder ends.
+<ul>
+<li><b>OUTLETS:</b> type how many outlets it has a phase in this attribute as on its part (1:18,
+or 18), shown under it. More outlets than OUTLETS says are marked red and named on the command
+line.</li>
+<li><b>Outlets:</b> each belongs to a block (placing one asks which, as a contact asks for its
+coil) and numbers itself on it: <b>PDB101-1</b>, <b>PDB101-2</b>..., on any sheet, with a
+cross-reference to where its block is.</li>
+<li><b>Wire numbers:</b> the wires on an outlet's T1, T2 and T3 take their phase's number with
+the outlet's letter: outlet 1's are 6001A, 6002A, 6003A, outlet 2's 6001B... (each phase keeps
+its own number).</li>
+<li><b>On a wider bus:</b> placed on a bus whose phases are spaced other than 1/2" (its L1
+clicked on the top wire), the block or outlet is drawn to fit them, as "Distribution block 3-pole
+(0.75" poles)".</li>
+</ul></li>
 </ul>
 <h3 id="off-sheet-connectors">Off-sheet connectors</h3>
 <p><b>Off-sheet connector</b> (Library, JIC/Wiring): place one where a wire leaves the sheet
@@ -3446,15 +3511,19 @@ snaps and turns around).</li>
 corner of its box, then the opposite corner (its lines wrap at the box's width), or press
 Enter after the first corner for no wrapping; type the text in the box that opens (Enter starts
 a new line) and click OK. Before the first click, <b>H</b> sets its height (paper inches). It
-is one object: it moves and copies whole. Selected, it has three grips: where it is placed
-(drag to move it), and the <b>left</b> and <b>right sides</b> of its box, halfway down: drag a
-side to make the box wider or narrower, and its lines wrap again to the new width while the
-other side stays where it was (a note that didn't wrap takes the width you give it; a side
-stops one text height from the other). <b>Double-click</b> it to change its text where it
-is (Enter starts a new line there, <b>Ctrl+Enter</b> keeps it, Esc drops it); right-click
-<b>Text properties...</b> changes its text, height, wrap width and the point it hangs from (top
-left ... bottom right). A DXF's or DWG's MTEXT
-comes in as one, and DXF export writes it as MTEXT.</td></tr>
+is one object: it moves and copies whole.
+<ul>
+<li><b>Its grips:</b> selected, it has three: where it is placed (drag to move it), and the
+<b>left</b> and <b>right sides</b> of its box, halfway down: drag a side to make the box wider or
+narrower, and its lines wrap again to the new width while the other side stays where it was (a
+note that didn't wrap takes the width you give it; a side stops one text height from the
+other).</li>
+<li><b>Double-click</b> it to change its text where it is (Enter starts a new line there,
+<b>Ctrl+Enter</b> keeps it, Esc drops it); right-click <b>Text properties...</b> changes its
+text, height, wrap width and the point it hangs from (top left ... bottom right).</li>
+<li><b>DXF and DWG:</b> a DXF's or DWG's MTEXT comes in as one, and DXF export writes it as
+MTEXT.</li>
+</ul></td></tr>
 <tr><td>Move</td><td>MOVE, M</td><td>Select, base point, second point. A wire end it leaves
 less than 0.01" from a pin or another wire is put on it (never onto a pin or wire the same
 wire already reaches: a wire shorter than that keeps its length). A move that would leave a wire running
@@ -3939,16 +4008,20 @@ upside down included. (Up to 0.24 a line's Angle wasn't kept: it went back to ho
 footprint was turned.)</li>
 <li><b>Turning a line in its block:</b> Block properties..., <b>Label lines</b>, also gives each
 line an <b>Angle</b> and <b>Keep readable</b> for every copy of the block, as for breakers
-mounted side by side that should all read upward: set Tag's Angle to 90. The angle is turned
-from the footprint's own direction, as a copy's line is: a breaker placed at 0 reads upward,
-one placed turned 90 reads across, still along the part. <b>automatic</b> (0) reads across, or
-upward on a part turned sideways. Every copy without an angle of its own takes it, copies
-placed before included (after <b>Update blocks from library</b>, or Yes when Block properties
-offers to update the drawing). A copy whose line was turned on its own keeps its own angle;
-typing the block's angle in its Angle, it follows its block again. Changing a copy's Keep
-readable for a line that takes its block's angle makes that line the copy's own, at the
-block's angle. Undo takes each change back, and DXF exports and printing draw the lines as
-shown.</li>
+mounted side by side that should all read upward: set Tag's Angle to 90.
+<ul>
+<li><b>From the footprint's direction:</b> the angle is turned from the footprint's own
+direction, as a copy's line is: a breaker placed at 0 reads upward, one placed turned 90 reads
+across, still along the part. <b>automatic</b> (0) reads across, or upward on a part turned
+sideways.</li>
+<li><b>Which copies follow:</b> every copy without an angle of its own takes it, copies placed
+before included (after <b>Update blocks from library</b>, or Yes when Block properties offers to
+update the drawing). A copy whose line was turned on its own keeps its own angle; typing the
+block's angle in its Angle, it follows its block again. Changing a copy's Keep readable for a
+line that takes its block's angle makes that line the copy's own, at the block's angle.</li>
+<li><b>Undo, export and printing:</b> Undo takes each change back, and DXF exports and printing
+draw the lines as shown.</li>
+</ul></li>
 <li><b>Which device a footprint is</b>: placing a footprint (Insert footprint, or a part's
 footprint) asks which schematic device it is, as a contact asks which coil.</li>
 <li><b>How placing asks:</b> <b>Enter</b> takes the one offered (the next device with no
@@ -4101,16 +4174,20 @@ fills print light gray so the lines and texts on them stay readable.</li>
 name, any other as its lines), and go out as HATCH entities.</li>
 <li><b>Leader</b> (LE; Draw menu and the Home and Schematic tabs' Dimensions, the Panel tab's Annotate) points at a part with an arrow
 and says something about it: AutoCAD's leader and multileader in one. Pick the arrow's point
-(on the part), then one or more points where the line goes, and press Enter. Then type the
-<b>note</b> and press Enter (or Enter alone for no text), or type <b>B</b> for a
-<b>balloon</b>: a circle with an item number, as a bill of materials numbers parts; Enter takes
-the next number (one more than the highest balloon in the project), or type your own. The note
-or balloon sits at the end of a short level landing, on the side the last line points to.
-Double-click a leader to change its note (several lines), switch between note and balloon, or
-change its text height; its grips move the arrow and each bend. Its text is paper-sized, like a
-dimension's (Project properties, dimension text height), and it goes on layer DIMENSIONS.
-Leaders and multileaders in a DXF or DWG come in as leaders (a multileader's note or balloon
-number with it; a DWG's multileaders aren't readable yet).</li>
+(on the part), then one or more points where the line goes, and press Enter.
+<ul>
+<li><b>Note or balloon:</b> then type the <b>note</b> and press Enter (or Enter alone for no
+text), or type <b>B</b> for a <b>balloon</b>: a circle with an item number, as a bill of
+materials numbers parts; Enter takes the next number (one more than the highest balloon in the
+project), or type your own. The note or balloon sits at the end of a short level landing, on the
+side the last line points to.</li>
+<li><b>Changing it:</b> double-click a leader to change its note (several lines), switch between
+note and balloon, or change its text height; its grips move the arrow and each bend.</li>
+<li><b>Size and layer:</b> its text is paper-sized, like a dimension's (Project properties,
+dimension text height), and it goes on layer DIMENSIONS.</li>
+<li><b>DXF and DWG:</b> leaders and multileaders in them come in as leaders (a multileader's note
+or balloon number with it; a DWG's multileaders aren't readable yet).</li>
+</ul></li>
 </ul>
 
 <h3 id="detail-views">Detail views</h3>
@@ -4258,15 +4335,19 @@ row of tabs (Home, Schematic...), always a click away, after <b>Open</b>, <b>Sav
 <b>Print</b>, as in KanzonasPDF.</li>
 <li><b>Cut</b> (Ctrl+X), <b>Copy</b> (Ctrl+C) and <b>Paste</b> (Ctrl+V): paste asks for an
 insertion point (the copied objects' lower left corner lands there, following the cursor until
-you click). Press <b>Enter</b> (or Space, or right-click) instead of clicking and they go in
-at exactly the coordinates they were copied from, as AutoCAD's Paste to Original Coordinates:
-copy from sheet 1, show sheet 2, Ctrl+V, Enter, and they land in the same spot. Works between projects,
-and after KanzonasCAD is closed and started again. Their layers come with them: a layer the
-project you paste into doesn't have is added as it was (its color, line type, wire size and
-color); a layer it already has keeps its own. As with every copy, tags and wire numbers you
-typed are left blank in what you paste, for you to type, and arrows aren't joined to the
-originals (Device tags, Copies). As with Copy objects, a paste that would leave a wire running
-through a pin isn't placed, and the command line says which: click elsewhere.</li>
+you click). Works between projects, and after KanzonasCAD is closed and started again.
+<ul>
+<li><b>Where they were:</b> press <b>Enter</b> (or Space, or right-click) instead of clicking and
+they go in at exactly the coordinates they were copied from, as AutoCAD's Paste to Original
+Coordinates: copy from sheet 1, show sheet 2, Ctrl+V, Enter, and they land in the same
+spot.</li>
+<li><b>Layers come with them:</b> a layer the project you paste into doesn't have is added as it
+was (its color, line type, wire size and color); a layer it already has keeps its own.</li>
+<li><b>Like every copy:</b> tags and wire numbers you typed are left blank in what you paste, for
+you to type, and arrows aren't joined to the originals (Device tags, Copies). As with Copy
+objects, a paste that would leave a wire running through a pin isn't placed, and the command line
+says which: click elsewhere.</li>
+</ul></li>
 <li><b>Delete</b> erases the selection.</li>
 </ul>
 
@@ -4438,17 +4519,20 @@ dropped <b>.kzcad</b> project opens; a dropped <b>PDF</b> is brought into the sh
 Import PDF into this sheet...). (Import DXF or DWG into this sheet... keeps the drawing's own
 coordinates instead.)</li>
 <li><b>AutoCAD DWG files</b> (AutoCAD R13 to 2018 format, which covers every AutoCAD version
-since 2018 too) open and import directly, with nothing to install. KanzonasCAD reads them
-object by object (with ezdwg, free and open source, decoding the file): every block keeps its
-base point and each copy its own place, scale and rotation, block attributes show their
-values (invisible ones stay hidden), dimensions come with their values, and layers keep their
-names and colors. Tables, multileaders and arc dimensions in a DWG can't be read yet
-(ezdwg doesn't decode them; the same drawing saved as DXF brings them in), nor 3D solids and
-regions; the message after opening names what was left out. If this reader fails on a
-file, KanzonasCAD tries the older way (ezdwg's own conversion to DXF, which loses blocks'
-scale and attributes; the command line says so), then the free <b>ODA File Converter</b> when
-it is installed; otherwise it tells you why, and saving the drawing as DXF in the program that
-made it always works.</li>
+since 2018 too) open and import directly, with nothing to install.
+<ul>
+<li><b>What comes in:</b> KanzonasCAD reads them object by object (with ezdwg, free and open
+source, decoding the file): every block keeps its base point and each copy its own place, scale
+and rotation, block attributes show their values (invisible ones stay hidden), dimensions come
+with their values, and layers keep their names and colors.</li>
+<li><b>What can't be read yet:</b> tables, multileaders and arc dimensions (ezdwg doesn't decode
+them; the same drawing saved as DXF brings them in), nor 3D solids and regions; the message after
+opening names what was left out.</li>
+<li><b>If it fails:</b> KanzonasCAD tries the older way (ezdwg's own conversion to DXF, which
+loses blocks' scale and attributes; the command line says so), then the free <b>ODA File
+Converter</b> when it is installed; otherwise it tells you why, and saving the drawing as DXF in
+the program that made it always works.</li>
+</ul></li>
 </ul>
 <h3 id="export-to-dxf">Export to DXF</h3>
 <ul>
