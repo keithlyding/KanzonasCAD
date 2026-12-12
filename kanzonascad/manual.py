@@ -100,23 +100,28 @@ work either way.</li>
 <h3 id="command-line">Command line</h3>
 <ul>
 <li><b>Command line</b> along the bottom (Ctrl+9 shows or hides it). Type a command's name
-or short name (L, CO, RO...) and press Enter or Space. From two letters typed, a <b>list of
-commands</b> opens above it: the commands whose name, or a word in it, starts with what you
-typed ("lay" finds Layers and Hide layer, never Ladder), capitals and accents ignored. The
-command-line commands come first ("Rotate   RO   (CAD)"), then the menus' commands, with their
-menu and shortcut ("Layers   (Project)"), those you used last first; a short name or whole
-name typed exactly is the first row (AR: Array, before Arc). Commands you can't use now are left
-out. The highlighted row, the first to start, is the one <b>Enter</b> runs; Up and Down move
-the highlight, and a click runs a row. Space runs a row only after Up or Down (a name can have
-a space in it). With no list (a name typed in one go, or pasted), Enter runs only a sure match:
-a short name, a command's whole name, or with three letters or more the start of only one
-command's name; otherwise nothing runs, the text stays selected and the command line says why
-("could be several commands"). Commands that close a window or
-take something out (Exit, Close project, Close this window, Delete sheet, Delete, Cut) run only
-when you type their whole name, and are listed only then. <b>Esc</b> clears what you typed (and
+or short name (L, CO, RO...) and press Enter or Space. <b>Esc</b> clears what you typed (and
 the list); pressed again, it cancels the command running or what is selected. Enter on an
-empty line repeats the last command. The list doesn't show while a command asks for a point
-or a value.</li>
+empty line repeats the last command.
+<ul>
+<li><b>The list of commands:</b> from two letters typed, it opens above the command line: the
+commands whose name, or a word in it, starts with what you typed ("lay" finds Layers and Hide
+layer, never Ladder), capitals and accents ignored. The command-line commands come first
+("Rotate   RO   (CAD)"), then the menus' commands, with their menu and shortcut ("Layers
+(Project)"), those you used last first; a short name or whole name typed exactly is the first
+row (AR: Array, before Arc). Commands you can't use now are left out. It doesn't show while a
+command asks for a point or a value.</li>
+<li><b>Running a row:</b> the highlighted row, the first to start, is the one <b>Enter</b>
+runs; Up and Down move the highlight, and a click runs a row. Space runs a row only after Up or
+Down (a name can have a space in it).</li>
+<li><b>With no list</b> (a name typed in one go, or pasted), Enter runs only a sure match: a
+short name, a command's whole name, or with three letters or more the start of only one
+command's name; otherwise nothing runs, the text stays selected and the command line says why
+("could be several commands").</li>
+<li><b>Whole names only:</b> commands that close a window or take something out (Exit, Close
+project, Close this window, Delete sheet, Delete, Cut) run only when you type their whole name,
+and are listed only then.</li>
+</ul></li>
 <li><b>Type anywhere.</b> Whatever you type goes to the command line unless a box that takes
 text has the focus (a name in the Properties panel, a search box, a cell being edited): no need
 to click the drawing first, even just after picking a sheet in the Sheets panel. Enter, Space
@@ -639,23 +644,28 @@ ready-made one. On a panel sheet with a scale the strip stays its size on paper.
 <h2 id="library">Symbols, footprints and parts (the library)</h2>
 <p>Your <b>library</b> is a folder of its own (<code>Documents\\KanzonasCAD Library</code> to
 start, or <code>data\\Library</code> beside the program in the portable version; <b>Library
-folder...</b> picks another, a OneDrive folder say). <b>Second library folder...</b> (Library
-menu) adds a second one, searched with the first: one shared with your team in a synced folder
-(OneDrive, SharePoint, Google Drive, Dropbox: their own apps sync it) and one of your own, say,
-or any two folders. Everything in the second shows "(second library)" in the Library panel; a
-name in both is the first library's. A block or part is always saved back to the library it is
-in; new ones go to the first, or to the second with <b>Save new blocks and parts to the second
-library</b> ticked (Library menu). A folder you can't write to (a read-only share) is used
-read-only: its blocks and parts are there to place, and saving one says why it can't. Cancel in
-the second folder's window offers to take it away (its files stay). It is kept apart from
-the program and from projects, so it lasts through updates and serves every project. Each
-project also keeps its own copy of the blocks it uses, so it opens the same anywhere, whatever
-happens to the library later. Each part is a file of its own in the library's <b>parts</b>
-folder, so two people adding parts to a library in a synced folder at the same time don't
-make the sync app keep a conflict copy; if it keeps one anyway ("... (Keith's PC).json"), the
-Library panel names it instead of listing the part twice. A library from before 0.21 keeps
-its parts in parts.json until a part is next saved or deleted, when they move to files of
-their own.</p>
+folder...</b> picks another, a OneDrive folder say). It is kept apart from the program and from
+projects, so it lasts through updates and serves every project. Each project also keeps its own
+copy of the blocks it uses, so it opens the same anywhere, whatever happens to the library
+later.</p>
+<ul>
+<li><b>Second library folder...</b> (Library menu) adds a second one, searched with the first:
+one shared with your team in a synced folder (OneDrive, SharePoint, Google Drive, Dropbox: their
+own apps sync it) and one of your own, say, or any two folders. Everything in the second shows
+"(second library)" in the Library panel; a name in both is the first library's. Cancel in the
+second folder's window offers to take it away (its files stay).</li>
+<li><b>Where saving goes:</b> a block or part is always saved back to the library it is in; new
+ones go to the first, or to the second with <b>Save new blocks and parts to the second
+library</b> ticked (Library menu).</li>
+<li><b>Read-only folders:</b> a folder you can't write to (a read-only share) is used
+read-only: its blocks and parts are there to place, and saving one says why it can't.</li>
+<li><b>A file for each part</b> in the library's <b>parts</b> folder, so two people adding
+parts to a library in a synced folder at the same time don't make the sync app keep a conflict
+copy; if it keeps one anyway ("... (Keith's PC).json"), the Library panel names it instead of
+listing the part twice.</li>
+<li><b>Libraries from before 0.21</b> keep their parts in parts.json until a part is next saved
+or deleted, when they move to files of their own.</li>
+</ul>
 <h3 id="schematic-symbols">Schematic symbols</h3>
 <ul>
 <li><b>Schematic symbols</b>: blocks with <b>pins</b> (where wires attach) and a <b>tag</b>.
@@ -1263,21 +1273,27 @@ number, left blank, and opens the copy in Edit block right away to be changed. S
 details (catalog number, series...) with Properties....</li>
 </ul>
 <p>Changing a built-in JIC symbol saves your own copy of the same name, which takes its place
-(Delete in the Library brings the built-in one back). After saving, if the project in the
-drawing tab (for Edit block, the one it was opened from) has copies of the block, KanzonasCAD
-asks <b>Update the copies of ... in ...?</b> Yes changes them in one step (Undo takes it back):
-they take the new drawing, a renamed block's copies take its new name, and their tags,
-descriptions, manufacturers and catalog numbers stay. Wires stay on the pins (matched by
-name; two pins of one name in their order) and stretch to where the pins moved; a wire on a pin that is gone stays where it was,
-and the command line says how many. No keeps the old drawing. Other projects keep their own
-copies of the block as they were. When a footprint's DIN rail point changed (its DIN RAIL text
+(Delete in the Library brings the built-in one back). After saving:</p>
+<ul>
+<li><b>Update the copies:</b> if the project in the drawing tab (for Edit block, the one it
+was opened from) has copies of the block, KanzonasCAD asks <b>Update the copies of ... in
+...?</b> Yes changes them in one step (Undo takes it back): they take the new drawing, a
+renamed block's copies take its new name, and their tags, descriptions, manufacturers and
+catalog numbers stay. No keeps the old drawing. Other projects keep their own copies of the
+block as they were.</li>
+<li><b>Their wires</b> stay on the pins (matched by name; two pins of one name in their order)
+and stretch to where the pins moved; a wire on a pin that is gone stays where it was, and the
+command line says how many.</li>
+<li><b>Copies on a DIN rail:</b> when a footprint's DIN rail point changed (its DIN RAIL text
 moved or erased, or the drawing whose middle it was changed) and copies of it sit on a DIN
 rail, it then asks <b>N copies of ... sit on a DIN rail. Keep them on it?</b> (on every sheet
 of the project). Yes moves each of them so its new rail point lands where its old one was,
 turned, flipped and sized as that copy is, in the same step as the update (one Undo takes back
 both); their labels go with them and wires on their pins follow as on a Move. No leaves them
-where they are, off the rail's centerline. Copies not on a rail are never moved. A block
-edited from the Library with no drawing open has no copies to update or move.</p>
+where they are, off the rail's centerline. Copies not on a rail are never moved.</li>
+<li><b>No drawing open:</b> a block edited from the Library with no drawing open has no copies
+to update or move.</li>
+</ul>
 <h3 id="update-blocks-from-library">Update blocks from library</h3>
 <p><b>Update blocks from library...</b> (Library menu) does the same for the blocks in the
 project shown that the library has differently: one of yours changed since it
@@ -1401,20 +1417,25 @@ skips it (Contacts and cross-references, below).</li>
 of page 11). When numbering would give a page its 100th device of one letter (a new device,
 Renumber sheet, Update numbers, a page renumbered, copies, a circuit or UDT placed, Import I/O
 list), it asks once for the whole change: <b>Switch the project to three-digit tag
-counts?</b> <b>Yes</b> retags the whole project in one step of its own (Undo takes it back):
+counts?</b>
+<ul>
+<li><b>Yes</b> retags the whole project in one step of its own (Undo takes it back):
 every tag numbering gave keeps its page and count in three digits (CR101 becomes CR1001; on page
 12, CR1201 becomes CR12001), the new devices get theirs (CR1100), and contacts, footprints and
-cross-references follow. A tag typed by hand stays as it is: a locked one, and an unlocked one
+cross-references follow.</li>
+<li><b>Tags typed by hand</b> stay as they are: a locked one, and an unlocked one
 not made as numbering makes them (an imported CR1 or MAIN, or another page's); when it reads as a three-digit tag
 (CR1005 typed on page 10 is page 1's 005 in three digits) its count is skipped, and so is the
-count of a tag a leftover contact holds. <b>No</b>
-leaves the new devices without a tag (CR?) and says why on the command line; it isn't asked
-again while the project is open. <b>Tag count digits</b> in Project properties
-(Schematic) switches the project either way at any time, retagging it the same way; to fewer
-digits only while no page has more of a letter than they count (it says so and keeps them).
-With three digits a page holds 999 of a letter; the 1,000th asks the same way whether to switch
-to <b>four-digit tag counts</b> (CR1001 becomes CR10001; the new one CR11000). With four, past
-9,999 a new device is left CR? and it says so.</li>
+count of a tag a leftover contact holds.</li>
+<li><b>No</b> leaves the new devices without a tag (CR?) and says why on the command line; it
+isn't asked again while the project is open.</li>
+<li><b>Tag count digits</b> in Project properties (Schematic) switches the project either way
+at any time, retagging it the same way; to fewer digits only while no page has more of a
+letter than they count (it says so and keeps them).</li>
+<li><b>Four digits:</b> with three digits a page holds 999 of a letter; the 1,000th asks the
+same way whether to switch to <b>four-digit tag counts</b> (CR1001 becomes CR10001; the new one
+CR11000). With four, past 9,999 a new device is left CR? and it says so.</li>
+</ul></li>
 </ul>
 <h3 id="device-copies">Copies</h3>
 <ul>
@@ -1521,20 +1542,25 @@ renumber or retag the coil, or move its sheet, and its contacts change with it.<
 to, and offers the nearest device with the contact's prefix (CR for a relay contact; this
 sheet first) that has no contact of that kind (NO or NC) yet, as a button:
 <code>pick CR1602 (6-D1, the nearest with no NO contact yet)</code>. When every one already
-has one, the nearest is offered. Type another tag (<code>M601</code>) to take that
-device, or <b>L</b> for a list of them (each with the contacts it already has, their pin
-numbers and where they are: <code>CR1602   6-D1   Relay coil   NO: 13-14 at 6-F3   NC:
-none</code>, so a relay with a spare can be picked, though it has one of that kind already),
-or <b>P</b> to <b>pick it on the drawing</b>: go to any sheet
-(the Sheets panel) and click the device (the pick box lights a device as you go over it;
-wires and other objects don't light up, as they can't be picked); you come back and the
-contact is placed, linked to it (Esc stops). A tag no device has yet is kept, and the contact links itself
-to the device you give that tag (typed on it: double-click it, or the Properties panel).
-<b>Enter</b> (or the <b>On its own</b> button; the prompt shows it as the default,
-<code>Belongs to &lt;on its own&gt;</code>) places it on its own, linked to no device
-(its reference shows <b>?</b>; double-click it to link it later), and so does a contact with
-no device in the project to offer. A Starter 3-pole is a device of its own with its own tag
-(M), not a contact of a coil: its auxiliary and overload contacts belong to it.</li>
+has one, the nearest is offered. The other answers:
+<ul>
+<li><b>A tag</b> (<code>M601</code>) takes that device. A tag no device has yet is kept, and
+the contact links itself to the device you give that tag (typed on it: double-click it, or the
+Properties panel).</li>
+<li><b>L</b> lists them, each with the contacts it already has, their pin numbers and where
+they are (<code>CR1602   6-D1   Relay coil   NO: 13-14 at 6-F3   NC: none</code>), so a relay
+with a spare can be picked, though it has one of that kind already.</li>
+<li><b>P</b> to <b>pick it on the drawing</b>: go to any sheet (the Sheets panel) and click the
+device (the pick box lights a device as you go over it; wires and other objects don't light up,
+as they can't be picked); you come back and the contact is placed, linked to it (Esc
+stops).</li>
+<li><b>Enter</b> (or the <b>On its own</b> button; the prompt shows it as the default,
+<code>Belongs to &lt;on its own&gt;</code>) places it on its own, linked to no device (its
+reference shows <b>?</b>; double-click it to link it later), and so does a contact with no
+device in the project to offer.</li>
+<li><b>Starters:</b> a Starter 3-pole is a device of its own with its own tag (M), not a
+contact of a coil: its auxiliary and overload contacts belong to it.</li>
+</ul></li>
 </ul>
 <h3 id="contact-blocks">Contact blocks</h3>
 <ul>
@@ -2160,21 +2186,25 @@ it should jump, on a crossing or anywhere else on it (over a symbol's line, say)
 found by itself). A mark placed by hand lights up as a small circle when the cursor is over
 it; select and Erase it to take it away.</li>
 <li><b>Two wires on one terminal</b> (double landing): start a wire on a pin that already has
-one, or end it there, and the new wire runs straight onto the pin like the first. Schematic
-settings, <b>A second wire on a pin leaves it on a 45-degree lead</b>, makes it leave the pin on
-a short 45-degree lead (1/4 inch on paper) and then run beside the first, as drawn by hand (to
-the side the cursor is on; a third wire takes the other side; the lead keeps its angle when the
-symbol moves); it is off to start. A wire coming from farther out arrives along the lead's way;
-one coming from beside the pin (a jumper from the pin just above it, S11 to S52) comes straight
-out of its own pin, straight down onto the lead's corner and down the lead, never past the
-corner and back; leaving such a pin to go back beside it does the same the other way. Drawing a second wire on a pin asks how it is numbered, as
-a tap does: <b>Enter</b> as the project numbers taps (with -1, -2: the wire on the pin's
-number -1), <b>S</b> the same number, <b>N</b> a number of its own; double-click it to change
-it later (Wire number window, <b>Tapped off</b>). A <b>Bus</b> started or ended on pins that already have
-wires does the same, each of its wires on its own lead, all bending the way the bus turns;
-one drawn in a single straight run has no turn to bend toward, so it keeps straight, both
-ends on their pins.
-Several wires on a pin get no dot: the pin is the connection.</li>
+one, or end it there, and the new wire runs straight onto the pin like the first. Several wires
+on a pin get no dot: the pin is the connection.
+<ul>
+<li><b>A 45-degree lead:</b> Schematic settings, <b>A second wire on a pin leaves it on a
+45-degree lead</b>, makes it leave the pin on a short 45-degree lead (1/4 inch on paper) and
+then run beside the first, as drawn by hand (to the side the cursor is on; a third wire takes
+the other side; the lead keeps its angle when the symbol moves); it is off to start. A wire
+coming from farther out arrives along the lead's way; one coming from beside the pin (a jumper
+from the pin just above it, S11 to S52) comes straight out of its own pin, straight down onto
+the lead's corner and down the lead, never past the corner and back; leaving such a pin to go
+back beside it does the same the other way.</li>
+<li><b>Its number:</b> drawing a second wire on a pin asks how it is numbered, as a tap does:
+<b>Enter</b> as the project numbers taps (with -1, -2: the wire on the pin's number -1),
+<b>S</b> the same number, <b>N</b> a number of its own; double-click it to change it later
+(Wire number window, <b>Tapped off</b>).</li>
+<li><b>A Bus</b> started or ended on pins that already have wires does the same, each of its
+wires on its own lead, all bending the way the bus turns; one drawn in a single straight run
+has no turn to bend toward, so it keeps straight, both ends on their pins.</li>
+</ul></li>
 <li><b>Junction dots</b>: a dot goes only where a wire taps off another: where <b>three or more
 wire ends meet</b>, or where a wire <b>ends on another wire's middle or bend</b> (a T), so that
 wires leave the point three or more ways. Two wires meeting end to end get no dot, straight or
@@ -2190,20 +2220,25 @@ sheet.</li>
 <ul>
 <li><b>Moving a symbol drags its wires</b>: the wire ends on its pins come along (Move, Rotate,
 Mirror, Scale, dragging it or its grip), staying straight across and up or down (a jog is added
-where needed), on every pin, two pins with the same name too (a drive's two GND). A dragged
-wire never runs through another symbol's pin or another wire's end on the way (that would wire
-it there): where the jog would, it takes another square way, clear of the symbols' drawings
-(in from the side of the pin, say), else a way round the symbols, square, as Wire draws it
-(even with "Wires go around the symbols in their way" off), each wire of a bus its
-own way, side by side, else a square way that steps out a little beside both of its ends,
-else any square way through the gaps between the pins and wire ends
-nearby (the shortest, with the fewest corners). A wire with another wire teed onto it, or a pin
-on its middle, keeps them: its way may come back in at any of them on its first runs. The way it
-takes stops just short of no pin or wire (one that would look joined and isn't). Only where no
-square way is clear does it take a straight slanted
-piece from the pin to the rest of the wire: tidy it afterward with grips or by drawing the
-wire again. Stretch does the same, also for a wire whose two ends it moved alike while its
-corners stayed outside the window. Select the wires too and they move with it instead.</li>
+where needed), on every pin, two pins with the same name too (a drive's two GND). Select the
+wires too and they move with it instead.
+<ul>
+<li><b>Clear of other pins:</b> a dragged wire never runs through another symbol's pin or
+another wire's end on the way (that would wire it there): where the jog would, it takes another
+square way, clear of the symbols' drawings (in from the side of the pin, say), else a way round
+the symbols, square, as Wire draws it (even with "Wires go around the symbols in their way"
+off), each wire of a bus its own way, side by side, else a square way that steps out a little
+beside both of its ends, else any square way through the gaps between the pins and wire ends
+nearby (the shortest, with the fewest corners). The way it takes stops just short of no pin or
+wire (one that would look joined and isn't).</li>
+<li><b>Tees and pins on it:</b> a wire with another wire teed onto it, or a pin on its middle,
+keeps them: its way may come back in at any of them on its first runs.</li>
+<li><b>No square way:</b> only where no square way is clear does it take a straight slanted
+piece from the pin to the rest of the wire: tidy it afterward with grips or by drawing the wire
+again.</li>
+<li><b>Stretch</b> does the same, also for a wire whose two ends it moved alike while its
+corners stayed outside the window.</li>
+</ul></li>
 <li><b>Placing a symbol on a wire</b> cuts the wire between the symbol's pins, as AutoCAD
 Electrical does: drop a contact onto a rung and it is wired in. The same goes for a symbol
 copied (Copy), moved (Move) or pasted (Ctrl+V) onto a wire: the wire is cut between its pins and
@@ -2660,18 +2695,24 @@ as device tags do.</li>
 of page 11). When numbering would give a page its 100th wire number (a wire drawn or cut, a
 symbol placed on a wire, Renumber sheet, Update numbers, a page renumbered, copies, a circuit
 or UDT placed), it asks once for the whole change: <b>Switch the project to three-digit wire
-numbers?</b> <b>Yes</b> renumbers the whole project in one step of its own (Undo takes it
+numbers?</b>
+<ul>
+<li><b>Yes</b> renumbers the whole project in one step of its own (Undo takes it
 back): every number numbering gave keeps its page and count in three digits (601 becomes 6001;
 on page 12, 1201 becomes 12001), taps and distribution outlets follow the number they come from
-(601-1 becomes 6001-1), and the new wires get theirs (1100). A number typed and locked stays as
-it is; when it reads as a count in three digits (1005 typed is page 1's 005) the wire that had
-that count takes the lowest free one. <b>No</b> leaves the new wires without a number and says
-why on the command line; it isn't asked again while the project is open. With three digits the
-1,000th wire of a page asks the same way about <b>four-digit wire numbers</b> (6001 becomes
-60001). <b>Wire number digits</b> in Project properties (Schematic) sets 2, 3 or 4 at any time,
+(601-1 becomes 6001-1), and the new wires get theirs (1100).</li>
+<li><b>Locked numbers:</b> a number typed and locked stays as it is; when it reads as a count
+in three digits (1005 typed is page 1's 005) the wire that had that count takes the lowest free
+one.</li>
+<li><b>No</b> leaves the new wires without a number and says why on the command line; it
+isn't asked again while the project is open.</li>
+<li><b>Wire number digits</b> in Project properties (Schematic) sets 2, 3 or 4 at any time,
 renumbering the same way; fewer digits only while no page has more wires numbered by page than
-they count (it says so and keeps them). With four, past 9,999 the new wires are left
-unnumbered and it says so. Wires numbered by a PLC point's address aren't counted.</li>
+they count (it says so and keeps them).</li>
+<li><b>Four digits:</b> with three digits the 1,000th wire of a page asks the same way about
+<b>four-digit wire numbers</b> (6001 becomes 60001). With four, past 9,999 the new wires are
+left unnumbered and it says so. Wires numbered by a PLC point's address aren't counted.</li>
+</ul></li>
 </ul>
 <h3 id="distribution-blocks">Distribution blocks</h3>
 <ul>
@@ -3148,22 +3189,29 @@ untick it.</p>
 <p><b>Number terminal footprints</b> (TERMNUM, NTF; Panel tab: Terminals; Terminals menu) numbers a
 strip's terminal block footprints in one go, in order along their DIN rail: select the
 footprints (a window across the rail; anything else selected is left alone), then the
-command. They must be one strip's: each tagged TB901, say, or linked to the Terminal strip
-TB901; with no tag on any, it asks for the strip's tag. Some numbered already: it asks
-<b>Renumber</b> them in the new order, or <b>Skip</b> them, their numbers kept (Enter: Skip).
-Then the first number: Enter for the lowest no other footprint of the strip has, or type one.
-They are numbered left to right on a rail that runs across, top to bottom on one that runs
+command.</p>
+<ul>
+<li><b>One strip's:</b> they must be one strip's: each tagged TB901, say, or linked to the
+Terminal strip TB901; with no tag on any, it asks for the strip's tag.</li>
+<li><b>Some numbered already:</b> it asks <b>Renumber</b> them in the new order, or
+<b>Skip</b> them, their numbers kept (Enter: Skip).</li>
+<li><b>The first number:</b> Enter for the lowest no other footprint of the strip has, or type
+one. A number another footprint of the strip has is passed over, so no two have one
+number.</li>
+<li><b>The order:</b> left to right on a rail that runs across, top to bottom on one that runs
 up and down (whichever end the rail was drawn from, however each footprint is turned: by
 where it clips onto the rail), the top rail first when there are several, and footprints on
 no rail after them by position (left to right, or top to bottom when they spread taller
-than wide). A number another footprint of the strip has is passed over, so no two have one
-number. Each becomes that terminal of the strip, TB901-1, TB901-2..., as if typed when placed:
-linked to the strip's Terminal strip symbol when there is one, and to the schematic terminal
-of its number when that is drawn (its wires then label it: Terminal wire labels). One Undo
-step. The command line says how many were numbered, how many a schematic terminal stands
-behind and which numbers have none yet (place those terminals on the schematic and they link
-by their number), and any two footprints on top of each other (numbered one after the
-other: erase one).</p>
+than wide).</li>
+<li><b>What each becomes:</b> that terminal of the strip, TB901-1, TB901-2..., as if typed
+when placed: linked to the strip's Terminal strip symbol when there is one, and to the
+schematic terminal of its number when that is drawn (its wires then label it: Terminal wire
+labels). One Undo step.</li>
+<li><b>The report:</b> the command line says how many were numbered, how many a schematic
+terminal stands behind and which numbers have none yet (place those terminals on the
+schematic and they link by their number), and any two footprints on top of each other
+(numbered one after the other: erase one).</li>
+</ul>
 <p><b>A terminal footprint without pins:</b> when a footprint whose block has no pins becomes a
 strip's terminal (its Terminal number typed, placed as TB1-4, or Number terminal footprints),
 the command line says so once per block (not for every footprint, until you restart): its
@@ -3730,20 +3778,25 @@ too: Yes replaces each one's own choice of lines, in the same step (Undo takes i
 of its own (Block properties..., <b>Label lines</b>: a size beside Tag, Part number, each
 rating and the rest, and any other line the drawing's copies show, such as an attribute of their
 device or a joined line (one made of several attributes, as an IP address: see Joined lines); in inches on paper; blank takes the project's Footprint
-label height),
-and a placed copy can have its own over its block's: double-click it, and in <b>Shown on
-it</b> set a line's <b>Text size</b> (blank: the block's, its size shown grayed, else the
-project's). A line takes its copy's size, then its block's, then the project's: changing the
-project's height changes only the lines with no size of their own. The sizes are on paper, so
-on a 1:4 panel sheet they are drawn four times larger and print the size you typed. With other
-footprints selected too, <b>Also the other selected footprints</b> gives them the sizes you
-changed in one step (their other sizes stay). Lines of different sizes stack without
-overlapping, each line as tall as its own text. Saving the block to your library and <b>Update
-blocks from library</b> bring a block's sizes into a project like its other changes.
-Lines hidden and shown again (the Footprint label menu, the attributes window's or the
-Properties panel's Shown on it) come back at the size they should be, even with every line
-of a footprint hidden while the project's height or the sheet's scale changed (up to 0.25
-such a footprint's lines came back at the old height, or larger or smaller than the others).</li>
+label height).
+<ul>
+<li><b>On a placed copy:</b> double-click it, and in <b>Shown on it</b> set a line's <b>Text
+size</b> (blank: the block's, its size shown grayed, else the project's). A line takes its
+copy's size, then its block's, then the project's: changing the project's height changes only
+the lines with no size of their own.</li>
+<li><b>On paper:</b> the sizes are on paper, so on a 1:4 panel sheet they are drawn four times
+larger and print the size you typed. Lines of different sizes stack without overlapping, each
+line as tall as its own text.</li>
+<li><b>Also the other selected footprints</b> (with other footprints selected too) gives them
+the sizes you changed in one step (their other sizes stay).</li>
+<li><b>The library:</b> saving the block to your library and <b>Update blocks from library</b>
+bring a block's sizes into a project like its other changes.</li>
+<li><b>Hidden lines</b> hidden and shown again (the Footprint label menu, the attributes
+window's or the Properties panel's Shown on it) come back at the size they should be, even with
+every line of a footprint hidden while the project's height or the sheet's scale changed (up to
+0.25 such a footprint's lines came back at the old height, or larger or smaller than the
+others).</li>
+</ul></li>
 <li><b>Turning a line:</b> in the same window, each line's <b>Angle</b> turns it on that copy; it
 then turns with the footprint (Rotate). A line is kept readable: turned to 180 it is drawn at
 0, and 270 at 90, on the same spot, so it reads from the bottom or the right, as the
