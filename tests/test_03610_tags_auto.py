@@ -240,18 +240,17 @@ class TagsAutoTest(unittest.TestCase):
         self.assertEqual([self.tag(right_high), self.tag(left_low)], ["CR101", "CR102"])
 
 
-    def test_title_block_strip_renumbers_in_the_new_zones(self):
+    def test_title_block_strip_leaves_line_by_line_tags_alone(self):
         # (a bottom strip title block put in leaves a device low on the page outside every
-        # zone: numbered first, in the zones as the strip leaves them in that step; seed
-        # 36996, step 301)
+        # zone; seed 36996, step 301, numbered it first while the order went by zone. Line by
+        # line, zones don't count: the higher device stays first)
         high = self.place("3,9")
         low = self.place("12,1")
         self.assertEqual([self.tag(high), self.tag(low)], ["CR101", "CR102"])
         with self.p.edit("Title blocks") as ed:
             ed.project_settings({"tb_position": "bottom"})
         self.assertIsNone(self.s.zone_at(12.0, 1.0))
-        self.assertEqual([self.tag(low), self.tag(high)], ["CR101", "CR102"])
-
+        self.assertEqual([self.tag(high), self.tag(low)], ["CR101", "CR102"])
 
 if __name__ == "__main__":
     unittest.main()

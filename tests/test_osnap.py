@@ -20,6 +20,9 @@ class OsnapTest(unittest.TestCase):
             ed.add(self.s, M.Polyline([(12, 2), (16, 2), (16, 6), (12, 6)], True))
 
     def tearDown(self):
+        # (the snap menu stores the running snaps in the settings, which other test files
+        # of this process read: put them back as a new window has them)
+        self.win.settings.remove("osnap_modes")
         self.p.saved_at = len(self.p.undo_stack)
         self.win.close()
 
@@ -102,6 +105,9 @@ class TrackingTest(unittest.TestCase):
             ed.add(self.s, M.Line((10, 4), (10, 9)))         # would meet the first at (10, 2)
 
     def tearDown(self):
+        # (the snap menu stores the running snaps in the settings, which other test files
+        # of this process read: put them back as a new window has them)
+        self.win.settings.remove("osnap_modes")
         self.p.saved_at = len(self.p.undo_stack)
         self.win.close()
 

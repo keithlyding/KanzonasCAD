@@ -287,8 +287,8 @@ uses unless it has its own (8 rows, A to H, and 10 columns to start), the device
 (changing it resizes every tag without a size of its own: see The Properties panel), <b>Tag count digits</b> (2, 3 or 4: CR101, CR1001 or CR10001,
 for pages with more than 99, or 999, devices of one letter; see Device tags), <b>Wire number
 digits</b> (2, 3 or 4: 601, 6001 or 60001 on page 6; see Wire numbers), the <b>Numbering
-order</b> of every sheet that doesn't choose its own (Across, then down to start; see Device
-tags), <b>Number tags automatically</b> (see Device tags), <b>Wire numbers placed</b> (Above
+order</b> of every sheet that doesn't choose its own (Across, then down, line by line, to
+start; see Renumber sheet), <b>Number tags automatically</b> (see Device tags), <b>Wire numbers placed</b> (Above
 the wire to start, or In line; see Wire numbers), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
 letters device tags are made of: changing it can ask to retag the unlocked devices, see IEC
 60617 symbols), and the symbol color.</li>
@@ -1366,10 +1366,13 @@ across, or <b>along the wires</b>. The project sets it (Project properties, Sche
 <b>Numbering order</b>, Across, then down to start) for every sheet that doesn't choose its own
 (Sheet properties: <b>Numbering order</b>, As the project to start, or one of the three).
 Changing either renumbers nothing by itself: Renumber sheet and Update numbers (renumbering)
-then number in it. A project saved before there was a
-project setting opens numbering exactly as it did: the project takes the order most of its
-sheets had (across then down, or down then across), those sheets follow it, and the others keep
-theirs as their own. Locked tags stay and their numbers are skipped. Only devices hold numbers: a footprint, contact or power section carrying a device's
+then number in it.</li>
+<li><b>Across, then down:</b> line by line, as AutoCAD Electrical numbers: from the top of the
+sheet down, and from the left along each line; zones don't count.</li>
+<li><b>Down, then across:</b> down each ladder rung by rung, left to right along each rung,
+then the next ladder to the right; what is on no ladder goes down its zone column, from the top,
+then the next column.</li>
+<li><b>Locked tags:</b> they stay, and their numbers are skipped. Only devices hold numbers: a footprint, contact or power section carrying a device's
 tag takes the device's new tag, and never makes it skip one.</li>
 <li><b>Along the wires</b> follows a bus however it winds round the sheet (right along the top
 row, down the side and back left along the next, say). <b>Numbering source</b> (NUMSOURCE;
@@ -1388,6 +1391,9 @@ order or go across and down is a project setting (Project properties, Schematic:
 numbers follow the tags' numbering order</b>, on to start) that a sheet can override (Sheet
 properties: <b>Wire numbers in</b>: as the project, the tags' order, or across, then
 down).</li>
+<li><b>A project from before 0.31:</b> one saved before there was a project setting opens
+with the order most of its sheets had (across then down, or down then across); those sheets
+follow it, and the others keep theirs as their own.</li>
 </ul>
 <h3 id="update-numbers-and-cross-references">Update numbers and cross-references</h3>
 <ul>
@@ -1743,8 +1749,10 @@ with one contact selected), a symbol's <b>Location</b>, a terminal's <b>Wires le
 this tag</b> and <b>No footprint needed</b>. Then <b>Text lines</b>: for a symbol, its tag and
 each attribute it can show, with <b>Shown</b>, its <b>Text size</b> on paper and its
 <b>Angle</b>. Leave Text size blank and the text takes its usual size, shown grayed in the
-box: the project's Tag height (Project properties) for the tag, or its block's (Edit block)
-for an attribute. A size typed there belongs to that copy, and is set on every selected symbol
+box with whose it is: the project's Tag height (Project properties) for the tag, or its
+block's (Edit block) for an attribute, such as <i>0.06, the block's</i>. A copy brought from a
+sheet of another scale prints at another size, and the box says both: <i>0.03 (the block's
+0.06)</i>. A size typed there belongs to that copy, and is set on every selected symbol
 at once. It stays the same on paper when the project's Tag height or the sheet's scale
 changes; clear it to go back. Pin names keep the tag height. For a footprint, each line it can show (Tag, Part number, Description,
 Block name and its ratings) with <b>Shown</b>, its <b>Text size</b> on paper (blank: its
@@ -3397,12 +3405,14 @@ block (at the left and above it, nothing on it) fits.</li>
 scale, so the sheet prints at its paper size (PDF) with the drawing at that scale. DXF
 exports hold the real-size drawing with the border enlarged around it, as AutoCAD drawings
 in model space do.</li>
-<li>Text, multi-line text, tags, cross-references, wire numbers, leaders and dimension text
-you make in KanzonasCAD are <b>paper-sized</b>: new text at 1/8 inch prints 1/8 inch high
+<li>Text, multi-line text, tags, a symbol's attributes, cross-references, wire numbers,
+leaders and dimension text you make in KanzonasCAD are <b>paper-sized</b>: new text at 1/8 inch prints 1/8 inch high
 whatever the scale. Changing a sheet's scale changes their heights with it (in one undoable
-step). Text, dimensions and leaders that came with a DXF or DWG are <b>drawing-sized</b>: the
+step). A symbol's attributes print at the size its block gives them (Edit block), as its tag
+prints at the project's Tag height.
+Text, dimensions and leaders that came with a DXF or DWG are <b>drawing-sized</b>: the
 program that drew them sized them for the drawing, so they keep their size in it when the
-scale changes. In Sheet scale..., untick <b>Text and dimensions keep their size on paper</b>
+scale changes; so do the tags and attributes of the symbols that came with one. In Sheet scale..., untick <b>Text and dimensions keep their size on paper</b>
 to change no text at all (for a drawing imported before version 0.15.2, whose text isn't
 marked as drawing-sized).</li>
 <li>Footprints aren't scaled by hand on a panel sheet (Scale leaves them out and says so):

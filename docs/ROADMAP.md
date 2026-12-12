@@ -734,6 +734,16 @@ nobody understands).
     the other attributes as needed"; asked: lines under the tag) and **Joined lines on
     symbols** (asked: as footprints, IP = {IPNET}.{IPHOST}): `Insert.extra_keys`, kept in
     `Insert.label`, unticked to start; each line has a grip.
+  - **Numbering line by line** (0.37.5, the owner, Dec 12 2026: "Just change it ... give a big
+    warning that it may change tag numbers"): Across, then down goes by height, then from the
+    left, zones not counted, as AutoCAD Electrical's "Left to right, moving down"; Down, then
+    across down each ladder rung by rung, then the next (asked: "However Autocad electrical
+    does it"). For every project; the release notes warn at the top and bottom.
+  - **Symbol attributes paper-sized** (0.37.4, the owner, Dec 12 2026, asked about the block
+    editor's 0.06 shown as "0.03 block" on a page at 1:2: "Both (C)"): a symbol's attributes
+    print at their block's size on any sheet scale, as its tag does (one from a DXF keeps its
+    drawn size), and the Properties panel's blank sizes say whose they are ("0.06, the
+    block's").
   - **Edit commands let go** (0.37.2, the owner, Dec 12 2026: Copy first, "after copying, the
     object being copied needs to get unselected automatically"; asked whether the others should
     too: "Yes, all of them"): Move, Copy, Rotate, Scale, Mirror and Array end with nothing

@@ -86,8 +86,8 @@ class DeleteDotTest(Base):
         again = M.Project.from_dict(json.loads(json.dumps(self.p.to_dict())))
         s2 = again.sheet_by_id(self.s.id)
         self.assertEqual(wires.junctions(s2), [])
-        from kanzonascad.render import _dots_path
-        self.assertTrue(_dots_path(s2, lambda box: True).isEmpty())
+        from kanzonascad.render import _dot_points
+        self.assertEqual(_dot_points(s2, lambda box: True), [])
 
     def test_nothing_there(self):
         self.draw([(2.0, 4.0), (8.0, 4.0)])

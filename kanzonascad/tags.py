@@ -378,28 +378,43 @@ def wire_walk(sheet):
 
 
 def order_key(sheet, how):
-    """Sorting key of a point for a sheet's numbering order (by zone, then position; along
-    the wires: by wire_walk, the points it doesn't reach after, by zone). key(p, pins): a
-    symbol's key is its first pin's in the walk."""
-    rows = {n: i for i, n in enumerate(sheet.row_labels())}
-    cols = {n: i for i, n in enumerate(sheet.col_labels())}
+    """Sorting key of a point for a sheet's numbering order, as AutoCAD Electrical numbers (the
+    owner, Dec 12 2026: "Just change it ... Make sure you give a big warning that it may change
+    tag numbers"; asked how down then across should go: "However Autocad electrical does it"):
+    across then down: line by line, from the top (on the sheet as laid out), then from the
+    left, zones not counted (up to 0.37.4 by zone, so a wire in the next zone over came after
+    one lower down in the first). Down then across: down each ladder, rung by rung, from the
+    left along each, then the next ladder; points on no ladder down each zone column, then
+    from the left. Along the wires: by wire_walk, the points it doesn't reach after, across
+    then down. key(p, pins): a symbol's key is its first pin's in the walk."""
     walk = wire_walk(sheet) if how == "wires" else None
+    if how == "down":
+        cols = {n: i for i, n in enumerate(sheet.col_labels())}
+        ladders = sheet.ladders()
 
-    def zone(p):
-        z = sheet.zone_at(p[0], p[1])
-        r = rows.get(z[0], 0) if z else 0
-        c = cols.get(z[1], 0) if z else 0
-        if how == "down":
-            return (c, r, -p[1], p[0])
-        return (r, c, -p[1], p[0])
+        def place(p):
+            x, y = sheet.unturn(p[0], p[1])
+            for i, lad in enumerate(ladders):
+                r = lad.rung_at(p)
+                if r is not None:
+                    z = sheet.zone_at(lad.a[0], lad.a[1])
+                    (ux, uy), _d = lad._axes()
+                    along = (p[0] - lad.a[0]) * ux + (p[1] - lad.a[1]) * uy
+                    return (cols.get(z[1], 0) if z else 0, 0, i, r, round(along, 6))
+            z = sheet.zone_at(p[0], p[1])
+            return (cols.get(z[1], 0) if z else 0, 1, 0, round(-y, 6), round(x, 6))
+    else:
+        def place(p):
+            x, y = sheet.unturn(p[0], p[1])
+            return (round(-y, 6), round(x, 6))
 
     def key(p, pins=()):
         if walk is not None:
             got = [walk[_rk(q)] for q in list(pins) + [p] if _rk(q) in walk]
             if got:
-                return (0, min(got), 0.0, 0.0)
-            return (1,) + zone(p)
-        return zone(p)
+                return (0, min(got))
+            return (1,) + place(p)
+        return place(p)
     return key
 
 

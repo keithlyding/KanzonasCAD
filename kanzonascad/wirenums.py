@@ -777,8 +777,10 @@ def _summary(sheet, how, taps_mode, width, term_mode="own"):
     if got is not None and got[0] == sig:
         return got[1]
     roots = _sheet_groups(sheet, taps_mode != "same")
-    zsig = sig[1:] + (sheet.scale, sheet.reserve) + (
-        (sheet.version,) if how == "wires" else ())
+    zsig = sig[1:] + (sheet.scale, sheet.reserve, sheet.rotation) + (
+        (sheet.version,) if how == "wires" else ()) + (
+        tuple((lad.a, lad.b, lad.rungs, lad.spacing) for lad in sheet.ladders())
+        if how == "down" else ())       # (down then across goes down each ladder: 0.37.5)
     cache = getattr(sheet, "_num_keys", None)
     if cache is None or cache[0] != zsig:
         cache = sheet._num_keys = (zsig, {})

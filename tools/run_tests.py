@@ -4,8 +4,11 @@
     python tools/run_tests.py [-j N]
 
 Every tests/test_*.py runs, in groups handed out to N processes (default: the number of
-processors, at most 4) as each finishes its last group; the biggest files go first, so a slow one
-doesn't start last. Each process is an ordinary `python -m unittest tests.test_a tests.test_b ...`
+processors, at most 4) as each finishes its last group. The groups are about the same size in
+bytes of test files (a rough guess at how long they take), each a mix of big and small files: up
+to 0.37.1 each group was a run of neighbours by size, so the first held the 28 biggest files and
+took as long as all the others together (1,073 of 1,077 s on Linux, 4,732 of 4,739 s on Windows,
+the other processes waiting). Each process is an ordinary `python -m unittest tests.test_a tests.test_b ...`
 (tests/__init__.py tears Qt down at its exit and gives it its own settings file, library and
 recovery folder), so nothing is shared between them. It fails when any group fails, and when the
 groups together ran fewer tests than unittest discover finds (a file whose import failed)."""
@@ -22,19 +25,26 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def test_modules():
-    """tests.test_* module names, the biggest file first (a rough guess at the slowest)."""
+    """[(tests.test_* module name, its file's size in bytes)], the biggest file first."""
     folder = os.path.join(ROOT, "tests")
     names = [f[:-3] for f in os.listdir(folder) if f.startswith("test_") and f.endswith(".py")]
-    names.sort(key=lambda n: (-os.path.getsize(os.path.join(folder, n + ".py")), n))
-    return ["tests." + n for n in names]
+    sized = [("tests." + n, os.path.getsize(os.path.join(folder, n + ".py"))) for n in names]
+    sized.sort(key=lambda m: (-m[1], m[0]))
+    return sized
 
 
 def groups(mods, jobs):
-    """mods in about four groups per process, each group a run of neighbours in mods (so the
-    biggest files make up the first groups)."""
+    """mods [(name, size)] in about four groups per process, of about the same total size: each
+    file, the biggest first, goes to the group with the least so far. The group with the most
+    comes first."""
     n = max(1, min(len(mods), jobs * 4))
-    size = -(-len(mods) // n)
-    return [mods[k:k + size] for k in range(0, len(mods), size)]
+    bins = [[0, k, []] for k in range(n)]
+    for name, size in mods:
+        least = min(bins)
+        least[0] += size
+        least[2].append(name)
+    bins.sort(key=lambda b: (-b[0], b[1]))
+    return [b[2] for b in bins if b[2]]
 
 
 def discovered():
