@@ -6,6 +6,15 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.6
+
+**New**
+- Wire numbers in line, as AutoCAD Electrical draws them: Project properties, Schematic,
+  Wire numbers placed: In line puts each number in its wire, with a gap round it (on the
+  screen, printed, and in a DXF). Above the wire stays the default.
+- A sheet can choose its own (Sheet properties: Wire numbers placed), and so can a wire
+  (Properties or its Wire number window: Number placed), for every wire of its number.
+
 ## 0.37.2
 
 **New**

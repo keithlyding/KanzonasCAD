@@ -4294,6 +4294,53 @@ def numbers_clear_of_xrefs(project, sheet):
         CHECKED["wire numbers clear of cross-references"] += 1
 
 
+def inline_numbers(project, sheet):
+    """(0.37.6) Wire numbers in line: each gap wirenums.label_gaps gives is round one of the
+    numbers shown, centered on it, longer than it is along the wire, and centered on a piece of a
+    wire with that number placed in line (worked out here: the wire's own choice, else its
+    sheet's, else the project's, else above); a sheet whose numbered wires are all above has
+    no gap."""
+    import math
+    from kanzonascad import wirenums
+    shown = {id(t) for t in wirenums.labels(project, sheet)}
+    gaps = wirenums.label_gaps(project, sheet)
+
+    def spot(w):
+        for got in (w.num_spot, sheet.num_spot, project.settings.get("wire_num_spot")):
+            if got in ("above", "inline"):
+                return got
+        return "above"
+    for (cx, cy), u, half, _lay, t in gaps:
+        assert id(t) in shown, "a gap round %r, a number not shown" % t.text
+        x0, y0, x1, y1 = t.bbox()
+        assert abs((x0 + x1) / 2 - cx) < 1e-6 and abs((y0 + y1) / 2 - cy) < 1e-6, \
+            "in-line number %r not centered in its gap at (%.4f, %.4f)" % (t.text, cx, cy)
+        along = (y1 - y0) if abs(u[1]) > abs(u[0]) else (x1 - x0)
+        assert half > along / 2.0, "the gap round %r is shorter than the number" % t.text
+        on = False
+        for w in sheet.wires():
+            if w.num != t.text or spot(w) != "inline":
+                continue
+            for a, b in zip(w.points, w.points[1:]):
+                L = math.hypot(b[0] - a[0], b[1] - a[1])
+                if L < 1e-9:
+                    continue
+                ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+                d = (cx - a[0]) * ux + (cy - a[1]) * uy
+                off = abs((cx - a[0]) * uy - (cy - a[1]) * ux)
+                if off < 1e-6 and abs(ux * u[1] - uy * u[0]) < 1e-6 and -1e-6 <= d <= L + 1e-6:
+                    on = True
+                    break
+            if on:
+                break
+        assert on, "in-line number %r at (%.4f, %.4f) is on no in-line wire of that number" % (
+            t.text, cx, cy)
+        CHECKED["in-line numbers centered in a gap on their wire"] += 1
+    if all(spot(w) == "above" for w in sheet.wires() if w.num):
+        assert not gaps, "gaps in wires whose numbers are all above"
+        CHECKED["numbers above: no gap"] += 1
+
+
 def gauge_label_choices(project, sheet):
     """(0.36.11) Each wire's gauge label as its own choices say, worked out here from the wire,
     its layer and the project: its gauge where Gauge in its label is Shown, or as its layer

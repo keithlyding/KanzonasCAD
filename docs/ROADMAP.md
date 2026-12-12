@@ -739,6 +739,10 @@ nobody understands).
     too: "Yes, all of them"): Move, Copy, Rotate, Scale, Mirror and Array end with nothing
     selected, as AutoCAD does (by Enter or Esc); Stretch and Offset already started with
     nothing selected.
+  - **Wire numbers in line** (0.37.6, the owner, Dec 12 2026: as AutoCAD Electrical's
+    in-line wire numbers): Project properties, Schematic, Wire numbers placed (Above the wire
+    to start, or In line); a sheet's own and a wire's own; in line, a gap round the number,
+    drawn, printed and cut in a DXF.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

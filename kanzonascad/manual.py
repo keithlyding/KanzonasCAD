@@ -253,8 +253,10 @@ every sheet; the type brings up the matching ribbon tab and shows in the Sheets 
 panels), page number and, if it differs from the project's, its own revision, and its
 default <b>wire layer</b> (the layer new wires on it go on: as the project, or one of its own;
 see Colors and layers), its <b>Numbering order</b> (as the project, or its own: see Device
-tags), its <b>References</b> (as the project, Grid or Ladder: see Ladders), and
-how its <b>Tap numbers end in</b> (as the project, -1, a or -a: see Wire numbers).
+tags), its <b>References</b> (as the project, Grid or Ladder: see Ladders),
+how its <b>Tap numbers end in</b> (as the project, -1, a or -a: see Wire numbers), and
+its <b>Wire numbers placed</b> (As the project, Above the wire or In line: see Wire
+numbers).
 Its size and zones are the project's unless you tick "This sheet has its own size and zones";
 then set how many columns run along the top and the first one's number (11 makes a sheet
 continue 11 to 20), and how many rows run down the left and the first one's letter. Grid
@@ -286,7 +288,8 @@ uses unless it has its own (8 rows, A to H, and 10 columns to start), the device
 for pages with more than 99, or 999, devices of one letter; see Device tags), <b>Wire number
 digits</b> (2, 3 or 4: 601, 6001 or 60001 on page 6; see Wire numbers), the <b>Numbering
 order</b> of every sheet that doesn't choose its own (Across, then down to start; see Device
-tags), <b>Number tags automatically</b> (see Device tags), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
+tags), <b>Number tags automatically</b> (see Device tags), <b>Wire numbers placed</b> (Above
+the wire to start, or In line; see Wire numbers), the <b>Symbol standard</b> (JIC/NFPA or IEC 60617, and the
 letters device tags are made of: changing it can ask to retag the unlocked devices, see IEC
 60617 symbols), and the symbol color.</li>
 <li><b>Panel</b> (also <b>Panel settings...</b>): the footprint and dimension colors,
@@ -1752,7 +1755,8 @@ another wire has asks whether it is a cross-reference, as the Wire number window
 <b>Lock number</b>, <b>Named by device</b> and the <b>Label at</b> each end on a device (see
 Ethernet cables named by device), its <b>Gauge</b> (blank: its layer's), <b>Gauge in its
 label</b> (as its layer, shown or off: see Wire gauge and color), <b>Color in its label</b> (as the
-project, shown or off: Wire color label) and its length.</li>
+project, shown or off: Wire color label), <b>Number placed</b> (As the sheet, Above the wire or
+In line: see Wire numbers) and its length.</li>
 <li><b>Text</b>: its wording and <b>Height</b> on paper (a multi-line note's lines are shown;
 double-click it to edit them). <b>Line</b>: its <b>Length</b> (kept from its first point) and
 <b>Angle</b>. <b>Circle</b>: its <b>Radius</b>. Other kinds (dimensions, hatches, leaders,
@@ -2296,6 +2300,16 @@ properties, Schematic: <b>Number near both ends of wires longer than</b>; Off fo
 <ul>
 <li><b>One number per connected wire</b>: wires joined end to end share it. A symbol's pins
 don't join wires, so the number changes through a device or a terminal.</li>
+<li><b>In line:</b> Project properties, Schematic: <b>Wire numbers placed</b>, <b>Above the
+wire</b> to start, or <b>In line</b>: each number sits in its wire, centered on it, with a gap
+round it, as AutoCAD Electrical's in-line wire numbers. The gap is drawn and printed, and cut
+out of the wire in a DXF.</li>
+<li><b>Where an in-line number goes:</b> along its wire to the first spot nothing else
+crosses, as a number above moves; with none, it stays at the first. It is never set off to
+the side.</li>
+<li><b>A sheet's or a wire's own:</b> Sheet properties: <b>Wire numbers placed</b> (As the
+project to start); a wire's Properties or its Wire number window (double-click it):
+<b>Number placed</b> (As the sheet to start), set for every wire of its number.</li>
 </ul>
 <h3 id="wires-leaving-a-terminal">Wires leaving a terminal</h3>
 <ul>

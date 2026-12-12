@@ -643,8 +643,11 @@ class SheetRenderer:
             refs = [text_item(t) for t in (xrefs.text_item(x) for x in shown) if keep(t.bbox())]
             # (each with the layers it shows: a wire number its wire's, a gauge label its
             # wires'; drawn while one of them is, hidden or left off a print with them)
+            # (an in-line number is drawn after its gap is wiped out of the wire, _paint_jumps)
+            inl = {id(g[4]) for g in wirenums.label_gaps(self.project, self.sheet)}
             items = [(text_item(t), (t.layer,))
-                     for t in wirenums.labels(self.project, self.sheet) if keep(t.bbox())]
+                     for t in wirenums.labels(self.project, self.sheet)
+                     if id(t) not in inl and keep(t.bbox())]
             items += [(text_item(t), lays) for t, lays in self._gauge_layers()
                       if keep(t.bbox())]
             self._xrefs = ((shown, nums), (refs, items))
@@ -866,12 +869,37 @@ class SheetRenderer:
             painter.setPen(Qt.NoPen)
         self._paint_jumps(painter, pen_width)
 
+    def _paint_gaps(self, painter, pen_width, gaps):
+        """In-line wire numbers (wirenums.labels): the gap round each wiped out of its wire in
+        the paper's color, then the number drawn in it; drawn while its wire's layer is."""
+        layers = self.project.layers
+        shown = [g for g in gaps if self.drawn(layers.get(g[3])) and self._keeps(g[4].bbox())]
+        if not shown:
+            return
+        cosmetic = pen_width == 0
+        wipe = QPen(self.pal.paper, 4 if cosmetic else pen_width * 4)
+        wipe.setCosmetic(cosmetic)
+        wipe.setCapStyle(Qt.FlatCap)
+        painter.setPen(wipe)
+        painter.setBrush(Qt.NoBrush)
+        for (cx, cy), u, half, _lay, _t in shown:
+            painter.drawLine(QPointF(cx - u[0] * half, cy - u[1] * half),
+                             QPointF(cx + u[0] * half, cy + u[1] * half))
+        outlines = pen_width != 0 or painter.device().paintEngine().type() not in (
+            QPaintEngine.Raster, QPaintEngine.OpenGL2)
+        view = None if outlines else visible_rect(painter)
+        color = self.pal.color(self.project, M.Text((0, 0), "", 0.1, layer="SYMBOLS"))
+        draw_texts(painter, [text_item(g[4]) for g in shown], color, outlines, view)
+
     def _paint_jumps(self, painter, pen_width):
         """Wire crossings drawn as gaps or loops (crossings.py): the jumping wire is wiped
         across the crossing in the paper's color, the crossed wire drawn again through it, and
         a loop's half circle added."""
-        from . import crossings
+        from . import crossings, wirenums
         jumps = crossings.jumps(self.project, self.sheet)
+        gaps = wirenums.label_gaps(self.project, self.sheet)
+        if gaps:
+            self._paint_gaps(painter, pen_width, gaps)
         if not jumps:
             return
         from . import wirelayers

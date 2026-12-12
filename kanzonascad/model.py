@@ -169,6 +169,9 @@ DEFAULT_SETTINGS = {
     # imported, its tags already on drawings
     "tags_auto": False,
     "wire_number_height": 0.08,
+    # wire numbers above their wire (left of it upright) or "inline": in the wire, a gap
+    # round each (Wire.num_spot; a sheet's Sheet.num_spot)
+    "wire_num_spot": "above",
     "dim_height": 0.1,          # dimension text, paper inches
     # the border with its zones and the title block drawn and printed on every sheet that
     # doesn't say otherwise (Sheet properties; the owner, 0.18.4: "turn the title block and/or
@@ -649,6 +652,10 @@ def wire_rank(w):
     return 2 if w.num_lock and w.num else 1 if w.num_lock else 0
 
 
+# where a wire's number shows (Wire.num_spot, Sheet.num_spot, the project's "wire_num_spot")
+NUM_SPOTS = ("above", "inline")
+
+
 @_register
 class Wire(Polyline):
     """A wire: a polyline on layer WIRES whose ends attach to symbol pins, wire ends or other
@@ -657,12 +664,12 @@ class Wire(Polyline):
     kind = "wire"
     __slots__ = ("num", "num_lock", "own_num", "labels", "awg", "same_num", "show_color",
                  "pin_tap", "tap_style", "gauge_at", "by_device", "end_texts", "show_gauge",
-                 "from_term")
+                 "from_term", "num_spot")
 
     def __init__(self, points, closed=False, num=None, num_lock=False, own_num=False,
                  labels=(), awg="", same_num=False, show_color=None, pin_tap=False,
                  tap_style="", gauge_at=(), by_device=None, end_texts=None, show_gauge=None,
-                 from_term=False, **kw):
+                 from_term=False, num_spot=None, **kw):
         kw.setdefault("layer", "WIRES")
         super().__init__(points, False, **kw)
         # its wire number (every wire of a connected group has the same: wirenums.py) and
@@ -719,6 +726,10 @@ class Wire(Polyline):
         # the cable's own} (typed in Properties; the owner, Dec 10 2026, as above)
         self.end_texts = {str(k): str(v).strip() for k, v in (end_texts or {}).items()
                           if str(v).strip()}
+        # where its number shows: "above" the wire, "inline" (in the wire, a gap round it), or
+        # None for its sheet's (Project properties, Sheet properties: Wire numbers placed; the
+        # owner, Dec 12 2026, as AutoCAD Electrical's in-line wire numbers)
+        self.num_spot = num_spot if num_spot in NUM_SPOTS else None
 
     def _data(self):
         d = super()._data()
@@ -750,6 +761,8 @@ class Wire(Polyline):
             d["by_device"] = self.by_device
         if self.end_texts:
             d["end_texts"] = dict(self.end_texts)
+        if self.num_spot:
+            d["num_spot"] = self.num_spot
         return d
 
     @classmethod
@@ -759,7 +772,7 @@ class Wire(Polyline):
                    d.get("same_num", False), d.get("show_color"),
                    d.get("pin_tap", False), d.get("tap_style", ""), d.get("gauge_at") or (),
                    d.get("by_device"), d.get("end_texts"), show_gauge=d.get("show_gauge"),
-                   from_term=d.get("from_term", False),
+                   from_term=d.get("from_term", False), num_spot=d.get("num_spot"),
                    dash=d.get("dash"), layer=d.get("layer", "WIRES"), color=d.get("color"),
                    id=d.get("id"))
 
@@ -4690,6 +4703,8 @@ class Sheet:
         # number_from, or None: as the project says (Project properties' "Numbering order";
         # Project.number_order gives the one in effect)
         self.number_order = None
+        # its wire numbers "above" or "inline", or None: as the project (Project.num_spot)
+        self.num_spot = None
         # ("wires": along the wires from this symbol, its id: the owner, 0.18, "Can it track my
         # bus?"; tags.wire_walk)
         self.number_from = None
@@ -4975,6 +4990,7 @@ class Sheet:
              "own_layout": self.own_layout, "kind": self.kind,
              "location": self.location,
              "number_order": self.number_order,
+             "num_spot": self.num_spot,
              "number_from": self.number_from,
              "wire_order_tags": self.wire_order_tags,
              "show_border": self.show_border,
@@ -5052,6 +5068,7 @@ class Sheet:
         self.location = str(d.get("location", "") or "").strip()
         self.number_order = d.get("number_order") if d.get("number_order") in NUMBER_ORDERS \
             else None
+        self.num_spot = d.get("num_spot") if d.get("num_spot") in NUM_SPOTS else None
         self.number_from = d.get("number_from")
         self.wire_order_tags = d.get("wire_order_tags")
         self.show_border = d.get("show_border")
@@ -5478,6 +5495,16 @@ class Project:
             if got in TAP_STYLES:
                 return got
         return "-1"
+
+    def num_spot(self, sheet, wire=None):
+        """Where a wire's number shows on the sheet, "above" or "inline": the wire's own
+        (Properties), else the sheet's (Sheet properties), else the project's (Project
+        properties, Schematic: "Wire numbers placed")."""
+        for got in (getattr(wire, "num_spot", None), getattr(sheet, "num_spot", None),
+                    self.settings.get("wire_num_spot")):
+            if got in NUM_SPOTS:
+                return got
+        return "above"
 
     def number_order(self, sheet):
         """The numbering order in effect on the sheet (NUMBER_ORDERS): its own, else the

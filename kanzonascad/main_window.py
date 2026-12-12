@@ -5025,6 +5025,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 if not cur.pin_tap:
                     was = "same"            # (joined to it so far: one number)
         self._asking_tap_style = (cur.tap_style, v.project.tap_style(v.sheet()))
+        self._asking_num_spot = (cur.num_spot, v.project.num_spot(v.sheet()))
         # (on a terminal and tapping nothing: how it is numbered leaving it, its own choice;
         # the owner, Dec 11 2026)
         term = wirenums.terminal_left(v.sheet(), cur) if other is None else None
@@ -5048,6 +5049,27 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         lock = got[2] if len(got) > 2 else (cur.num_lock if num == (cur.num or "") else
                                             bool(num))
         self.apply_wire_number(v, cur, num, lock, own, was, style, on_pin)
+        if len(got) > 4 and got[4] in M.NUM_SPOTS + (None,):
+            self.apply_num_spot(v, cur, got[4])
+
+    def apply_num_spot(self, v, wire, spot):
+        """Where a wire's number shows (spot: None as its sheet's, "above", "inline"), for
+        every wire of its number, one step; nothing when they all have it."""
+        from . import wirenums
+        sheet = v.sheet()
+        now = sheet.entities.get(wire.id)
+        if now is None:
+            return False
+        got = wirenums.group_of(v.project, sheet, now)
+        ws = [(sh, sh.entities.get(w.id)) for sh, w in (got[1] if got is not None else
+                                                          [(sheet, now)])]
+        ws = [(sh, w) for sh, w in ws if w is not None and w.num_spot != spot]
+        if not ws:
+            return False
+        with v.project.edit("Wire number placed") as ed:
+            for sh, w in ws:
+                ed.change(sh, w.copy(num_spot=spot))
+        return True
 
     def apply_wire_number(self, v, cur, num, lock, own="", was="", style=None, on_pin=False,
                           before=(), name="Wire number", arrow=None):
@@ -5318,8 +5340,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         # (the wire's own tap style and its sheet's, noted by edit_wire_number: a test's
         # replacement keeps the four arguments it has always had)
         style, sheet_style = getattr(self, "_asking_tap_style", ("", "-1"))
+        spot, sheet_spot = getattr(self, "_asking_num_spot", (None, "above"))
         return wire_number_dialog(self, num, tap_of, own, locked, mode, style, sheet_style,
-                                  getattr(self, "_asking_term", None))
+                                  getattr(self, "_asking_term", None), spot, sheet_spot)
 
     def _leave_title_block(self, v):
         if v.sheet() is v.project.title_block:

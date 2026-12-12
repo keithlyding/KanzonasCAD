@@ -45,6 +45,8 @@ COLORS = (("ByLayer", M.BYLAYER), ("White/black", M.ADAPTIVE), ("Red", "#ff0000"
           ("Blue", "#0000ff"), ("Magenta", "#ff00ff"))
 COLOR_LABELS = (("As the project", None), ("Shown", True), ("Off", False))
 GAUGE_LABELS = (("As its layer", None), ("Shown", True), ("Off", False))
+# where a wire's number shows (Wire.num_spot)
+NUM_SPOTS = (("As the sheet", None), ("Above the wire", "above"), ("In line", "inline"))
 # how a terminal numbers the wires leaving it (Insert.wire_nums; the owner, Dec 11 2026)
 TERMINAL_NUMS = (("As the project", ""), ("Off the feeding wire (2011-1, -2...)", "count"),
                  ("The feeding wire's and the terminal's (2011-11)", "suffix"),
@@ -686,6 +688,14 @@ def wire_fields(win, project, sheet, ents):
             if now is not None and now.by_device != value:
                 ed.change(sh, now.copy(by_device=value))
 
+    def spot_put(ed, s, cur, value):
+        # (its number's: every wire of its group, as Lock number)
+        got = wirenums.group_of(project, s, cur)
+        for sh, w in (got[1] if got is not None else [(s, cur)]):
+            now = sh.entities.get(w.id)
+            if now is not None and now.num_spot != value:
+                ed.change(sh, now.copy(num_spot=value))
+
     def end_field(n, ins):
         tag = (ins.attrs.get("TAG") or "").strip() or "its device"
         key = str(ins.id)
@@ -719,6 +729,11 @@ def wire_fields(win, project, sheet, ents):
         Field("wire_lock", "Lock number", "check",
               lambda e: e.num_lock if e.num else NA, lock_put,
               tip="Numbering leaves its number alone (every wire of its number)"),
+        Field("num_spot", "Number placed", "choice", lambda e: e.num_spot, spot_put,
+              choices=NUM_SPOTS,
+              tip="Where its number shows: as its sheet says (Sheet properties), above the "
+                  "wire (left of it when upright), or in line: in the wire, with a gap round "
+                  "the number (every wire of its number)"),
         Field("gauge", "Gauge", "text", lambda e: M.gauge_text(e.awg), gauge_put,
               blank=blank, tip="Its own size (14, 1/0, 250 kcmil); blank: its layer's"),
         Field("gauge_label", "Gauge in its label", "choice", lambda e: e.show_gauge,

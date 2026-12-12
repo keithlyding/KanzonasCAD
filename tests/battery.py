@@ -5302,6 +5302,41 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                           False: "off"}[want]] += 1
         BC.gauge_label_choices(p, s)
 
+    def op_num_spot():
+        # (0.37.6: wire numbers in line, as AutoCAD Electrical's: the project's Wire numbers
+        # placed, a sheet's own, or a wire's own in the Properties panel, as the owner would;
+        # then every in-line number centered on an in-line wire of its number, in a gap round
+        # it inside the wire's piece, and none for a sheet of numbers above)
+        from kanzonascad import model as MM
+        what = rnd.random()
+        want = rnd.choice([None, "above", "inline"])
+        if what < 0.25:
+            with p.edit("Project properties") as ed:
+                ed.project_settings({"wire_num_spot": want or "above"})
+        elif what < 0.5:
+            with p.edit("Sheet properties") as ed:
+                ed.sheet_meta(s, num_spot=want)
+        else:
+            ws = [w for w in s.wires() if w.num]
+            if not ws:
+                return
+            w = rnd.choice(ws)
+            props_fill([w.id])
+            if "num_spot" not in win.props_panel.widgets:
+                return
+            if s.entities[w.id].num_spot == want:
+                return
+            got = wirenums.group_of(p, s, s.entities[w.id])
+            group = [(sh, x.id) for sh, x in got[1]] if got is not None else [(s, w.id)]
+            n_undo = len(p.undo_stack)
+            props_set("num_spot", want)
+            left = [sh.entities[i].num_spot for sh, i in group if i in sh.entities]
+            assert all(x == want for x in left), "Number placed %r left %r" % (want, left)
+            assert len(p.undo_stack) == n_undo + 1, "Number placed: not one step"
+            BC.CHECKED["Number placed set on every wire of its number"] += 1
+        assert p.num_spot(s) in MM.NUM_SPOTS
+        BC.inline_numbers(p, s)
+
     def op_wire_color():
         # (0.18.4: Wire color label on the selected wires: on when any is off, else off;
         # worked out from the wires before)
@@ -6258,6 +6293,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return e.show_color
         if key == "gauge_label":
             return e.show_gauge
+        if key == "num_spot":
+            return e.num_spot
         if key == "wire_num":
             return e.num or ""
         if key == "wire_lock":
@@ -12664,7 +12701,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -13027,7 +13064,7 @@ def mixed_project(win):
         ed.add(panel, M.Dimension((4, 4), (34, 4), (19, 1), height=0.125 * panel.k()))
         ed.add(panel, M.Dimension((4, 10), (5.5625, 10), (5, 12), height=0.125 * panel.k(),
                                   units="1/16"))
-        ed.sheet_meta(panel, show_title_block=False)
+        ed.sheet_meta(panel, show_title_block=False, num_spot="inline")
     # (0.24.1) a footprint whose label lines have sizes of their own, in its block and on the
     # copy, one turned and drawn as set (Keep readable off), on the 1:4 panel sheet; (0.31.1)
     # its block turning the tag 90 degrees and HP to 180 as set, the copy turned 90
@@ -13085,6 +13122,12 @@ def mixed_project(win):
         if w1 is not None:
             # (0.36.11: a wire's gauge off in its label)
             ed.change(p.sheets[0], w1.copy(show_gauge=False))
+        w2 = next(iter(w for w in p.sheets[0].wires()
+                       if w0 is not None and w1 is not None and w.id not in (w0.id, w1.id)),
+                  None)
+        if w2 is not None:
+            # (0.37.6: a wire's number in line, on a sheet of numbers above)
+            ed.change(p.sheets[0], w2.copy(num_spot="inline"))
     with p.edit("notes") as ed:
         s = p.sheets[0]
         ed.add(s, M.Leader([(14, 9), (15, 10), (16, 10)], "SEE NOTE 1"))

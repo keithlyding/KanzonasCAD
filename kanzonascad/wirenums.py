@@ -2115,6 +2115,7 @@ def labels(project, sheet):
     if not enabled(project) or sheet is project.title_block:
         sheet._num_leaders = (None, [])
         sheet._num_clear = (None, set())
+        sheet._num_gaps = (None, [])
         return []
     got = getattr(sheet, "_num_labels", None)
     ends_at = float(project.settings.get("wire_label_ends", 6.0) or 0.0)
@@ -2126,7 +2127,7 @@ def labels(project, sheet):
     refs = tuple(tuple(x) for x in xrefs.shown(project, sheet))
     sig = (sheet.version, sheet.scale, project.settings.get("wire_number_height", 0.08),
            ends_at, tuple(sorted(n for n, lay in project.layers.items() if lay.tag_numbers)),
-           refs)
+           refs, project.num_spot(sheet))
     if got is not None and got[0] == sig:
         return got[1]
     k = sheet.k()
@@ -2145,20 +2146,47 @@ def labels(project, sheet):
                                         # battery checks they are clear of what's shown)
     held = [xrefs.text_item(x).bbox() for x in refs]    # (the cross-references: boxes)
     busy = _busy_points(sheet)
+    gaps = []                           # (in-line numbers' gaps: (center, direction, half
+                                        # length, wire layer, the number), wiped out of
+                                        # their wire)
+    spot_of = {}
+
+    def inline(w):
+        got = spot_of.get(w.id)
+        if got is None:
+            got = spot_of[w.id] = project.num_spot(sheet, w) == "inline"
+        return got
 
     def text_at(num, q, a, b, side=1.0, off=0.4, layer="0"):
         """The number beside the piece a-b at q: over it (side 1) or under it (-1), left of
-        or right of it when it runs up and down, off text heights away; on the layer of the
-        wire it is on (not drawn when that layer is off, nor printed when its Print is off)."""
+        or right of it when it runs up and down, off text heights away; side 0: centered on
+        the wire (in line); on the layer of the wire it is on (not drawn when that layer is
+        off, nor printed when its Print is off)."""
+        if side == 0:
+            if abs(a[1] - b[1]) > abs(a[0] - b[0]):
+                return Text((q[0] + h * 0.5, q[1]), num, h, 90.0, "center", layer=layer)
+            return Text((q[0], q[1] - h * 0.5), num, h, 0.0, "center", layer=layer)
         if abs(a[1] - b[1]) > abs(a[0] - b[0]):
             return Text((q[0] - side * h * off, q[1]), num, h, 90.0, "center", layer=layer)
         return Text((q[0], q[1] + side * h * off - (h if side < 0 else 0.0)), num, h, 0.0,
                     "center", layer=layer)
 
-    def put(num, q, a, b, layer):
-        t = text_at(num, q, a, b, layer=layer)
+    def gap(t, q, a, b, layer):
+        """The gap round an in-line number t in its wire's piece a-b: as long as the number
+        and a little more each side (wiped out of the wire on the screen, printed, and cut out
+        of it in a DXF)."""
+        L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        x0, y0, x1, y1 = t.bbox()
+        along = (y1 - y0) if abs(u[1]) > abs(u[0]) else (x1 - x0)
+        gaps.append((tuple(q), u, along / 2.0 + 0.25 * h, layer, t))
+
+    def put(num, q, a, b, layer, w=None):
+        t = text_at(num, q, a, b, 0.0 if w is not None and inline(w) else 1.0, layer=layer)
         out.append(t)
         taken.append(t.bbox())
+        if w is not None and inline(w):
+            gap(t, q, a, b, layer)
 
     def clear(box, skip=()):
         """Does nothing on the sheet (another wire, a symbol and its texts, a line) or a number
@@ -2180,8 +2208,17 @@ def labels(project, sheet):
         (around: the point it should be near), over then under each; else set off to the side
         with a short line back to the wire; else where it always went."""
         own = {w.id for w in ws}
-        pieces = [(a, b, w.layer) for w in ws for a, b in zip(w.points, w.points[1:])
+        # (on the wires placed as the first is: a number whose wires differ, joined from
+        # wires set apart, goes by the first, in line on an in-line wire only)
+        inl = inline(ws[0])
+        pieces = [(a, b, w.layer) for w in ws if inline(w) == inl
+                  for a, b in zip(w.points, w.points[1:])
                   if abs(a[0] - b[0]) + abs(a[1] - b[1]) > 1e-9]
+        if inl:
+            # (in line: centered on the wire, a gap round it; where something else crosses
+            # it, the next spot along; else the first, as a number above goes where it always
+            # went: never set off to the side)
+            return place_inline(num, own, pieces, around)
         if not pieces:
             return
         if around is None:
@@ -2227,6 +2264,44 @@ def labels(project, sheet):
                     return
         out.append(first)
         taken.append(first.bbox())
+
+    def place_inline(num, own, pieces, around):
+        if not pieces:
+            return
+        if around is None:
+            pieces.sort(key=lambda ab: -(abs(ab[0][0] - ab[1][0]) + abs(ab[0][1] - ab[1][1])))
+        else:
+            pieces.sort(key=lambda ab: _seg_dist(around, ab[0], ab[1]))
+        first = None
+        for a, b, lay in pieces[:6]:
+            L = math.hypot(b[0] - a[0], b[1] - a[1])
+            mid = _clear_spot(a, b, busy) if around is None else _closest_on(around, a, b)
+            for q in [mid] + [(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+                              for f in (0.3, 0.7, 0.15, 0.85) if L * f > 2 * h]:
+                t = text_at(num, q, a, b, 0.0, layer=lay)
+                fits = gap_fits(t, q, a, b)
+                if first is None:
+                    first = (t, q, a, b, lay)
+                if fits and clear(t.bbox(), own):
+                    out.append(t)
+                    taken.append(t.bbox())
+                    roomy.add(id(t))
+                    gap(t, q, a, b, lay)
+                    return
+        t, q, a, b, lay = first
+        out.append(t)
+        taken.append(t.bbox())
+        gap(t, q, a, b, lay)
+
+    def gap_fits(t, q, a, b):
+        """Does the gap round an in-line number at q stay inside the piece a-b (its ends
+        joined to pins and other wires drawn whole)?"""
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        x0, y0, x1, y1 = t.bbox()
+        along = (y1 - y0) if abs(a[1] - b[1]) > abs(a[0] - b[0]) else (x1 - x0)
+        half = along / 2.0 + 0.25 * h
+        d = math.hypot(q[0] - a[0], q[1] - a[1])
+        return d - half > 0 and d + half < L
     fan_at = {}                         # (a fan in/out marker's point: the way its line goes)
     for e in sheet.inserts():
         if e.block != FAN_MARKER:
@@ -2291,7 +2366,7 @@ def labels(project, sheet):
             for t in w.labels:
                 if t <= w.length() + 1e-9:
                     q, i = w.at_length(t)
-                    put(num, q, w.points[i], w.points[i + 1], w.layer)
+                    put(num, q, w.points[i], w.points[i + 1], w.layer, w)
         if ((TAG_SEP in num and cable_named(project, ws)) or
                 any(w.end_texts for w in ws)) and by_device_ends(num, ws):
             continue
@@ -2313,7 +2388,16 @@ def labels(project, sheet):
     sheet._num_labels = (sig, out)
     sheet._num_leaders = (sig, leaders, leader_layers)
     sheet._num_clear = (sig, roomy)
+    sheet._num_gaps = (sig, gaps)
     return out
+
+
+def label_gaps(project, sheet):
+    """[(center, direction, half length, layer, number)]: the gaps in-line wire numbers make in
+    their wires (labels), each with its number (a Text of labels')."""
+    labels(project, sheet)
+    got = getattr(sheet, "_num_gaps", None)
+    return got[1] if got is not None else []
 
 
 def label_leaders(project, sheet):
