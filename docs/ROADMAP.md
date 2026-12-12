@@ -734,6 +734,11 @@ nobody understands).
     the other attributes as needed"; asked: lines under the tag) and **Joined lines on
     symbols** (asked: as footprints, IP = {IPNET}.{IPHOST}): `Insert.extra_keys`, kept in
     `Insert.label`, unticked to start; each line has a grip.
+  - **Edit commands let go** (0.37.2, the owner, Dec 12 2026: Copy first, "after copying, the
+    object being copied needs to get unselected automatically"; asked whether the others should
+    too: "Yes, all of them"): Move, Copy, Rotate, Scale, Mirror and Array end with nothing
+    selected, as AutoCAD does (by Enter or Esc); Stretch and Offset already started with
+    nothing selected.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the
