@@ -110,13 +110,41 @@ def find(project):
     return dup_tags, dup_nums
 
 
+def through_terminals(sheet, roots):
+    """roots ({wire id: group root}, wirenums._sheet_groups) with the groups on the two sides
+    of each terminal's pole joined: one conductor through the terminal."""
+    from .strips import is_terminal
+    terms = [e for e in sheet.inserts() if is_terminal(e)]
+    if not terms:
+        return roots
+    up = {}
+
+    def find(r):
+        while up.get(r, r) != r:
+            r = up[r]
+        return r
+    for ins in terms:
+        for rs, _num in wirenums._terminal_poles(sheet, ins, roots):
+            a = find(rs[0])
+            for r in rs[1:]:
+                b = find(r)
+                if a != b:
+                    a, b = min(a, b), max(a, b)
+                    up[b] = a
+    if not up:
+        return roots
+    return {w: find(r) for w, r in roots.items()}
+
+
 def sources(project):
     """{name: [(sheet, source arrow)]}: source arrows of one name on wires of their own (the
     owner's photo, 0.30.8: a wire has one source and many destinations, so two sources named
     9003 on two wires are always a duplicate; one source and its destinations, on any sheets,
     are one wire, and so is a chain: a source beside a destination of its name carries the
-    wire on). A stale name of an unlocked arrow is put right by numbering
-    (wirenums._name_unnamed); what is left is a name typed twice."""
+    wire on). A wire through a terminal is one wire here (the owner, Dec 11 2026: wire 2011 fed
+    to TB902-6 by a destination arrow and carried on from its other side by a source arrow of
+    the same name, "I can't get the error to clear"). A stale name of an unlocked arrow is put
+    right by numbering (wirenums._name_unnamed); what is left is a name typed twice."""
     sig = tuple((s.id, s.version) for s in project.sheets)
     if _cache["src_sig"] == sig:
         return _cache["src"]
@@ -131,7 +159,7 @@ def sources(project):
             if not name:
                 continue
             if roots is None:
-                roots = wirenums._sheet_groups(s)
+                roots = through_terminals(s, wirenums._sheet_groups(s))
             on = {roots.get(w.id) for _n, q in e.pin_points() for w in s.query_point(q, TOL)
                   if getattr(w, "kind", "") == "wire" and w.touches(q, TOL)}
             on.discard(None)

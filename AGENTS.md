@@ -258,7 +258,8 @@ on a dashed layer (about 38,000 dashes) added and drawn < 2 s, ten zoomed repain
 < 1 s, undone < 1 s, the layer made Continuous < 1 s. Typical today: 0.27, 0.05, 0.46, 0.42,
 0.07 s. "Speed budget (groups)": 20,000 lines grouped with GROUP < 1 s, ungrouped < 1 s; with
 10,000 groups of two, a window's 10,000 objects with their groups < 0.1 s, a click's group
-after an edit < 0.05 s. **A new kind of object gets a line in a speed budget in the same pull request**
+after an edit < 0.05 s. "Speed budget (jumpers)": 2,000 jumpers added and drawn < 2 s, ten
+zoomed repaints < 2 s, moved < 1 s, undone < 1 s, their bill of materials < 0.5 s. **A new kind of object gets a line in a speed budget in the same pull request**
 (the owner's rule, Nov 2026): measure it at scale (thousands) drawn, zoomed, moved and undone
 before calling it done. Text is drawn on screen with QPainter.drawText (render.draw_texts),
 never as one filled outline path: that took 22 s for ten zoom steps on that sheet.

@@ -32,6 +32,7 @@ CAD = {
     "BUS": "Draws several wires side by side (three phases, say) along one path.",
     "EXPLODE": "Turns placed blocks back into plain lines and texts.",
     "JOIN": "Joins lines and polylines that meet end to end into one polyline.",
+    "JUMPER": "A jumper across terminal blocks: a hatched bar from the first pole to the last.",
     "GROUP": "Makes the objects selected one group: a click or window on one picks them all.",
     "UNGROUP": "Breaks up the groups of the objects selected.",
     "SIMPLIFY": "Removes detail you don't need from the selected objects: duplicates, small "
@@ -182,6 +183,7 @@ MENU = {
     "circle_ttr": "A circle touching two objects, of the radius you type.",
     "copy": CAD["COPY"],
     "rail": CAD["DINRAIL"],
+    "jumper": CAD["JUMPER"],
     "duct": CAD["DUCT"],
     "align_dev": CAD["AEALIGN"],
     "align_obj": CAD["ALIGNOBJ"],

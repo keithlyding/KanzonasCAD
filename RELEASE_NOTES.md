@@ -15,6 +15,10 @@ build fails without them.
 - Pick groups whole (Ctrl+Shift+A) turns that off to pick one object of a group.
 - A copy of a group is a group of its own. Groups go out to a DXF as AutoCAD groups, and a
   DXF's groups come in as groups.
+- Jumper (Draw menu, Panel tab): a jumper across terminal blocks, drawn as one hatched bar.
+  Click the first terminal's center and the last's, or type how many poles; type P5.2mm for
+  the pitch. Double-click it to change its poles, pitch, width and part. The bill of
+  materials lists jumpers by catalog number.
 
 ## 0.36.13
 

@@ -88,6 +88,11 @@ BUDGET = {
     "detail_follow": 0.5,       # a line added on the first sheet, the second drawn again
     "join": 1.0,                # 4,000 lines in 1,000 chains (and 1,000 gaps) joined, then drawn
     "join_undo": 1.0,           # that undone, then drawn
+    "jumper_open": 2.0,         # 2,000 jumpers (hatched) added and drawn
+    "jumper_zoom": 2.0,         # ten zoomed repaints of them
+    "jumper_move": 1.0,         # all moved in one edit, then drawn
+    "jumper_undo": 1.0,         # that undone, then drawn
+    "jumper_bom": 0.5,          # the bill of materials of them
     "group_make": 1.0,          # 20,000 lines made one group with GROUP, then drawn
     "group_break": 1.0,         # that group taken apart with UNGROUP, then drawn
     "group_window": 0.1,        # a window's 10,000 objects with their groups (10,000 pairs)
@@ -1428,6 +1433,57 @@ def run(log_path):
                 "10,000 objects with their groups %.1f ms, a click's group after an edit "
                 "%.1f ms" % (dg, du, dw * 1000, dp * 1000))
     log.check("speed budget (groups)", groups_speed)
+
+    def jumpers_speed():
+        # (0.37: jumpers, hatched bars, at scale)
+        from . import bom
+        w = state["win"]
+        p = M.Project.new()
+        s = p.sheets[0]
+        t = time.perf_counter()
+        with p.edit("Jumpers") as ed:
+            for i in range(2000):
+                x, y = 1.0 + (i % 40) * 0.4, 1.0 + (i // 40) * 0.2
+                ed.add(s, M.Jumper((x, y), (x + 0.2 * (2 + i % 4), y), 0.2, 0.15,
+                                   {"CAT": "J%d" % (i % 4)}))
+        d = w.add_document(p)
+        v = d.view
+        v.zoom("extents")
+        v.repaint()
+        app.processEvents()
+        do = time.perf_counter() - t
+        assert do < BUDGET["jumper_open"], "2,000 jumpers added and drawn in %.2f s" % do
+        t = time.perf_counter()
+        for _k in range(10):
+            v.zoom_at(1.25, None)
+            v._moving_until = 0.0
+            v.repaint()
+        dz = time.perf_counter() - t
+        assert dz < BUDGET["jumper_zoom"], "ten zoomed repaints took %.2f s" % dz
+        v.zoom("extents")
+        t = time.perf_counter()
+        with p.edit("Move") as ed:
+            for e in list(s.entities.values()):
+                ed.change(s, e.moved(0.25, 0.0))
+        v.repaint()
+        dm = time.perf_counter() - t
+        assert dm < BUDGET["jumper_move"], "2,000 jumpers moved in %.2f s" % dm
+        t = time.perf_counter()
+        p.undo()
+        v.repaint()
+        du = time.perf_counter() - t
+        assert du < BUDGET["jumper_undo"], "the move undone in %.2f s" % du
+        t = time.perf_counter()
+        rows = [r for r in bom.rows(p) if r["kind"] == "jumper"]
+        db = time.perf_counter() - t
+        assert len(rows) == 4 and sum(r["qty"] for r in rows) == 2000, \
+            "the bill of materials: %r" % [(r["cat"], r["qty"]) for r in rows]
+        assert db < BUDGET["jumper_bom"], "the bill of materials of 2,000 jumpers in %.2f s" % db
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        return ("2,000 jumpers: drawn %.2f s, 10 zooms %.2f s, moved %.2f s, undone %.2f s; "
+                "on the bill of materials %.3f s" % (do, dz, dm, du, db))
+    log.check("speed budget (jumpers)", jumpers_speed)
 
     def dashed_lines():
         w = state["win"]

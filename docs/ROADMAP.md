@@ -715,6 +715,13 @@ nobody understands).
     toggle) to pick one. My calls: a copy is a group of its own (each Array copy its own),
     Offset's copy none; Trim's pieces stay in the group; an object on a layer off or locked
     isn't picked with its group; groups go out to DXF as AutoCAD groups and come back in.
+  - **Jumpers** (0.37, the owner: "a jumper maker (panel drawing), similar to the way din rail
+    and wire duct works... all I'm using for the jumper is a rectangle and a hatch"; asked: a
+    bar with a hatch, on the bill of materials with its pole count): `model.Jumper`, JUMPER.
+    My calls: picked from the first pole's center to the last's (the count rounded), 5.2 mm
+    pitch to start (a common terminal block width); listed by catalog number, without one by
+    poles and pitch; not on Panel materials (bought whole, not cut from stock). Unsourced, as
+    I told the owner: jumpers are catalog parts in fixed pole counts in other ECAD programs.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

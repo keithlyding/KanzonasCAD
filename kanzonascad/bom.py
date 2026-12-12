@@ -8,7 +8,8 @@ to its device (not a part of its own). Only tagged parts are listed (the owner, 
 "only shows tagged devices, as opposed to every block"): a block without a tag (an off-sheet
 connector, a ground, a footprint placed with none) is not a part; a device still waiting for
 its number (CR?) is. DIN rail and wire duct come in as the stock lengths to buy (Panel
-materials).
+materials); jumpers (0.37) by their manufacturer and catalog number, else by their poles and
+pitch.
 """
 
 from . import materials, tags
@@ -94,6 +95,7 @@ def rows(project, unnumbered=True):
         g["sheets"] |= r["sheets"]
     lines = sorted(groups.values(), key=lambda g: (not g["cat"], g["mfr"].upper(),
                                                    g["cat"].upper(), g["desc"].upper()))
+    lines += jumper_rows(project)
     for m in materials.rows(project):
         lines.append({"qty": m["sticks"], "mfr": m["mfr"], "cat": m["cat"],
                       "desc": "%s, %s (%s stock lengths of %s)" % (
@@ -104,6 +106,27 @@ def rows(project, unnumbered=True):
         g["tags"] = sorted(g["tags"], key=_natural)
         g["sheets"] = sorted(g["sheets"], key=page_key)     # (Roman pages first)
     return lines
+
+
+def jumper_rows(project):
+    """The jumpers placed, a line per part: by manufacturer and catalog number, those without
+    one by their poles and pitch (a 3-pole one isn't a 4-pole one)."""
+    from .model import Jumper, fmt_inches
+    groups = {}
+    for s in project.sheets:
+        num = project.sheet_number(s)
+        for e in sorted(s.entities.values(), key=lambda x: x.id):
+            if not isinstance(e, Jumper):
+                continue
+            mfr, cat = e.attrs.get("MFR", "").strip(), e.attrs.get("CAT", "").strip()
+            plain = "Jumper, %d poles, %s pitch" % (e.poles(), fmt_inches(e.pitch))
+            key = (mfr.upper(), cat.upper()) if cat else (mfr.upper(), "", plain)
+            g = groups.setdefault(key, {"qty": 0, "mfr": mfr, "cat": cat,
+                                        "desc": e.attrs.get("DESC", "").strip() or plain,
+                                        "tags": [], "sheets": set(), "kind": "jumper"})
+            g["qty"] += 1
+            g["sheets"].add(num)
+    return [groups[k] for k in sorted(groups, key=lambda k: (not k[1], k))]
 
 
 def _natural(t):
@@ -119,7 +142,7 @@ def table(project, unnumbered=True):
     body = []
     for g in rows(project, unnumbered):
         body.append([str(g["item"]), str(g["qty"]), g["mfr"], g["cat"] or "(none)"
-                     if g["kind"] == "part" else g["cat"], g["desc"], ", ".join(g["tags"]),
+                     if g["kind"] in ("part", "jumper") else g["cat"], g["desc"], ", ".join(g["tags"]),
                      ", ".join(g["sheets"])])
     return HEAD, body
 

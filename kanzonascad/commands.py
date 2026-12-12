@@ -6339,6 +6339,80 @@ class RailCmd(_RunCmd):
         return M.Rail(a, b, key, w, d)
 
 
+JUMPER_PITCHES = ("5.2", "6.2", "8.2", "10.2")    # (mm: common terminal block widths)
+
+
+class JumperCmd(_RunCmd):
+    """JUMPER (0.37; the owner, Dec 11 2026: "a jumper maker (panel drawing), similar to the
+    way din rail and wire duct works"): a jumper across terminal blocks, a hatched bar whole
+    poles long (model.Jumper). Click the first pole's center, then the last's (or type how
+    many poles, toward the cursor); before the first click, P and a pitch (P5.2mm, P0.25) or W
+    and a width (W0.2) set them, kept in the project for the next one."""
+    name, title = "JUMPER", "Jumper"
+
+    def _pitch(self):
+        return float(self.ctx.project.settings.get("jumper_pitch", 5.2 / 25.4))
+
+    def _width(self):
+        return float(self.ctx.project.settings.get("jumper_width", 0.2))
+
+    def _prompt_start(self):
+        self.ctx.prompt("Specify the first pole's center (pitch %s, width %s; or type P and a "
+                        "pitch: P5.2mm, or W and a width: W0.2)" % (
+                            M.fmt_inches(self._pitch()), M.fmt_inches(self._width())),
+                        [("%s mm" % mm, "P%smm" % mm) for mm in JUMPER_PITCHES])
+
+    def end_prompt(self):
+        self.ctx.prompt("Specify the last pole's center, or type how many poles (toward the "
+                        "cursor)")
+
+    def text(self, s):
+        t = s.strip().upper()
+        if self.p1 is None and t[:1] in ("P", "W") and len(t) > 1:
+            v = parse_number(t[1:].lower())
+            if v is None or v <= 0:
+                return False
+            self.ctx.project.settings["jumper_pitch" if t[0] == "P" else "jumper_width"] = v
+            self._prompt_start()
+            return True
+        if self.p1 is not None and t.isdigit() and int(t) >= 1:
+            cur = getattr(self.ctx, "cursor", None)
+            aim = self._straight(self.ctx.resolve(cur)) if cur is not None else None
+            if aim is None or G.dist(self.p1, aim) < 1e-9:
+                aim = (self.p1[0] + 1.0, self.p1[1])
+            self._add(self.make(self.p1, aim, int(t)))
+            return True
+        return False
+
+    def point(self, p):
+        if self.p1 is None:
+            _RunCmd.point(self, p)
+            return
+        p = self._straight(p)
+        if G.dist(self.p1, p) < 1e-6:
+            return
+        self._add(self.make(self.p1, p))
+
+    def _add(self, e):
+        with self.ctx.edit(self.title) as ed:
+            _layer_shown(self.ctx, ed, e.layer)
+            ed.add(self.ctx.sheet(), e)
+        self.ctx.message("%s at %s (%s long)" % (e.name(), M.fmt_inches(e.pitch),
+                                                 M.fmt_inches(e.length())))
+        self.finish()
+
+    def make(self, a, b, poles=None):
+        """From the first pole's center a toward b: the last pole's center (its count rounded,
+        two at least), or poles of them."""
+        pitch = self._pitch()
+        d = G.dist(a, b)
+        n = poles if poles else max(2, int(round(d / pitch)) + 1)
+        ux, uy = ((b[0] - a[0]) / d, (b[1] - a[1]) / d) if d > 1e-12 else (1.0, 0.0)
+        return M.Jumper((a[0] - ux * pitch / 2, a[1] - uy * pitch / 2),
+                        (a[0] + ux * (n - 0.5) * pitch, a[1] + uy * (n - 0.5) * pitch),
+                        pitch, self._width())
+
+
 class DuctCmd(_RunCmd):
     """DUCT: wire duct at real size, from one end to the other. Type its size first: width x
     depth, 2x3 (inches) or 50x75mm."""
@@ -8339,6 +8413,7 @@ COMMANDS = {
     "NUMBER": (NumberCmd, ["NUM", "TCOUNT"]),
     "DIMALIGNED": (DimAlignedCmd, ["DAL"]),
     "DINRAIL": (RailCmd, ["RAIL", "DR"]),
+    "JUMPER": (JumperCmd, ["JMP"]),
     "DUCT": (DuctCmd, ["WIREWAY", "WD", "PANDUIT"]),     # (what people call it)
     "SCOOT": (ScootCmd, ["AESCOOT"]),
     "ADDPIN": (AddPinCmd, ["PIN", "AP"]),

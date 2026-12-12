@@ -1734,6 +1734,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
                       max(a[0], b[0]) + 1e-6, max(a[1], b[1]) + 1e-6)
                 for e in s.query(bb):
                     if isinstance(e, M.Insert):
+                        pins = [q for _n, q in e.pin_points()]
+                        if strips_mod.is_terminal(e) and len(pins) == 2 and \
+                                BC.terminal_on_junction(s, e, (
+                                    (pins[0][0] + pins[1][0]) / 2.0,
+                                    (pins[0][1] + pins[1][1]) / 2.0)):
+                            # (a strip's terminal on a junction leaves every wire there whole,
+                            # running through its pins: the owner, Dec 1 2026; 0.36.13 offers
+                            # one on a tee as the wire is drawn, seed 37003 step 251)
+                            BC.CHECKED["%s through a terminal on its junction" % what] += 1
+                            continue
                         for n, q in e.pin_points():
                             assert any(G.dist(q, x) <= 1e-6 for x in ends) or \
                                 G.dist_to_segment(q, a, b) > 1e-6, \
@@ -4959,6 +4969,49 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if v.cmd is not None:
             v.input_text(fmt((a[0] + 3, a[1])))
         finish()
+
+    def op_jumper():
+        # (0.37: a jumper across terminal blocks, through JUMPER as a user would: a pitch typed
+        # now and then, the first pole's center, then the last's or how many poles). What it
+        # must be, worked out from what was typed: as many poles as typed (or the nearest
+        # whole count to the point clicked), its first pole's center where clicked, the bar
+        # half a pitch past its first and last poles; and the bill of materials counts every
+        # jumper of the project
+        from kanzonascad import bom as bom_mod
+        before = set(s.entities)
+        v.run(C.JumperCmd)
+        if rnd.random() < 0.5:
+            mm = rnd.choice(["5.2", "6.2", "8.2", "10.2"])
+            type_in(v, "P%smm" % mm)
+        pitch = float(p.settings.get("jumper_pitch", 5.2 / 25.4))
+        a = pt()
+        type_in(v, fmt(a))
+        n = rnd.randint(2, 12)
+        u = rnd.choice([(1, 0), (-1, 0), (0, 1), (0, -1)])
+        if rnd.random() < 0.5:
+            off = rnd.uniform(-0.45, 0.45) * pitch
+            b = (a[0] + u[0] * ((n - 1) * pitch + off), a[1] + u[1] * ((n - 1) * pitch + off))
+            type_in(v, fmt(b))
+        else:
+            v.cursor = (a[0] + u[0] * 5.0, a[1] + u[1] * 5.0)
+            type_in(v, str(n))
+        finish()
+        new = [e for i, e in s.entities.items() if i not in before]
+        assert len(new) == 1 and isinstance(new[0], M.Jumper), "JUMPER made %r" % (new,)
+        j = new[0]
+        assert j.poles() == n, "a jumper of %d poles, not %d" % (j.poles(), n)
+        c = j.centers()
+        tol = 1e-9 * max(1.0, abs(a[0]) + abs(a[1]))
+        assert G.dist(c[0], a) < tol, "its first pole at %r, clicked %r" % (c[0], a)
+        last = (a[0] + u[0] * (n - 1) * pitch, a[1] + u[1] * (n - 1) * pitch)
+        assert G.dist(c[-1], last) < tol * 10, "its last pole at %r, not %r" % (c[-1], last)
+        assert abs(j.length() - n * pitch) < tol * 10, "a jumper %r long" % j.length()
+        BC.CHECKED["a jumper as typed"] += 1
+        every = sum(1 for sh in p.sheets for e in sh.entities.values()
+                    if isinstance(e, M.Jumper))
+        listed = sum(r["qty"] for r in bom_mod.rows(p) if r["kind"] == "jumper")
+        assert listed == every, "the bill of materials lists %d jumpers of %d" % (listed, every)
+        BC.CHECKED["jumpers on the bill of materials"] += 1
 
     def op_dim():
         # (0.34.10: now and then with its layer off, as the owner's drawing had it: placed, the
@@ -12461,7 +12514,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
-             (op_dash_poly, 2), (op_join, 3), (op_group, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
+             (op_dash_poly, 2), (op_join, 3), (op_group, 2), (op_jumper, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2), (op_terminal_numbers, 2),
@@ -12805,6 +12858,9 @@ def mixed_project(win):
         ed.sheet_meta(panel, kind="panel")
         ed.sheet_scale(panel, 0.25)
         ed.add(panel, M.Rail((4, 4), (34, 4), "TS35x7.5", *M.RAIL_PROFILES["TS35x7.5"][1:]))
+        # (0.37) a jumper across five terminals, with its part
+        ed.add(panel, M.Jumper((10, 4), (11, 4), 0.2, 0.2,
+                               {"MFR": "PHOENIX", "CAT": "3030174", "DESC": "Bridge"}))
         ed.add(panel, M.Duct((4, 10), (34, 10), "", 2, 3))
         ed.add(panel, M.Dimension((4, 4), (34, 4), (19, 1), height=0.125 * panel.k()))
         ed.add(panel, M.Dimension((4, 10), (5.5625, 10), (5, 12), height=0.125 * panel.k(),

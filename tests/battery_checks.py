@@ -3848,6 +3848,33 @@ def copies_blank(project, ed):
                     CHECKED["a copied source arrow follows its own wire"] += 1
 
 
+def _through_terminals(sheet, roots):
+    """roots with the wires on a terminal's two pins one group (a conductor through a
+    terminal is one wire for its arrows, 0.36.13): worked out from each terminal's pins and
+    the wires touching them, not dupes' own joining."""
+    from kanzonascad import strips
+    from kanzonascad.wires import TOL
+    up = dict(roots)
+    changed = True
+    while changed:
+        changed = False
+        for ins in sheet.inserts():
+            if not strips.is_terminal(ins):
+                continue
+            pins = [q for _n, q in ins.pin_points()]
+            if len(pins) != 2:
+                continue                # (a block of several poles: left as it was)
+            on = {up[w.id] for q in pins for w in sheet.query_point(q, TOL)
+                  if w.id in up and getattr(w, "kind", "") == "wire" and w.touches(q, TOL)}
+            if len(on) > 1:
+                low = min(on)
+                for k, v in up.items():
+                    if v in on and v != low:
+                        up[k] = low
+                        changed = True
+    return up
+
+
 def arrows_follow_sources(project):
     """(0.30.8, the owner: "Destination arrows and wire numbers need to always get their
     numbers from their sources"; a source "when not locked ... needs to take on the wire number
@@ -3890,7 +3917,7 @@ def arrows_follow_sources(project):
         roots = {}
         heads = []
         for s, e, w in own:
-            r = roots.setdefault(s.id, wirenums._sheet_groups(s))
+            r = roots.setdefault(s.id, _through_terminals(s, wirenums._sheet_groups(s)))
             mates = {x.id for x in s.wires() if r.get(x.id) == r.get(w.id)}
             if any((name, s.id, m) in chain for m in mates):
                 continue

@@ -2896,6 +2896,87 @@ class Duct(Run):
         return out
 
 
+@_register
+class Jumper(Run):
+    """A jumper (bridge) across terminal blocks, a panel part (0.37; the owner, Dec 11 2026: "a
+    jumper maker (panel drawing), similar to the way din rail and wire duct works... all I'm
+    using for the jumper is a rectangle and a hatch, but they're separate"; asked: a bar with a
+    hatch, its poles and pitch set by the user, on the bill of materials by catalog number). A
+    bar from p1 to p2 (its centerline), whole poles long: pitch from one pole's center to the
+    next, half a pitch past the first and last; width across. Hatched at 45 degrees. Its poles'
+    centers snap (Center). attrs: MFR, CAT, DESC of its part."""
+    kind = "jumper"
+    __slots__ = ("pitch",)
+    HATCH = 0.05            # the hatch lines' spacing, along the bar
+
+    def __init__(self, p1, p2, pitch=0.2, width=0.2, attrs=None, **kw):
+        super().__init__(p1, p2, "", width, 0.0, attrs, 0.0, **kw)
+        self.pitch = float(pitch) if pitch and float(pitch) > 0 else 0.2
+        L = self.length()
+        n = max(1, int(round(L / self.pitch)))
+        if abs(L - n * self.pitch) > 1e-9 * max(1.0, L):
+            # (whole poles long: the end made so; one already so is left exactly as given,
+            # so a move or turn and back ends where it was)
+            (ux, uy), _n = self.axes()
+            self.p2 = (self.p1[0] + ux * n * self.pitch, self.p1[1] + uy * n * self.pitch)
+
+    def _data(self):
+        d = {"p1": list(self.p1), "p2": list(self.p2), "pitch": self.pitch,
+             "width": self.width}
+        if self.attrs:
+            d["attrs"] = dict(self.attrs)
+        return d
+
+    @classmethod
+    def _from(cls, d):
+        return cls(d["p1"], d["p2"], d.get("pitch", 0.2), d.get("width", 0.2), d.get("attrs"),
+                   layer=d.get("layer", "PANEL"), color=d.get("color"), id=d.get("id"))
+
+    def poles(self):
+        return max(1, int(round(self.length() / self.pitch)))
+
+    def name(self):
+        return "Jumper, %d poles" % self.poles()
+
+    def centers(self):
+        """Its poles' centers, first to last."""
+        return [self.at((i + 0.5) * self.pitch, 0.0) for i in range(self.poles())]
+
+    def _more_snaps(self):
+        return [("center", q) for q in self.centers()]
+
+    def _details(self):
+        # diagonals s - t = c across the bar, clipped to it
+        L, h = self.length(), self.width / 2
+        out, c, n = [], -h + self.HATCH / 2, 0
+        while c < L + h and n < 20000:
+            a0, a1 = max(0.0, c - h), min(L, c + h)
+            if a1 > a0 + 1e-9:
+                out.append(Line(self.at(a0, a0 - c), self.at(a1, a1 - c)))
+            c += self.HATCH
+            n += 1
+        return out
+
+    def with_grip(self, i, p):
+        # (an end grip: whole poles, at least one)
+        got = Run.with_grip(self, i, p)
+        if i not in (0, 2) or not isinstance(got, Jumper):
+            return got
+        n = max(1, int(round(got.length() / self.pitch)))
+        if i == 2:
+            return got.with_length(n * self.pitch)
+        (ux, uy), _n = got.axes()
+        L = n * self.pitch
+        return got.copy(p1=[self.p2[0] - ux * L, self.p2[1] - uy * L])
+
+    def with_poles(self, n, pitch=None):
+        """A copy n poles long (at pitch), p1 staying where it is."""
+        pitch = float(pitch or self.pitch)
+        (ux, uy), _n = self.axes()
+        L = max(1, int(n)) * pitch
+        return self.copy(pitch=pitch, p2=[self.p1[0] + ux * L, self.p1[1] + uy * L])
+
+
 # ============================================================================================
 # Blocks: symbols (schematic, with pins and a tag) and footprints (panel outlines)
 # ============================================================================================
@@ -5672,7 +5753,7 @@ def _project_order(p):
         s.number_order = None if o == order else o
 
 
-_BOM_KINDS = {"insert", "rail", "duct"}     # (what the bill of materials reads)
+_BOM_KINDS = {"insert", "rail", "duct", "jumper"}     # (what the bill of materials reads)
 
 
 def _only_udts(op):

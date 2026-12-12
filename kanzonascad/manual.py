@@ -3183,6 +3183,11 @@ click one corner and then the other end of that edge (or type the length); the d
 side of that edge the cursor is on, F puts it on the other side. Before the first click, click a
 standard size on the command line or type one, width x depth: <code>2x3</code> (inches) or
 <code>50x75mm</code>.</td></tr>
+<tr><td>Jumper</td><td>JUMPER, JMP</td><td>A jumper (bridge) across terminal blocks: click the
+first pole's center, then the last pole's (or type how many poles, toward the cursor). Before
+the first click, type <b>P</b> and the pitch (<code>P5.2mm</code>, <code>P0.25</code>; or click
+5.2, 6.2, 8.2 or 10.2 mm on the command line) or <b>W</b> and its width (<code>W0.2</code>).
+See <b>Jumpers</b> under Panel sheets.</td></tr>
 </table>
 <p>Typed <b>Undo</b> (U) and <b>Redo</b> work on the command line too.</p>
 
@@ -3393,6 +3398,17 @@ that fills both); its length, manufacturer, catalog number and the length it is 
 (the project's to start: Project properties, Panel; 1 m rail and 6 ft duct). With other rails
 (or ducts) selected too, <b>Also the other selected...</b> gives them all the same size and part
 in one step, each keeping its own length.</li>
+<li><b>Jumper</b> (Draw menu, Panel tab: Rail and duct) draws a jumper across terminal blocks at
+real size: a bar with a hatch, as one object, whole poles long. The <b>pitch</b> is from one
+pole's center to the next (the terminal blocks' width: 5.2 mm to start); the bar reaches half
+a pitch past the first and last poles, and its poles' centers snap (Center), so it lines up
+on the terminals. Click the first pole's center and then the last's (the count is the
+nearest whole number of poles to where you click), or type how many poles. Its end grips
+stretch it a whole pole at a time. Double-click it for its properties: <b>Poles</b>,
+<b>Pitch</b> and <b>Width</b> (inches, or millimeters typed with mm), its manufacturer, catalog
+number and description; with other jumpers selected, <b>Also the other selected jumpers</b>
+gives them all the same. The bill of materials lists jumpers by their manufacturer and
+catalog number (how many), those without one by their poles and pitch.</li>
 </ul>
 <h3 id="footprints-on-panel-sheets">Footprints</h3>
 <ul>
@@ -3536,7 +3552,8 @@ footprint placed with none) is not a part, while a device still waiting for its 
 is. A strip's terminal footprints, tagged TB1 and numbered, are a part each (TB1-1,
 TB1-2...). An AutoCAD Electrical schematic component brought in with a DXF or DWG (its TAG1:
 CR1, M1) is a part; its contacts (TAG2) are not. Tagged parts without a catalog number are
-listed by their block's name, or left out with the box unticked. DIN rail and wire duct come last, as
+listed by their block's name, or left out with the box unticked. Jumpers are listed by
+catalog number (without one, by their poles and pitch). DIN rail and wire duct come last, as
 the stock lengths to buy (Panel materials has their cuts). The lines are numbered: a
 leader's balloon (Leader, B) can show a part's item number on the panel. <b>Save as
 CSV or Excel...</b> writes it for a spreadsheet or a purchase order. Give parts their manufacturer and

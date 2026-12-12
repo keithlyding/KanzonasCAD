@@ -2086,10 +2086,74 @@ class RunPropertiesDialog(QDialog):
         return out
 
 
+class JumperPropertiesDialog(QDialog):
+    """A jumper's properties (0.37): its poles, pitch and width, and its part. With other
+    jumpers selected, all of them can take the same (each keeps its start and direction)."""
+
+    def __init__(self, parent, project, e, others=()):
+        super().__init__(parent)
+        self.project, self.e = project, e
+        self.others = [o for o in others if isinstance(o, M.Jumper) and o.id != e.id]
+        self.setWindowTitle(e.name())
+        form = QFormLayout(self)
+        self.poles = QSpinBox()
+        self.poles.setObjectName("poles")
+        self.poles.setRange(1, 200)
+        self.poles.setValue(e.poles())
+        form.addRow("Poles", self.poles)
+        self.pitch = QLineEdit(M.fmt_inches(e.pitch))
+        self.pitch.setObjectName("pitch")
+        self.pitch.setToolTip("From one pole's center to the next: inches, or millimeters "
+                              "typed with mm (5.2mm)")
+        form.addRow("Pitch", self.pitch)
+        self.width = QLineEdit(M.fmt_inches(e.width))
+        self.width.setObjectName("width")
+        self.width.setToolTip("Across the bar, as drawn: inches, or millimeters typed with mm")
+        form.addRow("Width", self.width)
+        self.edits = {}
+        for k, label in (("MFR", "Manufacturer"), ("CAT", "Catalog number"),
+                         ("DESC", "Description")):
+            self.edits[k] = QLineEdit(e.attrs.get(k, ""))
+            self.edits[k].setObjectName(k)
+            form.addRow(label, self.edits[k])
+        self.all = None
+        if self.others:
+            self.all = QCheckBox("Also the other %d selected jumpers" % len(self.others))
+            self.all.setObjectName("all")
+            self.all.setChecked(True)
+            form.addRow(self.all)
+        form.addRow(_buttons(self))
+
+    def _inches(self, box, was):
+        from .commands import parse_number
+        v = parse_number(box.text().strip().replace('"', "").lower())
+        return v if v is not None and v > 0 else was
+
+    def changed(self):
+        """The changed copies (this jumper, and the other selected ones when ticked)."""
+        pitch = self._inches(self.pitch, self.e.pitch)
+        width = self._inches(self.width, self.e.width)
+        typed = {k: x.text().strip() for k, x in self.edits.items()}
+
+        def made(o):
+            a = {k: v for k, v in o.attrs.items() if k not in typed}
+            a.update({k: v for k, v in typed.items() if v})
+            return o.copy(width=width, attrs=a).with_poles(self.poles.value(), pitch)
+        out = []
+        for o in [self.e] + (self.others if self.all is not None and self.all.isChecked()
+                             else []):
+            new = made(o)
+            if new.to_dict() != o.to_dict():
+                out.append(new)
+        return out
+
+
 def run_properties(parent, project, e, others=()):
-    """A DIN rail's or wire duct's properties (RunPropertiesDialog). Returns the changed
+    """A DIN rail's, wire duct's or jumper's properties (RunPropertiesDialog,
+    JumperPropertiesDialog). Returns the changed
     copies ([] when nothing changed), or None when cancelled."""
-    dlg = RunPropertiesDialog(parent, project, e, others)
+    dlg = (JumperPropertiesDialog if isinstance(e, M.Jumper) else RunPropertiesDialog)(
+        parent, project, e, others)
     if dlg.exec() != QDialog.Accepted:
         return None
     return dlg.changed()

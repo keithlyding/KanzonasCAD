@@ -608,6 +608,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self._cmd_act("wire_cross", "Wire cr&ossing", C.WireCrossCmd, "Crossing")
         self._cmd_act("rail", "DIN &rail", C.RailCmd, "DIN rail")
         self._cmd_act("duct", "&Wire duct", C.DuctCmd, "Wire duct")
+        self._cmd_act("jumper", "&Jumper", C.JumperCmd, "Jumper")
         A("bom", "&Bill of materials...", self.show_bom, icon="bom", label="Bill of materials",
           tip="Every part the project uses, once, with how many: by manufacturer and catalog "
               "number, with tags and sheets; rail and duct as stock lengths (save as CSV)")
@@ -925,7 +926,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                   "wire", "bus", "ladder",
                   "wire_cross", "sig_arrows", "fan", None,
                   "dim_linear", "dim_aligned", "leader", "dash_box", "dash_poly", "detail", None, "rail",
-                  "duct"):
+                  "duct", "jumper"):
             if k == "CIRCLE":
                 cm = m.addMenu("&Circle")
                 for ck in self.CIRCLE_KEYS:
@@ -1101,7 +1102,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             ("Settings", "small", [a["schematic_settings"]]),
         ])
         r.add_tab("Panel", [
-            ("Rail and duct", "large", [a["rail"], a["duct"]]),
+            ("Rail and duct", "large", [a["rail"], a["duct"], a["jumper"]]),
             ("Footprints", "small", [a["insert_footprint"], a["make_block"], a["edit_block"],
                                      a["block_props"], a["explode"], a["attr_vis"],
                                      split_button([a[k] for k in self.LABEL_KEYS])]),
@@ -4391,8 +4392,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                       and type(ents[i]) is type(ins)] if ins.id in v.selection() else []
             new = dialogs.run_properties(self, v.project, ins, others)
             if new:
-                with v.project.edit("%s properties" % ("DIN rail" if isinstance(ins, M.Rail)
-                                                       else "Wire duct")) as ed:
+                kind = "DIN rail" if isinstance(ins, M.Rail) else \
+                    "Jumper" if isinstance(ins, M.Jumper) else "Wire duct"
+                with v.project.edit("%s properties" % kind) as ed:
                     for c in new:
                         ed.change(v.sheet(), c)
             return
@@ -5460,7 +5462,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                   "schematic_settings", "panel_settings", "object_color", "renumber",
                   "update_numbers", "lock_numbers", "num_source", "sig_arrows", "fan", "stretch",
                   "xref_update", "xref_freeze", "xref_auto", "dim_linear", "dim_aligned", "dim_units", "leader", "hatch", "mtext", "use_tb",
-                  "rail", "duct", "materials", "missing_fp", "bom", "cables", "wire_list", "terminal_list", "terminal_strips", "terminal_plan", "terminal_count", "wiring_list", "attr_vis", "wire_cross", "lay_off", "lay_iso", "lay_on",
+                  "rail", "duct", "jumper", "materials", "missing_fp", "bom", "cables", "wire_list", "terminal_list", "terminal_strips", "terminal_plan", "terminal_count", "wiring_list", "attr_vis", "wire_cross", "lay_off", "lay_iso", "lay_on",
                   "lay_lock", "lay_unlock",
                   "line", "polyline", "rect", "circle", "circle_d", "circle_2p", "circle_3p",
                   "circle_ttr", "arc", "text", "move", "copy", "rotate",
