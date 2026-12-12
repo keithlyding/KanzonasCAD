@@ -6,6 +6,23 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.5
+
+**WARNING: this version can change your tag and wire numbers.** The next time a sheet is
+renumbered (Renumber sheet, Update numbers, or numbering that runs by itself), unlocked tags
+and wire numbers may come out in a different order than before. Lock any tag or wire number
+you don't want changed before renumbering.
+
+**Changed**
+- Across, then down now numbers line by line, as AutoCAD Electrical does: from the top of the
+  sheet down, and left to right along each line. Zones no longer count: before, a wire higher
+  up in the next zone over was numbered after one lower down in the first zone.
+- Down, then across now goes down each ladder rung by rung (left to right along each rung),
+  then on to the next ladder. Anything not on a ladder goes down its zone column.
+
+**WARNING: this version can change your tag and wire numbers.** Lock what you don't want
+renumbered before you renumber.
+
 ## 0.37.1
 
 **Fixed**

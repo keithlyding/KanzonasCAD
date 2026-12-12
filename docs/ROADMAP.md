@@ -734,6 +734,11 @@ nobody understands).
     the other attributes as needed"; asked: lines under the tag) and **Joined lines on
     symbols** (asked: as footprints, IP = {IPNET}.{IPHOST}): `Insert.extra_keys`, kept in
     `Insert.label`, unticked to start; each line has a grip.
+  - **Numbering line by line** (0.37.5, the owner, Dec 12 2026: "Just change it ... give a big
+    warning that it may change tag numbers"): Across, then down goes by height, then from the
+    left, zones not counted, as AutoCAD Electrical's "Left to right, moving down"; Down, then
+    across down each ladder rung by rung, then the next (asked: "However Autocad electrical
+    does it"). For every project; the release notes warn at the top and bottom.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

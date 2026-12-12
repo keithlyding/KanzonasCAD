@@ -4221,7 +4221,10 @@ def tags_in_order(project):
     each schematic page numbered across or down (not along its wires), the unlocked devices of
     one prefix, sorted here by zone (row, then column; column first numbered down), then from
     the top and the left, carry counts that rise in that order, each the lowest the page's
-    locked and other tags of that prefix leave free after the one before."""
+    locked and other tags of that prefix leave free after the one before. Across then down
+    goes line by line (0.37.5, as AutoCAD Electrical: from the top, then the left, zones not
+    counted); down then across down each ladder rung by rung (left to right on a rung), the
+    ladders left to right, and what is on no ladder down its zone column."""
     from kanzonascad import tags as T
     if not project.settings.get("tags_auto"):
         return
@@ -4235,14 +4238,37 @@ def tags_in_order(project):
         if not devs:
             continue
         page = T.tag_page(project, s)
-        rows = {n: i for i, n in enumerate(s.row_labels())}
         cols = {n: i for i, n in enumerate(s.col_labels())}
+        lads = sorted((e for e in s.entities.values() if isinstance(e, M.Ladder)),
+                      key=lambda e: (round(e.a[0], 6), -e.a[1]))
+
+        def on_ladder(q):
+            # (worked out here from its rails: square to a-b, down from a and b, rungs spacing
+            # apart; on it when within a third of its width past a rail and half a rung past
+            # its ends)
+            for i, lad in enumerate(lads):
+                w = math.hypot(lad.b[0] - lad.a[0], lad.b[1] - lad.a[1])
+                if w < 1e-12:
+                    continue
+                ux, uy = (lad.b[0] - lad.a[0]) / w, (lad.b[1] - lad.a[1]) / w
+                rx, ry = q[0] - lad.a[0], q[1] - lad.a[1]
+                along, down = rx * ux + ry * uy, (rx * uy - ry * ux) / lad.spacing
+                if -w / 3 <= along <= w * 4 / 3 and -0.5 <= down <= lad.rungs - 0.5:
+                    return i, lad, min(max(int(round(down)), 0), lad.rungs - 1), along
+            return None
 
         def key(e):
             q = e.pos
+            x, y = s.unturn(q[0], q[1])
+            if how != "down":
+                return (round(-y, 6), round(x, 6))
+            got = on_ladder(q)
+            if got is not None:
+                i, lad, rung, along = got
+                z = s.zone_at(lad.a[0], lad.a[1])
+                return (cols.get(z[1], 0) if z else 0, 0, i, rung, round(along, 6))
             z = s.zone_at(q[0], q[1])
-            r, c = (rows.get(z[0], 0), cols.get(z[1], 0)) if z else (0, 0)
-            return (c, r, -q[1], q[0]) if how == "down" else (r, c, -q[1], q[0])
+            return (cols.get(z[1], 0) if z else 0, 1, 0, round(-y, 6), round(x, 6))
         by = {}
         for e in devs:
             if not T.locked(e):
