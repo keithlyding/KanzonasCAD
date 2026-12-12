@@ -18,6 +18,17 @@ build fails without them.
   "0.03 (the block's 0.06)".
 - Changing the project's Tag height kept tags the right size only on sheets at 1:1; on a sheet
   at 1:2 they came out at half size. They now follow each sheet's scale.
+## 0.37.3
+
+**Fixed**
+- Sheets with many wire junction dots draw faster when zoomed out: 6,000 dots took 0.75 s to
+  draw, now 0.02 s.
+
+## 0.37.2
+
+**New**
+- Move, Rotate, Scale, Mirror and Array leave nothing selected when they end, as Copy now
+  does (and as AutoCAD does), whether ended with Enter or Esc.
 
 ## 0.37.1
 
