@@ -240,8 +240,8 @@ def _attr_names(ins):
         if k not in out and k not in _INTERNAL and not k.startswith("@") and \
                 (ins.attrs.get(k) or "").strip():
             out.append(k)
-    if d.kind == "footprint":
-        for k in M.label_keys(ins.label):
+    if d.kind in ("footprint", "symbol"):
+        for k in M.label_keys(ins.label) if d.kind == "footprint" else ins.extra_keys():
             if k.upper() not in out:
                 out.append(k.upper())
     return out
@@ -357,7 +357,7 @@ def _write_insert(doc, msp, ins, names, flipped=()):
     if t is not None and d.kind == "symbol":
         shown["TAG"] = t
     for name, q, ang, a in ins.attr_spots():
-        shown[name] = M.Text(q, M.attr_display(name, ins.attrs[name]),
+        shown[name] = M.Text(q, ins.shown_value(name),
                              a["height"] * ins.scale, ang, a.get("align", "center"),
                              a.get("valign", "baseline"))
     for k, lt in ins.label_texts():

@@ -2734,6 +2734,43 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["dashed polygon belongs to a device"] += 1
         BC.CHECKED["dashed polygon"] += 1
 
+    def op_symbol_extras():
+        # (0.37: a symbol shows any other attribute ticked under its tag, none to start; the
+        # owner, Dec 12 2026. Worked out from the copy's values: each ticked one with a value
+        # is drawn once, below its tag unless dragged; one not ticked isn't drawn)
+        syms = [e for e in s.inserts() if e.defn is not None and e.defn.kind == "symbol" and
+                e.defn.tag_pos is not None and "TAG" not in e.hidden and
+                not v.layer_locked(e.layer)]
+        if not syms:
+            return
+        e = rnd.choice(syms)
+        spots = {a["attr"] for a in e.defn.attr_texts}
+        value = rnd.choice(["ACME", "700-X%d" % rnd.randint(1, 99), "10"])
+        name = rnd.choice(["MFR", "CAT", "IPA"])
+        if name in spots or name in e.extra_keys():
+            return
+        before = [t.text for t in e.world_entities() if isinstance(t, M.Text)]
+        with p.edit("an attribute") as ed:
+            ed.change(s, e.copy(attrs=dict(e.attrs, **{name: value})))
+        e = s.entities[e.id]
+        if name not in e.extra_keys():
+            got = [t.text for t in e.world_entities() if isinstance(t, M.Text)]
+            assert got.count(value) == before.count(value), \
+                "%s typed on %s, not ticked, drawn anyway" % (name, e.block)
+        keys = [k for k in e.extra_keys() if k != name] + [name]
+        with p.edit("show it") as ed:
+            ed.change(s, e.copy(label=",".join(keys)))
+        e = s.entities[e.id]
+        got = [t for t in e.world_entities() if isinstance(t, M.Text) and t.text == value]
+        assert len(got) == before.count(value) + 1, "%s ticked on %s: %r drawn %d times" % (
+            name, e.block, value, len(got) - before.count(value))
+        tag = e.tag_text()
+        if tag is not None and name not in e.attr_at and abs(tag.angle) < 1e-9:
+            assert any(t.pos[1] < tag.pos[1] - 1e-9 for t in got), \
+                "%s ticked on %s: not under its tag" % (name, e.block)
+            BC.CHECKED["a symbol's other attribute ticked: under its tag"] += 1
+        BC.CHECKED["a symbol's other attribute: drawn only when ticked"] += 1
+
     def op_group():
         # (0.37: GROUP and UNGROUP through their commands, as a user would). What they must
         # do, worked out from the objects: GROUP puts what was selected in one new group and
@@ -12514,7 +12551,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
-             (op_dash_poly, 2), (op_join, 3), (op_group, 2), (op_jumper, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
+             (op_dash_poly, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2), (op_terminal_numbers, 2),
@@ -12775,6 +12812,10 @@ def mixed_project(win):
         v.cmd.enter()
     v.run(C.InsertCmd, lib.get("symbol", "Relay coil"), {"TAG": "CR1"})
     type_in(v, "12,7")
+    # (0.37) its catalog number shown under its tag (a symbol's other attribute, ticked)
+    cr1 = next(e for e in v.sheet().inserts() if e.attrs.get("TAG") == "CR1")
+    with p.edit("CR1's part shown") as ed:
+        ed.change(v.sheet(), cr1.copy(attrs=dict(cr1.attrs, CAT="700-HC14Z24"), label="CAT"))
     for x, y in ((3, 7), (5, 6)):
         v.run(C.InsertCmd, lib.get("symbol", "Contact NO"), {})
         type_in(v, "%d,%d" % (x, y))
@@ -13076,7 +13117,11 @@ def mixed_project(win):
         while v.cmd is not None:
             v.cmd.enter()
     tf = [e for e in panel.inserts() if e.attrs.get("TERM") == "1"]
-    assert len(tf) == 1 and tf[0].label_value("tag") == "TB1-1", [e.attrs for e in tf]
+    # (0.37: placed, a single-level terminal shows its tag alone, its number kept; ticked,
+    # TB1-1 again)
+    assert len(tf) == 1 and tf[0].attrs.get("TAG") == "TB1" and \
+        tf[0].label_value("tag") == "TB1", [(e.attrs, e.label_value("tag")) for e in tf]
+    assert tf[0].copy(hidden=[]).label_value("tag") == "TB1-1"
     for name, tag in (("M12 A-coded 5-pin female", "X1"), ("M12 D-coded 4-pin male", "X2")):
         xf = [e for e in panel.inserts() if e.block == name]
         assert len(xf) == 1 and xf[0].attrs.get("PARENT") == m12[tag].attrs["DEV"], [

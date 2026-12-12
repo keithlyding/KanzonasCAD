@@ -3546,8 +3546,12 @@ def strip_groups_right(project):
                         "a group's first terminal shows %r over it" % (st and st.text)
                     CHECKED["a strip's tag once over its group"] += 1
             if shows:
-                want = e.attrs["TERM"].strip() if g else "%s-%s" % (
-                    e.attrs["TAG"].strip(), e.attrs["TERM"].strip())
+                # (out of a group, its number on the tag line only with Terminal number
+                # ticked, "TERM" not hidden: a single-level one placed starts with the tag
+                # alone, TB1, the owner, Dec 12 2026)
+                want = e.attrs["TERM"].strip() if g else e.attrs["TAG"].strip() if \
+                    "TERM" in e.hidden else "%s-%s" % (e.attrs["TAG"].strip(),
+                                                      e.attrs["TERM"].strip())
                 got = dict(e.label_texts()).get("tag")
                 assert got is not None and got.text == want, \
                     "terminal %s-%s shows %r, not %r" % (e.attrs["TAG"], e.attrs["TERM"],

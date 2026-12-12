@@ -659,10 +659,11 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
         joins.setObjectName("label_joins")
         joins.setPlaceholderText("IP = {IPNET}.{IPHOST}")
         joins.setFixedHeight(joins.fontMetrics().lineSpacing() * 3 + 12)
-        joins.setToolTip("Label lines made of its attributes, one a line: a name, =, then the "
+        joins.setToolTip("Lines made of its attributes, one a line: a name, =, then the "
                          "attributes in braces with anything between them. Each copy shows "
                          "its own values, and can show the line like any other (its "
-                         "attributes window, Shown on it).")
+                         "attributes window: Shown on it for a footprint, Shown on the "
+                         "drawing for a symbol).")
         form.addRow("Joined lines", joins)
     form.addRow(sym_note)
     if defn is None:
@@ -686,7 +687,6 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
         sym_note.setVisible(not sym)
         if sizes is not None:
             sizes.setEnabled(not sym)
-            joins.setEnabled(not sym)
             lab = form.labelForField(sizes)
             if lab is not None:
                 lab.setEnabled(not sym)
@@ -1083,9 +1083,10 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
     # show attributes"); the values are kept either way
     # and the angle each is drawn at (the owner, 0.17.5: "I need to be able to rotate
     # attributes"), on the drawing; turned, it turns with the symbol afterward
-    show_boxes, angle_boxes = {}, {}
+    show_boxes, angle_boxes, extra_boxes = {}, {}, {}
     names = ins.shown_names()
-    if names:
+    extras = M.symbol_extras(ins)
+    if names or extras:
         box = QGroupBox("Shown on the drawing")
         bl = QGridLayout(box)
         for i, n in enumerate(names):
@@ -1111,6 +1112,20 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
             bl.addWidget(QLabel("Angle"), i, 1)
             bl.addWidget(a, i, 2)
             angle_boxes[n] = a
+        # (any other attribute, and its block's joined lines: under the tag when ticked, the
+        # owner, Dec 12 2026, "allow me to display the other attributes as needed")
+        on = ins.extra_keys()
+        for j, n in enumerate(extras):
+            val = ins.shown_value(n) if n in ins.defn.label_joins else ins.attrs.get(n, "")
+            c = QCheckBox("%s%s" % (M.label_name(n), ("   (%s)" % val) if val.strip() else
+                                    "   (empty)"))
+            c.setObjectName("extra_" + n)
+            c.setChecked(n in on and n not in ins.hidden)
+            bl.addWidget(c, len(names) + j, 0)
+            extra_boxes[n] = c
+        if extras:
+            bl.addWidget(_hint("Ticked lines go under the tag; drag one by its grip to put it "
+                               "elsewhere."), len(names) + len(extras), 0, 1, 3)
         v.addWidget(box)
     # a footprint: its linked device's ratings (edited here or on the device: they are the
     # same), and what it shows on it, several at once (the owner, 0.18.1)
@@ -1210,6 +1225,15 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
             bl.addWidget(r, i + 1, 3)
             readable[key] = r
         n = len(offer) + 1
+        if panelwiring.terminal_block(ins.defn) and "TERM" not in show_boxes:
+            # (TB1-4 or TB1: the owner, Dec 12 2026, a single-level terminal needs no -1 on
+            # its label; its number is kept either way, for panel wiring)
+            c = QCheckBox("Terminal number on the tag line (TB1-4)")
+            c.setObjectName("label_TERMNUM")
+            c.setChecked("TERM" not in ins.hidden)
+            bl.addWidget(c, n, 0, 1, 4)
+            show_boxes["TERM"] = c
+            n += 1
         if others:
             sizes_all = QCheckBox("Also the other %d selected footprints (the sizes changed "
                                   "here)" % len(others))
@@ -1283,7 +1307,9 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
                                if k in edits}
     if shown is not None:
         shown["hidden"] = frozenset(n for n, c in show_boxes.items() if not c.isChecked()) | \
-            frozenset(h for h in ins.hidden if h not in show_boxes)
+            frozenset(h for h in ins.hidden if h not in show_boxes and h not in extra_boxes)
+        if extra_boxes:
+            shown["extra"] = [n for n, c in extra_boxes.items() if c.isChecked()]
         shown["angles"] = {n: a.value() for n, a in angle_boxes.items()
                            if abs(a.value() - round(ins.attr_angle(n), 2) % 360.0) > 1e-9}
     if owner is not None:

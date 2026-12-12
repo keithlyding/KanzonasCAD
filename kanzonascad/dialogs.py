@@ -2745,13 +2745,23 @@ def attribute_visibility(parent, project, sheet, inserts):
     differs (left so, nothing changes there); OK applies it to them all in one undoable step.
     The values are kept either way. True when something changed."""
     from PySide6.QtWidgets import QScrollArea, QWidget
-    names, have = [], {}
+    names, have, extra = [], {}, set()
     for e in inserts:
         for n in e.shown_names():
             if n not in have:
                 names.append(n)
                 have[n] = []
             have[n].append(e)
+    for e in inserts:
+        # (a symbol's other attributes: shown under its tag when ticked, the owner, Dec 12
+        # 2026; unticked to start)
+        for n in M.symbol_extras(e):
+            if n not in have:
+                names.append(n)
+                have[n] = []
+                extra.add(n)
+            if e not in have[n]:
+                have[n].append(e)
     dlg = QDialog(parent)
     dlg.setWindowTitle("Show or hide attributes")
     lay = QVBoxLayout(dlg)
@@ -2769,7 +2779,7 @@ def attribute_visibility(parent, project, sheet, inserts):
     boxes = {}
     for n in names:
         ents = have[n]
-        hid = sum(1 for e in ents if n in e.hidden)
+        hid = sum(1 for e in ents if n in e.hidden or (n in extra and n not in e.extra_keys()))
         c = QCheckBox("%s   (on %d block%s%s)" % ("Pin names" if n == "PINS" else n, len(ents),
                                                   "" if len(ents) == 1 else "s",
                                                   ", hidden on %d" % hid if 0 < hid < len(ents)
@@ -2801,8 +2811,22 @@ def attribute_visibility(parent, project, sheet, inserts):
                 hidden.discard(n)
             elif st == Qt.Unchecked:
                 hidden.add(n)
+        keys = e.extra_keys()
+        for n in M.symbol_extras(e):
+            st = boxes[n].checkState()
+            if st == Qt.Checked:
+                hidden.discard(n)
+                if n not in keys:
+                    keys.append(n)
+            elif st == Qt.Unchecked and n in keys:
+                keys.remove(n)
+        new = e
         if frozenset(hidden) != e.hidden:
-            changes.append(e.copy(hidden=sorted(hidden)))
+            new = new.copy(hidden=sorted(hidden))
+        if keys != e.extra_keys():
+            new = new.copy(label=",".join(keys))
+        if new is not e:
+            changes.append(new)
     if not changes:
         return False
     with project.edit("Show or hide attributes") as ed:

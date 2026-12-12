@@ -4789,6 +4789,13 @@ class InsertCmd(Command):
                 if show:
                     ins = ins.copy(label=show, tag_h=float(project.settings.get(
                         "fp_label_height", 0.08)) * sheet.k())
+                from .panelwiring import terminal_block
+                if terminal_block(defn) and not any(a["attr"] == "TERM"
+                                                    for a in defn.attr_texts):
+                    # (its tag alone, TB1, its number kept for panel wiring: the owner, Dec
+                    # 12 2026, "I just don't need a single level to have a -1 on the label";
+                    # ticked again in its window, Terminal number on the tag line)
+                    ins = ins.copy(hidden=sorted(set(ins.hidden) | {"TERM"}))
             if ins.layer not in project.layers:
                 ed.layer(ins.layer, None, M.Layer(ins.layer, M.ADAPTIVE).to_dict())
             from .wires import on_junction

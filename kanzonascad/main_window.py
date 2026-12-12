@@ -4486,6 +4486,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             attrs = tags.link_footprint(attrs, got[1], ins.defn) if got is not None else \
                 {k: x for k, x in attrs.items() if k != "PARENT"}
         new = ins.copy(attrs=attrs, hidden=sorted(hidden))
+        if "extra" in shown and ins.defn is not None and ins.defn.kind == "symbol":
+            # (a symbol's other attributes shown under its tag, Model.extra_keys)
+            new = new.copy(label=",".join(shown["extra"]))
         if "label" in shown:
             new = new.copy(label=shown["label"], tag_h=ins.tag_h or float(
                 project.settings.get("fp_label_height", 0.08)) * sheet.k())

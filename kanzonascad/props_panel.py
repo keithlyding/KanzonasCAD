@@ -594,6 +594,19 @@ def footprint_lines(win, project, sheet, ents):
                   tip="Keep readable. Ticked: turned upside down or to read from the left, drawn facing "
                       "you (180 as 0, 270 as 90); unticked: exactly at its angle"),
         ]
+    from .panelwiring import terminal_block
+    if all(terminal_block(e.defn) and not any(a["attr"] == "TERM" for a in e.defn.attr_texts)
+           for e in ents):
+        # (TB1-4 or TB1, its number kept either way: the owner, Dec 12 2026)
+        def term_put(ed, s, cur, value):
+            hidden = set(cur.hidden)
+            (hidden.discard if value else hidden.add)("TERM")
+            apply_changes(ed, win.attribute_changes(project, s, cur, dict(cur.attrs),
+                                                    {"hidden": frozenset(hidden)}))
+        out.append(Field("label_TERMNUM", "Terminal number", "check",
+                         lambda e: "TERM" not in e.hidden, term_put,
+                         tip="Its terminal number on the tag line (TB1-4); unticked, the tag "
+                             "alone (TB1). The number is kept either way"))
     return out
 
 

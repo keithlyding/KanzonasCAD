@@ -3538,6 +3538,28 @@ def footprint_attrs(defn):
     return out + [k for k in defn.label_joins if k not in out]
 
 
+_NOT_SHOWN = {"TAG", "DEV", "PARENT", "TAG_LOCK", "XREF", "XDEV", "FROM", "TAGLINK", "PART",
+              "SLOT", "NO_FP", "STRIPGRP", "PINS_TYPED", "PINS"}
+
+
+def symbol_extras(ins):
+    """What a symbol copy can show on the drawing besides its tag and its block's attribute
+    spots (extra_keys), in order: its description, manufacturer and catalog number, its
+    block's joined lines, then every other attribute it has a value for (IPA, a rating)."""
+    d = getattr(ins, "defn", None)
+    if d is None or d.kind != "symbol":
+        return []
+    spots = {a["attr"] for a in d.attr_texts}
+    out = []
+    for k in ["DESC", "MFR", "CAT"] + list(d.label_joins) + sorted(ins.attrs) + \
+            ins.extra_keys():
+        if k in out or k in spots or k in _NOT_SHOWN or not _LABEL_ATTR.match(k) or \
+                re.match(r"^TERM\d\d$", k):
+            continue
+        out.append(k)
+    return out
+
+
 def label_to_start(settings, defn):
     """What a footprint placed shows to start: its block's Shown to start lines, else the
     project's New footprints show ("" none)."""
@@ -3872,6 +3894,58 @@ class Insert(Entity):
                 # height times scale)
                 a = dict(a, height=own / self.scale)
             out.append((name, q, ang, a))
+        return out + self._extra_spots(len(out))
+
+    def extra_keys(self):
+        """The attributes (and joined lines) this symbol copy shows with no spot of its own in
+        its block, ticked in its attributes window or the Properties panel (kept in label, as a
+        footprint's lines are; the owner, Dec 12 2026: "allow me to display the other
+        attributes as needed"), in that order; none to start, only the tag."""
+        d = self.defn
+        if d is None or d.kind != "symbol" or not self.label:
+            return []
+        spots = {a["attr"] for a in d.attr_texts}
+        return [k for k in label_keys(self.label)
+                if k not in LABELS and k != "TAG" and k not in spots]
+
+    def shown_value(self, name):
+        """What an attribute shown on the drawing says: a joined line's text (its block's
+        Joined lines) or the attribute's value as drawn (attr_display)."""
+        d = self.defn
+        if d is not None and name in d.label_joins:
+            return join_value(d.label_joins[name], self.attrs) or ""
+        return attr_display(name, self.attrs.get(name, ""))
+
+    def _extra_spots(self, _n):
+        """attr_spots' entries for extra_keys with a value: one under another below the tag,
+        read across at its height and justification, or each where it was dragged (attr_at,
+        as a block's attribute spot)."""
+        keys = [k for k in self.extra_keys() if k not in self.hidden and
+                self.shown_value(k).strip()]
+        if not keys:
+            return []
+        d = self.defn
+        t = self.tag_text()
+        if t is None:
+            t = Text(self.to_world(d.tag_pos if d.tag_pos is not None else (0.0, 0.0)), "", (
+                self.tag_h or d.tag_height) * self.scale, 0.0, "center", "baseline")
+        out, row = [], 0
+        for k in keys:
+            h = self.own_height(k) or t.height
+            at = self.attr_at.get(k)
+            if at:
+                q, ang = self.to_world(at[:2]), (at[2] + self.angle) % 360.0
+                align, valign = "center", "baseline"
+            else:
+                row += 1
+                q = (t.pos[0], t.pos[1] - LABEL_LINE * t.height * row)
+                ang, align, valign = 0.0, t.align, t.valign
+            if k in self.attr_rot:
+                ang = self._turned(k)
+            if k in self.attr_align:
+                align, valign = self.attr_align[k]
+            out.append((k, q, ang, {"attr": k, "height": h / (self.scale or 1.0),
+                                     "align": align, "valign": valign}))
         return out
 
     def attr_angle(self, name):
@@ -3890,7 +3964,8 @@ class Insert(Entity):
                 at = self.attr_at.get(name)
                 ang = at[2] if at else a.get("angle", 0.0)
                 return (ang + self.angle) % 360.0 if at or "angle" in a else ang % 360.0
-        return 0.0
+        at = self.attr_at.get(name)
+        return (at[2] + self.angle) % 360.0 if at else 0.0
 
     def with_attr_angle(self, name, angle):
         """A copy with that attribute's text drawn at angle (degrees on the drawing); from then
@@ -3923,7 +3998,7 @@ class Insert(Entity):
         for a in d.attr_texts:
             count[a["attr"]] = count.get(a["attr"], 0) + 1
         for name, q, _ang, _a in self.attr_spots():
-            if count[name] == 1 and name != "TAG":
+            if count.get(name, 1) == 1 and name != "TAG":
                 out.append((name, q))
         if d.role == "child" and not any(a["attr"] == "TERM" for a in d.attr_texts):
             # where its cross-reference (its device's place, 2-E6) goes: dragged to a place of
@@ -3964,10 +4039,14 @@ class Insert(Entity):
             if not v:
                 # (the footprint block's own, as the bill of materials takes it)
                 v = {"cat": d.catalog, "desc": d.description}.get(key, "")
-            if key == "tag" and v and self.attrs.get("TERM", "").strip():
+            if key == "tag" and v and self.attrs.get("TERM", "").strip() and (
+                    self.attrs.get("STRIPGRP") or "TERM" not in self.hidden):
                 # (a terminal's footprint: its strip and number, TB1-4; 0.28; in a group of
                 # its strip's terminals side by side, its number alone, the strip's tag once
-                # over the group: strip_text, stripgroups.py, 0.31.1)
+                # over the group: strip_text, stripgroups.py, 0.31.1. Its number left off
+                # with Terminal number unticked ("TERM" hidden): the tag alone, TB1, as a
+                # single-level terminal placed starts, the owner, Dec 12 2026: "I just don't
+                # need a single level to have a -1 on the label")
                 v = self.attrs["TERM"].strip() if self.attrs.get("STRIPGRP") else \
                     "%s-%s" % (v, self.attrs["TERM"].strip())
             return v or "?"
@@ -4135,7 +4214,7 @@ class Insert(Entity):
                         out.append(t)
                 out += self.pin_texts()
                 for name, q, ang, a in self.attr_spots():
-                    out.append(Text(q, attr_display(name, self.attrs[name]),
+                    out.append(Text(q, self.shown_value(name),
                                     a["height"] * self.scale, ang, a.get("align", "center"),
                                     a.get("valign", "baseline")))
             own = d is not None and d.own_colors

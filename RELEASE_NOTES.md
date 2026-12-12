@@ -21,6 +21,14 @@ build fails without them.
   materials lists jumpers by catalog number.
 - Layers are listed alphabetically everywhere: the layer box, the layer list, Layers..., the
   wire layer box and the Properties panel (WIRE 2 before WIRE 10).
+- A symbol can show any of its attributes under its tag (manufacturer, catalog number, an IP
+  address...): tick them in its window's Shown on the drawing, or for many symbols at once in
+  Show or hide attributes. Only the tag shows to start.
+- Joined lines work on symbols too: set IP = {IPNET}.{IPHOST} in the symbol block's
+  Properties and type each copy's last number.
+- A terminal block footprint placed shows its tag alone (TB1), with no -1. Its number is
+  kept for panel wiring; tick Terminal number to show TB1-1. Footprints placed before keep
+  showing their number.
 
 **Fixed**
 - Check project no longer says a source arrow is on two wires when its wire passes through a
