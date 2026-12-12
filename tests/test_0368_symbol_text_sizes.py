@@ -33,7 +33,7 @@ class SymbolTextSizeTest(Base):
         pins = [t.height for t in c.pin_texts()]
         self.win.properties()
         self.select(c)
-        self.assertEqual(self.w("size_TAG").placeholderText(), "0.1 project")
+        self.assertEqual(self.w("size_TAG").placeholderText(), "0.1, the project's")    # (0.37.4: whose it is)
         n = len(self.p.undo_stack)
         self.type("size_TAG", "0.25")
         self.type("size_HP", "0.18")

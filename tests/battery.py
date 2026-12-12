@@ -9045,7 +9045,46 @@ def _random_editing(log, out, ops, seed, drawing=None):
         else:
             name, val = rnd.choice(scalefit.presets_like(s.scale_name) + [("", 1 / 24),
                                                                           ("", 1 / 48)])
+
+            def printed():
+                # (each paper-sized symbol attribute's height on paper, 0.37.3: the owner,
+                # "Both (C)", attributes printed at their block's size on any sheet scale)
+                k = s.k() or 1.0
+                return {(e.id, n): a["height"] * e.scale / k
+                        for e in s.inserts() if e.paper_attrs()
+                        for n, _q, _ang, a in e.attr_spots() if n in
+                        {b["attr"] for b in e.defn.attr_texts}}
+
+            def block_sized():
+                # (worked out from its block, not the drawing: printed at the block's height
+                # times its own scale, for a copy placed on this sheet as it is now, with no
+                # size of its own)
+                k = s.k() or 1.0
+                n_ok = 0
+                for e in s.inserts():
+                    if not e.paper_attrs() or abs((e.label_k or 0.0) - k) > 1e-9 * k:
+                        continue
+                    spots = {b["attr"]: b["height"] for b in e.defn.attr_texts}
+                    for n, _q, _ang, a in e.attr_spots():
+                        if n in spots and M.label_size_key(n) not in e.label_sizes:
+                            got, want = a["height"] * e.scale / k, spots[n] * e.scale
+                            assert abs(got - want) <= 1e-9 * max(1.0, want), \
+                                "%s's %s prints %r tall, its block's %r" % (
+                                    e.attrs.get("TAG"), n, got, want)
+                            n_ok += 1
+                return n_ok
+            was = printed()
             win._set_scale(name, val)
+            now = printed()
+            for key, h in was.items():
+                if key in now:
+                    assert abs(now[key] - h) <= 1e-9 * max(1.0, h), \
+                        "a symbol's attribute printed %r tall, %r before the new scale" % (
+                            now[key], h)
+            if was:
+                BC.CHECKED["symbol attributes print the same size at a new scale"] += 1
+            if block_sized():
+                BC.CHECKED["symbol attributes print at their block's size"] += 1
 
     def op_tag_digits():
         # (0.30.x, the owner: past 99 devices of a letter on a page the project is asked to
