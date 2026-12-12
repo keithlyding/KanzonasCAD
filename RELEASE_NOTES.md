@@ -39,8 +39,12 @@ build fails without them.
   longer covers a contact's 2-F10 on the rung above.
 - With Number tags automatically on, a tag number freed or taken on another sheet now
   renumbers the page it belongs to (a device typed K701 on page 28 kept page 7's devices off
-  K701 after it was retagged).
+  K701 after it was retagged). The same for pages numbered in Roman numerals, which share
+  one count (CR1, CR2...).
 - A jumper pitch or width typed in JUMPER is undone with the jumper.
+- Terminals moved to a strip together by typing its tag in Properties: each one whose
+  number the strip has free keeps it, whatever order they were selected in (one could
+  take another's number, leaving that one the next free number).
 - Copy objects lets go of what it copied: when it ends, nothing is left selected.
 
 ## 0.36.13

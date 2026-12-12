@@ -5940,6 +5940,7 @@ class _EditContext:
             from .tags import digits, tag_page
             w = digits(ed.project)
             named = set()
+            roman = False
             for op in ed.ops:
                 if op[0] != "ent" or op[1] not in by_id:
                     continue
@@ -5950,10 +5951,19 @@ class _EditContext:
                     for t in (old.strip(), new.strip()):
                         if len(t) > w and t[-w:].isdigit():
                             named.add(t[:-w])
+                        n = len(t) - len(t.rstrip("0123456789"))
+                        if 1 <= n <= w and len(t) > n:
+                            # (a tag of no page, Q6: the count the pages numbered in Roman
+                            # numerals share; one of them renumbered renumbers them all,
+                            # renumber_auto. The long battery, 0.37, seed 8693, step 2761)
+                            roman = True
+            pages = {s.id: str(tag_page(ed.project, s)) for s in ed.project.sheets
+                     if s is not ed.project.title_block}
             if named:
-                touched |= {s.id for s in ed.project.sheets
-                            if s.id not in touched and str(tag_page(ed.project, s)) and any(
-                                t.endswith(str(tag_page(ed.project, s))) for t in named)}
+                touched |= {i for i, pg in pages.items()
+                            if i not in touched and pg and any(t.endswith(pg) for t in named)}
+            if roman:
+                touched |= {next((i for i, pg in pages.items() if not pg), None)} - {None}
             # (a block changed in the step, its tag prefix given when the first of it was
             # placed: its copies on every sheet are devices now, numbered with the others;
             # the sweep, 0.36.10, seed 9407, step 1516: Gadget 1's copy on another page left

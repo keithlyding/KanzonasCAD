@@ -9376,10 +9376,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # (nor a wire carrying a Roman page's number in, from a source arrow there to a
                 # destination here: the build's seed 616, vi02 on page 5 became vii02 with its
                 # source on contents page vi, as a destination takes its source's number)
-                from kanzonascad import tags as T
+                # (nor one left blank in a group numbered on a Roman page, no count left
+                # there: that page moved up has another wire's count free, or none; the long
+                # battery, 0.37, seed 8692, step 1999: 190 groups on page vii, two digits,
+                # one carried to page 26 got viii03 once page vii was viii)
+                from kanzonascad import tags as T, wirenums as WN
+                gs, info = WN._assemble_all(p)[:2]
+                blank = {(sh.id, w.id) for g, nodes in gs.items()
+                         if g in info and p.roman_page(info[g][1])
+                         for sh, ws in nodes for w in ws if w.num is None}
                 return {sh.id: (p.sheet_number(sh),
                                 sorted(str(w.num) for w in sh.wires()
-                                       if not re.match(r"[ivxlcdm]+\d", str(w.num))),
+                                       if not re.match(r"[ivxlcdm]+\d", str(w.num)) and
+                                       (sh.id, w.id) not in blank),
                                 sorted(str(e.attrs.get("TAG")) for e in sh.inserts()
                                        if T.is_device(e)))
                         for sh in p.sheets if not p.roman_page(sh)}

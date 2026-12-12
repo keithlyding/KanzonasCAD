@@ -172,6 +172,27 @@ class TagsAutoTest(unittest.TestCase):
             ed.change(other, e.copy(attrs=dict(e.attrs, TAG="CR201")))
         self.assertEqual(self.tag(here), "CR101")
 
+    def test_a_roman_pages_count_freed_on_a_numbered_page_is_taken(self):
+        # (a device on page 1 tagged CR1 by hand holds the count of the pages numbered in
+        # Roman numerals; retagged, page i's device takes it though nothing there changed;
+        # the long battery, 0.37, seed 8693, step 2761)
+        self.p.settings["report_roman"] = True
+        notes = self.p.make_sheet("Notes")
+        notes.kind = "report"
+        with self.p.edit("add sheet") as ed:
+            ed.add_sheet(notes)
+        self.assertEqual(self.p.sheet_number(notes), "i")
+        with self.p.edit("coils") as ed:
+            d = M.ensure_block(ed, self.p, self.coil)
+            typed = ed.add(self.s, M.Insert(d.name, (3.0, 5.0), defn=d,
+                                            attrs={"TAG": "CR1", "TAG_LOCK": "1"}))
+            there = ed.add(notes, M.Insert(d.name, (3.0, 5.0), defn=d))
+        self.assertEqual(notes.entities[there.id].attrs.get("TAG"), "CR2")
+        e = self.s.entities[typed.id]
+        with self.p.edit("Retag") as ed:
+            ed.change(self.s, e.copy(attrs=dict(e.attrs, TAG="CR150")))
+        self.assertEqual(notes.entities[there.id].attrs.get("TAG"), "CR1")
+
     def test_opened_from_before_off(self):
         d = self.p.to_dict()
         d["settings"].pop("tags_auto", None)

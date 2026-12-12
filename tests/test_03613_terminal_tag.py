@@ -48,6 +48,19 @@ class TerminalTagTest(Base):
         self.assertEqual([self.s.entities[e.id].attrs["TAG"] for e in (a, b, c)],
                          ["TB1902"] * 3)
 
+    def test_one_keeping_its_free_number_keeps_it_whatever_the_order(self):
+        # (TB1901 has 1, 2 and 3: moved with a 3, first, a 4 keeps its 4 and the 3 takes the
+        # next free number after it, 5; it took 4 first, and the 4 was given 6. The sweep,
+        # 0.37, seed 10212, step 364)
+        for n, y in (("1", 5), ("2", 6), ("3", 7)):
+            self.terminal(self.tb1, n, y)
+        a = self.terminal(self.tb2, "3", 1)
+        b = self.terminal(self.tb2, "4", 2)
+        self.win.properties()
+        self.select(a, b)
+        self.type("TAG", "TB1901")
+        self.assertEqual([self.s.entities[e.id].attrs["TERM"] for e in (a, b)], ["5", "4"])
+
     def test_a_strip_with_no_strip_symbol(self):
         a = self.terminal(self.tb2, "1", 1)
         self.win.properties()
