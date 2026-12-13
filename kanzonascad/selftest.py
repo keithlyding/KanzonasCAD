@@ -107,7 +107,7 @@ BUDGET = {
     "fan_place": 1.0,           # the markers, curves and jacket of one end placed (one edit)
     "fan_undo": 1.0,            # that undone, then placed again
     "fan_pull": 1.0,            # the pull list of the 1,000 conductors through the cable
-    "jacket_type": 0.3,         # with 1,000 cable jackets: a type typed on one, put on its other
+    "jacket_type": 0.5,         # with 1,000 cable jackets: a type typed on one, put on its other
     "jacket_locs": 0.5,         # a sheet's location put on the jackets of 500 cables
     # (0.27: terminal strips) 50 sheets, a strip of 100 terminals each (5,000 terminals, a
     # device wired to each side, 10,000 wires, half the far ends in the field):

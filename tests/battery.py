@@ -12245,7 +12245,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 "a wire on %s's arrow" % cable
         from kanzonascad import xrefs
         texts = [x[2] for x in xrefs.live(p, src[0])]
-        want_text = "%s / %s" % (cable, p.zone_text(dst[0], *dst[1].pos))
+        # (a place off the sheet's zones: its page and "?", 3-?, as every arrow's)
+        want_text = "%s / %s" % (cable, p.zone_text(dst[0], *dst[1].pos) or
+                                 "%s-?" % p.sheet_number(dst[0]))
         assert want_text in texts, "the source of %s shows %r, not %r" % (
             cable, [x for x in texts if cable in x], want_text)
         BC.CHECKED["cable arrows: named by the cable, the line and jacket where it arrives"] += 1
