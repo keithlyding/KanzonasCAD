@@ -50,6 +50,37 @@ class FanTakesOtherEndTest(unittest.TestCase):
         self.fan(self.lights(self.s2, "LTB", 16.0, 13.0), (10.0, 7.5), "W202")
         self.assertEqual(self.top_down(self.s2), ["1", "2", "3"])
 
+    def of(self, s, cable):
+        return sorted((e for e in self.marks(s) if e.attrs.get("CABLE") == cable),
+                      key=lambda e: -e.pos[1])
+
+    def test_the_owners_two_four_conductor_cables(self):
+        """The owner's cables (Dec 13 2026): 1A, 2A, 1B, 2B, and black, red, green, white, on the
+        same two sheets; each destination takes its own source's names, and a name changed at
+        either end follows at the other."""
+        ys1, ys2 = (8.0, 7.5, 7.0, 6.5), (4.0, 3.5, 3.0, 2.5)
+        named = {"W101": ["1A", "2A", "1B", "2B"], "W102": ["black", "red", "green", "white"]}
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA", ys=ys1), (8.0, 7.25), "W101")
+        self.fan(self.lights(self.s1, "LTC", ys=ys2), (8.0, 3.25), "W102")
+        for cable, names in named.items():
+            for e, name in zip(self.of(self.s1, cable), names):
+                self.renumber(self.s1, e, name)
+        self.v.show_sheet(self.s2.id)
+        self.fan(self.lights(self.s2, "LTB", 16.0, 13.0, ys=ys1), (10.0, 7.25), "W101")
+        self.fan(self.lights(self.s2, "LTD", 16.0, 13.0, ys=ys2), (10.0, 3.25), "W102")
+        for cable, names in named.items():
+            for s in (self.s1, self.s2):
+                self.assertEqual([e.attrs["COND"] for e in self.of(s, cable)], names)
+            self.assertEqual(fans.unmatched(self.p, cable), ([], []))
+        # (changed at the destination, it follows at the source)
+        self.renumber(self.s2, self.of(self.s2, "W102")[2], "orange")
+        self.assertEqual([e.attrs["COND"] for e in self.of(self.s1, "W102")],
+                         ["black", "red", "orange", "white"])
+        self.renumber(self.s1, self.of(self.s1, "W101")[3], "3B")
+        self.assertEqual([e.attrs["COND"] for e in self.of(self.s2, "W101")],
+                         ["1A", "2A", "1B", "3B"])
+
 
 if __name__ == "__main__":
     unittest.main()
