@@ -6,6 +6,16 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.7
+
+**New**
+- A cable can go to another sheet with Source/destination arrows: click the end of the
+  cable's line past its jacket, then the spot on the other sheet. The arrows are named by the
+  cable, and where it arrives you get its line, a jacket and the point to fan out from.
+- One cable jacket on each sheet the cable is on, each showing the cable's name, its type and
+  the locations it runs between (MCP - JB-1, from the sheets' locations).
+- Type the cable type on any of its jackets and every jacket of that cable shows it.
+
 ## 0.37.6
 
 **Changed**

@@ -107,6 +107,8 @@ BUDGET = {
     "fan_place": 1.0,           # the markers, curves and jacket of one end placed (one edit)
     "fan_undo": 1.0,            # that undone, then placed again
     "fan_pull": 1.0,            # the pull list of the 1,000 conductors through the cable
+    "jacket_type": 0.5,         # with 1,000 cable jackets: a type typed on one, put on its other
+    "jacket_locs": 0.5,         # a sheet's location put on the jackets of 500 cables
     # (0.27: terminal strips) 50 sheets, a strip of 100 terminals each (5,000 terminals, a
     # device wired to each side, 10,000 wires, half the far ends in the field):
     "strips_open": 0.5,         # Terminal strips... opened: every strip listed, the first shown
@@ -1745,12 +1747,35 @@ def run(log_path):
         assert len(runs) == 1 and len(runs[0]["conductors"]) == 1000 and \
             all(c["cables"] == ["W101"] for c in runs[0]["conductors"]), \
             [(r["name"], len(r["conductors"])) for r in runs]
+        # (0.37.7) 500 cables more with a jacket on each sheet: a type typed on one jacket
+        # put on its other, and a sheet's location put on all 1,000, each in its edit's end
+        with p.edit("jackets") as ed:
+            jd = M.ensure_block(ed, p, jacket)
+            for s, _ws in ends:
+                for i in range(500):
+                    ed.add(s, M.Insert(jd.name, (40.0 + (i % 20), 1.0 + (i // 20) * 0.5),
+                                       defn=jd, attrs={"CABLE": "W%d" % (1000 + i)}))
+        one = next(e for e in p.sheets[0].inserts() if e.attrs.get("CABLE") == "W1250")
+        t0 = time.perf_counter()
+        with p.edit("Properties") as ed:
+            ed.change(p.sheets[0], one.copy(attrs=dict(one.attrs, CTYPE="4C #18 SH")))
+        dt = time.perf_counter() - t0
+        assert [e.attrs.get("CTYPE") for _s, e in fans.jackets(p, "W1250")] == \
+            ["4C #18 SH"] * 2, fans.jackets(p, "W1250")
+        t0 = time.perf_counter()
+        with p.edit("Sheet location") as ed:
+            ed.sheet_meta(p.sheets[1], location="JB-1")
+        dl = time.perf_counter() - t0
+        assert all(e.attrs.get("CLOCS") == "MCP - JB-1" for _s, e in fans.jackets(p, "W1499"))
+        assert dt < BUDGET["jacket_type"], "a cable type put on its jackets in %.2f s" % dt
+        assert dl < BUDGET["jacket_locs"], "a location put on 1,000 jackets in %.2f s" % dl
         dpl = max(times["place"])
         assert dpl < BUDGET["fan_place"], "1,000 conductors fanned in in %.2f s" % dpl
         assert du < BUDGET["fan_undo"], "a fan in/out undone and redone in %.2f s" % du
         assert dp < BUDGET["fan_pull"], "the pull list of a fanned cable in %.2f s" % dp
         return ("1,000 conductors fanned in at each end of a cable: placed %.3f s (the slower "
-                "end), undone and redone %.3f s, the pull list %.3f s" % (dpl, du, dp))
+                "end), undone and redone %.3f s, the pull list %.3f s; with 1,000 jackets, a "
+                "type typed %.3f s, a location changed %.3f s" % (dpl, du, dp, dt, dl))
     log.check("speed budget (fan in/out)", fan_in_out)
 
     def terminal_strips():

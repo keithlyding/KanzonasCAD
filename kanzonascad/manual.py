@@ -2632,11 +2632,29 @@ pin that already has a wire is left out: select that wire instead. Pins and wire
 mixed; then the conductors are numbered 1, 2, 3... in order.</li>
 <li><b>The cable jacket</b> (Fan in/out): where the conductors come together, a <b>Cable
 jacket</b> is drawn on from the cable's point, a hatched box like a cable's outer sheath, with
-the cable's name over it and its type under it, and past it the cable's one line, half an inch
-long. Draw that line on to the cable's other end, or stretch it with its grip. The jacket
+the cable's name over it and its type and locations under it, and past it the cable's one
+line, half an inch long. Draw that line on to the cable's other end, or stretch it with its
+grip. The jacket
 isn't a part on the bill of materials.</li>
-<li><b>Cable type</b> (Fan in/out): select the jacket and type its Cable type in the Properties
-panel (12C #14 TC). The jacket at the cable's other end takes the type the first one has.</li>
+<li><b>Cable type</b> (Fan in/out): select any of the cable's jackets and type its Cable type in
+the Properties panel (12C #14 TC): every jacket of that cable, on every sheet, takes it, in
+the same step.</li>
+<li><b>Cable arrows</b> (Source/destination arrows): to carry a cable to another sheet, click
+the open end of the cable's line past its jacket, then the spot on the other sheet. The two
+arrows take the cable's name (W101), not a wire number, and show each other's place.</li>
+<li><b>Where the cable arrives</b> (cable arrows): the arrow brings a short line, a jacket of
+that cable and the cable's point past it. Run Fan in/out there, click the point and give the
+same name, and the conductors match the first end.</li>
+<li><b>Onto a line already drawn</b> (cable arrows): click the open end of a line of that cable
+already drawn on the other sheet, and the arrow goes on it.</li>
+<li><b>What cable arrows refuse</b>: a second source arrow for a cable, and a wire's end or
+another cable's line as its destination.</li>
+<li><b>One jacket a page</b> (Fan in/out, cable arrows): a cable gets one jacket on each sheet
+it is on. Fan in/out at the far end, on a sheet where the cable has a jacket already, draws
+the lines to the point only, and an arrow arriving there brings only its line.</li>
+<li><b>The jacket's locations</b> (Fan in/out): under the cable type, each jacket shows the locations of
+the sheets the cable is on, in sheet order (MCP - JB-1), from each sheet's location in the
+Sheets panel; it follows when one changes.</li>
 <li><b>The marker shows only its number</b> (Fan in/out): no circle, so it doesn't look like a
 terminal. A project made before 0.37.6 still has the circle on its markers until Fan in/out
 next runs in it; then every marker in it shows only its number.</li>

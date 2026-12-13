@@ -7131,12 +7131,11 @@ class FanCmd(Command):
             self.ctx.message("No Fan in/out marker in the library: nothing placed")
             self.finish()
             return
-        jacket = M.project_block(project, fans.JACKET, "symbol")
-        if jacket is None and lib is not None:
-            jacket = lib.get("symbol", fans.JACKET)
         fresh = lib.get("symbol", fans.MARKER) if lib is not None else None
         before = fans.markers(project).get(cable.upper(), {})
         with self.ctx.edit(self.title) as ed:
+            jacket = fans.current_jacket(ed, project, lib.get("symbol", fans.JACKET)
+                                         if lib is not None else None)
             if fans.old_marker(defn) and fresh is not None and not fans.old_marker(fresh):
                 # (a project's marker from before 0.37.6, a circle that looked like a
                 # terminal: its markers all show only their number from now on)
@@ -7542,20 +7541,23 @@ class SignalArrowsCmd(Command):
     on this sheet or another (go to it in the Sheets panel: the command goes on), and a
     Destination arrow goes there. They are a pair of one new name: one wire, the source's
     number on both, each showing the wire's number and the other's place (2046 / 7-A2). Goes
-    on with the next pair until Enter or Esc."""
+    on with the next pair until Enter or Esc. A cable's line carries on the same way (0.37.7):
+    click the open end of the line past its jacket, then where it arrives (fans.arrive): the
+    pair takes the cable's name, and no wire is numbered."""
     name, title = "SIGARROW", "Source/destination arrows"
     across_sheets = True
 
     def begin(self):
         self.src = None
+        self.src_cable = None
         self.done = 0
         self.ctx.set_selection(set())
         self._ask()
 
     def _ask(self):
         if self.src is None:
-            self.ctx.prompt("Click the end of the wire where it leaves (the source arrow goes "
-                            "there); Enter to finish")
+            self.ctx.prompt("Click the end of the wire or cable where it leaves (the source "
+                            "arrow goes there); Enter to finish")
         else:
             self.ctx.prompt("Click the end of the wire where it arrives (the destination "
                             "arrow), here or on another sheet (Sheets panel); Esc cancels")
@@ -7574,13 +7576,90 @@ class SignalArrowsCmd(Command):
             return None
         return got, w
 
+    def _cable_end(self, p):
+        """(cable name, (sheet, end, direction out)) of a cable's line's open end at p, or
+        None (fans.cable_end)."""
+        from . import fans
+        r = 6.0 / max(getattr(self.ctx, "scale", 1.0), 1e-9)
+        return fans.cable_end(self.ctx.sheet(), p, r)
+
+    def _cable_pick(self, p):
+        """A click while a cable's source end is picked: its destination there, at the open end
+        of the same cable's line, or anywhere free with a short line and a jacket of its own
+        (fans.arrive; the owner, Dec 13 2026: one jacket on each page the cable is on)."""
+        from . import fans, wirenums
+        project, sheet = self.ctx.project, self.ctx.sheet()
+        cable, (s_sheet, s_q, s_d) = self.src_cable
+        got = self._cable_end(p)
+        if got is not None and got[0] != cable:
+            self.ctx.message("That is cable %s's line: click the end of %s's line, or where %s "
+                             "arrives" % (got[0], cable, cable))
+            return
+        if got is None and _pick_wire(self.ctx, p) is not None:
+            self.ctx.message("Cable %s: click where it arrives, away from wires, or the end "
+                             "of its line" % cable)
+            return
+        if got is not None and got[1][0] is s_sheet and got[1][1] == s_q:
+            self.ctx.message("That is the end the source arrow goes on: click where %s "
+                             "arrives" % cable)
+            return
+        lib = getattr(self.ctx.window(), "library", None)
+        defs = [M.project_block(project, n, "symbol") or (
+            lib.get("symbol", n) if lib is not None else None) for n in wirenums.ARROWS]
+        jacket_lib = lib.get("symbol", fans.JACKET) if lib is not None else None
+        if None in defs:
+            self.ctx.message("The Source arrow and Destination arrow symbols aren't in the "
+                             "library")
+            self.finish()
+            return
+        layer = self.src_layer
+        with self.ctx.edit(self.title) as ed:
+            if got is not None:
+                there = got[1]
+            else:
+                jacket = fans.current_jacket(ed, project, jacket_lib)
+                if jacket is None:
+                    self.ctx.message("No Cable jacket in the library: nothing placed")
+                    return
+                there = fans.arrive(ed, project, sheet, p, cable, jacket, layer)
+            wirenums._arrow(ed, project, (s_sheet, s_q, s_d), defs[0], cable)
+            wirenums._arrow(ed, project, there, defs[1], cable)
+        self.done += 1
+        self.ctx.message("Arrows %s: cable %s from %s to %s (Undo takes them back)%s" % (
+            cable, cable, project.zone_text(s_sheet, *s_q) or "?",
+            project.zone_text(there[0], *there[1]) or "?",
+            "" if got is not None else "; Fan in/out from its jacket's point there"))
+        self.src = None
+        self.src_cable = None
+        self._ask()
+
     def pick(self, p):
         from . import wirenums
+        project = self.ctx.project
+        if getattr(self, "src_cable", None) is not None:
+            self._cable_pick(p)
+            return
+        if self.src is None:
+            got = self._cable_end(p)
+            if got is not None:
+                cable, end = got
+                if any(e.block == wirenums.ARROWS[0] and
+                       e.attrs.get("TAG", "").strip().upper() == cable
+                       for s in project.sheets for e in s.inserts()):
+                    self.ctx.message("Cable %s has a source arrow already" % cable)
+                    return
+                line = next(e for e in end[0].query_point(end[1], 1e-6)
+                            if getattr(e, "kind", "") in ("line", "polyline"))
+                self.src_cable, self.src_layer = got, line.layer
+                self.ctx.message("Source: cable %s. Now click where it arrives, here or on "
+                                 "another sheet (Sheets panel)" % cable)
+                self.ctx.prompt("Click where cable %s arrives (anywhere free, or the end of "
+                                "its line), here or on another sheet; Esc cancels" % cable)
+                return
         got = self._end(p)
         if got is None:
             return
         (end, w) = got
-        project = self.ctx.project
         if self.src is None:
             self.src = (end, w)
             self.ctx.message("Source: wire %s. Now the end where it arrives" % (w.num or "?"))

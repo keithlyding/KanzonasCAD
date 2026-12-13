@@ -871,6 +871,14 @@ nobody understands).
   Dec 4 (A); the marker its number alone (A); cable arrows for the other sheet (A, next, as a
   release of its own: a cable isn't a wire, so the wire arrows don't fit); the jacket showing
   the cable's name and type (A). fans.routes, fans._curve, the Cable jacket symbol.
+- Cable arrows and a jacket on each page (0.37.7; owner, Dec 13 2026, after carrying a
+  cable to another sheet with plain arrows: "I want to be able to do source and destinations,
+  but I also want the cable with Hatch in all the information on it ... I would like each
+  page where the cable is on half one marker that tells me what type of cable it is").
+  Asked: the jacket shows name, type and from/to locations ("The actual sheet location will
+  be covered by the source of destination arrows"); one jacket per page; where it arrives,
+  arrow, then jacket, then fan out. The plain wire arrows on a cable line still work, as the
+  owner found; the cable arrows are named by the cable, not a wire number.
 - Simplify (0.35; owner, Dec 8 2026: "when I pull drawings from manufacturers websites, some
   of their drawings have so much unneeded detail. I have to manually go in and delete lines and
   stuff"). Asked what goes: duplicates and overlaps, small details, inside detail (outline

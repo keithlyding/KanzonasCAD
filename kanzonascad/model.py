@@ -6035,6 +6035,11 @@ class _EditContext:
             # by device switched: wire numbers
             from .wirenums import sync as number_wires
             number_wires(ed, ed.project)
+        from . import fans
+        if fans.touches_jackets(ed):
+            # cable jackets (0.37.7): each cable's showing one type and the locations it runs
+            # between
+            fans.sync_jackets(ed, ed.project)
         if any(s.views for s in ed.project.sheets):
             # detail views (0.33): each callout with its detail, their pages, scale and
             # letter as they are now

@@ -761,7 +761,7 @@ def builtin_symbols():
                   attr_texts=[{"attr": "COND", "pos": (0.0, 0.1), "height": 0.07}]))
     # the cable's jacket where its conductors come together (fans.place; the owner, Dec 12
     # 2026, from a harness drawing: "a rectangle with a hatch inside that looks like cable
-    # insulation"), its name over it and its type under it
+    # insulation"), its name over it, its type and the locations it runs between under it
     jl, jh = 0.75, 0.125
     box = [(0.0, -jh / 2), (jl, -jh / 2), (jl, jh / 2), (0.0, jh / 2)]
     S.append(_sym("Cable jacket", "JIC/Wiring",
@@ -771,6 +771,8 @@ def builtin_symbols():
                               "with the cable's name and type",
                   attr_texts=[{"attr": "CABLE", "pos": (jl / 2, jh / 2 + 0.04), "height": 0.08},
                               {"attr": "CTYPE", "pos": (jl / 2, -jh / 2 - 0.12),
+                               "height": 0.08},
+                              {"attr": "CLOCS", "pos": (jl / 2, -jh / 2 - 0.24),
                                "height": 0.08}]))
     show_contact_pins(S)
     return S
