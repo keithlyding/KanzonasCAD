@@ -2704,6 +2704,48 @@ def _random_editing(log, out, ops, seed, drawing=None):
             "a polygon being drawn: %s snap at %r is no %s point" % (kind, got[1], kind)
         BC.CHECKED["a polygon being drawn snaps to its own corners and sides"] += 1
 
+    def op_dash_poly_side():
+        # (0.37.8, the owner: "a middle grabber on the dashed polygon, instead of just
+        # corners") the grip in the middle of a side dragged: that side's two corners move
+        # straight across it as far as the grip went across it, every other corner, its note
+        # and tag as they were; worked out from its corners, not from DashPolygon
+        polys = [e for e in s.entities.values() if isinstance(e, M.DashPolygon)]
+        if not polys:
+            op_dash_poly()
+            polys = [e for e in s.entities.values() if isinstance(e, M.DashPolygon)]
+            if not polys:
+                return
+        e = rnd.choice(polys)
+        n = len(e.points)
+        k = rnd.randrange(n)
+        a, b = e.points[k], e.points[(k + 1) % n]
+        L = G.dist(a, b)
+        if L < 1e-6:
+            return
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        assert G.dist(e.grips()[n + k], mid) < 1e-9, "no grip in the middle of a side"
+        to = (round((mid[0] + rnd.uniform(-1, 1) * s.k()) / 0.125) * 0.125,
+              round((mid[1] + rnd.uniform(-1, 1) * s.k()) / 0.125) * 0.125)
+        v.set_selection({e.id})
+        v.run(C.GripCmd, e, n + k)
+        type_in(v, fmt(to))
+        finish()
+        got = s.entities.get(e.id)
+        assert got is not None, "a dashed polygon's side dragged erased it"
+        u = tuple(float(c) for c in fmt(to).split(","))
+        nx, ny = -(b[1] - a[1]) / L, (b[0] - a[0]) / L
+        d = (u[0] - mid[0]) * nx + (u[1] - mid[1]) * ny
+        want = list(e.points)
+        want[k] = (a[0] + nx * d, a[1] + ny * d)
+        want[(k + 1) % n] = (b[0] + nx * d, b[1] + ny * d)
+        tol = 1e-9 * max(1.0, abs(a[0]) + abs(a[1]), s.k())
+        assert len(got.points) == n and all(G.dist(p_, q_) < tol
+                                            for p_, q_ in zip(got.points, want)), \
+            "a dashed polygon's side dragged: %r, not %r" % (got.points, want)
+        assert (got.text, got.note_at, got.tag_at) == (e.text, e.note_at, e.tag_at), \
+            "a dashed polygon's side dragged moved its note or tag"
+        BC.CHECKED["dashed polygon: a side's middle grip moves that side"] += 1
+
     def op_dash_poly():
         # (0.26: a dashed polygon through its command and window: its corners clicked one by
         # one, closed with C or Enter; a note, belonging to nothing or to a device from the
@@ -5530,6 +5572,69 @@ def _random_editing(log, out, ops, seed, drawing=None):
             else:
                 v.input_text(rnd.choice(texts))
         finish()
+
+    def op_leader_arms():
+        # (0.37.8, the owner: "I need to be able to add additional leaders, and I need to be
+        # able to wrap and justify the text") as a user does: a leader selected, Add leader,
+        # clicks where the new arrows point, Enter; then, half the time, its note's width grip
+        # dragged. Worked out here, not from Leader: each new arrow kept as clicked, the rest of
+        # it as it was; the note's lines no wider than the width it wraps to, its words in order
+        lds = [e for e in s.entities.values() if isinstance(e, M.Leader) and len(e.points) >= 2]
+        if not lds:
+            op_leader()
+            lds = [e for e in s.entities.values()
+                   if isinstance(e, M.Leader) and len(e.points) >= 2]
+            if not lds:
+                return
+        e = rnd.choice(lds)
+        end = e.points[-1]
+        tips = []
+        for _i in range(rnd.randint(1, 3)):
+            q = (round((end[0] + rnd.choice([-1, 1]) * rnd.uniform(0.5, 2) * s.k()) / 0.125)
+                 * 0.125, round((end[1] + rnd.uniform(-2, 2) * s.k()) / 0.125) * 0.125)
+            if G.dist(q, end) > 1e-6:
+                tips.append(q)
+        if not tips:
+            return
+        v.set_selection({e.id})
+        v.run(C.LeaderAddCmd)
+        type_in(v, *[fmt(q) for q in tips])
+        finish()
+        got = s.entities.get(e.id)
+        assert got is not None, "Add leader erased the leader"
+        typed = [tuple(float(c) for c in fmt(q).split(",")) for q in tips]
+        assert got.extra == [list(arm) for arm in e.extra] + [[q] for q in typed], \
+            "Add leader: arrows %r, not %r added to %r" % (got.extra, typed, e.extra)
+        assert (got.points, got.text, got.balloon, got.height) == \
+            (e.points, e.text, e.balloon, e.height), "Add leader changed more than its arrows"
+        heads = [q for q in got.parts() if isinstance(q, M.Hatch)]
+        for q in typed:
+            assert any(G.dist(h.loops[0][0], q) < 1e-9 for h in heads), \
+                "no arrowhead at the added arrow's point %r" % (q,)
+        BC.CHECKED["Add leader: an arrow at each point clicked, the rest as it was"] += 1
+        if not got.wraps() or rnd.random() < 0.3:
+            return
+        g = got.grips()
+        near = g[-1][0] - got.side() * (got.width or max(
+            M.text_width(t, got.height) for t in got.note_lines()))
+        to = (near + got.side() * rnd.uniform(0.3, 3) * got.height * 10, g[-1][1])
+        v.set_selection({got.id})
+        v.run(C.GripCmd, got, len(g) - 1)
+        type_in(v, fmt(to))
+        finish()
+        w = s.entities[got.id]
+        u = tuple(float(c) for c in fmt(to).split(","))
+        want = max((u[0] - near) * got.side(), got.height)
+        assert abs(w.width - want) < 1e-6 * max(1.0, abs(near), s.k()), \
+            "a leader's width grip: %r, not %r" % (w.width, want)
+        lines = [t for t in w.parts() if isinstance(t, M.Text)]
+        for t in lines:
+            # (a word longer than the width stands alone on its line)
+            assert M.text_width(t.text, w.height) <= w.width + 1e-9 or " " not in t.text, \
+                "a leader's line %r wider than %r" % (t.text, w.width)
+        assert " ".join(t.text for t in lines).split() == w.text.split(), \
+            "a leader's wrapped words out of order"
+        BC.CHECKED["leader note wrapped to the width dragged"] += 1
 
     def op_mtext():
         v.run(C.MTextCmd)
@@ -11726,10 +11831,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if tb is not None and rnd.random() < 0.4:
             area = (tb[0] - 4.5 * k, tb[3], tb[2], tb[3] + 1.0 * k)
             for j in range(2):
-                y = tb[3] + (0.12 + 0.25 * j) * k
+                y = tb[3] + (0.125 + 0.25 * j) * k
                 paths.append([(tb[0] - 4.0 * k, y), (tb[2] - 0.2 * k, y)])
         else:
             y = page[1] + rnd.uniform(2.0, max(2.0, (page[3] - page[1]) / k - 1.5)) * k
+            # (on the 1/8" grid, as the battery's other drawing: a wire at any y left a
+            # symbol's pin, dropped on the grid later, a hair from it: seed 927, step 695)
+            y = page[1] + round((y - page[1]) / (0.125 * k)) * 0.125 * k
             if tb is not None and y - 1.2 * k < tb[3] and page[0] + 2.0 * k > tb[0]:
                 return
             area = (page[0], y - 1.2 * k, page[0] + 2.0 * k, y + 0.6 * k)
@@ -12928,7 +13036,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
-             (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
+             (op_leader, 3), (op_leader_arms, 2), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_fp_before_device, 2), (op_plc_slot, 2), (op_tags_auto, 2), (op_prefix_asked, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
@@ -12938,7 +13046,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
-             (op_dash_poly, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
+             (op_dash_poly, 2), (op_dash_poly_side, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2), (op_terminal_numbers, 2),
@@ -13361,6 +13469,10 @@ def mixed_project(win):
     with p.edit("notes") as ed:
         s = p.sheets[0]
         ed.add(s, M.Leader([(14, 9), (15, 10), (16, 10)], "SEE NOTE 1"))
+        # (0.37.8) a note with two more arrows, wrapped to a width and centered
+        ed.add(s, M.Leader([(14, 7), (15, 8), (16, 8)], "TERMINALS JUMPERED TOGETHER IN FIELD",
+                           extra=[[(14, 8.5)], [(14.5, 6.5), (15, 7)]], width=1.2,
+                           just="center"))
         ed.add(s, M.Leader([(12, 9), (13, 10.5)], "1", balloon=True))
         ed.add(s, M.MText((1, 11), "NOTES:\nLINE TWO OF THE NOTE", 0.125, 0.0, "TL", 3.0))
         ed.add(s, M.Polyline([(17, 1), (19, 1), (19, 2), (17, 2)], True))
