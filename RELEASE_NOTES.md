@@ -6,6 +6,26 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.9
+
+**New**
+- Check project: select several rows (Shift+click for a run, Ctrl+click one by one), then
+  right-click one of them and Mark as OK marks them all in one step (Not OK too).
+- Check project keeps its place: marking a problem OK down the list no longer jumps back to
+  the top; the next problem down is selected.
+
+**Fixed**
+- Fan in/out numbers a cable's conductors as they read: top to bottom for wires running across,
+  left to right for wires running up or down. Before, a fan out to the right of its cable (as
+  where a cable arrives on another sheet) was numbered from the bottom, so its wire numbers came
+  out upside down against the source.
+- A conductor number typed on a fan marker (letters too, such as 1A) now changes the marker at
+  the cable's other end too, on any sheet.
+- Source/destination arrows find a cable from a click anywhere on its line or its jacket, not
+  only at the line's very end.
+- After recovering a project, KanzonasCAD could fail naming a sheet's page (at start and in
+  Check project) and then close: it had kept the sheets of the copy open before.
+
 ## 0.37.8
 
 **New**

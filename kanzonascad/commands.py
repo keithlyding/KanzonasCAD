@@ -7664,9 +7664,13 @@ class SignalArrowsCmd(Command):
 
     def _cable_end(self, p):
         """(cable name, (sheet, end, direction out)) of a cable's line's open end at p, or
-        None (fans.cable_end)."""
+        None (fans.cable_end): the end itself clicked first, then a wire there (a wire's end
+        beside a cable's line is that wire's), then anywhere on the cable."""
         from . import fans
         r = 6.0 / max(getattr(self.ctx, "scale", 1.0), 1e-9)
+        got = fans.cable_end(self.ctx.sheet(), p, r, anywhere=False)
+        if got is not None or _pick_wire(self.ctx, p) is not None:
+            return got
         return fans.cable_end(self.ctx.sheet(), p, r)
 
     def _cable_pick(self, p):

@@ -180,7 +180,7 @@ def _footprint_key(e, devs, dev_tags, strip_tags):
 
 
 def _signature(project):
-    return (tuple((s.id, s.version) for s in project.sheets), wirenums.enabled(project),
+    return (tuple((s.uid, s.version) for s in project.sheets), wirenums.enabled(project),
             label_height(project),
             tuple((n, lay.awg, lay.wire_color) for n, lay in project.layers.items()),
             # (a jumper kept or a block's holes changed: the labels of its holes, 0.32)

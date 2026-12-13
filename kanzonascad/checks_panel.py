@@ -3,14 +3,15 @@ errors first, in a panel docked at the bottom of the window as Trace is. A click
 Enter, or Up and Down through them) goes there: its sheet shown, what it is about selected and
 centered. The Checks button turns each check on or off (kept in the project, one Undo step)
 and sets the smallest text height not warned about. A row's right-click menu marks its problem
-OK (meant as drawn: no longer listed) or, shown again through the Checks button, not OK. While
+OK (meant as drawn: no longer listed) or, shown again through the Checks button, not OK; with
+rows selected (Shift, Ctrl), all of them at once. While
 it is open the list follows the project, made again shortly after each change. A mixin of MainWindow (main_window.py), as
 trace_panel.py is."""
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QItemSelectionModel, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import (QDockWidget, QHBoxLayout, QInputDialog, QLabel, QMenu,
-                               QPushButton, QToolButton, QTreeWidget, QTreeWidgetItem,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QDockWidget, QHBoxLayout,
+                               QInputDialog, QLabel, QMenu, QPushButton, QToolButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
 from . import checks
@@ -32,29 +33,47 @@ class ProblemTable(QTreeWidget):
     def __init__(self):
         super().__init__()
         set_up_rows(self, COLUMNS, (90, 150))
+        # (several rows picked, Shift for a run of them and Ctrl one by one, then marked OK
+        # at once from the right-click menu: the owner, Dec 13 2026)
+        self.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self._context)
-        self.itemClicked.connect(lambda it, _c: self.goRequested.emit(it.data(0, Qt.UserRole)))
+        self.itemClicked.connect(self._clicked)
         self._keyed = False
         self.currentItemChanged.connect(self._moved)
         from .typing_focus import KEEPS_ENTER
         self.setProperty(KEEPS_ENTER, True)     # (its Enter, not the command line's)
 
+    def _clicked(self, it, _c):
+        # (a click with Shift or Ctrl picks rows; a plain click goes to the row)
+        if not QApplication.keyboardModifiers() & (Qt.ShiftModifier | Qt.ControlModifier):
+            self.goRequested.emit(it.data(0, Qt.UserRole))
+
+    def picked(self, it):
+        """The problems the right-click on row it is for: every row selected when it is one
+        of them, else it alone."""
+        rows = self.selectedItems() if it.isSelected() else [it]
+        return [p for p in (r.data(0, Qt.UserRole) for r in rows) if p is not None]
+
     def context_menu(self, it):
-        """The menu of a row: Mark as OK, or Not OK for one marked."""
+        """The menu of a row: Mark as OK, or Not OK for one marked; for every row selected
+        when the row is one of them (those not marked yet, or those marked)."""
         m = QMenu(self)
         p = it.data(0, Qt.UserRole)
         if p is None:
             return m
+        those = [x for x in self.picked(it) if x.ok == p.ok]
+        n = "" if len(those) == 1 else " %d" % len(those)
         if p.ok:
-            a = m.addAction("Not OK (list it again)")
+            a = m.addAction("Not OK%s (list %s again)" % (n, "it" if not n else "them"))
             a.setObjectName("check_not_ok")
         else:
-            a = m.addAction("Mark as OK")
+            a = m.addAction("Mark%s as OK" % n)
             a.setObjectName("check_mark_ok")
         a.setToolTip("Meant as drawn: no longer listed (Checks, Show problems marked OK "
                      "shows it again)")
-        a.triggered.connect(lambda _c=False, p=p: self.markRequested.emit([p], not p.ok))
+        a.triggered.connect(lambda _c=False, ps=those, ok=not p.ok:
+                            self.markRequested.emit(ps, ok))
         return m
 
     def _context(self, pos):
@@ -117,7 +136,17 @@ class ChecksPanel(QWidget):
             self.head.setText(", ".join("%d %s%s" % (c, w, "s" if c != 1 and w != "information"
                                                      else "") for c, w in parts) + ok)
         t = self.table
+        # (the place in the list kept when it is made again: the owner, Dec 13 2026, "if I
+        # mark something as ok down lower, after I mark it as ok, it goes back up to the top".
+        # The row that was current stays current, or, when it went (marked OK), the one now in
+        # its place, the next one down; the rows selected that are still there stay selected)
+        bar = t.verticalScrollBar().value()
+        cur = t.currentItem()
+        at = t.indexOfTopLevelItem(cur) if cur is not None else -1
+        cur_key = _key(cur)
+        picked = {_key(x) for x in t.selectedItems()} - {None}
         t.setUpdatesEnabled(False)
+        t.blockSignals(True)
         try:
             t.clear()
             rows = []
@@ -133,8 +162,25 @@ class ChecksPanel(QWidget):
                 it.setToolTip(2, "%s: %s" % (checks.TITLES[p.check], p.text))
                 rows.append(it)
             t.addTopLevelItems(rows)
+            if rows and at >= 0:
+                keys = [_key(it) for it in rows]
+                i = keys.index(cur_key) if cur_key in keys else min(at, len(rows) - 1)
+                t.setCurrentItem(rows[i], 0, QItemSelectionModel.NoUpdate)
+                for it, k in zip(rows, keys):
+                    if k in picked:
+                        it.setSelected(True)
+                if not t.selectedItems():
+                    rows[i].setSelected(True)
+            t.verticalScrollBar().setValue(bar)
         finally:
+            t.blockSignals(False)
             t.setUpdatesEnabled(True)
+
+
+def _key(it):
+    """What a row is about (checks.Problem.key), None for no row."""
+    p = it.data(0, Qt.UserRole) if it is not None else None
+    return p.key() if p is not None else None
 
 
 class Checking:

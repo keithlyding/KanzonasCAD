@@ -83,7 +83,7 @@ def counts(e, sheet, panel_locs):
 
 
 def _signature(project):
-    return (tuple((s.id, s.net_version, s.kind, s.location) for s in project.sheets),
+    return (tuple((s.uid, s.net_version, s.kind, s.location) for s in project.sheets),
             tuple((n, d.kind, d.role, d.prefix, d.wiring, d.no_fp)
                   for n, d in project.blocks.items()))
 

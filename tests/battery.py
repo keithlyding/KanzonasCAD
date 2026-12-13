@@ -11744,7 +11744,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             "kept %r" % (choice, wirenums.wire_choice(me))
         plain = me.num and it.num and not me.num_lock and not it.num_lock and not (
             wirenums.tag_named(p, me) or wirenums.tag_named(p, it) or
-            wirenums.by_io_address(p))
+            wirenums.by_io_address(p)) and terminal_way(s.entities[t.id]) != "jumper"
+        # (a terminal on a jumper, its number one a jumpered terminal of that strip has
+        # already: both its wires are counted off the jumper's feeder, 258-1 and 258-c, not
+        # one from the other; the sweep, 0.37.7, seed 10411, step 1293)
         term = t.attrs["TERM"]
         if plain and choice == "term":
             assert me.num == it.num + "-" + term, "a wire numbered from terminal %s: %s, the " \
@@ -11828,10 +11831,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if tb is not None and rnd.random() < 0.4:
             area = (tb[0] - 4.5 * k, tb[3], tb[2], tb[3] + 1.0 * k)
             for j in range(2):
-                y = tb[3] + (0.12 + 0.25 * j) * k
+                y = tb[3] + (0.125 + 0.25 * j) * k
                 paths.append([(tb[0] - 4.0 * k, y), (tb[2] - 0.2 * k, y)])
         else:
             y = page[1] + rnd.uniform(2.0, max(2.0, (page[3] - page[1]) / k - 1.5)) * k
+            # (on the 1/8" grid, as the battery's other drawing: a wire at any y left a
+            # symbol's pin, dropped on the grid later, a hair from it: seed 927, step 695)
+            y = page[1] + round((y - page[1]) / (0.125 * k)) * 0.125 * k
             if tb is not None and y - 1.2 * k < tb[3] and page[0] + 2.0 * k > tb[0]:
                 return
             area = (page[0], y - 1.2 * k, page[0] + 2.0 * k, y + 0.6 * k)
@@ -12175,7 +12181,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # their own, selected, the command, the cable's point clicked past their ends, a cable
         # name typed (or Enter for the one offered); then, half the time, the other end the same
         # way with the same name. Worked out here, not from fans.py: a marker on each wire's
-        # end nearer the point, numbered 1, 2... from the left-hand side going toward it, a
+        # end nearer the point, numbered 1, 2... as they read (top or left first), a
         # line from each to the point, no wire changed; the markers of one number at the two
         # ends are one wire (one group across the project)
         if s is p.title_block or s.kind != "schematic":
@@ -12218,8 +12224,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             new = [e for i, e in s.entities.items() if i not in before]
             ms = [e for e in new if fans.is_marker(e)]
             assert len(ms) == n, "%d markers for %d wires" % (len(ms), n)
-            # (the wire last on the left-hand side going toward q is numbered first)
-            want = {i + 1: ends[n - 1 - i] for i in range(n)}
+            # (numbered as they read, 0.37.9: the top one first for wires running across, the
+            # left one for wires running up or down, whichever way the cable goes; the owner,
+            # "the cable inverted my wire numbers on the destination side")
+            order = sorted(ends, key=(lambda e: (-e[1], e[0])) if u[1] == 0.0 else
+                           (lambda e: (e[0], -e[1])))
+            want = {i + 1: order[i] for i in range(n)}
             for m in ms:
                 assert m.attrs.get("CABLE") == cable, "a marker of %r" % m.attrs.get("CABLE")
                 c = int(m.attrs["COND"])
@@ -12375,7 +12385,67 @@ def _random_editing(log, out, ops, seed, drawing=None):
         got = fans.markers(p)[cable]
         assert all(len(ms) == 2 for ms in got.values()) and len(got) == n, \
             "%s's conductors: %r" % (cable, {c: len(ms) for c, ms in got.items()})
+        # (the top conductor at the source the top one where it arrives, and so on down: the
+        # owner, 0.37.9, "the cable inverted my wire numbers on the destination side")
+        for sh in (src_sheet, t):
+            tops = sorted((m for _c, ms_ in got.items() for s_, m in ms_ if s_ is sh),
+                          key=lambda m: -m.pin_points()[0][1][1])
+            assert [m.attrs["COND"] for m in tops] == [str(i + 1) for i in range(n)], \
+                "%s's conductors on sheet %s from the top: %r" % (
+                    cable, p.sheet_number(sh), [m.attrs["COND"] for m in tops])
         BC.CHECKED["cable arrows: fanned out from the jacket it brought, one wire each"] += 1
+
+    def op_conductor_number():
+        # (0.37.9, the owner, Dec 13 2026: "I changed the conductor numbers (to letters) on the
+        # source of a cable but they didn't change on the destination on another sheet") as a
+        # user does it: a fan marker of a conductor with a marker at each end, its Conductor
+        # typed in Properties. Worked out from the markers: both ends show the new number, named
+        # by it when the cable has no conductor of that number yet, still a pair; one step;
+        # Undo puts both back
+        nonlocal s
+        from kanzonascad import props_panel
+        pairs = [(c, n, ms) for c, by in fans.markers(p).items() for n, ms in by.items()
+                 if len(ms) == 2]
+        if not pairs:
+            return
+        cable, n, ms = rnd.choice(pairs)
+        sh, e = rnd.choice(ms)
+        other = next(x for x in ms if x[1] is not e)
+        taken = set(fans.markers(p)[cable])
+        new = rnd.choice([c for c in "ABCDEFGHJK" if c not in taken] or ["Z9"])
+        if rnd.random() < 0.2 and len(taken) > 1:
+            new = rnd.choice(sorted(taken - {n}))       # (a number the cable has already)
+        if new in taken and len(fans.markers(p)[cable][new]) != 2:
+            return
+        if v.sheet() is not sh:
+            v.show_sheet(sh.id)
+            s = v.sheet()
+        fields = {fl.key: fl for _t, fs in props_panel.fields_for(win, p, sh, [e])
+                  for fl, _v, _vr in fs}
+        assert "attr_COND" in fields, "a fan marker has no Conductor in Properties"
+        n_undo = len(p.undo_stack)
+        before_doc = norm(p.to_dict())
+        tags_were = [x[1].attrs["TAG"] for x in ((sh, e), other)]
+        with p.edit("Properties") as ed:
+            fields["attr_COND"].put(ed, sh, e, new)
+        assert len(p.undo_stack) == n_undo + 1, "a conductor renumbered: not one step"
+        now = [(x[0], x[0].entities.get(x[1].id)) for x in ((sh, e), other)]
+        assert all(x is not None for _s, x in now), "a renumbered conductor's marker went away"
+        conds = [x.attrs.get("COND") for _s, x in now]
+        assert conds == [new, new], "conductor %s of %s renumbered %s at one end: the ends " \
+            "show %r" % (n, cable, new, conds)
+        # (a marker named by its number takes the new number's name, unless the cable has
+        # that number already; a name typed instead, as seed 11's "A", stays)
+        tags = [x.attrs.get("TAG") for _s, x in now]
+        want = [fans.name_of(cable, new)
+                if new not in taken and w.upper() == fans.name_of(cable, n).upper() else w
+                for w in tags_were]
+        assert tags == want, "conductor %s of %s renumbered %s: named %r, not %r" % (
+            n, cable, new, tags, want)
+        BC.CHECKED["a cable's conductor renumbered at one end: the other end follows"] += 1
+        if rnd.random() < 0.5:
+            p.undo()
+            assert norm(p.to_dict()) == before_doc, "Undo didn't put a conductor's number back"
 
     def op_fan_pins():
         # (0.32.1, the owner: Fan in/out from an M12 port's pins) as a user does it: the master
@@ -12984,6 +13054,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_terminals_on_junctions, 2),
              (op_fan, 2),
              (op_cable_arrows, 2),
+             (op_conductor_number, 2),
              (op_fan_pins, 2),
              (op_number_footprints, 2),
              (op_detail, 2)]

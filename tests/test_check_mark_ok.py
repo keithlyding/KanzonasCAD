@@ -70,6 +70,52 @@ class MarkOkTest(unittest.TestCase):
         next(a for a in m.actions() if a.objectName() == "check_mark_ok").trigger()
         self.assertEqual(self.found("overlap"), [])
 
+    def test_rows_selected_are_marked_ok_together(self):
+        # (the owner, Dec 13 2026: Shift or Ctrl picks several rows, the right-click menu
+        # marks them all OK in one step)
+        self.overlapping()
+        panel = self.panel_sheet()
+        name = sorted(self.lib.blocks("footprint")[0])[0]
+        c = self.place(name, (60, 10), kind="footprint", sheet=panel)
+        w = checks.fp_box(c)
+        self.place(name, (60 + (w[2] - w[0]) / 2, 10), kind="footprint", sheet=panel)
+        self.assertEqual(len(self.found("overlap")), 2)
+        self.win.check_project()
+        rows = self.win.checks_panel.table
+        mine = [rows.topLevelItem(i) for i in range(rows.topLevelItemCount())
+                if rows.topLevelItem(i).data(0, 0x0100).check == "overlap"]
+        self.assertEqual(len(mine), 2)
+        # (a right-click on a row not selected is for that row alone)
+        rows.clearSelection()
+        m = rows.context_menu(mine[1])
+        self.assertEqual(next(a for a in m.actions()
+                              if a.objectName() == "check_mark_ok").text(), "Mark as OK")
+        for it in mine:
+            it.setSelected(True)
+        self.assertEqual(len(rows.selectedItems()), 2)
+        n = len(self.p.undo_stack)
+        m = rows.context_menu(mine[1])
+        act = next(a for a in m.actions() if a.objectName() == "check_mark_ok")
+        self.assertEqual(act.text(), "Mark 2 as OK")
+        act.trigger()
+        self.assertEqual(self.found("overlap"), [])
+        self.assertEqual(len(self.p.undo_stack), n + 1)
+        # (and Not OK for them all, shown again and selected)
+        self.win.show_marked_ok(True)
+        marked = [rows.topLevelItem(i) for i in range(rows.topLevelItemCount())
+                  if rows.topLevelItem(i).data(0, 0x0100).ok]
+        self.assertEqual(len(marked), 2)
+        for it in marked:
+            it.setSelected(True)
+        m = rows.context_menu(marked[0])
+        act = next(a for a in m.actions() if a.objectName() == "check_not_ok")
+        self.assertEqual(act.text(), "Not OK 2 (list them again)")
+        act.trigger()
+        self.assertEqual(len(self.found("overlap")), 2)
+        self.win.show_marked_ok(False)
+        self.p.undo()
+        self.assertEqual(self.found("overlap"), [])
+
     def test_a_mark_of_something_erased_is_dropped(self):
         panel, a, b, x = self.overlapping()
         self.win.mark_ok([x], True)

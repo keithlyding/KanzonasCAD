@@ -49,7 +49,7 @@ def outlets_allowed(value):
 def over_outlets(project):
     """{block's tag: (outlets it has, [(sheet, outlet) numbered past them])} for every power
     distribution block with more outlets drawn than its OUTLETS says."""
-    sig = tuple((s.id, s.version) for s in project.sheets)
+    sig = tuple((s.uid, s.version) for s in project.sheets)
     if _cache["over_sig"] == sig:
         return _cache["over"]
     blocks, outs = {}, {}
@@ -77,7 +77,7 @@ def over_outlets(project):
 
 
 def _signature(project):
-    return (tuple((s.id, s.net_version, project.sheet_number(s)) for s in project.sheets),
+    return (tuple((s.uid, s.net_version, project.sheet_number(s)) for s in project.sheets),
             tuple(project.settings.get("same_numbers") or ()),
             bool(project.settings.get("wire_numbers", True)))
 
@@ -145,7 +145,7 @@ def sources(project):
     to TB902-6 by a destination arrow and carried on from its other side by a source arrow of
     the same name, "I can't get the error to clear"). A stale name of an unlocked arrow is put
     right by numbering (wirenums._name_unnamed); what is left is a name typed twice."""
-    sig = tuple((s.id, s.version) for s in project.sheets)
+    sig = tuple((s.uid, s.version) for s in project.sheets)
     if _cache["src_sig"] == sig:
         return _cache["src"]
     from .wires import TOL
@@ -185,7 +185,7 @@ def terminals(project):
     warning"): among the schematic terminals of a strip (each pole of a terminal block of
     several counted), and apart from them among its footprints ("TB901-3 (panel)"), a strip
     being its tag."""
-    sig = tuple((s.id, s.version) for s in project.sheets)
+    sig = tuple((s.uid, s.version) for s in project.sheets)
     if _cache.get("term_sig") == sig:
         return _cache["term"]
     from . import strips
@@ -217,7 +217,7 @@ def footprints(project):
     Dec 8 2026: a footprint copied kept its device's tag, "and there's no indication that it's
     duplicated"). A terminal's footprints share their strip's tag (terminals() checks their
     numbers); a footprint with no tag, or "?", is no device's yet."""
-    sig = tuple((s.id, s.version) for s in project.sheets)
+    sig = tuple((s.uid, s.version) for s in project.sheets)
     if _cache.get("fp_sig") == sig:
         return _cache["fp"]
     from .panelwiring import terminal_block
@@ -240,7 +240,7 @@ def lost_footprints(project):
     project (the owner, Dec 8 2026: "some sort of notification if I have tagged a footprint
     that doesn't belong to a schematic symbol"; Check project listed them, now framed orange,
     "Red is for duplicates. Orange is for non existent", and said too)."""
-    sig = tuple((s.id, s.version, s.kind) for s in project.sheets)
+    sig = tuple((s.uid, s.version, s.kind) for s in project.sheets)
     if _cache.get("lost_sig") == sig:
         return _cache["lost"]
     from . import strips

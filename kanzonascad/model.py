@@ -4805,9 +4805,17 @@ TITLE_BLOCK_ID = 0          # the project's title block is kept as a sheet with 
 
 
 class Sheet:
+    _uids = iter(range(1, 1 << 62))
+
     def __init__(self, title="", size=DEFAULT_SIZE, cols=10, rows=8, number=None, id=None,
                  fields=None, col_start=1, row_start=0):
         self.id = id
+        # (this sheet object's own number, never given to another: what the caches of
+        # duplicates, holes and numbers are keyed by, with its version. Keyed by its id, a
+        # project recovered or opened again, its sheets of the same ids and versions, was given
+        # the last one's sheets, and naming one's page number failed, "is not in list": the
+        # owner's crash log, Dec 13 2026)
+        self.uid = next(Sheet._uids)
         self.title = title
         self.size = size if size in SHEET_SIZES else DEFAULT_SIZE
         self.cols = int(cols)
@@ -6145,6 +6153,11 @@ class _EditContext:
             # rung numbers (0.22)
             from .ladders import sync as number_rungs
             number_rungs(ed, ed.project)
+        from . import fans
+        if "insert" in kinds:
+            # a cable's conductor renumbered at one end (0.37.9): its marker at the other end
+            # takes the same number
+            fans.sync_conductors(ed, ed.project)
         if sheets or "insert" in kinds or "wire" in kinds or any(
                 op[0] == "settings" or (op[0] == "layer" and _named_by_device(op))
                 for op in ed.ops):
@@ -6152,7 +6165,6 @@ class _EditContext:
             # by device switched: wire numbers
             from .wirenums import sync as number_wires
             number_wires(ed, ed.project)
-        from . import fans
         if fans.touches_jackets(ed):
             # cable jackets (0.37.7): each cable's showing one type and the locations it runs
             # between

@@ -62,8 +62,12 @@ def _near_end(w, q):
 
 def ends(sheet, wires, q):
     """[(wire, its end nearer q)] of the wires to fan in toward the point q, in conductor order:
-    from the left-hand side as seen going toward q (top to bottom for wires coming in from the
-    left). A wire with a marker on that end already is left out."""
+    as they read, top to bottom for wires running across to q, left to right for wires running
+    up or down to it, whichever side q is on (the owner, Dec 13 2026: "the cable inverted my
+    wire numbers on the destination side": numbered from the left-hand side going toward q,
+    wires fanned out to the left of their cable, as where a cable arrives, were numbered from
+    the bottom, so each took the number of the source's wire across from it). A wire with a
+    marker on that end already is left out."""
     got = []
     for w in wires:
         if not isinstance(w, M.Wire) or len(w.points) < 2:
@@ -76,14 +80,12 @@ def ends(sheet, wires, q):
         got.append((w, p))
     if not got:
         return []
-    cx = sum(p[0] for _w, p in got) / len(got)
-    cy = sum(p[1] for _w, p in got) / len(got)
-    dx, dy = q[0] - cx, q[1] - cy
-    if math.hypot(dx, dy) < 1e-9:
-        dx, dy = 1.0, 0.0
-    side = (-dy, dx)                    # (the left-hand side going toward q)
-    return sorted(got, key=lambda t: (-(t[1][0] * side[0] + t[1][1] * side[1]),
-                                      t[1][0], t[1][1]))
+    # (across the way the fan runs, way(): wires running across, the top first; running up
+    # or down, the left first; the order in which they reach q's side doesn't matter)
+    u = way(got, [], q) or (1.0, 0.0)
+    if abs(u[0]) >= abs(u[1]):
+        return sorted(got, key=lambda t: (-t[1][1], t[1][0]))
+    return sorted(got, key=lambda t: (t[1][0], -t[1][1]))
 
 
 class Middle(M.Entity):
@@ -487,6 +489,53 @@ def unmatched(project, cable):
             sorted((n for n, ms in got.items() if len(ms) > 2), key=key))
 
 
+def sync_conductors(ed, project):
+    """In edit ed: a marker whose conductor number was changed (the owner, Dec 13 2026: "I
+    changed the conductor numbers (to letters) on the source of a cable but they didn't change
+    on the destination on another sheet") gives that number to its cable's markers of the old
+    number at the other end (the conductors as markers() groups them). A marker still named by
+    the old number (W2101-4) takes the name of the new one (W2101-A), unless another conductor
+    of the cable has it already (then it keeps its old name, still one wire); a name typed
+    instead stays."""
+    changed = {}
+    for op in ed.ops:
+        if op[0] != "ent" or not isinstance(op[3], dict) or not isinstance(op[4], dict) or \
+                op[4].get("block") != MARKER:
+            continue
+        a, b = op[3].get("attrs") or {}, op[4].get("attrs") or {}
+        old, new = (a.get("COND") or "").strip(), (b.get("COND") or "").strip()
+        cable = (b.get("CABLE") or "").strip().upper()
+        if old != new and old and new and cable:
+            changed[(op[1], op[2])] = (cable, old, new, (a.get("TAG") or "").strip().upper())
+    if not changed:
+        return
+    names = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.block == MARKER and (e.attrs.get("TAG") or "").strip():
+                names.setdefault((e.attrs.get("TAG") or "").strip().upper(), []).append((s, e))
+    got = markers(project)
+    for (sid, eid), (cable, old, new, tag) in changed.items():
+        here = next(((s, e) for s in project.sheets if s.id == sid
+                     for e in [s.entities.get(eid)] if e is not None), None)
+        if here is None:
+            continue
+        pair = [(s, e) for s, e in got.get(cable, {}).get(old, ())
+                if (s.id, e.id) not in changed] + [here]
+        auto = name_of(cable, old).upper()
+        name = name_of(cable, new)
+        ids = {(s.id, e.id) for s, e in pair}
+        taken = [x for x in names.get(name.upper(), ()) if (x[0].id, x[1].id) not in ids]
+        for s, e in pair:
+            e = s.entities.get(e.id, e)
+            want = dict(e.attrs, COND=new)
+            was = tag if (s.id, e.id) == (sid, eid) else (e.attrs.get("TAG") or "").strip().upper()
+            if not taken and was == auto:
+                want["TAG"] = name
+            if want != e.attrs:
+                ed.change(s, e.copy(attrs=want))
+
+
 def by_group(conns):
     """{wire group key: [cable]} of the fan markers among wirenums._assemble's off-sheet
     connectors conns ({name: [group key, [(sheet, connector id, block name, on a wire)]]}):
@@ -566,9 +615,10 @@ def cable_of(sheet, line, tol=1e-6):
     return None
 
 
-def cable_end(sheet, p, r, tol=1e-6):
+def cable_end(sheet, p, r, tol=1e-6, anywhere=True):
     """(cable name, (sheet, open end, direction out)) of the open end of a cable's line within
-    r of p, where a source or destination arrow goes; None when there is none there."""
+    r of p, where a source or destination arrow goes; None when there is none there.
+    anywhere: else a click anywhere on the cable's line or jacket too (_cable_anywhere)."""
     best = None
     for e in sheet.query_point(p, r):
         ends = _line_ends(e)
@@ -584,6 +634,55 @@ def cable_end(sheet, p, r, tol=1e-6):
             L = math.hypot(q[0] - inner[0], q[1] - inner[1]) or 1.0
             best = (d, j.attrs.get("CABLE", "").strip().upper(),
                     (sheet, tuple(q), ((q[0] - inner[0]) / L, (q[1] - inner[1]) / L)))
+    if best is not None:
+        return best[1:]
+    return _cable_anywhere(sheet, p, r, tol) if anywhere else None
+
+
+def _cable_anywhere(sheet, p, r, tol):
+    """cable_end() for a click anywhere on a cable's line or on its jacket (the owner, Dec 13
+    2026: "Can the source and destination detect that it's a cable?"): the open end of that
+    cable's line, through the lines from the jacket, nearest p; None when the click is on no
+    cable or its line has no open end."""
+    j = None
+    for e in sheet.query_point(p, r):
+        if is_jacket(e) and e.distance(p) <= r:
+            j = e
+            break
+        ends = _line_ends(e)
+        if ends is not None and e.distance(p) <= r and not any(
+                is_marker(o) for q in (ends[0], ends[-1])
+                for o in _touching(sheet, q, e.id, tol)):
+            # (not a conductor's line from its marker to the cable's point: a click there
+            # is on the conductor)
+            j = cable_of(sheet, e, tol)
+            if j is not None:
+                break
+    if j is None:
+        return None
+    best = None
+    seen, todo = set(), []
+    for q in jacket_ends(j):
+        for o in _touching(sheet, q, j.id, tol):
+            if _line_ends(o) is not None and o.id not in seen:
+                seen.add(o.id)
+                todo.append(o)
+    while todo and len(seen) < 200:
+        e = todo.pop()
+        ends = _line_ends(e)
+        for q, inner in ((ends[0], ends[1]), (ends[-1], ends[-2])):
+            more = _touching(sheet, q, e.id, tol)
+            for o in more:
+                if _line_ends(o) is not None and o.id not in seen:
+                    seen.add(o.id)
+                    todo.append(o)
+            if more:
+                continue
+            d = math.hypot(q[0] - p[0], q[1] - p[1])
+            if best is None or d < best[0]:
+                L = math.hypot(q[0] - inner[0], q[1] - inner[1]) or 1.0
+                best = (d, j.attrs.get("CABLE", "").strip().upper(),
+                        (sheet, tuple(q), ((q[0] - inner[0]) / L, (q[1] - inner[1]) / L)))
     return best[1:] if best is not None else None
 
 

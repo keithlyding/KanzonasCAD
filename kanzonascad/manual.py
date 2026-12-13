@@ -1866,6 +1866,15 @@ those marked OK), however the objects it is about are moved or retagged; a mark 
 erased goes away. <b>Checks</b>, <b>Show problems marked OK</b> lists them again, grayed
 with (OK) after their level; right-click one and <b>Not OK (list it again)</b> takes the mark
 off. Each mark is kept in the project and is one step to undo.</li>
+<li><b>Several rows at once</b>: Shift+click selects a run of rows, Ctrl+click adds or takes
+off one row. Right-click one of the selected rows and <b>Mark 2 as OK</b> (with the number
+selected) marks them all in one step to undo; with marked rows shown, <b>Not OK 2 (list them
+again)</b> takes the mark off all those selected. A right-click on a row that isn't selected is for that row
+alone, and a click with Shift or Ctrl only selects (a plain click still goes to the
+problem).</li>
+<li><b>The list keeps its place</b>: when it is made again (after a mark, or an edit), it
+stays scrolled where it was, the rows still listed stay selected, and when the current row
+was marked OK, the next one down takes its place.</li>
 <li><b>Checks</b> (the button at the head of the panel) ticks each check on or off for this
 project, and sets <b>Minimum text height</b>. Both are kept in the project, and each change
 is one step to undo.</li>
@@ -2608,8 +2617,9 @@ refused with a message.</li>
 conductors fanned in at each end, as AutoCAD Electrical's fan-in/out markers. Select the
 wires of the conductors (or start it with them selected), then click the cable's point, where
 they meet. Each wire's end nearer that point gets a <b>Fan in/out marker</b> showing its
-conductor number, 1, 2, 3... from the left-hand side as seen going toward the point (top to
-bottom for wires coming in from the left), and from each marker a line to the point, drawn as a
+conductor number, 1, 2, 3... as the wires read: top to bottom for wires running across, left
+to right for wires running up or down, whichever side the point is on (so both ends of a cable
+match, wire for wire). From each marker a line goes to the point, drawn as a
 cable fans in: straight on the way the wires run for half an inch past the farthest marker,
 then curving into the point (see The cable jacket below). When the point isn't ahead of the
 markers, the lines go straight to it instead. Each conductor's wire number stands just past its
@@ -2641,14 +2651,18 @@ isn't a part on the bill of materials.</li>
 <li><b>Cable type</b> (Fan in/out): select any of the cable's jackets and type its Cable type in
 the Properties panel (12C #14 TC): every jacket of that cable, on every sheet, takes it, in
 the same step.</li>
+<li><b>Conductor numbers</b> (Fan in/out): select a marker and type its Conductor in the
+Properties panel (letters too, such as 1A): the cable's marker of that conductor at the other
+end, on any sheet, takes the same number in the same step.</li>
 <li><b>Cable arrows</b> (Source/destination arrows): to carry a cable to another sheet, click
-the open end of the cable's line past its jacket, then the spot on the other sheet. The two
-arrows take the cable's name (W101), not a wire number, and show each other's place.</li>
+the cable's line past its jacket (or the jacket itself), then the spot on the other sheet. The
+source arrow goes on the open end of that line. The two arrows take the cable's name (W101),
+not a wire number, and show each other's place.</li>
 <li><b>Where the cable arrives</b> (cable arrows): the arrow brings a short line, a jacket of
 that cable and the cable's point past it. Run Fan in/out there, click the point and give the
 same name, and the conductors match the first end.</li>
-<li><b>Onto a line already drawn</b> (cable arrows): click the open end of a line of that cable
-already drawn on the other sheet, and the arrow goes on it.</li>
+<li><b>Onto a line already drawn</b> (cable arrows): click a line of that cable already drawn
+on the other sheet, and the arrow goes on its open end.</li>
 <li><b>What cable arrows refuse</b>: a second source arrow for a cable, and a wire's end or
 another cable's line as its destination.</li>
 <li><b>One jacket a page</b> (Fan in/out, cable arrows): a cable gets one jacket on each sheet

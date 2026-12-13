@@ -35,7 +35,7 @@ _cache = {"sig": None, "by_sheet": {}, "aims": {}}
 
 
 def _signature(project):
-    return (tuple((s.id, s.version, project.sheet_number(s), s.size, s.scale, s.cols, s.rows,
+    return (tuple((s.uid, s.version, project.sheet_number(s), s.size, s.scale, s.cols, s.rows,
                    s.col_start, s.row_start) for s in project.sheets),
             project.zone_format, project.settings.get("xref_height"),
             project.settings.get("xref_device", True),
