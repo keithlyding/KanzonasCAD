@@ -2810,6 +2810,12 @@ report that has sheets already draws it again there. One Undo each. Report sheet
 (Bill of Materials, Table of Contents, Devices without a Footprint); report sheets made before
 0.32.3 take their new titles the next time they are drawn (<b>Update report sheets</b> does it
 for all of them).</p>
+<p><b>Where the table goes</b>: centered in that room, at least 1" in from the left side of
+the drawing area, clear of a binding edge. A table that fits on one page is drawn bigger to
+fill it (its text up to 0.16" high, its rows taller as the room allows); a table of several
+pages keeps the usual size (0.1" text). Where there is no room for that, the table uses all
+of the room, as before. Report sheets drawn before 0.37.10 take the new layout the next time
+they are drawn (<b>Update report sheets</b> does it for all of them).</p>
 <h3 id="table-of-contents">Table of contents</h3>
 <p><b>Table of contents</b> (Reports menu or the Output tab: Report sheet..., then Table of
 Contents) lists every sheet in the

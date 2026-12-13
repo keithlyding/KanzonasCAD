@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.10
+
+**New**
+- Report sheets (the table of contents, the bill of materials and the others) are centered in
+  the room the border and title block leave, kept at least 1" in from the left side for
+  binding. A table that fits on one page is drawn bigger to fill it, its text up to half as
+  tall again. Run Update report sheets to redraw the ones you have.
+
 ## 0.37.9
 
 **New**

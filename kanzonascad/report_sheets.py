@@ -17,6 +17,14 @@ ROW_H = 0.25                # (paper inches: a row, its text 0.1" high)
 TEXT_H = 0.1
 ELLIPSIS = chr(0x2026)      # (a cell cut short ends in it)
 PAD = 0.05
+# (the owner, Dec 13 2026, of a table of contents drawn in the top left corner at the usual
+# size: "It is hard to see if I have the entire set of drawings bound on the left. There is
+# also a lot of wasted space"; answer: centered and enlarged, every report)
+GROW = 1.6                  # (a table on one page drawn up to this much bigger, to fill it)
+BIND = 1.0                  # (paper inches kept clear on the left of the drawing area: binding)
+AIR = 0.5                   # (paper inches of the free box left around the table)
+EPS = 1e-9                  # (paper inches: a table enlarged to fill its width exactly fits)
+TEXT_FILL = 0.6             # (of a row's height, the most an enlarged table's text takes)
 
 
 def kinds():
@@ -72,7 +80,7 @@ def _fit(text, width, f=1.0):
     """text cut to width (paper inches, as the program measures text: model.text_width)
     with an ellipsis when it doesn't fit; f: the table's size against the usual (_shrink)."""
     room = width - 2 * PAD * f
-    if M.text_width(text, TEXT_H * f) <= room:
+    if M.text_width(text, TEXT_H * f) <= room + EPS:
         return text
     lo, hi = 0, len(text)
     while lo < hi:                      # (the longest start that fits with the ellipsis)
@@ -101,7 +109,7 @@ def _widths(head, rows, room, f=1.0):
         cells = [str(h)] + [str(r[i]) for r in rows if i < len(r)]
         want.append(max(M.text_width(c[:60], TEXT_H * f) for c in cells) + 2 * PAD * f)
     total = sum(want) or 1.0
-    if total <= room:
+    if total <= room + EPS:
         return want
     # (short of room, the wide columns give it up: each column keeps what four characters need,
     # or less when it wants less; the rest shared out in proportion to what more each wants.
@@ -132,39 +140,66 @@ def free_box(area, tb):
                                      max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])))
 
 
+def _table_box(area, box, need=(0.0, 0.0)):
+    """The box a table is centered in (paper inches). need: the table's width and height at
+    the usual size. The free box less AIR all round and BIND clear of the drawing area's
+    left side (binding) when the table fits in it; else the free box with only BIND kept, when
+    its width fits there (a table of several pages keeps every row the free box has room
+    for); else the free box itself (a narrow strip beside a title block)."""
+    x0, y0, x1, y1 = box
+    inner = (max(x0 + AIR, area[0] + BIND), y0 + AIR, x1 - AIR, y1 - AIR)
+    if inner[2] - inner[0] >= need[0] and inner[3] - inner[1] >= max(need[1], 4 * ROW_H):
+        return inner
+    bound = (max(x0, area[0] + BIND), y0, x1, y1)
+    if bound[2] - bound[0] >= need[0]:
+        return bound
+    return box
+
+
 def pages(project, sheet, head, rows):
     """The table on as many pages as it takes: [[entities of a page]], drawn in sheet's units
     in the room its frame and title block leave (every page the same shape as sheet)."""
     from .scalefit import room
     k = sheet.k()
     area, tb = room(project, sheet)
-    x0, y0, x1, y1 = free_box(area, tb)
-    f = _shrink(head, x1 - x0)
-    th, rh, pad = TEXT_H * f, ROW_H * f, PAD * f
-    widths = _widths(head, rows, x1 - x0, f)
+    want = sum(_widths(head, rows, float("inf"), 1.0))
+    x0, y0, x1, y1 = _table_box(area, free_box(area, tb), (want, (len(rows) + 1) * ROW_H))
+    f = ft = _shrink(head, x1 - x0)
+    if f >= 1.0 and rows and (y1 - y0) >= (len(rows) + 1) * ROW_H:
+        # (a table that fits on one page drawn bigger, up to GROW, as far as the box lets it:
+        # its rows as tall as the box's height lets them, its text up to TEXT_FILL of a row,
+        # as wide as the box lets it; the owner's 32-sheet contents page has its rows a few
+        # percent taller and its text half as tall again)
+        wide = (x1 - x0) / want if want > 0 else GROW
+        f = max(1.0, min(GROW, (y1 - y0) / ((len(rows) + 1) * ROW_H), wide))
+        ft = max(f, min(GROW, wide, TEXT_FILL * f * ROW_H / TEXT_H))
+    th, rh, pad = TEXT_H * ft, ROW_H * f, PAD * ft
+    widths = _widths(head, rows, x1 - x0, ft)
     per = max(1, int((y1 - y0) / rh) - 1)
     out = []
     for start in range(0, max(1, len(rows)), per):
         part = rows[start:start + per]
         ents = []
         n = len(part) + 1
-        top = y1
+        # (centered in the box: across on every page, up and down on a page not full)
+        left = x0 + max(0.0, (x1 - x0) - sum(widths)) / 2.0
+        top = y1 - max(0.0, (y1 - y0) - n * rh) / 2.0
         bottom = top - n * rh
-        right = x0 + sum(widths)
+        right = left + sum(widths)
         for i in range(n + 1):
             y = top - i * rh
-            ents.append(M.Line((x0 * k, y * k), (right * k, y * k), layer=LAYER))
-        x = x0
+            ents.append(M.Line((left * k, y * k), (right * k, y * k), layer=LAYER))
+        x = left
         for w in widths + [0.0]:
             ents.append(M.Line((x * k, top * k), (x * k, bottom * k), layer=LAYER))
             x += w
         for j, line in enumerate([head] + part):
             y = top - (j + 1) * rh + (rh - th) / 2.0
-            x = x0
+            x = left
             for i, w in enumerate(widths):
                 val = str(line[i]) if i < len(line) else ""
                 if val:
-                    ents.append(M.Text(((x + pad) * k, y * k), _fit(val, w, f), th * k, 0.0,
+                    ents.append(M.Text(((x + pad) * k, y * k), _fit(val, w, ft), th * k, 0.0,
                                        layer=LAYER))
                 x += w
         out.append(ents)
