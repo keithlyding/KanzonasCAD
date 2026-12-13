@@ -14,6 +14,10 @@ build fails without them.
   binding. A table that fits on one page is drawn bigger to fill it, its text up to half as
   tall again. Run Update report sheets to redraw the ones you have.
 
+**Fixed**
+- Check project: a plain click on a row sometimes only selected it instead of going to it, as
+  if Ctrl were held (0.37.9).
+
 ## 0.37.9
 
 **New**

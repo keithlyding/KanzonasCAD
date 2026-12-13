@@ -10,7 +10,7 @@ trace_panel.py is."""
 
 from PySide6.QtCore import QItemSelectionModel, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QDockWidget, QHBoxLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QDockWidget, QHBoxLayout,
                                QInputDialog, QLabel, QMenu, QPushButton, QToolButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
@@ -40,13 +40,21 @@ class ProblemTable(QTreeWidget):
         self.customContextMenuRequested.connect(self._context)
         self.itemClicked.connect(self._clicked)
         self._keyed = False
+        self._click_keys = Qt.NoModifier
         self.currentItemChanged.connect(self._moved)
         from .typing_focus import KEEPS_ENTER
         self.setProperty(KEEPS_ENTER, True)     # (its Enter, not the command line's)
 
+    def mousePressEvent(self, ev):
+        # (the keys held for this click, from the click itself: Qt's own record of the keys
+        # held stays stale when a key's release went elsewhere, and every click was a Ctrl one)
+        self._click_keys = ev.modifiers()
+        super().mousePressEvent(ev)
+
     def _clicked(self, it, _c):
         # (a click with Shift or Ctrl picks rows; a plain click goes to the row)
-        if not QApplication.keyboardModifiers() & (Qt.ShiftModifier | Qt.ControlModifier):
+        keys, self._click_keys = self._click_keys, Qt.NoModifier
+        if not keys & (Qt.ShiftModifier | Qt.ControlModifier):
             self.goRequested.emit(it.data(0, Qt.UserRole))
 
     def picked(self, it):
