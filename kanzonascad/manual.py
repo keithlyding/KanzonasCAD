@@ -2619,7 +2619,9 @@ wires of the conductors (or start it with them selected), then click the cable's
 they meet. Each wire's end nearer that point gets a <b>Fan in/out marker</b> showing its
 conductor number, 1, 2, 3... as the wires read: top to bottom for wires running across, left
 to right for wires running up or down, whichever side the point is on (so both ends of a cable
-match, wire for wire). From each marker a line goes to the point, drawn as a
+match, wire for wire). The second end of a cable with as many conductors takes the first
+end's numbers in that order, letters too, so a cable renamed A, B, C at its first end is
+lettered A, B, C at its second. From each marker a line goes to the point, drawn as a
 cable fans in: straight on the way the wires run for half an inch past the farthest marker,
 then curving into the point (see The cable jacket below). When the point isn't ahead of the
 markers, the lines go straight to it instead. Each conductor's wire number stands just past its
@@ -2641,7 +2643,8 @@ by the pin (pin 3 is conductor 3). Each pin gets a short wire to its marker, at 
 then straight, the pins farther from the cable passing outside the nearer ones, so the wires
 never cross the port or each other; from the column the lines go on to the point as above. A
 pin that already has a wire is left out: select that wire instead. Pins and wires can be
-mixed; then the conductors are numbered 1, 2, 3... in order.</li>
+mixed; then the conductors are numbered 1, 2, 3... in order (or take the first end's
+numbers, as above).</li>
 <li><b>The cable jacket</b> (Fan in/out): where the conductors come together, a <b>Cable
 jacket</b> is drawn on from the cable's point, a hatched box like a cable's outer sheath, with
 the cable's name over it and its type and locations under it, and past it the cable's one
@@ -2652,7 +2655,8 @@ isn't a part on the bill of materials.</li>
 the Properties panel (12C #14 TC): every jacket of that cable, on every sheet, takes it, in
 the same step.</li>
 <li><b>Conductor numbers</b> (Fan in/out): select a marker and type its Conductor in the
-Properties panel (letters too, such as 1A): the cable's marker of that conductor at the other
+Properties panel, or double-click the marker's number and type it there (letters too, such as
+1A): the cable's marker of that conductor at the other
 end, on any sheet, takes the same number in the same step.</li>
 <li><b>Cable arrows</b> (Source/destination arrows): to carry a cable to another sheet, click
 the cable's line past its jacket (or the jacket itself), then the spot on the other sheet. The
