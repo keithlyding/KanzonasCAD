@@ -11,10 +11,11 @@ trace_panel.py is."""
 from PySide6.QtCore import QItemSelectionModel, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (QAbstractItemView, QDockWidget, QHBoxLayout,
-                               QInputDialog, QLabel, QMenu, QPushButton, QToolButton, QTreeWidget, QTreeWidgetItem,
+                               QInputDialog, QMenu, QPushButton, QToolButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
 from . import checks
+from .fit_label import FitLabel
 from .trace_panel import LEAST, set_up_rows
 
 NAME = "Check project"
@@ -115,7 +116,7 @@ class ChecksPanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 2, 4, 2)
         top = QHBoxLayout()
-        self.head = QLabel("")
+        self.head = FitLabel("")
         top.addWidget(self.head, 1)
         self.which = QToolButton()
         self.which.setText("Checks")

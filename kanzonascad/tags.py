@@ -737,6 +737,18 @@ def _follow_typed_footprints(ed, project, renamed):
                 ed.change(s, e.copy(attrs=dict(e.attrs, TAG=new)))
 
 
+def moved_back(sheet, ents):
+    """Objects Cut took, about to be pasted the first time (a move, MainWindow.paste_moves):
+    everything kept as it was, tags typed or not, devices (their contacts and footprints still
+    theirs), terminal numbers, connectors' names, typed wire numbers; each a new hidden id, and
+    a group cut whole a group again."""
+    from .groups import regroup
+    regroup(sheet, ents)
+    for e in ents:
+        e.id = None
+    return ents
+
+
 def retag_copies(project, sheet, ents, links=True, keep_typed=False):
     """Objects about to be added to sheet as copies (Copy, Ctrl+drag, Paste, Mirror keeping the
     original, arrays, circuits, Duplicate sheet): each unlocked device gets a free tag of this

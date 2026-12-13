@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox
                                QVBoxLayout, QWidget)
 
 from . import panelwiring
+from .fit_label import FitLabel
 from . import model as M
 
 NAME = "Properties"
@@ -457,6 +458,13 @@ def block_fields(win, project, sheet, ents):
                  "CABLE": "Cable", "CTYPE": "Cable type", "CLOCS": "Locations",
                  "COND": "Conductor"}.get(
             k, unit[0] if unit else k)
+        if k == "CLOCS":
+            # (a cable jacket's locations: worked out from its sheets' Locations each time,
+            # fans.sync_jackets, so shown, not typed; typed, the next step put them back, the
+            # battery, seed 37134)
+            out.append(Field("attr_" + k, label, "info", get, tip="From the Location of "
+                             "each sheet the cable is on (Sheet properties)"))
+            continue
         out.append(Field("attr_" + k, label, "text", get, _attr_put(win, project, k),
                          blank=("a number shows as %s" % M.attr_display(k, "5"))
                          if unit else ""))
@@ -1112,7 +1120,7 @@ class _Choice(QComboBox):
         self.committed.emit(data)
 
 
-class _Info(QLabel):
+class _Info(FitLabel):
     def __init__(self):
         super().__init__()
         self.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -1148,9 +1156,8 @@ class PropsPanel(QWidget):
         super().__init__()
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 2, 4, 2)
-        self.header = QLabel(HINT)
+        self.header = FitLabel(HINT)
         self.header.setObjectName("props_header")
-        self.header.setWordWrap(True)
         f = self.header.font()
         f.setBold(True)
         self.header.setFont(f)

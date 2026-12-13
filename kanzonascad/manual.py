@@ -1720,6 +1720,10 @@ shows it. The <b>Properties panel</b> button (View menu, View tab's Panels group
 hides it, checked while it is open; Ctrl+1 only ever opens it or brings it to the front. It
 docks at the right to start; drag its title to the left side or the bottom, or off the window
 to float it; where it is and whether it is open are kept for next time.</p>
+<p><b>Narrow panels</b>: Properties, Trace and Check project can be dragged narrow. A long name
+that doesn't fit, such as a footprint's part number, is shortened in the middle with an
+ellipsis (...); hold the mouse over it to read it all, and Ctrl+C or right-click, Copy,
+copies all of it.</p>
 <ul>
 <li><b>General</b>, for anything: its kind, <b>Layer</b> (a list), <b>Color</b> (ByLayer, a
 few colors, or Other... for any), for wires, lines, polylines, rectangles, arcs and circles
@@ -1838,8 +1842,9 @@ makes it again at once.</p>
 wire); two source arrows of one name; duplicate terminal numbers on a strip; two footprints of
 one device; more outlets than
 a power distribution block has, or more wires than jumpered terminals have holes; a contact
-whose device isn't in the project; a destination arrow with no source arrow of its name, or an
-off-sheet connector with no other end. The duplicates are the ones also framed in red on the
+whose device isn't in the project; a destination arrow with no source arrow of its name, an
+off-sheet connector with no other end, or an off-sheet connector or cable marker with no name
+(it joins nothing: double-click it to name it). The duplicates are the ones also framed in red on the
 drawing.</li>
 <li><b>Warnings</b>: a wire end or pin almost touching a wire, wire end or pin without joining
 it (also framed in red); a wire end joined to nothing (no wire, no pin: an incoming supply
@@ -2655,7 +2660,8 @@ the same step.</li>
 <li><b>Conductor numbers</b> (Fan in/out): select a marker and type its Conductor in the
 Properties panel, or double-click the marker's number and type it there (letters too, such as
 1A): the cable's marker of that conductor at the other
-end, on any sheet, takes the same number in the same step.</li>
+end, on any sheet, takes the same number in the same step. Typed to match the one marker
+still waiting at the other end, the two join as one wire.</li>
 <li><b>The second end</b> (Fan in/out): at a cable's second end, with as many conductors as
 its first, the markers take the first end's numbers in reading order, letters too: a cable
 whose conductors were renamed A, B, C at its first end is lettered A, B, C at its second.</li>
@@ -2675,7 +2681,8 @@ it is on. Fan in/out at the far end, on a sheet where the cable has a jacket alr
 the lines to the point only, and an arrow arriving there brings only its line.</li>
 <li><b>The jacket's locations</b> (Fan in/out): under the cable type, each jacket shows the locations of
 the sheets the cable is on, in sheet order (MCP - JB-1), from each sheet's location in the
-Sheets panel; it follows when one changes.</li>
+Sheets panel; it follows when one changes. The Properties panel shows the jacket's Locations
+but doesn't take typing there: set each sheet's location instead.</li>
 <li><b>The marker shows only its number</b> (Fan in/out): no circle, so it doesn't look like a
 terminal. A project made before 0.37.6 still has the circle on its markers until Fan in/out
 next runs in it; then every marker in it shows only its number.</li>
@@ -3895,6 +3902,11 @@ color); a layer it already has keeps its own. As with every copy, tags and wire 
 typed are left blank in what you paste, for you to type, and arrows aren't joined to the
 originals (Device tags, Copies). As with Copy objects, a paste that would leave a wire running
 through a pin isn't placed, and the command line says which: click elsewhere.</li>
+<li><b>Cut, then Paste</b> moves: the first paste of a cut keeps everything as it was (tags,
+terminal numbers, wire numbers you typed, and the names of off-sheet connectors and cable
+markers), so a cable cut and pasted to the other side of a sheet stays joined to its other end
+and its wire numbers. Paste the same cut again, or after undoing the cut, for a copy, as
+above.</li>
 <li><b>Delete</b> erases the selection.</li>
 </ul>
 

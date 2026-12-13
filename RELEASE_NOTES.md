@@ -6,6 +6,25 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.12
+
+**Fixed**
+- A cable whose two ends had different conductor numbers is put right by typing the other
+  end's numbers: the two markers now join as one wire. Before, they kept their old names and
+  Check project still listed them as having no other end. A project saved by an earlier
+  version with ends typed this way is put right when it is opened.
+- Cut and Paste moves objects: everything keeps its tag, number and name, so cables cut and
+  pasted to another place stay joined to their other ends. Paste the same cut again, or after
+  undoing the cut, for a copy, as before. A project whose cables lost
+  their names this way is put right when it is opened, and their wires take the numbers
+  where the cable starts again.
+- Check project lists an off-sheet connector or cable marker with no name: it joins nothing.
+- A cable jacket's Locations can no longer be typed in the Properties panel, where what you
+  typed was put back at once: they come from each sheet's location.
+- Properties, Trace and Check project can be made much narrower. A long name, such as a
+  footprint's part number, is shortened in the middle with an ellipsis; hold the mouse over it
+  to read it all.
+
 ## 0.37.11
 
 **Fixed**

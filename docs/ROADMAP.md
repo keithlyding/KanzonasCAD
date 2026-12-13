@@ -905,6 +905,10 @@ nobody understands).
   source cable, I still have to change them on the destination cable"): the second end fanned
   takes the first end's numbers (fans.other_end), so an end lettered before it is matched; it
   numbered 1, 2, 3 again, and a number changed at one end then had no partner to follow.
+  0.37.12 (the owner's project): an end typed to match the other joins it (markers pair by
+  name, and the typed ones kept theirs), and a project saved before is joined when opened,
+  its joined wires numbered again from where the cable starts. Cut then Paste moves (names
+  and typed tags kept; the owner cut and pasted three cables and they lost their names).
 - The cable as one object (next after 0.37.9; owner, Dec 13 2026: "can you make it so I can
   move the cable after it's created? ... Once it's created, it's just like a bunch of shapes.
   Shouldn't it be more like a block or grouped"). Asked: one live object (the curves, jacket

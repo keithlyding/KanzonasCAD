@@ -238,6 +238,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         this sheet in a new window joins its opener's); the first is the main one, which
         keeps the window's place and closes the others with it."""
         super().__init__()
+        # (the last Cut: its clipboard's token, project, sheet id and object ids, until its
+        # first paste, a move: paste_moves)
+        self._cut = None
         self.family = family if family is not None else []
         self.family.append(self)
         install_text_measure()
@@ -2759,7 +2762,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         ents = v.sheet().entities
         return [ents[i] for i in sorted(v.sel) if i in ents]
 
-    def copy_clip(self):
+    def copy_clip(self, cut=False):
         ents = self._selected()
         if not ents:
             return False
@@ -2782,6 +2785,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 "layers": [lays[n].to_dict() for n in sorted(used) if n in lays],
                 # (placed UDTs copied whole: pasted, each a placed UDT of its own, 0.30)
                 "udts": udts.copied(v.sheet(), [e.id for e in ents])}
+        if cut:
+            # (pasted once as moved: PasteCmd's moved; a second paste is a copy)
+            import uuid
+            data["cut"] = uuid.uuid4().hex
+            self._cut = (data["cut"], v.project, v.sheet().id, {e.id for e in ents})
         mime = QMimeData()
         mime.setData(CLIP_MIME, json.dumps(data).encode("utf-8"))
         mime.setText("%d KanzonasCAD object(s)" % len(ents))
@@ -2790,7 +2798,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         return True
 
     def cut(self):
-        if self.copy_clip():
+        if self.copy_clip(cut=True):
             self._run(C.EraseCmd)
 
     def paste(self):
@@ -2817,9 +2825,23 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         layers = {d["name"]: d for d in data.get("layers", []) or []
                   if isinstance(d, dict) and d.get("name")}
         found = data.get("udts") if isinstance(data.get("udts"), list) else []
+        cut = data.get("cut") if isinstance(data.get("cut"), str) else ""
+        moved = self.paste_moves(cut, v.project)
         v.run(C.PasteCmd, ents, tuple(data["base"]), blocks, layers,
-              [f for f in found if isinstance(f, dict) and "inst" in f and "type" in f])
+              [f for f in found if isinstance(f, dict) and "inst" in f and "type" in f],
+              moved)
         v.setFocus()
+
+    def paste_moves(self, token, project):
+        """Whether pasting the clipboard of token into project moves what was cut: the first
+        paste of this window's last Cut, into its project, while what it cut is still gone (Cut,
+        Undo, Paste is a copy: the originals are back). Asked once: the next paste is a copy."""
+        got, self._cut = self._cut, None
+        if not token or got is None or got[0] != token or got[1] is not project:
+            self._cut = got
+            return False
+        sheet = next((s for s in project.sheets if s.id == got[2]), None)
+        return sheet is None or not any(i in sheet.entities for i in got[3])
 
     def select_all(self):
         v = self.view()

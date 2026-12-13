@@ -519,19 +519,37 @@ def sync_conductors(ed, project):
     number at the other end (the conductors as markers() groups them). A marker still named by
     the old number (W2101-4) takes the name of the new one (W2101-A), unless another conductor
     of the cable has it already (then it keeps its old name, still one wire); a name typed
-    instead stays."""
+    instead stays. A marker whose Conductor or Cable was changed to those of the one marker
+    waiting at the cable's other end joins it (join(): the owner's project, Dec 13 2026, one
+    end lettered 1A, 2A, 1B, 2B, the other numbered 1, 2, 3, 4 by Fan in/out before 0.37.11;
+    the numbers typed as letters kept their names, so the ends still didn't pair)."""
     changed = {}
+    touched = {}
     for op in ed.ops:
-        if op[0] != "ent" or not isinstance(op[3], dict) or not isinstance(op[4], dict) or \
-                op[4].get("block") != MARKER:
+        if op[0] != "ent" or not isinstance(op[4], dict) or op[4].get("block") != MARKER:
+            continue
+        if not isinstance(op[3], dict):
+            # (one added joins nothing by itself: a copy's name is cleared, and a copy of a
+            # cable's only end is a second cable's, not its other end, the battery, seed
+            # 37131; a cut pasted keeps its names, PasteCmd)
             continue
         a, b = op[3].get("attrs") or {}, op[4].get("attrs") or {}
         old, new = (a.get("COND") or "").strip(), (b.get("COND") or "").strip()
         cable = (b.get("CABLE") or "").strip().upper()
+        was = (a.get("CABLE") or "").strip().upper()
         if old != new and old and new and cable:
             changed[(op[1], op[2])] = (cable, old, new, (a.get("TAG") or "").strip().upper())
-    if not changed:
-        return
+        if (old != new or was != cable) and new and cable:
+            touched.setdefault((cable, new), set()).update({cable + "-", was + "-"})
+    if changed:
+        _renumber(ed, project, changed)
+    if touched:
+        join(project, touched, lambda s, e: ed.change(s, e))
+
+
+def _renumber(ed, project, changed):
+    """sync_conductors' renumbering: changed {(sheet id, marker id): (cable, old number, new
+    number, old name)}."""
     names = {}
     for s in project.sheets:
         for e in s.inserts():
@@ -557,6 +575,54 @@ def sync_conductors(ed, project):
                 want["TAG"] = name
             if want != e.attrs:
                 ed.change(s, e.copy(attrs=want))
+
+
+def join_waiting(project, put):
+    """On opening a project saved before 0.37.12: every conductor's markers joined as join()
+    does (the owner's project, Dec 13 2026: one end lettered 1A, 2A, 1B, 2B, the other
+    numbered 1, 2, 3, 4 by Fan in/out before 0.37.11 and typed as letters, which kept the
+    names CABLE1-1 to CABLE1-4; and three cables cut and pasted, their markers left with no
+    name). put(sheet, marker) puts a renamed marker. Returns how many were renamed."""
+    keys = {(cable, cond): {cable + "-"} for cable, conds in markers(project).items()
+            for cond in conds}
+    return join(project, keys, put)
+
+
+def join(project, keys, put):
+    """A cable's conductor shown on exactly two markers, each with no name (a copy pasted:
+    a pasted connector's name is cleared) or an automatic name (one of the prefixes given,
+    cable-number) that no other marker shares, but not one name, gets its name on both, so the
+    two pair as one wire. keys {(cable, conductor): {name prefix}}; put(sheet, marker) puts a
+    renamed marker. Returns how many markers were renamed."""
+    names, ends = {}, {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.block != MARKER:
+                continue
+            t = (e.attrs.get("TAG") or "").strip().upper()
+            if t:
+                names[t] = names.get(t, 0) + 1
+            key = ((e.attrs.get("CABLE") or "").strip().upper(),
+                   (e.attrs.get("COND") or "").strip())
+            if key in keys:
+                ends.setdefault(key, []).append((s, e, t))
+    n = 0
+    for (cable, cond), got in ends.items():
+        if len(got) != 2:
+            continue
+        prefixes = [x for x in keys[(cable, cond)] if x != "-"]
+        want = name_of(cable, cond)
+        tags = [t for _s, _e, t in got]
+        mine = sum(1 for t in tags if t == want.upper())
+        if (tags[0] == tags[1] and tags[0]) or names.get(want.upper(), 0) > mine or not all(
+                not t or (names.get(t, 0) == 1 and any(t.startswith(x) for x in prefixes))
+                for t in tags):
+            continue
+        for s, e, t in got:
+            if t != want.upper():
+                put(s, e.copy(attrs=dict(e.attrs, TAG=want)))
+                n += 1
+    return n
 
 
 def by_group(conns):
