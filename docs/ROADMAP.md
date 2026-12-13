@@ -871,6 +871,18 @@ nobody understands).
   Dec 4 (A); the marker its number alone (A); cable arrows for the other sheet (A, next, as a
   release of its own: a cable isn't a wire, so the wire arrows don't fit); the jacket showing
   the cable's name and type (A). fans.routes, fans._curve, the Cable jacket symbol.
+- Leaders and the dashed polygon (0.37.8; owner, Dec 13 2026: "I need to be able to add
+  additional leaders, and I need to be able to wrap and justify the text. I would also like a
+  middle grabber on the dashed polygon, instead of just corners"). Asked: Add leader as a
+  command plus the right-click menu (A); "Width plus justify, plus wrapping of the words to
+  the next line"; the middle grip moves the side, staying parallel (A).
+- Schematic jumpers (next; owner, Dec 13 2026: "I need it to not have a wire number and
+  signify that it's a jumper", then "Can you make me one like the din rail and panduit but
+  this would be a schematic symbol"). Asked: a bar laid across a row of pins, drawn by two
+  clicks and stretched by its grips like DIN rail, every pin it lands on one point with no
+  wire number, "JMP" by it; and a jumper wire too (a Jumpers wire layer and a Jumper tick on a
+  wire) for pins not in a row, labeled JMP, no number; both in the wiring list as JMP and on
+  the bill of materials.
 - Cable arrows and a jacket on each page (0.37.7; owner, Dec 13 2026, after carrying a
   cable to another sheet with plain arrows: "I want to be able to do source and destinations,
   but I also want the cable with Hatch in all the information on it ... I would like each

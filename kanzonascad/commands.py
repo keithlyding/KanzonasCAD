@@ -6266,6 +6266,92 @@ class LeaderCmd(Command):
         return [M.Leader(self.pts + [p], "", False, self._height())]
 
 
+def _one_leader(ctx):
+    """The one leader selected, or None."""
+    sh = ctx.sheet()
+    got = [sh.entities[i] for i in ctx.selection() if i in sh.entities]
+    return got[0] if len(got) == 1 and isinstance(got[0], M.Leader) else None
+
+
+class LeaderAddCmd(Command):
+    """Add leader (AutoCAD's Add leader of a multileader; the owner, Dec 13 2026: "I need to be
+    able to add additional leaders"): pick a leader (or have one selected), then click where
+    each new arrow points; each runs straight from there to the leader's note. One step to
+    undo each; Enter or Esc ends."""
+    name, title = "LEADERADD", "Add leader"
+
+    def begin(self):
+        self.ld = _one_leader(self.ctx)
+        if self.ld is None:
+            self.picking = True
+            self.ctx.prompt("Select a leader")
+        else:
+            self._ask()
+
+    def _ask(self):
+        self.picking = False
+        self.base = self.last = self.ld.points[-1]
+        self.ctx.prompt("Specify the new arrow's point (Enter: done)")
+
+    def pick(self, p):
+        ent = self.ctx.pick_entity(p, M.Leader)
+        if ent is None:
+            self.ctx.message("Pick a leader.")
+            return
+        self.ld = ent
+        self._ask()
+
+    def point(self, p):
+        if self.picking or self.ld is None:
+            return
+        ld = self.ctx.sheet().entities.get(self.ld.id)
+        if ld is None:
+            self.finish()
+            return
+        if G.dist(p, ld.points[-1]) < 1e-9:
+            self.ctx.message("The new arrow's point is the note's end: pick another.")
+            return
+        new = ld.with_arm(p)
+        with self.ctx.edit(self.title) as ed:
+            ed.change(self.ctx.sheet(), new)
+        self.ld = new
+        self.ctx.message("Leader added (%d arrows)" % (1 + len(new.extra)))
+
+    def preview(self, p):
+        if self.picking or self.ld is None:
+            return []
+        ld = self.ctx.sheet().entities.get(self.ld.id)
+        return [ld.with_arm(p)] if ld is not None and G.dist(p, ld.points[-1]) > 1e-9 else []
+
+
+class LeaderRemoveCmd(Command):
+    """Remove leader: click an added arrow of a leader to take it off (its first arrow, the
+    one it was drawn with, stays). One step to undo each; Enter or Esc ends."""
+    name, title = "LEADERREMOVE", "Remove leader"
+
+    def begin(self):
+        self.picking = True
+        self.ctx.prompt("Click an added arrow of a leader to remove it (Enter: done)")
+
+    def pick(self, p):
+        ent = self.ctx.pick_entity(p, M.Leader)
+        near = ent.arm_near(p) if ent is not None else None
+        if near is None:
+            self.ctx.message("Click an added arrow of a leader (its first one stays).")
+            return
+        k, d = near
+        main = list(ent.points)
+        d_main = min(G.dist_to_segment(p, a, b) for a, b in zip(main, main[1:]))
+        # (the added arrow is what was clicked when it is the nearest piece of the leader,
+        # give or take its arrowhead, not its first arrow or its note)
+        if d_main < d or d > ent.distance(p) + ent.height * 0.5:
+            self.ctx.message("That's the leader's first arrow: it stays. Click an added one.")
+            return
+        with self.ctx.edit(self.title) as ed:
+            ed.change(self.ctx.sheet(), ent.without_arm(k))
+        self.ctx.message("Leader removed (%d arrows left)" % len(ent.extra))
+
+
 def parse_duct_size(text):
     """2x3, 2 x 3, 1.5x3 (inches) or 50x75mm -> (width, depth) in inches, or None."""
     import re
@@ -8545,6 +8631,8 @@ COMMANDS = {
     "MTEXT": (MTextCmd, ["MT", "T2", "NOTE"]),
     "USETITLEBLOCK": (UseTitleBlockCmd, ["USETB", "TBUSE"]),
     "LEADER": (LeaderCmd, ["LE", "LEAD", "MLEADER", "MLD", "QLEADER", "BALLOON"]),
+    "LEADERADD": (LeaderAddCmd, ["MLEADERADD", "ADDLEADER", "AIMLEADEREDITADD"]),
+    "LEADERREMOVE": (LeaderRemoveCmd, ["MLEADERREMOVE", "REMOVELEADER", "AIMLEADEREDITREMOVE"]),
     "DASHBOX": (DashBoxCmd, ["DB", "DBOX", "BOX"]),
     "DETAIL": (DetailCmd, ["DV", "DETAILVIEW"]),
     "DASHPOLY": (DashPolygonCmd, ["DPOLY", "DP", "DASHPOLYGON"]),

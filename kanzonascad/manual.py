@@ -1559,7 +1559,9 @@ then press Enter or type <b>C</b> to close it: three corners at least, not all i
 window is the Dashed box's (<b>Note</b>, <b>Justification</b>, <b>Belongs to</b>, <b>Pick
 on drawing...</b>); the note starts inside its top left corner (justified otherwise, it sits
 as it would in the box around the polygon) and the tag of the device it belongs to sits above that
-corner. A corner's grip moves that corner alone; the note and tag drag anywhere; double-click
+corner. A corner's grip moves that corner alone; the grip in the middle of a side moves that
+whole side, both its corners, straight out or in (it stays parallel); the note and tag drag
+anywhere; double-click
 it to change its note or what it belongs to. Everything else is a dashed box's: paper-sized,
 layer NOTES, listed under its device, and it moves, copies, turns, mirrors, stretches, prints
 and exports like any object.</li>
@@ -3237,6 +3239,10 @@ ends.</td></tr>
 <tr><td>Leader</td><td>LEADER, LE, LEAD, MLEADER, MLD, QLEADER, BALLOON</td><td>Pick the
 arrow's point, then where the line bends, Enter; type the note, or B for a balloon (Enter takes
 the next item number).</td></tr>
+<tr><td>Add leader</td><td>LEADERADD, MLEADERADD, ADDLEADER, AIMLEADEREDITADD</td><td>Pick a leader (or have one
+selected), then click where each new arrow points; Enter ends.</td></tr>
+<tr><td>Remove leader</td><td>LEADERREMOVE, MLEADERREMOVE, REMOVELEADER, AIMLEADEREDITREMOVE</td><td>Click an
+added arrow of a leader to take it off; Enter ends.</td></tr>
 <tr><td>DIN rail</td><td>DINRAIL, RAIL, DR</td><td>Real-size DIN rail from its start to its end
 (or type the length toward the cursor). Before the first click: <b>7.5</b> (TS35 x 7.5 mm, to
 start), <b>15</b> (TS35 x 15 mm) or <b>MINI</b> (TS15).</td></tr>
@@ -3702,6 +3708,24 @@ change its text height; its grips move the arrow and each bend. Its text is pape
 dimension's (Project properties, dimension text height), and it goes on layer DIMENSIONS.
 Leaders and multileaders in a DXF or DWG come in as leaders (a multileader's note or balloon
 number with it; a DWG's multileaders aren't readable yet).</li>
+<li><b>Add leader</b> (LEADERADD, MLEADERADD; Draw menu, the Leader button's menu, and the
+right-click menu of a selected leader): more arrows to one note, as AutoCAD's Add leader. Pick
+the leader (or have it selected), then click where each new arrow points: each runs straight
+from there to the note's end. Enter or Esc ends; each arrow is one step to undo. Its grip
+moves an added arrow's point.</li>
+<li><b>Remove leader</b> (LEADERREMOVE, MLEADERREMOVE; Draw menu, the Leader button's menu,
+and the right-click menu of a leader with added arrows): click an added arrow to take it off.
+The arrow the leader was drawn with stays.</li>
+<li><b>Wrap width</b> (Leader): double-click a leader and set <b>Wrap width</b>: its note's
+words wrap to the next line at that width, and Enter still starts a new line where you typed
+one. <b>No wrapping</b> (0) breaks lines only at Enter. The grip just past the note's far side
+drags the width. The width is paper-sized, like the text, so the note wraps where it did when
+the sheet's scale changes.</li>
+<li><b>Justify</b> (Leader): <b>Left</b>, <b>Center</b> or <b>Right</b> lines the note up
+within its width (no width: within its longest line). <b>Toward the leader</b>, the setting
+leaders have to start, lines it up on the landing's side, as before.</li>
+<li><b>Multileaders from a DXF</b>: a multileader whose leader lines all end at its note comes
+in as one leader with added arrows (before 0.37.8, one leader for each line).</li>
 </ul>
 
 <h3 id="detail-views">Detail views</h3>
