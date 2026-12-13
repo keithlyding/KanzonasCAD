@@ -2658,7 +2658,7 @@ Properties panel, or double-click the marker's number and type it there (letters
 end, on any sheet, takes the same number in the same step.</li>
 <li><b>The second end</b> (Fan in/out): at a cable's second end, with as many conductors as
 its first, the markers take the first end's numbers in reading order, letters too: a cable
-renamed A, B, C at its first end is lettered A, B, C at its second.</li>
+whose conductors were renamed A, B, C at its first end is lettered A, B, C at its second.</li>
 <li><b>Cable arrows</b> (Source/destination arrows): to carry a cable to another sheet, click
 the cable's line past its jacket (or the jacket itself), then the spot on the other sheet. The
 source arrow goes on the open end of that line. The two arrows take the cable's name (W101),
