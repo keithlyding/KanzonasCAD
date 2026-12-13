@@ -3,6 +3,7 @@ at the right have a minimum width, which is a little too large. Can you allow it
 please?"). A footprint's long name held Properties at about 345 pixels, Trace's one-line
 header held it at about 400 and Check project's summary at up to about 470: each is now a
 fit_label.FitLabel, which wraps and shortens a word too long for it in the middle."""
+import sys
 import unittest
 
 from PySide6.QtWidgets import QApplication
@@ -53,7 +54,21 @@ class NarrowPanesTest(Base):
         QApplication.processEvents()
         self.assertEqual(lab.width(), 120)
         shown = label_shows(lab)
-        self.assertIn("…", shown)
+        # (what is too wide is worked out from the label's own font: Qt's offscreen platform
+        # on Windows measured the long word as fitting in 120 pixels, 0.37.12's build; on
+        # Linux, where the tests have real fonts, it must be too wide, so this is tested)
+        fm = lab.fontMetrics()
+        room = lab.contentsRect().width() - 2
+        word = "(" + LONG + ")"
+        wide = fm.horizontalAdvance(word)
+        if sys.platform.startswith("linux"):
+            self.assertGreater(wide, room)
+        for w in shown.split(" "):
+            self.assertLessEqual(fm.horizontalAdvance(w), room, "%r shown whole" % w)
+        if wide > room:
+            self.assertIn("…", shown)
+        else:
+            self.assertEqual(shown, lab.text(), "%r measured %s of %s" % (word, wide, room))
         self.assertTrue(shown.startswith("Footprint"))
         self.assertTrue(shown.endswith("1300)"))
         self.assertEqual(lab.text(), "Footprint (" + LONG + ")")
