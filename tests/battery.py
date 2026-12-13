@@ -13412,7 +13412,7 @@ def mixed_project(win):
     v.show_sheet(s.id)
     assert sorted(len(m) for m in fans.markers(p)["W990"].values()) == [2, 2], \
         "the fan in/out cable's ends"
-    # (0.37.16) a cable jacket at each end, the first one's type typed in Properties
+    # (0.37.6) a cable jacket at each end, the first one's type typed in Properties
     js = fans.jackets(p, "W990")
     assert len(js) == 2, "%d cable jackets" % len(js)
     with p.edit("cable type") as ed:

@@ -7138,7 +7138,7 @@ class FanCmd(Command):
         before = fans.markers(project).get(cable.upper(), {})
         with self.ctx.edit(self.title) as ed:
             if fans.old_marker(defn) and fresh is not None and not fans.old_marker(fresh):
-                # (a project's marker from before 0.37.16, a circle that looked like a
+                # (a project's marker from before 0.37.6, a circle that looked like a
                 # terminal: its markers all show only their number from now on)
                 ed.block(M.renamed_block(fresh, defn.name))
                 defn = project.blocks[defn.name]

@@ -468,7 +468,7 @@ def cable_type(project, cable):
 
 
 def old_marker(defn):
-    """A project's Fan in/out marker as it was before 0.37.16: a circle (it looked like a
+    """A project's Fan in/out marker as it was before 0.37.6: a circle (it looked like a
     terminal, the owner, Dec 12 2026)."""
     return defn is not None and len(defn.entities) == 1 and \
         isinstance(defn.entities[0], M.Circle)

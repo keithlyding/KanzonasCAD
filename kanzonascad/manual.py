@@ -2638,7 +2638,7 @@ jacket and type its <b>Cable type</b> in the Properties panel (12C #14 TC). The 
 cable's other end takes the type the first one has. The jacket isn't a part on the bill of
 materials.</li>
 <li><b>The marker shows only its number</b> (Fan in/out): no circle, so it doesn't look like a
-terminal. A project made before 0.37.16 still has the circle on its markers until Fan in/out
+terminal. A project made before 0.37.6 still has the circle on its markers until Fan in/out
 next runs in it; then every marker in it shows only its number.</li>
 <li><b>The middle of the wires</b> (Fan in/out): while Fan in/out asks for the cable's
 point, the middle of the conductors' ends is a <b>Midpoint</b> snap: halfway between the first
