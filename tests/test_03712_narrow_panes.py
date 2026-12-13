@@ -42,20 +42,26 @@ class NarrowPanesTest(Base):
             self.assertLess(d.widget().minimumSizeHint().width(), NARROW, d.windowTitle())
 
     def test_a_long_word_is_shortened_in_the_middle_and_copied_whole(self):
-        lab = FitLabel("Footprint (" + LONG + ")")
-        lab.resize(120, 40)
-        lab.show()
+        # (in a window, as in a panel: a label shown as a window of its own is held wider
+        # than 120 pixels by Windows, which keeps a window's title bar whole; 0.37.12's build)
+        from PySide6.QtWidgets import QWidget
+        box = QWidget()
+        box.resize(900, 100)
+        lab = FitLabel("Footprint (" + LONG + ")", box)
+        lab.setGeometry(0, 0, 120, 40)
+        box.show()
         QApplication.processEvents()
+        self.assertEqual(lab.width(), 120)
         shown = label_shows(lab)
         self.assertIn("…", shown)
         self.assertTrue(shown.startswith("Footprint"))
         self.assertTrue(shown.endswith("1300)"))
         self.assertEqual(lab.text(), "Footprint (" + LONG + ")")
         self.assertEqual(lab._copied(), lab.text())
-        lab.resize(900, 40)
+        lab.setGeometry(0, 0, 900, 40)
         QApplication.processEvents()
         self.assertEqual(label_shows(lab), lab.text())       # (whole again when it fits)
-        lab.close()
+        box.close()
 
 
 def label_shows(lab):

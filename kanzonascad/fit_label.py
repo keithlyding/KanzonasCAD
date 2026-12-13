@@ -15,8 +15,8 @@ NARROW = 24             # the narrowest the label lets its panel be, in pixels
 
 
 class FitLabel(QLabel):
-    def __init__(self, text=""):
-        super().__init__()
+    def __init__(self, text="", parent=None):
+        super().__init__(parent)
         self.setWordWrap(True)
         self.setTextFormat(Qt.PlainText)
         self._full = ""
