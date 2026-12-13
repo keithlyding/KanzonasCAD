@@ -770,6 +770,10 @@ nobody understands).
   pages can't both be i); made at the front, staying where it is moved; drawn again in every
   edit that changes sheets, fields, revisions or settings (a row a sheet: cheap), taking only
   its own table away.
+  0.37.10 (the owner, Dec 13 2026: "It is hard to see if I have the entire set of drawings
+  bound on the left. There is also a lot of wasted space"): every report sheet's table
+  centered, 1" clear of the left side for binding, and a one-page table drawn bigger to fill
+  its page (the owner chose that over centering only or a margin only).
 
 - 0.31.16 (owner, Dec 2 2026): **The light of an illuminated pushbutton** ("how do I link LT1001
   to the E-Stop PB?", then "add the illuminated pushbutton lamp as its own release"). A child

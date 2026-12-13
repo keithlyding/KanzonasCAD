@@ -6,6 +6,22 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.10
+
+**New**
+- Report sheets (the table of contents, the bill of materials and the others) are centered in
+  the room the border and title block leave, kept at least 1" in from the left side for
+  binding. A table that fits on one page is drawn bigger to fill it, its text up to half as
+  tall again. Run Update report sheets to redraw the ones you have.
+
+**Fixed**
+- Check project: a plain click on a row sometimes only selected it instead of going to it, as
+  if Ctrl were held (0.37.9).
+- A sheet with many detail views of another sheet is quicker after a change: only the detail
+  views whose window the change reaches are drawn again.
+- Check for updates: when GitHub's limit for your network is reached, it says so again (since
+  0.34.10 the check stopped with an error instead).
+
 ## 0.37.9
 
 **New**
