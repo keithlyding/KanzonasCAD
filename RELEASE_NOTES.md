@@ -17,6 +17,8 @@ build fails without them.
 **Fixed**
 - Check project: a plain click on a row sometimes only selected it instead of going to it, as
   if Ctrl were held (0.37.9).
+- A sheet with many detail views of another sheet is quicker after a change: only the detail
+  views whose window the change reaches are drawn again.
 
 ## 0.37.9
 

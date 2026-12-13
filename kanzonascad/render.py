@@ -946,6 +946,8 @@ class DetailRenderer(SheetRenderer):
         self.pal = pal
         self._key = None
         self._box = None
+        self._version = None
+        self._ents = ()
 
     def _refresh(self):
         pass
@@ -956,15 +958,24 @@ class DetailRenderer(SheetRenderer):
 
     def show(self, det, painter, pen_width):
         from . import details
-        key = (self.sheet.version, tuple(det.box), self._layer_sig(), self.pal.dark)
-        if key != self._key:
-            self._key = key
-            if tuple(det.box) != self._box:
-                self._box = tuple(det.box)
-                self._dots = self._xrefs = None
-            ch = _Chunk()
-            self._fill_chunk(ch, details.shown(self.sheet, det))
-            self.chunks = {0: ch}
+        key = (tuple(det.box), self._layer_sig(), self.pal.dark, self.sheet.k())
+        if key != self._key or self.sheet.version != self._version:
+            # (made again only when what it shows changed: entities are values, a changed one
+            # a new object, so the same objects in its box draw the same; a line added
+            # elsewhere on a sheet with 1,000 details drew all 1,000 again, 0.37.10. The
+            # objects are kept, so none is freed and another made where it was)
+            self._version = self.sheet.version
+            ents = details.shown(self.sheet, det)
+            if key != self._key or len(ents) != len(self._ents) or any(
+                    a is not b for a, b in zip(ents, self._ents)):
+                self._key = key
+                if tuple(det.box) != self._box:
+                    self._box = tuple(det.box)
+                    self._dots = self._xrefs = None
+                ch = _Chunk()
+                self._fill_chunk(ch, ents)
+                self.chunks = {0: ch}
+                self._ents = ents
         empty = (QPainterPath(), [], _Chunk())
         self._paint_sheet(painter, pen_width, *empty, screen_marks=False)
 
