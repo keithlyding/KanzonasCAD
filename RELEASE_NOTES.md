@@ -19,6 +19,8 @@ build fails without them.
   if Ctrl were held (0.37.9).
 - A sheet with many detail views of another sheet is quicker after a change: only the detail
   views whose window the change reaches are drawn again.
+- Check for updates: when GitHub's limit for your network is reached, it says so again (since
+  0.34.10 the check stopped with an error instead).
 
 ## 0.37.9
 
