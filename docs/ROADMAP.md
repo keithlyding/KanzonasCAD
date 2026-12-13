@@ -1123,7 +1123,8 @@ project needs one.
    white paper; new projects only, Layers... changes an existing one's), and **Save a copy
    as...**.
    Problems can be marked OK in bulk (0.37.9, the owner, Dec 13 2026): Shift and Ctrl select
-   rows, and the right-click menu marks them all in one step.
+   rows, and the right-click menu marks them all in one step; the list keeps its place when
+   it is made again (the owner: marking one down the list jumped back to the top).
 4. Later, only as a check needs them: more of what a device is (pin roles such as supply,
    PE, safety channel), then checks built on them (safety channels, STO, missing PE).
    Not planned: heat load, duct fill and a catalog of part dimensions (a large database to

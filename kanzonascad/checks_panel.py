@@ -8,7 +8,7 @@ rows selected (Shift, Ctrl), all of them at once. While
 it is open the list follows the project, made again shortly after each change. A mixin of MainWindow (main_window.py), as
 trace_panel.py is."""
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QItemSelectionModel, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QDockWidget, QHBoxLayout,
                                QInputDialog, QLabel, QMenu, QPushButton, QToolButton, QTreeWidget, QTreeWidgetItem,
@@ -136,7 +136,17 @@ class ChecksPanel(QWidget):
             self.head.setText(", ".join("%d %s%s" % (c, w, "s" if c != 1 and w != "information"
                                                      else "") for c, w in parts) + ok)
         t = self.table
+        # (the place in the list kept when it is made again: the owner, Dec 13 2026, "if I
+        # mark something as ok down lower, after I mark it as ok, it goes back up to the top".
+        # The row that was current stays current, or, when it went (marked OK), the one now in
+        # its place, the next one down; the rows selected that are still there stay selected)
+        bar = t.verticalScrollBar().value()
+        cur = t.currentItem()
+        at = t.indexOfTopLevelItem(cur) if cur is not None else -1
+        cur_key = _key(cur)
+        picked = {_key(x) for x in t.selectedItems()} - {None}
         t.setUpdatesEnabled(False)
+        t.blockSignals(True)
         try:
             t.clear()
             rows = []
@@ -152,8 +162,25 @@ class ChecksPanel(QWidget):
                 it.setToolTip(2, "%s: %s" % (checks.TITLES[p.check], p.text))
                 rows.append(it)
             t.addTopLevelItems(rows)
+            if rows and at >= 0:
+                keys = [_key(it) for it in rows]
+                i = keys.index(cur_key) if cur_key in keys else min(at, len(rows) - 1)
+                t.setCurrentItem(rows[i], 0, QItemSelectionModel.NoUpdate)
+                for it, k in zip(rows, keys):
+                    if k in picked:
+                        it.setSelected(True)
+                if not t.selectedItems():
+                    rows[i].setSelected(True)
+            t.verticalScrollBar().setValue(bar)
         finally:
+            t.blockSignals(False)
             t.setUpdatesEnabled(True)
+
+
+def _key(it):
+    """What a row is about (checks.Problem.key), None for no row."""
+    p = it.data(0, Qt.UserRole) if it is not None else None
+    return p.key() if p is not None else None
 
 
 class Checking:

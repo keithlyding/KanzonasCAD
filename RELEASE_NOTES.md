@@ -11,6 +11,8 @@ build fails without them.
 **New**
 - Check project: select several rows (Shift+click for a run, Ctrl+click one by one), then
   right-click one of them and Mark as OK marks them all in one step (Not OK too).
+- Check project keeps its place: marking a problem OK down the list no longer jumps back to
+  the top; the next problem down is selected.
 
 **Fixed**
 - Fan in/out numbers a cable's conductors as they read: top to bottom for wires running across,

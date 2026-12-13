@@ -1870,6 +1870,9 @@ selected) marks them all in one step to undo; with marked rows shown, <b>Not OK 
 again)</b> takes the mark off all those selected. A right-click on a row that isn't selected is for that row
 alone, and a click with Shift or Ctrl only selects (a plain click still goes to the
 problem).</li>
+<li><b>The list keeps its place</b>: when it is made again (after a mark, or an edit), it
+stays scrolled where it was, the rows still listed stay selected, and when the current row
+was marked OK, the next one down takes its place.</li>
 <li><b>Checks</b> (the button at the head of the panel) ticks each check on or off for this
 project, and sets <b>Minimum text height</b>. Both are kept in the project, and each change
 is one step to undo.</li>
