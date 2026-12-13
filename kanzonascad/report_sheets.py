@@ -165,7 +165,8 @@ def pages(project, sheet, head, rows):
     want = sum(_widths(head, rows, float("inf"), 1.0))
     x0, y0, x1, y1 = _table_box(area, free_box(area, tb), (want, (len(rows) + 1) * ROW_H))
     f = ft = _shrink(head, x1 - x0)
-    if f >= 1.0 and rows and (y1 - y0) >= (len(rows) + 1) * ROW_H:
+    one = f >= 1.0 and rows and (y1 - y0) >= (len(rows) + 1) * ROW_H
+    if one:
         # (a table that fits on one page drawn bigger, up to GROW, as far as the box lets it:
         # its rows as tall as the box's height lets them, its text up to TEXT_FILL of a row,
         # as wide as the box lets it; the owner's 32-sheet contents page has its rows a few
@@ -175,7 +176,10 @@ def pages(project, sheet, head, rows):
         ft = max(f, min(GROW, wide, TEXT_FILL * f * ROW_H / TEXT_H))
     th, rh, pad = TEXT_H * ft, ROW_H * f, PAD * ft
     widths = _widths(head, rows, x1 - x0, ft)
-    per = max(1, int((y1 - y0) / rh) - 1)
+    # (a table enlarged to fill its page is on that one page: its rows made as tall as the
+    # height lets them, the rows a page holds came out a hair short by rounding, and its
+    # last row went onto a page of its own, the battery, seed 933)
+    per = len(rows) if one else max(1, int((y1 - y0) / rh + EPS) - 1)
     out = []
     for start in range(0, max(1, len(rows)), per):
         part = rows[start:start + per]

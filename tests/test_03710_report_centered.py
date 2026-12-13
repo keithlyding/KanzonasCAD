@@ -100,5 +100,26 @@ class CenteredTest(unittest.TestCase):
         self.assertEqual(got.count(cell), n)
         self.assertIn(last, got)
 
+    def test_a_table_that_fits_one_page_stays_on_one_page(self):
+        # (enlarged to fill the box's height exactly, the rows a page holds were worked out a
+        # hair short, int() of 33.999...: the last row went onto a page of its own. A table of
+        # contents on a panel sheet then took a second panel page, renumbering the panel
+        # pages it lists, and it and the bill of materials never caught up: the battery,
+        # seed 933, step 882)
+        tried = 0
+        for size in ("ANSI A (11 x 8.5)", "ANSI B (17 x 11)", "ANSI C (22 x 17)",
+                     "ANSI D (34 x 22)"):
+            self.s.size = size
+            area, tb = room(self.p, self.s)
+            free = RS.free_box(area, tb)
+            fits = int((free[3] - free[1]) / RS.ROW_H) - 1
+            for n in range(1, fits + 1):
+                rows = [[str(i), "Sheet %d" % i, "1.0"] for i in range(n)]
+                got = RS.pages(self.p, self.s, RS.CONTENTS_HEAD, rows)
+                self.assertEqual(len(got), 1, "%d rows on %s" % (n, size))
+                tried += 1
+        self.assertGreater(tried, 100)
+
+
 if __name__ == "__main__":
     unittest.main()
