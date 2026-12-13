@@ -879,6 +879,13 @@ nobody understands).
   be covered by the source of destination arrows"); one jacket per page; where it arrives,
   arrow, then jacket, then fan out. The plain wire arrows on a cable line still work, as the
   owner found; the cable arrows are named by the cable, not a wire number.
+- A cable's two ends match (0.37.9; owner, Dec 13 2026, using 0.37.7: conductor numbers
+  changed to letters at the source didn't follow at the destination, and "the cable inverted
+  my wire numbers on the destination side. That is definitely not good"). Conductors are
+  numbered as they read (top to bottom, or left to right for wires running up or down) at
+  both ends, and a Conductor typed on one marker goes to its marker at the other end. A fan
+  made before 0.37.9 keeps its markers' numbers: erase the far end's markers and lines and
+  run Fan in/out there again.
 - Simplify (0.35; owner, Dec 8 2026: "when I pull drawings from manufacturers websites, some
   of their drawings have so much unneeded detail. I have to manually go in and delete lines and
   stuff"). Asked what goes: duplicates and overlaps, small details, inside detail (outline

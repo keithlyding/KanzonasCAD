@@ -6,6 +6,16 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.9
+
+**Fixed**
+- Fan in/out numbers a cable's conductors as they read: top to bottom for wires running across,
+  left to right for wires running up or down. Before, a fan out to the right of its cable (as
+  where a cable arrives on another sheet) was numbered from the bottom, so its wire numbers came
+  out upside down against the source.
+- A conductor number typed on a fan marker (letters too, such as 1A) now changes the marker at
+  the cable's other end too, on any sheet.
+
 ## 0.37.7
 
 **New**

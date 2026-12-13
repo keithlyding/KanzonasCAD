@@ -6028,6 +6028,11 @@ class _EditContext:
             # rung numbers (0.22)
             from .ladders import sync as number_rungs
             number_rungs(ed, ed.project)
+        from . import fans
+        if "insert" in kinds:
+            # a cable's conductor renumbered at one end (0.37.9): its marker at the other end
+            # takes the same number
+            fans.sync_conductors(ed, ed.project)
         if sheets or "insert" in kinds or "wire" in kinds or any(
                 op[0] == "settings" or (op[0] == "layer" and _named_by_device(op))
                 for op in ed.ops):
@@ -6035,7 +6040,6 @@ class _EditContext:
             # by device switched: wire numbers
             from .wirenums import sync as number_wires
             number_wires(ed, ed.project)
-        from . import fans
         if fans.touches_jackets(ed):
             # cable jackets (0.37.7): each cable's showing one type and the locations it runs
             # between

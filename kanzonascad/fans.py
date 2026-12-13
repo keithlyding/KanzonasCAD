@@ -62,8 +62,12 @@ def _near_end(w, q):
 
 def ends(sheet, wires, q):
     """[(wire, its end nearer q)] of the wires to fan in toward the point q, in conductor order:
-    from the left-hand side as seen going toward q (top to bottom for wires coming in from the
-    left). A wire with a marker on that end already is left out."""
+    as they read, top to bottom for wires running across to q, left to right for wires running
+    up or down to it, whichever side q is on (the owner, Dec 13 2026: "the cable inverted my
+    wire numbers on the destination side": numbered from the left-hand side going toward q,
+    wires fanned out to the left of their cable, as where a cable arrives, were numbered from
+    the bottom, so each took the number of the source's wire across from it). A wire with a
+    marker on that end already is left out."""
     got = []
     for w in wires:
         if not isinstance(w, M.Wire) or len(w.points) < 2:
@@ -76,14 +80,12 @@ def ends(sheet, wires, q):
         got.append((w, p))
     if not got:
         return []
-    cx = sum(p[0] for _w, p in got) / len(got)
-    cy = sum(p[1] for _w, p in got) / len(got)
-    dx, dy = q[0] - cx, q[1] - cy
-    if math.hypot(dx, dy) < 1e-9:
-        dx, dy = 1.0, 0.0
-    side = (-dy, dx)                    # (the left-hand side going toward q)
-    return sorted(got, key=lambda t: (-(t[1][0] * side[0] + t[1][1] * side[1]),
-                                      t[1][0], t[1][1]))
+    # (across the way the fan runs, way(): wires running across, the top first; running up
+    # or down, the left first; the order in which they reach q's side doesn't matter)
+    u = way(got, [], q) or (1.0, 0.0)
+    if abs(u[0]) >= abs(u[1]):
+        return sorted(got, key=lambda t: (-t[1][1], t[1][0]))
+    return sorted(got, key=lambda t: (t[1][0], -t[1][1]))
 
 
 class Middle(M.Entity):
@@ -485,6 +487,51 @@ def unmatched(project, cable):
     key = lambda n: (not n.isdigit(), int(n) if n.isdigit() else 0, n)
     return (sorted((n for n, ms in got.items() if len(ms) == 1), key=key),
             sorted((n for n, ms in got.items() if len(ms) > 2), key=key))
+
+
+def sync_conductors(ed, project):
+    """In edit ed: a marker whose conductor number was changed (the owner, Dec 13 2026: "I
+    changed the conductor numbers (to letters) on the source of a cable but they didn't change
+    on the destination on another sheet") gives that number to its cable's marker at the other
+    end, the one of its old name, and both take the name of the new number (W2101-A) unless
+    another conductor of the cable has it already (then they keep their old name, still one
+    wire)."""
+    changed = {}
+    for op in ed.ops:
+        if op[0] != "ent" or not isinstance(op[3], dict) or not isinstance(op[4], dict) or \
+                op[4].get("block") != MARKER:
+            continue
+        a, b = op[3].get("attrs") or {}, op[4].get("attrs") or {}
+        old, new = (a.get("COND") or "").strip(), (b.get("COND") or "").strip()
+        tag = (a.get("TAG") or "").strip().upper()
+        cable = (b.get("CABLE") or "").strip().upper()
+        if old != new and new and tag and cable:
+            changed[(op[1], op[2])] = (cable, tag, new)
+    if not changed:
+        return
+    names = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.block == MARKER and (e.attrs.get("TAG") or "").strip():
+                names.setdefault((e.attrs.get("TAG") or "").strip().upper(), []).append((s, e))
+    for (sid, eid), (cable, tag, new) in changed.items():
+        mine = [(s, e) for s, e in names.get(tag, ()) if
+                (e.attrs.get("CABLE") or "").strip().upper() == cable]
+        here = next(((s, e) for s in project.sheets if s.id == sid
+                     for e in [s.entities.get(eid)] if e is not None), None)
+        if here is None:
+            continue
+        pair = [(s, e) for s, e in mine if (s.id, e.id) not in changed] + [here]
+        name = name_of(cable, new)
+        taken = [x for x in names.get(name.upper(), ()) if
+                 (x[0].id, x[1].id) not in {(s.id, e.id) for s, e in pair}]
+        for s, e in pair:
+            e = s.entities.get(e.id, e)
+            want = dict(e.attrs, COND=new)
+            if not taken:
+                want["TAG"] = name
+            if want != e.attrs:
+                ed.change(s, e.copy(attrs=want))
 
 
 def by_group(conns):
