@@ -526,8 +526,14 @@ def sync_conductors(ed, project):
     changed = {}
     touched = {}
     for op in ed.ops:
-        if op[0] != "ent" or not isinstance(op[3], dict) or not isinstance(op[4], dict) or \
-                op[4].get("block") != MARKER:
+        if op[0] != "ent" or not isinstance(op[4], dict) or op[4].get("block") != MARKER:
+            continue
+        if not isinstance(op[3], dict):
+            # (one added, a copy pasted with no name: it joins its waiting other end)
+            b = op[4].get("attrs") or {}
+            cable, new = (b.get("CABLE") or "").strip().upper(), (b.get("COND") or "").strip()
+            if cable and new and not (b.get("TAG") or "").strip():
+                touched.setdefault((cable, new), set()).add(cable + "-")
             continue
         a, b = op[3].get("attrs") or {}, op[4].get("attrs") or {}
         old, new = (a.get("COND") or "").strip(), (b.get("COND") or "").strip()
@@ -573,41 +579,48 @@ def _renumber(ed, project, changed):
                 ed.change(s, e.copy(attrs=want))
 
 
-def join_waiting(project):
+def join_waiting(project, put):
     """On opening a project saved before 0.37.12: every conductor's markers joined as join()
     does (the owner's project, Dec 13 2026: one end lettered 1A, 2A, 1B, 2B, the other
     numbered 1, 2, 3, 4 by Fan in/out before 0.37.11 and typed as letters, which kept the
-    names CABLE1-1 to CABLE1-4). Returns how many markers were renamed."""
+    names CABLE1-1 to CABLE1-4; and three cables cut and pasted, their markers left with no
+    name). put(sheet, marker) puts a renamed marker. Returns how many were renamed."""
     keys = {(cable, cond): {cable + "-"} for cable, conds in markers(project).items()
             for cond in conds}
-    return join(project, keys, lambda s, e: s._put(e))
+    return join(project, keys, put)
 
 
 def join(project, keys, put):
-    """A cable's conductor shown on exactly two markers, each with an automatic name (one of
-    the prefixes given, cable-number) that no other marker shares, but different ones, gets
-    its name on both, so the two pair as one wire. keys {(cable, conductor): {name prefix}};
-    put(sheet, marker) puts a renamed marker. Returns how many markers were renamed."""
-    names = {}
+    """A cable's conductor shown on exactly two markers, each with no name (a copy pasted:
+    a pasted connector's name is cleared) or an automatic name (one of the prefixes given,
+    cable-number) that no other marker shares, but not one name, gets its name on both, so the
+    two pair as one wire. keys {(cable, conductor): {name prefix}}; put(sheet, marker) puts a
+    renamed marker. Returns how many markers were renamed."""
+    names, ends = {}, {}
     for s in project.sheets:
         for e in s.inserts():
-            if e.block == MARKER and (e.attrs.get("TAG") or "").strip():
-                t = (e.attrs.get("TAG") or "").strip().upper()
+            if e.block != MARKER:
+                continue
+            t = (e.attrs.get("TAG") or "").strip().upper()
+            if t:
                 names[t] = names.get(t, 0) + 1
-    got = markers(project)
+            key = ((e.attrs.get("CABLE") or "").strip().upper(),
+                   (e.attrs.get("COND") or "").strip())
+            if key in keys:
+                ends.setdefault(key, []).append((s, e, t))
     n = 0
-    for (cable, cond), prefixes in keys.items():
-        ends = got.get(cable, {}).get(cond, ())
-        if len(ends) != 2:
+    for (cable, cond), got in ends.items():
+        if len(got) != 2:
             continue
+        prefixes = [x for x in keys[(cable, cond)] if x != "-"]
         want = name_of(cable, cond)
-        tags = [(e.attrs.get("TAG") or "").strip().upper() for _s, e in ends]
+        tags = [t for _s, _e, t in got]
         mine = sum(1 for t in tags if t == want.upper())
-        if tags[0] == tags[1] or names.get(want.upper(), 0) > mine or not all(
-                names.get(t, 0) == 1 and any(t.startswith(x) for x in prefixes if x != "-")
+        if (tags[0] == tags[1] and tags[0]) or names.get(want.upper(), 0) > mine or not all(
+                not t or (names.get(t, 0) == 1 and any(t.startswith(x) for x in prefixes))
                 for t in tags):
             continue
-        for (s, e), t in zip(ends, tags):
+        for s, e, t in got:
             if t != want.upper():
                 put(s, e.copy(attrs=dict(e.attrs, TAG=want)))
                 n += 1

@@ -238,6 +238,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         this sheet in a new window joins its opener's); the first is the main one, which
         keeps the window's place and closes the others with it."""
         super().__init__()
+        self._cuts_pasted = set()       # (Cut clipboards pasted once: PasteCmd moved)
         self.family = family if family is not None else []
         self.family.append(self)
         install_text_measure()
@@ -2759,7 +2760,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         ents = v.sheet().entities
         return [ents[i] for i in sorted(v.sel) if i in ents]
 
-    def copy_clip(self):
+    def copy_clip(self, cut=False):
         ents = self._selected()
         if not ents:
             return False
@@ -2782,6 +2783,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 "layers": [lays[n].to_dict() for n in sorted(used) if n in lays],
                 # (placed UDTs copied whole: pasted, each a placed UDT of its own, 0.30)
                 "udts": udts.copied(v.sheet(), [e.id for e in ents])}
+        if cut:
+            # (pasted once as moved: PasteCmd's moved; a second paste is a copy)
+            import uuid
+            data["cut"] = uuid.uuid4().hex
         mime = QMimeData()
         mime.setData(CLIP_MIME, json.dumps(data).encode("utf-8"))
         mime.setText("%d KanzonasCAD object(s)" % len(ents))
@@ -2790,7 +2795,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         return True
 
     def cut(self):
-        if self.copy_clip():
+        if self.copy_clip(cut=True):
             self._run(C.EraseCmd)
 
     def paste(self):
@@ -2817,8 +2822,13 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         layers = {d["name"]: d for d in data.get("layers", []) or []
                   if isinstance(d, dict) and d.get("name")}
         found = data.get("udts") if isinstance(data.get("udts"), list) else []
+        cut = data.get("cut") if isinstance(data.get("cut"), str) else ""
+        moved = bool(cut) and cut not in self._cuts_pasted
+        if moved:
+            self._cuts_pasted.add(cut)
         v.run(C.PasteCmd, ents, tuple(data["base"]), blocks, layers,
-              [f for f in found if isinstance(f, dict) and "inst" in f and "type" in f])
+              [f for f in found if isinstance(f, dict) and "inst" in f and "type" in f],
+              moved)
         v.setFocus()
 
     def select_all(self):

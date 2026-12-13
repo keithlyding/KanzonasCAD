@@ -10,8 +10,9 @@ import unittest
 
 from tests import test_0377_cable_arrows as base
 from tests import test_0379_conductor_sync as cs
+from tests.test_0377_cable_arrows import type_in
 
-from kanzonascad import checks, fans
+from kanzonascad import checks, fans, wirenums
 from kanzonascad import model as M
 
 
@@ -19,6 +20,7 @@ class CableEndsJoinTest(unittest.TestCase):
     setUp, tearDown = base.CableArrowsTest.setUp, base.CableArrowsTest.tearDown
     lights, fan = base.CableArrowsTest.lights, base.CableArrowsTest.fan
     marks, renumber = cs.ConductorSyncTest.marks, cs.ConductorSyncTest.renumber
+    carry = base.CableArrowsTest.carry
     YS = (8.0, 7.5, 7.0, 6.5)
     LETTERS = ["1A", "2A", "1B", "2B"]
 
@@ -71,6 +73,33 @@ class CableEndsJoinTest(unittest.TestCase):
         self.assertEqual(self.of(self.s1, "W7")[0].attrs["TAG"], "W7-1")
         self.assertEqual(self.of(self.s2, "W7")[0].attrs["TAG"], "W7-1")
 
+    def test_cut_and_paste_keeps_the_cable_ends_joined(self):
+        """The owner, Dec 13 2026: "I cut and pasted the 3 cables so I could move them to the
+        other side, and now my cross references don't realign": a cut pasted is moved, its
+        markers keep their names; pasted again it is a copy, its markers' names cleared and
+        joining nothing (no waiting end: both ends there already)."""
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA", ys=self.YS), (8.0, 7.25), "CABLE1")
+        self.v.show_sheet(self.s2.id)
+        self.fan(self.lights(self.s2, "LTB", 16.0, 13.0, ys=self.YS), (10.0, 7.25), "CABLE1")
+        self.assertEqual(self.lost(), [])
+        ids = {e.id for e in self.of(self.s2, "CABLE1")}
+        self.v.set_selection(ids)
+        self.win.cut()
+        self.assertEqual(self.of(self.s2, "CABLE1"), [])
+        self.win.paste()
+        type_in(self.v, "")                 # (Enter: where they were cut from)
+        self.assertEqual(sorted(e.attrs.get("TAG") for e in self.of(self.s2, "CABLE1")),
+                         ["CABLE1-%d" % i for i in range(1, 5)])
+        self.assertEqual(self.lost(), [])
+        self.win.paste()
+        type_in(self.v, "20,20")
+        got = self.of(self.s2, "CABLE1")
+        self.assertEqual(len(got), 8)
+        self.assertEqual(sum(1 for e in got if not e.attrs.get("TAG")), 4)
+        # (Check project lists each copy as joining nothing)
+        self.assertEqual(sum(1 for x in self.lost() if "has no name" in x), 4)
+
     def reopened(self, saved_by):
         """The project saved and opened again, as if saved_by had saved it."""
         with tempfile.TemporaryDirectory() as d:
@@ -102,6 +131,60 @@ class CableEndsJoinTest(unittest.TestCase):
         new = self.reopened("0.37.12")
         self.assertEqual(len([x for x in checks.run(new) if x.check == "lost_source"]), 8)
 
+
+    def numbers(self, project, sheet_id, cable):
+        """{conductor: the number of its wire} at cable's markers on that sheet."""
+        s = next(s for s in project.sheets if s.id == sheet_id)
+        out = {}
+        for e in s.inserts():
+            if fans.is_marker(e) and e.attrs.get("CABLE") == cable:
+                ws = wirenums.wires_on(s, e.pos)
+                out[e.attrs["COND"]] = ws[0].num if ws else None
+        return out
+
+    def test_a_cut_pasted_before_opens_joined_and_numbered_from_its_start(self):
+        """The owner's project as 0.37.11 saved it, Dec 13 2026: three cables cut and pasted,
+        their markers left with no name, the wires past them numbered 19002... on their own
+        page; opened, the markers join their other ends and the wires take the numbers where
+        the cable starts ("The wire numbers should start at 18011 instead of 19002"), and
+        Undo gives back the project as it was saved."""
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA", ys=self.YS), (8.0, 7.25), "CABLE1")
+        self.v.show_sheet(self.s2.id)
+        self.fan(self.lights(self.s2, "LTB", 16.0, 13.0, ys=self.YS), (10.0, 7.25), "CABLE1")
+        start = self.numbers(self.p, self.s1.id, "CABLE1")
+        self.assertEqual(self.numbers(self.p, self.s2.id, "CABLE1"), start)
+        with self.p.edit("names cleared, as 0.37.11's paste left them") as ed:
+            for e in self.of(self.s2, "CABLE1"):
+                ed.change(self.s2, e.copy(attrs=dict(e.attrs, TAG="")))
+        apart = self.numbers(self.p, self.s2.id, "CABLE1")
+        self.assertFalse(set(apart.values()) & set(start.values()))
+        old = self.reopened("0.37.11")
+        self.assertEqual(self.numbers(old, self.s2.id, "CABLE1"), start)
+        self.assertEqual([x.text for x in checks.run(old) if x.check == "lost_source"], [])
+        self.assertTrue(old.is_modified())
+        old.undo()
+        self.assertEqual(self.numbers(old, self.s2.id, "CABLE1"), apart)
+        self.assertFalse(old.is_modified())
+
+    def test_a_cable_arrow_cut_and_pasted_keeps_its_name(self):
+        """A destination arrow cut and pasted (moved) keeps its name and its source; pasted
+        again, a copy, its name cleared as before (a second destination of nothing)."""
+        self.carry()
+        dest = [e for e in self.s2.inserts() if e.block == wirenums.ARROWS[1]]
+        self.assertEqual(len(dest), 1)
+        name = dest[0].attrs.get("TAG")
+        self.assertTrue(name)
+        self.v.set_selection({dest[0].id})
+        self.win.cut()
+        self.win.paste()
+        type_in(self.v, "")
+        got = [e for e in self.s2.inserts() if e.block == wirenums.ARROWS[1]]
+        self.assertEqual([e.attrs.get("TAG") for e in got], [name])
+        self.win.paste()
+        type_in(self.v, "20,20")
+        got = [e for e in self.s2.inserts() if e.block == wirenums.ARROWS[1]]
+        self.assertEqual(sorted(e.attrs.get("TAG") or "" for e in got), ["", name])
 
 if __name__ == "__main__":
     unittest.main()

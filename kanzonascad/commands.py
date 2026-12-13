@@ -1521,9 +1521,14 @@ class PasteCmd(Command):
     name, title = "PASTE", "Paste"
     repeatable = False
 
-    def __init__(self, ctx, ents, base, blocks=None, layers=None, udts=None):
+    def __init__(self, ctx, ents, base, blocks=None, layers=None, udts=None, moved=False):
         super().__init__(ctx)
         self.ents, self.base_pt = ents, base
+        # (what Cut took, pasted the first time: moved, so arrows and fan markers keep their
+        # names, devices their typed tags and wires their typed numbers; the owner, Dec 13
+        # 2026: three cables cut and pasted to move them lost their markers' names and no
+        # longer joined their other ends)
+        self.moved = moved
         self.blocks = blocks or {}
         self.layers = layers or {}          # {name: Layer dict} copied with them
         self.udts = udts or []              # (the placed UDTs copied whole: udts.copied)
@@ -1580,8 +1585,9 @@ class PasteCmd(Command):
                         e.defn = project.blocks.get(e.block, e.defn)
                         e._world = None
                     placed.append(e)
-                made = [ed.add(sheet, e) for e in retag_copies(self.ctx.project, sheet,
-                                                               placed)]
+                made = [ed.add(sheet, e) for e in retag_copies(
+                    self.ctx.project, sheet, placed, links=not self.moved,
+                    keep_typed=self.moved)]
                 ids.update(e.id for e in made)
                 _cut_under(self.ctx, ed, sheet, made)
                 hit = copies_cross(sheet, made)

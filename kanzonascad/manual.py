@@ -1842,8 +1842,9 @@ makes it again at once.</p>
 wire); two source arrows of one name; duplicate terminal numbers on a strip; two footprints of
 one device; more outlets than
 a power distribution block has, or more wires than jumpered terminals have holes; a contact
-whose device isn't in the project; a destination arrow with no source arrow of its name, or an
-off-sheet connector with no other end. The duplicates are the ones also framed in red on the
+whose device isn't in the project; a destination arrow with no source arrow of its name, an
+off-sheet connector with no other end, or an off-sheet connector or cable marker with no name
+(it joins nothing: double-click it to name it). The duplicates are the ones also framed in red on the
 drawing.</li>
 <li><b>Warnings</b>: a wire end or pin almost touching a wire, wire end or pin without joining
 it (also framed in red); a wire end joined to nothing (no wire, no pin: an incoming supply
@@ -3900,6 +3901,10 @@ color); a layer it already has keeps its own. As with every copy, tags and wire 
 typed are left blank in what you paste, for you to type, and arrows aren't joined to the
 originals (Device tags, Copies). As with Copy objects, a paste that would leave a wire running
 through a pin isn't placed, and the command line says which: click elsewhere.</li>
+<li><b>Cut, then Paste</b> moves: the first paste of a cut keeps the tags you typed, and
+off-sheet connectors and cable markers keep their names, so a cable cut and pasted to the other
+side of a sheet stays joined to its other end and its wire numbers. Paste the same cut again
+for a copy, as above.</li>
 <li><b>Delete</b> erases the selection.</li>
 </ul>
 
