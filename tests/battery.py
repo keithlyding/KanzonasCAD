@@ -929,7 +929,7 @@ UNREAD = object()       # (a Properties panel field the battery doesn't read fro
 MAX_K = 100.0
 
 
-def fan_lines(new, ms, q, u, k, cable=None):
+def fan_lines(new, ms, q, u, k, cable=None, jacket=True):
     """Checks the lines Fan in/out drew from its markers ms ({number: point}) to the cable's
     point q (u: the way toward it, along x or y), worked out from the markers and q, not from
     fans.py (the owner, Dec 12 2026, from a harness drawing: "the wires are kind of wavy going
@@ -993,6 +993,11 @@ def fan_lines(new, ms, q, u, k, cable=None):
             assert slope[-1] <= 0.5 * max(slope), "marker %s's line comes in sideways" % n
         assert len(starts) <= 1, "the lines don't start curving level: %s" % sorted(starts)
     jk = [e for e in new if fans.is_jacket(e)]
+    if not jacket:
+        # (0.37.7: one jacket of a cable a sheet: on a sheet with one already, the lines only)
+        assert not jk and not tails, "a second jacket of the cable on a sheet: %d, %d lines" % (
+            len(jk), len(tails))
+        return how
     assert len(jk) == 1, "%d cable jackets" % len(jk)
     j = jk[0]
     ang = math.radians(j.angle % 360.0)
@@ -12093,6 +12098,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             q = (mid[0] + u[0] * 2 * k + left[0] * 0.3 * k, mid[1] + u[1] * 2 * k + left[1] * 0.3 * k)
             before_wires = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires())
             before = set(s.entities)
+            had = any(sh is s for sh, _j in fans.jackets(p, cable))
             v.set_selection({w.id for w in ws})
             v.run(C.FanCmd)
             if v.cmd is None:
@@ -12116,7 +12122,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     "conductor %d at %r, not %r" % (c, m.pin_points()[0][1], want[c])
             typed = tuple(float(c) for c in fmt(q).split(","))
             how = fan_lines(new, {int(m.attrs["COND"]): m.pin_points()[0][1] for m in ms},
-                            typed, u, k, cable)
+                            typed, u, k, cable, jacket=not had)
             BC.CHECKED["fan in/out: lines curving in, the jacket and its line (%s)" % how] += 1
             after = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires())
             assert after == before_wires, "Fan in/out changed wires"
@@ -12144,6 +12150,125 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert len(on) == 1, "conductor %s of %s: the two ends are %d wires" % (
                 c, cable, len(on))
         BC.CHECKED["fan in/out: one wire per conductor through the two ends"] += 1
+
+    def op_cable_arrows():
+        # (0.37.7, the owner: a cable carried to another sheet by source and destination
+        # arrows) as a user does it: wires fanned in at a spot of their own, Source/destination
+        # arrows, a click on the open end of the line past the cable's jacket, a sheet picked
+        # in the Sheets panel (this one, or another), a click at a free spot there, Enter;
+        # then, half the time, wires fanned out from the jacket the arrow brought. Worked out
+        # here, not from fans.py: the pair named by the cable, the source on the line's end
+        # pointing on, the destination at the spot pointing back, a line on from it and the
+        # jacket past that; one jacket of the cable on each sheet; no wire on the cable's line
+        # or the arrows; each arrow showing the cable and the other's place
+        nonlocal s
+        if s is p.title_block or s.kind != "schematic" or s.report:
+            # (shown: the title block, a panel or a report: to a schematic sheet, as a user
+            # would go)
+            sch = [sh for sh in p.sheets if sh is not p.title_block and
+                   sh.kind == "schematic" and not sh.report]
+            if not sch:
+                return
+            v.show_sheet(rnd.choice(sch).id)
+            s = v.sheet()
+        k = s.k()
+        n = rnd.randint(2, 4)
+        cable = "WC%d" % rnd.randint(100, 999999)
+        if cable in fans.markers(p):
+            return
+        a = clear_of_drawing(k)
+        if a is None:
+            return
+        ws = []
+        with p.edit("conductors") as ed:
+            for i in range(n):
+                ws.append(ed.add(s, M.Wire([(a[0], a[1] - i * 0.5 * k),
+                                            (a[0] + 2 * k, a[1] - i * 0.5 * k)])))
+        q = (a[0] + 4 * k, a[1] - (n - 1) * 0.25 * k)
+        v.set_selection({w.id for w in ws})
+        v.run(C.FanCmd)
+        v.input_text(fmt(q))
+        v.input_text(cable)
+        finish()
+        src_sheet = s
+        typed = tuple(float(c) for c in fmt(q).split(","))
+        end = (typed[0] + fans.JACKET_L + fans.TAIL, typed[1])
+        targets = [sh for sh in p.sheets if sh is not p.title_block and
+                   sh.kind == "schematic" and not sh.report]
+        t = rnd.choice(targets)
+        kt = t.k()
+        bb = t.extents()
+        if t is src_sheet:
+            bb = (bb[0], bb[1], max(bb[2], end[0]), bb[3]) if bb else None
+        spot = ((bb[2] if bb else 0.0) + 10.0 * kt, (bb[1] + bb[3]) / 2.0 if bb else 0.0)
+        if abs(spot[0]) > FAR or abs(spot[1]) > FAR:
+            return
+        v.run(C.SignalArrowsCmd)
+        v.cmd.pick(end)
+        assert getattr(v.cmd, "src_cable", None) is not None, \
+            "the end of %s's line wasn't taken" % cable
+        v.show_sheet(t.id)
+        s = v.sheet()
+        v.cmd.pick(spot)
+        finish()
+        arrows = [(sh, e) for sh in p.sheets for e in sh.inserts()
+                  if e.defn is not None and e.defn.wiring == "link" and
+                  e.attrs.get("TAG", "").strip().upper() == cable]
+        kinds_ = sorted(e.block for _sh, e in arrows)
+        assert kinds_ == ["Destination arrow", "Source arrow"], \
+            "%s's arrows: %r" % (cable, kinds_)
+        src = next((sh, e) for sh, e in arrows if e.block == "Source arrow")
+        dst = next((sh, e) for sh, e in arrows if e.block == "Destination arrow")
+        assert src[0] is src_sheet and G.dist(src[1].pos, end) < 1e-6 and \
+            abs(src[1].angle % 360.0) < 1e-9, "the source arrow of %s off its line's end" % cable
+        assert dst[0] is t and G.dist(dst[1].pos, spot) < 1e-6 and \
+            abs(dst[1].angle % 360.0 - 180.0) < 1e-9, "the destination of %s off the spot" % cable
+        a2 = (spot[0] + fans.TAIL, spot[1])
+        assert any(isinstance(e, M.Line) and G.dist(e.p1, spot) < 1e-6 and
+                   G.dist(e.p2, a2) < 1e-6 for e in t.entities.values()), \
+            "no line on from %s's destination" % cable
+        js = [e for e in t.inserts() if e.block == "Cable jacket" and
+              e.attrs.get("CABLE", "").upper() == cable]
+        assert len(js) == 1, "%d jackets of %s where it arrives" % (len(js), cable)
+        if t is not src_sheet:
+            j = js[0]
+            ja = math.radians(j.angle)
+            ends = {(round(j.pos[0], 6), round(j.pos[1], 6)),
+                    (round(j.pos[0] + math.cos(ja) * fans.JACKET_L, 6),
+                     round(j.pos[1] + math.sin(ja) * fans.JACKET_L, 6))}
+            want = {(round(a2[0], 6), round(a2[1], 6)),
+                    (round(a2[0] + fans.JACKET_L, 6), round(a2[1], 6))}
+            assert ends == want, "the jacket of %s isn't past its line" % cable
+        for sh, e in arrows:
+            assert not any(isinstance(w, M.Wire) and w.touches(pp, 1e-6)
+                           for _n, pp in e.pin_points() for w in sh.query_point(pp, 1e-6)), \
+                "a wire on %s's arrow" % cable
+        from kanzonascad import xrefs
+        texts = [x[2] for x in xrefs.live(p, src[0])]
+        want_text = "%s / %s" % (cable, p.zone_text(dst[0], *dst[1].pos))
+        assert want_text in texts, "the source of %s shows %r, not %r" % (
+            cable, [x for x in texts if cable in x], want_text)
+        BC.CHECKED["cable arrows: named by the cable, the line and jacket where it arrives"] += 1
+        if t is src_sheet or rnd.random() < 0.5:
+            return
+        qa = (a2[0] + fans.JACKET_L, a2[1])
+        ws2 = []
+        with p.edit("conductors") as ed:
+            for i in range(n):
+                y = qa[1] + (i - (n - 1) / 2.0) * 0.5 * kt
+                ws2.append(ed.add(t, M.Wire([(qa[0] + 4 * kt, y), (qa[0] + 2 * kt, y)])))
+        v.set_selection({w.id for w in ws2})
+        v.run(C.FanCmd)
+        v.input_text(fmt(qa))
+        v.input_text(cable)
+        finish()
+        assert len([e for e in t.inserts() if e.block == "Cable jacket" and
+                    e.attrs.get("CABLE", "").upper() == cable]) == 1, \
+            "a second jacket of %s where it arrives" % cable
+        got = fans.markers(p)[cable]
+        assert all(len(ms) == 2 for ms in got.values()) and len(got) == n, \
+            "%s's conductors: %r" % (cable, {c: len(ms) for c, ms in got.items()})
+        BC.CHECKED["cable arrows: fanned out from the jacket it brought, one wire each"] += 1
 
     def op_fan_pins():
         # (0.32.1, the owner: Fan in/out from an M12 port's pins) as a user does it: the master
@@ -12751,6 +12876,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_terminal_taken, 2),
              (op_terminals_on_junctions, 2),
              (op_fan, 2),
+             (op_cable_arrows, 2),
              (op_fan_pins, 2),
              (op_number_footprints, 2),
              (op_detail, 2)]
@@ -12802,6 +12928,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.placeholders_follow(p)
                 BC.contact_numbers_apart(p)
                 BC.wire_digits_right(p)
+                BC.jackets_agree(p)
                 io_apart()
             if i % 50 == 49:
                 v.repaint()
@@ -13425,11 +13552,43 @@ def mixed_project(win):
     v.show_sheet(s.id)
     assert sorted(len(m) for m in fans.markers(p)["W990"].values()) == [2, 2], \
         "the fan in/out cable's ends"
-    # (0.37.6) a cable jacket at each end, the first one's type typed in Properties
+    # (0.37.6) a cable jacket, its type typed in Properties; (0.37.7) one a sheet, so both
+    # ends on this sheet share one
     js = fans.jackets(p, "W990")
-    assert len(js) == 2, "%d cable jackets" % len(js)
+    assert len(js) == 1, "%d cable jackets" % len(js)
     with p.edit("cable type") as ed:
         ed.change(js[0][0], js[0][1].copy(attrs=dict(js[0][1].attrs, CTYPE="2C #16 TC")))
+    # (0.37.7) a cable carried to a sheet of its own by cable arrows: fanned in, its line's end
+    # clicked, a spot on the other sheet, its jacket there taking the type typed on this one
+    v.show_sheet(fs.id)
+    ws = []
+    with p.edit("conductors") as ed:
+        for y in (4.0, 4.5):
+            ws.append(ed.add(fs, M.Wire([(2.0, y), (5.0, y)])))
+    v.set_selection({w.id for w in ws})
+    v.run(C.FanCmd)
+    type_in(v, "7,3", "W991")
+    end = [e for e in fs.entities.values() if isinstance(e, M.Line)
+           and e.p1 == (7.0 + fans.JACKET_L, 3.0)]
+    assert len(end) == 1, "the cable W991's line"
+    cs = p.make_sheet("Cable arrives")
+    with p.edit("sheet") as ed:
+        ed.add_sheet(cs, len(p.sheets))
+    v.run(C.SignalArrowsCmd)
+    v.cmd.pick(end[0].p2)
+    v.show_sheet(cs.id)
+    v.cmd.pick((3.0, 4.0))
+    v.cmd.enter()
+    v.cancel()
+    js = fans.jackets(p, "W991")
+    assert [sh for sh, _j in js] == [fs, cs], "the cable W991's jackets"
+    with p.edit("cable type") as ed:
+        ed.change(js[0][0], js[0][1].copy(attrs=dict(js[0][1].attrs, CTYPE="4C #18 SH")))
+    assert [j.attrs.get("CTYPE") for _sh, j in fans.jackets(p, "W991")] == \
+        ["4C #18 SH", "4C #18 SH"], "the cable type not on both jackets"
+    assert sorted(e.attrs.get("TAG") for sh in (fs, cs) for e in sh.inserts()
+                  if e.block in wirenums.ARROWS) == ["W991", "W991"], "the cable arrows"
+    v.show_sheet(s.id)
     # (0.21) a picture kept in the project (a logo), on the first sheet
     fileio.import_picture(p, p.sheets[0], picture_file(tempfile.mkdtemp()), (13.0, 8.0))
     # the project's numbering order down, then across, the first sheet across, then down of

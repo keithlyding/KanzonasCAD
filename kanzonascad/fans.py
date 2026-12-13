@@ -400,7 +400,8 @@ def place(ed, project, sheet, defn, items, q, cable, layer=None, jacket=None):
     polyline each; straight lines when there isn't room), on layer (else the wire's); a
     Stub's wire drawn first, from its pin. jacket: the Cable jacket block, put at q facing on
     the way the fan runs (the cable's name and the type its other end's jacket has), with the
-    cable's one line on past it (TAIL), on the conductors' layer. Returns [marker]."""
+    cable's one line on past it (TAIL), on the conductors' layer; not when the sheet has a
+    jacket of the cable already. Returns [marker]."""
     defn = M.ensure_block(ed, project, defn)
     if "SYMBOLS" not in project.layers:
         ed.layer("SYMBOLS", None, M.Layer("SYMBOLS", M.ADAPTIVE).to_dict())
@@ -424,7 +425,10 @@ def place(ed, project, sheet, defn, items, q, cable, layer=None, jacket=None):
         elif math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-9:
             ed.add(sheet, M.Line(p, q, layer=layer or w.layer))
         line_layer = layer or w.layer
-    if jacket is not None and items and u is not None:
+    if jacket is not None and items and u is not None and \
+            not any(s is sheet for s, _j in jackets(project, cable)):
+        # (one jacket of a cable on a sheet: one brought by its destination arrow, 0.37.7,
+        # is where these conductors come together)
         jd = M.ensure_block(ed, project, jacket)
         at, ang = jacket_spot(q, u)
         attrs = {"CABLE": cable, "CTYPE": cable_type(project, cable)}
@@ -500,3 +504,169 @@ def by_group(conns):
             if cable and cable not in got:
                 got.append(cable)
     return out
+
+
+# ---- a cable carried to another sheet by source and destination arrows (0.37.7; the owner,
+# Dec 13 2026: "I want to be able to do source and destinations, but I also want the cable
+# with Hatch in all the information on it"; asked, one jacket on each page the cable is on,
+# showing its name, type and the locations it runs between)
+
+def jacket_ends(e):
+    """The two ends of a jacket's box: where its conductors come together (its point) and
+    where the cable's line leaves, in either order."""
+    a = math.radians(e.angle)
+    return [e.pos, (e.pos[0] + math.cos(a) * JACKET_L, e.pos[1] + math.sin(a) * JACKET_L)]
+
+
+def _line_ends(e):
+    if isinstance(e, M.Wire) or not isinstance(e, (M.Line, M.Polyline)):
+        return None
+    pts = [e.p1, e.p2] if isinstance(e, M.Line) else list(e.points)
+    return pts if len(pts) >= 2 else None
+
+
+def _at(a, b, tol):
+    return math.hypot(a[0] - b[0], a[1] - b[1]) <= tol
+
+
+def _touching(sheet, q, skip, tol=1e-6):
+    """What else meets at q: lines and polylines ending there (not skip), wires touching it,
+    pins on it, jackets' ends."""
+    out = []
+    for e in sheet.query_point(q, tol):
+        if e.id == skip:
+            continue
+        ends = _line_ends(e)
+        if ends is not None:
+            if _at(ends[0], q, tol) or _at(ends[-1], q, tol):
+                out.append(e)
+        elif isinstance(e, M.Wire):
+            if e.touches(q, tol):
+                out.append(e)
+        elif isinstance(e, M.Insert):
+            if is_jacket(e) and any(_at(x, q, tol) for x in jacket_ends(e)) or \
+                    any(_at(pp, q, tol) for _n, pp in e.pin_points()):
+                out.append(e)
+    return out
+
+
+def cable_of(sheet, line, tol=1e-6):
+    """The jacket a cable's line (a line or polyline, not a wire) leads back to, end to end
+    through other lines and polylines, or None: the cable it carries on."""
+    seen, todo = {line.id}, [line]
+    while todo and len(seen) < 200:
+        e = todo.pop()
+        for q in (_line_ends(e)[0], _line_ends(e)[-1]):
+            for o in _touching(sheet, q, e.id, tol):
+                if is_jacket(o):
+                    return o
+                if o.id not in seen and _line_ends(o) is not None:
+                    seen.add(o.id)
+                    todo.append(o)
+    return None
+
+
+def cable_end(sheet, p, r, tol=1e-6):
+    """(cable name, (sheet, open end, direction out)) of the open end of a cable's line within
+    r of p, where a source or destination arrow goes; None when there is none there."""
+    best = None
+    for e in sheet.query_point(p, r):
+        ends = _line_ends(e)
+        if ends is None:
+            continue
+        for q, inner in ((ends[0], ends[1]), (ends[-1], ends[-2])):
+            d = math.hypot(q[0] - p[0], q[1] - p[1])
+            if d > r or (best is not None and d >= best[0]) or _touching(sheet, q, e.id, tol):
+                continue
+            j = cable_of(sheet, e, tol)
+            if j is None:
+                continue
+            L = math.hypot(q[0] - inner[0], q[1] - inner[1]) or 1.0
+            best = (d, j.attrs.get("CABLE", "").strip().upper(),
+                    (sheet, tuple(q), ((q[0] - inner[0]) / L, (q[1] - inner[1]) / L)))
+    return best[1:] if best is not None else None
+
+
+def arrive(ed, project, sheet, p, cable, jacket, layer):
+    """In edit ed: where a cable arrives on sheet at p (its destination arrow's place), its
+    line on to the right (TAIL) and its jacket past that, its point at the far end for Fan
+    in/out there (the line alone on a sheet with a jacket of the cable already). Returns
+    (sheet, p, direction out) for the arrow."""
+    a = (p[0] + TAIL, p[1])
+    q = (a[0] + JACKET_L, a[1])
+    ed.add(sheet, M.Line(tuple(p), a, layer=layer))
+    if any(s is sheet for s, _j in jackets(project, cable)):
+        # (back on a sheet it has a jacket on already: one a sheet, the line alone)
+        return sheet, tuple(p), (-1.0, 0.0)
+    jd = M.ensure_block(ed, project, jacket)
+    at, ang = jacket_spot(q, (-1.0, 0.0))
+    attrs = {"CABLE": cable, "CTYPE": cable_type(project, cable)}
+    tag_h = project.settings.get("tag_height") * sheet.k()
+    ed.add(sheet, M.Insert(jd.name, at, ang, 1.0, False, attrs, jd, tag_h, layer="SYMBOLS"))
+    return sheet, tuple(p), (-1.0, 0.0)
+
+
+def locations(got):
+    """The locations a cable runs between, in the sheets' order ("MCP - FIELD"): those of
+    the sheets of got, its [(sheet, jacket)] in sheet order."""
+    out = []
+    for s, _e in got:
+        loc = (s.location or "").strip()
+        if loc and loc not in out:
+            out.append(loc)
+    return " - ".join(out)
+
+
+def sync_jackets(ed, project):
+    """In edit ed: every jacket of a cable showing the same type (one typed in this step
+    wins, else the first given) and the locations the cable runs between (locations())."""
+    changed = {}
+    for op in ed.ops:
+        if op[0] != "ent" or not isinstance(op[4], dict) or op[4].get("block") != JACKET:
+            continue
+        before = ((op[3] or {}).get("attrs") or {}).get("CTYPE", "")
+        after = (op[4].get("attrs") or {}).get("CTYPE", "")
+        if before != after:
+            name = (op[4].get("attrs") or {}).get("CABLE", "").strip().upper()
+            changed[name] = after
+    by = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if is_jacket(e):
+                by.setdefault(e.attrs.get("CABLE", "").strip().upper(), []).append((s, e))
+    for name, got in by.items():
+        if name in changed:
+            want = changed[name]
+        else:
+            want = next((e.attrs.get("CTYPE", "") for _s, e in got if e.attrs.get("CTYPE")), "")
+        locs = locations(got)
+        for s, e in got:
+            if e.attrs.get("CTYPE", "") != want or e.attrs.get("CLOCS", "") != locs:
+                ed.change(s, e.copy(attrs=dict(e.attrs, CTYPE=want, CLOCS=locs)))
+
+
+def touches_jackets(ed):
+    """Whether edit ed changed a jacket, or a sheet (its location, its order): then
+    sync_jackets."""
+    for op in ed.ops:
+        if op[0] == "ent":
+            for d in (op[3], op[4]):
+                if isinstance(d, dict) and d.get("block") == JACKET:
+                    return True
+        elif op[0] in ("meta", "sheet", "sheets", "order"):
+            return True
+    return False
+
+
+def current_jacket(ed, project, lib_defn):
+    """The project's Cable jacket block, put up to date from the library's lib_defn first
+    when it lacks an attribute the library's has (a project from 0.37.6 had no locations
+    line). None when neither has one."""
+    got = M.project_block(project, JACKET, "symbol")
+    if got is None or lib_defn is None:
+        return got or lib_defn
+    have = {a["attr"] for a in got.attr_texts}
+    if any(a["attr"] not in have for a in lib_defn.attr_texts):
+        ed.block(M.renamed_block(lib_defn, got.name))
+        got = project.blocks[got.name]
+    return got

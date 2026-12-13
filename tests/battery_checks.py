@@ -4395,3 +4395,30 @@ def _through_own_terminal(e, q, p0, p1):
                 G.dist(prev, end) > G.dist(prev, q) + 1e-6:
             return True
     return False
+
+
+def jackets_agree(project):
+    """Every cable's jackets (0.37.7) show one type, and the locations of the sheets they are
+    on, in the sheets' order, each once ("MCP - FIELD"): worked out here from the jackets and
+    the sheets, not from fans.py. (One a sheet is checked where Fan in/out and the arrows
+    place them, fan_lines and op_cable_arrows: a circuit inserted or a copy pasted can bring
+    another, as the user asked.)"""
+    by = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.block == "Cable jacket":
+                by.setdefault(e.attrs.get("CABLE", "").strip().upper(), []).append((s, e))
+    for name, got in by.items():
+        types = {e.attrs.get("CTYPE", "") for _s, e in got}
+        assert len(types) == 1, "cable %s's jackets show types %r" % (name, sorted(types))
+        locs = []
+        for s in project.sheets:
+            if any(sh is s for sh, _e in got):
+                loc = (s.location or "").strip()
+                if loc and loc not in locs:
+                    locs.append(loc)
+        want = " - ".join(locs)
+        for s, e in got:
+            assert e.attrs.get("CLOCS", "") == want, \
+                "cable %s's jacket shows %r, not %r" % (name, e.attrs.get("CLOCS", ""), want)
+        CHECKED["cable jackets: one type, the locations"] += 1
