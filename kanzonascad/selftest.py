@@ -973,9 +973,12 @@ def run(log_path):
                                  rnd.choice([0.0, 90.0])))
             for i in range(1000):
                 x, y = rnd.uniform(1, 15), rnd.uniform(1, 9)
+                # (0.37.8: every other one with a second arrow, the notes wrapped to a width)
                 ed.add(s, M.Leader([(x, y), (x + .5, y + .5), (x + .8, y + .5)],
                                    "%d" % (i + 1) if i % 3 == 0 else "SEE NOTE %d" % i,
-                                   balloon=i % 3 == 0))
+                                   balloon=i % 3 == 0,
+                                   extra=[[(x, y + .5)]] if i % 2 else (),
+                                   width=0.0 if i % 3 == 0 else 0.5))
                 ed.add(s, M.MText((x, y), "1. ALL WIRE 14 AWG MTW UNLESS NOTED\n2. GROUND "
                                   "PER NEC 250", 0.1, 0.0, "TL", 1.5))
                 # (0.16.4: dashed boxes with a note, as a new kind of object must be measured)

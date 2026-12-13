@@ -599,6 +599,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self._cmd_act("dim_aligned", "Ali&gned dimension", C.DimAlignedCmd, "Aligned")
         self._cmd_act("dim_units", "Dimension &units", C.DimUnitsCmd, "Units")
         self._cmd_act("leader", "L&eader", C.LeaderCmd, "Leader")
+        self._cmd_act("leader_add", "Add lea&der", C.LeaderAddCmd, "Add leader")
+        self._cmd_act("leader_remove", "Remove leader", C.LeaderRemoveCmd, "Remove leader")
         self._cmd_act("dash_box", "Dashed bo&x", C.DashBoxCmd, "Dashed box")
         self._cmd_act("dash_poly", "Dashed &polygon", C.DashPolygonCmd, "Dash poly")
         self._cmd_act("detail", "De&tail view", C.DetailCmd, "Detail view")
@@ -926,7 +928,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         for k in ("line", "polyline", "rect", "CIRCLE", "arc", "text", "mtext", "hatch", None,
                   "wire", "bus", "ladder",
                   "wire_cross", "sig_arrows", "fan", None,
-                  "dim_linear", "dim_aligned", "leader", "dash_box", "dash_poly", "detail", None, "rail",
+                  "dim_linear", "dim_aligned", "leader", "leader_add", "leader_remove", "dash_box",
+                  "dash_poly", "detail", None, "rail",
                   "duct", "jumper"):
             if k == "CIRCLE":
                 cm = m.addMenu("&Circle")
@@ -1039,7 +1042,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # (Linear and Aligned on one button, as on Schematic and Panel: the owner, Dec 10
             # 2026, "combine linear and aligned dimensions")
             ("Dimensions", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),
-                                      a["leader"], a["dim_units"]]),
+                                      split_button([a["leader"], a["leader_add"],
+                                                    a["leader_remove"]]), a["dim_units"]]),
             # (Color as on the Schematic and Panel tabs: the owner, Dec 2026, "Layer color not
             # in the home tab (needs to be), just like how it is in panel tab")
             ("Layers", "small", [self.layer_box, self.layer_states, a["layers"],
@@ -1086,7 +1090,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             ("Modify", "small", [a["move"], a["copy"], a["rotate"], a["stretch"], a["erase"],
                                  more_button([a["mirror"], a["align_obj"], a["distribute"]])]),
             ("Dimensions", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),
-                                      a["leader"], more_button([a["dim_units"]])]),
+                                      split_button([a["leader"], a["leader_add"],
+                                                    a["leader_remove"]]),
+                                      more_button([a["dim_units"]])]),
             ("Edit wires", "large", [split_button([a["trim_wire"], a["del_wire"]]),
                                      a["wire_label"],
                                      split_button([a["wire_size"], a["wire_color"]]),
@@ -1118,7 +1124,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # (Dashed box and Dashed polygon on the panel too, under More with Units: the
             # owner, Dec 10 2026, "Annotate group")
             ("Annotate", "small", [split_button([a["dim_linear"], a["dim_aligned"]]),
-                                    a["leader"],
+                                    split_button([a["leader"], a["leader_add"],
+                                                  a["leader_remove"]]),
                                     more_button([a["dim_units"], a["dash_box"], a["dash_poly"]])]),
             # (Detail view, 0.33: a blowup of a part of a panel, on this sheet or another)
             ("Real size", "small", [a["scale"], a["detail"], more_button([a["sheet_scale"]])]),
@@ -2916,6 +2923,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                      isinstance(v.sheet().entities[i], (M.Text, M.MText, M.Leader, M.DashBox))]
             if len(texts) == 1:
                 m.addAction("Text properties...", lambda t=texts[0]: self.text_properties(t))
+                if isinstance(texts[0], M.Leader) and len(v.sel) == 1:
+                    m.addAction(a["leader_add"])
+                    if texts[0].extra:
+                        m.addAction(a["leader_remove"])
             m.addAction("Deselect all", lambda: v.set_selection(set()))
         m.addSeparator()
         m.addAction(a["select_all"])
@@ -5463,7 +5474,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                   "sheet_add", "sheet_dup", "sheet_props", "project_props", "layers", "drafting",
                   "schematic_settings", "panel_settings", "object_color", "renumber",
                   "update_numbers", "lock_numbers", "num_source", "sig_arrows", "fan", "stretch",
-                  "xref_update", "xref_freeze", "xref_auto", "dim_linear", "dim_aligned", "dim_units", "leader", "hatch", "mtext", "use_tb",
+                  "xref_update", "xref_freeze", "xref_auto", "dim_linear", "dim_aligned", "dim_units", "leader", "leader_add", "leader_remove", "hatch", "mtext", "use_tb",
                   "rail", "duct", "jumper", "materials", "missing_fp", "bom", "cables", "wire_list", "terminal_list", "terminal_strips", "terminal_plan", "terminal_count", "wiring_list", "attr_vis", "wire_cross", "lay_off", "lay_iso", "lay_on",
                   "lay_lock", "lay_unlock",
                   "line", "polyline", "rect", "circle", "circle_d", "circle_2p", "circle_3p",
