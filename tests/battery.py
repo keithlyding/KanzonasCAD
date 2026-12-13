@@ -12317,7 +12317,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert "attr_COND" in fields, "a fan marker has no Conductor in Properties"
         n_undo = len(p.undo_stack)
         before_doc = norm(p.to_dict())
-        tag = e.attrs["TAG"]
+        tags_were = [x[1].attrs["TAG"] for x in ((sh, e), other)]
         with p.edit("Properties") as ed:
             fields["attr_COND"].put(ed, sh, e, new)
         assert len(p.undo_stack) == n_undo + 1, "a conductor renumbered: not one step"
@@ -12326,10 +12326,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
         conds = [x.attrs.get("COND") for _s, x in now]
         assert conds == [new, new], "conductor %s of %s renumbered %s at one end: the ends " \
             "show %r" % (n, cable, new, conds)
-        tags = {x.attrs.get("TAG") for _s, x in now}
-        want = {tag} if new in taken else {fans.name_of(cable, new)}
+        # (a marker named by its number takes the new number's name, unless the cable has
+        # that number already; a name typed instead, as seed 11's "A", stays)
+        tags = [x.attrs.get("TAG") for _s, x in now]
+        want = [fans.name_of(cable, new)
+                if new not in taken and w.upper() == fans.name_of(cable, n).upper() else w
+                for w in tags_were]
         assert tags == want, "conductor %s of %s renumbered %s: named %r, not %r" % (
-            n, cable, new, sorted(tags), sorted(want))
+            n, cable, new, tags, want)
         BC.CHECKED["a cable's conductor renumbered at one end: the other end follows"] += 1
         if rnd.random() < 0.5:
             p.undo()

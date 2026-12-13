@@ -55,6 +55,20 @@ class ConductorSyncTest(unittest.TestCase):
             if wirenums.enabled(self.p):
                 self.assertEqual(w1.num, w2.num)
 
+    def test_a_marker_named_by_hand_follows_and_keeps_its_name(self):
+        # (battery seed 11, step 53: the far marker of conductor 2 named "A" by hand; it is
+        # still conductor 2 of the cable, so it takes the new number, and keeps its name)
+        self.carry()
+        far = self.marks(self.s2)[1]
+        with self.p.edit("name") as ed:
+            ed.change(self.s2, far.copy(attrs=dict(far.attrs, TAG="A")))
+        self.renumber(self.s1, self.marks(self.s1)[1], "G")
+        here = next(e for e in self.marks(self.s1) if e.attrs["COND"] == "G")
+        there = self.s2.entities[far.id]
+        self.assertEqual(there.attrs["COND"], "G")
+        self.assertEqual(here.attrs["TAG"], "W101-G")
+        self.assertEqual(there.attrs["TAG"], "A")
+
     def test_fanned_out_on_the_right_numbered_from_the_top(self):
         # (the owner, Dec 13 2026, "the cable inverted my wire numbers on the destination
         # side", with pictures: 18015 to 18018 top to bottom at the source, bottom to top where

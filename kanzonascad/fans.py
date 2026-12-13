@@ -492,10 +492,11 @@ def unmatched(project, cable):
 def sync_conductors(ed, project):
     """In edit ed: a marker whose conductor number was changed (the owner, Dec 13 2026: "I
     changed the conductor numbers (to letters) on the source of a cable but they didn't change
-    on the destination on another sheet") gives that number to its cable's marker at the other
-    end, the one of its old name, and both take the name of the new number (W2101-A) unless
-    another conductor of the cable has it already (then they keep their old name, still one
-    wire)."""
+    on the destination on another sheet") gives that number to its cable's markers of the old
+    number at the other end (the conductors as markers() groups them). A marker still named by
+    the old number (W2101-4) takes the name of the new one (W2101-A), unless another conductor
+    of the cable has it already (then it keeps its old name, still one wire); a name typed
+    instead stays."""
     changed = {}
     for op in ed.ops:
         if op[0] != "ent" or not isinstance(op[3], dict) or not isinstance(op[4], dict) or \
@@ -503,10 +504,9 @@ def sync_conductors(ed, project):
             continue
         a, b = op[3].get("attrs") or {}, op[4].get("attrs") or {}
         old, new = (a.get("COND") or "").strip(), (b.get("COND") or "").strip()
-        tag = (a.get("TAG") or "").strip().upper()
         cable = (b.get("CABLE") or "").strip().upper()
-        if old != new and new and tag and cable:
-            changed[(op[1], op[2])] = (cable, tag, new)
+        if old != new and old and new and cable:
+            changed[(op[1], op[2])] = (cable, old, new, (a.get("TAG") or "").strip().upper())
     if not changed:
         return
     names = {}
@@ -514,21 +514,23 @@ def sync_conductors(ed, project):
         for e in s.inserts():
             if e.block == MARKER and (e.attrs.get("TAG") or "").strip():
                 names.setdefault((e.attrs.get("TAG") or "").strip().upper(), []).append((s, e))
-    for (sid, eid), (cable, tag, new) in changed.items():
-        mine = [(s, e) for s, e in names.get(tag, ()) if
-                (e.attrs.get("CABLE") or "").strip().upper() == cable]
+    got = markers(project)
+    for (sid, eid), (cable, old, new, tag) in changed.items():
         here = next(((s, e) for s in project.sheets if s.id == sid
                      for e in [s.entities.get(eid)] if e is not None), None)
         if here is None:
             continue
-        pair = [(s, e) for s, e in mine if (s.id, e.id) not in changed] + [here]
+        pair = [(s, e) for s, e in got.get(cable, {}).get(old, ())
+                if (s.id, e.id) not in changed] + [here]
+        auto = name_of(cable, old).upper()
         name = name_of(cable, new)
-        taken = [x for x in names.get(name.upper(), ()) if
-                 (x[0].id, x[1].id) not in {(s.id, e.id) for s, e in pair}]
+        ids = {(s.id, e.id) for s, e in pair}
+        taken = [x for x in names.get(name.upper(), ()) if (x[0].id, x[1].id) not in ids]
         for s, e in pair:
             e = s.entities.get(e.id, e)
             want = dict(e.attrs, COND=new)
-            if not taken:
+            was = tag if (s.id, e.id) == (sid, eid) else (e.attrs.get("TAG") or "").strip().upper()
+            if not taken and was == auto:
                 want["TAG"] = name
             if want != e.attrs:
                 ed.change(s, e.copy(attrs=want))
