@@ -908,8 +908,7 @@ nobody understands).
   0.37.12 (the owner's project): an end typed to match the other joins it (markers pair by
   name, and the typed ones kept theirs), and a project saved before is joined when opened,
   its joined wires numbered again from where the cable starts. Cut then Paste moves (names
-  and typed tags kept; the owner cut and pasted three cables and they lost their names);
-  a pasted marker with no name joins the one waiting end of its conductor.
+  and typed tags kept; the owner cut and pasted three cables and they lost their names).
 - The cable as one object (next after 0.37.9; owner, Dec 13 2026: "can you make it so I can
   move the cable after it's created? ... Once it's created, it's just like a bunch of shapes.
   Shouldn't it be more like a block or grouped"). Asked: one live object (the curves, jacket

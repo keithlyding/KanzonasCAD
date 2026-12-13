@@ -529,11 +529,9 @@ def sync_conductors(ed, project):
         if op[0] != "ent" or not isinstance(op[4], dict) or op[4].get("block") != MARKER:
             continue
         if not isinstance(op[3], dict):
-            # (one added, a copy pasted with no name: it joins its waiting other end)
-            b = op[4].get("attrs") or {}
-            cable, new = (b.get("CABLE") or "").strip().upper(), (b.get("COND") or "").strip()
-            if cable and new and not (b.get("TAG") or "").strip():
-                touched.setdefault((cable, new), set()).add(cable + "-")
+            # (one added joins nothing by itself: a copy's name is cleared, and a copy of a
+            # cable's only end is a second cable's, not its other end, the battery, seed
+            # 37131; a cut pasted keeps its names, PasteCmd)
             continue
         a, b = op[3].get("attrs") or {}, op[4].get("attrs") or {}
         old, new = (a.get("COND") or "").strip(), (b.get("COND") or "").strip()

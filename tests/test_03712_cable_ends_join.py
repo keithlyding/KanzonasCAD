@@ -186,5 +186,54 @@ class CableEndsJoinTest(unittest.TestCase):
         got = [e for e in self.s2.inserts() if e.block == wirenums.ARROWS[1]]
         self.assertEqual(sorted(e.attrs.get("TAG") or "" for e in got), ["", name])
 
+    def two_ends(self):
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA", ys=self.YS), (8.0, 7.25), "CABLE1")
+        self.v.show_sheet(self.s2.id)
+        self.fan(self.lights(self.s2, "LTB", 16.0, 13.0, ys=self.YS), (10.0, 7.25), "CABLE1")
+
+    def test_cut_undone_then_pasted_is_a_copy(self):
+        """Cut, Undo (the originals back), Paste: a copy, its names cleared, not a second set
+        of the same names."""
+        self.two_ends()
+        self.v.set_selection({e.id for e in self.of(self.s2, "CABLE1")})
+        self.win.cut()
+        self.win.undo()
+        self.assertEqual(len(self.of(self.s2, "CABLE1")), 4)
+        self.win.paste()
+        type_in(self.v, "20,20")
+        got = self.of(self.s2, "CABLE1")
+        self.assertEqual(len(got), 8)
+        self.assertEqual(sum(1 for e in got if not e.attrs.get("TAG")), 4)
+
+    def test_a_device_cut_and_pasted_keeps_its_tag_and_identity(self):
+        """A device with a typed tag, cut and pasted: the same tag and the same device (its
+        contacts and footprint still its), and a terminal its number."""
+        self.v.show_sheet(self.s1.id)
+        self.lights(self.s1, "LTA", ys=(8.0,))
+        dev = next(e for e in self.s1.inserts() if e.attrs.get("TAG") == "LTA0")
+        with self.p.edit("typed") as ed:
+            ed.change(self.s1, dev.copy(attrs=dict(dev.attrs, TAG="PL77", TAG_LOCK="1")))
+        dev = self.s1.entities[dev.id]
+        self.v.set_selection({dev.id})
+        self.win.cut()
+        self.win.paste()
+        type_in(self.v, "3,3")
+        got = [e for e in self.s1.inserts() if e.attrs.get("TAG") == "PL77"]
+        self.assertEqual(len(got), 1)
+        self.assertEqual(got[0].attrs.get("DEV"), dev.attrs.get("DEV"))
+        self.assertNotEqual(got[0].pos, dev.pos)
+
+    def test_a_jackets_locations_are_shown_not_typed(self):
+        """A jacket's Locations come from its sheets' locations (fans.sync_jackets): shown in
+        Properties, not typed (typed, the next step put them back; the battery, seed 37134)."""
+        from kanzonascad import props_panel
+        self.two_ends()
+        sh, j = next((s, e) for s in self.p.sheets for e in s.inserts() if fans.is_jacket(e))
+        fields = {fl.key: fl for _t, fs in props_panel.fields_for(self.win, self.p, sh, [j])
+                  for fl, _v, _vr in fs}
+        self.assertEqual(fields["attr_CLOCS"].kind, "info")
+        self.assertEqual(fields["attr_CTYPE"].kind, "text")
+
 if __name__ == "__main__":
     unittest.main()

@@ -8516,7 +8516,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
         lone = lone_views(ents)
         want = sorted((type(e).__name__, place_of(e)) for e in ents if e.id not in lone)
         v.set_selection({e.id for e in ents})
-        if not win.copy_clip():
+        # (0.37.12, the owner: "I cut and pasted the 3 cables so I could move them to the other
+        # side, and now my cross references don't realign": Cut, then Paste moves, so a
+        # connector's name, a typed tag and a device's identity are what they were)
+        cut = rnd.random() < 0.3
+        kept = sorted(BC.moved_names(ents)) if cut else None
+        if cut:
+            if not win.copy_clip(cut=True):
+                return
+            v.run(C.EraseCmd)
+            finish()
+        elif not win.copy_clip():
             return
         to = rnd.choice(p.sheets)
         if to is not src:
@@ -8535,6 +8545,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             got, want, p.sheet_number(src), p.sheet_number(to))
         BC.CHECKED["paste with Enter: where it was copied from" +
                    (" (another sheet)" if to is not src else "")] += 1
+        if cut:
+            now = sorted(BC.moved_names(new))
+            assert now == kept, "a cut pasted lost what it had: %s, cut %s" % (
+                [x for x in kept if x not in now][:4], len(kept))
+            BC.CHECKED["Cut, then Paste: names, typed tags and devices kept"] += 1
 
     def op_circuit():
         # (0.29: Save circuit on a handful of objects, then Insert circuit, as the owner would:
@@ -12426,6 +12441,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         n_undo = len(p.undo_stack)
         before_doc = norm(p.to_dict())
         tags_were = [x[1].attrs["TAG"] for x in ((sh, e), other)]
+        # (the new number's name on another marker, another conductor's: kept, still a pair;
+        # seed 37134, step 745: B's pair named WF598947-D, 5 renumbered D kept WF598947-5)
+        pair_ids = {(sh.id, e.id), (other[0].id, other[1].id)}
+        named = {(x.attrs.get("TAG") or "").strip().upper() for sx in p.sheets
+                 for x in sx.inserts()
+                 if x.block == fans.MARKER and (sx.id, x.id) not in pair_ids}
         with p.edit("Properties") as ed:
             fields["attr_COND"].put(ed, sh, e, new)
         assert len(p.undo_stack) == n_undo + 1, "a conductor renumbered: not one step"
@@ -12438,7 +12459,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # that number already; a name typed instead, as seed 11's "A", stays)
         tags = [x.attrs.get("TAG") for _s, x in now]
         want = [fans.name_of(cable, new)
-                if new not in taken and w.upper() == fans.name_of(cable, n).upper() else w
+                if new not in taken and w.upper() == fans.name_of(cable, n).upper() and
+                fans.name_of(cable, new).upper() not in named else w
                 for w in tags_were]
         assert tags == want, "conductor %s of %s renumbered %s: named %r, not %r" % (
             n, cable, new, tags, want)

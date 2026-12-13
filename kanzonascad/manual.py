@@ -2681,7 +2681,8 @@ it is on. Fan in/out at the far end, on a sheet where the cable has a jacket alr
 the lines to the point only, and an arrow arriving there brings only its line.</li>
 <li><b>The jacket's locations</b> (Fan in/out): under the cable type, each jacket shows the locations of
 the sheets the cable is on, in sheet order (MCP - JB-1), from each sheet's location in the
-Sheets panel; it follows when one changes.</li>
+Sheets panel; it follows when one changes. The Properties panel shows the jacket's Locations
+but doesn't take typing there: set each sheet's location instead.</li>
 <li><b>The marker shows only its number</b> (Fan in/out): no circle, so it doesn't look like a
 terminal. A project made before 0.37.6 still has the circle on its markers until Fan in/out
 next runs in it; then every marker in it shows only its number.</li>
@@ -3901,10 +3902,11 @@ color); a layer it already has keeps its own. As with every copy, tags and wire 
 typed are left blank in what you paste, for you to type, and arrows aren't joined to the
 originals (Device tags, Copies). As with Copy objects, a paste that would leave a wire running
 through a pin isn't placed, and the command line says which: click elsewhere.</li>
-<li><b>Cut, then Paste</b> moves: the first paste of a cut keeps the tags you typed, and
-off-sheet connectors and cable markers keep their names, so a cable cut and pasted to the other
-side of a sheet stays joined to its other end and its wire numbers. Paste the same cut again
-for a copy, as above.</li>
+<li><b>Cut, then Paste</b> moves: the first paste of a cut keeps everything as it was (tags,
+terminal numbers, wire numbers you typed, and the names of off-sheet connectors and cable
+markers), so a cable cut and pasted to the other side of a sheet stays joined to its other end
+and its wire numbers. Paste the same cut again, or after undoing the cut, for a copy, as
+above.</li>
 <li><b>Delete</b> erases the selection.</li>
 </ul>
 

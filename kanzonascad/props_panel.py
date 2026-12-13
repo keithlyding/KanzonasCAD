@@ -458,6 +458,13 @@ def block_fields(win, project, sheet, ents):
                  "CABLE": "Cable", "CTYPE": "Cable type", "CLOCS": "Locations",
                  "COND": "Conductor"}.get(
             k, unit[0] if unit else k)
+        if k == "CLOCS":
+            # (a cable jacket's locations: worked out from its sheets' Locations each time,
+            # fans.sync_jackets, so shown, not typed; typed, the next step put them back, the
+            # battery, seed 37134)
+            out.append(Field("attr_" + k, label, "info", get, tip="From the Location of "
+                             "each sheet the cable is on (Sheet properties)"))
+            continue
         out.append(Field("attr_" + k, label, "text", get, _attr_put(win, project, k),
                          blank=("a number shows as %s" % M.attr_display(k, "5"))
                          if unit else ""))

@@ -1524,10 +1524,9 @@ class PasteCmd(Command):
     def __init__(self, ctx, ents, base, blocks=None, layers=None, udts=None, moved=False):
         super().__init__(ctx)
         self.ents, self.base_pt = ents, base
-        # (what Cut took, pasted the first time: moved, so arrows and fan markers keep their
-        # names, devices their typed tags and wires their typed numbers; the owner, Dec 13
-        # 2026: three cables cut and pasted to move them lost their markers' names and no
-        # longer joined their other ends)
+        # (what Cut took, pasted the first time: moved, everything as it was, tags, names
+        # and numbers, tags.moved_back; the owner, Dec 13 2026: three cables cut and pasted
+        # to move them lost their markers' names and no longer joined their other ends)
         self.moved = moved
         self.blocks = blocks or {}
         self.layers = layers or {}          # {name: Layer dict} copied with them
@@ -1577,7 +1576,7 @@ class PasteCmd(Command):
                         names[e.block] = pname
                         if pname not in project.blocks:
                             ed.block(M.renamed_block(d, pname))
-                from .tags import retag_copies
+                from .tags import moved_back, retag_copies
                 placed = []
                 for e in self.result(p):
                     if isinstance(e, M.Insert):
@@ -1585,9 +1584,9 @@ class PasteCmd(Command):
                         e.defn = project.blocks.get(e.block, e.defn)
                         e._world = None
                     placed.append(e)
-                made = [ed.add(sheet, e) for e in retag_copies(
-                    self.ctx.project, sheet, placed, links=not self.moved,
-                    keep_typed=self.moved)]
+                made = [ed.add(sheet, e) for e in (
+                    moved_back(sheet, placed) if self.moved else
+                    retag_copies(self.ctx.project, sheet, placed))]
                 ids.update(e.id for e in made)
                 _cut_under(self.ctx, ed, sheet, made)
                 hit = copies_cross(sheet, made)

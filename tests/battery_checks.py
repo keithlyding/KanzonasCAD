@@ -4397,6 +4397,21 @@ def _through_own_terminal(e, q, p0, p1):
     return False
 
 
+def moved_names(ents):
+    """What a move keeps of ents' block references: (block, the name of an off-sheet
+    connector or fan marker, a typed tag, the device's id); an automatic tag is left out (it
+    follows the page and order it lands in)."""
+    out = []
+    for e in ents:
+        if not isinstance(e, M.Insert):
+            continue
+        link = e.defn is not None and e.defn.wiring == "link"
+        typed = e.attrs.get("TAG_LOCK") == "1"
+        out.append((e.block, (e.attrs.get("TAG") or "") if link or typed else "",
+                    e.attrs.get("DEV") or ""))
+    return out
+
+
 def cable_ends_paired(project):
     """A cable's conductor shown on exactly two fan markers, each named automatically (the
     cable's name, a dash and something) and the only marker of its name, has one name on
