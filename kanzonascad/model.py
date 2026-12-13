@@ -5863,6 +5863,11 @@ class Project:
                 raise NewerFileError(saved_by, ex) from ex
             raise
         p.saved_by = saved_by
+        if not saved_by or version_tuple(saved_by) < (0, 37, 12):
+            # (a cable's two ends left unpaired before 0.37.12; since, a conductor typed joins
+            # its other end as it is typed, so a project saved since opens as it was saved)
+            from . import fans
+            fans.join_waiting(p)
         return p
 
     @classmethod

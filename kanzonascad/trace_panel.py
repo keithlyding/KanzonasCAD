@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (QDockWidget, QHBoxLayout, QHeaderView, QLabel, QS
                                QTreeWidgetItem, QVBoxLayout, QWidget, QAbstractItemView)
 
 from . import theme
+from .fit_label import FitLabel
 from . import where_used as WU
 from .model import Insert
 
@@ -139,7 +140,7 @@ class TracePanel(QWidget):
         lay.setContentsMargins(4, 2, 4, 2)
         lay.setSpacing(2)
         top = QHBoxLayout()
-        self.header = QLabel(HINT)
+        self.header = FitLabel(HINT)
         self.header.setObjectName("trace_header")
         f = self.header.font()
         f.setBold(True)

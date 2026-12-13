@@ -1720,6 +1720,10 @@ shows it. The <b>Properties panel</b> button (View menu, View tab's Panels group
 hides it, checked while it is open; Ctrl+1 only ever opens it or brings it to the front. It
 docks at the right to start; drag its title to the left side or the bottom, or off the window
 to float it; where it is and whether it is open are kept for next time.</p>
+<p><b>Narrow panels</b>: Properties, Trace and Check project can be dragged narrow. A long name
+that doesn't fit, such as a footprint's part number, is shortened in the middle with an
+ellipsis (...); hold the mouse over it to read it all, and Ctrl+C or right-click, Copy,
+copies all of it.</p>
 <ul>
 <li><b>General</b>, for anything: its kind, <b>Layer</b> (a list), <b>Color</b> (ByLayer, a
 few colors, or Other... for any), for wires, lines, polylines, rectangles, arcs and circles
@@ -2655,7 +2659,8 @@ the same step.</li>
 <li><b>Conductor numbers</b> (Fan in/out): select a marker and type its Conductor in the
 Properties panel, or double-click the marker's number and type it there (letters too, such as
 1A): the cable's marker of that conductor at the other
-end, on any sheet, takes the same number in the same step.</li>
+end, on any sheet, takes the same number in the same step. Typed to match the one marker
+still waiting at the other end, the two join as one wire.</li>
 <li><b>The second end</b> (Fan in/out): at a cable's second end, with as many conductors as
 its first, the markers take the first end's numbers in reading order, letters too: a cable
 whose conductors were renamed A, B, C at its first end is lettered A, B, C at its second.</li>

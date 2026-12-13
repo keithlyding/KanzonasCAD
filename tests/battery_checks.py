@@ -4397,6 +4397,33 @@ def _through_own_terminal(e, q, p0, p1):
     return False
 
 
+def cable_ends_paired(project):
+    """A cable's conductor shown on exactly two fan markers, each named automatically (the
+    cable's name, a dash and something) and the only marker of its name, has one name on
+    both: the two are one wire (the owner's project, Dec 13 2026: ends typed to match kept
+    the names CABLE1-1 and CABLE1-1A, so Check project listed both as having no other end).
+    Worked out from the markers' attributes, not from fans.py."""
+    names, conds = {}, {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.block != "Fan in/out marker":
+                continue
+            tag = (e.attrs.get("TAG") or "").strip().upper()
+            cable = (e.attrs.get("CABLE") or "").strip().upper()
+            cond = (e.attrs.get("COND") or "").strip()
+            if tag:
+                names[tag] = names.get(tag, 0) + 1
+            if tag and cable and cond:
+                conds.setdefault((cable, cond), []).append(tag)
+    for (cable, cond), tags in conds.items():
+        if len(tags) != 2 or not all(t.startswith(cable + "-") and names[t] == 1 for t in tags):
+            continue
+        assert tags[0] == tags[1], "cable %s's conductor %s is on two markers named %s and %s" \
+            % (cable, cond, tags[0], tags[1])
+    if conds:
+        CHECKED["cable ends: one conductor, one name"] += 1
+
+
 def jackets_agree(project):
     """Every cable's jackets (0.37.7) show one type, and the locations of the sheets they are
     on, in the sheets' order, each once ("MCP - FIELD"): worked out here from the jackets and

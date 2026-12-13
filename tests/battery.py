@@ -13107,6 +13107,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.contact_numbers_apart(p)
                 BC.wire_digits_right(p)
                 BC.jackets_agree(p)
+                BC.cable_ends_paired(p)
                 io_apart()
             if i % 50 == 49:
                 v.repaint()

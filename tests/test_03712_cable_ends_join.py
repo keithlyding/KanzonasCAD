@@ -1,0 +1,107 @@
+"""A cable's two ends that don't match are put right by typing the other end's conductors
+(the owner's project, Dec 13 2026: CABLE1 lettered 1A, 2A, 1B, 2B at one end and numbered
+1, 2, 3, 4 at the other by Fan in/out before 0.37.11; Check project listed each marker as a
+connector with no other end, and typing 1A on the marker numbered 1 kept its name CABLE1-1,
+so the two still didn't pair)."""
+import json
+import os
+import tempfile
+import unittest
+
+from tests import test_0377_cable_arrows as base
+from tests import test_0379_conductor_sync as cs
+
+from kanzonascad import checks, fans
+from kanzonascad import model as M
+
+
+class CableEndsJoinTest(unittest.TestCase):
+    setUp, tearDown = base.CableArrowsTest.setUp, base.CableArrowsTest.tearDown
+    lights, fan = base.CableArrowsTest.lights, base.CableArrowsTest.fan
+    marks, renumber = cs.ConductorSyncTest.marks, cs.ConductorSyncTest.renumber
+    YS = (8.0, 7.5, 7.0, 6.5)
+    LETTERS = ["1A", "2A", "1B", "2B"]
+
+    def of(self, s, cable):
+        return sorted((e for e in self.marks(s) if e.attrs.get("CABLE") == cable),
+                      key=lambda e: -e.pos[1])
+
+    def mismatched(self):
+        """CABLE1 lettered on sheet 1 and numbered 1, 2, 3, 4 on sheet 2, as 0.37.10 left it."""
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA", ys=self.YS), (8.0, 7.25), "CABLE1")
+        for e, name in zip(self.of(self.s1, "CABLE1"), self.LETTERS):
+            self.renumber(self.s1, e, name)
+        # (fanned as another cable, then given this one's name without its numbers changing:
+        # the numbered end that Fan in/out made before 0.37.11)
+        self.v.show_sheet(self.s2.id)
+        self.fan(self.lights(self.s2, "LTB", 16.0, 13.0, ys=self.YS), (10.0, 7.25), "OTHER")
+        with self.p.edit("named") as ed:
+            for e in self.of(self.s2, "OTHER"):
+                ed.change(self.s2, e.copy(attrs=dict(
+                    e.attrs, CABLE="CABLE1", TAG=fans.name_of("CABLE1", e.attrs["COND"]))))
+        self.assertEqual([e.attrs["COND"] for e in self.of(self.s2, "CABLE1")],
+                         ["1", "2", "3", "4"])
+        self.assertEqual(len(self.lost()), 8)
+
+    def lost(self):
+        return [x.text for x in checks.run(self.p) if x.check == "lost_source"]
+
+    def test_the_numbered_end_typed_as_letters_joins_the_lettered_end(self):
+        self.mismatched()
+        for e, name in zip(self.of(self.s2, "CABLE1"), self.LETTERS):
+            self.renumber(self.s2, e, name)
+        self.assertEqual([e.attrs["TAG"] for e in self.of(self.s2, "CABLE1")],
+                         ["CABLE1-" + n for n in self.LETTERS])
+        self.assertEqual(self.lost(), [])
+        self.assertEqual(fans.unmatched(self.p, "CABLE1"), ([], []))
+        # (and a change at either end follows at the other from then on)
+        self.renumber(self.s1, self.of(self.s1, "CABLE1")[0], "3A")
+        self.assertEqual(self.of(self.s2, "CABLE1")[0].attrs["COND"], "3A")
+
+    def test_a_number_another_wire_of_the_cable_has_keeps_its_name(self):
+        """Typed on a marker that has its other end, a number another conductor of the cable
+        has keeps the marker's name (still one wire with its other end), as before."""
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA", ys=self.YS), (8.0, 7.25), "W7")
+        self.v.show_sheet(self.s2.id)
+        self.fan(self.lights(self.s2, "LTB", 16.0, 13.0, ys=self.YS), (10.0, 7.25), "W7")
+        top = self.of(self.s1, "W7")[0]
+        self.renumber(self.s1, top, "2")
+        self.assertEqual(self.of(self.s1, "W7")[0].attrs["TAG"], "W7-1")
+        self.assertEqual(self.of(self.s2, "W7")[0].attrs["TAG"], "W7-1")
+
+    def reopened(self, saved_by):
+        """The project saved and opened again, as if saved_by had saved it."""
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "p.kzcad")
+            data = self.p.to_dict()
+            data["saved_by"] = saved_by
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            return M.Project.load(path)
+
+    def test_a_project_saved_before_opens_with_its_ends_paired(self):
+        """The owner's project as 0.37.10 saved it: the numbered end typed as letters, its
+        markers still named CABLE1-1 to CABLE1-4; opened, they take the letters' names."""
+        self.mismatched()
+        with self.p.edit("as 0.37.10 left it") as ed:
+            for e, name in zip(self.of(self.s2, "CABLE1"), self.LETTERS):
+                ed.change(self.s2, e.copy(attrs=dict(e.attrs, COND=name)))
+        for e in self.of(self.s2, "CABLE1"):           # (typing now joins them at once)
+            with self.p.edit("named back") as ed:
+                ed.change(self.s2, e.copy(attrs=dict(e.attrs, TAG="CABLE1-%d" % (
+                    self.of(self.s2, "CABLE1").index(e) + 1))))
+        self.assertEqual(len(self.lost()), 8)
+        old = self.reopened("0.37.10")
+        self.assertEqual([x.text for x in checks.run(old) if x.check == "lost_source"], [])
+        s2 = old.sheets[[s.id for s in self.p.sheets].index(self.s2.id)]
+        self.assertEqual(sorted(e.attrs["TAG"] for e in s2.inserts() if fans.is_marker(e)),
+                         sorted("CABLE1-" + n for n in self.LETTERS))
+        # (saved by this version, it opens as it was saved)
+        new = self.reopened("0.37.12")
+        self.assertEqual(len([x for x in checks.run(new) if x.check == "lost_source"]), 8)
+
+
+if __name__ == "__main__":
+    unittest.main()

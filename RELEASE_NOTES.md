@@ -6,6 +6,17 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.12
+
+**Fixed**
+- A cable whose two ends had different conductor numbers is put right by typing the other
+  end's numbers: the two markers now join as one wire. Before, they kept their old names and
+  Check project still listed them as having no other end. A project saved by an earlier
+  version with ends typed this way is put right when it is opened.
+- Properties, Trace and Check project can be made much narrower. A long name, such as a
+  footprint's part number, is shortened in the middle with an ellipsis; hold the mouse over it
+  to read it all.
+
 ## 0.37.11
 
 **Fixed**

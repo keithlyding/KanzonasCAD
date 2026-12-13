@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox
                                QVBoxLayout, QWidget)
 
 from . import panelwiring
+from .fit_label import FitLabel
 from . import model as M
 
 NAME = "Properties"
@@ -1112,7 +1113,7 @@ class _Choice(QComboBox):
         self.committed.emit(data)
 
 
-class _Info(QLabel):
+class _Info(FitLabel):
     def __init__(self):
         super().__init__()
         self.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -1148,9 +1149,8 @@ class PropsPanel(QWidget):
         super().__init__()
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 2, 4, 2)
-        self.header = QLabel(HINT)
+        self.header = FitLabel(HINT)
         self.header.setObjectName("props_header")
-        self.header.setWordWrap(True)
         f = self.header.font()
         f.setBold(True)
         self.header.setFont(f)
