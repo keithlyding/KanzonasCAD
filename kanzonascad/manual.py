@@ -2633,10 +2633,10 @@ mixed; then the conductors are numbered 1, 2, 3... in order.</li>
 <li><b>The cable jacket</b> (Fan in/out): where the conductors come together, a <b>Cable
 jacket</b> is drawn on from the cable's point, a hatched box like a cable's outer sheath, with
 the cable's name over it and its type under it, and past it the cable's one line, half an inch
-long. Draw that line on to the cable's other end, or stretch it with its grip. Select the
-jacket and type its <b>Cable type</b> in the Properties panel (12C #14 TC). The jacket at the
-cable's other end takes the type the first one has. The jacket isn't a part on the bill of
-materials.</li>
+long. Draw that line on to the cable's other end, or stretch it with its grip. The jacket
+isn't a part on the bill of materials.</li>
+<li><b>Cable type</b> (Fan in/out): select the jacket and type its Cable type in the Properties
+panel (12C #14 TC). The jacket at the cable's other end takes the type the first one has.</li>
 <li><b>The marker shows only its number</b> (Fan in/out): no circle, so it doesn't look like a
 terminal. A project made before 0.37.6 still has the circle on its markers until Fan in/out
 next runs in it; then every marker in it shows only its number.</li>
