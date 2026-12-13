@@ -2641,16 +2641,18 @@ the Properties panel (12C #14 TC): every jacket of that cable, on every sheet, t
 the same step.</li>
 <li><b>Cable arrows</b> (Source/destination arrows): to carry a cable to another sheet, click
 the open end of the cable's line past its jacket, then the spot on the other sheet. The two
-arrows take the cable's name (W101), not a wire number, and show each other's place. Where it
-arrives, the arrow brings a short line, a jacket of that cable and the cable's point past it:
-run Fan in/out there, click the point and give the same name, and the conductors match the
-first end. Click the open end of a line of that cable already drawn on the other sheet
-instead, and the arrow goes on it. A cable has one source arrow; a wire's end or another
-cable's line is refused as its destination.</li>
+arrows take the cable's name (W101), not a wire number, and show each other's place.</li>
+<li><b>Where the cable arrives</b> (cable arrows): the arrow brings a short line, a jacket of
+that cable and the cable's point past it. Run Fan in/out there, click the point and give the
+same name, and the conductors match the first end.</li>
+<li><b>Onto a line already drawn</b> (cable arrows): click the open end of a line of that cable
+already drawn on the other sheet, and the arrow goes on it.</li>
+<li><b>What cable arrows refuse</b>: a second source arrow for a cable, and a wire's end or
+another cable's line as its destination.</li>
 <li><b>One jacket a page</b> (Fan in/out, cable arrows): a cable gets one jacket on each sheet
 it is on. Fan in/out at the far end, on a sheet where the cable has a jacket already, draws
 the lines to the point only, and an arrow arriving there brings only its line.</li>
-<li><b>The jacket's locations</b>: under the cable type, each jacket shows the locations of
+<li><b>The jacket's locations</b> (Fan in/out): under the cable type, each jacket shows the locations of
 the sheets the cable is on, in sheet order (MCP - JB-1), from each sheet's location in the
 Sheets panel; it follows when one changes.</li>
 <li><b>The marker shows only its number</b> (Fan in/out): no circle, so it doesn't look like a
