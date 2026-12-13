@@ -6,6 +6,15 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.11
+
+**Fixed**
+- Fan in/out at a cable's second end takes the conductor numbers of its first end, letters
+  included, when it has as many conductors. It numbered them 1, 2, 3 again, so after the first
+  end was renamed the two ends no longer matched, and a conductor changed at one end didn't
+  change at the other. To repair a cable drawn that way, erase the second end's markers and
+  lines and run Fan in/out there again with the same name.
+
 ## 0.37.10
 
 **New**

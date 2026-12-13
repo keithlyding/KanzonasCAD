@@ -251,14 +251,36 @@ def stubs(sheet, picks, q, layer, u=None):
     return out
 
 
-def numbers(items):
+def numbers(items, theirs=None):
     """The conductor numbers of items ((wire, end) or Stub, in order): the pins' own numbers
-    when the conductors are all a connector's pins with numbers of their own, else 1, 2, 3...
-    """
+    when the conductors are all a connector's pins with numbers of their own; else theirs (the
+    numbers the cable's other end has, other_end()) when it has as many; else 1, 2, 3..."""
     got = [pin_number(x.name) if isinstance(x, Stub) else None for x in items]
     if items and None not in got and len(set(got)) == len(got):
         return [str(n) for n in got]
+    if theirs and len(theirs) == len(items):
+        return list(theirs)
     return [str(i) for i in range(1, len(items) + 1)]
+
+
+def other_end(project, cable):
+    """The conductor numbers of cable's end already drawn (its numbers with one marker each),
+    in the order ends() reads conductors: top to bottom when its markers lie one above another,
+    left to right when side by side. [] when there are none, or they are on several sheets.
+    The second end fanned takes them (the owner, Dec 13 2026: the source renumbered to letters
+    and the destination fanned again numbered 1, 2, 3, so the two ends no longer matched and a
+    number changed at one end had nothing to follow it at the other)."""
+    got = markers(project).get(cable.strip().upper(), {})
+    ms = [ms[0] for ms in got.values() if len(ms) == 1]
+    if not ms or len({s.id for s, _e in ms}) > 1:
+        return []
+    xs = [e.pos[0] for _s, e in ms]
+    ys = [e.pos[1] for _s, e in ms]
+    if max(ys) - min(ys) >= max(xs) - min(xs):
+        ms.sort(key=lambda t: (-t[1].pos[1], t[1].pos[0]))
+    else:
+        ms.sort(key=lambda t: (t[1].pos[0], -t[1].pos[1]))
+    return [(e.attrs.get("COND") or "").strip() for _s, e in ms]
 
 
 RUN = 0.5          # paper inches each conductor runs straight on from its marker at least
@@ -396,14 +418,15 @@ def items_way(items, q):
                     [x.start for x in items if isinstance(x, Stub)], q)
 
 
-def place(ed, project, sheet, defn, items, q, cable, layer=None, jacket=None):
+def place(ed, project, sheet, defn, items, q, cable, layer=None, jacket=None, theirs=None):
     """In edit ed: a marker of cable on each (wire, end) or Stub of items, numbered as
     numbers() says, and from each a line to q (the cable's point), as routes() draws them (a
     polyline each; straight lines when there isn't room), on layer (else the wire's); a
     Stub's wire drawn first, from its pin. jacket: the Cable jacket block, put at q facing on
     the way the fan runs (the cable's name and the type its other end's jacket has), with the
     cable's one line on past it (TAIL), on the conductors' layer; not when the sheet has a
-    jacket of the cable already. Returns [marker]."""
+    jacket of the cable already. theirs: the numbers the cable's other end has (other_end()).
+    Returns [marker]."""
     defn = M.ensure_block(ed, project, defn)
     if "SYMBOLS" not in project.layers:
         ed.layer("SYMBOLS", None, M.Layer("SYMBOLS", M.ADAPTIVE).to_dict())
@@ -412,7 +435,7 @@ def place(ed, project, sheet, defn, items, q, cable, layer=None, jacket=None):
     out = []
     u = items_way(items, q)
     paths = routes([x.end if isinstance(x, Stub) else x[1] for x in items], q, sheet.k(), u)
-    for j, (x, n) in enumerate(zip(items, numbers(items))):
+    for j, (x, n) in enumerate(zip(items, numbers(items, theirs))):
         if isinstance(x, Stub):
             w = ed.add(sheet, M.Wire(x.path, layer=x.layer))
             p = x.end

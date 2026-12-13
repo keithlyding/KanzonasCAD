@@ -2641,7 +2641,8 @@ by the pin (pin 3 is conductor 3). Each pin gets a short wire to its marker, at 
 then straight, the pins farther from the cable passing outside the nearer ones, so the wires
 never cross the port or each other; from the column the lines go on to the point as above. A
 pin that already has a wire is left out: select that wire instead. Pins and wires can be
-mixed; then the conductors are numbered 1, 2, 3... in order.</li>
+mixed; then the conductors are numbered 1, 2, 3... in order (or take the first end's
+numbers: see The second end below).</li>
 <li><b>The cable jacket</b> (Fan in/out): where the conductors come together, a <b>Cable
 jacket</b> is drawn on from the cable's point, a hatched box like a cable's outer sheath, with
 the cable's name over it and its type and locations under it, and past it the cable's one
@@ -2652,8 +2653,12 @@ isn't a part on the bill of materials.</li>
 the Properties panel (12C #14 TC): every jacket of that cable, on every sheet, takes it, in
 the same step.</li>
 <li><b>Conductor numbers</b> (Fan in/out): select a marker and type its Conductor in the
-Properties panel (letters too, such as 1A): the cable's marker of that conductor at the other
+Properties panel, or double-click the marker's number and type it there (letters too, such as
+1A): the cable's marker of that conductor at the other
 end, on any sheet, takes the same number in the same step.</li>
+<li><b>The second end</b> (Fan in/out): at a cable's second end, with as many conductors as
+its first, the markers take the first end's numbers in reading order, letters too: a cable
+whose conductors were renamed A, B, C at its first end is lettered A, B, C at its second.</li>
 <li><b>Cable arrows</b> (Source/destination arrows): to carry a cable to another sheet, click
 the cable's line past its jacket (or the jacket itself), then the spot on the other sheet. The
 source arrow goes on the open end of that line. The two arrows take the cable's name (W101),

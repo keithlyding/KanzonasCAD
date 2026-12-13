@@ -7219,6 +7219,7 @@ class FanCmd(Command):
             return
         fresh = lib.get("symbol", fans.MARKER) if lib is not None else None
         before = fans.markers(project).get(cable.upper(), {})
+        theirs = fans.other_end(project, cable)
         with self.ctx.edit(self.title) as ed:
             jacket = fans.current_jacket(ed, project, lib.get("symbol", fans.JACKET)
                                          if lib is not None else None)
@@ -7228,12 +7229,12 @@ class FanCmd(Command):
                 ed.block(M.renamed_block(fresh, defn.name))
                 defn = project.blocks[defn.name]
             got = fans.place(ed, project, sheet, defn, self.items, self.q, cable,
-                             jacket=jacket)
+                             jacket=jacket, theirs=theirs)
         one, many = fans.unmatched(project, cable)
         said = "%d conductor(s) of %s fanned in" % (len(got), cable.upper())
         if before:
             said += "; %d matched to its other end" % len(
-                [n for n in range(1, len(got) + 1) if str(n) in before])
+                [m for m in got if (m.attrs.get("COND") or "").strip() in before])
         if one:
             said += "; waiting for the other end: %s" % ", ".join(one)
         if many:

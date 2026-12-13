@@ -901,7 +901,10 @@ nobody understands).
   numbered as they read (top to bottom, or left to right for wires running up or down) at
   both ends, and a Conductor typed on one marker goes to its marker at the other end. A fan
   made before 0.37.9 keeps its markers' numbers: erase the far end's markers and lines and
-  run Fan in/out there again.
+  run Fan in/out there again. 0.37.11 (the owner, Dec 13 2026: "if I change conductors on the
+  source cable, I still have to change them on the destination cable"): the second end fanned
+  takes the first end's numbers (fans.other_end), so an end lettered before it is matched; it
+  numbered 1, 2, 3 again, and a number changed at one end then had no partner to follow.
 - The cable as one object (next after 0.37.9; owner, Dec 13 2026: "can you make it so I can
   move the cable after it's created? ... Once it's created, it's just like a bunch of shapes.
   Shouldn't it be more like a block or grouped"). Asked: one live object (the curves, jacket
