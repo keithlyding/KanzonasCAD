@@ -125,6 +125,23 @@ class ConductorSyncTest(unittest.TestCase):
         mid = line.points[len(line.points) // 2]
         self.assertIsNone(fans.cable_end(self.s1, mid, 0.05))
 
+    def test_a_wire_end_beside_the_cable_is_that_wire(self):
+        # (a click anywhere on a cable takes the cable, but a wire's open end there is the
+        # wire's: a source arrow for that wire, not for the cable)
+        from kanzonascad import commands as C
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W101")
+        x = 8.0 + fans.JACKET_L + fans.TAIL / 2.0
+        w = M.Wire([(x, 6.0), (x, 7.47)])
+        with self.p.edit("wire") as ed:
+            ed.add(self.s1, w)
+        self.v.run(C.SignalArrowsCmd)
+        self.v.cmd.pick((x, 7.47))
+        self.assertIsNone(self.v.cmd.src_cable)
+        self.assertIsNotNone(self.v.cmd.src)
+        self.assertEqual(self.v.cmd.src[1].id, w.id)
+        self.v.cmd.finish()
+
     def test_undo_puts_both_ends_back(self):
         self.carry()
         e = self.marks(self.s1)[0]

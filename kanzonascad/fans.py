@@ -615,9 +615,10 @@ def cable_of(sheet, line, tol=1e-6):
     return None
 
 
-def cable_end(sheet, p, r, tol=1e-6):
+def cable_end(sheet, p, r, tol=1e-6, anywhere=True):
     """(cable name, (sheet, open end, direction out)) of the open end of a cable's line within
-    r of p, where a source or destination arrow goes; None when there is none there."""
+    r of p, where a source or destination arrow goes; None when there is none there.
+    anywhere: else a click anywhere on the cable's line or jacket too (_cable_anywhere)."""
     best = None
     for e in sheet.query_point(p, r):
         ends = _line_ends(e)
@@ -635,7 +636,7 @@ def cable_end(sheet, p, r, tol=1e-6):
                     (sheet, tuple(q), ((q[0] - inner[0]) / L, (q[1] - inner[1]) / L)))
     if best is not None:
         return best[1:]
-    return _cable_anywhere(sheet, p, r, tol)
+    return _cable_anywhere(sheet, p, r, tol) if anywhere else None
 
 
 def _cable_anywhere(sheet, p, r, tol):
