@@ -4688,9 +4688,17 @@ TITLE_BLOCK_ID = 0          # the project's title block is kept as a sheet with 
 
 
 class Sheet:
+    _uids = iter(range(1, 1 << 62))
+
     def __init__(self, title="", size=DEFAULT_SIZE, cols=10, rows=8, number=None, id=None,
                  fields=None, col_start=1, row_start=0):
         self.id = id
+        # (this sheet object's own number, never given to another: what the caches of
+        # duplicates, holes and numbers are keyed by, with its version. Keyed by its id, a
+        # project recovered or opened again, its sheets of the same ids and versions, was given
+        # the last one's sheets, and naming one's page number failed, "is not in list": the
+        # owner's crash log, Dec 13 2026)
+        self.uid = next(Sheet._uids)
         self.title = title
         self.size = size if size in SHEET_SIZES else DEFAULT_SIZE
         self.cols = int(cols)

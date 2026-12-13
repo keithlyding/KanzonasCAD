@@ -1864,6 +1864,12 @@ those marked OK), however the objects it is about are moved or retagged; a mark 
 erased goes away. <b>Checks</b>, <b>Show problems marked OK</b> lists them again, grayed
 with (OK) after their level; right-click one and <b>Not OK (list it again)</b> takes the mark
 off. Each mark is kept in the project and is one step to undo.</li>
+<li><b>Several rows at once</b>: Shift+click selects a run of rows, Ctrl+click adds or takes
+off one row. Right-click one of the selected rows and <b>Mark 2 as OK</b> (with the number
+selected) marks them all in one step to undo; with marked rows shown, <b>Not OK</b> takes the
+mark off all those selected. A right-click on a row that isn't selected is for that row
+alone, and a click with Shift or Ctrl only selects (a plain click still goes to the
+problem).</li>
 <li><b>Checks</b> (the button at the head of the panel) ticks each check on or off for this
 project, and sets <b>Minimum text height</b>. Both are kept in the project, and each change
 is one step to undo.</li>
@@ -2644,13 +2650,14 @@ the same step.</li>
 Properties panel (letters too, such as 1A): the cable's marker of that conductor at the other
 end, on any sheet, takes the same number in the same step.</li>
 <li><b>Cable arrows</b> (Source/destination arrows): to carry a cable to another sheet, click
-the open end of the cable's line past its jacket, then the spot on the other sheet. The two
-arrows take the cable's name (W101), not a wire number, and show each other's place.</li>
+the cable's line past its jacket (or the jacket itself), then the spot on the other sheet. The
+source arrow goes on the open end of that line. The two arrows take the cable's name (W101),
+not a wire number, and show each other's place.</li>
 <li><b>Where the cable arrives</b> (cable arrows): the arrow brings a short line, a jacket of
 that cable and the cable's point past it. Run Fan in/out there, click the point and give the
 same name, and the conductors match the first end.</li>
-<li><b>Onto a line already drawn</b> (cable arrows): click the open end of a line of that cable
-already drawn on the other sheet, and the arrow goes on it.</li>
+<li><b>Onto a line already drawn</b> (cable arrows): click a line of that cable already drawn
+on the other sheet, and the arrow goes on its open end.</li>
 <li><b>What cable arrows refuse</b>: a second source arrow for a cable, and a wire's end or
 another cable's line as its destination.</li>
 <li><b>One jacket a page</b> (Fan in/out, cable arrows): a cable gets one jacket on each sheet

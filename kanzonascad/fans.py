@@ -631,6 +631,55 @@ def cable_end(sheet, p, r, tol=1e-6):
             L = math.hypot(q[0] - inner[0], q[1] - inner[1]) or 1.0
             best = (d, j.attrs.get("CABLE", "").strip().upper(),
                     (sheet, tuple(q), ((q[0] - inner[0]) / L, (q[1] - inner[1]) / L)))
+    if best is not None:
+        return best[1:]
+    return _cable_anywhere(sheet, p, r, tol)
+
+
+def _cable_anywhere(sheet, p, r, tol):
+    """cable_end() for a click anywhere on a cable's line or on its jacket (the owner, Dec 13
+    2026: "Can the source and destination detect that it's a cable?"): the open end of that
+    cable's line, through the lines from the jacket, nearest p; None when the click is on no
+    cable or its line has no open end."""
+    j = None
+    for e in sheet.query_point(p, r):
+        if is_jacket(e) and e.distance(p) <= r:
+            j = e
+            break
+        ends = _line_ends(e)
+        if ends is not None and e.distance(p) <= r and not any(
+                is_marker(o) for q in (ends[0], ends[-1])
+                for o in _touching(sheet, q, e.id, tol)):
+            # (not a conductor's line from its marker to the cable's point: a click there
+            # is on the conductor)
+            j = cable_of(sheet, e, tol)
+            if j is not None:
+                break
+    if j is None:
+        return None
+    best = None
+    seen, todo = set(), []
+    for q in jacket_ends(j):
+        for o in _touching(sheet, q, j.id, tol):
+            if _line_ends(o) is not None and o.id not in seen:
+                seen.add(o.id)
+                todo.append(o)
+    while todo and len(seen) < 200:
+        e = todo.pop()
+        ends = _line_ends(e)
+        for q, inner in ((ends[0], ends[1]), (ends[-1], ends[-2])):
+            more = _touching(sheet, q, e.id, tol)
+            for o in more:
+                if _line_ends(o) is not None and o.id not in seen:
+                    seen.add(o.id)
+                    todo.append(o)
+            if more:
+                continue
+            d = math.hypot(q[0] - p[0], q[1] - p[1])
+            if best is None or d < best[0]:
+                L = math.hypot(q[0] - inner[0], q[1] - inner[1]) or 1.0
+                best = (d, j.attrs.get("CABLE", "").strip().upper(),
+                        (sheet, tuple(q), ((q[0] - inner[0]) / L, (q[1] - inner[1]) / L)))
     return best[1:] if best is not None else None
 
 

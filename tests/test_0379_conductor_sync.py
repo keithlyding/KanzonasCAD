@@ -89,6 +89,28 @@ class ConductorSyncTest(unittest.TestCase):
                       e.attrs["CABLE"] == "W301"), key=lambda e: e.pos[0])
         self.assertEqual([e.attrs["COND"] for e in got], ["1", "2", "3"])
 
+    def test_a_click_anywhere_on_the_cable_takes_it(self):
+        # (the owner, Dec 13 2026: "Can the source and destination detect that it's a
+        # cable?": the line past the jacket, or the jacket, not only the line's very end)
+        from kanzonascad import commands as C
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W101")
+        end = (8.0 + fans.JACKET_L + fans.TAIL, 7.5)
+        for at in ((8.0 + fans.JACKET_L + fans.TAIL / 2.0, 7.5), (8.0 + fans.JACKET_L / 2.0, 7.5)):
+            self.v.run(C.SignalArrowsCmd)
+            self.v.cmd.pick(at)
+            got = self.v.cmd.src_cable
+            self.assertIsNotNone(got, at)
+            self.assertEqual(got[0], "W101")
+            self.assertEqual(got[1][1], end)
+            self.v.cmd.cancel() if hasattr(self.v.cmd, "cancel") else self.v.cmd.finish()
+        # (a conductor's curve from its marker is that conductor, not the cable)
+        m = max(self.marks(self.s1), key=lambda e: e.pos[1])
+        line = next(e for e in self.s1.entities.values() if isinstance(e, M.Polyline)
+                    and tuple(e.points[0]) == tuple(m.pin_points()[0][1]))
+        mid = line.points[len(line.points) // 2]
+        self.assertIsNone(fans.cable_end(self.s1, mid, 0.05))
+
     def test_undo_puts_both_ends_back(self):
         self.carry()
         e = self.marks(self.s1)[0]
