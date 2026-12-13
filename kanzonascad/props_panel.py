@@ -453,7 +453,8 @@ def block_fields(win, project, sheet, ents):
                     return got[1].attrs.get(k, "")
             return NA
         unit = M.RATING_FIELDS.get(k)
-        label = {"TERM": "Terminal number", "ADDR": "Address", "RATING": "Rating"}.get(
+        label = {"TERM": "Terminal number", "ADDR": "Address", "RATING": "Rating",
+                 "CABLE": "Cable", "CTYPE": "Cable type", "COND": "Conductor"}.get(
             k, unit[0] if unit else k)
         out.append(Field("attr_" + k, label, "text", get, _attr_put(win, project, k),
                          blank=("a number shows as %s" % M.attr_display(k, "5"))

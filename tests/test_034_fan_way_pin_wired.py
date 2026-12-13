@@ -52,16 +52,11 @@ class FanWayPinWiredTest(unittest.TestCase):
                          "facing right")
         lines = [x for x in new if isinstance(x, M.Polyline) and not isinstance(x, M.Wire)]
         self.assertEqual(len(lines), 4, "not routed")
-        for ln in lines:
-            for i, (p0, p1) in enumerate(zip(ln.points, ln.points[1:])):
-                da, db = p1[0] - p0[0], p1[1] - p0[1]
-                last = i == len(ln.points) - 2
-                self.assertGreater(da, -1e-9, "a line goes back: %r" % (ln.points,))
-                self.assertTrue(abs(db) < 1e-9 or abs(abs(db) - da) < 1e-9 or
-                                (last and abs(da) < 1e-9),
-                                "a line neither right, at 45 degrees nor square into the "
-                                "point: %r" % (ln.points,))
-
+        # (each curving in from its marker, never back: worked out by the battery's check)
+        from tests import battery
+        at = {m.attrs["COND"]: m.pin_points()[0][1] for m in new if fans.is_marker(m)}
+        self.assertEqual(battery.fan_lines(new, at, q, (1.0, 0.0), self.s.k(), "W7"),
+                         "curved")
 
 if __name__ == "__main__":
     unittest.main()

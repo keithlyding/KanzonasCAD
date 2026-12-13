@@ -104,7 +104,7 @@ BUDGET = {
                                 # 2,000 devices, half of them in the field
     # (0.31.18: Fan in/out, a new command and kind of object) two sheets, MCP and FIELD, of
     # 1,000 wires each from a pilot light, fanned into one cable at each end:
-    "fan_place": 1.0,           # the markers and lines of one end placed (one edit)
+    "fan_place": 1.0,           # the markers, curves and jacket of one end placed (one edit)
     "fan_undo": 1.0,            # that undone, then placed again
     "fan_pull": 1.0,            # the pull list of the 1,000 conductors through the cable
     # (0.27: terminal strips) 50 sheets, a strip of 100 terminals each (5,000 terminals, a
@@ -1707,7 +1707,8 @@ def run(log_path):
     def fan_in_out():
         from . import fans, pull
         w = state["win"]
-        lt, marker = (w.library.get("symbol", n) for n in ("Pilot light", fans.MARKER))
+        lt, marker, jacket = (w.library.get("symbol", n)
+                              for n in ("Pilot light", fans.MARKER, fans.JACKET))
         p = M.Project.new()
         while len(p.sheets) < 2:
             p.sheets.append(p.make_sheet("Sheet %d" % (len(p.sheets) + 1)))
@@ -1731,7 +1732,7 @@ def run(log_path):
             items = fans.ends(s, ws, (25.0, 5.0))
             t0 = time.perf_counter()
             with p.edit("Fan in/out") as ed:
-                fans.place(ed, p, s, marker, items, (25.0, 5.0), "W101")
+                fans.place(ed, p, s, marker, items, (25.0, 5.0), "W101", jacket=jacket)
             times.setdefault("place", []).append(time.perf_counter() - t0)
         t0 = time.perf_counter()
         p.undo()

@@ -68,6 +68,8 @@ class FanInOutTest(unittest.TestCase):
         s = self.v.sheet()
         ws = self.drops(s, 2.0, 6.0, (8.0, 7.5, 7.0), "LT")
         n = len(s.entities)
+        before = set(s.entities)
+        named = fans.next_cable(self.p, s)
         self.fan(ws, (8.0, 5.0))
         ms = sorted((e for e in s.inserts() if fans.is_marker(e)), key=lambda e: -e.pos[1])
         self.assertEqual([m.attrs["COND"] for m in ms], ["1", "2", "3"])
@@ -75,15 +77,22 @@ class FanInOutTest(unittest.TestCase):
         cable = fans.next_cable(self.p, s)
         self.assertEqual({m.attrs["CABLE"] for m in ms}, {"W%s01" % self.p.sheet_number(s)})
         self.assertNotEqual(cable, ms[0].attrs["CABLE"])        # (the next one offered moves on)
-        # (the owner, Dec 4 2026: on the way the wires run, together at 45 degrees onto the
-        # nearest one's line, then as one, turning square into the point off to the side)
         paths = sorted([[tuple(x) for x in e.points] for e in s.entities.values()
                         if isinstance(e, M.Polyline) and not isinstance(e, M.Wire)],
                        key=lambda ps: -ps[0][1])
-        self.assertEqual(paths, [[(6.0, 8.0), (6.5, 8.0), (7.5, 7.0), (8.0, 7.0), (8.0, 5.0)],
-                                 [(6.0, 7.5), (7.0, 7.5), (7.5, 7.0), (8.0, 7.0), (8.0, 5.0)],
-                                 [(6.0, 7.0), (8.0, 7.0), (8.0, 5.0)]])
-        self.assertEqual(len(s.entities), n + 6)
+        # (the owner, Dec 12 2026, from a harness drawing: "the wires are kind of wavy going
+        # in": straight on half an inch past the markers, then curving into the point)
+        self.assertEqual(len(paths), 3)
+        for ps, m in zip(paths, ms):
+            self.assertEqual(ps[0], m.pos)
+            self.assertEqual(ps[1], (6.5, m.pos[1]))
+            self.assertEqual(ps[-1], (8.0, 5.0))
+        from tests import battery
+        new = [e for e in s.entities.values() if e.id not in before]
+        self.assertEqual(battery.fan_lines(new, {m.attrs["COND"]: m.pos for m in ms},
+                                           (8.0, 5.0), (1.0, 0.0), 1.0, named), "curved")
+        # (3 markers, 3 lines, the jacket and the cable's line past it)
+        self.assertEqual(len(s.entities), n + 8)
         # (no cross-reference text on them: their number shows)
         texts = [t for _x, _y, t, *_r in xrefs.live(self.p, s)]
         self.assertEqual(texts, [])

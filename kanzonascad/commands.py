@@ -7110,6 +7110,13 @@ class FanCmd(Command):
                 out.append(M.Polyline(x.path))
             out.append(M.Polyline(paths[j]) if paths is not None and len(paths[j]) > 2
                        else M.Line(ends[j], p))
+        if items and u is not None:
+            # (the jacket's outline and the cable's line past it)
+            v = (-u[1], u[0])
+            at = lambda a, b: (p[0] + u[0] * a + v[0] * b, p[1] + u[1] * a + v[1] * b)
+            L, H = fans.JACKET_L, fans.JACKET_H / 2
+            out.append(M.Polyline([at(0, -H), at(L, -H), at(L, H), at(0, H)], True))
+            out.append(M.Line(at(L, 0), at(L + fans.TAIL, 0)))
         return out
 
     def _apply(self, cable):
@@ -7124,9 +7131,19 @@ class FanCmd(Command):
             self.ctx.message("No Fan in/out marker in the library: nothing placed")
             self.finish()
             return
+        jacket = M.project_block(project, fans.JACKET, "symbol")
+        if jacket is None and lib is not None:
+            jacket = lib.get("symbol", fans.JACKET)
+        fresh = lib.get("symbol", fans.MARKER) if lib is not None else None
         before = fans.markers(project).get(cable.upper(), {})
         with self.ctx.edit(self.title) as ed:
-            got = fans.place(ed, project, sheet, defn, self.items, self.q, cable)
+            if fans.old_marker(defn) and fresh is not None and not fans.old_marker(fresh):
+                # (a project's marker from before 0.37.16, a circle that looked like a
+                # terminal: its markers all show only their number from now on)
+                ed.block(M.renamed_block(fresh, defn.name))
+                defn = project.blocks[defn.name]
+            got = fans.place(ed, project, sheet, defn, self.items, self.q, cable,
+                             jacket=jacket)
         one, many = fans.unmatched(project, cable)
         said = "%d conductor(s) of %s fanned in" % (len(got), cable.upper())
         if before:
