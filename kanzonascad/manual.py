@@ -1866,8 +1866,8 @@ with (OK) after their level; right-click one and <b>Not OK (list it again)</b> t
 off. Each mark is kept in the project and is one step to undo.</li>
 <li><b>Several rows at once</b>: Shift+click selects a run of rows, Ctrl+click adds or takes
 off one row. Right-click one of the selected rows and <b>Mark 2 as OK</b> (with the number
-selected) marks them all in one step to undo; with marked rows shown, <b>Not OK</b> takes the
-mark off all those selected. A right-click on a row that isn't selected is for that row
+selected) marks them all in one step to undo; with marked rows shown, <b>Not OK 2 (list them
+again)</b> takes the mark off all those selected. A right-click on a row that isn't selected is for that row
 alone, and a click with Shift or Ctrl only selects (a plain click still goes to the
 problem).</li>
 <li><b>Checks</b> (the button at the head of the panel) ticks each check on or off for this
