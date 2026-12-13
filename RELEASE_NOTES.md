@@ -6,6 +6,16 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.8
+
+**New**
+- Add leader: more arrows to one leader's note. Select the leader, right-click, Add leader,
+  then click where each arrow points. Remove leader takes an added one off.
+- A leader's note can wrap: double-click it and set a Wrap width, or drag the grip past the
+  note's end. Words go to the next line at that width.
+- Justify a leader's note Left, Center or Right in the same window.
+- A dashed polygon has a grip in the middle of each side: drag it to move that whole side.
+
 ## 0.37.7
 
 **New**

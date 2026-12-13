@@ -42,6 +42,8 @@ CAD = {
     "MTEXT": "A note of several lines in a box.",
     "USETITLEBLOCK": "Makes the selected drawing the project's title block.",
     "LEADER": "An arrow with a note at its end (a balloon too).",
+    "LEADERADD": "Adds another arrow to a leader's note, from each point you click.",
+    "LEADERREMOVE": "Takes an added arrow off a leader (its first arrow stays).",
     "DASHBOX": "A dashed outline around devices that go together, with an optional name.",
     "DETAIL": "A detail view: part of a sheet shown larger, here or on another sheet, with "
               "its callout.",

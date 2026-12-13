@@ -619,18 +619,7 @@ class Polyline(Entity):
             return self.copy(points=pts)
         # a side's middle: the side moves straight out or in by as far as the grip went across
         # it (a rectangle stays one: longer or shorter)
-        k = i - n
-        j = (k + 1) % n
-        a, b = self.points[k], self.points[j]
-        L = G.dist(a, b)
-        if L < 1e-12:
-            return self.copy(points=pts)
-        nx, ny = -(b[1] - a[1]) / L, (b[0] - a[0]) / L
-        m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        d = (p[0] - m[0]) * nx + (p[1] - m[1]) * ny
-        pts[k] = [a[0] + nx * d, a[1] + ny * d]
-        pts[j] = [b[0] + nx * d, b[1] + ny * d]
-        return self.copy(points=pts)
+        return self.copy(points=side_moved(self.points, i - n, p))
 
     def _map(self, fn, factor=1.0, **_kw):
         if self.dash:
@@ -1566,6 +1555,25 @@ class Dimension(Composite):
 
 MTEXT_ATTACH = ("TL", "TC", "TR", "ML", "MC", "MR", "BL", "BC", "BR")     # (DXF's 1-9)
 LINE_STEP = 1.6667          # a line of text's step, as a share of its height (AutoCAD's)
+LEADER_JUSTIFY = ("left", "center", "right")
+
+
+def side_moved(points, k, p):
+    """points with the side from corner k to the next (closing round) moved straight out or in,
+    both its corners, by as far as p is across it from its middle: a side's middle grip."""
+    n = len(points)
+    pts = [list(q) for q in points]
+    j = (k + 1) % n
+    a, b = points[k], points[j]
+    L = G.dist(a, b)
+    if L < 1e-12:
+        return pts
+    nx, ny = -(b[1] - a[1]) / L, (b[0] - a[0]) / L
+    m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    d = (p[0] - m[0]) * nx + (p[1] - m[1]) * ny
+    pts[k] = [a[0] + nx * d, a[1] + ny * d]
+    pts[j] = [b[0] + nx * d, b[1] + ny * d]
+    return pts
 
 
 def wrap_lines(text, height, width):
@@ -1866,17 +1874,28 @@ class Leader(Composite):
     """A leader (AutoCAD's LEADER and MLEADER in one): an arrow at points[0] pointing at
     something, a line through the other points, and at its end a note (text, several lines
     split by newlines) or a balloon (a circle with an item number, as a bill of materials
-    uses). height: its text height in drawing units (paper-sized, as a dimension's)."""
+    uses). height: its text height in drawing units (paper-sized, as a dimension's).
+    extra: more arrows to the same note (AutoCAD's Add leader; the owner, Dec 13 2026: "I
+    need to be able to add additional leaders"), each its points from its arrow's tip, its
+    line running on to the note's end (points[-1]). width: the width its note wraps to, word
+    by word (0: only at its newlines), in drawing units, paper-sized; just: its lines left,
+    center or right in that width ("" : toward the landing, as before; the owner: "wrap and
+    justify the text")."""
     kind = "leader"
-    __slots__ = ("points", "text", "balloon", "height", "_parts")
+    __slots__ = ("points", "text", "balloon", "height", "extra", "width", "just", "_parts")
 
-    def __init__(self, points, text="", balloon=False, height=0.1, **kw):
+    def __init__(self, points, text="", balloon=False, height=0.1, extra=(), width=0.0,
+                 just="", **kw):
         kw.setdefault("layer", "DIMENSIONS")
         super().__init__(**kw)
         self.points = [_pt(q) for q in points]
         self.text = str(text or "")
         self.balloon = bool(balloon)
         self.height = float(height)
+        self.extra = [[_pt(q) for q in arm] for arm in (extra or ()) if arm]
+        w = float(width or 0.0)
+        self.width = w if math.isfinite(w) and w > 0 else 0.0
+        self.just = just if just in LEADER_JUSTIFY else ""
         self._parts = None
 
     def _data(self):
@@ -1885,12 +1904,19 @@ class Leader(Composite):
             d["text"] = self.text
         if self.balloon:
             d["balloon"] = True
+        if self.extra:
+            d["extra"] = [[list(q) for q in arm] for arm in self.extra]
+        if self.width:
+            d["width"] = self.width
+        if self.just:
+            d["just"] = self.just
         return d
 
     @classmethod
     def _from(cls, d):
         return cls(d["points"], d.get("text", ""), d.get("balloon", False),
-                   d.get("height", 0.1), layer=d.get("layer", "DIMENSIONS"),
+                   d.get("height", 0.1), d.get("extra", ()), d.get("width", 0.0),
+                   d.get("just", ""), layer=d.get("layer", "DIMENSIONS"),
                    color=d.get("color"), id=d.get("id"))
 
     def side(self):
@@ -1901,8 +1927,32 @@ class Leader(Composite):
         a, b = self.points[-2], self.points[-1]
         return 1 if b[0] >= a[0] else -1
 
+    def note_lines(self):
+        """Its note's lines: at its newlines, and wrapped to its width word by word."""
+        return wrap_lines(self.text, self.height, self.width) or [""]
+
+    def note_span(self):
+        """(near, far): where its note's lines start and how far they may reach, along x
+        (far past near on the note's side): its width, else its longest line."""
+        h, sd = self.height, self.side()
+        end = self.points[-1]
+        near = end[0] + sd * h + sd * h * 0.3
+        w = self.width or max([text_width(t, h) for t in self.note_lines()] + [0.0])
+        return near, near + sd * w
+
+    @staticmethod
+    def _arrow(tip, nxt, h):
+        L = G.dist(tip, nxt)
+        if L <= 1e-9:
+            return None
+        ux, uy = (nxt[0] - tip[0]) / L, (nxt[1] - tip[1]) / L
+        s = min(h * 1.2, L * 0.5)
+        bx, by = tip[0] + ux * s, tip[1] + uy * s
+        w = s * 0.3
+        return Hatch([[tip, (bx - uy * w, by + ux * w), (bx + uy * w, by - ux * w)]], "SOLID")
+
     def parts(self):
-        """Its arrowhead, line, landing and note or balloon, placed (kept until it changes)."""
+        """Its arrowheads, lines, landing and note or balloon, placed (kept until it changes)."""
         if self._parts is not None:
             return self._parts
         h, pts = self.height, self.points
@@ -1910,16 +1960,16 @@ class Leader(Composite):
         if len(pts) >= 2:
             out.append(Polyline(pts, False))
             # a closed arrowhead at the first point, along the first segment
-            tip, nxt = pts[0], pts[1]
-            L = G.dist(tip, nxt)
-            if L > 1e-9:
-                ux, uy = (nxt[0] - tip[0]) / L, (nxt[1] - tip[1]) / L
-                s = min(h * 1.2, L * 0.5)
-                bx, by = tip[0] + ux * s, tip[1] + uy * s
-                w = s * 0.3
-                out.append(Hatch([[tip, (bx - uy * w, by + ux * w),
-                                   (bx + uy * w, by - ux * w)]], "SOLID"))
+            head = self._arrow(pts[0], pts[1], h)
+            if head is not None:
+                out.append(head)
             end, sd = pts[-1], self.side()
+            for arm in self.extra:
+                run = list(arm) + [end]
+                out.append(Polyline(run, False))
+                head = self._arrow(run[0], run[1], h)
+                if head is not None:
+                    out.append(head)
             land = (end[0] + sd * h, end[1])          # (a short level landing)
             out.append(Line(end, land))
             if self.balloon:
@@ -1929,14 +1979,16 @@ class Leader(Composite):
                 if self.text:
                     out.append(Text(c, self.text.splitlines()[0], h, 0.0, "center", "middle"))
             elif self.text:
-                lines = self.text.splitlines() or [""]
-                x = land[0] + sd * h * 0.3
-                step = h * 1.6667
+                lines = self.note_lines()
+                near, far = self.note_span()
+                lo, hi = min(near, far), max(near, far)
+                just = self.just or ("left" if sd > 0 else "right")
+                x = {"left": lo, "center": (lo + hi) / 2, "right": hi}[just]
+                step = h * LINE_STEP
                 y0 = land[1] + (len(lines) - 1) * step / 2
                 for i, line in enumerate(lines):
                     if line.strip():
-                        out.append(Text((x, y0 - i * step), line, h, 0.0,
-                                        "left" if sd > 0 else "right", "middle"))
+                        out.append(Text((x, y0 - i * step), line, h, 0.0, just, "middle"))
         for e in out:
             e.layer, e.color = self.layer, self.color
         self._parts = out
@@ -1944,20 +1996,68 @@ class Leader(Composite):
 
     def _compute_snaps(self):
         out = [("end", self.points[0])] if self.points else []
+        out += [("end", arm[0]) for arm in self.extra]
         out += [("node", q) for q in self.points[1:]]
+        out += [("node", q) for arm in self.extra for q in arm[1:]]
         return out
 
+    def wraps(self):
+        """Whether it has a note with a width grip (a note, not a balloon)."""
+        return bool(self.text) and not self.balloon and len(self.points) >= 2
+
     def grips(self):
-        return list(self.points)
+        """Its points, then each added arrow's points, then (a note) its width: the far side
+        of its lines, dragged to set the width it wraps to."""
+        out = list(self.points) + [q for arm in self.extra for q in arm]
+        if self.wraps():
+            out.append((self.note_span()[1], self.points[-1][1]))
+        return out
 
     def with_grip(self, i, p):
-        pts = [list(q) for q in self.points]
-        pts[i] = list(p)
-        return self.copy(points=pts)
+        n = len(self.points)
+        if i < n:
+            pts = [list(q) for q in self.points]
+            pts[i] = list(p)
+            return self.copy(points=pts)
+        k = i - n
+        extra = [[list(q) for q in arm] for arm in self.extra]
+        for arm in extra:
+            if k < len(arm):
+                arm[k] = list(p)
+                return self.copy(extra=extra)
+            k -= len(arm)
+        # its width: as far past where its lines start as the grip went (a letter or so at
+        # least: never inside out)
+        near, _far = self.note_span()
+        w = max((p[0] - near) * self.side(), self.height)
+        return self.copy(width=w)
+
+    def with_arm(self, tip):
+        """It with another arrow, from tip straight to its note (AutoCAD's Add leader)."""
+        return self.copy(extra=[[list(q) for q in arm] for arm in self.extra] +
+                         [[list(tip)]])
+
+    def without_arm(self, k):
+        """It with its added arrow k taken off (Remove leader)."""
+        return self.copy(extra=[[list(q) for q in arm] for j, arm in enumerate(self.extra)
+                                if j != k])
+
+    def arm_near(self, p):
+        """The added arrow (its index) whose line passes nearest p, and how near: (k, d), or
+        None when it has none."""
+        best = None
+        end = self.points[-1] if self.points else None
+        for k, arm in enumerate(self.extra):
+            run = list(arm) + [end]
+            d = min(G.dist_to_segment(p, a, b) for a, b in zip(run, run[1:]))
+            if best is None or d < best[1]:
+                best = (k, d)
+        return best
 
     def _map(self, fn, **_kw):
         # (scaled, its text keeps its height: it is paper-sized)
-        return self.copy(points=[list(fn(q)) for q in self.points])
+        return self.copy(points=[list(fn(q)) for q in self.points],
+                         extra=[[list(fn(q)) for q in arm] for arm in self.extra])
 
 
 @_register
@@ -2218,7 +2318,7 @@ class DashPolygon(DashBox):
     dashed box of any shape, closed through its corners (points, three or more, picked one by
     one as a polyline's), round a device or a part of a drawing that isn't a rectangle. Its
     note, the device it belongs to, its height and its window are a dashed box's; dragging a
-    corner moves that corner alone."""
+    corner moves that corner alone, and the grip in the middle of a side moves that side."""
     kind = "dashpoly"
     __slots__ = ()
 
@@ -2249,12 +2349,27 @@ class DashPolygon(DashBox):
         a = self.points[self._top()]
         return (a[0], a[1] + self.height * 0.5)
 
+    def grips(self):
+        """Its corners, then the middle of each side (the owner, Dec 13 2026: "a middle
+        grabber on the dashed polygon, instead of just corners"), then its note's start and
+        its tag, as a box's."""
+        n = len(self.points)
+        mids = [((self.points[i][0] + self.points[(i + 1) % n][0]) / 2,
+                 (self.points[i][1] + self.points[(i + 1) % n][1]) / 2) for i in range(n)]
+        return list(self.points) + mids + DashBox.grips(self)[n:]
+
     def with_grip(self, i, p):
-        if i < len(self.points):
-            pts = [list(q) for q in self.points]
+        n = len(self.points)
+        pts = [list(q) for q in self.points]
+        if i < n:
             pts[i] = [p[0], p[1]]
             return self.copy(points=pts)
-        return DashBox.with_grip(self, i, p)
+        if i < 2 * n:
+            # a side's middle: the whole side, both its corners, moves straight out or in by
+            # as far as the grip went across it, staying parallel (asked: "Move the side")
+            return self.copy(points=side_moved(self.points, i - n, p))
+        # (its note and tag: a box's grips after its corners)
+        return DashBox.with_grip(self, i - n, p)
 
 
 def _window(shape, box):
@@ -4472,6 +4587,8 @@ def paper_scaled(e, f):
     if isinstance(e, Detail):
         # (its frame and what it shows keep their size on paper, as its title)
         return e.copy(height=e.height * f, factor=e.factor * f)
+    if isinstance(e, Leader):
+        return e.copy(height=e.height * f, width=e.width * f)    # (it wraps where it did)
     if isinstance(e, DashBox):
         # (its note's own height and its dashes' thickness too)
         return e.copy(height=e.height * f, text_h=e.text_h * f if e.text_h else None,
