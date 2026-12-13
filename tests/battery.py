@@ -11831,10 +11831,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if tb is not None and rnd.random() < 0.4:
             area = (tb[0] - 4.5 * k, tb[3], tb[2], tb[3] + 1.0 * k)
             for j in range(2):
-                y = tb[3] + (0.12 + 0.25 * j) * k
+                y = tb[3] + (0.125 + 0.25 * j) * k
                 paths.append([(tb[0] - 4.0 * k, y), (tb[2] - 0.2 * k, y)])
         else:
             y = page[1] + rnd.uniform(2.0, max(2.0, (page[3] - page[1]) / k - 1.5)) * k
+            # (on the 1/8" grid, as the battery's other drawing: a wire at any y left a
+            # symbol's pin, dropped on the grid later, a hair from it: seed 927, step 695)
+            y = page[1] + round((y - page[1]) / (0.125 * k)) * 0.125 * k
             if tb is not None and y - 1.2 * k < tb[3] and page[0] + 2.0 * k > tb[0]:
                 return
             area = (page[0], y - 1.2 * k, page[0] + 2.0 * k, y + 0.6 * k)
