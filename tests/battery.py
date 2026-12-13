@@ -4579,14 +4579,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if rnd.random() < 0.3 or (want == "wires" and tags_mod.wire_walk(s) is not None):
             return                      # (along the wires from a source: op_number_bus)
         win.renumber_sheet()
-        rows = {n: i for i, n in enumerate(s.row_labels())}
+        # (since 0.37.5, as AutoCAD Electrical: across then down line by line on the sheet as
+        # laid out, zones not counted; down then across down each ladder rung by rung, the
+        # ladders by the zone column they start in, then what is on no ladder down each zone
+        # column; along the wires with no source picked, across then down)
         cols = {n: i for i, n in enumerate(s.col_labels())}
+        ladders = s.ladders()
 
         def place(e):
+            x, y = s.unturn(e.pos[0], e.pos[1])
+            line = (round(-y, 6), round(x, 6))
+            if want != "down":
+                return line
+            for i, lad in enumerate(ladders):
+                rung = lad.rung_at(e.pos)
+                if rung is not None:
+                    z = s.zone_at(lad.a[0], lad.a[1])
+                    (ux, uy), _d = lad._axes()
+                    along = (e.pos[0] - lad.a[0]) * ux + (e.pos[1] - lad.a[1]) * uy
+                    return (cols.get(z[1], 0) if z else 0, 0, i, rung, round(along, 6))
             z = s.zone_at(e.pos[0], e.pos[1])
-            r, c = (rows.get(z[0], 0), cols.get(z[1], 0)) if z else (0, 0)
-            return (c, r, -e.pos[1], e.pos[0]) if want == "down" else \
-                (r, c, -e.pos[1], e.pos[0])
+            return (cols.get(z[1], 0) if z else 0, 1, 0) + line
         by = {}
         for e in s.inserts():
             if tags_mod.is_device(e) and not tags_mod.locked(e):
