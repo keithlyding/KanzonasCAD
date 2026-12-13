@@ -86,6 +86,40 @@ def ends(sheet, wires, q):
                                       t[1][0], t[1][1]))
 
 
+class Middle(M.Entity):
+    """The middle of the conductors' ends, offered as a Midpoint snap while Fan in/out asks
+    for the cable's point (the owner, Dec 12 2026: "I can't get it to snap in the very middle
+    of the wires"): halfway between the first and last end in conductor order. Snapping only:
+    it has no line of its own, so it gives no Nearest or Intersection and is never drawn."""
+
+    def __init__(self, a, b):
+        super().__init__()
+        self.mid = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+
+    def _compute_bbox(self):
+        x, y = self.mid
+        return (x, y, x, y)
+
+    def _compute_snaps(self):
+        return [("mid", self.mid)]
+
+    def distance(self, p):
+        return math.hypot(p[0] - self.mid[0], p[1] - self.mid[1])
+
+    def crosses(self, rect):
+        return False
+
+    def pieces(self):
+        return []
+
+
+def middle(items):
+    """A Middle for items (ends(...) pairs and Stubs, in conductor order), or None for fewer
+    than two."""
+    pts = [x.end if isinstance(x, Stub) else x[1] for x in items]
+    return Middle(pts[0], pts[-1]) if len(pts) >= 2 else None
+
+
 STUB = 0.25        # paper inches: the wire out from a connector's pin to its marker
 APART = 0.25       # paper inches at least between two markers of one connector
 NEAR = 1.5         # a connector's pins: each within this many times the closest spacing
@@ -225,9 +259,16 @@ def numbers(items):
     return [str(i) for i in range(1, len(items) + 1)]
 
 
-LANE = 0.125       # paper inches between two conductors' lines running side by side
 RUN = 0.5          # paper inches each conductor runs straight on from its marker at least
-                   # (room for its wire number there, wirenums.labels) before turning in
+                   # (room for its wire number there, wirenums.labels) before curving in
+CURVE = 8          # pieces at least of the polyline each conductor's curve is drawn with...
+TURN = 8.0         # ... more where it bends: no two pieces' ways more than this many degrees
+                   # apart at their ends
+JACKET = "Cable jacket"     # the block drawn where the conductors come together (its outer
+                            # sheath, hatched, with the cable's name and type)
+JACKET_L = 0.75    # inches: the jacket's length...
+JACKET_H = 0.125   # ... and width
+TAIL = 0.5         # inches: the cable's one line drawn on past the jacket
 
 
 def axis(points, q):
@@ -264,14 +305,12 @@ def way(wire_ends, pins, q):
 
 def routes(points, q, k, u=None):
     """[[point...]] a path from each of points (the markers) to q (the cable's point), drawn
-    as a cable fans in (the owner, Dec 4 2026: "go at 45s and straights ... Once the wires
-    come together, then it looks like one wire after that"; not across the connector, round
-    the outside of its pins): from its marker out sideways at 45 degrees to a lane of its own
-    (only when another marker or lane is in its way: one beside it nearer the point), straight
-    toward the point, then in at 45 degrees onto the line they all come together on, and on
-    from there as one, to q (in at 45 degrees, or square when q is too far to one side). Lanes are LANE apart on paper (k: the sheet's paper inch). None
-    when there isn't room for that between the markers and q: then straight lines are drawn.
-    u: the way toward q (else axis() of points)."""
+    as a cable fans in (the owner, Dec 12 2026, from a drawing of a harness: "the wires are
+    kind of wavy going in"): straight on the way toward q from its marker, RUN on paper past
+    the farthest marker (k: the sheet's paper inch), so they all start curving level, then a
+    smooth curve into q, arriving on the way toward q, as all the others do. None when q
+    isn't ahead of the markers: then straight lines are drawn. u: the way toward q (else
+    axis() of points)."""
     if not points:
         return []
     u = u or axis(points, q)
@@ -279,54 +318,51 @@ def routes(points, q, k, u=None):
     A = lambda p: p[0] * u[0] + p[1] * u[1]
     B = lambda p: p[0] * v[0] + p[1] * v[1]
     at = lambda a, b: (a * u[0] + b * v[0], a * u[1] + b * v[1])
-    g, eps = LANE * k, 1e-9 * max(k, 1.0)
+    eps = 1e-9 * max(k, 1.0)
     qa, qb = A(q), B(q)
-    mid = sum(B(p) for p in points) / len(points)
-    lanes = {}
-    order = sorted(range(len(points)), key=lambda i: (-A(points[i]), abs(B(points[i]) - qb)))
-    # (in the way: the lanes taken, and the markers ahead, nearer the point; kept by g-wide
-    # bucket, so a thousand conductors don't each look at all the others)
-    taken = {}
-
-    def put(x):
-        taken.setdefault(math.floor(x / g), []).append(x)
-
-    def clear(x):
-        c = math.floor(x / g)
-        return not any(abs(x - y) < g - eps for d in (-1, 0, 1) for y in taken.get(c + d, ()))
-    # (lanes are only ever taken: a marker starting from the same place, the same way, as one
-    # before goes on from the lane that one tried last, not from its own place again; the same
-    # lanes, without each of a column of markers trying every lane the others took)
-    tried = {}
-    for i in order:
-        b = B(points[i])
-        side = b - mid if abs(b - mid) > eps else b - qb
-        step = g if side >= 0 else -g
-        lane = tried.get((b, step), b)
-        while not clear(lane):
-            lane += step
-        tried[(b, step)] = lane
-        lanes[i] = lane
-        put(lane)
-        put(b)
-    lo, hi = min(lanes.values()), max(lanes.values())
-    tb = min(max(qb, lo), hi)                   # (the line they come together on)
-    out_end = {i: A(points[i]) + abs(lanes[i] - B(points[i])) for i in lanes}
-    need = max(out_end[i] + abs(lanes[i] - tb) for i in lanes)
-    last = qa - abs(qb - tb)                    # (from here in to q at 45 degrees)
-    if need > last + eps:
-        # (no room for that: the one line runs on level with q, then turns square into it)
-        last = qa
-    if need > last + eps:
+    far = max(A(p) for p in points)
+    front = far + RUN * k
+    if qa - front <= eps:
+        front = far             # (too near for the run: the curve starts at the markers)
+    if qa - front <= eps:
         return None
-    m = min(need + RUN * k, last)              # (where they all are one)
+    half = (qa - front) / 2.0
     out = []
-    for i, p in enumerate(points):
-        lane = lanes[i]
-        path = [p, at(out_end[i], lane), at(m - abs(lane - tb), lane), at(m, tb),
-                at(last, tb), q]
+    for p in points:
+        b = B(p)
+        path = [p] + [at(a_, b_) for a_, b_ in _curve(front, b, qa, qb, half)]
+        path[-1] = q
         out.append(_tidy(path, eps))
     return out
+
+
+def _curve(a0, b0, a1, b1, half):
+    """[(a, b)] points along a cubic Bezier from (a0, b0) to (a1, b1), its ends' handles half
+    along a: closer together where it bends more, no corner turning more than about TURN
+    degrees (a fixed number of pieces left a corner of 74 degrees on a curve twenty times as
+    far across as it is long)."""
+    def pt(t):
+        s_ = 1.0 - t
+        return (s_ ** 3 * a0 + 3 * s_ * s_ * t * (a0 + half) + 3 * s_ * t * t * (a1 - half) +
+                t ** 3 * a1, (s_ ** 3 + 3 * s_ * s_ * t) * b0 + (3 * s_ * t * t + t ** 3) * b1)
+
+    def tangent(t):
+        s_ = 1.0 - t
+        return math.atan2(6.0 * s_ * t * (b1 - b0),
+                          3 * s_ * s_ * half + 6 * s_ * t * (a1 - a0 - 2 * half) +
+                          3 * t * t * half)
+    ts = []
+
+    def split(t0, t1, depth):
+        if depth < 12 and abs(tangent(t1) - tangent(t0)) > math.radians(TURN):
+            m = (t0 + t1) / 2.0
+            split(t0, m, depth + 1)
+            split(m, t1, depth + 1)
+        else:
+            ts.append(t1)
+    for i in range(CURVE):
+        split(i / float(CURVE), (i + 1) / float(CURVE), 0)
+    return [pt(0.0)] + [pt(t) for t in ts]
 
 
 def _tidy(path, eps):
@@ -358,11 +394,13 @@ def items_way(items, q):
                     [x.start for x in items if isinstance(x, Stub)], q)
 
 
-def place(ed, project, sheet, defn, items, q, cable, layer=None):
+def place(ed, project, sheet, defn, items, q, cable, layer=None, jacket=None):
     """In edit ed: a marker of cable on each (wire, end) or Stub of items, numbered as
     numbers() says, and from each a line to q (the cable's point), as routes() draws them (a
     polyline each; straight lines when there isn't room), on layer (else the wire's); a
-    Stub's wire drawn first, from its pin. Returns [marker]."""
+    Stub's wire drawn first, from its pin. jacket: the Cable jacket block, put at q facing on
+    the way the fan runs (the cable's name and the type its other end's jacket has), with the
+    cable's one line on past it (TAIL), on the conductors' layer. Returns [marker]."""
     defn = M.ensure_block(ed, project, defn)
     if "SYMBOLS" not in project.layers:
         ed.layer("SYMBOLS", None, M.Layer("SYMBOLS", M.ADAPTIVE).to_dict())
@@ -385,7 +423,55 @@ def place(ed, project, sheet, defn, items, q, cable, layer=None):
             ed.add(sheet, M.Polyline(paths[j], layer=layer or w.layer))
         elif math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-9:
             ed.add(sheet, M.Line(p, q, layer=layer or w.layer))
+        line_layer = layer or w.layer
+    if jacket is not None and items and u is not None:
+        jd = M.ensure_block(ed, project, jacket)
+        at, ang = jacket_spot(q, u)
+        attrs = {"CABLE": cable, "CTYPE": cable_type(project, cable)}
+        ed.add(sheet, M.Insert(jd.name, at, ang, 1.0, False, attrs, jd, tag_h,
+                               layer="SYMBOLS"))
+        a = (q[0] + u[0] * JACKET_L, q[1] + u[1] * JACKET_L)
+        ed.add(sheet, M.Line(a, (a[0] + u[0] * TAIL, a[1] + u[1] * TAIL), layer=line_layer))
     return out
+
+
+def jacket_spot(q, u):
+    """(insertion point, angle) of the jacket from q on the way u: across or up, so its name
+    reads above it and its type below whichever way the cable runs (turned round, both were
+    upside down under it)."""
+    if abs(u[0]) >= abs(u[1]):
+        ang = 0.0
+    else:
+        ang = 90.0
+    back = (u[0] < 0) if ang == 0.0 else (u[1] < 0)
+    return ((q[0] + u[0] * JACKET_L, q[1] + u[1] * JACKET_L) if back else q), ang
+
+
+def is_jacket(e):
+    return isinstance(e, M.Insert) and e.block == JACKET
+
+
+def jackets(project, cable):
+    """[(sheet, jacket)] of cable (its name, any case)."""
+    c = cable.strip().upper()
+    return [(s, e) for s in project.sheets for e in s.inserts()
+            if is_jacket(e) and e.attrs.get("CABLE", "").strip().upper() == c]
+
+
+def cable_type(project, cable):
+    """The type a jacket of cable already shows (its other end's), else ""."""
+    for _s, e in jackets(project, cable):
+        t = e.attrs.get("CTYPE", "").strip()
+        if t:
+            return t
+    return ""
+
+
+def old_marker(defn):
+    """A project's Fan in/out marker as it was before 0.37.6: a circle (it looked like a
+    terminal, the owner, Dec 12 2026)."""
+    return defn is not None and len(defn.entities) == 1 and \
+        isinstance(defn.entities[0], M.Circle)
 
 
 def unmatched(project, cable):

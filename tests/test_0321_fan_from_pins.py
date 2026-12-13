@@ -138,13 +138,15 @@ class FanFromPinsTest(unittest.TestCase):
         # (top to bottom: the far pin's outside the near one's, so they don't cross: pin 2,
         # top right, outermost; pin 1, top left, next; then 4, then 3)
         self.assertEqual(sorted(at, key=lambda n: -at[n][1]), ["2", "1", "4", "3"])
-        self.assertEqual(len(new), 12)
+        # (4 wires, 4 markers, 4 lines, the jacket and the cable's line past it)
+        self.assertEqual(len(new), 14)
         self.v.undo()
         self.assertEqual(set(self.s.entities), before)
 
-    def test_the_lines_come_together_at_45_degrees(self):
-        # (the owner's picture, Dec 4 2026: the port's markers in a column, the lines straight
-        # on toward the point, in at 45 degrees onto the middle one's, and on as one)
+    def test_the_lines_curve_in(self):
+        # (the owner's harness drawing, Dec 12 2026: the port's markers in a column, the lines
+        # straight on from them, then curving into the point, the middle pin's straight in)
+        from tests import battery
         e = self.master(center_pin=True)
         pins = e.pin_points()
         before = set(self.s.entities)
@@ -152,30 +154,16 @@ class FanFromPinsTest(unittest.TestCase):
         self.fan([pins[0][1]], q, "W505")
         new = [x for i, x in self.s.entities.items() if i not in before]
         at = check_port(self, pins[:5], new, q, (1.0, 0.0), self.s.k())
-        paths = {}
-        for x in new:
-            if isinstance(x, M.Polyline) and not isinstance(x, M.Wire):
-                n = next(n for n, m in at.items() if G.dist(m, x.points[0]) < 1e-9)
-                paths[n] = [tuple(round(c, 9) for c in p) for p in x.points]
-        five = at["5"]
-        self.assertAlmostEqual(five[1], 11.0, places=9)          # (the middle pin's: level)
-        merge = None
-        for n, ps in paths.items():
-            m = at[n]
-            d = abs(m[1] - 11.0)
-            self.assertEqual(ps[-1], (16.0, 11.0))
-            if d < 1e-9:
-                continue
-            # (straight on, in at 45 degrees, then along the middle line)
-            self.assertEqual(len(ps), 4, (n, ps))
-            self.assertAlmostEqual(ps[1][1], m[1], places=9)
-            self.assertAlmostEqual(ps[2][0] - ps[1][0], d, places=9)
-            self.assertAlmostEqual(ps[2][1], 11.0, places=9)
-            merge = ps[2] if merge is None else merge
-            self.assertEqual(ps[2], merge, "they come together at one place")
-        self.assertNotIn("5", paths)                             # (pin 5's: a straight line)
-        self.assertAlmostEqual(merge[0] - max(m[0] for m in at.values()),
-                               2 * fans.APART * self.s.k() + fans.RUN * self.s.k(), places=9)
+        self.assertAlmostEqual(at["5"][1], 11.0, places=9)       # (the middle pin's: level)
+        self.assertEqual(battery.fan_lines(new, at, q, (1.0, 0.0), self.s.k(), "W505"),
+                         "curved")
+        curves = [x for x in new if isinstance(x, M.Polyline) and not isinstance(x, M.Wire)]
+        self.assertEqual(len(curves), 4)                         # (pin 5's: a straight line)
+        for x in curves:
+            # (straight on RUN past the column, then curving)
+            self.assertAlmostEqual(x.points[1][0] - max(m[0] for m in at.values()),
+                                   fans.RUN * self.s.k(), places=9)
+            self.assertGreater(len(x.points), 6)
 
     def test_the_wire_numbers_stand_by_their_markers(self):
         # (the owner, Dec 4 2026: a port's wire numbers printed over each other on its short

@@ -2608,11 +2608,10 @@ wires of the conductors (or start it with them selected), then click the cable's
 they meet. Each wire's end nearer that point gets a <b>Fan in/out marker</b> showing its
 conductor number, 1, 2, 3... from the left-hand side as seen going toward the point (top to
 bottom for wires coming in from the left), and from each marker a line to the point, drawn as a
-cable fans in: straight on the way the wires run, in at 45 degrees onto the line they all come
-together on, and on from there as one line (turning square into the point when it is off to
-one side). When the wires are spread wider than they are from the point, the lines go straight
-to it instead. Each conductor's wire number stands just past its marker, over its line toward
-the point, so a port's numbers never print over each other.
+cable fans in: straight on the way the wires run for half an inch past the farthest marker,
+then curving into the point (see The cable jacket below). When the point isn't ahead of the
+markers, the lines go straight to it instead. Each conductor's wire number stands just past its
+marker, over its line toward the point, so a port's numbers never print over each other.
 Then type the cable's name, or press Enter for the one offered: a cable waiting for its other
 end on another sheet, else the next free <b>W</b> with the page and two digits (W2101 on page
 21). At the cable's other end, do the same with the same name: the two markers of one cable
@@ -2631,6 +2630,21 @@ then straight, the pins farther from the cable passing outside the nearer ones, 
 never cross the port or each other; from the column the lines go on to the point as above. A
 pin that already has a wire is left out: select that wire instead. Pins and wires can be
 mixed; then the conductors are numbered 1, 2, 3... in order.</li>
+<li><b>The cable jacket</b> (Fan in/out): where the conductors come together, a <b>Cable
+jacket</b> is drawn on from the cable's point, a hatched box like a cable's outer sheath, with
+the cable's name over it and its type under it, and past it the cable's one line, half an inch
+long. Draw that line on to the cable's other end, or stretch it with its grip. The jacket
+isn't a part on the bill of materials.</li>
+<li><b>Cable type</b> (Fan in/out): select the jacket and type its Cable type in the Properties
+panel (12C #14 TC). The jacket at the cable's other end takes the type the first one has.</li>
+<li><b>The marker shows only its number</b> (Fan in/out): no circle, so it doesn't look like a
+terminal. A project made before 0.37.6 still has the circle on its markers until Fan in/out
+next runs in it; then every marker in it shows only its number.</li>
+<li><b>The middle of the wires</b> (Fan in/out): while Fan in/out asks for the cable's
+point, the middle of the conductors' ends is a <b>Midpoint</b> snap: halfway between the first
+and last end, at the end of the wires nearer the cursor. To put the point off to the side and
+level with that middle, tick Midpoint and <b>Extension</b> in Object snap, hover over the
+middle, then move along the way the wires run: the point stays in line with it.</li>
 <li>Project properties, Schematic: <b>Number wires</b> (on to start) and the height of wire
 numbers and cross-references.</li>
 </ul>

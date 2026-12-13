@@ -6,6 +6,20 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.6
+
+**Changed**
+- Fan in/out is drawn like a harness drawing: the conductors curve into the cable's point, a
+  hatched cable jacket with the cable's name over it and its type under it, then the cable's
+  one line to draw on to its other end.
+- The Fan in/out marker shows only its conductor number: its circle looked like a terminal.
+  An older project's markers change the next time Fan in/out runs in it.
+
+**New**
+- Fan in/out: while it asks for the cable's point, the middle of the selected wires' ends is a
+  Midpoint snap. With Extension on too, you can put the point off to the side, level with the
+  middle.
+
 ## 0.37.5
 
 **WARNING: this version can change your tag and wire numbers.** The next time a sheet is

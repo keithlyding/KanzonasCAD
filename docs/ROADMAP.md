@@ -857,6 +857,20 @@ nobody understands).
   ending on a fan marker shows its number just past the marker, over its line; fans.RUN made
   half an inch so the number fits before the lines turn). Same day, for 0.32.3: Move refuses
   leaving a wire's run through a pin ("B").
+- Fan in/out's middle snap (0.37.6; owner, Dec 12 2026: "can the fan in/fan out be able to
+  snap to the center point of the wires? Right now, I can't get it to snap in the very middle
+  of the wires"): while it asks for the cable's point, the middle of the conductors' ends
+  nearer the cursor is a Midpoint snap (fans.Middle through `FanCmd.drawn`), picked up for
+  Extension like any midpoint. A cable as a part on the bill of materials was proposed the
+  same day, waiting for the owner's choice.
+- Fan in/out as a harness (0.37.6; owner, Dec 12 2026, the circle marker taken for a
+  terminal, then a harness drawing: "the wires are kind of wavy going in, and then there's a
+  rectangle with a hatch inside that looks like cable insulation, and then it would go to
+  just one wire. Then I could either continue it on that sheet with the one wire to the fan
+  out, or I could do a source arrow and go to another sheet"). Asked: curves, not the 45s of
+  Dec 4 (A); the marker its number alone (A); cable arrows for the other sheet (A, next, as a
+  release of its own: a cable isn't a wire, so the wire arrows don't fit); the jacket showing
+  the cable's name and type (A). fans.routes, fans._curve, the Cable jacket symbol.
 - Simplify (0.35; owner, Dec 8 2026: "when I pull drawings from manufacturers websites, some
   of their drawings have so much unneeded detail. I have to manually go in and delete lines and
   stuff"). Asked what goes: duplicates and overlaps, small details, inside detail (outline

@@ -929,63 +929,87 @@ UNREAD = object()       # (a Properties panel field the battery doesn't read fro
 MAX_K = 100.0
 
 
-def fan_lines(new, ms, q, u, k):
+def fan_lines(new, ms, q, u, k, cable=None):
     """Checks the lines Fan in/out drew from its markers ms ({number: point}) to the cable's
     point q (u: the way toward it, along x or y), worked out from the markers and q, not from
-    fans.py (the owner, Dec 4 2026: "go at 45s and straights ... Once the wires come
-    together, then it looks like one wire after that"): one line from each marker to q, its
-    pieces along u or at 45 degrees and never back, the last one square into q when q is off
-    to the side; all coming together at one place and on from there as one. When there isn't
-    room for that (the markers spread wider than they are from q), straight lines. Returns
-    "routed" or "straight"."""
+    fans.py (the owner, Dec 12 2026, from a harness drawing: "the wires are kind of wavy going
+    in, and then there's a rectangle with a hatch inside that looks like cable insulation, and
+    then it would go to just one wire"): one line from each marker to q, never going back,
+    straight on from its marker, then curving in: all starting to curve level with each other,
+    each bending one way and then the other at most (an S, no wiggles), turning less than 30
+    degrees at any corner (a curve, not corners), closing on q from one side only and
+    arriving on the way toward q. When q isn't ahead of the markers, straight lines. Then the
+    jacket from q on the way u, upright, with the cable's name, and the cable's one line on
+    from its far end. Returns "curved" or "straight"."""
     A = lambda p: p[0] * u[0] + p[1] * u[1]
     B = lambda p: -p[0] * u[1] + p[1] * u[0]
-    paths = {}
+    paths, tails = {}, []
     for e in new:
         if isinstance(e, M.Wire) or not isinstance(e, (M.Line, M.Polyline)):
             continue
         pts = [e.p1, e.p2] if isinstance(e, M.Line) else list(e.points)
         n = next((n for n, m in ms.items() if G.dist(m, pts[0]) < 1e-9), None)
-        assert n is not None and n not in paths, "a line from no marker, or two from one"
+        if n is None:
+            tails.append(pts)
+            continue
+        assert n not in paths, "two lines from marker %s" % n
         assert G.dist(pts[-1], q) < 1e-6, "marker %s's line ends off the cable's point" % n
         paths[n] = pts
     assert set(paths) == set(ms), "markers without a line: %s" % sorted(set(ms) - set(paths))
-    bs = [B(m) for m in ms.values()]
-    tb = min(max(B(q), min(bs)), max(bs))
-    room = max(A(m) + abs(B(m) - tb) for m in ms.values()) <= A(q) + 1e-6 * k
-    if not room:
+    how = "straight"
+    if A(q) <= max(A(m) for m in ms.values()) + 1e-6 * k:
         assert all(len(ps) == 2 for ps in paths.values()), \
-            "no room to fan in at 45 degrees, yet not straight lines"
-        return "straight"
-    for n, ps in paths.items():
-        for i, (a, b) in enumerate(zip(ps, ps[1:])):
-            da, db = A(b) - A(a), B(b) - B(a)
-            last = i == len(ps) - 2
-            assert da > -1e-9 * k, "marker %s's line goes back" % n
-            assert abs(db) < 1e-9 * k or abs(abs(db) - da) < 1e-9 * k or (
-                last and abs(da) < 1e-9 * k), \
-                "marker %s's line neither straight, at 45 degrees nor square into the point" % n
-    # (together at one place: where the one farthest out first reaches the line they meet on,
-    # a corner or the middle of a run: in at 45 degrees onto that line and on at 45 degrees
-    # into q are one straight run when q is on it, seed 699)
-    far = max(ms, key=lambda n: abs(B(ms[n]) - tb))
-    meet = None
-    for a, b in zip(paths[far], paths[far][1:]):
-        ba, bb = B(a) - tb, B(b) - tb
-        if abs(ba) < 1e-9 * k:
-            meet = a
-        elif abs(bb) < 1e-9 * k:
-            meet = b
-        elif ba * bb < 0:
-            f = ba / (ba - bb)
-            meet = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
-        if meet is not None:
-            break
-    assert meet is not None, "the outermost line never reaches the others'"
-    for n, ps in paths.items():
-        assert any(G.dist_to_segment(meet, a, b) < 1e-9 * k for a, b in zip(ps, ps[1:])), \
-            "marker %s's line doesn't come together with the others" % n
-    return "routed"
+            "q isn't ahead of the markers, yet not straight lines"
+    else:
+        how = "curved"
+        starts = set()
+        for n, ps in paths.items():
+            m, eps = ms[n], 1e-9 * k
+            for a, b in zip(ps, ps[1:]):
+                assert A(b) - A(a) > -eps, "marker %s's line goes back" % n
+                # (closing on q from one side: never past it, never away from it)
+                assert abs(B(b) - B(q)) <= abs(B(a) - B(q)) + eps and \
+                    (B(b) - B(q)) * (B(a) - B(q)) >= -eps * eps, \
+                    "marker %s's line wanders off q's side" % n
+            if abs(B(m) - B(q)) <= eps:
+                continue                # (level with q: straight in)
+            assert abs(B(ps[1]) - B(m)) < eps, "marker %s's line doesn't start straight" % n
+            starts.add(round(A(ps[1]) / k, 6))
+            turns = []
+            for a, b, c in zip(ps, ps[1:], ps[2:]):
+                d1 = (b[0] - a[0], b[1] - a[1])
+                d2 = (c[0] - b[0], c[1] - b[1])
+                cross = d1[0] * d2[1] - d1[1] * d2[0]
+                dot = d1[0] * d2[0] + d1[1] * d2[1]
+                assert dot > math.cos(math.radians(30.0)) * math.hypot(*d1) * math.hypot(*d2), \
+                    "marker %s's line has a corner (a turn of 30 degrees or more)" % n
+                if abs(cross) > 1e-12 * k * k:
+                    turns.append(cross > 0)
+            assert sum(1 for x, y in zip(turns, turns[1:]) if x != y) <= 1, \
+                "marker %s's line wiggles" % n
+            # (arriving on the way toward q: its last piece at most half as steep as its
+            # steepest, flattening out into q)
+            slope = [abs(B(b) - B(a)) / max(A(b) - A(a), 1e-300) for a, b in zip(ps, ps[1:])]
+            assert slope[-1] <= 0.5 * max(slope), "marker %s's line comes in sideways" % n
+        assert len(starts) <= 1, "the lines don't start curving level: %s" % sorted(starts)
+    jk = [e for e in new if fans.is_jacket(e)]
+    assert len(jk) == 1, "%d cable jackets" % len(jk)
+    j = jk[0]
+    ang = math.radians(j.angle % 360.0)
+    ends = [j.pos, (j.pos[0] + math.cos(ang) * fans.JACKET_L,
+                    j.pos[1] + math.sin(ang) * fans.JACKET_L)]
+    want = [q, (q[0] + u[0] * fans.JACKET_L, q[1] + u[1] * fans.JACKET_L)]
+    assert any(G.dist(ends[0], a) < 1e-6 and G.dist(ends[1], b) < 1e-6
+               for a, b in (want, want[::-1])), "the jacket isn't from q on the way in"
+    # (its texts upright: across, or reading up)
+    assert j.angle % 360.0 in (0.0, 90.0), "the jacket turned %r" % j.angle
+    if cable is not None:
+        assert j.attrs.get("CABLE") == cable, "the jacket of %r" % j.attrs.get("CABLE")
+    far = (q[0] + u[0] * fans.JACKET_L, q[1] + u[1] * fans.JACKET_L)
+    assert len(tails) == 1 and G.dist(tails[0][0], far) < 1e-6 and \
+        A(tails[0][-1]) > A(far) and abs(B(tails[0][-1]) - B(far)) < 1e-6, \
+        "no cable line on from the jacket's far end: %r" % tails
+    return how
 
 
 def random_editing(log, out, ops, seed, drawing=None):
@@ -12092,8 +12116,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     "conductor %d at %r, not %r" % (c, m.pin_points()[0][1], want[c])
             typed = tuple(float(c) for c in fmt(q).split(","))
             how = fan_lines(new, {int(m.attrs["COND"]): m.pin_points()[0][1] for m in ms},
-                            typed, u, k)
-            BC.CHECKED["fan in/out: lines in at 45 degrees, together as one (%s)" % how] += 1
+                            typed, u, k, cable)
+            BC.CHECKED["fan in/out: lines curving in, the jacket and its line (%s)" % how] += 1
             after = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires())
             assert after == before_wires, "Fan in/out changed wires"
             return ws
@@ -12223,7 +12247,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # the long battery, 0.32.1, seed 7203, step 948)
         typed = tuple(float(c) for c in fmt(q).split(","))
         how = fan_lines(new, at, typed, u, k)
-        BC.CHECKED["fan in/out: lines in at 45 degrees, together as one (%s)" % how] += 1
+        BC.CHECKED["fan in/out: lines curving in, the jacket and its line (%s)" % how] += 1
         after = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires()
                        if w.id not in {x.id for x in stubs})
         assert after == before_wires, "Fan in/out changed wires drawn before"
@@ -13401,6 +13425,11 @@ def mixed_project(win):
     v.show_sheet(s.id)
     assert sorted(len(m) for m in fans.markers(p)["W990"].values()) == [2, 2], \
         "the fan in/out cable's ends"
+    # (0.37.6) a cable jacket at each end, the first one's type typed in Properties
+    js = fans.jackets(p, "W990")
+    assert len(js) == 2, "%d cable jackets" % len(js)
+    with p.edit("cable type") as ed:
+        ed.change(js[0][0], js[0][1].copy(attrs=dict(js[0][1].attrs, CTYPE="2C #16 TC")))
     # (0.21) a picture kept in the project (a logo), on the first sheet
     fileio.import_picture(p, p.sheets[0], picture_file(tempfile.mkdtemp()), (13.0, 8.0))
     # the project's numbering order down, then across, the first sheet across, then down of
