@@ -1175,9 +1175,9 @@ project needs one.
    and ByBlock pieces, line types, layers not printed, and a detail view's clip. Checked
    page by page against today's export (pixels, texts, links) and in the battery.
 7. **Bold and italic texts and notes, the whole text** (the owner, Dec 14 2026: "Put both on
-   the roadmap, whole text first"; not started). Today a text keeps its position, words,
+   the roadmap, whole text first"; done in 0.37.19). Before it a text kept its position, words,
    height, angle and alignment and a note also its width and attachment, with no font or
-   style, and a DXF's notes come in as plain words (`fileio.py`, ezdxf's plain_text). The
+   style, and a DXF's notes came in as plain words (`fileio.py`, ezdxf's plain_text). The
    plan: Bold and Italic switches for a text or note in the Properties panel (a selection of
    several set at once), drawn on screen, printed, in the PDF and written to DXF (a text
    style per combination); a battery step that sets them through Properties, the kind in

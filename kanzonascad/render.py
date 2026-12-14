@@ -28,7 +28,9 @@ MISSING_COLOR = "#ff8c00"        # devices without a footprint (missing_fp.py): 
 _font_cache = {}
 
 
-def text_font():
+def text_font(style=""):
+    """The font texts are drawn in, in style (model.STYLES: bold, italic); every style is
+    scaled by the plain font's capital height, so a bold text is as tall as a plain one."""
     f = _font_cache.get("font")
     if f is None:
         f = QFont()
@@ -40,24 +42,39 @@ def text_font():
         _font_cache["fm"] = fm
         # the text height is its capital letters' height
         _font_cache["cap"] = fm.capHeight() or fm.ascent() * 0.7
-    return f
+    if not style:
+        return f
+    got = _font_cache.get(("font", style))
+    if got is None:
+        got = QFont(f)
+        got.setBold("b" in style)
+        got.setItalic("i" in style)
+        _font_cache[("font", style)] = got
+        _font_cache[("fm", style)] = QFontMetricsF(got)
+    return got
 
 
-_advance = {}                   # text -> its advance in the font (pixels): texts repeat a lot
+def _metrics(style=""):
+    text_font(style)
+    return _font_cache[("fm", style)] if style else _font_cache["fm"]
 
 
-def measure(text, height):
-    text_font()
-    w = _advance.get(text)
+_advance = {}                   # (style, text) -> its advance in the font (pixels): texts repeat
+
+
+def measure(text, height, style=""):
+    fm = _metrics(style)
+    w = _advance.get((style, text))
     if w is None:
         if len(_advance) > 50000:
             _advance.clear()        # (a bound on memory: measured again as they come)
-        w = _advance[text] = _font_cache["fm"].horizontalAdvance(text)
+        w = _advance[(style, text)] = fm.horizontalAdvance(text)
     if w <= 0 and text.strip():
         # no font to measure with (Qt found none: the Windows unit-test runner's offscreen
         # mode measures every text as nothing): the model's estimate, so notes still wrap and
         # texts can still be clicked
-        return len(text) * height * M.TEXT_WIDTH_FACTOR
+        w = len(text) * height * M.TEXT_WIDTH_FACTOR
+        return w * M.BOLD_WIDER if "b" in style else w
     return w * height / _font_cache["cap"]
 
 
@@ -84,7 +101,7 @@ def text_transform(t):
 def text_path(t):
     """Outline of a Text entity in drawing units."""
     p = QPainterPath()
-    p.addText(QPointF(0, 0), text_font(), t.text)
+    p.addText(QPointF(0, 0), text_font(t.style), t.text)
     return text_transform(t).map(p)
 
 
@@ -94,10 +111,11 @@ def text_item(t):
     tallest to below its lowest, placed; draw_texts leaves out the ones off the screen).
     (Measured exactly, the 2,000 texts of a sheet moved at once took half again as long.)"""
     tr = text_transform(t)
-    text_font()
-    fm = _font_cache["fm"]
+    fm = _metrics(t.style)
     box = QRectF(-fm.maxWidth(), -fm.ascent() - fm.leading(),
                  fm.maxWidth() * (len(t.text) + 2), fm.height() + 2 * fm.leading())
+    if t.style:
+        return (tr, t.text, tr.mapRect(box), t.style)   # (a style only when it has one)
     return (tr, t.text, tr.mapRect(box))
 
 
@@ -135,21 +153,26 @@ def draw_texts(painter, items, color, outlines, view=None):
     if outlines:
         painter.setPen(Qt.NoPen)
         painter.setBrush(QBrush(color))
-        for tr, text, _box in items:
+        for it in items:
             p = QPainterPath()
-            p.addText(QPointF(0, 0), f, text)
-            painter.drawPath(tr.map(p))
+            p.addText(QPointF(0, 0), text_font(it[3]) if len(it) > 3 else f, it[1])
+            painter.drawPath(it[0].map(p))
         return
     painter.setPen(QPen(color))
     painter.setBrush(Qt.NoBrush)
     painter.setFont(f)
-    base = painter.worldTransform()
+    now = ""                    # (the style the painter's font is in: bold and italic texts
+    base = painter.worldTransform()     # carry theirs as a fourth item, text_item)
     origin = QPointF(0, 0)
-    for tr, text, box in items:
-        if view is not None and not view.intersects(box):
+    for it in items:
+        if view is not None and not view.intersects(it[2]):
             continue
-        painter.setWorldTransform(tr * base)
-        painter.drawText(origin, text)
+        style = it[3] if len(it) > 3 else ""
+        if style != now:
+            painter.setFont(text_font(style))
+            now = style
+        painter.setWorldTransform(it[0] * base)
+        painter.drawText(origin, it[1])
     painter.setWorldTransform(base)
 
 

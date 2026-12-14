@@ -145,14 +145,16 @@ _ARIAL = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 
 _ARIAL_CAP = 716                # its capital letters' height (a Text's height is theirs)
 
 
-def fixed_measure(text, height):
+def fixed_measure(text, height, style=""):
     """A text's width (drawing units) as Arial sets it, whatever fonts the computer has
-    (no kerning; a letter past "~" as wide as a digit)."""
+    (no kerning; a letter past "~" as wide as a digit); bold M.BOLD_WIDER times as wide
+    (italic Arial is as wide as plain)."""
     w = 0
     for ch in text:
         k = ord(ch) - 32
         w += _ARIAL[k] if 0 <= k < len(_ARIAL) else 556
-    return w * height / _ARIAL_CAP
+    w = w * height / _ARIAL_CAP
+    return w * M.BOLD_WIDER if "b" in style else w
 
 
 class same_everywhere:
@@ -6459,6 +6461,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return q[0 if key == "x" else 1]
         if key == "rotation":
             return e.angle
+        if key in ("bold", "italic"):
+            # (Dec 14 2026: a text's, multi-line text's or leader's note's)
+            return key[0] in e.style
         return UNREAD
 
     def op_outside():
@@ -6538,7 +6543,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         pick = [s.entities[e.id] for e in pick]
         kinds = {PP.kind_of(e) for e in pick}
         groups = [g.title() for g in win.props_panel.body.findChildren(QGroupBox)]
-        if len(kinds) > 1 and kinds != {"text", "mtext"}:
+        if len(kinds) > 1 and not kinds <= {"text", "mtext", "leader"}:
             assert groups == ["General"], "mixed kinds show %s" % groups
             BC.CHECKED["properties: mixed kinds show General"] += 1
         # what it shows, against the objects
@@ -6843,6 +6848,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                                    s)), \
                     "the panel shows %r after the change" % props_widget(key).text()
         BC.CHECKED["properties: a field set"] += 1
+        if key in ("bold", "italic"):
+            BC.CHECKED["properties: bold or italic set"] += 1
         BC.missing_right(win, p)
 
     def op_missing_fp():
@@ -13576,6 +13583,10 @@ def mixed_project(win):
                            just="center"))
         ed.add(s, M.Leader([(12, 9), (13, 10.5)], "1", balloon=True))
         ed.add(s, M.MText((1, 11), "NOTES:\nLINE TWO OF THE NOTE", 0.125, 0.0, "TL", 3.0))
+        # (Dec 14 2026: bold and italic, a whole text, note and leader's note)
+        ed.add(s, M.Text((1, 12), "CAUTION", 0.125, style="b"))
+        ed.add(s, M.MText((5, 12), "FIELD NOTE\nBY OTHERS", 0.125, style="i"))
+        ed.add(s, M.Leader([(14, 11), (15, 12)], "VERIFY IN FIELD", style="bi"))
         ed.add(s, M.Polyline([(17, 1), (19, 1), (19, 2), (17, 2)], True))
         ed.add(s, M.Hatch([[(17, 1), (19, 1), (19, 2), (17, 2)]], "ANSI31", 45.0, 0.125))
         ed.add(s, M.Hatch([[(17, 3), (18, 3), (18, 4), (17, 4)]], "SOLID", 0.0, 0.125))

@@ -1774,16 +1774,23 @@ label</b> (as its layer, shown or off: see Wire gauge and color), <b>Color in it
 project, shown or off: Wire color label), <b>Number placed</b> (As the sheet, Above the wire or
 In line: see Wire numbers) and its length.</li>
 <li><b>Text</b>: its wording and <b>Height</b> on paper (a multi-line note's lines are shown;
-double-click it to edit them).</li>
+double-click it to edit them), and <b>Bold</b> and <b>Italic</b>.</li>
+<li><b>Bold and Italic</b> (a text, a multi-line text and a leader's note) make the whole text
+bold, italic or both: on screen, printed, in a PDF, and in a DXF (as text styles using Arial
+Bold and Arial Italic, which AutoCAD reads). A bold text is a little wider, so a note that
+wraps may wrap again. Select texts, notes and leaders together and both ticks set them all in
+one step. Bold or italic for only part of a note is not available yet.</li>
 <li><b>Line</b>: its <b>Length</b> (kept from its first point) and
 <b>Angle</b>.</li>
 <li><b>Circle</b>: its <b>Radius</b>.</li>
-<li><b>Other kinds</b> (dimensions, hatches, leaders,
+<li><b>Leader</b>: its note's Bold and Italic (double-click it for the rest).</li>
+<li><b>Other kinds</b> (dimensions, hatches,
 dashed boxes, ladders, rail, duct, pictures, polylines, arcs) show General; double-click them
 for their own windows.</li>
 <li><b>Several selected</b>: a field they all have shows their one value, or <b>*varies*</b>
 when they differ (a tick half ticked, a list's first item); set it and it is set on all of
-them. Objects of different kinds show General only.</li>
+them. Objects of different kinds show General only, but for texts, multi-line texts and
+leaders together, which show Bold and Italic too.</li>
 <li>A change applies at once: a text or number typed when you press Enter or leave the field
 (not at every key), a number stepped with its arrows, the Up and Down keys or the mouse wheel
 at each step, a tick or a list when you click it. Each is one step: Undo takes it back, and
@@ -3138,7 +3145,8 @@ what you typed, the same Undo; a multi-line note keeps its top, middle or bottom
 properties...</b> (or More...) for its wording, height, angle and
 justification (a new justification moves the text around its insertion point; tick "Keep the
 text where it is", unticked to start, to move only the insertion point instead, which is where
-it snaps and turns around).</td></tr>
+it snaps and turns around). Bold and italic are ticked in the Properties panel (Ctrl+1); the
+edit box shows the text that way.</td></tr>
 <tr><td>Multiline text</td><td>MTEXT, MT, NOTE</td><td>One text of several lines (a note): click a
 corner of its box, then the opposite corner (its lines wrap at the box's width), or press
 Enter after the first corner for no wrapping; type the text in the box that opens (Enter starts
@@ -3150,8 +3158,9 @@ other side stays where it was (a note that didn't wrap takes the width you give 
 stops one text height from the other). <b>Double-click</b> it to change its text where it
 is (Enter starts a new line there, <b>Ctrl+Enter</b> keeps it, Esc drops it); right-click
 <b>Text properties...</b> changes its text, height, wrap width and the point it hangs from (top
-left ... bottom right). A DXF's or DWG's MTEXT
-comes in as one, and DXF export writes it as MTEXT.</td></tr>
+left ... bottom right); the Properties panel makes it bold or italic. A DXF's or DWG's MTEXT
+comes in as one (bold or italic when its text style's font is, or a font code makes all of it
+so), and DXF export writes it as MTEXT.</td></tr>
 <tr><td>Move</td><td>MOVE, M</td><td>Select, base point, second point. A wire end it leaves
 less than 0.01" from a pin or another wire is put on it (never onto a pin or wire the same
 wire already reaches: a wire shorter than that keeps its length). A move that would leave a wire running
@@ -3749,7 +3758,8 @@ and says something about it: AutoCAD's leader and multileader in one. Pick the a
 the next number (one more than the highest balloon in the project), or type your own. The note
 or balloon sits at the end of a short level landing, on the side the last line points to.
 Double-click a leader to change its note (several lines), switch between note and balloon, or
-change its text height; its grips move the arrow and each bend. Its text is paper-sized, like a
+change its text height (the Properties panel makes its note bold or italic); its grips move
+the arrow and each bend. Its text is paper-sized, like a
 dimension's (Project properties, dimension text height), and it goes on layer DIMENSIONS.
 Leaders and multileaders in a DXF or DWG come in as leaders (a multileader's note or balloon
 number with it; a DWG's multileaders aren't readable yet).</li>

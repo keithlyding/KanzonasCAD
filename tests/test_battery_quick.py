@@ -30,8 +30,8 @@ class QuickBatteryTest(unittest.TestCase):
         big.setPointSize(font.pointSize() + 5 if font.pointSize() > 0 else 15)
         APP.setFont(big)
 
-        def wider(text, height):            # (another computer's font: wider letters)
-            return len(text) * height * 0.9
+        def wider(text, height, style=""):  # (another computer's font: wider letters)
+            return len(text) * height * (1.0 if "b" in style else 0.9)
         try:
             with mock.patch.object(render, "measure", wider), \
                     mock.patch.object(M, "TEXT_MEASURE", wider):
