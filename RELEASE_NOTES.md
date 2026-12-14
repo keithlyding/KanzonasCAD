@@ -6,6 +6,18 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.13
+
+**New**
+- Exported PDFs are about a third of the size, and you can search them: the text on the
+  sheets is written as real text instead of drawn letter shapes, so Ctrl+F in your PDF
+  reader finds a wire number or a tag, and text can be copied out. A 32-sheet project went
+  from 15 MB to 5 MB. Printing is unchanged.
+
+**Fixed**
+- Lock numbers no longer locks a device that has no tag yet (as it already left a wire with
+  no number alone), so numbering still gives it one.
+
 ## 0.37.12
 
 **Fixed**

@@ -1420,7 +1420,7 @@ whole project</b> or <b>These sheets</b>. <b>Unlock</b> in the same window gives
 numbering: a tag locked on another page's number (its sheet moved since) takes its sheet's page
 then, its count kept when free. It is the same lock as a device's <b>Lock this tag</b> and a wire's <b>Lock this
 number</b> (double-click it), which lock one at a time; new wires and devices still get
-numbers. (Freeze cross-references, below, is for a sheet's cross-reference text only.)</li>
+numbers, and so do a wire with no number and a device with no tag: they aren't locked. (Freeze cross-references, below, is for a sheet's cross-reference text only.)</li>
 <li>Contacts take their device's tag (next section); symbols without a tag prefix get no
 tag.</li>
 <li>Behind each tag, every device also has a hidden identity that survives renaming, so
@@ -4144,6 +4144,10 @@ place outside the zones, to the middle of sheet 2). A reference to a sheet
 that isn't in the PDF has no link. (The links need the pypdf library, part of the installed
 and portable programs; run from source without it, the PDF is written without links and the
 command line says so.)</li>
+<li><b>Text in the PDF</b>: the sheets' words are written as text in an embedded font, not as
+drawn letter shapes, so you can search the PDF (Ctrl+F in your PDF reader: a wire number,
+a tag) and copy text out of it, and the file is about a third of the size. Printing still
+draws the letters as shapes.</li>
 <li><b>When a file can't be written</b> (any export: PDF, DXF, a report saved as CSV or Excel,
 the pull list, Print into a PDF file): a message says so and why. Most often the file is open
 in another program: Adobe Acrobat or Reader, or Excel, keeps a file it shows locked on Windows,

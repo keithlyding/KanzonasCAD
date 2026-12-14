@@ -208,6 +208,26 @@ def manual_gaps(win):
     return gaps
 
 
+def system_fonts():
+    """Windows' own Arial loaded where Qt's offscreen platform loads no system font (the unit
+    tests on Windows, and the self-test of the PortableApps.com package there: their text came
+    out in the icon font, every letter its glyph 0), and the text font measured again with it.
+    The program on its own platform has the system's fonts; so does offscreen on Linux.
+    Returns whether it loaded Arial."""
+    if sys.platform != "win32":
+        return False
+    from PySide6.QtGui import QFontDatabase, QGuiApplication
+    if QGuiApplication.platformName() != "offscreen" or "Arial" in QFontDatabase.families():
+        return False
+    path = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "arial.ttf")
+    if QFontDatabase.addApplicationFont(path) < 0:
+        raise AssertionError("Arial couldn't be loaded from %s" % path)
+    from . import render
+    render._font_cache.clear()
+    render._advance.clear()
+    return True
+
+
 def _peak_mb():
     try:
         if sys.platform.startswith("win"):
@@ -837,6 +857,26 @@ def run(log_path):
         return "%s, cap height %.1f px of %d, reference line %.2f\"" % (
             fam, cap, render.FONT_PX, w)
     log.check("text font", text_font)
+
+    def pdf_text():
+        """A PDF's texts are text (0.37.13): exported and read back, its words are there, as
+        a PDF reader's Find finds them, on each computer's own fonts (system_fonts)."""
+        from PySide6.QtGui import QFontInfo
+        from . import pdf_import, render
+        loaded = system_fonts()
+        q = M.Project.new()
+        with q.edit("x") as ed:
+            ed.add(q.sheets[0], M.Text((2.0, 2.0), "CR101 SEARCH", 0.125))
+        pdf = os.path.join(tmp, "text.pdf")
+        assert fileio.export_pdf(q, pdf, links=False) == 1
+        ents, _rep = pdf_import.read_pdf(pdf)
+        words = {w for e in ents if isinstance(e, M.Text) for w in e.text.split()}
+        assert {"CR101", "SEARCH"} <= words, "the PDF's text read back as %r" % sorted(words)[:8]
+        return "read back in %s%s, %d bytes" % (
+            QFontInfo(render.text_font()).family(),
+            " (loaded: the offscreen platform has no system font)" if loaded else "",
+            os.path.getsize(pdf))
+    log.check("PDF texts as text", pdf_text)
     log.check("speed budget (60,000-line sheet)", big_sheet)
 
     def collector_pauses():

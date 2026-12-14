@@ -8501,6 +8501,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         BC.CHECKED["a symbol moved onto another wire: off its old one, joined back up "
                    "(%s)" % how] += 1
 
+    # (a Paste that moved what Cut took, not a copy: BC.copies_blank is for copies, and
+    # op_paste_same_place checks its names were kept; seed 371301, step 377: a cable's
+    # marker cut and pasted kept its name, as 0.37.12 has it)
+    pasted_cut = [False]
+
     def op_paste_same_place():
         # (0.26, the owner: "pressing Enter instead of clicking drops the pasted objects at the
         # exact coordinates they were copied from": copied on this sheet, pasted with Enter on
@@ -8521,6 +8526,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # connector's name, a typed tag and a device's identity are what they were)
         cut = rnd.random() < 0.3
         kept = sorted(BC.moved_names(ents)) if cut else None
+        pasted_cut[0] = cut
         if cut:
             if not win.copy_clip(cut=True):
                 return
@@ -13093,12 +13099,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # (BATTERY_DUMP_AT=N: the project as it is before step N, to look into a failure)
                 p.save(os.path.join(out, "before-step-%d.kzcad" % i), backups=0)
             top = p.undo_stack[-1] if p.undo_stack else None
+            pasted_cut[0] = False
             fn()
             s = v.sheet()
             v.set_selection(set())
             if p.undo_stack and p.undo_stack[-1] is not top:
                 BC.leftovers_not_taken(p, p.undo_stack[-1])
-                BC.copies_blank(p, p.undo_stack[-1])
+                if not (name == "paste_same_place" and pasted_cut[0]):
+                    BC.copies_blank(p, p.undo_stack[-1])
                 BC.stretched_clear_of_pins(p, p.undo_stack[-1],
                                            drag=name in ("wire_run", "grips", "stretch"))
             BC.arrows_follow_sources(p)
