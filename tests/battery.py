@@ -9098,12 +9098,39 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if dlg.all is not None:
                 dlg.all.setChecked(rnd.random() < 0.7)
             return QDialog.Accepted
+        # (a panel jumper is a run too, with a window of its own: left unanswered it waited
+        # for a click and the quick battery never ended, #261's seeds 11 and 12)
+        typed = {}
+
+        def answer_jumper(dlg):
+            typed["poles"] = rnd.randint(2, 12)
+            dlg.poles.setValue(typed["poles"])
+            if rnd.random() < 0.3:
+                dlg.pitch.setText(rnd.choice(["0.2", "5.2mm", "0.25"]))
+            if rnd.random() < 0.3:
+                dlg.width.setText(rnd.choice(["0.2", "0.15", "6mm"]))
+            typed["CAT"] = rnd.choice(["", "FBS 2-5", "PN-%d" % rnd.randint(1, 9)])
+            dlg.edits["CAT"].setText(typed["CAT"])
+            if dlg.all is not None:
+                dlg.all.setChecked(rnd.random() < 0.7)
+            return QDialog.Accepted
         real = dialogs.RunPropertiesDialog.exec
+        real_jumper = dialogs.JumperPropertiesDialog.exec
         dialogs.RunPropertiesDialog.exec = answer
+        dialogs.JumperPropertiesDialog.exec = answer_jumper
         try:
             win.edit_attributes(e)
         finally:
             dialogs.RunPropertiesDialog.exec = real
+            dialogs.JumperPropertiesDialog.exec = real_jumper
+        if typed:
+            got = s.entities.get(e.id)
+            assert got is not None and got.poles() == typed["poles"], \
+                "a jumper given %d poles in its Properties has %s" % (
+                    typed["poles"], got.poles() if got is not None else "gone")
+            if typed["CAT"]:
+                assert got.attrs.get("CAT") == typed["CAT"], (got.attrs.get("CAT"), typed)
+            BC.CHECKED["a jumper's Properties window: its poles and part"] += 1
 
     def op_round_trip():
         # drawing slop: drawn objects moved away and back, or turned 90 degrees four times

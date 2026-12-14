@@ -4323,9 +4323,9 @@ def numbers_clear_of_xrefs(project, sheet):
 def inline_numbers(project, sheet):
     """(0.37.14) Wire numbers in line: each gap wirenums.label_gaps gives is round one of the
     numbers shown, centered on it, longer than it is along the wire, and centered on a piece of a
-    wire with that number placed in line (worked out here: the wire's own choice, else its
-    sheet's, else the project's, else above); a sheet whose numbered wires are all above has
-    no gap."""
+    wire with that number (or its end label, a cable named by device) placed in line (worked
+    out here: the wire's own choice, else its sheet's, else the project's, else above); a
+    sheet whose numbered wires are all above has no gap."""
     import math
     from kanzonascad import wirenums
     shown = {id(t) for t in wirenums.labels(project, sheet)}
@@ -4336,6 +4336,22 @@ def inline_numbers(project, sheet):
             if got in ("above", "inline"):
                 return got
         return "above"
+
+    def texts(w):
+        # (what a wire can show: its number; a cable named by device, near each end, with that
+        # end's device first (VFD202 / VFD201 at VFD202's end of VFD201 / VFD202, a -2 of a
+        # second cable kept last) or the text typed for that end, in line too: #261's seed
+        # 11, step 679, K102X / CR1 on cable CR1 / K102X)
+        out = {w.num} | {x for x in (w.end_texts or {}).values() if x}
+        parts = w.num.split(" / ")
+        if len(parts) == 2:
+            a, b = parts
+            m = re.match(r"^(.*?)(-[0-9]+)$", b)
+            rest = ""
+            if m is not None:
+                b, rest = m.group(1), m.group(2)
+            out.add(b + " / " + a + rest)
+        return out
     for (cx, cy), u, half, _lay, t in gaps:
         assert id(t) in shown, "a gap round %r, a number not shown" % t.text
         x0, y0, x1, y1 = t.bbox()
@@ -4345,7 +4361,7 @@ def inline_numbers(project, sheet):
         assert half > along / 2.0, "the gap round %r is shorter than the number" % t.text
         on = False
         for w in sheet.wires():
-            if w.num != t.text or spot(w) != "inline":
+            if not w.num or t.text not in texts(w) or spot(w) != "inline":
                 continue
             for a, b in zip(w.points, w.points[1:]):
                 L = math.hypot(b[0] - a[0], b[1] - a[1])
