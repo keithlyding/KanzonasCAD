@@ -1840,7 +1840,9 @@ makes it again at once.</p>
 <ul>
 <li><b>Errors</b>: duplicate device tags; duplicate wire numbers (on wires that aren't one
 wire); two source arrows of one name; duplicate terminal numbers on a strip; two footprints of
-one device; a cable name given to two cables (a conductor with more than two markers); more
+one device; a cable name given to two cables (a conductor, or a marker name, on more than two
+markers); cable markers under the jacket of another cable (copied from another cable: their
+conductors join that cable's, not the jacket's; give them the jacket's Cable and Tag); more
 outlets than
 a power distribution block has, or more wires than jumpered terminals have holes; a contact
 whose device isn't in the project; a destination arrow with no source arrow of its name, an

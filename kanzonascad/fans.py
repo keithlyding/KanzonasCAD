@@ -704,6 +704,18 @@ def cable_of(sheet, line, tol=1e-6):
     return None
 
 
+def jacket_of(sheet, marker, tol=1e-6):
+    """The jacket a Fan in/out marker's conductor line leads to on its sheet, or None."""
+    for _n, q in marker.pin_points():
+        for o in sheet.query_point(q, tol):
+            ends = _line_ends(o)
+            if ends is not None and (_at(ends[0], q, tol) or _at(ends[-1], q, tol)):
+                j = cable_of(sheet, o, tol)
+                if j is not None:
+                    return j
+    return None
+
+
 def cable_end(sheet, p, r, tol=1e-6, anywhere=True):
     """(cable name, (sheet, open end, direction out)) of the open end of a cable's line within
     r of p, where a source or destination arrow goes; None when there is none there.

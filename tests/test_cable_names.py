@@ -75,6 +75,36 @@ class CableNamesTest(unittest.TestCase):
             self.assertEqual(self.jacket(s).attrs["CABLE"], "CABLE4")
         self.assertEqual([x for x in checks.run(self.p) if x.check == "dup_cables"], [])
 
+    def test_markers_named_for_another_cable_than_their_jacket(self):
+        # (the owner's project, Dec 14 2026: markers copied from CABLE4, named CABLE4-1...,
+        # their conductors typed BLACK, RED..., under a CABLE5 jacket on two sheets: they
+        # joined CABLE4's ends on two other sheets, and terminals there had two
+        # cross-references each; neither check listed it)
+        self.carry()                                       # (W101: sheet 1 to sheet 2)
+        s3 = self.p.make_sheet("Box")
+        with self.p.edit("sheet") as ed:
+            ed.add_sheet(s3, 2)
+        self.v.show_sheet(s3.id)
+        self.fan(self.lights(s3, "LTC"), (8.0, 7.5), "W102")
+        self.assertEqual([x for x in checks.run(self.p)
+                          if x.check in ("dup_cables", "cable_jacket")], [])
+        with self.p.edit("copied names") as ed:
+            for m in self.marks(s3):
+                n = m.attrs["COND"]
+                ed.change(s3, m.copy(attrs=dict(m.attrs, CABLE="W101", TAG="W101-" + n,
+                                                 COND="C" + n)))
+        got = [x for x in checks.run(self.p) if x.check == "cable_jacket"]
+        self.assertEqual([x.sheet.id for x in got], [s3.id])
+        self.assertIn("of cable W101 go into the jacket of cable W102", got[0].text)
+        self.assertEqual(sorted(got[0].ids), sorted(e.id for e in self.marks(s3)))
+        dup = [x for x in checks.run(self.p) if x.check == "dup_cables"]
+        self.assertEqual(sorted(x.sheet.id for x in dup),
+                         sorted((self.s1.id, self.s2.id, s3.id)))
+        self.assertIn("Cable W101 has 3 ends", dup[0].text)
+        self.p.undo()
+        self.assertEqual([x for x in checks.run(self.p)
+                          if x.check in ("dup_cables", "cable_jacket")], [])
+
     def test_the_cross_reference_box_says_a_wire_goes_into_a_cable(self):
         self.v.show_sheet(self.s1.id)
         self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W7")
