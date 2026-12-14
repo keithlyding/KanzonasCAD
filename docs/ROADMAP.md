@@ -1193,6 +1193,8 @@ project needs one.
    portrait; columns chosen: they hold more rows on the same sheet and keep the set's pages
    alike; done in 0.37.18): `report_sheets.pages(..., columns=True)`, for the table of
    contents only.
+10. **Report windows wide enough for their columns, location names alike in any case** (the
+   owner, Dec 14 2026; done in 0.37.18).
 
 ## Next, in build order (each its own pull request with tests)
 Owner, Nov 2026: "do it all", schematic work first (contacts linked to their coil,

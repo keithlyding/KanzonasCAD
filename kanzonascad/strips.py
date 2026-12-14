@@ -575,7 +575,8 @@ def _goes_out(side, loc):
     """Whether a side's wires land in another location than loc (the strip's)."""
     if side is None or not loc:
         return False
-    return any(pull.location_of(sh, x) and pull.location_of(sh, x) != loc
+    here = pull.place_key(loc)
+    return any(pull.location_of(sh, x) and pull.place_key(pull.location_of(sh, x)) != here
                for sh, x, _p in side.to)
 
 

@@ -11,6 +11,13 @@ build fails without them.
 **New**
 - A long table of contents runs in columns side by side before it takes another page: 70
   sheets fit on one ANSI B page in two columns of 35, where they took two pages.
+- Report windows (wire list, terminal strip list, terminal count, bill of materials and the
+  others) open wide enough to show all their columns, or as many as the screen allows.
+
+**Fixed**
+- Location names ignore upper and lower case: devices marked FIELD on one sheet and Field on
+  another are one place in Cables between locations, a cable jacket's locations and a
+  terminal's outside (field) side in Terminal strips.
 
 ## 0.37.15
 

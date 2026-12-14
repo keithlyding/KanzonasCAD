@@ -30,6 +30,12 @@ def run_name(locs):
     return ARROW.join(locs)
 
 
+def place_key(loc):
+    """A location as compared: case and the spaces around it ignored (the owner, Dec 14
+    2026: FIELD on one sheet's devices and Field on another's are one place)."""
+    return (loc or "").strip().casefold()
+
+
 def location_of(sheet, ins):
     """Where a placed symbol is: its own LOC, else its sheet's location ("" when neither)."""
     return (ins.attrs.get("LOC", "") or "").strip() or sheet.location
@@ -108,12 +114,12 @@ def runs(project):
     gs, info, _dist, _taps, conns = wirenums._assemble(project)
     fan = fans.by_group(conns)          # (a conductor of a fan in/out cable: named by it)
     order = {}
+    named = {}                          # (place_key: the spelling it first comes in with)
     for s in project.sheets:
-        if s.location and s.location not in order:
-            order[s.location] = len(order)
-        for ins in s.inserts():
-            loc = (ins.attrs.get("LOC", "") or "").strip()
-            if loc and loc not in order:
+        for loc in [s.location] + [(ins.attrs.get("LOC", "") or "").strip()
+                                   for ins in s.inserts()]:
+            if loc and place_key(loc) not in named:
+                named[place_key(loc)] = loc
                 order[loc] = len(order)
     by_run = {}
     unplaced = 0
@@ -129,6 +135,7 @@ def runs(project):
                     if not loc:
                         blank = True
                         continue
+                    loc = named.get(place_key(loc), loc)
                     lands.setdefault(loc, []).append((ins, pin))
         if len(lands) < 2:
             if blank and lands:

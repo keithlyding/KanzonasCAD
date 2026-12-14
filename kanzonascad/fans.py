@@ -797,12 +797,13 @@ def arrive(ed, project, sheet, p, cable, jacket, layer):
 def locations(got):
     """The locations a cable runs between, in the sheets' order ("MCP - FIELD"): those of
     the sheets of got, its [(sheet, jacket)] in sheet order."""
-    out = []
+    from .pull import place_key
+    out = {}
     for s, _e in got:
         loc = (s.location or "").strip()
-        if loc and loc not in out:
-            out.append(loc)
-    return " - ".join(out)
+        if loc and place_key(loc) not in out:   # (MCP and Mcp: one place)
+            out[place_key(loc)] = loc
+    return " - ".join(out.values())
 
 
 def sync_jackets(ed, project):

@@ -2819,6 +2819,9 @@ their own: Project properties, Schematic, <b>Wires tapped off a wire are numbere
 that keep the wire's number aren't told apart, and it says so. All three are worked out from the drawing each time they open; <b>Save as CSV or Excel...</b>
 writes them for a label printer (CSV) or as an Excel workbook (pick "Excel workbook" as the
 file's type: its header bold and kept in sight, columns wide enough, counts as numbers).</p>
+<p><b>Window width:</b> a report window (these, the bill of materials, panel materials,
+devices without a footprint and cables between locations) opens wide enough to show all its
+columns, or as many as the screen's width allows; drag its edge to change it.</p>
 <h3 id="report-sheets">Report sheets</h3>
 <p><b>Report sheet...</b> (Reports menu; Output tab: Reports, Update report sheets on its menu) draws a report on sheets of the project, so it prints
 and goes into the PDF with the drawings: pick the bill of materials, wire list, terminal strip
@@ -3086,6 +3089,10 @@ pulled between panels and boxes, and where every wire lands on both sides: the p
 <li>Give each sheet its <b>location</b> in Sheet properties: MCP, JB-1, FIELD (any name). A
 device that isn't where its sheet is (a pushbutton in the field drawn on the panel's sheet)
 gets its own: double-click it, <b>Location</b>. Its own wins; leave it empty for its sheet's.</li>
+<li><b>Upper or lower case</b> doesn't matter: FIELD, Field and field are one location, and so
+are MCP and mcp, shown as first spelled in the project; spaces around a name don't count
+either. The same goes for a cable jacket's locations and for which side of a terminal goes
+to another location (Terminal strips).</li>
 <li>A wire number that lands on devices in two or more locations is a conductor to pull.
 Wires joined by off-sheet connectors are one wire (one number), so a wire that goes from the
 MCP's sheet to the junction box's sheet is listed once. A terminal's two sides are two wires:
