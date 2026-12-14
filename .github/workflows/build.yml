@@ -71,6 +71,10 @@ jobs:
       # after another they took 55 of the Windows build's 62 minutes)
       - name: Unit tests
         if: steps.tested.outputs.skip != 'true'
+        # (a test that waits forever fails here, not after GitHub's six hours: about 35 to 50
+        # minutes today on Windows, 20 on Linux; tools/run_tests.py also stops a group of
+        # files after 40 minutes and names the test it was in)
+        timeout-minutes: 120
         env:
           QT_QPA_PLATFORM: offscreen
         run: python tools/run_tests.py
@@ -439,6 +443,10 @@ jobs:
       # after another they took 55 of the Windows build's 62 minutes)
       - name: Unit tests
         if: steps.tested.outputs.skip != 'true'
+        # (a test that waits forever fails here, not after GitHub's six hours: about 35 to 50
+        # minutes today on Windows, 20 on Linux; tools/run_tests.py also stops a group of
+        # files after 40 minutes and names the test it was in)
+        timeout-minutes: 120
         env:
           QT_QPA_PLATFORM: offscreen
         run: python tools/run_tests.py
@@ -449,6 +457,7 @@ jobs:
       # its seed (run it again with: python tests/battery.py OUT --ops 1000 --seed N)
       - name: Battery (random editing, every command, files, speed)
         if: steps.tested.outputs.skip != 'true'
+        timeout-minutes: 45
         env:
           QT_QPA_PLATFORM: offscreen
         run: python tests/battery.py battery-out --ops 1000 --seed ${{ github.run_number }}
@@ -637,6 +646,8 @@ jobs:
 
       - name: Long battery (3,000 steps)
         if: steps.ver.outputs.long == 'yes'
+        # (25 to 40 minutes today)
+        timeout-minutes: 120
         env:
           QT_QPA_PLATFORM: offscreen
         run: python tests/battery.py battery-long --ops 3000 --seed $(( ${{ github.run_number }} * 10 + ${{ matrix.part }} ))
