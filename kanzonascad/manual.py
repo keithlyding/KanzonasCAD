@@ -1778,8 +1778,7 @@ double-click it to edit them), and <b>Bold</b> and <b>Italic</b>.</li>
 <li><b>Bold and Italic</b> (a text, a multi-line text and a leader's note) make the whole text
 bold, italic or both: on screen, printed, in a PDF, and in a DXF (as text styles using Arial
 Bold and Arial Italic, which AutoCAD reads). A bold text is a little wider, so a note that
-wraps may wrap again. Select texts, notes and leaders together and both ticks set them all in
-one step. Bold or italic for only part of a note is not available yet.</li>
+wraps may wrap again. Bold or italic for only part of a note is not available yet.</li>
 <li><b>Line</b>: its <b>Length</b> (kept from its first point) and
 <b>Angle</b>.</li>
 <li><b>Circle</b>: its <b>Radius</b>.</li>
