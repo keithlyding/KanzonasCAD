@@ -814,7 +814,30 @@ def text_fields(win, project, sheet, ents):
                          tip="Double-click it to edit its lines where it is"))
     out.append(Field("height", "Height (on paper)", "number", height_get, height_put,
                      lo=0.001, hi=100.0, step=0.025, suffix=" in"))
-    return out
+    return out + style_fields(win, project, sheet, ents)
+
+
+STYLED = (M.Text, M.MText, M.Leader)
+
+
+def style_fields(win, project, sheet, ents):
+    """Bold and Italic, the whole text of a text, multi-line text or leader's note (the owner,
+    Dec 14 2026: "Put both on the roadmap, whole text first"): several selected set at once,
+    *varies* when they differ."""
+    def field(key, label, letter):
+        def get(e):
+            return letter in e.style if isinstance(e, STYLED) else NA
+
+        def put(ed, s, cur, value):
+            bold = ("b" in cur.style) if letter != "b" else bool(value)
+            italic = ("i" in cur.style) if letter != "i" else bool(value)
+            style = M.text_style(bold, italic)
+            if style != cur.style:
+                ed.change(s, cur.copy(style=style))
+        return Field(key, label, "check", get, put,
+                     tip="The whole text in %s (on screen, printed, in a PDF and a DXF)"
+                     % label.lower())
+    return [field("bold", "Bold", "b"), field("italic", "Italic", "i")]
 
 
 def line_fields(win, project, sheet, ents):
@@ -920,6 +943,7 @@ GROUPS = {"symbol": ("Symbol", block_fields, symbol_lines),
           "wire": ("Wire", wire_fields, None),
           "text": ("Text", text_fields, None),
           "mtext": ("Text", text_fields, None),
+          "leader": ("Leader", style_fields, None),
           "line": ("Line", line_fields, None),
           "circle": ("Circle", circle_fields, None),
           "detail": ("Detail view", detail_fields, None),
@@ -949,6 +973,9 @@ def fields_for(win, project, sheet, ents):
             groups.append(("Text lines", shown(lines(win, project, sheet, ents))))
     elif kinds == {"text", "mtext"}:
         groups.append(("Text", shown(text_fields(win, project, sheet, ents))))
+    elif kinds <= {"text", "mtext", "leader"}:
+        # (texts and leaders together: their notes' Bold and Italic)
+        groups.append(("Text", shown(style_fields(win, project, sheet, ents))))
     elif kinds == {"dashbox", "dashpoly"}:
         groups.append(("Dashed boxes", shown(dash_fields(win, project, sheet, ents))))
     return [(t, fs) for t, fs in groups if fs]

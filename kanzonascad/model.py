@@ -253,12 +253,24 @@ LAYOUT_KEYS = ("size", "cols", "rows", "col_start", "row_start")
 # no font measure is set (the app sets TEXT_MEASURE from the font it draws with)
 TEXT_WIDTH_FACTOR = 0.72
 TEXT_MEASURE = None
+# A text's style (the owner, Dec 14 2026: bold and italic texts and notes, the whole text):
+# "" plain, "b" bold, "i" italic, "bi" both
+STYLES = ("", "b", "i", "bi")
+BOLD_WIDER = 1.08           # (a bold text's width against plain, when no font measures it)
 
 
-def text_width(text, height):
+def text_style(bold, italic):
+    """The style for bold and italic: "", "b", "i" or "bi"."""
+    return ("b" if bold else "") + ("i" if italic else "")
+
+
+def text_width(text, height, style=""):
+    """A text's width in drawing units, set in style (STYLES; an italic text is as wide as
+    a plain one in Arial)."""
     if TEXT_MEASURE is not None:
-        return TEXT_MEASURE(text, height)
-    return len(text) * height * TEXT_WIDTH_FACTOR
+        return TEXT_MEASURE(text, height, style) if style else TEXT_MEASURE(text, height)
+    w = len(text) * height * TEXT_WIDTH_FACTOR
+    return w * BOLD_WIDER if "b" in style else w
 
 
 def _pt(p):
@@ -1257,10 +1269,10 @@ class Text(Entity):
     """One line of text. pos is the insertion point; align (left, center, right) and valign
     (baseline, bottom, middle, top) say where the text sits around it."""
     kind = "text"
-    __slots__ = ("pos", "text", "height", "angle", "align", "valign")
+    __slots__ = ("pos", "text", "height", "angle", "align", "valign", "style")
 
     def __init__(self, pos, text, height=0.125, angle=0.0, align="left", valign="baseline",
-                 **kw):
+                 style="", **kw):
         super().__init__(**kw)
         self.pos = _pt(pos)
         self.text = str(text)
@@ -1268,22 +1280,25 @@ class Text(Entity):
         self.angle = float(angle) % 360.0
         self.align = align if align in ALIGNS else "left"
         self.valign = valign if valign in VALIGNS else "baseline"
+        self.style = style if style in STYLES else ""
 
     def _data(self):
         d = {"pos": list(self.pos), "text": self.text, "height": self.height,
              "angle": self.angle, "align": self.align}
         if self.valign != "baseline":
             d["valign"] = self.valign
+        if self.style:
+            d["style"] = self.style         # (saved only when bold or italic)
         return d
 
     @classmethod
     def _from(cls, d):
         return cls(d["pos"], d.get("text", ""), d.get("height", 0.125), d.get("angle", 0.0),
-                   d.get("align", "left"), d.get("valign", "baseline"),
+                   d.get("align", "left"), d.get("valign", "baseline"), d.get("style", ""),
                    layer=d.get("layer", "0"), color=d.get("color"), id=d.get("id"))
 
     def width(self):
-        return text_width(self.text, self.height)
+        return text_width(self.text, self.height, self.style)
 
     def offset(self):
         """(dx, dy) from the insertion point to the start of the baseline, before turning."""
@@ -1598,9 +1613,9 @@ def side_moved(points, k, p):
     return pts
 
 
-def wrap_lines(text, height, width):
+def wrap_lines(text, height, width, style=""):
     """Text cut into lines: at its newlines, and (width over 0) where a word would pass the
-    width."""
+    width (measured in style)."""
     out = []
     for para in str(text).split("\n"):
         if width <= 0:
@@ -1609,7 +1624,7 @@ def wrap_lines(text, height, width):
         line = ""
         for word in para.split(" "):
             trial = word if not line else line + " " + word
-            if line and text_width(trial, height) > width:
+            if line and text_width(trial, height, style) > width:
                 out.append(line)
                 line = word
             else:
@@ -1624,10 +1639,12 @@ class MText(Composite):
     wrapped to width when width is over 0), placed by attach (TL top left ... BR bottom right)
     at pos, turned by angle."""
     kind = "mtext"
-    __slots__ = ("pos", "text", "height", "angle", "attach", "width", "_parts")
+    __slots__ = ("pos", "text", "height", "angle", "attach", "width", "style", "_parts")
 
-    def __init__(self, pos, text, height=0.125, angle=0.0, attach="TL", width=0.0, **kw):
+    def __init__(self, pos, text, height=0.125, angle=0.0, attach="TL", width=0.0, style="",
+                 **kw):
         super().__init__(**kw)
+        self.style = style if style in STYLES else ""
         self.pos = _pt(pos)
         self.text = str(text or "")
         self.height = float(height)
@@ -1643,16 +1660,18 @@ class MText(Composite):
             d["angle"] = self.angle
         if self.width:
             d["width"] = self.width
+        if self.style:
+            d["style"] = self.style
         return d
 
     @classmethod
     def _from(cls, d):
         return cls(d["pos"], d.get("text", ""), d.get("height", 0.125), d.get("angle", 0.0),
-                   d.get("attach", "TL"), d.get("width", 0.0), layer=d.get("layer", "0"),
-                   color=d.get("color"), id=d.get("id"))
+                   d.get("attach", "TL"), d.get("width", 0.0), d.get("style", ""),
+                   layer=d.get("layer", "0"), color=d.get("color"), id=d.get("id"))
 
     def lines(self):
-        return wrap_lines(self.text, self.height, self.width)
+        return wrap_lines(self.text, self.height, self.width, self.style)
 
     def parts(self):
         """Its lines as texts, one under the other, the block of them placed by attach."""
@@ -1669,7 +1688,7 @@ class MText(Composite):
         for i, line in enumerate(lines):
             if line.strip():
                 q = G.polar(self.pos, top - i * step, self.angle + 90)
-                out.append(Text(q, line, h, self.angle, align, "top"))
+                out.append(Text(q, line, h, self.angle, align, "top", self.style))
         for e in out:
             e.layer, e.color = self.layer, self.color
         self._parts = out
@@ -1690,7 +1709,7 @@ class MText(Composite):
         """Its box's width: the width it wraps to, else its longest line's."""
         if self.width > 0:
             return self.width
-        return max([text_width(t, self.height) for t in self.lines()] + [0.0])
+        return max([text_width(t, self.height, self.style) for t in self.lines()] + [0.0])
 
     def _box(self):
         """(left, right, middle): its box's sides along its baseline from pos, and the middle
@@ -1904,12 +1923,14 @@ class Leader(Composite):
     center or right in that width ("" : toward the landing, as before; the owner: "wrap and
     justify the text")."""
     kind = "leader"
-    __slots__ = ("points", "text", "balloon", "height", "extra", "width", "just", "_parts")
+    __slots__ = ("points", "text", "balloon", "height", "extra", "width", "just", "style",
+                 "_parts")
 
     def __init__(self, points, text="", balloon=False, height=0.1, extra=(), width=0.0,
-                 just="", **kw):
+                 just="", style="", **kw):
         kw.setdefault("layer", "DIMENSIONS")
         super().__init__(**kw)
+        self.style = style if style in STYLES else ""     # (its note's: bold, italic)
         self.points = [_pt(q) for q in points]
         self.text = str(text or "")
         self.balloon = bool(balloon)
@@ -1932,13 +1953,15 @@ class Leader(Composite):
             d["width"] = self.width
         if self.just:
             d["just"] = self.just
+        if self.style:
+            d["style"] = self.style
         return d
 
     @classmethod
     def _from(cls, d):
         return cls(d["points"], d.get("text", ""), d.get("balloon", False),
                    d.get("height", 0.1), d.get("extra", ()), d.get("width", 0.0),
-                   d.get("just", ""), layer=d.get("layer", "DIMENSIONS"),
+                   d.get("just", ""), d.get("style", ""), layer=d.get("layer", "DIMENSIONS"),
                    color=d.get("color"), id=d.get("id"))
 
     def side(self):
@@ -1951,7 +1974,7 @@ class Leader(Composite):
 
     def note_lines(self):
         """Its note's lines: at its newlines, and wrapped to its width word by word."""
-        return wrap_lines(self.text, self.height, self.width) or [""]
+        return wrap_lines(self.text, self.height, self.width, self.style) or [""]
 
     def note_span(self):
         """(near, far): where its note's lines start and how far they may reach, along x
@@ -1959,7 +1982,7 @@ class Leader(Composite):
         h, sd = self.height, self.side()
         end = self.points[-1]
         near = end[0] + sd * h + sd * h * 0.3
-        w = self.width or max([text_width(t, h) for t in self.note_lines()] + [0.0])
+        w = self.width or max([text_width(t, h, self.style) for t in self.note_lines()] + [0.0])
         return near, near + sd * w
 
     @staticmethod
@@ -1999,7 +2022,8 @@ class Leader(Composite):
                 c = (land[0] + sd * r, land[1])
                 out.append(Circle(c, r))
                 if self.text:
-                    out.append(Text(c, self.text.splitlines()[0], h, 0.0, "center", "middle"))
+                    out.append(Text(c, self.text.splitlines()[0], h, 0.0, "center", "middle",
+                                    self.style))
             elif self.text:
                 lines = self.note_lines()
                 near, far = self.note_span()
@@ -2010,7 +2034,8 @@ class Leader(Composite):
                 y0 = land[1] + (len(lines) - 1) * step / 2
                 for i, line in enumerate(lines):
                     if line.strip():
-                        out.append(Text((x, y0 - i * step), line, h, 0.0, just, "middle"))
+                        out.append(Text((x, y0 - i * step), line, h, 0.0, just, "middle",
+                                        self.style))
         for e in out:
             e.layer, e.color = self.layer, self.color
         self._parts = out

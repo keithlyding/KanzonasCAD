@@ -145,14 +145,16 @@ _ARIAL = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 
 _ARIAL_CAP = 716                # its capital letters' height (a Text's height is theirs)
 
 
-def fixed_measure(text, height):
+def fixed_measure(text, height, style=""):
     """A text's width (drawing units) as Arial sets it, whatever fonts the computer has
-    (no kerning; a letter past "~" as wide as a digit)."""
+    (no kerning; a letter past "~" as wide as a digit); bold M.BOLD_WIDER times as wide
+    (italic Arial is as wide as plain)."""
     w = 0
     for ch in text:
         k = ord(ch) - 32
         w += _ARIAL[k] if 0 <= k < len(_ARIAL) else 556
-    return w * height / _ARIAL_CAP
+    w = w * height / _ARIAL_CAP
+    return w * M.BOLD_WIDER if "b" in style else w
 
 
 class same_everywhere:
@@ -6547,7 +6549,44 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return q[0 if key == "x" else 1]
         if key == "rotation":
             return e.angle
+        if key in ("bold", "italic"):
+            # (Dec 14 2026: a text's, multi-line text's or leader's note's)
+            return key[0] in e.style
         return UNREAD
+
+    def op_text_style():
+        # (Dec 14 2026: "Bold and italic for whole texts and notes") texts, notes and leaders
+        # made bold or italic through the Properties panel's ticks, as a user does, one or
+        # several at once: each holds the style set and keeps its words, one step that undoes
+        # and redoes exactly
+        styled = [e for e in s.entities.values() if isinstance(e, (M.Text, M.MText, M.Leader))]
+        if not styled:
+            return
+        pick = rnd.sample(styled, min(len(styled), rnd.randint(1, 3)))
+        props_fill([e.id for e in pick])
+        key = rnd.choice(["bold", "italic"])
+        letter = key[0]
+        want = not all(letter in e.style for e in pick)
+        before = {e.id: s.entities[e.id].to_dict() for e in pick}
+        n_undo = len(p.undo_stack)
+        props_set(key, want)
+        for e in pick:
+            got = s.entities[e.id]
+            assert (letter in got.style) == want, "%s: %r after %s set %s" % (
+                got.kind, got.style, key, want)
+            assert (("i" if letter == "b" else "b") in got.style) == \
+                (("i" if letter == "b" else "b") in e.style), "%s changed the other style" % key
+            assert got.text == e.text, "%s changed the words" % key
+        if any((letter in e.style) != want for e in pick):
+            assert len(p.undo_stack) == n_undo + 1, "Bold or Italic: not one step"
+            p.undo()
+            assert {e.id: s.entities[e.id].to_dict() for e in pick} == before, \
+                "Bold or Italic undone isn't as before"
+            if rnd.random() < 0.7:
+                p.redo()
+                assert all((letter in s.entities[e.id].style) == want for e in pick), \
+                    "Bold or Italic redone isn't as set"
+        BC.CHECKED["bold or italic set through Properties"] += 1
 
     def op_outside():
         # (the owner, Dec 8 2026: an arrow to or from outside the project, "Ethernet from a
@@ -6626,7 +6665,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         pick = [s.entities[e.id] for e in pick]
         kinds = {PP.kind_of(e) for e in pick}
         groups = [g.title() for g in win.props_panel.body.findChildren(QGroupBox)]
-        if len(kinds) > 1 and kinds != {"text", "mtext"}:
+        if len(kinds) > 1 and not kinds <= {"text", "mtext", "leader"}:
             assert groups == ["General"], "mixed kinds show %s" % groups
             BC.CHECKED["properties: mixed kinds show General"] += 1
         # what it shows, against the objects
@@ -6931,6 +6970,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                                    s)), \
                     "the panel shows %r after the change" % props_widget(key).text()
         BC.CHECKED["properties: a field set"] += 1
+        if key in ("bold", "italic"):
+            BC.CHECKED["properties: bold or italic set"] += 1
         BC.missing_right(win, p)
 
     def op_missing_fp():
@@ -13299,7 +13340,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
              (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
-             (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
+             (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_dash_poly_side, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
@@ -13742,6 +13783,10 @@ def mixed_project(win):
                            just="center"))
         ed.add(s, M.Leader([(12, 9), (13, 10.5)], "1", balloon=True))
         ed.add(s, M.MText((1, 11), "NOTES:\nLINE TWO OF THE NOTE", 0.125, 0.0, "TL", 3.0))
+        # (Dec 14 2026: bold and italic, a whole text, note and leader's note)
+        ed.add(s, M.Text((1, 12), "CAUTION", 0.125, style="b"))
+        ed.add(s, M.MText((5, 12), "FIELD NOTE\nBY OTHERS", 0.125, style="i"))
+        ed.add(s, M.Leader([(14, 11), (15, 12)], "VERIFY IN FIELD", style="bi"))
         ed.add(s, M.Polyline([(17, 1), (19, 1), (19, 2), (17, 2)], True))
         ed.add(s, M.Hatch([[(17, 1), (19, 1), (19, 2), (17, 2)]], "ANSI31", 45.0, 0.125))
         ed.add(s, M.Hatch([[(17, 3), (18, 3), (18, 4), (17, 4)]], "SOLID", 0.0, 0.125))

@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.19
+
+**New**
+- Bold and italic texts: tick Bold or Italic in the Properties panel (Ctrl+1) for a text, a
+  multi-line note or a leader's note, or for several selected together. It shows on screen,
+  printed, in a PDF and in a DXF (Arial Bold and Arial Italic text styles); a DXF's bold and
+  italic texts open that way. Bold or italic for only part of a note comes later.
+
 ## 0.37.18
 
 **New**

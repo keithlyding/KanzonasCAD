@@ -461,6 +461,46 @@ def dxf_lineweight(inches):
 DXF_DASHED = "KZDASHED"         # (the line type a dashed line goes out with)
 
 
+# (a bold or italic text's DXF text style: Arial's own bold and italic files, as AutoCAD names
+# them, so AutoCAD and other readers draw it so)
+DXF_TEXT_STYLES = {"b": ("KZ_BOLD", "arialbd.ttf"), "i": ("KZ_ITALIC", "ariali.ttf"),
+                   "bi": ("KZ_BOLDITALIC", "arialbi.ttf")}
+
+
+def _dxf_text_style(doc, style):
+    """The name of the DXF text style for a text style ("b", "i", "bi"), added the first time."""
+    name, font = DXF_TEXT_STYLES[style]
+    if not doc.styles.has_entry(name):
+        doc.styles.add(name, font=font)
+    return name
+
+
+_MTEXT_FONT = re.compile(r"^\{?\\f[^;|]*((?:\|[^;|]*)*);")
+
+
+def _style_of(de):
+    """A DXF text's style as KanzonasCAD's ("", "b", "i", "bi"): from its text style's font
+    (Arial Bold's arialbd.ttf, a font named ...Bold Italic...), or, for a multi-line text, a
+    font code that starts it (AutoCAD's {\\fArial|b1|i0|...;...}: all of it in that font)."""
+    bold = italic = False
+    doc = de.doc
+    sname = de.dxf.get("style", "Standard") or "Standard"
+    if doc is not None and doc.styles.has_entry(sname):
+        st = doc.styles.get(sname)
+        font = os.path.splitext(os.path.basename(st.dxf.get("font", "") or ""))[0].lower()
+        words = (font + " " + sname.lower()).replace("-", " ").replace("_", " ")
+        bold = "bold" in words or font.endswith(("bd", "bi", "z")) and font.startswith("arial")
+        italic = ("italic" in words or "oblique" in words or
+                  font.endswith(("i", "bi")) and font.startswith("arial"))
+    if de.dxftype() == "MTEXT":
+        m = _MTEXT_FONT.match(de.text or "")
+        if m:
+            codes = m.group(1).split("|")
+            bold = bold or "b1" in codes
+            italic = italic or "i1" in codes
+    return M.text_style(bold, italic)
+
+
 def _write(msp, e, k=1.0, in_block=False):
     """e written into msp (a modelspace or block); k: the sheet's drawing units per paper
     inch, a ByLayer dashed line's dashes 1/16" on paper (its layer's line type KZDASHED)."""
@@ -508,10 +548,14 @@ def _write(msp, e, k=1.0, in_block=False):
                        attachment_point=M.MTEXT_ATTACH.index(e.attach) + 1, insert=e.pos)
         if e.width:
             attribs["width"] = e.width
+        if e.style:
+            attribs["style"] = _dxf_text_style(msp.doc, e.style)
         ent = msp.add_mtext(e.text.replace("\n", "\\P"), dxfattribs=attribs)
     elif isinstance(e, M.Text):
         from ezdxf.enums import TextEntityAlignment
         attribs.update(height=e.height, rotation=e.angle)
+        if e.style:
+            attribs["style"] = _dxf_text_style(msp.doc, e.style)
         ent = msp.add_text(e.text, dxfattribs=attribs)
         h = {"left": "LEFT", "center": "CENTER", "right": "RIGHT"}[e.align]
         v = {"baseline": "", "bottom": "BOTTOM_", "middle": "MIDDLE_", "top": "TOP_"}[e.valign]
@@ -1203,7 +1247,7 @@ def _read_one(de, k, out, skipped, depth, blocks=None, keep=False):
                     rot += 180.0
                     align = {"left": "right", "right": "left"}.get(align, align)
             out.append(M.Text(P(pos), de.plain_text(), de.dxf.get("height", 0.125) * k,
-                              rot, align, valign, **kw))
+                              rot, align, valign, style=_style_of(de), **kw))
         elif t == "MTEXT":
             # (a dimension's number is an MTEXT too: reading its direction as a slice of
             # ezdxf's vector raised, and every MTEXT was skipped, dimension values with them)
@@ -1215,7 +1259,8 @@ def _read_one(de, k, out, skipped, depth, blocks=None, keep=False):
                 ap = int(de.dxf.get("attachment_point", 1) or 1)
                 out.append(M.MText(P(de.dxf.insert), de.plain_text(), h, ang,
                                    M.MTEXT_ATTACH[max(1, min(9, ap)) - 1],
-                                   (de.dxf.get("width", 0.0) or 0.0) * k, **kw))
+                                   (de.dxf.get("width", 0.0) or 0.0) * k,
+                                   style=_style_of(de), **kw))
                 return
             lines = de.plain_text().split("\n")
             x, y = P(de.dxf.insert)
