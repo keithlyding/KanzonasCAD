@@ -137,9 +137,9 @@ class ReadTest(unittest.TestCase):
 
 class RoundTripTest(unittest.TestCase):
     def test_the_programs_own_pdf_comes_back(self):
-        """A sheet exported to PDF and brought back in: every line where it was. (How Qt writes
-        its text depends on the system: as letter shapes on Linux, left out as filled shapes;
-        on the Windows build, otherwise: CI, 0.17. Text that comes back must read right.)"""
+        """A sheet exported to PDF and brought back in: every line where it was, and its texts
+        too, as text, where they were (0.37.13: the PDF has its texts as text, not letter
+        shapes, which came back as nothing on Linux)."""
         p = M.Project.new()
         s = p.sheets[0]
         lines = [((2.0, 2.0), (6.0, 2.0)), ((3.0, 3.5), (3.0, 7.25)), ((7.5, 6.0), (9.25, 4.5))]
@@ -147,6 +147,7 @@ class RoundTripTest(unittest.TestCase):
             for a, b in lines:
                 ed.add(s, M.Line(a, b))
             ed.add(s, M.Text((3.0, 4.0), "CR101", 0.125))
+            ed.add(s, M.Text((5.0, 5.0), "TURNED", 0.125, angle=90.0))
         path = os.path.join(tempfile.mkdtemp(), "out.pdf")
         fileio.export_pdf(p, path)
         ents, rep = P.read_pdf(path)
@@ -156,8 +157,12 @@ class RoundTripTest(unittest.TestCase):
                                     ((g1, a), (g2, b))) < 0.002 or
                                 max(abs(q[0] - r[0]) + abs(q[1] - r[1]) for q, r in
                                     ((g2, a), (g1, b))) < 0.002 for g1, g2 in got), (a, b))
-        for t in kinds(ents, M.Text):
-            self.assertEqual(t.text, "CR101")
+        texts = {t.text: t for t in kinds(ents, M.Text)}
+        for name, at, angle in (("CR101", (3.0, 4.0), 0.0), ("TURNED", (5.0, 5.0), 90.0)):
+            self.assertIn(name, texts)
+            got = texts[name]
+            self.assertLess(abs(got.pos[0] - at[0]) + abs(got.pos[1] - at[1]), 0.002, name)
+            self.assertAlmostEqual(got.angle, angle, places=3)
 
 
 class WindowTest(unittest.TestCase):

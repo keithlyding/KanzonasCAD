@@ -1442,6 +1442,10 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
 - A file that can't be written (a PDF open in Adobe, a workbook open in Excel) is always said
   in a message box, never passed over (the owner, 0.26); PDFs are written beside the file and
   put in its place, so an old PDF never passes for the new one.
+- A PDF's texts are text (the owner, 0.37.13: "Yes absolutely. That would be huge" to a
+  smaller, searchable PDF): Export to PDF and Print into a PDF file write them in an embedded
+  font (the owner's 32 sheets: 15.1 MB as letter outlines, 5.2 MB as text); a printout keeps
+  the outlines.
 - Tags past 99 devices of a letter on a page (the owner, Nov 2026): two digits stay the
   rule (CR101); numbering that would give a page its 100th (CR1100 read as page 11's 00)
   leaves the device CR? and asks once per change whether to switch the project to three-digit
