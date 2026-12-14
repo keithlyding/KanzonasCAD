@@ -9,6 +9,8 @@ import unittest
 from PySide6.QtGui import QPdfWriter
 from PySide6.QtWidgets import QApplication
 
+from tests.util import system_fonts
+
 from kanzonascad import fileio, render
 from kanzonascad import model as M
 
@@ -27,6 +29,7 @@ class PdfTextTest(unittest.TestCase):
 
     def test_the_pdf_holds_its_texts_as_text(self):
         """The sheet's words are in the file as text (in an embedded font), not shapes."""
+        system_fonts()
         p = M.Project.new()
         s = p.sheets[0]
         with p.edit("x") as ed:

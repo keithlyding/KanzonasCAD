@@ -837,6 +837,24 @@ def run(log_path):
         return "%s, cap height %.1f px of %d, reference line %.2f\"" % (
             fam, cap, render.FONT_PX, w)
     log.check("text font", text_font)
+
+    def pdf_text():
+        """A PDF's texts are text (0.37.13): exported and read back, its words are there, as
+        a PDF reader's Find finds them (here on each computer's own fonts: the unit tests on
+        Windows run where no system font is loaded)."""
+        from PySide6.QtGui import QFontInfo
+        from . import pdf_import, render
+        q = M.Project.new()
+        with q.edit("x") as ed:
+            ed.add(q.sheets[0], M.Text((2.0, 2.0), "CR101 SEARCH", 0.125))
+        pdf = os.path.join(tmp, "text.pdf")
+        assert fileio.export_pdf(q, pdf, links=False) == 1
+        ents, _rep = pdf_import.read_pdf(pdf)
+        words = {w for e in ents if isinstance(e, M.Text) for w in e.text.split()}
+        assert {"CR101", "SEARCH"} <= words, "the PDF's text read back as %r" % sorted(words)[:8]
+        return "read back in %s, %d bytes" % (QFontInfo(render.text_font()).family(),
+                                              os.path.getsize(pdf))
+    log.check("PDF texts as text", pdf_text)
     log.check("speed budget (60,000-line sheet)", big_sheet)
 
     def collector_pauses():

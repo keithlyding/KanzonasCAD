@@ -8,6 +8,28 @@ from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 APP = QApplication.instance() or QApplication([])
 
 
+def system_fonts():
+    """Windows' own Arial loaded where Qt's offscreen platform loads no system font (the
+    unit tests on Windows: their text came out in the icon font, every letter its glyph 0);
+    the program's text font measured again with it. On Linux the offscreen platform has the
+    system's fonts, as the program does."""
+    import sys
+    if sys.platform != "win32":
+        return
+    from PySide6.QtGui import QFontDatabase
+    if "Arial" in QFontDatabase.families():
+        return
+    path = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "arial.ttf")
+    if QFontDatabase.addApplicationFont(path) < 0:
+        raise AssertionError("Arial couldn't be loaded from %s" % path)
+    from kanzonascad import render
+    render._font_cache.clear()
+    render._advance.clear()
+
+
+system_fonts()
+
+
 def _no_answer(ask):
     """MainWindow's question whether to switch the tag or wire digits (past 99 or 999 on a
     page), failing at once when nobody can answer it: a real modal question waits for ever
