@@ -5831,13 +5831,18 @@ class Project:
     def print_digest(self):
         """A digest of what a print shows: the sheets, title block, blocks, layers, fields and
         revisions, and the settings but the problems marked OK (Check project) and the
-        record of the last print itself."""
+        record of the last print itself; objects in the order of their ids."""
         import hashlib
         import json
         d = self.to_dict()
         for k in ("saved_by", "printed"):
             d.pop(k, None)
         d["settings"] = {k: v for k, v in d["settings"].items() if k != "checks_ok"}
+        # (each sheet's objects in id order: Undo puts an object it brings back at the end of
+        # its sheet's list, the same drawing; the battery, seed 371701, step 1345)
+        for sd in d["sheets"]:
+            sd["entities"] = sorted(sd.get("entities", []), key=lambda e: e.get("id", 0))
+        d["title_block"] = sorted(d["title_block"], key=lambda e: e.get("id", 0))
         text = json.dumps(d, sort_keys=True, default=str, separators=(",", ":"))
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 

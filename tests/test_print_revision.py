@@ -51,6 +51,20 @@ class PrintedRecordTest(unittest.TestCase):
         self.assertEqual(len(self.p.undo_stack), steps)
         self.assertIsNone(self.p.unprinted_changes())
 
+    def test_an_object_erased_and_brought_back_is_no_change(self):
+        # (Undo puts it back at the end of its sheet's list: the same drawing; the battery,
+        # seed 371701, step 1345)
+        with self.p.edit("lines") as ed:
+            first = ed.add(self.s, M.Line((1, 1), (4, 1)))
+            ed.add(self.s, M.Line((1, 2), (4, 2)))
+        self.p.note_printed()
+        with self.p.edit("erase") as ed:
+            ed.remove(self.s, first.id)
+        self.assertIsNotNone(self.p.unprinted_changes())
+        self.p.undo()
+        self.assertNotEqual(next(iter(self.s.entities)), first.id)    # (now at the end)
+        self.assertIsNone(self.p.unprinted_changes())
+
     def test_problems_marked_ok_are_no_change(self):
         self.p.note_printed()
         with self.p.edit("ok") as ed:

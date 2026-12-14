@@ -9959,7 +9959,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             for k in ("saved_by", "printed"):
                 d.pop(k, None)
             d["settings"] = {k: v for k, v in d["settings"].items() if k != "checks_ok"}
-            return json.dumps(d, sort_keys=True, default=str)
+            return json.dumps(norm(d), sort_keys=True, default=str)
         if p.read_only:
             return
         was = printed_as.get(p.printed.get("digest")) if p.printed else None

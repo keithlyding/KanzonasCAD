@@ -338,9 +338,17 @@ def _open_ends(project, level):
     for s in project.sheets:
         r = 0.03 * s.k()
         for q, w in open_ends(s):
-            yield Problem(level, "open_ends", "Wire%s end at %.4g, %.4g is joined to nothing"
-                          % (" " + w.num if getattr(w, "num", "") else "", q[0], q[1]), s,
+            # (where by its zone, 2-A1: the owner, Dec 14 2026, "I don't know what 3.21",
+            # 18.5", etc is. Just give me zone location")
+            yield Problem(level, "open_ends", "Wire%s end at %s is joined to nothing"
+                          % (" " + w.num if getattr(w, "num", "") else "",
+                             project.zone_text(s, q[0], q[1]) or _at_xy(q)), s,
                           (q[0] - r, q[1] - r, q[0] + r, q[1] + r), (w.id,))
+
+
+def _at_xy(q):
+    """A point as x, y (a sheet with no zones)."""
+    return "%.4g, %.4g" % (q[0], q[1])
 
 
 def _bare_taps(project, level):
@@ -351,8 +359,9 @@ def _bare_taps(project, level):
         for q, ids in bare_taps(s):
             nums = sorted({w.num for w in (s.entities.get(i) for i in ids)
                            if w is not None and w.num})
-            yield Problem(level, "bare_taps", "Wire%s tapped at %.4g, %.4g with no terminal or "
-                          "device there" % (" " + ", ".join(nums) if nums else "", q[0], q[1]),
+            yield Problem(level, "bare_taps", "Wire%s tapped at %s with no terminal or "
+                          "device there" % (" " + ", ".join(nums) if nums else "",
+                                            project.zone_text(s, q[0], q[1]) or _at_xy(q)),
                           s, (q[0] - r, q[1] - r, q[0] + r, q[1] + r), ids)
 
 

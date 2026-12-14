@@ -12,6 +12,8 @@ build fails without them.
 - Print and Export to PDF ask, when the drawing changed since it was last printed, whether to
   update the revision number and date first (filled with the next revision and today).
 - Project properties calls the revision's date field Revision date.
+- Check project and the command line say where an open wire end, a bare tap or a near miss is
+  by its sheet and zone (2-A1), not in drawing inches.
 
 **Fixed**
 - A detail view whose frame is clear of the title block and whose title sits beside it is no

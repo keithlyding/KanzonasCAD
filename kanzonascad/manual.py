@@ -2517,8 +2517,8 @@ and the blanks a copy leaves for you to type.</li>
 a wire end or another symbol's pin without being joined to it (nearer than 0.01", drawing
 units, but not on it) gets a red frame round the spot, on every sheet, until you fix it (on
 the screen only: it doesn't print), and when one appears the command line says where, how far
-and from what ("A wire end at 5.073, 4.323 is 0.0089" from a wire without joining it (sheet
-1)"). It looks connected and isn't. This happens most with a symbol turned to an odd angle
+and from what ("A wire end at 1-C4 is 0.0089" from a wire without joining it", by the
+sheet and zone). It looks connected and isn't. This happens most with a symbol turned to an odd angle
 (45 degrees): its pins aren't on the grid, so a pin, or a wire run from one, can stop a few
 thousandths from a wire it has nothing to do with. The program doesn't join them for you (that
 could wire two circuits together). To clear the mark, either move the two apart (Move the
