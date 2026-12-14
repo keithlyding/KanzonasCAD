@@ -770,6 +770,11 @@ nobody understands).
   CRii01), read back in either case. The owner asked to be asked where the panel pages go in
   the printed set if it mattered: it doesn't for the numbers (each kind counts only itself),
   so printing and the PDF keep the Sheets panel's order, wherever he puts them.
+- 0.37.20 (owner, Dec 14 2026: "should I do a rom num of last sheet rom num AND a sheet of
+  last sheet?"; recommended one count a numbering, "Yes, add the Last page field"): the title
+  block's {Last page}, the last page numbered as the sheet it is on (Roman among the Roman
+  pages, digits among the others): "SHEET ii OF iii" on the front pages, "SHEET 12 OF 40" on
+  the drawings, one title block for both.
 
 - 0.31.11 (owner, Dec 1 2026): **Table of contents** (Report sheet...). His answers: a lowercase
   Roman page number, first or second in the set; page, title, revision; kept up to date by

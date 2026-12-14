@@ -6,6 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.20
+
+**New**
+- A title block field {Last page}: the last page numbered the same way as the sheet it is on.
+  "SHEET {Sheet} OF {Last page}" reads "SHEET ii OF iii" on front pages numbered i, ii, iii
+  and "SHEET 12 OF 40" on the drawings.
+
 ## 0.37.16
 
 **New**
