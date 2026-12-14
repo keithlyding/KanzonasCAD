@@ -231,18 +231,21 @@ def size(sheet):
 
 def cut_wire(w, jumps_, r):
     """A wire's points as the pieces left once its jumps are cut out (DXF export draws the
-    gaps and loops as real gaps and arcs): [[points]]."""
+    gaps and loops as real gaps and arcs): [[points]]. A jump of five items carries its own
+    half length (an in-line wire number's gap, wirenums.label_gaps); the others are r."""
     cuts = []                                   # (segment index, distance along it)
     for i, (a, b) in enumerate(_segments(w)):
         L = math.hypot(b[0] - a[0], b[1] - a[1])
         if L < TOL:
             continue
         ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
-        for p, u, _cu, _st in jumps_:
+        for j in jumps_:
+            p, u = j[0], j[1]
             if _dist_seg(p, (a, b)) > 1e-4 or abs(ux * u[1] - uy * u[0]) > 1e-6:
                 continue
+            half = j[4] if len(j) > 4 else r
             t = (p[0] - a[0]) * ux + (p[1] - a[1]) * uy
-            cuts.append((i, max(0.0, t - r), min(L, t + r)))
+            cuts.append((i, max(0.0, t - half), min(L, t + half)))
     if not cuts:
         return [list(w.points)]
     pieces, cur = [], [w.points[0]]

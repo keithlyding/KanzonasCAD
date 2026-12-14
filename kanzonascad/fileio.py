@@ -70,6 +70,10 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
     from . import crossings
     jumps = crossings.jumps(project, sheet)
     r = crossings.size(sheet)
+    # (in-line wire numbers: the gap round each cut out of its wire, as a crossing's)
+    from .wirenums import label_gaps
+    cuts = list(jumps) + [(q, u, None, "gap", half)
+                          for q, u, half, _lay, _t in label_gaps(project, sheet)]
     from .sheetframe import field_values, filled, has_fields
     values = None
     for e in sheet.entities.values():
@@ -81,9 +85,9 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
                 with printing():
                     values = field_values(project, sheet)
             e = filled(e, values)
-        if isinstance(e, M.Wire) and jumps:
+        if isinstance(e, M.Wire) and cuts:
             # wires with gaps or loops: cut where they jump
-            for pts in crossings.cut_wire(e, jumps, r):
+            for pts in crossings.cut_wire(e, cuts, r):
                 ents.append(e.copy(points=[list(q) for q in pts]))
                 if e.group:
                     grouped[id(ents[-1])] = e.group
