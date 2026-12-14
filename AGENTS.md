@@ -73,7 +73,9 @@ it. When they pull against each other, say so and ask; don't trade one away quie
   (`-t .` loads `tests/__init__.py`, which tears Qt down in order at exit).
   `QT_QPA_PLATFORM=offscreen python tools/run_tests.py` runs the same tests in parallel
   processes, as both builds do (the owner, Nov 2026: one after another they took 55 of the
-  Windows build's 62 minutes); it fails if fewer tests ran than discover finds. Each process gets
+  Windows build's 62 minutes); it fails if fewer tests ran than discover finds, and stops a
+  group of files still running after 40 minutes (`--limit`), naming the test it was in; the
+  workflows give the test and battery steps a `timeout-minutes` too. Each process gets
   its own settings file (`KANZONASCAD_SETTINGS`, set in `tests/__init__.py`), library and
   recovery folder: a test must not rely on another file's tests having run first.
 - `QT_QPA_PLATFORM=offscreen python -m kanzonascad --selftest selftest.log` must exit 0.

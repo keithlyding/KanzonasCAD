@@ -11,7 +11,12 @@ took as long as all the others together (1,073 of 1,077 s on Linux, 4,732 of 4,7
 the other processes waiting). Each process is an ordinary `python -m unittest tests.test_a tests.test_b ...`
 (tests/__init__.py tears Qt down at its exit and gives it its own settings file, library and
 recovery folder), so nothing is shared between them. It fails when any group fails, and when the
-groups together ran fewer tests than unittest discover finds (a file whose import failed)."""
+groups together ran fewer tests than unittest discover finds (a file whose import failed).
+
+A group still running after --limit minutes (default LIMIT) is stopped and fails, naming the
+test it was in (the owner, Dec 14 2026, of a build whose quick battery waited two hours on a
+window no step answered: "Is it even possible?" to give the tests a time limit). Each group runs
+with -v for that: unittest writes and flushes a test's name before running it."""
 
 import argparse
 import os
@@ -22,6 +27,8 @@ import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LIMIT = 40          # minutes a group may run (a group takes up to about 20 on Windows today)
+_STARTED = re.compile(r"^(\S+ \(\S+\)) \.\.\. ", re.M)
 
 
 def test_modules():
@@ -59,7 +66,30 @@ def discovered():
     return int(out.stdout.strip().splitlines()[-1])
 
 
-def run(jobs):
+def run_group(mods, limit, cwd=ROOT):
+    """One group of test modules in a process of its own, stopped after limit seconds:
+    (exit code, tests run, seconds, its output, the test it was stopped in or None)."""
+    start = time.time()
+    try:
+        out = subprocess.run([sys.executable, "-m", "unittest", "-v"] + mods, cwd=cwd,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             timeout=limit)
+        code, text, hung = out.returncode, out.stdout, None
+    except subprocess.TimeoutExpired as ex:
+        # (the process is killed by subprocess.run; what it wrote so far is kept)
+        text = ex.output or ""
+        if isinstance(text, bytes):
+            text = text.decode("utf-8", "replace")
+        started = _STARTED.findall(text)
+        hung = started[-1] if started else mods[0]
+        code = 1
+        took = "%g minutes" % round(limit / 60.0, 1) if limit >= 60 else "%g s" % limit
+        text += "\n==== STOPPED after %s, in %s\n" % (took, hung)
+    ran = re.findall(r"^Ran (\d+) tests? in", text, re.M)
+    return code, int(ran[-1]) if ran else 0, time.time() - start, text, hung
+
+
+def run(jobs, limit=LIMIT * 60):
     todo = groups(test_modules(), jobs)
     lock = threading.Lock()
     results = []
@@ -70,16 +100,12 @@ def run(jobs):
                 if not todo:
                     return
                 mods = todo.pop(0)
-            start = time.time()
-            out = subprocess.run([sys.executable, "-m", "unittest"] + mods, cwd=ROOT,
-                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            ran = re.findall(r"^Ran (\d+) tests? in", out.stdout, re.M)
+            code, ran, secs, text, hung = run_group(mods, limit)
             with lock:
-                results.append((mods, out.returncode, int(ran[-1]) if ran else 0,
-                                time.time() - start, out.stdout))
-                sys.stdout.write("%s %3d tests %6.1f s  %s ... (%d files)\n" % (
-                    "ok  " if out.returncode == 0 else "FAIL", results[-1][2],
-                    results[-1][3], mods[0], len(mods)))
+                results.append((mods, code, ran, secs, text))
+                sys.stdout.write("%s %3d tests %6.1f s  %s ... (%d files)%s\n" % (
+                    "ok  " if code == 0 else "FAIL", ran, secs, mods[0], len(mods),
+                    "  STOPPED in %s" % hung if hung else ""))
                 sys.stdout.flush()
 
     threads = [threading.Thread(target=worker) for _k in range(jobs)]
@@ -93,10 +119,12 @@ def run(jobs):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("-j", "--jobs", type=int, default=min(4, os.cpu_count() or 1))
+    ap.add_argument("--limit", type=float, default=LIMIT,
+                    help="minutes a group may run before it is stopped (default %d)" % LIMIT)
     args = ap.parse_args()
     start = time.time()
     expected = discovered()
-    results = run(max(1, args.jobs))
+    results = run(max(1, args.jobs), args.limit * 60)
     failed = [r for r in results if r[1] != 0]
     for mods, code, _ran, _secs, out in failed:
         sys.stdout.write("\n==== FAILED (exit %d): %s\n%s\n" % (code, " ".join(mods), out))
