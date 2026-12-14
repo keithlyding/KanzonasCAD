@@ -700,7 +700,7 @@ class CadView(QWidget):
         changes."""
         s = self.sheet()
         got = getattr(self, "_outside_cells", None)
-        if got is None or got[0] != (s.id, s.version):
+        if got is None or got[0] != (s.uid, s.version):
             cells = {}
             for e in s.entities.values():
                 if isinstance(e, M.Arc):
@@ -713,7 +713,7 @@ class CadView(QWidget):
                 if not (b[0] <= c[0] <= b[2] and b[1] <= c[1] <= b[3]):
                     cells.setdefault((math.floor(c[0]), math.floor(c[1])), []).append(
                         (kind, c, e))
-            got = self._outside_cells = ((s.id, s.version), cells)
+            got = self._outside_cells = ((s.uid, s.version), cells)
         cells = got[1]
         if not cells:
             return []
@@ -1514,7 +1514,7 @@ class CadView(QWidget):
         s = self.sheet()
         p = self.project
         return (self.width(), self.height(), self.devicePixelRatioF(), self.scale,
-                self.center, self.dark, self.grid_on, self.grid_spacing, s.id, s.version,
+                self.center, self.dark, self.grid_on, self.grid_spacing, s.uid, s.version,
                 p.revision, p.title_block.version,
                 tuple((n, l.color, l.visible, l.linetype) for n, l in p.layers.items()))
 
@@ -1794,7 +1794,7 @@ class CadView(QWidget):
         from .wires import near_misses
         s = self.sheet()
         got = near_misses(s, points)
-        self.miss_marks = (s.id, s.version, [q for q, _w, _d in got])
+        self.miss_marks = (s.uid, s.version, [q for q, _w, _d in got])
         if got:
             q, what, d = got[0]
             more = " (and %d more, marked)" % (len(got) - 1) if len(got) > 1 else " (marked)"

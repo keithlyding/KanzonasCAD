@@ -7,6 +7,12 @@ from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
 
+from kanzonascad.selftest import system_fonts  # noqa: E402
+
+
+# (Windows' Arial where the offscreen platform loads no system font: selftest.system_fonts)
+system_fonts()
+
 
 def _no_answer(ask):
     """MainWindow's question whether to switch the tag or wire digits (past 99 or 999 on a

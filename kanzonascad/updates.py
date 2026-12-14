@@ -554,7 +554,7 @@ class UpdateChecker(QObject):
                 # (a transfer timeout comes as OperationCanceledError too: GitHub didn't answer)
                 status = reply.attribute(QNetworkRequest.HttpStatusCodeAttribute)
                 limited = status in (403, 429) and bytes(
-                    reply.rawHeader(b"X-RateLimit-Remaining")) == b"0" or status == 429
+                    reply.rawHeader("X-RateLimit-Remaining")) == b"0" or status == 429
                 self._failed(failure_text(reply.error(), limited), manual)
             return
         try:

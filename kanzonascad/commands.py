@@ -1521,9 +1521,13 @@ class PasteCmd(Command):
     name, title = "PASTE", "Paste"
     repeatable = False
 
-    def __init__(self, ctx, ents, base, blocks=None, layers=None, udts=None):
+    def __init__(self, ctx, ents, base, blocks=None, layers=None, udts=None, moved=False):
         super().__init__(ctx)
         self.ents, self.base_pt = ents, base
+        # (what Cut took, pasted the first time: moved, everything as it was, tags, names
+        # and numbers, tags.moved_back; the owner, Dec 13 2026: three cables cut and pasted
+        # to move them lost their markers' names and no longer joined their other ends)
+        self.moved = moved
         self.blocks = blocks or {}
         self.layers = layers or {}          # {name: Layer dict} copied with them
         self.udts = udts or []              # (the placed UDTs copied whole: udts.copied)
@@ -1572,7 +1576,7 @@ class PasteCmd(Command):
                         names[e.block] = pname
                         if pname not in project.blocks:
                             ed.block(M.renamed_block(d, pname))
-                from .tags import retag_copies
+                from .tags import moved_back, retag_copies
                 placed = []
                 for e in self.result(p):
                     if isinstance(e, M.Insert):
@@ -1580,8 +1584,9 @@ class PasteCmd(Command):
                         e.defn = project.blocks.get(e.block, e.defn)
                         e._world = None
                     placed.append(e)
-                made = [ed.add(sheet, e) for e in retag_copies(self.ctx.project, sheet,
-                                                               placed)]
+                made = [ed.add(sheet, e) for e in (
+                    moved_back(sheet, placed) if self.moved else
+                    retag_copies(self.ctx.project, sheet, placed))]
                 ids.update(e.id for e in made)
                 _cut_under(self.ctx, ed, sheet, made)
                 hit = copies_cross(sheet, made)
@@ -6266,6 +6271,92 @@ class LeaderCmd(Command):
         return [M.Leader(self.pts + [p], "", False, self._height())]
 
 
+def _one_leader(ctx):
+    """The one leader selected, or None."""
+    sh = ctx.sheet()
+    got = [sh.entities[i] for i in ctx.selection() if i in sh.entities]
+    return got[0] if len(got) == 1 and isinstance(got[0], M.Leader) else None
+
+
+class LeaderAddCmd(Command):
+    """Add leader (AutoCAD's Add leader of a multileader; the owner, Dec 13 2026: "I need to be
+    able to add additional leaders"): pick a leader (or have one selected), then click where
+    each new arrow points; each runs straight from there to the leader's note. One step to
+    undo each; Enter or Esc ends."""
+    name, title = "LEADERADD", "Add leader"
+
+    def begin(self):
+        self.ld = _one_leader(self.ctx)
+        if self.ld is None:
+            self.picking = True
+            self.ctx.prompt("Select a leader")
+        else:
+            self._ask()
+
+    def _ask(self):
+        self.picking = False
+        self.base = self.last = self.ld.points[-1]
+        self.ctx.prompt("Specify the new arrow's point (Enter: done)")
+
+    def pick(self, p):
+        ent = self.ctx.pick_entity(p, M.Leader)
+        if ent is None:
+            self.ctx.message("Pick a leader.")
+            return
+        self.ld = ent
+        self._ask()
+
+    def point(self, p):
+        if self.picking or self.ld is None:
+            return
+        ld = self.ctx.sheet().entities.get(self.ld.id)
+        if ld is None:
+            self.finish()
+            return
+        if G.dist(p, ld.points[-1]) < 1e-9:
+            self.ctx.message("The new arrow's point is the note's end: pick another.")
+            return
+        new = ld.with_arm(p)
+        with self.ctx.edit(self.title) as ed:
+            ed.change(self.ctx.sheet(), new)
+        self.ld = new
+        self.ctx.message("Leader added (%d arrows)" % (1 + len(new.extra)))
+
+    def preview(self, p):
+        if self.picking or self.ld is None:
+            return []
+        ld = self.ctx.sheet().entities.get(self.ld.id)
+        return [ld.with_arm(p)] if ld is not None and G.dist(p, ld.points[-1]) > 1e-9 else []
+
+
+class LeaderRemoveCmd(Command):
+    """Remove leader: click an added arrow of a leader to take it off (its first arrow, the
+    one it was drawn with, stays). One step to undo each; Enter or Esc ends."""
+    name, title = "LEADERREMOVE", "Remove leader"
+
+    def begin(self):
+        self.picking = True
+        self.ctx.prompt("Click an added arrow of a leader to remove it (Enter: done)")
+
+    def pick(self, p):
+        ent = self.ctx.pick_entity(p, M.Leader)
+        near = ent.arm_near(p) if ent is not None else None
+        if near is None:
+            self.ctx.message("Click an added arrow of a leader (its first one stays).")
+            return
+        k, d = near
+        main = list(ent.points)
+        d_main = min(G.dist_to_segment(p, a, b) for a, b in zip(main, main[1:]))
+        # (the added arrow is what was clicked when it is the nearest piece of the leader,
+        # give or take its arrowhead, not its first arrow or its note)
+        if d_main < d or d > ent.distance(p) + ent.height * 0.5:
+            self.ctx.message("That's the leader's first arrow: it stays. Click an added one.")
+            return
+        with self.ctx.edit(self.title) as ed:
+            ed.change(self.ctx.sheet(), ent.without_arm(k))
+        self.ctx.message("Leader removed (%d arrows left)" % len(ent.extra))
+
+
 def parse_duct_size(text):
     """2x3, 2 x 3, 1.5x3 (inches) or 50x75mm -> (width, depth) in inches, or None."""
     import re
@@ -7086,6 +7177,16 @@ class FanCmd(Command):
                 out.append(M.Circle(pins[k][1], r))
         return out
 
+    def drawn(self):
+        # (the middle of the conductors' ends nearer the cursor: a Midpoint snap for the
+        # cable's point)
+        from . import fans
+        p = getattr(self.ctx, "cursor", None)
+        if self.step != "point" or p is None:
+            return []
+        m = fans.middle(self._items(p))
+        return [m] if m is not None else []
+
     def preview(self, p):
         from . import fans
         if self.step != "point":
@@ -7100,6 +7201,13 @@ class FanCmd(Command):
                 out.append(M.Polyline(x.path))
             out.append(M.Polyline(paths[j]) if paths is not None and len(paths[j]) > 2
                        else M.Line(ends[j], p))
+        if items and u is not None:
+            # (the jacket's outline and the cable's line past it)
+            v = (-u[1], u[0])
+            at = lambda a, b: (p[0] + u[0] * a + v[0] * b, p[1] + u[1] * a + v[1] * b)
+            L, H = fans.JACKET_L, fans.JACKET_H / 2
+            out.append(M.Polyline([at(0, -H), at(L, -H), at(L, H), at(0, H)], True))
+            out.append(M.Line(at(L, 0), at(L + fans.TAIL, 0)))
         return out
 
     def _apply(self, cable):
@@ -7114,14 +7222,24 @@ class FanCmd(Command):
             self.ctx.message("No Fan in/out marker in the library: nothing placed")
             self.finish()
             return
+        fresh = lib.get("symbol", fans.MARKER) if lib is not None else None
         before = fans.markers(project).get(cable.upper(), {})
+        theirs = fans.other_end(project, cable)
         with self.ctx.edit(self.title) as ed:
-            got = fans.place(ed, project, sheet, defn, self.items, self.q, cable)
+            jacket = fans.current_jacket(ed, project, lib.get("symbol", fans.JACKET)
+                                         if lib is not None else None)
+            if fans.old_marker(defn) and fresh is not None and not fans.old_marker(fresh):
+                # (a project's marker from before 0.37.6, a circle that looked like a
+                # terminal: its markers all show only their number from now on)
+                ed.block(M.renamed_block(fresh, defn.name))
+                defn = project.blocks[defn.name]
+            got = fans.place(ed, project, sheet, defn, self.items, self.q, cable,
+                             jacket=jacket, theirs=theirs)
         one, many = fans.unmatched(project, cable)
         said = "%d conductor(s) of %s fanned in" % (len(got), cable.upper())
         if before:
             said += "; %d matched to its other end" % len(
-                [n for n in range(1, len(got) + 1) if str(n) in before])
+                [m for m in got if (m.attrs.get("COND") or "").strip() in before])
         if one:
             said += "; waiting for the other end: %s" % ", ".join(one)
         if many:
@@ -7515,20 +7633,23 @@ class SignalArrowsCmd(Command):
     on this sheet or another (go to it in the Sheets panel: the command goes on), and a
     Destination arrow goes there. They are a pair of one new name: one wire, the source's
     number on both, each showing the wire's number and the other's place (2046 / 7-A2). Goes
-    on with the next pair until Enter or Esc."""
+    on with the next pair until Enter or Esc. A cable's line carries on the same way (0.37.7):
+    click the open end of the line past its jacket, then where it arrives (fans.arrive): the
+    pair takes the cable's name, and no wire is numbered."""
     name, title = "SIGARROW", "Source/destination arrows"
     across_sheets = True
 
     def begin(self):
         self.src = None
+        self.src_cable = None
         self.done = 0
         self.ctx.set_selection(set())
         self._ask()
 
     def _ask(self):
         if self.src is None:
-            self.ctx.prompt("Click the end of the wire where it leaves (the source arrow goes "
-                            "there); Enter to finish")
+            self.ctx.prompt("Click the end of the wire or cable where it leaves (the source "
+                            "arrow goes there); Enter to finish")
         else:
             self.ctx.prompt("Click the end of the wire where it arrives (the destination "
                             "arrow), here or on another sheet (Sheets panel); Esc cancels")
@@ -7547,13 +7668,94 @@ class SignalArrowsCmd(Command):
             return None
         return got, w
 
+    def _cable_end(self, p):
+        """(cable name, (sheet, end, direction out)) of a cable's line's open end at p, or
+        None (fans.cable_end): the end itself clicked first, then a wire there (a wire's end
+        beside a cable's line is that wire's), then anywhere on the cable."""
+        from . import fans
+        r = 6.0 / max(getattr(self.ctx, "scale", 1.0), 1e-9)
+        got = fans.cable_end(self.ctx.sheet(), p, r, anywhere=False)
+        if got is not None or _pick_wire(self.ctx, p) is not None:
+            return got
+        return fans.cable_end(self.ctx.sheet(), p, r)
+
+    def _cable_pick(self, p):
+        """A click while a cable's source end is picked: its destination there, at the open end
+        of the same cable's line, or anywhere free with a short line and a jacket of its own
+        (fans.arrive; the owner, Dec 13 2026: one jacket on each page the cable is on)."""
+        from . import fans, wirenums
+        project, sheet = self.ctx.project, self.ctx.sheet()
+        cable, (s_sheet, s_q, s_d) = self.src_cable
+        got = self._cable_end(p)
+        if got is not None and got[0] != cable:
+            self.ctx.message("That is cable %s's line: click the end of %s's line, or where %s "
+                             "arrives" % (got[0], cable, cable))
+            return
+        if got is None and _pick_wire(self.ctx, p) is not None:
+            self.ctx.message("Cable %s: click where it arrives, away from wires, or the end "
+                             "of its line" % cable)
+            return
+        if got is not None and got[1][0] is s_sheet and got[1][1] == s_q:
+            self.ctx.message("That is the end the source arrow goes on: click where %s "
+                             "arrives" % cable)
+            return
+        lib = getattr(self.ctx.window(), "library", None)
+        defs = [M.project_block(project, n, "symbol") or (
+            lib.get("symbol", n) if lib is not None else None) for n in wirenums.ARROWS]
+        jacket_lib = lib.get("symbol", fans.JACKET) if lib is not None else None
+        if None in defs:
+            self.ctx.message("The Source arrow and Destination arrow symbols aren't in the "
+                             "library")
+            self.finish()
+            return
+        layer = self.src_layer
+        with self.ctx.edit(self.title) as ed:
+            if got is not None:
+                there = got[1]
+            else:
+                jacket = fans.current_jacket(ed, project, jacket_lib)
+                if jacket is None:
+                    self.ctx.message("No Cable jacket in the library: nothing placed")
+                    return
+                there = fans.arrive(ed, project, sheet, p, cable, jacket, layer)
+            wirenums._arrow(ed, project, (s_sheet, s_q, s_d), defs[0], cable)
+            wirenums._arrow(ed, project, there, defs[1], cable)
+        self.done += 1
+        self.ctx.message("Arrows %s: cable %s from %s to %s (Undo takes them back)%s" % (
+            cable, cable, project.zone_text(s_sheet, *s_q) or "?",
+            project.zone_text(there[0], *there[1]) or "?",
+            "" if got is not None else "; Fan in/out from its jacket's point there"))
+        self.src = None
+        self.src_cable = None
+        self._ask()
+
     def pick(self, p):
         from . import wirenums
+        project = self.ctx.project
+        if getattr(self, "src_cable", None) is not None:
+            self._cable_pick(p)
+            return
+        if self.src is None:
+            got = self._cable_end(p)
+            if got is not None:
+                cable, end = got
+                if any(e.block == wirenums.ARROWS[0] and
+                       e.attrs.get("TAG", "").strip().upper() == cable
+                       for s in project.sheets for e in s.inserts()):
+                    self.ctx.message("Cable %s has a source arrow already" % cable)
+                    return
+                line = next(e for e in end[0].query_point(end[1], 1e-6)
+                            if getattr(e, "kind", "") in ("line", "polyline"))
+                self.src_cable, self.src_layer = got, line.layer
+                self.ctx.message("Source: cable %s. Now click where it arrives, here or on "
+                                 "another sheet (Sheets panel)" % cable)
+                self.ctx.prompt("Click where cable %s arrives (anywhere free, or the end of "
+                                "its line), here or on another sheet; Esc cancels" % cable)
+                return
         got = self._end(p)
         if got is None:
             return
         (end, w) = got
-        project = self.ctx.project
         if self.src is None:
             self.src = (end, w)
             self.ctx.message("Source: wire %s. Now the end where it arrives" % (w.num or "?"))
@@ -8435,6 +8637,8 @@ COMMANDS = {
     "MTEXT": (MTextCmd, ["MT", "T2", "NOTE"]),
     "USETITLEBLOCK": (UseTitleBlockCmd, ["USETB", "TBUSE"]),
     "LEADER": (LeaderCmd, ["LE", "LEAD", "MLEADER", "MLD", "QLEADER", "BALLOON"]),
+    "LEADERADD": (LeaderAddCmd, ["MLEADERADD", "ADDLEADER", "AIMLEADEREDITADD"]),
+    "LEADERREMOVE": (LeaderRemoveCmd, ["MLEADERREMOVE", "REMOVELEADER", "AIMLEADEREDITREMOVE"]),
     "DASHBOX": (DashBoxCmd, ["DB", "DBOX", "BOX"]),
     "DETAIL": (DetailCmd, ["DV", "DETAILVIEW"]),
     "DASHPOLY": (DashPolygonCmd, ["DPOLY", "DP", "DASHPOLYGON"]),

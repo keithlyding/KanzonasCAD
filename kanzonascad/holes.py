@@ -149,7 +149,7 @@ def groups(project, found=None):
 
 
 def _signature(project):
-    return (tuple((s.id, s.version) for s in project.sheets),
+    return (tuple((s.uid, s.version) for s in project.sheets),
             repr(project.settings.get(strips.SETTING)),
             project.settings.get("hole_order"),
             tuple(sorted((b.name, b.holes) for b in project.blocks.values()

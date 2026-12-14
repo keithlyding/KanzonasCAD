@@ -35,7 +35,7 @@ _cache = {"sig": None, "by_sheet": {}, "aims": {}}
 
 
 def _signature(project):
-    return (tuple((s.id, s.version, project.sheet_number(s), s.size, s.scale, s.cols, s.rows,
+    return (tuple((s.uid, s.version, project.sheet_number(s), s.size, s.scale, s.cols, s.rows,
                    s.col_start, s.row_start) for s in project.sheets),
             project.zone_format, project.settings.get("xref_height"),
             project.settings.get("xref_device", True),
@@ -295,7 +295,9 @@ def _worked_out(project):
     # off-sheet connectors: where the same name's other ends are
     from .wirenums import connectors, ARROWS, number_at
     from . import outside
-    from .fans import MARKER as FAN_MARKER
+    from .fans import MARKER as FAN_MARKER, is_jacket
+    cables = {e.attrs.get("CABLE", "").strip().upper() for s in project.sheets
+              for e in s.inserts() if is_jacket(e)}
     for name, ends in connectors(project).items():
         pairs = arrow_pairs(project, ends) if any(c.block in ARROWS for _s, c in ends) else {}
         for s, c in ends:
@@ -330,6 +332,8 @@ def _worked_out(project):
             # line, the device at the other end of that wire (the owner, 0.19.3: "I can see
             # that the switch connection goes to page x but also that it goes to device x")
             num = number_at(s, c)
+            if not num and name in cables:
+                num = name              # (a cable's arrow, on its line: its name, 0.37.7)
             start = 0
             if num:
                 text = "%s / %s" % (num, text)

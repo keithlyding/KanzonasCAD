@@ -1,7 +1,8 @@
 """A report drawn in a room too narrow for its columns at the usual text size is drawn
 smaller, every cell showing the start of what it holds, never only an ellipsis (the sweep,
 0.33, seed 7407: a title block strip left the drawing 2.7" of a 17" sheet, and every cell of
-the ten-column materials report came out as "..."). A table that fits is drawn as before."""
+the ten-column materials report came out as "..."). A table that fits is never drawn smaller
+(0.37.9: it may be drawn bigger, to fill its page)."""
 import unittest
 
 from kanzonascad import model as M
@@ -38,10 +39,12 @@ class NarrowTest(unittest.TestCase):
         right = max(e.bbox()[2] for e in page)
         self.assertLessEqual(right, area[2] + 1e-9)
 
-    def test_a_table_that_fits_is_drawn_as_before(self):
+    def test_a_table_that_fits_is_never_drawn_smaller(self):
         p = M.Project()
         page, = RS.pages(p, p.make_sheet("Materials"), HEAD[:3], [r[:3] for r in ROWS])
-        self.assertTrue(all(t.height == RS.TEXT_H for t in texts(page)))
+        hs = {t.height for t in texts(page)}
+        self.assertEqual(len(hs), 1)
+        self.assertGreaterEqual(hs.pop(), RS.TEXT_H)
 
 
 if __name__ == "__main__":

@@ -9,12 +9,13 @@ Text is kept as (placement, string) items and drawn on screen with QPainter.draw
 draws from Qt's cache of each letter's picture at that size: filling the outlines of a sheet's
 letters, smoothed, as one path took seconds a zoom step on a sheet of notes (a minute for
 4,000 multi-line notes) where drawText takes a tenth of a second. A PDF and a printout get
-the glyph outlines (QPainterPath.addText), the same letters as vectors.
+the glyph outlines (QPainterPath.addText), the same letters as vectors; a PDF gets them as
+text in an embedded font (searchable, and a third of the size: _paint_sheet).
 """
 
 from PySide6.QtCore import Qt, QPointF, QRectF
 from PySide6.QtGui import (QPainter, QPainterPath, QPen, QColor, QBrush, QFont, QFontMetricsF,
-                           QTransform, QPaintEngine)
+                           QTransform, QPaintEngine, QPdfWriter)
 
 from . import model as M
 from . import geometry as G
@@ -98,6 +99,16 @@ def text_item(t):
     box = QRectF(-fm.maxWidth(), -fm.ascent() - fm.leading(),
                  fm.maxWidth() * (len(t.text) + 2), fm.height() + 2 * fm.leading())
     return (tr, t.text, tr.mapRect(box))
+
+
+def to_pdf_file(dev):
+    """Whether a paint device writes a PDF file: a QPdfWriter (Export PDF), or a printer
+    printing into a file. (On Linux a printer's pages also go out through Qt's PDF engine:
+    those keep their letters as outlines, as printed before.)"""
+    if isinstance(dev, QPdfWriter):
+        return True
+    name = getattr(dev, "outputFileName", None)
+    return bool(name and name())
 
 
 def visible_rect(painter):
@@ -808,10 +819,15 @@ class SheetRenderer:
 
     def _paint_sheet(self, painter, pen_width, lines, texts, tb, screen_marks=True):
         pal = self.pal
-        outlines = pen_width != 0 or painter.device().paintEngine().type() not in (
-            QPaintEngine.Raster, QPaintEngine.OpenGL2)
+        engine = painter.device().paintEngine().type()
+        # (a PDF gets its texts as text, in an embedded font: searchable, and a third of the
+        # size; the owner's 32-sheet project, Dec 2026: 15.1 MB with every letter as an
+        # outline, 5.2 MB as text. A printout keeps the outlines)
+        pdf = engine == QPaintEngine.Pdf and to_pdf_file(painter.device())
+        outlines = not pdf and (pen_width != 0 or engine not in (
+            QPaintEngine.Raster, QPaintEngine.OpenGL2))
         # (on the screen, texts and pictures out of view are left out; printed, all)
-        view = None if outlines else visible_rect(painter)
+        view = None if outlines or pdf else visible_rect(painter)
         for ch in [tb] + list(self.chunks.values()):
             paint_pictures(painter, ch.pictures, view)  # (pictures under everything)
         pen = QPen(pal.frame, pen_width)
@@ -946,6 +962,8 @@ class DetailRenderer(SheetRenderer):
         self.pal = pal
         self._key = None
         self._box = None
+        self._version = None
+        self._ents = ()
 
     def _refresh(self):
         pass
@@ -956,15 +974,24 @@ class DetailRenderer(SheetRenderer):
 
     def show(self, det, painter, pen_width):
         from . import details
-        key = (self.sheet.version, tuple(det.box), self._layer_sig(), self.pal.dark)
-        if key != self._key:
-            self._key = key
-            if tuple(det.box) != self._box:
-                self._box = tuple(det.box)
-                self._dots = self._xrefs = None
-            ch = _Chunk()
-            self._fill_chunk(ch, details.shown(self.sheet, det))
-            self.chunks = {0: ch}
+        key = (tuple(det.box), self._layer_sig(), self.pal.dark, self.sheet.k())
+        if key != self._key or self.sheet.version != self._version:
+            # (made again only when what it shows changed: entities are values, a changed one
+            # a new object, so the same objects in its box draw the same; a line added
+            # elsewhere on a sheet with 1,000 details drew all 1,000 again, 0.37.10. The
+            # objects are kept, so none is freed and another made where it was)
+            self._version = self.sheet.version
+            ents = details.shown(self.sheet, det)
+            if key != self._key or len(ents) != len(self._ents) or any(
+                    a is not b for a, b in zip(ents, self._ents)):
+                self._key = key
+                if tuple(det.box) != self._box:
+                    self._box = tuple(det.box)
+                    self._dots = self._xrefs = None
+                ch = _Chunk()
+                self._fill_chunk(ch, ents)
+                self.chunks = {0: ch}
+                self._ents = ents
         empty = (QPainterPath(), [], _Chunk())
         self._paint_sheet(painter, pen_width, *empty, screen_marks=False)
 

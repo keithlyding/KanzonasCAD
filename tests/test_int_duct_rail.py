@@ -8,6 +8,7 @@ from tests.util import APP, window
 
 from kanzonascad import commands as C
 from kanzonascad import model as M
+from kanzonascad import osnap as OS
 
 
 class IntersectionOnDuctAndRailTest(unittest.TestCase):
@@ -19,6 +20,7 @@ class IntersectionOnDuctAndRailTest(unittest.TestCase):
             ed.add(s, M.Duct((0, 20), (30, 20), "", 2.0, 3.0))
             ed.add(s, M.Rail((20, 0), (20, 40), "", 1.38))
         self.v.osnap_on = True
+        self.v.osnap_modes = set(OS.DEFAULT)     # (not what another test stored)
         self.v.snap_on = self.v.ortho_on = self.v.polar_on = False
 
     def tearDown(self):

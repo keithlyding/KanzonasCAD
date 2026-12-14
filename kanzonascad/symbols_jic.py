@@ -8,7 +8,7 @@ one of them.
 
 import math
 
-from .model import BlockDef, Line, Circle, Arc, Polyline, Text
+from .model import BlockDef, Line, Circle, Arc, Polyline, Text, Hatch
 
 PIN = 0.25          # pins at x = -PIN and +PIN
 # Tags at one height above the wire for every symbol of a kind, so the tags of symbols side by
@@ -753,11 +753,27 @@ def builtin_symbols():
                               "(the one of the same name)", wiring="link"))
     # a fan in/out marker (fans.py): a conductor of a cable ends here, numbered; the marker of
     # the same cable and number at the cable's other end carries the wire on (one wire number)
-    S.append(_sym("Fan in/out marker", "JIC/Wiring", [Circle((0, 0), 0.0625)], "device", "", "",
+    # (its number only, no circle: the circle looked like a terminal, the owner, Dec 12 2026)
+    S.append(_sym("Fan in/out marker", "JIC/Wiring", [], "device", "", "",
                   pins=[{"name": "1", "pos": (0, 0)}], tag=None,
                   description="Fan in/out marker: a cable's conductor, carried on at the "
                               "marker of the same cable and number (FAN)", wiring="link",
                   attr_texts=[{"attr": "COND", "pos": (0.0, 0.1), "height": 0.07}]))
+    # the cable's jacket where its conductors come together (fans.place; the owner, Dec 12
+    # 2026, from a harness drawing: "a rectangle with a hatch inside that looks like cable
+    # insulation"), its name over it, its type and the locations it runs between under it
+    jl, jh = 0.75, 0.125
+    box = [(0.0, -jh / 2), (jl, -jh / 2), (jl, jh / 2), (0.0, jh / 2)]
+    S.append(_sym("Cable jacket", "JIC/Wiring",
+                  [Polyline(box, True), Hatch([box], "ANSI31", 0.0, 0.04)], "device", "", "",
+                  pins=[], tag=None,
+                  description="Cable jacket: where a cable's conductors come together (FAN), "
+                              "with the cable's name and type",
+                  attr_texts=[{"attr": "CABLE", "pos": (jl / 2, jh / 2 + 0.04), "height": 0.08},
+                              {"attr": "CTYPE", "pos": (jl / 2, -jh / 2 - 0.12),
+                               "height": 0.08},
+                              {"attr": "CLOCS", "pos": (jl / 2, -jh / 2 - 0.24),
+                               "height": 0.08}]))
     show_contact_pins(S)
     return S
 

@@ -243,6 +243,19 @@ def _lost_parent(project, level):
 def _lost_source(project, level):
     from . import outside, wirenums
     src, dst = wirenums.ARROWS
+    # (one with no name pairs with nothing: a copy pasted, whose name is cleared; the owner's
+    # project, Dec 13 2026: a JB's cable ends pasted, their markers still showing CABLE1 1A...)
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.defn is not None and e.defn.wiring == "link" and \
+                    not (e.attrs.get("TAG") or "").strip() and not outside.ext(e):
+                what = e.block
+                if (e.attrs.get("CABLE") or "").strip():
+                    what = "%s (%s, conductor %s)" % (e.block, e.attrs["CABLE"].strip(),
+                                                      (e.attrs.get("COND") or "?").strip())
+                yield Problem(level, "lost_source",
+                              "%s has no name: it joins nothing (double-click it to name it)"
+                              % what, s, _tag_box(e), (e.id,))
     for name, got in sorted(wirenums.connectors(project).items()):
         kinds = [e.block for _s, e in got]
         # (an arrow to or from outside the project has its other half there: outside.py; it
