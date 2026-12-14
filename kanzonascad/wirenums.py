@@ -162,7 +162,7 @@ def slotless(project):
     point"). Empty with wire_numbers_io off; kept until a sheet or the setting changes."""
     if not by_io_address(project):
         return []
-    sig = tuple((s.id, s.version) for s in project.sheets)
+    sig = tuple((s.uid, s.version) for s in project.sheets)
     got = getattr(project, "_slotless", None)
     if got is not None and got[0] == sig:
         return got[1]

@@ -4321,7 +4321,7 @@ def numbers_clear_of_xrefs(project, sheet):
 
 
 def inline_numbers(project, sheet):
-    """(0.37.6) Wire numbers in line: each gap wirenums.label_gaps gives is round one of the
+    """(0.37.14) Wire numbers in line: each gap wirenums.label_gaps gives is round one of the
     numbers shown, centered on it, longer than it is along the wire, and centered on a piece of a
     wire with that number placed in line (worked out here: the wire's own choice, else its
     sheet's, else the project's, else above); a sheet whose numbered wires are all above has
@@ -4442,3 +4442,72 @@ def _through_own_terminal(e, q, p0, p1):
                 G.dist(prev, end) > G.dist(prev, q) + 1e-6:
             return True
     return False
+
+
+def moved_names(ents):
+    """What a move keeps of ents' block references: (block, the name of an off-sheet
+    connector or fan marker, a typed tag, the device's id); an automatic tag is left out (it
+    follows the page and order it lands in)."""
+    out = []
+    for e in ents:
+        if not isinstance(e, M.Insert):
+            continue
+        link = e.defn is not None and e.defn.wiring == "link"
+        typed = e.attrs.get("TAG_LOCK") == "1"
+        out.append((e.block, (e.attrs.get("TAG") or "") if link or typed else "",
+                    e.attrs.get("DEV") or ""))
+    return out
+
+
+def cable_ends_paired(project):
+    """A cable's conductor shown on exactly two fan markers, each named automatically (the
+    cable's name, a dash and something) and the only marker of its name, has one name on
+    both: the two are one wire (the owner's project, Dec 13 2026: ends typed to match kept
+    the names CABLE1-1 and CABLE1-1A, so Check project listed both as having no other end).
+    Worked out from the markers' attributes, not from fans.py."""
+    names, conds = {}, {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.block != "Fan in/out marker":
+                continue
+            tag = (e.attrs.get("TAG") or "").strip().upper()
+            cable = (e.attrs.get("CABLE") or "").strip().upper()
+            cond = (e.attrs.get("COND") or "").strip()
+            if tag:
+                names[tag] = names.get(tag, 0) + 1
+            if tag and cable and cond:
+                conds.setdefault((cable, cond), []).append(tag)
+    for (cable, cond), tags in conds.items():
+        if len(tags) != 2 or not all(t.startswith(cable + "-") and names[t] == 1 for t in tags):
+            continue
+        assert tags[0] == tags[1], "cable %s's conductor %s is on two markers named %s and %s" \
+            % (cable, cond, tags[0], tags[1])
+    if conds:
+        CHECKED["cable ends: one conductor, one name"] += 1
+
+
+def jackets_agree(project):
+    """Every cable's jackets (0.37.7) show one type, and the locations of the sheets they are
+    on, in the sheets' order, each once ("MCP - FIELD"): worked out here from the jackets and
+    the sheets, not from fans.py. (One a sheet is checked where Fan in/out and the arrows
+    place them, fan_lines and op_cable_arrows: a circuit inserted or a copy pasted can bring
+    another, as the user asked.)"""
+    by = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.block == "Cable jacket":
+                by.setdefault(e.attrs.get("CABLE", "").strip().upper(), []).append((s, e))
+    for name, got in by.items():
+        types = {e.attrs.get("CTYPE", "") for _s, e in got}
+        assert len(types) == 1, "cable %s's jackets show types %r" % (name, sorted(types))
+        locs = []
+        for s in project.sheets:
+            if any(sh is s for sh, _e in got):
+                loc = (s.location or "").strip()
+                if loc and loc not in locs:
+                    locs.append(loc)
+        want = " - ".join(locs)
+        for s, e in got:
+            assert e.attrs.get("CLOCS", "") == want, \
+                "cable %s's jacket shows %r, not %r" % (name, e.attrs.get("CLOCS", ""), want)
+        CHECKED["cable jackets: one type, the locations"] += 1

@@ -1910,8 +1910,8 @@ def mtext_dialog(parent, ent):
 
 
 def leader_dialog(parent, ent):
-    """A leader's note (several lines) or balloon number, and its text height. Returns the
-    changed Leader, or None."""
+    """A leader's note (several lines) or balloon number, its text height, the width its note
+    wraps to and how its lines are justified. Returns the changed Leader, or None."""
     from PySide6.QtWidgets import QPlainTextEdit, QRadioButton
     dlg = QDialog(parent)
     dlg.setWindowTitle("Edit leader")
@@ -1935,13 +1935,31 @@ def leader_dialog(parent, ent):
     form.addRow(_gray("A note can have several lines; a balloon shows its first line (the "
                       "item number)."))
     form.addRow("Height", height)
+    # (its note wrapped word by word at a width, and its lines justified in it; the owner,
+    # Dec 13 2026: "Width plus justify, plus wrapping of the words to the next line")
+    width = QDoubleSpinBox()
+    width.setDecimals(4)
+    width.setRange(0.0, 10000)
+    width.setSuffix(" in")
+    width.setSpecialValueText("No wrapping")
+    width.setValue(ent.width)
+    just = QComboBox()
+    for label, key in (("Toward the leader", ""), ("Left", "left"), ("Center", "center"),
+                       ("Right", "right")):
+        just.addItem(label, key)
+    just.setCurrentIndex(max(0, just.findData(ent.just)))
+    form.addRow("Wrap width", width)
+    form.addRow(_gray("Words wrap to the next line at this width (No wrapping: only where "
+                      "you press Enter). Its grip past the note's end drags it."))
+    form.addRow("Justify", just)
     form.addRow(_buttons(dlg))
     if dlg.exec() != QDialog.Accepted:
         return None
     t = text.toPlainText().rstrip()
     if balloon.isChecked():
         t = t.splitlines()[0].strip() if t.strip() else ""
-    new = ent.copy(text=t, balloon=balloon.isChecked(), height=height.value())
+    new = ent.copy(text=t, balloon=balloon.isChecked(), height=height.value(),
+                   width=width.value(), just=just.currentData())
     return None if new.to_dict() == ent.to_dict() else new
 
 

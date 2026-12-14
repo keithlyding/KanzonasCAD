@@ -482,10 +482,15 @@ def renumber_auto(ed, project, sheets):
 
 def set_locks(ed, sheet, ents, lock):
     """Lock (or unlock) the tags of the devices among ents (contacts take their device's):
-    TAG_LOCK, as a device's "Lock this tag". Returns how many changed."""
+    TAG_LOCK, as a device's "Lock this tag". Returns how many changed. A device with no tag
+    yet isn't locked, as a wire with no number isn't (wirenums.set_locks): locked blank, numbering
+    would never give it one (the battery, 0.37.13, seed 945, step 326: a pilot light left
+    without a tag by No to three digits, locked, then left out after Yes)."""
     n = 0
     for e in ents:
         if not is_device(e) or locked(e) == lock:
+            continue
+        if lock and not (e.attrs.get("TAG") or "").strip():
             continue
         attrs = dict(e.attrs)
         if lock:
@@ -735,6 +740,18 @@ def _follow_typed_footprints(ed, project, renamed):
                     new = "%s-%s" % (renamed[head.strip()], tag.rpartition("-")[2])
             if new is not None and new != tag:
                 ed.change(s, e.copy(attrs=dict(e.attrs, TAG=new)))
+
+
+def moved_back(sheet, ents):
+    """Objects Cut took, about to be pasted the first time (a move, MainWindow.paste_moves):
+    everything kept as it was, tags typed or not, devices (their contacts and footprints still
+    theirs), terminal numbers, connectors' names, typed wire numbers; each a new hidden id, and
+    a group cut whole a group again."""
+    from .groups import regroup
+    regroup(sheet, ents)
+    for e in ents:
+        e.id = None
+    return ents
 
 
 def retag_copies(project, sheet, ents, links=True, keep_typed=False):

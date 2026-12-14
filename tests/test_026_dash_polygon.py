@@ -138,7 +138,8 @@ class DashPolygonTest(unittest.TestCase):
         c = b.with_grip(3, (3.5, 2.5))
         self.assertEqual(c.points, L_SHAPE[:3] + [(3.5, 2.5)] + L_SHAPE[4:])
         n = len(b.points)
-        self.assertEqual(b.with_grip(n, (2.0, 2.0)).note_point(), (2.0, 2.0))
+        # (its note's grip after its corners and, since 0.37.8, the middles of its sides)
+        self.assertEqual(b.with_grip(2 * n, (2.0, 2.0)).note_point(), (2.0, 2.0))
 
     def test_moved_turned_mirrored_erased_undone(self):
         b = self.poly(L_SHAPE)

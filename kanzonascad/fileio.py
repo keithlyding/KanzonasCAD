@@ -779,8 +779,9 @@ def _dimension(de, P, k, kw):
 
 
 def _mleaders(de, P, k, kw, out):
-    """A MULTILEADER as KanzonasCAD leaders, one per leader line: its note (the MTEXT's
-    text) or its balloon (a block's first attribute: the item number) on the first. False
+    """A MULTILEADER as KanzonasCAD leaders: its note (the MTEXT's text) or its balloon (a
+    block's first attribute: the item number) on the first, its other leader lines that end
+    where the first does as that one's added arrows, others as leaders of their own. False
     when it can't be read that way (then taken apart into lines and texts)."""
     try:
         c = de.context
@@ -809,6 +810,11 @@ def _mleaders(de, P, k, kw, out):
         return False
     if not made:
         return False
+    # (its leader lines all ending at one spot, by its note: one leader with more arrows,
+    # 0.37.8, as it was drawn; else one leader a line, as before)
+    end = made[0].points[-1]
+    if len(made) > 1 and all(G.dist(m.points[-1], end) <= 1e-9 for m in made):
+        made = [made[0].copy(extra=[[list(q) for q in m.points[:-1]] for m in made[1:]])]
     out.extend(made)
     return True
 

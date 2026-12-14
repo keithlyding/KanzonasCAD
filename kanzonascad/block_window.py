@@ -26,7 +26,7 @@ def paint_pins(p, view):
     across the block where the rail's centerline runs. Drawn into the view's picture of the
     drawing."""
     s = view.sheet()
-    key = (s.id, s.version)
+    key = (s.uid, s.version)
     got = getattr(view, "_pin_marks", None)
     if got is None or got[0] != key:
         texts = [e for e in s.entities.values() if isinstance(e, M.Text)]

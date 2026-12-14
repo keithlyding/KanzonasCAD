@@ -6,7 +6,7 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
-## 0.37.6
+## 0.37.14
 
 **New**
 - Wire numbers in line, as AutoCAD Electrical draws them: Project properties, Schematic,
@@ -14,6 +14,115 @@ build fails without them.
   screen, printed, and in a DXF). Above the wire stays the default.
 - A sheet can choose its own (Sheet properties: Wire numbers placed), and so can a wire
   (Properties or its Wire number window: Number placed), for every wire of its number.
+## 0.37.13
+
+**New**
+- Exported PDFs are about a third of the size, and you can search them: the text on the
+  sheets is written as real text instead of drawn letter shapes, so Ctrl+F in your PDF
+  reader finds a wire number or a tag, and text can be copied out. A 32-sheet project went
+  from 15 MB to 5 MB. Printing is unchanged.
+
+**Fixed**
+- Lock numbers no longer locks a device that has no tag yet (as it already left a wire with
+  no number alone), so numbering still gives it one.
+
+## 0.37.12
+
+**Fixed**
+- A cable whose two ends had different conductor numbers is put right by typing the other
+  end's numbers: the two markers now join as one wire. Before, they kept their old names and
+  Check project still listed them as having no other end. A project saved by an earlier
+  version with ends typed this way is put right when it is opened.
+- Cut and Paste moves objects: everything keeps its tag, number and name, so cables cut and
+  pasted to another place stay joined to their other ends. Paste the same cut again, or after
+  undoing the cut, for a copy, as before. A project whose cables lost
+  their names this way is put right when it is opened, and their wires take the numbers
+  where the cable starts again.
+- Check project lists an off-sheet connector or cable marker with no name: it joins nothing.
+- A cable jacket's Locations can no longer be typed in the Properties panel, where what you
+  typed was put back at once: they come from each sheet's location.
+- Properties, Trace and Check project can be made much narrower. A long name, such as a
+  footprint's part number, is shortened in the middle with an ellipsis; hold the mouse over it
+  to read it all.
+
+## 0.37.11
+
+**Fixed**
+- Fan in/out at a cable's second end takes the conductor numbers of its first end, letters
+  included, when it has as many conductors. It numbered them 1, 2, 3 again, so after the first
+  end was renamed the two ends no longer matched, and a conductor changed at one end didn't
+  change at the other. To repair a cable drawn that way, erase the second end's markers and
+  lines and run Fan in/out there again with the same name.
+
+## 0.37.10
+
+**New**
+- Report sheets (the table of contents, the bill of materials and the others) are centered in
+  the room the border and title block leave, kept at least 1" in from the left side for
+  binding. A table that fits on one page is drawn bigger to fill it, its text up to half as
+  tall again. Run Update report sheets to redraw the ones you have.
+
+**Fixed**
+- Check project: a plain click on a row sometimes only selected it instead of going to it, as
+  if Ctrl were held (0.37.9).
+- A sheet with many detail views of another sheet is quicker after a change: only the detail
+  views whose window the change reaches are drawn again.
+- Check for updates: when GitHub's limit for your network is reached, it says so again (since
+  0.34.10 the check stopped with an error instead).
+
+## 0.37.9
+
+**New**
+- Check project: select several rows (Shift+click for a run, Ctrl+click one by one), then
+  right-click one of them and Mark as OK marks them all in one step (Not OK too).
+- Check project keeps its place: marking a problem OK down the list no longer jumps back to
+  the top; the next problem down is selected.
+
+**Fixed**
+- Fan in/out numbers a cable's conductors as they read: top to bottom for wires running across,
+  left to right for wires running up or down. Before, a fan out to the right of its cable (as
+  where a cable arrives on another sheet) was numbered from the bottom, so its wire numbers came
+  out upside down against the source.
+- A conductor number typed on a fan marker (letters too, such as 1A) now changes the marker at
+  the cable's other end too, on any sheet.
+- Source/destination arrows find a cable from a click anywhere on its line or its jacket, not
+  only at the line's very end.
+- After recovering a project, KanzonasCAD could fail naming a sheet's page (at start and in
+  Check project) and then close: it had kept the sheets of the copy open before.
+
+## 0.37.8
+
+**New**
+- Add leader: more arrows to one leader's note. Select the leader, right-click, Add leader,
+  then click where each arrow points. Remove leader takes an added one off.
+- A leader's note can wrap: double-click it and set a Wrap width, or drag the grip past the
+  note's end. Words go to the next line at that width.
+- Justify a leader's note Left, Center or Right in the same window.
+- A dashed polygon has a grip in the middle of each side: drag it to move that whole side.
+
+## 0.37.7
+
+**New**
+- A cable can go to another sheet with Source/destination arrows: click the end of the
+  cable's line past its jacket, then the spot on the other sheet. The arrows are named by the
+  cable, and where it arrives you get its line, a jacket and the point to fan out from.
+- One cable jacket on each sheet the cable is on, each showing the cable's name, its type and
+  the locations it runs between (MCP - JB-1, from the sheets' locations).
+- Type the cable type on any of its jackets and every jacket of that cable shows it.
+
+## 0.37.6
+
+**Changed**
+- Fan in/out is drawn like a harness drawing: the conductors curve into the cable's point, a
+  hatched cable jacket with the cable's name over it and its type under it, then the cable's
+  one line to draw on to its other end.
+- The Fan in/out marker shows only its conductor number: its circle looked like a terminal.
+  An older project's markers change the next time Fan in/out runs in it.
+
+**New**
+- Fan in/out: while it asks for the cable's point, the middle of the selected wires' ends is a
+  Midpoint snap. With Extension on too, you can put the point off to the side, level with the
+  middle.
 
 ## 0.37.5
 

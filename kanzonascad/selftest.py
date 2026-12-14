@@ -104,9 +104,11 @@ BUDGET = {
                                 # 2,000 devices, half of them in the field
     # (0.31.18: Fan in/out, a new command and kind of object) two sheets, MCP and FIELD, of
     # 1,000 wires each from a pilot light, fanned into one cable at each end:
-    "fan_place": 1.0,           # the markers and lines of one end placed (one edit)
+    "fan_place": 1.0,           # the markers, curves and jacket of one end placed (one edit)
     "fan_undo": 1.0,            # that undone, then placed again
     "fan_pull": 1.0,            # the pull list of the 1,000 conductors through the cable
+    "jacket_type": 0.5,         # with 1,000 cable jackets: a type typed on one, put on its other
+    "jacket_locs": 0.5,         # a sheet's location put on the jackets of 500 cables
     # (0.27: terminal strips) 50 sheets, a strip of 100 terminals each (5,000 terminals, a
     # device wired to each side, 10,000 wires, half the far ends in the field):
     "strips_open": 0.5,         # Terminal strips... opened: every strip listed, the first shown
@@ -204,6 +206,26 @@ def manual_gaps(win):
         if name not in text:
             gaps.append(name)
     return gaps
+
+
+def system_fonts():
+    """Windows' own Arial loaded where Qt's offscreen platform loads no system font (the unit
+    tests on Windows, and the self-test of the PortableApps.com package there: their text came
+    out in the icon font, every letter its glyph 0), and the text font measured again with it.
+    The program on its own platform has the system's fonts; so does offscreen on Linux.
+    Returns whether it loaded Arial."""
+    if sys.platform != "win32":
+        return False
+    from PySide6.QtGui import QFontDatabase, QGuiApplication
+    if QGuiApplication.platformName() != "offscreen" or "Arial" in QFontDatabase.families():
+        return False
+    path = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "arial.ttf")
+    if QFontDatabase.addApplicationFont(path) < 0:
+        raise AssertionError("Arial couldn't be loaded from %s" % path)
+    from . import render
+    render._font_cache.clear()
+    render._advance.clear()
+    return True
 
 
 def _peak_mb():
@@ -835,6 +857,26 @@ def run(log_path):
         return "%s, cap height %.1f px of %d, reference line %.2f\"" % (
             fam, cap, render.FONT_PX, w)
     log.check("text font", text_font)
+
+    def pdf_text():
+        """A PDF's texts are text (0.37.13): exported and read back, its words are there, as
+        a PDF reader's Find finds them, on each computer's own fonts (system_fonts)."""
+        from PySide6.QtGui import QFontInfo
+        from . import pdf_import, render
+        loaded = system_fonts()
+        q = M.Project.new()
+        with q.edit("x") as ed:
+            ed.add(q.sheets[0], M.Text((2.0, 2.0), "CR101 SEARCH", 0.125))
+        pdf = os.path.join(tmp, "text.pdf")
+        assert fileio.export_pdf(q, pdf, links=False) == 1
+        ents, _rep = pdf_import.read_pdf(pdf)
+        words = {w for e in ents if isinstance(e, M.Text) for w in e.text.split()}
+        assert {"CR101", "SEARCH"} <= words, "the PDF's text read back as %r" % sorted(words)[:8]
+        return "read back in %s%s, %d bytes" % (
+            QFontInfo(render.text_font()).family(),
+            " (loaded: the offscreen platform has no system font)" if loaded else "",
+            os.path.getsize(pdf))
+    log.check("PDF texts as text", pdf_text)
     log.check("speed budget (60,000-line sheet)", big_sheet)
 
     def collector_pauses():
@@ -971,9 +1013,12 @@ def run(log_path):
                                  rnd.choice([0.0, 90.0])))
             for i in range(1000):
                 x, y = rnd.uniform(1, 15), rnd.uniform(1, 9)
+                # (0.37.8: every other one with a second arrow, the notes wrapped to a width)
                 ed.add(s, M.Leader([(x, y), (x + .5, y + .5), (x + .8, y + .5)],
                                    "%d" % (i + 1) if i % 3 == 0 else "SEE NOTE %d" % i,
-                                   balloon=i % 3 == 0))
+                                   balloon=i % 3 == 0,
+                                   extra=[[(x, y + .5)]] if i % 2 else (),
+                                   width=0.0 if i % 3 == 0 else 0.5))
                 ed.add(s, M.MText((x, y), "1. ALL WIRE 14 AWG MTW UNLESS NOTED\n2. GROUND "
                                   "PER NEC 250", 0.1, 0.0, "TL", 1.5))
                 # (0.16.4: dashed boxes with a note, as a new kind of object must be measured)
@@ -1707,7 +1752,8 @@ def run(log_path):
     def fan_in_out():
         from . import fans, pull
         w = state["win"]
-        lt, marker = (w.library.get("symbol", n) for n in ("Pilot light", fans.MARKER))
+        lt, marker, jacket = (w.library.get("symbol", n)
+                              for n in ("Pilot light", fans.MARKER, fans.JACKET))
         p = M.Project.new()
         while len(p.sheets) < 2:
             p.sheets.append(p.make_sheet("Sheet %d" % (len(p.sheets) + 1)))
@@ -1731,7 +1777,7 @@ def run(log_path):
             items = fans.ends(s, ws, (25.0, 5.0))
             t0 = time.perf_counter()
             with p.edit("Fan in/out") as ed:
-                fans.place(ed, p, s, marker, items, (25.0, 5.0), "W101")
+                fans.place(ed, p, s, marker, items, (25.0, 5.0), "W101", jacket=jacket)
             times.setdefault("place", []).append(time.perf_counter() - t0)
         t0 = time.perf_counter()
         p.undo()
@@ -1744,12 +1790,35 @@ def run(log_path):
         assert len(runs) == 1 and len(runs[0]["conductors"]) == 1000 and \
             all(c["cables"] == ["W101"] for c in runs[0]["conductors"]), \
             [(r["name"], len(r["conductors"])) for r in runs]
+        # (0.37.7) 500 cables more with a jacket on each sheet: a type typed on one jacket
+        # put on its other, and a sheet's location put on all 1,000, each in its edit's end
+        with p.edit("jackets") as ed:
+            jd = M.ensure_block(ed, p, jacket)
+            for s, _ws in ends:
+                for i in range(500):
+                    ed.add(s, M.Insert(jd.name, (40.0 + (i % 20), 1.0 + (i // 20) * 0.5),
+                                       defn=jd, attrs={"CABLE": "W%d" % (1000 + i)}))
+        one = next(e for e in p.sheets[0].inserts() if e.attrs.get("CABLE") == "W1250")
+        t0 = time.perf_counter()
+        with p.edit("Properties") as ed:
+            ed.change(p.sheets[0], one.copy(attrs=dict(one.attrs, CTYPE="4C #18 SH")))
+        dt = time.perf_counter() - t0
+        assert [e.attrs.get("CTYPE") for _s, e in fans.jackets(p, "W1250")] == \
+            ["4C #18 SH"] * 2, fans.jackets(p, "W1250")
+        t0 = time.perf_counter()
+        with p.edit("Sheet location") as ed:
+            ed.sheet_meta(p.sheets[1], location="JB-1")
+        dl = time.perf_counter() - t0
+        assert all(e.attrs.get("CLOCS") == "MCP - JB-1" for _s, e in fans.jackets(p, "W1499"))
+        assert dt < BUDGET["jacket_type"], "a cable type put on its jackets in %.2f s" % dt
+        assert dl < BUDGET["jacket_locs"], "a location put on 1,000 jackets in %.2f s" % dl
         dpl = max(times["place"])
         assert dpl < BUDGET["fan_place"], "1,000 conductors fanned in in %.2f s" % dpl
         assert du < BUDGET["fan_undo"], "a fan in/out undone and redone in %.2f s" % du
         assert dp < BUDGET["fan_pull"], "the pull list of a fanned cable in %.2f s" % dp
         return ("1,000 conductors fanned in at each end of a cable: placed %.3f s (the slower "
-                "end), undone and redone %.3f s, the pull list %.3f s" % (dpl, du, dp))
+                "end), undone and redone %.3f s, the pull list %.3f s; with 1,000 jackets, a "
+                "type typed %.3f s, a location changed %.3f s" % (dpl, du, dp, dt, dl))
     log.check("speed budget (fan in/out)", fan_in_out)
 
     def terminal_strips():

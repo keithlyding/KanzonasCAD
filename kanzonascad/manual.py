@@ -1423,7 +1423,7 @@ whole project</b> or <b>These sheets</b>. <b>Unlock</b> in the same window gives
 numbering: a tag locked on another page's number (its sheet moved since) takes its sheet's page
 then, its count kept when free. It is the same lock as a device's <b>Lock this tag</b> and a wire's <b>Lock this
 number</b> (double-click it), which lock one at a time; new wires and devices still get
-numbers. (Freeze cross-references, below, is for a sheet's cross-reference text only.)</li>
+numbers, and so do a wire with no number and a device with no tag: they aren't locked. (Freeze cross-references, below, is for a sheet's cross-reference text only.)</li>
 <li>Contacts take their device's tag (next section); symbols without a tag prefix get no
 tag.</li>
 <li>Behind each tag, every device also has a hidden identity that survives renaming, so
@@ -1562,7 +1562,9 @@ then press Enter or type <b>C</b> to close it: three corners at least, not all i
 window is the Dashed box's (<b>Note</b>, <b>Justification</b>, <b>Belongs to</b>, <b>Pick
 on drawing...</b>); the note starts inside its top left corner (justified otherwise, it sits
 as it would in the box around the polygon) and the tag of the device it belongs to sits above that
-corner. A corner's grip moves that corner alone; the note and tag drag anywhere; double-click
+corner. A corner's grip moves that corner alone; the grip in the middle of a side moves that
+whole side, both its corners, straight out or in (it stays parallel); the note and tag drag
+anywhere; double-click
 it to change its note or what it belongs to. Everything else is a dashed box's: paper-sized,
 layer NOTES, listed under its device, and it moves, copies, turns, mirrors, stretches, prints
 and exports like any object.</li>
@@ -1721,6 +1723,10 @@ shows it. The <b>Properties panel</b> button (View menu, View tab's Panels group
 hides it, checked while it is open; Ctrl+1 only ever opens it or brings it to the front. It
 docks at the right to start; drag its title to the left side or the bottom, or off the window
 to float it; where it is and whether it is open are kept for next time.</p>
+<p><b>Narrow panels</b>: Properties, Trace and Check project can be dragged narrow. A long name
+that doesn't fit, such as a footprint's part number, is shortened in the middle with an
+ellipsis (...); hold the mouse over it to read it all, and Ctrl+C or right-click, Copy,
+copies all of it.</p>
 <ul>
 <li><b>General</b>, for anything: its kind, <b>Layer</b> (a list), <b>Color</b> (ByLayer, a
 few colors, or Other... for any), for wires, lines, polylines, rectangles, arcs and circles
@@ -1840,8 +1846,9 @@ makes it again at once.</p>
 wire); two source arrows of one name; duplicate terminal numbers on a strip; two footprints of
 one device; more outlets than
 a power distribution block has, or more wires than jumpered terminals have holes; a contact
-whose device isn't in the project; a destination arrow with no source arrow of its name, or an
-off-sheet connector with no other end. The duplicates are the ones also framed in red on the
+whose device isn't in the project; a destination arrow with no source arrow of its name, an
+off-sheet connector with no other end, or an off-sheet connector or cable marker with no name
+(it joins nothing: double-click it to name it). The duplicates are the ones also framed in red on the
 drawing.</li>
 <li><b>Warnings</b>: a wire end or pin almost touching a wire, wire end or pin without joining
 it (also framed in red); a wire end joined to nothing (no wire, no pin: an incoming supply
@@ -1868,6 +1875,15 @@ those marked OK), however the objects it is about are moved or retagged; a mark 
 erased goes away. <b>Checks</b>, <b>Show problems marked OK</b> lists them again, grayed
 with (OK) after their level; right-click one and <b>Not OK (list it again)</b> takes the mark
 off. Each mark is kept in the project and is one step to undo.</li>
+<li><b>Several rows at once</b>: Shift+click selects a run of rows, Ctrl+click adds or takes
+off one row. Right-click one of the selected rows and <b>Mark 2 as OK</b> (with the number
+selected) marks them all in one step to undo; with marked rows shown, <b>Not OK 2 (list them
+again)</b> takes the mark off all those selected. A right-click on a row that isn't selected is for that row
+alone, and a click with Shift or Ctrl only selects (a plain click still goes to the
+problem).</li>
+<li><b>The list keeps its place</b>: when it is made again (after a mark, or an edit), it
+stays scrolled where it was, the rows still listed stay selected, and when the current row
+was marked OK, the next one down takes its place.</li>
 <li><b>Checks</b> (the button at the head of the panel) ticks each check on or off for this
 project, and sets <b>Minimum text height</b>. Both are kept in the project, and each change
 is one step to undo.</li>
@@ -2620,13 +2636,13 @@ refused with a message.</li>
 conductors fanned in at each end, as AutoCAD Electrical's fan-in/out markers. Select the
 wires of the conductors (or start it with them selected), then click the cable's point, where
 they meet. Each wire's end nearer that point gets a <b>Fan in/out marker</b> showing its
-conductor number, 1, 2, 3... from the left-hand side as seen going toward the point (top to
-bottom for wires coming in from the left), and from each marker a line to the point, drawn as a
-cable fans in: straight on the way the wires run, in at 45 degrees onto the line they all come
-together on, and on from there as one line (turning square into the point when it is off to
-one side). When the wires are spread wider than they are from the point, the lines go straight
-to it instead. Each conductor's wire number stands just past its marker, over its line toward
-the point, so a port's numbers never print over each other.
+conductor number, 1, 2, 3... as the wires read: top to bottom for wires running across, left
+to right for wires running up or down, whichever side the point is on (so both ends of a cable
+match, wire for wire). From each marker a line goes to the point, drawn as a
+cable fans in: straight on the way the wires run for half an inch past the farthest marker,
+then curving into the point (see The cable jacket below). When the point isn't ahead of the
+markers, the lines go straight to it instead. Each conductor's wire number stands just past its
+marker, over its line toward the point, so a port's numbers never print over each other.
 Then type the cable's name, or press Enter for the one offered: a cable waiting for its other
 end on another sheet, else the next free <b>W</b> with the page and two digits (W2101 on page
 21). At the cable's other end, do the same with the same name: the two markers of one cable
@@ -2644,7 +2660,51 @@ by the pin (pin 3 is conductor 3). Each pin gets a short wire to its marker, at 
 then straight, the pins farther from the cable passing outside the nearer ones, so the wires
 never cross the port or each other; from the column the lines go on to the point as above. A
 pin that already has a wire is left out: select that wire instead. Pins and wires can be
-mixed; then the conductors are numbered 1, 2, 3... in order.</li>
+mixed; then the conductors are numbered 1, 2, 3... in order (or take the first end's
+numbers: see The second end below).</li>
+<li><b>The cable jacket</b> (Fan in/out): where the conductors come together, a <b>Cable
+jacket</b> is drawn on from the cable's point, a hatched box like a cable's outer sheath, with
+the cable's name over it and its type and locations under it, and past it the cable's one
+line, half an inch long. Draw that line on to the cable's other end, or stretch it with its
+grip. The jacket
+isn't a part on the bill of materials.</li>
+<li><b>Cable type</b> (Fan in/out): select any of the cable's jackets and type its Cable type in
+the Properties panel (12C #14 TC): every jacket of that cable, on every sheet, takes it, in
+the same step.</li>
+<li><b>Conductor numbers</b> (Fan in/out): select a marker and type its Conductor in the
+Properties panel, or double-click the marker's number and type it there (letters too, such as
+1A): the cable's marker of that conductor at the other
+end, on any sheet, takes the same number in the same step. Typed to match the one marker
+still waiting at the other end, the two join as one wire.</li>
+<li><b>The second end</b> (Fan in/out): at a cable's second end, with as many conductors as
+its first, the markers take the first end's numbers in reading order, letters too: a cable
+whose conductors were renamed A, B, C at its first end is lettered A, B, C at its second.</li>
+<li><b>Cable arrows</b> (Source/destination arrows): to carry a cable to another sheet, click
+the cable's line past its jacket (or the jacket itself), then the spot on the other sheet. The
+source arrow goes on the open end of that line. The two arrows take the cable's name (W101),
+not a wire number, and show each other's place.</li>
+<li><b>Where the cable arrives</b> (cable arrows): the arrow brings a short line, a jacket of
+that cable and the cable's point past it. Run Fan in/out there, click the point and give the
+same name, and the conductors match the first end.</li>
+<li><b>Onto a line already drawn</b> (cable arrows): click a line of that cable already drawn
+on the other sheet, and the arrow goes on its open end.</li>
+<li><b>What cable arrows refuse</b>: a second source arrow for a cable, and a wire's end or
+another cable's line as its destination.</li>
+<li><b>One jacket a page</b> (Fan in/out, cable arrows): a cable gets one jacket on each sheet
+it is on. Fan in/out at the far end, on a sheet where the cable has a jacket already, draws
+the lines to the point only, and an arrow arriving there brings only its line.</li>
+<li><b>The jacket's locations</b> (Fan in/out): under the cable type, each jacket shows the locations of
+the sheets the cable is on, in sheet order (MCP - JB-1), from each sheet's location in the
+Sheets panel; it follows when one changes. The Properties panel shows the jacket's Locations
+but doesn't take typing there: set each sheet's location instead.</li>
+<li><b>The marker shows only its number</b> (Fan in/out): no circle, so it doesn't look like a
+terminal. A project made before 0.37.6 still has the circle on its markers until Fan in/out
+next runs in it; then every marker in it shows only its number.</li>
+<li><b>The middle of the wires</b> (Fan in/out): while Fan in/out asks for the cable's
+point, the middle of the conductors' ends is a <b>Midpoint</b> snap: halfway between the first
+and last end, at the end of the wires nearer the cursor. To put the point off to the side and
+level with that middle, tick Midpoint and <b>Extension</b> in Object snap, hover over the
+middle, then move along the way the wires run: the point stays in line with it.</li>
 <li>Project properties, Schematic: <b>Number wires</b> (on to start) and the height of wire
 numbers and cross-references.</li>
 </ul>
@@ -2778,6 +2838,14 @@ report that has sheets already draws it again there. One Undo each. Report sheet
 (Bill of Materials, Table of Contents, Devices without a Footprint); report sheets made before
 0.32.3 take their new titles the next time they are drawn (<b>Update report sheets</b> does it
 for all of them).</p>
+<p><b>Where the table goes</b>: centered in that room, at least 1" in from the left side of
+the drawing area, clear of a binding edge.</p>
+<p><b>Its size</b>: a table that fits on one page is drawn bigger to fill it (its text up to
+0.16" high, its rows taller as the room allows); a table of several pages keeps the usual
+size (0.1" text). Where there is no room for the margins, the table uses all of the room, as
+before.</p>
+<p><b>Older report sheets</b>: those drawn before 0.37.10 take the new layout the next time
+they are drawn; <b>Update report sheets</b> does it for all of them.</p>
 <h3 id="table-of-contents">Table of contents</h3>
 <p><b>Table of contents</b> (Reports menu or the Output tab: Report sheet..., then Table of
 Contents) lists every sheet in the
@@ -3205,6 +3273,10 @@ ends.</td></tr>
 <tr><td>Leader</td><td>LEADER, LE, LEAD, MLEADER, MLD, QLEADER, BALLOON</td><td>Pick the
 arrow's point, then where the line bends, Enter; type the note, or B for a balloon (Enter takes
 the next item number).</td></tr>
+<tr><td>Add leader</td><td>LEADERADD, MLEADERADD, ADDLEADER, AIMLEADEREDITADD</td><td>Pick a leader (or have one
+selected), then click where each new arrow points; Enter ends.</td></tr>
+<tr><td>Remove leader</td><td>LEADERREMOVE, MLEADERREMOVE, REMOVELEADER, AIMLEADEREDITREMOVE</td><td>Click an
+added arrow of a leader to take it off; Enter ends.</td></tr>
 <tr><td>DIN rail</td><td>DINRAIL, RAIL, DR</td><td>Real-size DIN rail from its start to its end
 (or type the length toward the cursor). Before the first click: <b>7.5</b> (TS35 x 7.5 mm, to
 start), <b>15</b> (TS35 x 15 mm) or <b>MINI</b> (TS15).</td></tr>
@@ -3670,6 +3742,24 @@ change its text height; its grips move the arrow and each bend. Its text is pape
 dimension's (Project properties, dimension text height), and it goes on layer DIMENSIONS.
 Leaders and multileaders in a DXF or DWG come in as leaders (a multileader's note or balloon
 number with it; a DWG's multileaders aren't readable yet).</li>
+<li><b>Add leader</b> (LEADERADD, MLEADERADD; Draw menu, the Leader button's menu, and the
+right-click menu of a selected leader): more arrows to one note, as AutoCAD's Add leader. Pick
+the leader (or have it selected), then click where each new arrow points: each runs straight
+from there to the note's end. Enter or Esc ends; each arrow is one step to undo. Its grip
+moves an added arrow's point.</li>
+<li><b>Remove leader</b> (LEADERREMOVE, MLEADERREMOVE; Draw menu, the Leader button's menu,
+and the right-click menu of a leader with added arrows): click an added arrow to take it off.
+The arrow the leader was drawn with stays.</li>
+<li><b>Wrap width</b> (Leader): double-click a leader and set <b>Wrap width</b>: its note's
+words wrap to the next line at that width, and Enter still starts a new line where you typed
+one. <b>No wrapping</b> (0) breaks lines only at Enter. The grip just past the note's far side
+drags the width. The width is paper-sized, like the text, so the note wraps where it did when
+the sheet's scale changes.</li>
+<li><b>Justify</b> (Leader): <b>Left</b>, <b>Center</b> or <b>Right</b> lines the note up
+within its width (no width: within its longest line). <b>Toward the leader</b>, the setting
+leaders have to start, lines it up on the landing's side, as before.</li>
+<li><b>Multileaders from a DXF</b>: a multileader whose leader lines all end at its note comes
+in as one leader with added arrows (before 0.37.8, one leader for each line).</li>
 </ul>
 
 <h3 id="detail-views">Detail views</h3>
@@ -3826,6 +3916,11 @@ color); a layer it already has keeps its own. As with every copy, tags and wire 
 typed are left blank in what you paste, for you to type, and arrows aren't joined to the
 originals (Device tags, Copies). As with Copy objects, a paste that would leave a wire running
 through a pin isn't placed, and the command line says which: click elsewhere.</li>
+<li><b>Cut, then Paste</b> moves: the first paste of a cut keeps everything as it was (tags,
+terminal numbers, wire numbers you typed, and the names of off-sheet connectors and cable
+markers), so a cable cut and pasted to the other side of a sheet stays joined to its other end
+and its wire numbers. Paste the same cut again, or after undoing the cut, for a copy, as
+above.</li>
 <li><b>Delete</b> erases the selection.</li>
 </ul>
 
@@ -4063,6 +4158,10 @@ place outside the zones, to the middle of sheet 2). A reference to a sheet
 that isn't in the PDF has no link. (The links need the pypdf library, part of the installed
 and portable programs; run from source without it, the PDF is written without links and the
 command line says so.)</li>
+<li><b>Text in the PDF</b>: the sheets' words are written as text in an embedded font, not as
+drawn letter shapes, so you can search the PDF (Ctrl+F in your PDF reader: a wire number,
+a tag) and copy text out of it, and the file is about a third of the size. Printing still
+draws the letters as shapes.</li>
 <li><b>When a file can't be written</b> (any export: PDF, DXF, a report saved as CSV or Excel,
 the pull list, Print into a PDF file): a message says so and why. Most often the file is open
 in another program: Adobe Acrobat or Reader, or Excel, keeps a file it shows locked on Windows,

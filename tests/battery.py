@@ -929,63 +929,92 @@ UNREAD = object()       # (a Properties panel field the battery doesn't read fro
 MAX_K = 100.0
 
 
-def fan_lines(new, ms, q, u, k):
+def fan_lines(new, ms, q, u, k, cable=None, jacket=True):
     """Checks the lines Fan in/out drew from its markers ms ({number: point}) to the cable's
     point q (u: the way toward it, along x or y), worked out from the markers and q, not from
-    fans.py (the owner, Dec 4 2026: "go at 45s and straights ... Once the wires come
-    together, then it looks like one wire after that"): one line from each marker to q, its
-    pieces along u or at 45 degrees and never back, the last one square into q when q is off
-    to the side; all coming together at one place and on from there as one. When there isn't
-    room for that (the markers spread wider than they are from q), straight lines. Returns
-    "routed" or "straight"."""
+    fans.py (the owner, Dec 12 2026, from a harness drawing: "the wires are kind of wavy going
+    in, and then there's a rectangle with a hatch inside that looks like cable insulation, and
+    then it would go to just one wire"): one line from each marker to q, never going back,
+    straight on from its marker, then curving in: all starting to curve level with each other,
+    each bending one way and then the other at most (an S, no wiggles), turning less than 30
+    degrees at any corner (a curve, not corners), closing on q from one side only and
+    arriving on the way toward q. When q isn't ahead of the markers, straight lines. Then the
+    jacket from q on the way u, upright, with the cable's name, and the cable's one line on
+    from its far end. Returns "curved" or "straight"."""
     A = lambda p: p[0] * u[0] + p[1] * u[1]
     B = lambda p: -p[0] * u[1] + p[1] * u[0]
-    paths = {}
+    paths, tails = {}, []
     for e in new:
         if isinstance(e, M.Wire) or not isinstance(e, (M.Line, M.Polyline)):
             continue
         pts = [e.p1, e.p2] if isinstance(e, M.Line) else list(e.points)
         n = next((n for n, m in ms.items() if G.dist(m, pts[0]) < 1e-9), None)
-        assert n is not None and n not in paths, "a line from no marker, or two from one"
+        if n is None:
+            tails.append(pts)
+            continue
+        assert n not in paths, "two lines from marker %s" % n
         assert G.dist(pts[-1], q) < 1e-6, "marker %s's line ends off the cable's point" % n
         paths[n] = pts
     assert set(paths) == set(ms), "markers without a line: %s" % sorted(set(ms) - set(paths))
-    bs = [B(m) for m in ms.values()]
-    tb = min(max(B(q), min(bs)), max(bs))
-    room = max(A(m) + abs(B(m) - tb) for m in ms.values()) <= A(q) + 1e-6 * k
-    if not room:
+    how = "straight"
+    if A(q) <= max(A(m) for m in ms.values()) + 1e-6 * k:
         assert all(len(ps) == 2 for ps in paths.values()), \
-            "no room to fan in at 45 degrees, yet not straight lines"
-        return "straight"
-    for n, ps in paths.items():
-        for i, (a, b) in enumerate(zip(ps, ps[1:])):
-            da, db = A(b) - A(a), B(b) - B(a)
-            last = i == len(ps) - 2
-            assert da > -1e-9 * k, "marker %s's line goes back" % n
-            assert abs(db) < 1e-9 * k or abs(abs(db) - da) < 1e-9 * k or (
-                last and abs(da) < 1e-9 * k), \
-                "marker %s's line neither straight, at 45 degrees nor square into the point" % n
-    # (together at one place: where the one farthest out first reaches the line they meet on,
-    # a corner or the middle of a run: in at 45 degrees onto that line and on at 45 degrees
-    # into q are one straight run when q is on it, seed 699)
-    far = max(ms, key=lambda n: abs(B(ms[n]) - tb))
-    meet = None
-    for a, b in zip(paths[far], paths[far][1:]):
-        ba, bb = B(a) - tb, B(b) - tb
-        if abs(ba) < 1e-9 * k:
-            meet = a
-        elif abs(bb) < 1e-9 * k:
-            meet = b
-        elif ba * bb < 0:
-            f = ba / (ba - bb)
-            meet = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
-        if meet is not None:
-            break
-    assert meet is not None, "the outermost line never reaches the others'"
-    for n, ps in paths.items():
-        assert any(G.dist_to_segment(meet, a, b) < 1e-9 * k for a, b in zip(ps, ps[1:])), \
-            "marker %s's line doesn't come together with the others" % n
-    return "routed"
+            "q isn't ahead of the markers, yet not straight lines"
+    else:
+        how = "curved"
+        starts = set()
+        for n, ps in paths.items():
+            m, eps = ms[n], 1e-9 * k
+            for a, b in zip(ps, ps[1:]):
+                assert A(b) - A(a) > -eps, "marker %s's line goes back" % n
+                # (closing on q from one side: never past it, never away from it)
+                assert abs(B(b) - B(q)) <= abs(B(a) - B(q)) + eps and \
+                    (B(b) - B(q)) * (B(a) - B(q)) >= -eps * eps, \
+                    "marker %s's line wanders off q's side" % n
+            if abs(B(m) - B(q)) <= eps:
+                continue                # (level with q: straight in)
+            assert abs(B(ps[1]) - B(m)) < eps, "marker %s's line doesn't start straight" % n
+            starts.add(round(A(ps[1]) / k, 6))
+            turns = []
+            for a, b, c in zip(ps, ps[1:], ps[2:]):
+                d1 = (b[0] - a[0], b[1] - a[1])
+                d2 = (c[0] - b[0], c[1] - b[1])
+                cross = d1[0] * d2[1] - d1[1] * d2[0]
+                dot = d1[0] * d2[0] + d1[1] * d2[1]
+                assert dot > math.cos(math.radians(30.0)) * math.hypot(*d1) * math.hypot(*d2), \
+                    "marker %s's line has a corner (a turn of 30 degrees or more)" % n
+                if abs(cross) > 1e-12 * k * k:
+                    turns.append(cross > 0)
+            assert sum(1 for x, y in zip(turns, turns[1:]) if x != y) <= 1, \
+                "marker %s's line wiggles" % n
+            # (arriving on the way toward q: its last piece at most half as steep as its
+            # steepest, flattening out into q)
+            slope = [abs(B(b) - B(a)) / max(A(b) - A(a), 1e-300) for a, b in zip(ps, ps[1:])]
+            assert slope[-1] <= 0.5 * max(slope), "marker %s's line comes in sideways" % n
+        assert len(starts) <= 1, "the lines don't start curving level: %s" % sorted(starts)
+    jk = [e for e in new if fans.is_jacket(e)]
+    if not jacket:
+        # (0.37.7: one jacket of a cable a sheet: on a sheet with one already, the lines only)
+        assert not jk and not tails, "a second jacket of the cable on a sheet: %d, %d lines" % (
+            len(jk), len(tails))
+        return how
+    assert len(jk) == 1, "%d cable jackets" % len(jk)
+    j = jk[0]
+    ang = math.radians(j.angle % 360.0)
+    ends = [j.pos, (j.pos[0] + math.cos(ang) * fans.JACKET_L,
+                    j.pos[1] + math.sin(ang) * fans.JACKET_L)]
+    want = [q, (q[0] + u[0] * fans.JACKET_L, q[1] + u[1] * fans.JACKET_L)]
+    assert any(G.dist(ends[0], a) < 1e-6 and G.dist(ends[1], b) < 1e-6
+               for a, b in (want, want[::-1])), "the jacket isn't from q on the way in"
+    # (its texts upright: across, or reading up)
+    assert j.angle % 360.0 in (0.0, 90.0), "the jacket turned %r" % j.angle
+    if cable is not None:
+        assert j.attrs.get("CABLE") == cable, "the jacket of %r" % j.attrs.get("CABLE")
+    far = (q[0] + u[0] * fans.JACKET_L, q[1] + u[1] * fans.JACKET_L)
+    assert len(tails) == 1 and G.dist(tails[0][0], far) < 1e-6 and \
+        A(tails[0][-1]) > A(far) and abs(B(tails[0][-1]) - B(far)) < 1e-6, \
+        "no cable line on from the jacket's far end: %r" % tails
+    return how
 
 
 def random_editing(log, out, ops, seed, drawing=None):
@@ -2674,6 +2703,48 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert any(G.dist(got[1], c) <= 1e-9 * max(1.0, abs(c[0]), abs(c[1])) for c in cands), \
             "a polygon being drawn: %s snap at %r is no %s point" % (kind, got[1], kind)
         BC.CHECKED["a polygon being drawn snaps to its own corners and sides"] += 1
+
+    def op_dash_poly_side():
+        # (0.37.8, the owner: "a middle grabber on the dashed polygon, instead of just
+        # corners") the grip in the middle of a side dragged: that side's two corners move
+        # straight across it as far as the grip went across it, every other corner, its note
+        # and tag as they were; worked out from its corners, not from DashPolygon
+        polys = [e for e in s.entities.values() if isinstance(e, M.DashPolygon)]
+        if not polys:
+            op_dash_poly()
+            polys = [e for e in s.entities.values() if isinstance(e, M.DashPolygon)]
+            if not polys:
+                return
+        e = rnd.choice(polys)
+        n = len(e.points)
+        k = rnd.randrange(n)
+        a, b = e.points[k], e.points[(k + 1) % n]
+        L = G.dist(a, b)
+        if L < 1e-6:
+            return
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        assert G.dist(e.grips()[n + k], mid) < 1e-9, "no grip in the middle of a side"
+        to = (round((mid[0] + rnd.uniform(-1, 1) * s.k()) / 0.125) * 0.125,
+              round((mid[1] + rnd.uniform(-1, 1) * s.k()) / 0.125) * 0.125)
+        v.set_selection({e.id})
+        v.run(C.GripCmd, e, n + k)
+        type_in(v, fmt(to))
+        finish()
+        got = s.entities.get(e.id)
+        assert got is not None, "a dashed polygon's side dragged erased it"
+        u = tuple(float(c) for c in fmt(to).split(","))
+        nx, ny = -(b[1] - a[1]) / L, (b[0] - a[0]) / L
+        d = (u[0] - mid[0]) * nx + (u[1] - mid[1]) * ny
+        want = list(e.points)
+        want[k] = (a[0] + nx * d, a[1] + ny * d)
+        want[(k + 1) % n] = (b[0] + nx * d, b[1] + ny * d)
+        tol = 1e-9 * max(1.0, abs(a[0]) + abs(a[1]), s.k())
+        assert len(got.points) == n and all(G.dist(p_, q_) < tol
+                                            for p_, q_ in zip(got.points, want)), \
+            "a dashed polygon's side dragged: %r, not %r" % (got.points, want)
+        assert (got.text, got.note_at, got.tag_at) == (e.text, e.note_at, e.tag_at), \
+            "a dashed polygon's side dragged moved its note or tag"
+        BC.CHECKED["dashed polygon: a side's middle grip moves that side"] += 1
 
     def op_dash_poly():
         # (0.26: a dashed polygon through its command and window: its corners clicked one by
@@ -4579,14 +4650,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if rnd.random() < 0.3 or (want == "wires" and tags_mod.wire_walk(s) is not None):
             return                      # (along the wires from a source: op_number_bus)
         win.renumber_sheet()
-        rows = {n: i for i, n in enumerate(s.row_labels())}
+        # (since 0.37.5, as AutoCAD Electrical: across then down line by line on the sheet as
+        # laid out, zones not counted; down then across down each ladder rung by rung, the
+        # ladders by the zone column they start in, then what is on no ladder down each zone
+        # column; along the wires with no source picked, across then down)
         cols = {n: i for i, n in enumerate(s.col_labels())}
+        ladders = s.ladders()
 
         def place(e):
+            x, y = s.unturn(e.pos[0], e.pos[1])
+            line = (round(-y, 6), round(x, 6))
+            if want != "down":
+                return line
+            for i, lad in enumerate(ladders):
+                rung = lad.rung_at(e.pos)
+                if rung is not None:
+                    z = s.zone_at(lad.a[0], lad.a[1])
+                    (ux, uy), _d = lad._axes()
+                    along = (e.pos[0] - lad.a[0]) * ux + (e.pos[1] - lad.a[1]) * uy
+                    return (cols.get(z[1], 0) if z else 0, 0, i, rung, round(along, 6))
             z = s.zone_at(e.pos[0], e.pos[1])
-            r, c = (rows.get(z[0], 0), cols.get(z[1], 0)) if z else (0, 0)
-            return (c, r, -e.pos[1], e.pos[0]) if want == "down" else \
-                (r, c, -e.pos[1], e.pos[0])
+            return (cols.get(z[1], 0) if z else 0, 1, 0) + line
         by = {}
         for e in s.inserts():
             if tags_mod.is_device(e) and not tags_mod.locked(e):
@@ -5303,7 +5387,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         BC.gauge_label_choices(p, s)
 
     def op_num_spot():
-        # (0.37.6: wire numbers in line, as AutoCAD Electrical's: the project's Wire numbers
+        # (0.37.14: wire numbers in line, as AutoCAD Electrical's: the project's Wire numbers
         # placed, a sheet's own, or a wire's own in the Properties panel, as the owner would;
         # then every in-line number centered on an in-line wire of its number, in a gap round
         # it inside the wire's piece, and none for a sheet of numbers above)
@@ -5523,6 +5607,69 @@ def _random_editing(log, out, ops, seed, drawing=None):
             else:
                 v.input_text(rnd.choice(texts))
         finish()
+
+    def op_leader_arms():
+        # (0.37.8, the owner: "I need to be able to add additional leaders, and I need to be
+        # able to wrap and justify the text") as a user does: a leader selected, Add leader,
+        # clicks where the new arrows point, Enter; then, half the time, its note's width grip
+        # dragged. Worked out here, not from Leader: each new arrow kept as clicked, the rest of
+        # it as it was; the note's lines no wider than the width it wraps to, its words in order
+        lds = [e for e in s.entities.values() if isinstance(e, M.Leader) and len(e.points) >= 2]
+        if not lds:
+            op_leader()
+            lds = [e for e in s.entities.values()
+                   if isinstance(e, M.Leader) and len(e.points) >= 2]
+            if not lds:
+                return
+        e = rnd.choice(lds)
+        end = e.points[-1]
+        tips = []
+        for _i in range(rnd.randint(1, 3)):
+            q = (round((end[0] + rnd.choice([-1, 1]) * rnd.uniform(0.5, 2) * s.k()) / 0.125)
+                 * 0.125, round((end[1] + rnd.uniform(-2, 2) * s.k()) / 0.125) * 0.125)
+            if G.dist(q, end) > 1e-6:
+                tips.append(q)
+        if not tips:
+            return
+        v.set_selection({e.id})
+        v.run(C.LeaderAddCmd)
+        type_in(v, *[fmt(q) for q in tips])
+        finish()
+        got = s.entities.get(e.id)
+        assert got is not None, "Add leader erased the leader"
+        typed = [tuple(float(c) for c in fmt(q).split(",")) for q in tips]
+        assert got.extra == [list(arm) for arm in e.extra] + [[q] for q in typed], \
+            "Add leader: arrows %r, not %r added to %r" % (got.extra, typed, e.extra)
+        assert (got.points, got.text, got.balloon, got.height) == \
+            (e.points, e.text, e.balloon, e.height), "Add leader changed more than its arrows"
+        heads = [q for q in got.parts() if isinstance(q, M.Hatch)]
+        for q in typed:
+            assert any(G.dist(h.loops[0][0], q) < 1e-9 for h in heads), \
+                "no arrowhead at the added arrow's point %r" % (q,)
+        BC.CHECKED["Add leader: an arrow at each point clicked, the rest as it was"] += 1
+        if not got.wraps() or rnd.random() < 0.3:
+            return
+        g = got.grips()
+        near = g[-1][0] - got.side() * (got.width or max(
+            M.text_width(t, got.height) for t in got.note_lines()))
+        to = (near + got.side() * rnd.uniform(0.3, 3) * got.height * 10, g[-1][1])
+        v.set_selection({got.id})
+        v.run(C.GripCmd, got, len(g) - 1)
+        type_in(v, fmt(to))
+        finish()
+        w = s.entities[got.id]
+        u = tuple(float(c) for c in fmt(to).split(","))
+        want = max((u[0] - near) * got.side(), got.height)
+        assert abs(w.width - want) < 1e-6 * max(1.0, abs(near), s.k()), \
+            "a leader's width grip: %r, not %r" % (w.width, want)
+        lines = [t for t in w.parts() if isinstance(t, M.Text)]
+        for t in lines:
+            # (a word longer than the width stands alone on its line)
+            assert M.text_width(t.text, w.height) <= w.width + 1e-9 or " " not in t.text, \
+                "a leader's line %r wider than %r" % (t.text, w.width)
+        assert " ".join(t.text for t in lines).split() == w.text.split(), \
+            "a leader's wrapped words out of order"
+        BC.CHECKED["leader note wrapped to the width dragged"] += 1
 
     def op_mtext():
         v.run(C.MTextCmd)
@@ -8391,6 +8538,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         BC.CHECKED["a symbol moved onto another wire: off its old one, joined back up "
                    "(%s)" % how] += 1
 
+    # (a Paste that moved what Cut took, not a copy: BC.copies_blank is for copies, and
+    # op_paste_same_place checks its names were kept; seed 371301, step 377: a cable's
+    # marker cut and pasted kept its name, as 0.37.12 has it)
+    pasted_cut = [False]
+
     def op_paste_same_place():
         # (0.26, the owner: "pressing Enter instead of clicking drops the pasted objects at the
         # exact coordinates they were copied from": copied on this sheet, pasted with Enter on
@@ -8406,7 +8558,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
         lone = lone_views(ents)
         want = sorted((type(e).__name__, place_of(e)) for e in ents if e.id not in lone)
         v.set_selection({e.id for e in ents})
-        if not win.copy_clip():
+        # (0.37.12, the owner: "I cut and pasted the 3 cables so I could move them to the other
+        # side, and now my cross references don't realign": Cut, then Paste moves, so a
+        # connector's name, a typed tag and a device's identity are what they were)
+        cut = rnd.random() < 0.3
+        kept = sorted(BC.moved_names(ents)) if cut else None
+        pasted_cut[0] = cut
+        if cut:
+            if not win.copy_clip(cut=True):
+                return
+            v.run(C.EraseCmd)
+            finish()
+        elif not win.copy_clip():
             return
         to = rnd.choice(p.sheets)
         if to is not src:
@@ -8425,6 +8588,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             got, want, p.sheet_number(src), p.sheet_number(to))
         BC.CHECKED["paste with Enter: where it was copied from" +
                    (" (another sheet)" if to is not src else "")] += 1
+        if cut:
+            now = sorted(BC.moved_names(new))
+            assert now == kept, "a cut pasted lost what it had: %s, cut %s" % (
+                [x for x in kept if x not in now][:4], len(kept))
+            BC.CHECKED["Cut, then Paste: names, typed tags and devices kept"] += 1
 
     def op_circuit():
         # (0.29: Save circuit on a handful of objects, then Insert circuit, as the owner would:
@@ -11634,7 +11802,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             "kept %r" % (choice, wirenums.wire_choice(me))
         plain = me.num and it.num and not me.num_lock and not it.num_lock and not (
             wirenums.tag_named(p, me) or wirenums.tag_named(p, it) or
-            wirenums.by_io_address(p))
+            wirenums.by_io_address(p)) and terminal_way(s.entities[t.id]) != "jumper"
+        # (a terminal on a jumper, its number one a jumpered terminal of that strip has
+        # already: both its wires are counted off the jumper's feeder, 258-1 and 258-c, not
+        # one from the other; the sweep, 0.37.7, seed 10411, step 1293)
         term = t.attrs["TERM"]
         if plain and choice == "term":
             assert me.num == it.num + "-" + term, "a wire numbered from terminal %s: %s, the " \
@@ -11718,10 +11889,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if tb is not None and rnd.random() < 0.4:
             area = (tb[0] - 4.5 * k, tb[3], tb[2], tb[3] + 1.0 * k)
             for j in range(2):
-                y = tb[3] + (0.12 + 0.25 * j) * k
+                y = tb[3] + (0.125 + 0.25 * j) * k
                 paths.append([(tb[0] - 4.0 * k, y), (tb[2] - 0.2 * k, y)])
         else:
             y = page[1] + rnd.uniform(2.0, max(2.0, (page[3] - page[1]) / k - 1.5)) * k
+            # (on the 1/8" grid, as the battery's other drawing: a wire at any y left a
+            # symbol's pin, dropped on the grid later, a hair from it: seed 927, step 695)
+            y = page[1] + round((y - page[1]) / (0.125 * k)) * 0.125 * k
             if tb is not None and y - 1.2 * k < tb[3] and page[0] + 2.0 * k > tb[0]:
                 return
             area = (page[0], y - 1.2 * k, page[0] + 2.0 * k, y + 0.6 * k)
@@ -12065,7 +12239,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # their own, selected, the command, the cable's point clicked past their ends, a cable
         # name typed (or Enter for the one offered); then, half the time, the other end the same
         # way with the same name. Worked out here, not from fans.py: a marker on each wire's
-        # end nearer the point, numbered 1, 2... from the left-hand side going toward it, a
+        # end nearer the point, numbered 1, 2... as they read (top or left first), a
         # line from each to the point, no wire changed; the markers of one number at the two
         # ends are one wire (one group across the project)
         if s is p.title_block or s.kind != "schematic":
@@ -12093,6 +12267,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             q = (mid[0] + u[0] * 2 * k + left[0] * 0.3 * k, mid[1] + u[1] * 2 * k + left[1] * 0.3 * k)
             before_wires = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires())
             before = set(s.entities)
+            had = any(sh is s for sh, _j in fans.jackets(p, cable))
             v.set_selection({w.id for w in ws})
             v.run(C.FanCmd)
             if v.cmd is None:
@@ -12107,8 +12282,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             new = [e for i, e in s.entities.items() if i not in before]
             ms = [e for e in new if fans.is_marker(e)]
             assert len(ms) == n, "%d markers for %d wires" % (len(ms), n)
-            # (the wire last on the left-hand side going toward q is numbered first)
-            want = {i + 1: ends[n - 1 - i] for i in range(n)}
+            # (numbered as they read, 0.37.9: the top one first for wires running across, the
+            # left one for wires running up or down, whichever way the cable goes; the owner,
+            # "the cable inverted my wire numbers on the destination side")
+            order = sorted(ends, key=(lambda e: (-e[1], e[0])) if u[1] == 0.0 else
+                           (lambda e: (e[0], -e[1])))
+            want = {i + 1: order[i] for i in range(n)}
             for m in ms:
                 assert m.attrs.get("CABLE") == cable, "a marker of %r" % m.attrs.get("CABLE")
                 c = int(m.attrs["COND"])
@@ -12116,8 +12295,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     "conductor %d at %r, not %r" % (c, m.pin_points()[0][1], want[c])
             typed = tuple(float(c) for c in fmt(q).split(","))
             how = fan_lines(new, {int(m.attrs["COND"]): m.pin_points()[0][1] for m in ms},
-                            typed, u, k)
-            BC.CHECKED["fan in/out: lines in at 45 degrees, together as one (%s)" % how] += 1
+                            typed, u, k, cable, jacket=not had)
+            BC.CHECKED["fan in/out: lines curving in, the jacket and its line (%s)" % how] += 1
             after = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires())
             assert after == before_wires, "Fan in/out changed wires"
             return ws
@@ -12144,6 +12323,194 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert len(on) == 1, "conductor %s of %s: the two ends are %d wires" % (
                 c, cable, len(on))
         BC.CHECKED["fan in/out: one wire per conductor through the two ends"] += 1
+
+    def op_cable_arrows():
+        # (0.37.7, the owner: a cable carried to another sheet by source and destination
+        # arrows) as a user does it: wires fanned in at a spot of their own, Source/destination
+        # arrows, a click on the open end of the line past the cable's jacket, a sheet picked
+        # in the Sheets panel (this one, or another), a click at a free spot there, Enter;
+        # then, half the time, wires fanned out from the jacket the arrow brought. Worked out
+        # here, not from fans.py: the pair named by the cable, the source on the line's end
+        # pointing on, the destination at the spot pointing back, a line on from it and the
+        # jacket past that; one jacket of the cable on each sheet; no wire on the cable's line
+        # or the arrows; each arrow showing the cable and the other's place
+        nonlocal s
+        if s is p.title_block or s.kind != "schematic" or s.report:
+            # (shown: the title block, a panel or a report: to a schematic sheet, as a user
+            # would go)
+            sch = [sh for sh in p.sheets if sh is not p.title_block and
+                   sh.kind == "schematic" and not sh.report]
+            if not sch:
+                return
+            v.show_sheet(rnd.choice(sch).id)
+            s = v.sheet()
+        k = s.k()
+        n = rnd.randint(2, 4)
+        cable = "WC%d" % rnd.randint(100, 999999)
+        if cable in fans.markers(p):
+            return
+        a = clear_of_drawing(k)
+        if a is None:
+            return
+        ws = []
+        with p.edit("conductors") as ed:
+            for i in range(n):
+                ws.append(ed.add(s, M.Wire([(a[0], a[1] - i * 0.5 * k),
+                                            (a[0] + 2 * k, a[1] - i * 0.5 * k)])))
+        q = (a[0] + 4 * k, a[1] - (n - 1) * 0.25 * k)
+        v.set_selection({w.id for w in ws})
+        v.run(C.FanCmd)
+        v.input_text(fmt(q))
+        v.input_text(cable)
+        finish()
+        src_sheet = s
+        typed = tuple(float(c) for c in fmt(q).split(","))
+        end = (typed[0] + fans.JACKET_L + fans.TAIL, typed[1])
+        targets = [sh for sh in p.sheets if sh is not p.title_block and
+                   sh.kind == "schematic" and not sh.report]
+        t = rnd.choice(targets)
+        kt = t.k()
+        bb = t.extents()
+        if t is src_sheet:
+            bb = (bb[0], bb[1], max(bb[2], end[0]), bb[3]) if bb else None
+        spot = ((bb[2] if bb else 0.0) + 10.0 * kt, (bb[1] + bb[3]) / 2.0 if bb else 0.0)
+        if abs(spot[0]) > FAR or abs(spot[1]) > FAR:
+            return
+        v.run(C.SignalArrowsCmd)
+        v.cmd.pick(end)
+        assert getattr(v.cmd, "src_cable", None) is not None, \
+            "the end of %s's line wasn't taken" % cable
+        v.show_sheet(t.id)
+        s = v.sheet()
+        v.cmd.pick(spot)
+        finish()
+        arrows = [(sh, e) for sh in p.sheets for e in sh.inserts()
+                  if e.defn is not None and e.defn.wiring == "link" and
+                  e.attrs.get("TAG", "").strip().upper() == cable]
+        kinds_ = sorted(e.block for _sh, e in arrows)
+        assert kinds_ == ["Destination arrow", "Source arrow"], \
+            "%s's arrows: %r" % (cable, kinds_)
+        src = next((sh, e) for sh, e in arrows if e.block == "Source arrow")
+        dst = next((sh, e) for sh, e in arrows if e.block == "Destination arrow")
+        assert src[0] is src_sheet and G.dist(src[1].pos, end) < 1e-6 and \
+            abs(src[1].angle % 360.0) < 1e-9, "the source arrow of %s off its line's end" % cable
+        assert dst[0] is t and G.dist(dst[1].pos, spot) < 1e-6 and \
+            abs(dst[1].angle % 360.0 - 180.0) < 1e-9, "the destination of %s off the spot" % cable
+        a2 = (spot[0] + fans.TAIL, spot[1])
+        assert any(isinstance(e, M.Line) and G.dist(e.p1, spot) < 1e-6 and
+                   G.dist(e.p2, a2) < 1e-6 for e in t.entities.values()), \
+            "no line on from %s's destination" % cable
+        js = [e for e in t.inserts() if e.block == "Cable jacket" and
+              e.attrs.get("CABLE", "").upper() == cable]
+        assert len(js) == 1, "%d jackets of %s where it arrives" % (len(js), cable)
+        if t is not src_sheet:
+            j = js[0]
+            ja = math.radians(j.angle)
+            ends = {(round(j.pos[0], 6), round(j.pos[1], 6)),
+                    (round(j.pos[0] + math.cos(ja) * fans.JACKET_L, 6),
+                     round(j.pos[1] + math.sin(ja) * fans.JACKET_L, 6))}
+            want = {(round(a2[0], 6), round(a2[1], 6)),
+                    (round(a2[0] + fans.JACKET_L, 6), round(a2[1], 6))}
+            assert ends == want, "the jacket of %s isn't past its line" % cable
+        for sh, e in arrows:
+            assert not any(isinstance(w, M.Wire) and w.touches(pp, 1e-6)
+                           for _n, pp in e.pin_points() for w in sh.query_point(pp, 1e-6)), \
+                "a wire on %s's arrow" % cable
+        from kanzonascad import xrefs
+        texts = [x[2] for x in xrefs.live(p, src[0])]
+        # (a place off the sheet's zones: its page and "?", 3-?, as every arrow's)
+        want_text = "%s / %s" % (cable, p.zone_text(dst[0], *dst[1].pos) or
+                                 "%s-?" % p.sheet_number(dst[0]))
+        assert want_text in texts, "the source of %s shows %r, not %r" % (
+            cable, [x for x in texts if cable in x], want_text)
+        BC.CHECKED["cable arrows: named by the cable, the line and jacket where it arrives"] += 1
+        if t is src_sheet or rnd.random() < 0.5:
+            return
+        qa = (a2[0] + fans.JACKET_L, a2[1])
+        ws2 = []
+        with p.edit("conductors") as ed:
+            for i in range(n):
+                y = qa[1] + (i - (n - 1) / 2.0) * 0.5 * kt
+                ws2.append(ed.add(t, M.Wire([(qa[0] + 4 * kt, y), (qa[0] + 2 * kt, y)])))
+        v.set_selection({w.id for w in ws2})
+        v.run(C.FanCmd)
+        v.input_text(fmt(qa))
+        v.input_text(cable)
+        finish()
+        assert len([e for e in t.inserts() if e.block == "Cable jacket" and
+                    e.attrs.get("CABLE", "").upper() == cable]) == 1, \
+            "a second jacket of %s where it arrives" % cable
+        got = fans.markers(p)[cable]
+        assert all(len(ms) == 2 for ms in got.values()) and len(got) == n, \
+            "%s's conductors: %r" % (cable, {c: len(ms) for c, ms in got.items()})
+        # (the top conductor at the source the top one where it arrives, and so on down: the
+        # owner, 0.37.9, "the cable inverted my wire numbers on the destination side")
+        for sh in (src_sheet, t):
+            tops = sorted((m for _c, ms_ in got.items() for s_, m in ms_ if s_ is sh),
+                          key=lambda m: -m.pin_points()[0][1][1])
+            assert [m.attrs["COND"] for m in tops] == [str(i + 1) for i in range(n)], \
+                "%s's conductors on sheet %s from the top: %r" % (
+                    cable, p.sheet_number(sh), [m.attrs["COND"] for m in tops])
+        BC.CHECKED["cable arrows: fanned out from the jacket it brought, one wire each"] += 1
+
+    def op_conductor_number():
+        # (0.37.9, the owner, Dec 13 2026: "I changed the conductor numbers (to letters) on the
+        # source of a cable but they didn't change on the destination on another sheet") as a
+        # user does it: a fan marker of a conductor with a marker at each end, its Conductor
+        # typed in Properties. Worked out from the markers: both ends show the new number, named
+        # by it when the cable has no conductor of that number yet, still a pair; one step;
+        # Undo puts both back
+        nonlocal s
+        from kanzonascad import props_panel
+        pairs = [(c, n, ms) for c, by in fans.markers(p).items() for n, ms in by.items()
+                 if len(ms) == 2]
+        if not pairs:
+            return
+        cable, n, ms = rnd.choice(pairs)
+        sh, e = rnd.choice(ms)
+        other = next(x for x in ms if x[1] is not e)
+        taken = set(fans.markers(p)[cable])
+        new = rnd.choice([c for c in "ABCDEFGHJK" if c not in taken] or ["Z9"])
+        if rnd.random() < 0.2 and len(taken) > 1:
+            new = rnd.choice(sorted(taken - {n}))       # (a number the cable has already)
+        if new in taken and len(fans.markers(p)[cable][new]) != 2:
+            return
+        if v.sheet() is not sh:
+            v.show_sheet(sh.id)
+            s = v.sheet()
+        fields = {fl.key: fl for _t, fs in props_panel.fields_for(win, p, sh, [e])
+                  for fl, _v, _vr in fs}
+        assert "attr_COND" in fields, "a fan marker has no Conductor in Properties"
+        n_undo = len(p.undo_stack)
+        before_doc = norm(p.to_dict())
+        tags_were = [x[1].attrs["TAG"] for x in ((sh, e), other)]
+        # (the new number's name on another marker, another conductor's: kept, still a pair;
+        # seed 37134, step 745: B's pair named WF598947-D, 5 renumbered D kept WF598947-5)
+        pair_ids = {(sh.id, e.id), (other[0].id, other[1].id)}
+        named = {(x.attrs.get("TAG") or "").strip().upper() for sx in p.sheets
+                 for x in sx.inserts()
+                 if x.block == fans.MARKER and (sx.id, x.id) not in pair_ids}
+        with p.edit("Properties") as ed:
+            fields["attr_COND"].put(ed, sh, e, new)
+        assert len(p.undo_stack) == n_undo + 1, "a conductor renumbered: not one step"
+        now = [(x[0], x[0].entities.get(x[1].id)) for x in ((sh, e), other)]
+        assert all(x is not None for _s, x in now), "a renumbered conductor's marker went away"
+        conds = [x.attrs.get("COND") for _s, x in now]
+        assert conds == [new, new], "conductor %s of %s renumbered %s at one end: the ends " \
+            "show %r" % (n, cable, new, conds)
+        # (a marker named by its number takes the new number's name, unless the cable has
+        # that number already; a name typed instead, as seed 11's "A", stays)
+        tags = [x.attrs.get("TAG") for _s, x in now]
+        want = [fans.name_of(cable, new)
+                if new not in taken and w.upper() == fans.name_of(cable, n).upper() and
+                fans.name_of(cable, new).upper() not in named else w
+                for w in tags_were]
+        assert tags == want, "conductor %s of %s renumbered %s: named %r, not %r" % (
+            n, cable, new, tags, want)
+        BC.CHECKED["a cable's conductor renumbered at one end: the other end follows"] += 1
+        if rnd.random() < 0.5:
+            p.undo()
+            assert norm(p.to_dict()) == before_doc, "Undo didn't put a conductor's number back"
 
     def op_fan_pins():
         # (0.32.1, the owner: Fan in/out from an M12 port's pins) as a user does it: the master
@@ -12247,7 +12614,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # the long battery, 0.32.1, seed 7203, step 948)
         typed = tuple(float(c) for c in fmt(q).split(","))
         how = fan_lines(new, at, typed, u, k)
-        BC.CHECKED["fan in/out: lines in at 45 degrees, together as one (%s)" % how] += 1
+        BC.CHECKED["fan in/out: lines curving in, the jacket and its line (%s)" % how] += 1
         after = sorted((w.id, tuple(map(tuple, w.points))) for w in s.wires()
                        if w.id not in {x.id for x in stubs})
         assert after == before_wires, "Fan in/out changed wires drawn before"
@@ -12734,7 +13101,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
              (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
-             (op_leader, 3), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
+             (op_leader, 3), (op_leader_arms, 2), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_fp_before_device, 2), (op_plc_slot, 2), (op_tags_auto, 2), (op_prefix_asked, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
@@ -12744,13 +13111,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
-             (op_dash_poly, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
+             (op_dash_poly, 2), (op_dash_poly_side, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2), (op_terminal_numbers, 2),
              (op_terminal_taken, 2),
              (op_terminals_on_junctions, 2),
              (op_fan, 2),
+             (op_cable_arrows, 2),
+             (op_conductor_number, 2),
              (op_fan_pins, 2),
              (op_number_footprints, 2),
              (op_detail, 2)]
@@ -12767,12 +13136,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # (BATTERY_DUMP_AT=N: the project as it is before step N, to look into a failure)
                 p.save(os.path.join(out, "before-step-%d.kzcad" % i), backups=0)
             top = p.undo_stack[-1] if p.undo_stack else None
+            pasted_cut[0] = False
             fn()
             s = v.sheet()
             v.set_selection(set())
             if p.undo_stack and p.undo_stack[-1] is not top:
                 BC.leftovers_not_taken(p, p.undo_stack[-1])
-                BC.copies_blank(p, p.undo_stack[-1])
+                if not (name == "paste_same_place" and pasted_cut[0]):
+                    BC.copies_blank(p, p.undo_stack[-1])
                 BC.stretched_clear_of_pins(p, p.undo_stack[-1],
                                            drag=name in ("wire_run", "grips", "stretch"))
             BC.arrows_follow_sources(p)
@@ -12802,6 +13173,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.placeholders_follow(p)
                 BC.contact_numbers_apart(p)
                 BC.wire_digits_right(p)
+                BC.jackets_agree(p)
+                BC.cable_ends_paired(p)
                 io_apart()
             if i % 50 == 49:
                 v.repaint()
@@ -13165,11 +13538,15 @@ def mixed_project(win):
                        if w0 is not None and w1 is not None and w.id not in (w0.id, w1.id)),
                   None)
         if w2 is not None:
-            # (0.37.6: a wire's number in line, on a sheet of numbers above)
+            # (0.37.14: a wire's number in line, on a sheet of numbers above)
             ed.change(p.sheets[0], w2.copy(num_spot="inline"))
     with p.edit("notes") as ed:
         s = p.sheets[0]
         ed.add(s, M.Leader([(14, 9), (15, 10), (16, 10)], "SEE NOTE 1"))
+        # (0.37.8) a note with two more arrows, wrapped to a width and centered
+        ed.add(s, M.Leader([(14, 7), (15, 8), (16, 8)], "TERMINALS JUMPERED TOGETHER IN FIELD",
+                           extra=[[(14, 8.5)], [(14.5, 6.5), (15, 7)]], width=1.2,
+                           just="center"))
         ed.add(s, M.Leader([(12, 9), (13, 10.5)], "1", balloon=True))
         ed.add(s, M.MText((1, 11), "NOTES:\nLINE TWO OF THE NOTE", 0.125, 0.0, "TL", 3.0))
         ed.add(s, M.Polyline([(17, 1), (19, 1), (19, 2), (17, 2)], True))
@@ -13431,6 +13808,43 @@ def mixed_project(win):
     v.show_sheet(s.id)
     assert sorted(len(m) for m in fans.markers(p)["W990"].values()) == [2, 2], \
         "the fan in/out cable's ends"
+    # (0.37.6) a cable jacket, its type typed in Properties; (0.37.7) one a sheet, so both
+    # ends on this sheet share one
+    js = fans.jackets(p, "W990")
+    assert len(js) == 1, "%d cable jackets" % len(js)
+    with p.edit("cable type") as ed:
+        ed.change(js[0][0], js[0][1].copy(attrs=dict(js[0][1].attrs, CTYPE="2C #16 TC")))
+    # (0.37.7) a cable carried to a sheet of its own by cable arrows: fanned in, its line's end
+    # clicked, a spot on the other sheet, its jacket there taking the type typed on this one
+    v.show_sheet(fs.id)
+    ws = []
+    with p.edit("conductors") as ed:
+        for y in (4.0, 4.5):
+            ws.append(ed.add(fs, M.Wire([(2.0, y), (5.0, y)])))
+    v.set_selection({w.id for w in ws})
+    v.run(C.FanCmd)
+    type_in(v, "7,3", "W991")
+    end = [e for e in fs.entities.values() if isinstance(e, M.Line)
+           and e.p1 == (7.0 + fans.JACKET_L, 3.0)]
+    assert len(end) == 1, "the cable W991's line"
+    cs = p.make_sheet("Cable arrives")
+    with p.edit("sheet") as ed:
+        ed.add_sheet(cs, len(p.sheets))
+    v.run(C.SignalArrowsCmd)
+    v.cmd.pick(end[0].p2)
+    v.show_sheet(cs.id)
+    v.cmd.pick((3.0, 4.0))
+    v.cmd.enter()
+    v.cancel()
+    js = fans.jackets(p, "W991")
+    assert [sh for sh, _j in js] == [fs, cs], "the cable W991's jackets"
+    with p.edit("cable type") as ed:
+        ed.change(js[0][0], js[0][1].copy(attrs=dict(js[0][1].attrs, CTYPE="4C #18 SH")))
+    assert [j.attrs.get("CTYPE") for _sh, j in fans.jackets(p, "W991")] == \
+        ["4C #18 SH", "4C #18 SH"], "the cable type not on both jackets"
+    assert sorted(e.attrs.get("TAG") for sh in (fs, cs) for e in sh.inserts()
+                  if e.block in wirenums.ARROWS) == ["W991", "W991"], "the cable arrows"
+    v.show_sheet(s.id)
     # (0.21) a picture kept in the project (a logo), on the first sheet
     fileio.import_picture(p, p.sheets[0], picture_file(tempfile.mkdtemp()), (13.0, 8.0))
     # the project's numbering order down, then across, the first sheet across, then down of

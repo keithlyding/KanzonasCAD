@@ -62,8 +62,12 @@ def _near_end(w, q):
 
 def ends(sheet, wires, q):
     """[(wire, its end nearer q)] of the wires to fan in toward the point q, in conductor order:
-    from the left-hand side as seen going toward q (top to bottom for wires coming in from the
-    left). A wire with a marker on that end already is left out."""
+    as they read, top to bottom for wires running across to q, left to right for wires running
+    up or down to it, whichever side q is on (the owner, Dec 13 2026: "the cable inverted my
+    wire numbers on the destination side": numbered from the left-hand side going toward q,
+    wires fanned out to the left of their cable, as where a cable arrives, were numbered from
+    the bottom, so each took the number of the source's wire across from it). A wire with a
+    marker on that end already is left out."""
     got = []
     for w in wires:
         if not isinstance(w, M.Wire) or len(w.points) < 2:
@@ -76,14 +80,46 @@ def ends(sheet, wires, q):
         got.append((w, p))
     if not got:
         return []
-    cx = sum(p[0] for _w, p in got) / len(got)
-    cy = sum(p[1] for _w, p in got) / len(got)
-    dx, dy = q[0] - cx, q[1] - cy
-    if math.hypot(dx, dy) < 1e-9:
-        dx, dy = 1.0, 0.0
-    side = (-dy, dx)                    # (the left-hand side going toward q)
-    return sorted(got, key=lambda t: (-(t[1][0] * side[0] + t[1][1] * side[1]),
-                                      t[1][0], t[1][1]))
+    # (across the way the fan runs, way(): wires running across, the top first; running up
+    # or down, the left first; the order in which they reach q's side doesn't matter)
+    u = way(got, [], q) or (1.0, 0.0)
+    if abs(u[0]) >= abs(u[1]):
+        return sorted(got, key=lambda t: (-t[1][1], t[1][0]))
+    return sorted(got, key=lambda t: (t[1][0], -t[1][1]))
+
+
+class Middle(M.Entity):
+    """The middle of the conductors' ends, offered as a Midpoint snap while Fan in/out asks
+    for the cable's point (the owner, Dec 12 2026: "I can't get it to snap in the very middle
+    of the wires"): halfway between the first and last end in conductor order. Snapping only:
+    it has no line of its own, so it gives no Nearest or Intersection and is never drawn."""
+
+    def __init__(self, a, b):
+        super().__init__()
+        self.mid = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+
+    def _compute_bbox(self):
+        x, y = self.mid
+        return (x, y, x, y)
+
+    def _compute_snaps(self):
+        return [("mid", self.mid)]
+
+    def distance(self, p):
+        return math.hypot(p[0] - self.mid[0], p[1] - self.mid[1])
+
+    def crosses(self, rect):
+        return False
+
+    def pieces(self):
+        return []
+
+
+def middle(items):
+    """A Middle for items (ends(...) pairs and Stubs, in conductor order), or None for fewer
+    than two."""
+    pts = [x.end if isinstance(x, Stub) else x[1] for x in items]
+    return Middle(pts[0], pts[-1]) if len(pts) >= 2 else None
 
 
 STUB = 0.25        # paper inches: the wire out from a connector's pin to its marker
@@ -215,19 +251,48 @@ def stubs(sheet, picks, q, layer, u=None):
     return out
 
 
-def numbers(items):
+def numbers(items, theirs=None):
     """The conductor numbers of items ((wire, end) or Stub, in order): the pins' own numbers
-    when the conductors are all a connector's pins with numbers of their own, else 1, 2, 3...
-    """
+    when the conductors are all a connector's pins with numbers of their own; else theirs (the
+    numbers the cable's other end has, other_end()) when it has as many; else 1, 2, 3..."""
     got = [pin_number(x.name) if isinstance(x, Stub) else None for x in items]
     if items and None not in got and len(set(got)) == len(got):
         return [str(n) for n in got]
+    if theirs and len(theirs) == len(items):
+        return list(theirs)
     return [str(i) for i in range(1, len(items) + 1)]
 
 
-LANE = 0.125       # paper inches between two conductors' lines running side by side
+def other_end(project, cable):
+    """The conductor numbers of cable's end already drawn (its numbers with one marker each),
+    in the order ends() reads conductors: top to bottom when its markers lie one above another,
+    left to right when side by side. [] when there are none, or they are on several sheets.
+    The second end fanned takes them (the owner, Dec 13 2026: the source renumbered to letters
+    and the destination fanned again numbered 1, 2, 3, so the two ends no longer matched and a
+    number changed at one end had nothing to follow it at the other)."""
+    got = markers(project).get(cable.strip().upper(), {})
+    ms = [ms[0] for ms in got.values() if len(ms) == 1]
+    if not ms or len({s.id for s, _e in ms}) > 1:
+        return []
+    xs = [e.pos[0] for _s, e in ms]
+    ys = [e.pos[1] for _s, e in ms]
+    if max(ys) - min(ys) >= max(xs) - min(xs):
+        ms.sort(key=lambda t: (-t[1].pos[1], t[1].pos[0]))
+    else:
+        ms.sort(key=lambda t: (t[1].pos[0], -t[1].pos[1]))
+    return [(e.attrs.get("COND") or "").strip() for _s, e in ms]
+
+
 RUN = 0.5          # paper inches each conductor runs straight on from its marker at least
-                   # (room for its wire number there, wirenums.labels) before turning in
+                   # (room for its wire number there, wirenums.labels) before curving in
+CURVE = 8          # pieces at least of the polyline each conductor's curve is drawn with...
+TURN = 8.0         # ... more where it bends: no two pieces' ways more than this many degrees
+                   # apart at their ends
+JACKET = "Cable jacket"     # the block drawn where the conductors come together (its outer
+                            # sheath, hatched, with the cable's name and type)
+JACKET_L = 0.75    # inches: the jacket's length...
+JACKET_H = 0.125   # ... and width
+TAIL = 0.5         # inches: the cable's one line drawn on past the jacket
 
 
 def axis(points, q):
@@ -264,14 +329,12 @@ def way(wire_ends, pins, q):
 
 def routes(points, q, k, u=None):
     """[[point...]] a path from each of points (the markers) to q (the cable's point), drawn
-    as a cable fans in (the owner, Dec 4 2026: "go at 45s and straights ... Once the wires
-    come together, then it looks like one wire after that"; not across the connector, round
-    the outside of its pins): from its marker out sideways at 45 degrees to a lane of its own
-    (only when another marker or lane is in its way: one beside it nearer the point), straight
-    toward the point, then in at 45 degrees onto the line they all come together on, and on
-    from there as one, to q (in at 45 degrees, or square when q is too far to one side). Lanes are LANE apart on paper (k: the sheet's paper inch). None
-    when there isn't room for that between the markers and q: then straight lines are drawn.
-    u: the way toward q (else axis() of points)."""
+    as a cable fans in (the owner, Dec 12 2026, from a drawing of a harness: "the wires are
+    kind of wavy going in"): straight on the way toward q from its marker, RUN on paper past
+    the farthest marker (k: the sheet's paper inch), so they all start curving level, then a
+    smooth curve into q, arriving on the way toward q, as all the others do. None when q
+    isn't ahead of the markers: then straight lines are drawn. u: the way toward q (else
+    axis() of points)."""
     if not points:
         return []
     u = u or axis(points, q)
@@ -279,54 +342,51 @@ def routes(points, q, k, u=None):
     A = lambda p: p[0] * u[0] + p[1] * u[1]
     B = lambda p: p[0] * v[0] + p[1] * v[1]
     at = lambda a, b: (a * u[0] + b * v[0], a * u[1] + b * v[1])
-    g, eps = LANE * k, 1e-9 * max(k, 1.0)
+    eps = 1e-9 * max(k, 1.0)
     qa, qb = A(q), B(q)
-    mid = sum(B(p) for p in points) / len(points)
-    lanes = {}
-    order = sorted(range(len(points)), key=lambda i: (-A(points[i]), abs(B(points[i]) - qb)))
-    # (in the way: the lanes taken, and the markers ahead, nearer the point; kept by g-wide
-    # bucket, so a thousand conductors don't each look at all the others)
-    taken = {}
-
-    def put(x):
-        taken.setdefault(math.floor(x / g), []).append(x)
-
-    def clear(x):
-        c = math.floor(x / g)
-        return not any(abs(x - y) < g - eps for d in (-1, 0, 1) for y in taken.get(c + d, ()))
-    # (lanes are only ever taken: a marker starting from the same place, the same way, as one
-    # before goes on from the lane that one tried last, not from its own place again; the same
-    # lanes, without each of a column of markers trying every lane the others took)
-    tried = {}
-    for i in order:
-        b = B(points[i])
-        side = b - mid if abs(b - mid) > eps else b - qb
-        step = g if side >= 0 else -g
-        lane = tried.get((b, step), b)
-        while not clear(lane):
-            lane += step
-        tried[(b, step)] = lane
-        lanes[i] = lane
-        put(lane)
-        put(b)
-    lo, hi = min(lanes.values()), max(lanes.values())
-    tb = min(max(qb, lo), hi)                   # (the line they come together on)
-    out_end = {i: A(points[i]) + abs(lanes[i] - B(points[i])) for i in lanes}
-    need = max(out_end[i] + abs(lanes[i] - tb) for i in lanes)
-    last = qa - abs(qb - tb)                    # (from here in to q at 45 degrees)
-    if need > last + eps:
-        # (no room for that: the one line runs on level with q, then turns square into it)
-        last = qa
-    if need > last + eps:
+    far = max(A(p) for p in points)
+    front = far + RUN * k
+    if qa - front <= eps:
+        front = far             # (too near for the run: the curve starts at the markers)
+    if qa - front <= eps:
         return None
-    m = min(need + RUN * k, last)              # (where they all are one)
+    half = (qa - front) / 2.0
     out = []
-    for i, p in enumerate(points):
-        lane = lanes[i]
-        path = [p, at(out_end[i], lane), at(m - abs(lane - tb), lane), at(m, tb),
-                at(last, tb), q]
+    for p in points:
+        b = B(p)
+        path = [p] + [at(a_, b_) for a_, b_ in _curve(front, b, qa, qb, half)]
+        path[-1] = q
         out.append(_tidy(path, eps))
     return out
+
+
+def _curve(a0, b0, a1, b1, half):
+    """[(a, b)] points along a cubic Bezier from (a0, b0) to (a1, b1), its ends' handles half
+    along a: closer together where it bends more, no corner turning more than about TURN
+    degrees (a fixed number of pieces left a corner of 74 degrees on a curve twenty times as
+    far across as it is long)."""
+    def pt(t):
+        s_ = 1.0 - t
+        return (s_ ** 3 * a0 + 3 * s_ * s_ * t * (a0 + half) + 3 * s_ * t * t * (a1 - half) +
+                t ** 3 * a1, (s_ ** 3 + 3 * s_ * s_ * t) * b0 + (3 * s_ * t * t + t ** 3) * b1)
+
+    def tangent(t):
+        s_ = 1.0 - t
+        return math.atan2(6.0 * s_ * t * (b1 - b0),
+                          3 * s_ * s_ * half + 6 * s_ * t * (a1 - a0 - 2 * half) +
+                          3 * t * t * half)
+    ts = []
+
+    def split(t0, t1, depth):
+        if depth < 12 and abs(tangent(t1) - tangent(t0)) > math.radians(TURN):
+            m = (t0 + t1) / 2.0
+            split(t0, m, depth + 1)
+            split(m, t1, depth + 1)
+        else:
+            ts.append(t1)
+    for i in range(CURVE):
+        split(i / float(CURVE), (i + 1) / float(CURVE), 0)
+    return [pt(0.0)] + [pt(t) for t in ts]
 
 
 def _tidy(path, eps):
@@ -358,11 +418,15 @@ def items_way(items, q):
                     [x.start for x in items if isinstance(x, Stub)], q)
 
 
-def place(ed, project, sheet, defn, items, q, cable, layer=None):
+def place(ed, project, sheet, defn, items, q, cable, layer=None, jacket=None, theirs=None):
     """In edit ed: a marker of cable on each (wire, end) or Stub of items, numbered as
     numbers() says, and from each a line to q (the cable's point), as routes() draws them (a
     polyline each; straight lines when there isn't room), on layer (else the wire's); a
-    Stub's wire drawn first, from its pin. Returns [marker]."""
+    Stub's wire drawn first, from its pin. jacket: the Cable jacket block, put at q facing on
+    the way the fan runs (the cable's name and the type its other end's jacket has), with the
+    cable's one line on past it (TAIL), on the conductors' layer; not when the sheet has a
+    jacket of the cable already. theirs: the numbers the cable's other end has (other_end()).
+    Returns [marker]."""
     defn = M.ensure_block(ed, project, defn)
     if "SYMBOLS" not in project.layers:
         ed.layer("SYMBOLS", None, M.Layer("SYMBOLS", M.ADAPTIVE).to_dict())
@@ -371,7 +435,7 @@ def place(ed, project, sheet, defn, items, q, cable, layer=None):
     out = []
     u = items_way(items, q)
     paths = routes([x.end if isinstance(x, Stub) else x[1] for x in items], q, sheet.k(), u)
-    for j, (x, n) in enumerate(zip(items, numbers(items))):
+    for j, (x, n) in enumerate(zip(items, numbers(items, theirs))):
         if isinstance(x, Stub):
             w = ed.add(sheet, M.Wire(x.path, layer=x.layer))
             p = x.end
@@ -385,7 +449,58 @@ def place(ed, project, sheet, defn, items, q, cable, layer=None):
             ed.add(sheet, M.Polyline(paths[j], layer=layer or w.layer))
         elif math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-9:
             ed.add(sheet, M.Line(p, q, layer=layer or w.layer))
+        line_layer = layer or w.layer
+    if jacket is not None and items and u is not None and \
+            not any(s is sheet for s, _j in jackets(project, cable)):
+        # (one jacket of a cable on a sheet: one brought by its destination arrow, 0.37.7,
+        # is where these conductors come together)
+        jd = M.ensure_block(ed, project, jacket)
+        at, ang = jacket_spot(q, u)
+        attrs = {"CABLE": cable, "CTYPE": cable_type(project, cable)}
+        ed.add(sheet, M.Insert(jd.name, at, ang, 1.0, False, attrs, jd, tag_h,
+                               layer="SYMBOLS"))
+        a = (q[0] + u[0] * JACKET_L, q[1] + u[1] * JACKET_L)
+        ed.add(sheet, M.Line(a, (a[0] + u[0] * TAIL, a[1] + u[1] * TAIL), layer=line_layer))
     return out
+
+
+def jacket_spot(q, u):
+    """(insertion point, angle) of the jacket from q on the way u: across or up, so its name
+    reads above it and its type below whichever way the cable runs (turned round, both were
+    upside down under it)."""
+    if abs(u[0]) >= abs(u[1]):
+        ang = 0.0
+    else:
+        ang = 90.0
+    back = (u[0] < 0) if ang == 0.0 else (u[1] < 0)
+    return ((q[0] + u[0] * JACKET_L, q[1] + u[1] * JACKET_L) if back else q), ang
+
+
+def is_jacket(e):
+    return isinstance(e, M.Insert) and e.block == JACKET
+
+
+def jackets(project, cable):
+    """[(sheet, jacket)] of cable (its name, any case)."""
+    c = cable.strip().upper()
+    return [(s, e) for s in project.sheets for e in s.inserts()
+            if is_jacket(e) and e.attrs.get("CABLE", "").strip().upper() == c]
+
+
+def cable_type(project, cable):
+    """The type a jacket of cable already shows (its other end's), else ""."""
+    for _s, e in jackets(project, cable):
+        t = e.attrs.get("CTYPE", "").strip()
+        if t:
+            return t
+    return ""
+
+
+def old_marker(defn):
+    """A project's Fan in/out marker as it was before 0.37.6: a circle (it looked like a
+    terminal, the owner, Dec 12 2026)."""
+    return defn is not None and len(defn.entities) == 1 and \
+        isinstance(defn.entities[0], M.Circle)
 
 
 def unmatched(project, cable):
@@ -395,6 +510,119 @@ def unmatched(project, cable):
     key = lambda n: (not n.isdigit(), int(n) if n.isdigit() else 0, n)
     return (sorted((n for n, ms in got.items() if len(ms) == 1), key=key),
             sorted((n for n, ms in got.items() if len(ms) > 2), key=key))
+
+
+def sync_conductors(ed, project):
+    """In edit ed: a marker whose conductor number was changed (the owner, Dec 13 2026: "I
+    changed the conductor numbers (to letters) on the source of a cable but they didn't change
+    on the destination on another sheet") gives that number to its cable's markers of the old
+    number at the other end (the conductors as markers() groups them). A marker still named by
+    the old number (W2101-4) takes the name of the new one (W2101-A), unless another conductor
+    of the cable has it already (then it keeps its old name, still one wire); a name typed
+    instead stays. A marker whose Conductor or Cable was changed to those of the one marker
+    waiting at the cable's other end joins it (join(): the owner's project, Dec 13 2026, one
+    end lettered 1A, 2A, 1B, 2B, the other numbered 1, 2, 3, 4 by Fan in/out before 0.37.11;
+    the numbers typed as letters kept their names, so the ends still didn't pair)."""
+    changed = {}
+    touched = {}
+    for op in ed.ops:
+        if op[0] != "ent" or not isinstance(op[4], dict) or op[4].get("block") != MARKER:
+            continue
+        if not isinstance(op[3], dict):
+            # (one added joins nothing by itself: a copy's name is cleared, and a copy of a
+            # cable's only end is a second cable's, not its other end, the battery, seed
+            # 37131; a cut pasted keeps its names, PasteCmd)
+            continue
+        a, b = op[3].get("attrs") or {}, op[4].get("attrs") or {}
+        old, new = (a.get("COND") or "").strip(), (b.get("COND") or "").strip()
+        cable = (b.get("CABLE") or "").strip().upper()
+        was = (a.get("CABLE") or "").strip().upper()
+        if old != new and old and new and cable:
+            changed[(op[1], op[2])] = (cable, old, new, (a.get("TAG") or "").strip().upper())
+        if (old != new or was != cable) and new and cable:
+            touched.setdefault((cable, new), set()).update({cable + "-", was + "-"})
+    if changed:
+        _renumber(ed, project, changed)
+    if touched:
+        join(project, touched, lambda s, e: ed.change(s, e))
+
+
+def _renumber(ed, project, changed):
+    """sync_conductors' renumbering: changed {(sheet id, marker id): (cable, old number, new
+    number, old name)}."""
+    names = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.block == MARKER and (e.attrs.get("TAG") or "").strip():
+                names.setdefault((e.attrs.get("TAG") or "").strip().upper(), []).append((s, e))
+    got = markers(project)
+    for (sid, eid), (cable, old, new, tag) in changed.items():
+        here = next(((s, e) for s in project.sheets if s.id == sid
+                     for e in [s.entities.get(eid)] if e is not None), None)
+        if here is None:
+            continue
+        pair = [(s, e) for s, e in got.get(cable, {}).get(old, ())
+                if (s.id, e.id) not in changed] + [here]
+        auto = name_of(cable, old).upper()
+        name = name_of(cable, new)
+        ids = {(s.id, e.id) for s, e in pair}
+        taken = [x for x in names.get(name.upper(), ()) if (x[0].id, x[1].id) not in ids]
+        for s, e in pair:
+            e = s.entities.get(e.id, e)
+            want = dict(e.attrs, COND=new)
+            was = tag if (s.id, e.id) == (sid, eid) else (e.attrs.get("TAG") or "").strip().upper()
+            if not taken and was == auto:
+                want["TAG"] = name
+            if want != e.attrs:
+                ed.change(s, e.copy(attrs=want))
+
+
+def join_waiting(project, put):
+    """On opening a project saved before 0.37.12: every conductor's markers joined as join()
+    does (the owner's project, Dec 13 2026: one end lettered 1A, 2A, 1B, 2B, the other
+    numbered 1, 2, 3, 4 by Fan in/out before 0.37.11 and typed as letters, which kept the
+    names CABLE1-1 to CABLE1-4; and three cables cut and pasted, their markers left with no
+    name). put(sheet, marker) puts a renamed marker. Returns how many were renamed."""
+    keys = {(cable, cond): {cable + "-"} for cable, conds in markers(project).items()
+            for cond in conds}
+    return join(project, keys, put)
+
+
+def join(project, keys, put):
+    """A cable's conductor shown on exactly two markers, each with no name (a copy pasted:
+    a pasted connector's name is cleared) or an automatic name (one of the prefixes given,
+    cable-number) that no other marker shares, but not one name, gets its name on both, so the
+    two pair as one wire. keys {(cable, conductor): {name prefix}}; put(sheet, marker) puts a
+    renamed marker. Returns how many markers were renamed."""
+    names, ends = {}, {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.block != MARKER:
+                continue
+            t = (e.attrs.get("TAG") or "").strip().upper()
+            if t:
+                names[t] = names.get(t, 0) + 1
+            key = ((e.attrs.get("CABLE") or "").strip().upper(),
+                   (e.attrs.get("COND") or "").strip())
+            if key in keys:
+                ends.setdefault(key, []).append((s, e, t))
+    n = 0
+    for (cable, cond), got in ends.items():
+        if len(got) != 2:
+            continue
+        prefixes = [x for x in keys[(cable, cond)] if x != "-"]
+        want = name_of(cable, cond)
+        tags = [t for _s, _e, t in got]
+        mine = sum(1 for t in tags if t == want.upper())
+        if (tags[0] == tags[1] and tags[0]) or names.get(want.upper(), 0) > mine or not all(
+                not t or (names.get(t, 0) == 1 and any(t.startswith(x) for x in prefixes))
+                for t in tags):
+            continue
+        for s, e, t in got:
+            if t != want.upper():
+                put(s, e.copy(attrs=dict(e.attrs, TAG=want)))
+                n += 1
+    return n
 
 
 def by_group(conns):
@@ -414,3 +642,219 @@ def by_group(conns):
             if cable and cable not in got:
                 got.append(cable)
     return out
+
+
+# ---- a cable carried to another sheet by source and destination arrows (0.37.7; the owner,
+# Dec 13 2026: "I want to be able to do source and destinations, but I also want the cable
+# with Hatch in all the information on it"; asked, one jacket on each page the cable is on,
+# showing its name, type and the locations it runs between)
+
+def jacket_ends(e):
+    """The two ends of a jacket's box: where its conductors come together (its point) and
+    where the cable's line leaves, in either order."""
+    a = math.radians(e.angle)
+    return [e.pos, (e.pos[0] + math.cos(a) * JACKET_L, e.pos[1] + math.sin(a) * JACKET_L)]
+
+
+def _line_ends(e):
+    if isinstance(e, M.Wire) or not isinstance(e, (M.Line, M.Polyline)):
+        return None
+    pts = [e.p1, e.p2] if isinstance(e, M.Line) else list(e.points)
+    return pts if len(pts) >= 2 else None
+
+
+def _at(a, b, tol):
+    return math.hypot(a[0] - b[0], a[1] - b[1]) <= tol
+
+
+def _touching(sheet, q, skip, tol=1e-6):
+    """What else meets at q: lines and polylines ending there (not skip), wires touching it,
+    pins on it, jackets' ends."""
+    out = []
+    for e in sheet.query_point(q, tol):
+        if e.id == skip:
+            continue
+        ends = _line_ends(e)
+        if ends is not None:
+            if _at(ends[0], q, tol) or _at(ends[-1], q, tol):
+                out.append(e)
+        elif isinstance(e, M.Wire):
+            if e.touches(q, tol):
+                out.append(e)
+        elif isinstance(e, M.Insert):
+            if is_jacket(e) and any(_at(x, q, tol) for x in jacket_ends(e)) or \
+                    any(_at(pp, q, tol) for _n, pp in e.pin_points()):
+                out.append(e)
+    return out
+
+
+def cable_of(sheet, line, tol=1e-6):
+    """The jacket a cable's line (a line or polyline, not a wire) leads back to, end to end
+    through other lines and polylines, or None: the cable it carries on."""
+    seen, todo = {line.id}, [line]
+    while todo and len(seen) < 200:
+        e = todo.pop()
+        for q in (_line_ends(e)[0], _line_ends(e)[-1]):
+            for o in _touching(sheet, q, e.id, tol):
+                if is_jacket(o):
+                    return o
+                if o.id not in seen and _line_ends(o) is not None:
+                    seen.add(o.id)
+                    todo.append(o)
+    return None
+
+
+def cable_end(sheet, p, r, tol=1e-6, anywhere=True):
+    """(cable name, (sheet, open end, direction out)) of the open end of a cable's line within
+    r of p, where a source or destination arrow goes; None when there is none there.
+    anywhere: else a click anywhere on the cable's line or jacket too (_cable_anywhere)."""
+    best = None
+    for e in sheet.query_point(p, r):
+        ends = _line_ends(e)
+        if ends is None:
+            continue
+        for q, inner in ((ends[0], ends[1]), (ends[-1], ends[-2])):
+            d = math.hypot(q[0] - p[0], q[1] - p[1])
+            if d > r or (best is not None and d >= best[0]) or _touching(sheet, q, e.id, tol):
+                continue
+            j = cable_of(sheet, e, tol)
+            if j is None:
+                continue
+            L = math.hypot(q[0] - inner[0], q[1] - inner[1]) or 1.0
+            best = (d, j.attrs.get("CABLE", "").strip().upper(),
+                    (sheet, tuple(q), ((q[0] - inner[0]) / L, (q[1] - inner[1]) / L)))
+    if best is not None:
+        return best[1:]
+    return _cable_anywhere(sheet, p, r, tol) if anywhere else None
+
+
+def _cable_anywhere(sheet, p, r, tol):
+    """cable_end() for a click anywhere on a cable's line or on its jacket (the owner, Dec 13
+    2026: "Can the source and destination detect that it's a cable?"): the open end of that
+    cable's line, through the lines from the jacket, nearest p; None when the click is on no
+    cable or its line has no open end."""
+    j = None
+    for e in sheet.query_point(p, r):
+        if is_jacket(e) and e.distance(p) <= r:
+            j = e
+            break
+        ends = _line_ends(e)
+        if ends is not None and e.distance(p) <= r and not any(
+                is_marker(o) for q in (ends[0], ends[-1])
+                for o in _touching(sheet, q, e.id, tol)):
+            # (not a conductor's line from its marker to the cable's point: a click there
+            # is on the conductor)
+            j = cable_of(sheet, e, tol)
+            if j is not None:
+                break
+    if j is None:
+        return None
+    best = None
+    seen, todo = set(), []
+    for q in jacket_ends(j):
+        for o in _touching(sheet, q, j.id, tol):
+            if _line_ends(o) is not None and o.id not in seen:
+                seen.add(o.id)
+                todo.append(o)
+    while todo and len(seen) < 200:
+        e = todo.pop()
+        ends = _line_ends(e)
+        for q, inner in ((ends[0], ends[1]), (ends[-1], ends[-2])):
+            more = _touching(sheet, q, e.id, tol)
+            for o in more:
+                if _line_ends(o) is not None and o.id not in seen:
+                    seen.add(o.id)
+                    todo.append(o)
+            if more:
+                continue
+            d = math.hypot(q[0] - p[0], q[1] - p[1])
+            if best is None or d < best[0]:
+                L = math.hypot(q[0] - inner[0], q[1] - inner[1]) or 1.0
+                best = (d, j.attrs.get("CABLE", "").strip().upper(),
+                        (sheet, tuple(q), ((q[0] - inner[0]) / L, (q[1] - inner[1]) / L)))
+    return best[1:] if best is not None else None
+
+
+def arrive(ed, project, sheet, p, cable, jacket, layer):
+    """In edit ed: where a cable arrives on sheet at p (its destination arrow's place), its
+    line on to the right (TAIL) and its jacket past that, its point at the far end for Fan
+    in/out there (the line alone on a sheet with a jacket of the cable already). Returns
+    (sheet, p, direction out) for the arrow."""
+    a = (p[0] + TAIL, p[1])
+    q = (a[0] + JACKET_L, a[1])
+    ed.add(sheet, M.Line(tuple(p), a, layer=layer))
+    if any(s is sheet for s, _j in jackets(project, cable)):
+        # (back on a sheet it has a jacket on already: one a sheet, the line alone)
+        return sheet, tuple(p), (-1.0, 0.0)
+    jd = M.ensure_block(ed, project, jacket)
+    at, ang = jacket_spot(q, (-1.0, 0.0))
+    attrs = {"CABLE": cable, "CTYPE": cable_type(project, cable)}
+    tag_h = project.settings.get("tag_height") * sheet.k()
+    ed.add(sheet, M.Insert(jd.name, at, ang, 1.0, False, attrs, jd, tag_h, layer="SYMBOLS"))
+    return sheet, tuple(p), (-1.0, 0.0)
+
+
+def locations(got):
+    """The locations a cable runs between, in the sheets' order ("MCP - FIELD"): those of
+    the sheets of got, its [(sheet, jacket)] in sheet order."""
+    out = []
+    for s, _e in got:
+        loc = (s.location or "").strip()
+        if loc and loc not in out:
+            out.append(loc)
+    return " - ".join(out)
+
+
+def sync_jackets(ed, project):
+    """In edit ed: every jacket of a cable showing the same type (one typed in this step
+    wins, else the first given) and the locations the cable runs between (locations())."""
+    changed = {}
+    for op in ed.ops:
+        if op[0] != "ent" or not isinstance(op[4], dict) or op[4].get("block") != JACKET:
+            continue
+        before = ((op[3] or {}).get("attrs") or {}).get("CTYPE", "")
+        after = (op[4].get("attrs") or {}).get("CTYPE", "")
+        if before != after:
+            name = (op[4].get("attrs") or {}).get("CABLE", "").strip().upper()
+            changed[name] = after
+    by = {}
+    for s in project.sheets:
+        for e in s.inserts():
+            if is_jacket(e):
+                by.setdefault(e.attrs.get("CABLE", "").strip().upper(), []).append((s, e))
+    for name, got in by.items():
+        if name in changed:
+            want = changed[name]
+        else:
+            want = next((e.attrs.get("CTYPE", "") for _s, e in got if e.attrs.get("CTYPE")), "")
+        locs = locations(got)
+        for s, e in got:
+            if e.attrs.get("CTYPE", "") != want or e.attrs.get("CLOCS", "") != locs:
+                ed.change(s, e.copy(attrs=dict(e.attrs, CTYPE=want, CLOCS=locs)))
+
+
+def touches_jackets(ed):
+    """Whether edit ed changed a jacket, or a sheet (its location, its order): then
+    sync_jackets."""
+    for op in ed.ops:
+        if op[0] == "ent":
+            for d in (op[3], op[4]):
+                if isinstance(d, dict) and d.get("block") == JACKET:
+                    return True
+        elif op[0] in ("meta", "sheet", "sheets", "order"):
+            return True
+    return False
+
+
+def current_jacket(ed, project, lib_defn):
+    """The project's Cable jacket block, put up to date from the library's lib_defn first
+    when it lacks an attribute the library's has (a project from 0.37.6 had no locations
+    line). None when neither has one."""
+    got = M.project_block(project, JACKET, "symbol")
+    if got is None or lib_defn is None:
+        return got or lib_defn
+    have = {a["attr"] for a in got.attr_texts}
+    if any(a["attr"] not in have for a in lib_defn.attr_texts):
+        ed.block(M.renamed_block(lib_defn, got.name))
+        got = project.blocks[got.name]
+    return got

@@ -77,7 +77,7 @@ class WireLockXrefTest(unittest.TestCase):
             dialogs.QDialog.exec = real
         self.assertTrue(got["ticked"])
         # (number, tap choice, locked, since 0.22.4 its tap style: "" as its sheet's, and
-        # since 0.37.6 where its number goes: None as its sheet's)
+        # since 0.37.14 where its number goes: None as its sheet's)
         self.assertEqual(out, ("1077", "", True, "", None))
 
     def test_source_puts_connectors_on_both(self):

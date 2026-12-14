@@ -749,7 +749,7 @@ nobody understands).
     too: "Yes, all of them"): Move, Copy, Rotate, Scale, Mirror and Array end with nothing
     selected, as AutoCAD does (by Enter or Esc); Stretch and Offset already started with
     nothing selected.
-  - **Wire numbers in line** (0.37.6, the owner, Dec 12 2026: as AutoCAD Electrical's
+  - **Wire numbers in line** (0.37.14, the owner, Dec 12 2026: as AutoCAD Electrical's
     in-line wire numbers): Project properties, Schematic, Wire numbers placed (Above the wire
     to start, or In line); a sheet's own and a wire's own; in line, a gap round the number,
     drawn, printed and cut in a DXF.
@@ -774,6 +774,10 @@ nobody understands).
   pages can't both be i); made at the front, staying where it is moved; drawn again in every
   edit that changes sheets, fields, revisions or settings (a row a sheet: cheap), taking only
   its own table away.
+  0.37.10 (the owner, Dec 13 2026: "It is hard to see if I have the entire set of drawings
+  bound on the left. There is also a lot of wasted space"): every report sheet's table
+  centered, 1" clear of the left side for binding, and a one-page table drawn bigger to fill
+  its page (the owner chose that over centering only or a margin only).
 
 - 0.31.16 (owner, Dec 2 2026): **The light of an illuminated pushbutton** ("how do I link LT1001
   to the E-Stop PB?", then "add the illuminated pushbutton lamp as its own release"). A child
@@ -861,6 +865,61 @@ nobody understands).
   ending on a fan marker shows its number just past the marker, over its line; fans.RUN made
   half an inch so the number fits before the lines turn). Same day, for 0.32.3: Move refuses
   leaving a wire's run through a pin ("B").
+- Fan in/out's middle snap (0.37.6; owner, Dec 12 2026: "can the fan in/fan out be able to
+  snap to the center point of the wires? Right now, I can't get it to snap in the very middle
+  of the wires"): while it asks for the cable's point, the middle of the conductors' ends
+  nearer the cursor is a Midpoint snap (fans.Middle through `FanCmd.drawn`), picked up for
+  Extension like any midpoint. A cable as a part on the bill of materials was proposed the
+  same day, waiting for the owner's choice.
+- Fan in/out as a harness (0.37.6; owner, Dec 12 2026, the circle marker taken for a
+  terminal, then a harness drawing: "the wires are kind of wavy going in, and then there's a
+  rectangle with a hatch inside that looks like cable insulation, and then it would go to
+  just one wire. Then I could either continue it on that sheet with the one wire to the fan
+  out, or I could do a source arrow and go to another sheet"). Asked: curves, not the 45s of
+  Dec 4 (A); the marker its number alone (A); cable arrows for the other sheet (A, next, as a
+  release of its own: a cable isn't a wire, so the wire arrows don't fit); the jacket showing
+  the cable's name and type (A). fans.routes, fans._curve, the Cable jacket symbol.
+- Leaders and the dashed polygon (0.37.8; owner, Dec 13 2026: "I need to be able to add
+  additional leaders, and I need to be able to wrap and justify the text. I would also like a
+  middle grabber on the dashed polygon, instead of just corners"). Asked: Add leader as a
+  command plus the right-click menu (A); "Width plus justify, plus wrapping of the words to
+  the next line"; the middle grip moves the side, staying parallel (A).
+- Schematic jumpers (next; owner, Dec 13 2026: "I need it to not have a wire number and
+  signify that it's a jumper", then "Can you make me one like the din rail and panduit but
+  this would be a schematic symbol"). Asked: a bar laid across a row of pins, drawn by two
+  clicks and stretched by its grips like DIN rail, every pin it lands on one point with no
+  wire number, "JMP" by it; and a jumper wire too (a Jumpers wire layer and a Jumper tick on a
+  wire) for pins not in a row, labeled JMP, no number; both in the wiring list as JMP and on
+  the bill of materials.
+- Cable arrows and a jacket on each page (0.37.7; owner, Dec 13 2026, after carrying a
+  cable to another sheet with plain arrows: "I want to be able to do source and destinations,
+  but I also want the cable with Hatch in all the information on it ... I would like each
+  page where the cable is on half one marker that tells me what type of cable it is").
+  Asked: the jacket shows name, type and from/to locations ("The actual sheet location will
+  be covered by the source of destination arrows"); one jacket per page; where it arrives,
+  arrow, then jacket, then fan out. The plain wire arrows on a cable line still work, as the
+  owner found; the cable arrows are named by the cable, not a wire number.
+- A cable's two ends match (0.37.9; owner, Dec 13 2026, using 0.37.7: conductor numbers
+  changed to letters at the source didn't follow at the destination, and "the cable inverted
+  my wire numbers on the destination side. That is definitely not good"). Conductors are
+  numbered as they read (top to bottom, or left to right for wires running up or down) at
+  both ends, and a Conductor typed on one marker goes to its marker at the other end. A fan
+  made before 0.37.9 keeps its markers' numbers: erase the far end's markers and lines and
+  run Fan in/out there again. 0.37.11 (the owner, Dec 13 2026: "if I change conductors on the
+  source cable, I still have to change them on the destination cable"): the second end fanned
+  takes the first end's numbers (fans.other_end), so an end lettered before it is matched; it
+  numbered 1, 2, 3 again, and a number changed at one end then had no partner to follow.
+  0.37.12 (the owner's project): an end typed to match the other joins it (markers pair by
+  name, and the typed ones kept theirs), and a project saved before is joined when opened,
+  its joined wires numbered again from where the cable starts. Cut then Paste moves (names
+  and typed tags kept; the owner cut and pasted three cables and they lost their names).
+- The cable as one object (next after 0.37.9; owner, Dec 13 2026: "can you make it so I can
+  move the cable after it's created? ... Once it's created, it's just like a bunch of shapes.
+  Shouldn't it be more like a block or grouped"). Asked: one live object (the curves, jacket
+  and cable line; a click picks it all; grips on the jacket and the cable point redraw the
+  curves, the line's end stretches it; moving the wires' ends re-routes the curves), not an
+  automatic group. The markers stay on the wires (they aren't part of it; the curves are drawn
+  from them). A new kind of object: battery step, mixed_project and a speed budget with it.
 - Simplify (0.35; owner, Dec 8 2026: "when I pull drawings from manufacturers websites, some
   of their drawings have so much unneeded detail. I have to manually go in and delete lines and
   stuff"). Asked what goes: duplicates and overlaps, small details, inside detail (outline
@@ -1090,6 +1149,9 @@ project needs one.
    With it: the XREFS layer's default color a dark teal instead of #00e5ff (too light on
    white paper; new projects only, Layers... changes an existing one's), and **Save a copy
    as...**.
+   Problems can be marked OK in bulk (0.37.9, the owner, Dec 13 2026): Shift and Ctrl select
+   rows, and the right-click menu marks them all in one step; the list keeps its place when
+   it is made again (the owner: marking one down the list jumped back to the top).
 4. Later, only as a check needs them: more of what a device is (pin roles such as supply,
    PE, safety channel), then checks built on them (safety channels, STO, missing PE).
    Not planned: heat load, duct fill and a catalog of part dimensions (a large database to
@@ -1384,6 +1446,10 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
 - A file that can't be written (a PDF open in Adobe, a workbook open in Excel) is always said
   in a message box, never passed over (the owner, 0.26); PDFs are written beside the file and
   put in its place, so an old PDF never passes for the new one.
+- A PDF's texts are text (the owner, 0.37.13: "Yes absolutely. That would be huge" to a
+  smaller, searchable PDF): Export to PDF and Print into a PDF file write them in an embedded
+  font (the owner's 32 sheets: 15.1 MB as letter outlines, 5.2 MB as text); a printout keeps
+  the outlines.
 - Tags past 99 devices of a letter on a page (the owner, Nov 2026): two digits stay the
   rule (CR101); numbering that would give a page its 100th (CR1100 read as page 11's 00)
   leaves the device CR? and asks once per change whether to switch the project to three-digit
