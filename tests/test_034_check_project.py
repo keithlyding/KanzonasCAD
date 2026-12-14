@@ -67,6 +67,13 @@ class CheckProjectTest(unittest.TestCase):
         self.assertEqual(got, [(2.0, 2.0), (4.0, 0.5), (6.0, 5.0)])
         self.assertTrue(all(x.level == checks.WARNING for x in self.found("open_ends")))
         self.assertIn(a.id, {i for x in self.found("open_ends") for i in x.ids})
+        # (where by sheet and zone, not drawing inches: the owner, Dec 14 2026, "I don't know
+        # what 3.21", 18.5", etc is. Just give me zone location")
+        texts = {x.text for x in self.found("open_ends")}
+        zone = self.p.zone_text(self.s, 2.0, 2.0)
+        self.assertTrue(any(t.endswith(" end at %s is joined to nothing" % zone) for t in texts),
+                        texts)
+        self.assertFalse(any("2, 2" in t for t in texts))
 
     def test_a_wire_on_a_pin_isnt_open(self):
         coil = self.place("Relay coil", (6, 6))

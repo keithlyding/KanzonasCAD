@@ -22,6 +22,9 @@ class PdfColorChoiceTest(unittest.TestCase):
 
     def tearDown(self):
         self.win.settings.remove("pdf_colors")
+        # (a PDF made is remembered in the project, which then counts as changed: closed
+        # without the question whether to save it, which nobody answers in a test)
+        self.v.project.saved_at = len(self.v.project.undo_stack)
         self.win.close()
         self.assertTrue(APP)
 

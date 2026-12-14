@@ -360,6 +360,11 @@ def fingerprint(state):
         if isinstance(x, str) and RANDOM_ID.fullmatch(x):
             return "#"
         return x
+    if isinstance(state.get("printed"), dict) and "digest" in state["printed"]:
+        # (the last print's digest is a hash of the whole project, those ids in it: left out
+        # like them; its revision and date are compared, and the digest itself is checked
+        # against the project in tests/test_print_revision.py)
+        state = dict(state, printed=dict(state["printed"], digest="#"))
     text = json.dumps(plain(state), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
@@ -9939,6 +9944,64 @@ def _random_editing(log, out, ops, seed, drawing=None):
         mouse_pan(v, crnd)
 
     # ---- Print and a sheet in a window of its own (0.16) --------------------------------------
+    printed_as = {}             # (op_print_revision: a print's record -> the project as printed)
+
+    def op_print_revision():
+        # (0.37.17: the owner, Dec 14 2026, "Before I print, if there were changes, can we have
+        # a pop up ... do I want to update the revision number and date?") the question before
+        # Print and Export to PDF, answered as a user would: asked only when the drawing
+        # changed since it was printed and its revision is the one printed (worked out here
+        # from the project as it was printed, not from the digest); Update sets the revision
+        # and date (or adds a history row) in one step Undo takes back; Print as it is and
+        # Cancel change nothing; printing remembers the drawing as it is
+        import json
+        from unittest import mock
+        from kanzonascad import model as MM
+        day = "12/14/2026"          # (a seed gives the same run any day)
+
+        def plain(q):
+            d = q.to_dict()
+            for k in ("saved_by", "printed"):
+                d.pop(k, None)
+            d["settings"] = {k: v for k, v in d["settings"].items() if k != "checks_ok"}
+            return json.dumps(norm(d), sort_keys=True, default=str)
+        if p.read_only:
+            return
+        was = printed_as.get(p.printed.get("digest")) if p.printed else None
+        rev = p.current_revision()[0]
+        want = was is not None and was[1] == rev and was[0] != plain(p)
+        assert (p.unprinted_changes() is not None) == bool(want), \
+            "the question %s, but the drawing %s since it was printed" % (
+                "is asked" if p.unprinted_changes() else "isn't asked",
+                "changed" if was is not None and was[0] != plain(p) else "didn't change")
+        before, steps = plain(p), len(p.undo_stack)
+        answer = rnd.choice([None, ("keep",), ("update", MM.bump_revision(rev) or "X", day,
+                                                "battery")])
+        asked = []
+        win.ask_print_revision = lambda q, record, what: asked.append(what) or answer
+        try:
+            go = win.revise_before_print(p, rnd.choice(["Print", "Export"]))
+        finally:
+            del win.ask_print_revision
+        assert bool(asked) == bool(want), "asked %s, wanted %s" % (asked, want)
+        if not want or answer == ("keep",):
+            assert go and plain(p) == before and len(p.undo_stack) == steps
+        elif answer is None:
+            assert not go and plain(p) == before and len(p.undo_stack) == steps
+        else:
+            assert go and len(p.undo_stack) == steps + 1, "Update wasn't one step"
+            assert p.current_revision() == (answer[1], answer[2]), p.current_revision()
+            if rnd.random() < 0.3:
+                p.undo()
+                assert plain(p) == before, "Undo didn't take Update back"
+        if go and rnd.random() < 0.7:
+            with mock.patch("kanzonascad.model.today_text", lambda: day):
+                win.note_printed(p)
+            printed_as[p.printed["digest"]] = (plain(p), p.current_revision()[0])
+            assert p.unprinted_changes() is None, "asked right after printing"
+        if want:
+            BC.CHECKED["the revision question before printing a changed drawing"] += 1
+
     def op_print():
         from PySide6.QtGui import QPageSize
         from kanzonascad import print_out
@@ -13198,7 +13261,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
-             (op_redo, 4), (op_print, 2), (op_window, 2), (op_update_blocks, 1),
+             (op_redo, 4), (op_print, 2), (op_print_revision, 2), (op_window, 2), (op_update_blocks, 1),
              (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),

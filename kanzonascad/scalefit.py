@@ -291,9 +291,9 @@ def outside(project, sheet):
     """Why what is drawn doesn't fit the sheet as it is placed now: 'past the border' or
     'over the title block', or None when it fits (or nothing is drawn). The same measure as
     culprits(): past the border when the drawing's box is (the same as when some object's
-    is), over the title block only when some object's own box is. Up to 0.31 the whole
-    drawing's box was asked: a drawing at the left and top right, nothing on the title block
-    in the corner between, was said not to fit (the owner, Nov 2026)."""
+    is), over the title block only when some object (one of its pieces: _pieces) is. Up to
+    0.31 the whole drawing's box was asked: a drawing at the left and top right, nothing on
+    the title block in the corner between, was said not to fit (the owner, Nov 2026)."""
     return misfit_at(project, sheet, sheet.scale)
 
 
@@ -341,9 +341,22 @@ def _over(b, t):
         b[3] > t[1] + _TOL
 
 
+def _pieces(e):
+    """The boxes (drawing units) the title block test measures an object by: each piece of
+    an object drawn as several (a detail view's frame and its title under it, a dimension's
+    lines and text) on its own, anything else by its box. Up to 0.37.16 a detail view's one
+    box, from its frame down to its title, was said to be over a title block in the corner
+    beside the title though neither touched it (the owner, Dec 2026: "only flag if something
+    is actually touching or outside of the title block")."""
+    if isinstance(e, M.Composite):
+        return [bb for bb in (q.bbox() for q in e.parts()) if bb is not None]
+    bb = e.bbox()
+    return [] if bb is None else [bb]
+
+
 def _on_title_block(sheet, t, k, shift=(0.0, 0.0), f=1.0):
-    """True when some object's own box overlaps the title block t (paper inches), at k
-    drawing units per paper inch, the drawing moved by shift (real inches), what keeps its
+    """True when some object (one of its pieces: _pieces) overlaps the title block t (paper
+    inches), at k drawing units per paper inch, the drawing moved by shift (real inches), what keeps its
     size on paper grown f times (misfit_at): only those the sheet's spatial index finds
     there are measured (the status bar asks on every change, on sheets of 60,000 objects),
     kept per sheet version."""
@@ -356,14 +369,18 @@ def _on_title_block(sheet, t, k, shift=(0.0, 0.0), f=1.0):
     grown = abs(f - 1.0) > 1e-12
 
     def over(bb):
-        return _over(((bb[0] + dx) / k, (bb[1] + dy) / k, (bb[2] + dx) / k,
-                      (bb[3] + dy) / k), t)
+        return bb is not None and _over(((bb[0] + dx) / k, (bb[1] + dy) / k,
+                                         (bb[2] + dx) / k, (bb[3] + dy) / k), t)
+
+    def on(e):
+        # (its pieces measured only when its whole box is there: a wire duct has hundreds)
+        return over(e.bbox()) and any(over(bb) for bb in _pieces(e))
     skip = _table_left_out(sheet)
-    hit = any(over(e.bbox()) for e in sheet.query(rect)
+    hit = any(on(e) for e in sheet.query(rect)
               if not (grown and M.paper_sized(e)) and
               not (skip and getattr(e, "layer", None) == REPORT_LAYER))
     if not hit and grown:
-        hit = any(over(bb) for bb in _paper_boxes(sheet, f))
+        hit = any(on(M.paper_scaled(e, f) or e) for e in _fit_parts(sheet)[1])
     sheet._tb_hit = (key, hit)
     return hit
 
@@ -380,7 +397,8 @@ def culprits(project, sheet):
         b = tuple(c / k for c in e.bbox())
         if _past(b, area):
             out.append((e, "past the border"))
-        elif t is not None and _over(b, t):
+        elif t is not None and _over(b, t) and any(
+                _over(tuple(c / k for c in pb), t) for pb in _pieces(e)):
             out.append((e, "over the title block"))
     return out
 

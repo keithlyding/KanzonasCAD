@@ -692,13 +692,21 @@ def misfit_agrees(project, sheet):
         b = tuple(c / k for c in b)
         return b[0] < t[2] - tol and b[2] > t[0] + tol and b[1] < t[3] - tol and \
             b[3] > t[1] + tol
-    on = any(over(e.bbox()) for e in fit_objects(sheet))
+
+    def pieces(e):
+        # (an object drawn as several pieces, a detail view's frame and its title, by each)
+        if isinstance(e, M.Composite):
+            return [q.bbox() for q in e.parts() if q.bbox() is not None]
+        return [e.bbox()]
+    on = any(over(bb) for e in fit_objects(sheet) for bb in pieces(e))
     assert (why == "over the title block") == on, \
         "the status bar says %s, but %s on the title block" % (why, "something is" if on
                                                               else "nothing is")
     CHECKED["doesn't fit: agrees with what's on the title block"] += 1
     if not on and over(F.drawing_box(sheet)):
         CHECKED["doesn't fit: a drawing around the title block fits"] += 1
+    if not on and any(over(e.bbox()) for e in fit_objects(sheet)):
+        CHECKED["doesn't fit: an object around the title block, no piece on it, fits"] += 1
 
 
 def truly_fits(project, sheet, w, h, tol=1e-6):
