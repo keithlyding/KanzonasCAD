@@ -2127,8 +2127,16 @@ Scoot and click the label or its oval, then where it goes: it slides along its o
 point nearest the click, the same distance from the wire, and stays there through moves, cuts,
 joins, saving and opening (one step; Undo puts it back). A group's oval stays within the stretch
 where its wires run side by side: a click where they don't is refused ("Those wires don't run
-side by side there"), and Scoot waits for another point. Type <b>R</b> at Scoot's first prompt to put every label on the
-sheet back where the program places them. The labels can't be selected otherwise.</li>
+side by side there"), and Scoot waits for another point. Type <b>R</b> at Scoot's first prompt to put every label and wire
+number on the sheet back where the program places them. The labels can't be selected otherwise.</li>
+<li><b>A wire number</b>: with nothing selected, run Scoot and click the number, then where it
+goes: it slides along its own wire to the point nearest the click, on the same side of the wire
+(in it, for in-line numbers), and stays there through moves, cuts, joins, renumbering, saving
+and opening (one step; Undo puts it back). A number the program placed keeps the spot you
+give it, and the wire's other numbers stay where they are; a number you put with Wire number
+label just moves. A click on the wire itself, beside its number, still picks the wire. <b>R</b>
+at Scoot's first prompt puts the program's numbers back where it places them (those put with
+Wire number label stay).</li>
 <li><b>Align devices</b> (AEALIGN; Modify menu, Schematic tab), as AutoCAD Electrical's
 Align: click the device to line up with, then the devices to line up, and press Enter. Each
 slides along its own wire (as Scoot) into line: the same column on rungs across, the same row
@@ -2329,7 +2337,8 @@ junctions, <b>where it is out of the way</b>: when another wire, a symbol or its
 cross-reference, or another number is there, it moves along the wire, or to the other side of it, to the first
 spot where it touches nothing. With no room beside the wire anywhere, it is set off to the
 side with a <b>short line</b> back to the wire (drawn, printed and exported with it). A
-number you put with Wire number label stays where you put it. A wire longer than 6 inches on paper shows it near <b>both ends</b> instead (Project
+number you put with Wire number label stays where you put it, and Scoot slides any number
+along its wire (Scoot and Align devices). A wire longer than 6 inches on paper shows it near <b>both ends</b> instead (Project
 properties, Schematic: <b>Number near both ends of wires longer than</b>; Off for one).</p>
 <ul>
 <li><b>One number per connected wire</b>: wires joined end to end share it. A symbol's pins
@@ -2459,6 +2468,9 @@ shows the wire's number as it is now, never a copy typed in, so renumbering chan
 It goes with the wire: moved, copied, joined, cut (each piece keeps the labels on it), undone
 and saved with it. Type <b>R</b> then click near one to take it off; <b>U</b> undoes the
 last.</li>
+<li><b>A click where the number already shows</b> lays no second copy over it: one you put
+there moves to the click, and on the number the program placed the command line says so and
+adds nothing (Scoot slides that one along the wire).</li>
 <li>Numbers are given in the sheet's <b>numbering order</b> (the project's, Project properties,
 Schematic, unless Sheet properties gives the sheet its own: across then down, down then across,
 or along the wires) and then <b>kept</b>: drawing more doesn't renumber what's there. A new

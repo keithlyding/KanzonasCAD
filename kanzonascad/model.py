@@ -653,12 +653,12 @@ class Wire(Polyline):
     kind = "wire"
     __slots__ = ("num", "num_lock", "own_num", "labels", "awg", "same_num", "show_color",
                  "pin_tap", "tap_style", "gauge_at", "by_device", "end_texts", "show_gauge",
-                 "from_term", "num_spot")
+                 "from_term", "num_spot", "num_at")
 
     def __init__(self, points, closed=False, num=None, num_lock=False, own_num=False,
                  labels=(), awg="", same_num=False, show_color=None, pin_tap=False,
                  tap_style="", gauge_at=(), by_device=None, end_texts=None, show_gauge=None,
-                 from_term=False, num_spot=None, **kw):
+                 from_term=False, num_spot=None, num_at=(), **kw):
         kw.setdefault("layer", "WIRES")
         super().__init__(points, False, **kw)
         # its wire number (every wire of a connected group has the same: wirenums.py) and
@@ -719,6 +719,12 @@ class Wire(Polyline):
         # None for its sheet's (Project properties, Sheet properties: Wire numbers placed; the
         # owner, Dec 12 2026, as AutoCAD Electrical's in-line wire numbers)
         self.num_spot = num_spot if num_spot in NUM_SPOTS else None
+        # where its number shows instead of where the program puts it, distances along it
+        # from its first point, when Scoot put it there (Benji, Dec 14 2026: "move the wire
+        # numbers along the wire"); none: wirenums.labels places it. Its numbering part's
+        # numbers then show only at these places, on each of its wires that has them; carried
+        # through cuts and joins as labels are
+        self.num_at = sorted(round(float(t), 6) for t in (num_at or ()) if float(t) >= 0)
 
     def _data(self):
         d = super()._data()
@@ -752,6 +758,8 @@ class Wire(Polyline):
             d["end_texts"] = dict(self.end_texts)
         if self.num_spot:
             d["num_spot"] = self.num_spot
+        if self.num_at:
+            d["num_at"] = list(self.num_at)
         return d
 
     @classmethod
@@ -762,6 +770,7 @@ class Wire(Polyline):
                    d.get("pin_tap", False), d.get("tap_style", ""), d.get("gauge_at") or (),
                    d.get("by_device"), d.get("end_texts"), show_gauge=d.get("show_gauge"),
                    from_term=d.get("from_term", False), num_spot=d.get("num_spot"),
+                   num_at=d.get("num_at") or (),
                    dash=d.get("dash"), layer=d.get("layer", "WIRES"), color=d.get("color"),
                    id=d.get("id"))
 

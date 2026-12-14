@@ -4903,6 +4903,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if under is None or under.id != w.id:
             v.cancel()
             return                      # (another wire there first: not this one)
+        # (Benji, Dec 14 2026: a click where its number already shows lays no second copy
+        # over it; one placed by hand there is moved to the click; worked out from the
+        # numbers shown before the click)
+        owners = wirenums.number_owners(p, s)
+        parts = {o[1] for o in owners if o[2] == w.id}
+        hit = None
+        for o in owners:
+            bb, g = o[0].bbox(), o[0].height
+            if o[1] in parts and bb[0] - g <= q[0] <= bb[2] + g and \
+                    bb[1] - g <= q[1] <= bb[3] + g:
+                hit = o
+                break
         v.cmd.pick(q)
         finish()
         now = s.entities.get(w.id)
@@ -4910,6 +4922,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return
         if removing:
             assert len(now.labels) == len(w.labels) - 1, (w.labels, now.labels)
+        elif hit is not None and not (hit[3] == "placed" and hit[2] == w.id):
+            assert now.labels == w.labels, "a second number laid over %r: %s, %s" % (
+                hit[0].text, w.labels, now.labels)
+            BC.CHECKED["wire label: none laid over its number"] += 1
+        elif hit is not None:
+            assert len(now.labels) == len(w.labels), "a hand-placed number stacked: %s, %s" % (
+                w.labels, now.labels)
+            assert any(abs(x - t) < 1e-6 or G.dist(now.at_length(x)[0], q) < 1e-6
+                       for x in now.labels), (t, now.labels, q)
+            BC.CHECKED["wire label: one placed there moved"] += 1
         else:
             assert len(now.labels) == len(w.labels) + 1, (w.labels, now.labels)
             # (where it was clicked, on the drawing: a wire that crosses itself has that point
@@ -5087,6 +5109,72 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.CHECKED["a scooted label is level with its spot"] += 1
         assert found, "the label went missing after Scoot"
         BC.CHECKED["gauge label scooted"] += 1
+
+    def op_number_scoot():
+        # (Benji, Dec 14 2026: Scoot slides a wire number along its own wire, as a gauge
+        # label) as a user does it: nothing selected, Scoot, a click on the number, a click
+        # where it goes; worked out here: its wire now keeps it at the distance along nearest
+        # the click (in its labels when placed by hand, else in num_at, its part's other
+        # numbers kept), and the number is drawn there; or R puts the program's back
+        if not wirenums.enabled(p):
+            return
+        if rnd.random() < 0.15:
+            v.set_selection(set())
+            v.run(C.ScootCmd)
+            if v.cmd is not None:
+                v.input_text("R")
+            finish()
+            assert not any(w.num_at for w in s.wires()), "R left wire numbers moved"
+            BC.CHECKED["wire numbers put back"] += 1
+            return
+        owned = wirenums.number_owners(p, s)
+        if not owned:
+            return
+        n = rnd.randrange(len(owned))
+        t, part, wid, kind, idx = owned[n]
+        b = t.bbox()
+        at = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+        sc = C.ScootCmd(v)
+        got = sc._number_at(at)
+        if sc._gauge_at(at) is not None or got is None or got[0] != n:
+            return                      # (a label or another number there first: not this)
+        w = s.entities[wid]
+        q, _i = w.at_length(rnd.uniform(0.0, w.length()))
+        q = tuple(float(c) for c in fmt(q).split(","))
+        autos = sum(1 for o in owned if o[1] == part and o[3] == "auto")
+        before = {x.id: (list(x.labels), list(x.num_at)) for x in s.wires()}
+        v.set_selection(set())
+        v.run(C.ScootCmd)
+        assert v.cmd is not None and v.cmd.select_click(at), "Scoot didn't take the number"
+        v.input_text(fmt(q))
+        finish()
+        now = s.entities.get(wid)
+        assert now is not None, "Scoot took the number's wire away"
+        want = round(now.length_at(q), 6)
+        near = lambda xs: any(abs(x - want) < 1e-6 or G.dist(now.at_length(x)[0], q) < 1e-6
+                              for x in xs)
+        if kind == "placed":
+            assert len(now.labels) == len(before[wid][0]) and near(now.labels), (
+                before[wid], now.labels, want)
+            assert now.num_at == before[wid][1], "a hand-placed number moved the program's"
+            BC.CHECKED["wire number scooted: placed by hand"] += 1
+        else:
+            assert near(now.num_at), (now.num_at, want)
+            after = [o for o in wirenums.number_owners(p, s) if o[1] == part and o[3] == "auto"]
+            if after:
+                assert len(after) == autos, "the part's numbers %d, were %d" % (len(after), autos)
+            BC.CHECKED["wire number scooted"] += 1
+        # (drawn there: its number by the spot)
+        if now.num:
+            h = float(p.settings.get("wire_number_height", 0.08)) * s.k()
+            xs = now.labels if kind == "placed" else now.num_at
+            x = min(xs, key=lambda x: abs(x - want))
+            spot = now.at_length(x)[0]
+            mids = [((u.bbox()[0] + u.bbox()[2]) / 2, (u.bbox()[1] + u.bbox()[3]) / 2)
+                    for u in wirenums.labels(p, s) if u.text == now.num]
+            assert any(G.dist(m, spot) <= 1.5 * h for m in mids), \
+                "the number %s not drawn by %s" % (now.num, spot)
+            BC.CHECKED["a scooted number is drawn at its spot"] += 1
 
     def op_align():
         ins = [e for e in s.inserts() if len(e.pin_points()) >= 2]
@@ -13192,7 +13280,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
     table = [(op_wire, 18), (op_bus, 3), (op_symbol, 14), (op_line, 4), (op_text, 3),
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
-             (op_scoot, 4), (op_gauge_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
+             (op_scoot, 4), (op_gauge_scoot, 2), (op_number_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
              (op_leader, 3), (op_leader_arms, 2), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_fp_before_device, 2), (op_plc_slot, 2), (op_tags_auto, 2), (op_prefix_asked, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
@@ -13515,7 +13603,8 @@ def mixed_project(win):
     with p.edit("wire layers") as ed:
         wirelayers.add_preset(ed, p)
         ed.add(v.sheet(), M.Wire([(1.0, 0.5), (4.0, 0.5)], layer="24VDC BLU-WHT"))
-        ed.add(v.sheet(), M.Wire([(9.0, 0.5), (12.0, 0.5)], layer="480V BLK", awg="10"))
+        ed.add(v.sheet(), M.Wire([(9.0, 0.5), (12.0, 0.5)], layer="480V BLK", awg="10",
+                                 num_at=[2.0]))        # (its number where Scoot put it)
     # (0.36.4) an Ethernet cable named by the two devices it joins (Named by device)
     coil_def = win.library.get("symbol", "Relay coil")
     with p.edit("drives on Ethernet") as ed:

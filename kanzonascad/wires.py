@@ -1782,7 +1782,8 @@ def _order(eid):
 
 def _labels_between(w, lo, hi, attr="labels"):
     """The labels (Wire number label) of w between lo and hi along it, measured from lo: what
-    a piece of it cut from lo to hi keeps. attr "gauge_at": its gauge label's place (Scoot)."""
+    a piece of it cut from lo to hi keeps. attr "gauge_at": its gauge label's place (Scoot);
+    "num_at": its number's places (Scoot)."""
     return [t - lo for t in getattr(w, attr) if lo - TOL <= t <= hi + TOL]
 
 
@@ -1802,6 +1803,7 @@ def _cut_keeps(w, lo, hi):
     Named by device and end texts (Properties)."""
     return dict(labels=_labels_between(w, lo, hi),
                 gauge_at=_labels_between(w, lo, hi, "gauge_at"),
+                num_at=_labels_between(w, lo, hi, "num_at"),
                 by_device=w.by_device, end_texts=dict(w.end_texts))
 
 
@@ -1856,6 +1858,8 @@ def join_at(ed, sheet, points):
                                 labels=_joined_labels(a, ia != -1, b, ib != 0),
                                 gauge_at=_joined_labels(a, ia != -1, b, ib != 0,
                                                         attr="gauge_at"),
+                                num_at=_joined_labels(a, ia != -1, b, ib != 0,
+                                                      attr="num_at"),
                                 **_joined_named(a, b)))
         n += 1
     return n
@@ -2112,14 +2116,16 @@ def heal(ed, sheet, ins):
             continue
         labels = _joined_labels(wa, ia != -1, wb, ib != 0, G.dist(a, b))
         gauge = _joined_labels(wa, ia != -1, wb, ib != 0, G.dist(a, b), "gauge_at")
+        nums = _joined_labels(wa, ia != -1, wb, ib != 0, G.dist(a, b), "num_at")
         if wire_rank(wb) > wire_rank(wa):
             wa, wb = wb, wa
             merged = merged[::-1]
             total = sum(G.dist(x, y) for x, y in zip(merged, merged[1:]))
             labels = [total - t for t in labels]
             gauge = [total - t for t in gauge]
+            nums = [total - t for t in nums]
         ed.remove(sheet, wb.id)
-        ed.change(sheet, wa.copy(points=merged, labels=labels, gauge_at=gauge,
+        ed.change(sheet, wa.copy(points=merged, labels=labels, gauge_at=gauge, num_at=nums,
                                  **_joined_named(wa, wb)))
         used.update((a, b))
         n += 1
