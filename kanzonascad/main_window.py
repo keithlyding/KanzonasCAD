@@ -2573,6 +2573,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if d is None:
             return
         types = [self.PDF_BW, self.PDF_COLOR]
+        if not self.revise_before_print(d.project, "Export"):
+            return
         path, picked = QFileDialog.getSaveFileName(
             self, "Export to PDF", os.path.join(self._last_dir(), d.name() + ".pdf"),
             ";;".join(types), types[self.pdf_colors()])
@@ -2589,6 +2591,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         except Exception as ex:         # (any failure said: open in another program, 0.26)
             dialogs.write_failed(self, APP, path, ex)
             return
+        if n:
+            self.note_printed(d.project)
         for msg in notes:
             self.cmdline.add_history(msg)
         self.statusBar().showMessage(" ".join(["Exported %d sheet(s) to %s (%s)." % (
@@ -2672,6 +2676,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         v = self.view()
         if v is None:
             return None
+        if not self.revise_before_print(v.project, "Print"):
+            return None
         from .print_dialog import PrintDialog
         w0, w1 = v.to_world(QPoint(0, v.height())), v.to_world(QPoint(v.width(), 0))
         dlg = PrintDialog(self, v.project, v.sheet(), self.selected_sheet_ids(),
@@ -2693,8 +2699,53 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # (Go back: the Print window again, as it was left)
         n = dlg.run(self._last_dir())
         if n:
+            if dlg.area()[0] == "sheet":
+                self.note_printed(v.project)
             self.statusBar().showMessage("Printed %d sheet(s)" % n, 5000)
         return n
+
+    def ask_print_revision(self, p, record, what):
+        """The question before printing a changed drawing (PrintRevisionDialog's answer:
+        ("update", revision, date, description), ("keep",) or None; a test replaces it)."""
+        dlg = dialogs.PrintRevisionDialog(self, p, record, what)
+        return dlg.answer(dlg.exec())
+
+    def revise_before_print(self, p, what):
+        """Before Print and Export to PDF: when the drawing changed since it was last printed
+        and its revision hasn't changed since, ask whether to update the revision and its
+        date first (one undoable step). False: Cancel, nothing printed."""
+        if p.read_only:
+            return True
+        record = p.unprinted_changes()
+        if record is None:
+            return True
+        got = self.ask_print_revision(p, record, what)
+        if got is None:
+            return False
+        if got[0] == "update":
+            _k, rev, date, desc = got
+            if p.revisions:
+                row = {"rev": rev, "date": date, "desc": desc,
+                       "by": p.fields.get("Drawn by", ""), "sheets": None}
+                with p.edit("New revision") as ed:
+                    ed.project_revisions(p.revisions + [M.clean_revision(row)])
+            else:
+                with p.edit("Revision") as ed:
+                    ed.project_fields(dict(p.fields, Revision=rev, Date=date))
+            self._say("Revision %s, %s" % (rev, date))
+        return True
+
+    def note_printed(self, p):
+        """A whole-sheet print or a PDF made: remember the drawing as printed (the question
+        before the next print goes by it), and show the project as changed (kept in it)."""
+        if p.read_only:
+            return
+        p.note_printed()
+        for win, d in self.documents():
+            if d.project is p:
+                i = win.tabs.indexOf(d)
+                win.tabs.setTabText(i, d.title())
+                win._update_ui()
 
     def pick_print_window(self, v):
         """Two corners picked on the drawing for Print's Window (Esc: None)."""

@@ -121,6 +121,37 @@ class ScaleFitModelTest(unittest.TestCase):
         self.p.undo()                                       # (asked again after the change)
         self.assertIsNone(F.outside(self.p, self.s))
 
+    def test_detail_view_by_its_frame_and_title(self):
+        # (the owner, Dec 2026, sheet vi: a detail view's frame clear above the title block,
+        # its title under the frame left of the block, said to be over it: its one box ran
+        # from the frame down to the title. Neither piece touches the block, so it fits.)
+        k = self.s.k()
+        t = F._block(F.room(self.p, self.s)[1])
+        w, h = 4.0, 2.0
+        x1, y0 = t[0] + 1.0, t[3] + 0.1                     # (the frame's lower right)
+        at = ((x1 - w / 2) * k, (y0 + h / 2) * k)
+        box = (0, 0, w / 2 * k, h / 2 * k)
+        src = self.p.make_sheet("Panel")
+        with self.p.edit("detail") as ed:
+            ed.add_sheet(src)
+            ed.add(src, M.Callout("rect", box, "A", 1))
+            d = ed.add(self.s, M.Detail("rect", box, at, 2.0, "A", 1, src=src.id))
+        d = self.s.entities[d.id]                           # (as details.sync left it)
+        self.assertTrue(d.title)
+
+        def over(bb):
+            return F._over(tuple(c / k for c in bb), t)
+        self.assertTrue(over(d.bbox()))                     # (its one box covers the corner)
+        self.assertFalse(any(over(q.bbox()) for q in d.parts()))
+        self.assertIsNone(F.outside(self.p, self.s))
+        self.assertEqual(F.culprits(self.p, self.s), [])
+        with self.p.edit("down") as ed:                    # its frame on the block: it doesn't
+            ed.change(self.s, d.moved(0, -0.3 * k))
+        self.assertTrue(over(self.s.entities[d.id].parts()[0].bbox()))
+        self.assertEqual(F.outside(self.p, self.s), "over the title block")
+        self.assertEqual([why for _e, why in F.culprits(self.p, self.s)],
+                         ["over the title block"])
+
 
 class SheetScaleWindowTest(unittest.TestCase):
     def setUp(self):

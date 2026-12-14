@@ -502,9 +502,10 @@ title block you save), and shows on every sheet, printed and in PDFs.</p>
 <ul>
 <li><code>{{Customer}}</code>, <code>{{Project}}</code>, <code>{{Drawing number}}</code>,
 <code>{{Drawn by}}</code>, <code>{{Drawn date}}</code>, <code>{{Checked by}}</code>,
-<code>{{Date}}</code>, <code>{{Revision}}</code> - from Project properties.
+<code>{{Date}}</code>, <code>{{Revision}}</code> - from Project properties, where
+<code>{{Date}}</code> is called <b>Revision date</b>.
 <code>{{Drawn date}}</code> is set to the day the project is made (or made from a template);
-in a project from before it existed, it shows the typed Date. <code>{{Date}}</code> and
+in a project from before it existed, it shows the typed Revision date. <code>{{Date}}</code> and
 <code>{{Revision}}</code> follow the revision history once there is one (see
 <b>Revisions</b>): <code>{{Date}}</code> is the revision date.</li>
 <li><code>{{Print date}}</code> - when the paper copy was made: the date and time a PDF or
@@ -3472,7 +3473,10 @@ scale.</li>
 <li>When something drawn runs past the border or lies over the title block at the sheet's
 scale, the status bar says <b>doesn't fit</b> (in amber), and Export to PDF and Print ask before
 printing it cut off, naming what doesn't fit (see Printing). A drawing spread around the title
-block (at the left and above it, nothing on it) fits.</li>
+block (at the left and above it, nothing on it) fits, and so does an object drawn as several
+pieces that each miss it: a detail view whose frame is above the title block and whose title
+is beside it. Only something touching the title block or past the border is said not to
+fit.</li>
 <li>The border, zones and title block are drawn around the real-size drawing, enlarged by the
 scale, so the sheet prints at its paper size (PDF) with the drawing at that scale. DXF
 exports hold the real-size drawing with the border enlarged around it, as AutoCAD drawings
@@ -4255,6 +4259,15 @@ sheet). <b>Print anyway</b> prints; <b>Go back</b> opens the Print window again 
 <b>Show them</b> goes to the first of those sheets with everything on it in view and what
 doesn't fit selected (the command line lists it), so you can move it or use Fit. {{Print
 date}} in the title block is when you printed.</p>
+<p><b>Changed since the last print</b>: Print and Export to PDF remember the drawing as it was
+printed (a whole-sheet print, or any PDF made). When it has changed since and its revision is
+still the one printed, they ask first: <b>Update and print</b> (or <b>Update and export</b>)
+sets the revision number and its date, filled with the next revision (2 becomes 3, B becomes
+C) and today, as you leave them, in one step that Undo takes back; with a revision history it
+adds a row to it instead, with the description you type. <b>Print as it is</b> prints without
+changing them; <b>Cancel</b> prints nothing. A drawing never printed isn't asked about, nor
+one whose revision you changed yourself since. The record is kept in the project, so the
+project counts as changed after printing until you save it.</p>
 
 <h2 id="windows-and-two-screens">Windows and two screens</h2>
 <p>Any sheet can have a window of its own, to put on another screen: the schematic on one

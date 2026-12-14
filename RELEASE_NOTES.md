@@ -6,6 +6,17 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.17
+
+**New**
+- Print and Export to PDF ask, when the drawing changed since it was last printed, whether to
+  update the revision number and date first (filled with the next revision and today).
+- Project properties calls the revision's date field Revision date.
+
+**Fixed**
+- A detail view whose frame is clear of the title block and whose title sits beside it is no
+  longer said to be over the title block: only something touching it is.
+
 ## 0.37.14
 
 **New**
