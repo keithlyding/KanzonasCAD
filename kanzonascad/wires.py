@@ -1023,7 +1023,7 @@ def break_under(ed, sheet, ins, skip=()):
         keep = dict(layer=w.layer, color=w.color, num=w.num, num_lock=w.num_lock,
                     own_num=w.own_num, same_num=w.same_num, from_term=w.from_term,
                     awg=w.awg, show_color=w.show_color, show_gauge=w.show_gauge,
-                    pin_tap=w.pin_tap, tap_style=w.tap_style, dash=w.dash)
+                    num_spot=w.num_spot, pin_tap=w.pin_tap, tap_style=w.tap_style, dash=w.dash)
         ed.remove(sheet, w.id)
         if lo > TOL:
             ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, lo), **_cut_keeps(w, 0.0, lo),
@@ -1731,6 +1731,7 @@ def trim_wire(sheet, w, click):
                 own_num=w.own_num, same_num=w.same_num, from_term=w.from_term,
                 awg=w.awg,
                     show_color=w.show_color, show_gauge=w.show_gauge, pin_tap=w.pin_tap,
+                    num_spot=w.num_spot,
                     tap_style=w.tap_style, dash=w.dash)
     # (cut where it only crossed a wire: its ends stop short of that wire, unjoined; a piece
     # shorter than that goes)
@@ -1851,7 +1852,7 @@ def join_at(ed, sheet, points):
         ed.change(sheet, a.copy(points=merged, show_color=a.show_color if a.show_color is not
                                 None else b.show_color,
                                 show_gauge=a.show_gauge if a.show_gauge is not None else
-                                b.show_gauge,
+                                b.show_gauge, num_spot=a.num_spot or b.num_spot,
                                 labels=_joined_labels(a, ia != -1, b, ib != 0),
                                 gauge_at=_joined_labels(a, ia != -1, b, ib != 0,
                                                         attr="gauge_at"),
@@ -1951,7 +1952,7 @@ def split_corner_taps(ed, sheet, ws):
                         own_num=o.own_num, same_num=o.same_num, from_term=o.from_term,
                         awg=o.awg,
                         show_color=o.show_color, show_gauge=o.show_gauge,
-                        pin_tap=o.pin_tap, tap_style=o.tap_style, dash=o.dash)
+                        num_spot=o.num_spot, pin_tap=o.pin_tap, tap_style=o.tap_style, dash=o.dash)
             ed.remove(sheet, o.id)
             a = ed.add(sheet, Wire(_poly_piece(pts, cum, 0.0, at), **_cut_keeps(o, 0.0, at),
                                    **keep))

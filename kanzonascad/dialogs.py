@@ -112,6 +112,11 @@ class _LayoutBoxes:
                 lab.setEnabled(on)
 
 
+# where wire numbers show (model.NUM_SPOTS: Project properties, Sheet properties, a wire's
+# Properties)
+SPOT_NAMES = {"above": "Above the wire", "inline": "In line"}
+
+
 def _order_name(key):
     """A numbering order's name inside "As the project (...)": across, then down..."""
     from .tags import ORDERS
@@ -246,6 +251,16 @@ def sheet_properties(parent, project, sheet):
     worder.setToolTip("The order wire numbers go in on this sheet: the tags' numbering order "
                       "(along the wires too), or across and down")
     form.addRow("Wire numbers in", worder)
+    sspot = QComboBox()
+    sspot.setObjectName("sheet_num_spot")
+    sspot.addItem("As the project (%s)" % SPOT_NAMES[project.num_spot(None)].lower(), None)
+    for key, label in SPOT_NAMES.items():
+        sspot.addItem(label, key)
+    _combo_for(sspot, [s.num_spot for s in sheets])
+    sspot.setToolTip("Where this sheet's wire numbers show: above each wire (left of it when "
+                     "upright), or in line: in the wire, with a gap round the number. A wire "
+                     "can choose its own (Properties)")
+    form.addRow("Wire numbers placed", sspot)
     srefs = QComboBox()
     srefs.setObjectName("sheet_referencing")
     srefs.addItem("As the project (%s)" % ("ladder" if project.settings.get("referencing") ==
@@ -388,6 +403,7 @@ def sheet_properties(parent, project, sheet):
     if not (loc_varies and not loc.text().strip()):
         common["location"] = loc.text().strip()
     for key, box in (("kind", kind), ("number_order", order), ("wire_order_tags", worder),
+                     ("num_spot", sspot),
                      ("referencing", srefs), ("roman", sroman), ("tap_style", stap),
                      ("show_border", shows["show_border"]),
                      ("show_title_block", shows["show_title_block"]), ("xref_device", xdev)):
@@ -796,6 +812,16 @@ def project_properties(parent, project, tab=0):
                     "one number per wire, on its longest run")
     ends.setObjectName("wire_label_ends")
     form.addRow("Number near both ends of wires longer than", ends)
+    pspot = QComboBox()
+    pspot.setObjectName("wire_num_spot")
+    for key, label in SPOT_NAMES.items():
+        pspot.addItem(label, key)
+    pspot.setCurrentIndex(max(pspot.findData(project.num_spot(None)), 0))
+    pspot.setToolTip("Where wire numbers show on every sheet that doesn't choose its own (Sheet "
+                     "properties): above each wire (left of it when upright), or in line: in "
+                     "the wire, with a gap round the number, as AutoCAD Electrical's in-line "
+                     "wire numbers")
+    form.addRow("Wire numbers placed", pspot)
     porder = QComboBox()
     porder.setObjectName("number_order")
     for key, label in _tags.ORDERS.items():
@@ -1229,6 +1255,7 @@ def project_properties(parent, project, tab=0):
     settings["wire_numbers_io_page"] = wire_io_page.isChecked()
     settings["wire_number_height"] = num_h.value()
     settings["wire_label_ends"] = ends.value()
+    settings["wire_num_spot"] = pspot.currentData()
     settings["number_order"] = porder.currentData()
     settings["wire_order_tags"] = worder.isChecked()
     settings["tap_numbers"] = taps.currentData()
@@ -3275,7 +3302,8 @@ def pdf_import_dialog(parent, name, pages, k):
 
 
 def wire_number_dialog(parent, num, tap_of=None, own="", locked=False, mode="same",
-                       tap_style="", sheet_style="-1", term=None):
+                       tap_style="", sheet_style="-1", term=None, spot=None,
+                       sheet_spot="above"):
     """A wire's number (empty: numbering gives one), whether it is locked (the owner, 0.17.5:
     "should there be a checkbox to check locked or unlocked?": ticked by itself when a number
     is typed), and, for a wire tapped off another (tap_of: that wire's number), how it is
@@ -3286,7 +3314,8 @@ def wire_number_dialog(parent, num, tap_of=None, own="", locked=False, mode="sam
     leaving it are numbered, "suffix" or "own", and whether that is the terminal's own setting
     rather than the project's)), how it is numbered leaving it: own "" as the terminal says,
     "term" from the terminal (9016-1), "own" a number of its own (the owner, Dec 11 2026).
-    Returns (number, own, locked, tap_style) or None."""
+    And where its number shows (spot: None as its sheet's, sheet_spot; "above" or "inline").
+    Returns (number, own, locked, tap_style, spot) or None."""
     dlg = QDialog(parent)
     dlg.setWindowTitle("Wire number")
     form = QFormLayout(dlg)
@@ -3343,13 +3372,23 @@ def wire_number_dialog(parent, num, tap_of=None, own="", locked=False, mode="sam
                        "Wires leaving it (Properties panel), else Project properties' Wires "
                        "leaving a terminal are numbered, is the choice for all its wires.")
         form.addRow("Leaving %s" % name, box)
+    place = QComboBox()
+    place.setObjectName("num_spot")
+    place.addItem("As the sheet (%s)" % SPOT_NAMES.get(sheet_spot, "Above the wire").lower(),
+                  None)
+    for key, label in SPOT_NAMES.items():
+        place.addItem(label, key)
+    place.setCurrentIndex(max(place.findData(spot), 0))
+    place.setToolTip("Where the number shows: above the wire (left of it when upright), or in "
+                     "line: in the wire, with a gap round the number")
+    form.addRow("Number placed", place)
     form.addRow(_buttons(dlg))
     if dlg.exec() != QDialog.Accepted:
         return None
     text = edit.text().strip().upper()
     return (text, (box.currentData() if box is not None else own),
             bool(text) and lock.isChecked(), style.currentData() if tap_of is not None
-            else tap_style)
+            else tap_style, place.currentData())
 
 
 def _sheet_list(project, sheet, some):
