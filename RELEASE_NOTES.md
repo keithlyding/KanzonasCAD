@@ -6,6 +6,18 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.16
+
+**New**
+- Renaming a cable's jacket (its Cable in the Properties panel) renames the whole cable: its
+  markers (W101-3 becomes W200-3), its jackets on other sheets and its cable arrows.
+- Check project lists a cable name used for two cables, and cable markers under the jacket of
+  another cable (copied markers that still join the cable they came from).
+
+**Fixed**
+- Typing a wire number on a wire that goes into a cable now explains that the wire takes its
+  number through the cable, instead of only saying it has no open end.
+
 ## 0.37.15
 
 **Changed**

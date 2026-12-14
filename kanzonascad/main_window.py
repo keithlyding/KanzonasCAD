@@ -5254,10 +5254,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         # (a destination of a source there already needs no end there)
         there = None if src_there else wirenums.open_end(others[0][1])
         if here is None or there is None and not src_there:
-            QMessageBox.information(
-                self, "Cross-reference", "%s has no open end for the connector: draw it out to "
-                "where it leaves the sheet (an end on nothing), then type the number again."
-                % ("This wire" if here is None else "Wire %s at %s" % (num, where)))
+            QMessageBox.information(self, "Cross-reference", self._no_open_end(
+                project, mine[1] if mine else [(sheet, cur)], others[0][1], here, num, where))
             return False
         out_def = self.library.get("symbol", "Source arrow")
         in_def = self.library.get("symbol", "Destination arrow")
@@ -5356,6 +5354,29 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if got == "keep":
             return attrs
         return None
+
+    def _no_open_end(self, project, mine, theirs, here, num, where):
+        """What the Cross-reference box says when a wire has no open end for its arrow: one
+        going into a cable (its end on a Fan in/out marker) gets its number through the cable
+        instead (the owner, Dec 13 2026: wire numbers typed on a cable's far end, "This wire
+        has no open end for the connector")."""
+        from . import fans
+        who = "This wire" if here is None else "Wire %s at %s" % (num, where)
+        got = fans.marker_at(mine if here is None else theirs)
+        if got is None:
+            return ("%s has no open end for the connector: draw it out to where it leaves "
+                    "the sheet (an end on nothing), then type the number again." % who)
+        s, e = got
+        cable = (e.attrs.get("CABLE") or "").strip()
+        cond = (e.attrs.get("COND") or "").strip()
+        return ("%s goes into cable %s at its marker %s (conductor %s, %s): a wire in a cable "
+                "takes its number from the wire on the marker of the same cable and conductor "
+                "at the cable's other end, with no arrow. To join it to wire %s, give that "
+                "marker the cable and conductor of the marker on wire %s at the other end "
+                "(double-click the marker's number, or its Cable and Conductor in Properties)."
+                % (who, cable, (e.attrs.get("TAG") or "").strip() or "with no name", cond,
+                   project.zone_text(s, *e.pos) or "sheet %s" % project.sheet_number(s), num,
+                   num))
 
     def ask_cross_reference(self, num, where):
         """A number already used: "source", "destination", "same" or None (a test replaces

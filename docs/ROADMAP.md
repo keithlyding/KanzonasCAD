@@ -916,6 +916,10 @@ nobody understands).
   name, and the typed ones kept theirs), and a project saved before is joined when opened,
   its joined wires numbered again from where the cable starts. Cut then Paste moves (names
   and typed tags kept; the owner cut and pasted three cables and they lost their names).
+  0.37.16 (the owner, Dec 14 2026: "do the three smaller fixes"): a jacket's Cable renamed
+  renames the cable (markers, jackets, arrows; on its sheet only when two cables share the
+  name), Check project lists a name two cables share, and the Cross-reference box says when a
+  wire goes into a cable.
 - The cable as one object (next after 0.37.9; owner, Dec 13 2026: "can you make it so I can
   move the cable after it's created? ... Once it's created, it's just like a bunch of shapes.
   Shouldn't it be more like a block or grouped"). Asked: one live object (the curves, jacket
