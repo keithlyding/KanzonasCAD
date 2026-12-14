@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.18
+
+**New**
+- A long table of contents runs in columns side by side before it takes another page: 70
+  sheets fit on one ANSI B page in two columns of 35, where they took two pages.
+
 ## 0.37.15
 
 **Changed**

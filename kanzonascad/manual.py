@@ -2865,6 +2865,12 @@ sequence (contents i, panel pages ii, iii...). It keeps itself up to date: a she
 removed, moved, renamed or renumbered, or a revision changed, and it is drawn again in that
 same step, taking as many pages as it needs. Only its table (layer REPORT) is redrawn:
 anything else you draw on its page stays.</p>
+<p><b>A long table of contents</b> runs in columns side by side before it takes another page:
+once a column fills the page's height, the rows go on in another column to its right, under a
+header of its own, and a new page starts only when no more columns fit across. When it all
+fits on one page, the rows are shared evenly between the columns, drawn as big as the page
+allows (70 sheets on ANSI B: two columns of 35). Read it down the first column, then the
+next.</p>
 
 <h2 id="terminal-strips">Terminal strips</h2>
 <p>A terminal strip is the terminals that share its tag (TB1): the <b>Terminals</b> placed on a

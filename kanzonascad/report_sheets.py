@@ -25,6 +25,7 @@ BIND = 1.0                  # (paper inches kept clear on the left of the drawin
 AIR = 0.5                   # (paper inches of the free box left around the table)
 EPS = 1e-9                  # (paper inches: a table enlarged to fill its width exactly fits)
 TEXT_FILL = 0.6             # (of a row's height, the most an enlarged table's text takes)
+GAP = 0.5                   # (paper inches between the columns of a table of contents)
 
 
 def kinds():
@@ -156,58 +157,89 @@ def _table_box(area, box, need=(0.0, 0.0)):
     return box
 
 
-def pages(project, sheet, head, rows):
+def pages(project, sheet, head, rows, columns=False):
     """The table on as many pages as it takes: [[entities of a page]], drawn in sheet's units
-    in the room its frame and title block leave (every page the same shape as sheet)."""
+    in the room its frame and title block leave (every page the same shape as sheet).
+    columns: rows past what a page holds go into another column of the table to the right
+    (its header drawn again over it) while the page has room across, before another page."""
     from .scalefit import room
     k = sheet.k()
     area, tb = room(project, sheet)
     want = sum(_widths(head, rows, float("inf"), 1.0))
     x0, y0, x1, y1 = _table_box(area, free_box(area, tb), (want, (len(rows) + 1) * ROW_H))
     f = ft = _shrink(head, x1 - x0)
-    one = f >= 1.0 and rows and (y1 - y0) >= (len(rows) + 1) * ROW_H
-    if one:
-        # (a table that fits on one page drawn bigger, up to GROW, as far as the box lets it:
-        # its rows as tall as the box's height lets them, its text up to TEXT_FILL of a row,
-        # as wide as the box lets it; the owner's 32-sheet contents page has its rows a few
-        # percent taller and its text half as tall again)
-        wide = (x1 - x0) / want if want > 0 else GROW
-        f = max(1.0, min(GROW, (y1 - y0) / ((len(rows) + 1) * ROW_H), wide))
-        ft = max(f, min(GROW, wide, TEXT_FILL * f * ROW_H / TEXT_H))
-    th, rh, pad = TEXT_H * ft, ROW_H * f, PAD * ft
-    widths = _widths(head, rows, x1 - x0, ft)
+    c = 1
+    if columns and f >= 1.0 and rows:
+        # (the owner, Dec 14 2026: "If the TOC gets too long, instead of adding a new page,
+        # insert another column to the right")
+        per1 = max(1, int((y1 - y0) / ROW_H + EPS) - 1)
+        most = max(1, int((x1 - x0 + GAP) / (want + GAP) + EPS)) if want > 0 else 1
+        c = max(1, min(most, -(-len(rows) // per1)))
+    if c > 1:
+        one = len(rows) <= c * per1
+        rpc = -(-len(rows) // c) if one else per1
+        if one:
+            # (on one page: the rows shared out evenly, the columns drawn bigger as the
+            # table of one column is, as far as the box lets them)
+            wide = (x1 - x0) / (c * want + (c - 1) * GAP)
+            f = max(1.0, min(GROW, (y1 - y0) / ((rpc + 1) * ROW_H), wide))
+            ft = max(f, min(GROW, wide, TEXT_FILL * f * ROW_H / TEXT_H))
+    else:
+        one = f >= 1.0 and rows and (y1 - y0) >= (len(rows) + 1) * ROW_H
+        if one:
+            # (a table that fits on one page drawn bigger, up to GROW, as far as the box lets
+            # it: its rows as tall as the box's height lets them, its text up to TEXT_FILL of
+            # a row, as wide as the box lets it; the owner's 32-sheet contents page has its
+            # rows a few percent taller and its text half as tall again)
+            wide = (x1 - x0) / want if want > 0 else GROW
+            f = max(1.0, min(GROW, (y1 - y0) / ((len(rows) + 1) * ROW_H), wide))
+            ft = max(f, min(GROW, wide, TEXT_FILL * f * ROW_H / TEXT_H))
+    th, rh, pad, gap = TEXT_H * ft, ROW_H * f, PAD * ft, GAP * ft
+    widths = _widths(head, rows, ((x1 - x0) - (c - 1) * gap) / c, ft)
     # (a table enlarged to fill its page is on that one page: its rows made as tall as the
     # height lets them, the rows a page holds came out a hair short by rounding, and its
     # last row went onto a page of its own, the battery, seed 933)
-    per = len(rows) if one else max(1, int((y1 - y0) / rh + EPS) - 1)
+    if c == 1:
+        rpc = len(rows) if one else max(1, int((y1 - y0) / rh + EPS) - 1)
     out = []
-    for start in range(0, max(1, len(rows)), per):
-        part = rows[start:start + per]
+    for start in range(0, max(1, len(rows)), rpc * c):
+        part = rows[start:start + rpc * c]
+        cols = [part[i:i + rpc] for i in range(0, len(part), rpc)] or [[]]
         ents = []
-        n = len(part) + 1
+        n = max(len(col) for col in cols) + 1
+        span = len(cols) * sum(widths) + (len(cols) - 1) * gap
         # (centered in the box: across on every page, up and down on a page not full)
-        left = x0 + max(0.0, (x1 - x0) - sum(widths)) / 2.0
+        left = x0 + max(0.0, (x1 - x0) - span) / 2.0
         top = y1 - max(0.0, (y1 - y0) - n * rh) / 2.0
-        bottom = top - n * rh
-        right = left + sum(widths)
-        for i in range(n + 1):
-            y = top - i * rh
-            ents.append(M.Line((left * k, y * k), (right * k, y * k), layer=LAYER))
-        x = left
-        for w in widths + [0.0]:
-            ents.append(M.Line((x * k, top * k), (x * k, bottom * k), layer=LAYER))
-            x += w
-        for j, line in enumerate([head] + part):
-            y = top - (j + 1) * rh + (rh - th) / 2.0
-            x = left
-            for i, w in enumerate(widths):
-                val = str(line[i]) if i < len(line) else ""
-                if val:
-                    ents.append(M.Text(((x + pad) * k, y * k), _fit(val, w, ft), th * k, 0.0,
-                                       layer=LAYER))
-                x += w
+        for col in cols:
+            _grid(ents, head, col, widths, left, top, rh, th, pad, ft, k)
+            left += sum(widths) + gap
         out.append(ents)
     return out
+
+
+def _grid(ents, head, part, widths, left, top, rh, th, pad, ft, k):
+    """One column of a table, its header over part's rows, drawn into ents from its top
+    left corner (paper inches; k: the sheet's units for one)."""
+    n = len(part) + 1
+    bottom = top - n * rh
+    right = left + sum(widths)
+    for i in range(n + 1):
+        y = top - i * rh
+        ents.append(M.Line((left * k, y * k), (right * k, y * k), layer=LAYER))
+    x = left
+    for w in widths + [0.0]:
+        ents.append(M.Line((x * k, top * k), (x * k, bottom * k), layer=LAYER))
+        x += w
+    for j, line in enumerate([head] + part):
+        y = top - (j + 1) * rh + (rh - th) / 2.0
+        x = left
+        for i, w in enumerate(widths):
+            val = str(line[i]) if i < len(line) else ""
+            if val:
+                ents.append(M.Text(((x + pad) * k, y * k), _fit(val, w, ft), th * k, 0.0,
+                                   layer=LAYER))
+            x += w
 
 
 # (own_layout too: a page given the first page's own size, but marked as following the
@@ -331,7 +363,7 @@ def _update(ed, project, key, after, model=None):
             return lambda e: True
         ids = set(s.report_ids)
         return lambda e: e.layer == LAYER and (not ids or e.id in ids)
-    got = pages(project, shape, head, rows)
+    got = pages(project, shape, head, rows, columns=key == "contents")
     if LAYER not in project.layers:
         ed.layer(LAYER, None, M.Layer(LAYER).to_dict())
     made = []

@@ -1188,6 +1188,11 @@ project needs one.
    as they are), line wrapping with mixed widths, the editor, the PDF, fields in braces inside
    a formatted run, and Find and replace across runs. Much more work than 7, and more places
    for bugs (an estimate).
+9. **A long table of contents in columns** (the owner, Dec 14 2026: "If the TOC gets too long,
+   instead of adding a new page, insert another column to the right", or turn the page to
+   portrait; columns chosen: they hold more rows on the same sheet and keep the set's pages
+   alike; done in 0.37.18): `report_sheets.pages(..., columns=True)`, for the table of
+   contents only.
 
 ## Next, in build order (each its own pull request with tests)
 Owner, Nov 2026: "do it all", schematic work first (contacts linked to their coil,
