@@ -325,8 +325,9 @@ def describe(project, dup_tags, dup_nums, over=None, near=None, srcs=None, terms
     out += ["jumpered terminals %s have %d hole(s) for %d wires" % (n, h, w)
             for n, (h, w) in sorted((holes_over or {}).items())]
     for s, got in (near or {}).items():
-        out += ["%s at %.4g, %.4g is %s from %s without joining it (sheet %s)"
-                % (who, p[0], p[1], _inches(d), what, project.sheet_number(s))
+        out += ["%s at %s is %s from %s without joining it"
+                % (who, project.zone_text(s, p[0], p[1]) or "sheet %s" % project.sheet_number(s),
+                   _inches(d), what)
                 for p, what, d, who in got]
     if not out:
         return ""

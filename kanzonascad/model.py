@@ -5330,6 +5330,35 @@ def next_revision(revisions):
     return str(max(nums) + 1) if nums else ("0" if not revisions else str(len(revisions)))
 
 
+def bump_revision(text):
+    """The revision after `text`: the number at its end one more (2 -> 3, A1 -> A2, R09 ->
+    R10), else its last letter the next one (B -> C, Z -> AA, c -> d); "0" for none. ""
+    when there is nothing to count up (a revision written otherwise: it is typed)."""
+    import re
+    t = (text or "").strip()
+    if not t:
+        return "0"
+    m = re.match(r"^(.*?)(\d+)$", t)
+    if m:
+        n = str(int(m.group(2)) + 1)
+        return m.group(1) + n.rjust(len(m.group(2)), "0")
+    m = re.match(r"^(.*?)([A-Za-z]+)$", t)
+    if not m:
+        return ""
+    head, letters = m.group(1), m.group(2)
+    low = letters.islower()
+    word = letters.upper()
+    out = ""
+    carry = True
+    for ch in reversed(word):
+        if carry:
+            ch, carry = ("A", True) if ch == "Z" else (chr(ord(ch) + 1), False)
+        out = ch + out
+    if carry:
+        out = "A" + out
+    return head + (out.lower() if low else out)
+
+
 def clean_revision(r):
     """A revision as stored: rev, date, desc, by, and sheets (None: every sheet, else the
     ids of the sheets it revised)."""
@@ -5540,6 +5569,8 @@ class Project:
         self.settings = dict(DEFAULT_SETTINGS)
         # the revision history (Revisions...), oldest first: [{rev, date, desc, by, sheets}]
         self.revisions = []
+        # what was last printed or exported to PDF (note_printed): {digest, rev, date}, or {}
+        self.printed = {}
         self.layers = {}
         for name, color in DEFAULT_LAYERS:
             self.layers[name] = Layer(name, color)
@@ -5820,6 +5851,53 @@ class Project:
     def is_modified(self):
         return self.saved_at != len(self.undo_stack)
 
+    # ---- what was printed (the owner, Dec 2026: "Before I print, if there were changes, can
+    # we have a pop up that says there were changes since I last printed, do I want to update
+    # the revision number and date?") --------------------------------------------------------
+    def current_revision(self):
+        """(revision, date) the title block shows: the newest of the revision history, else
+        the project's Revision and Revision date fields."""
+        if self.revisions:
+            last = self.revisions[-1]
+            return str(last.get("rev", "")), str(last.get("date", ""))
+        return self.fields.get("Revision", ""), self.fields.get("Date", "")
+
+    def print_digest(self):
+        """A digest of what a print shows: the sheets, title block, blocks, layers, fields and
+        revisions, and the settings but the problems marked OK (Check project) and the
+        record of the last print itself; objects in the order of their ids."""
+        import hashlib
+        import json
+        d = self.to_dict()
+        for k in ("saved_by", "printed"):
+            d.pop(k, None)
+        d["settings"] = {k: v for k, v in d["settings"].items() if k != "checks_ok"}
+        # (each sheet's objects in id order: Undo puts an object it brings back at the end of
+        # its sheet's list, the same drawing; the battery, seed 371701, step 1345)
+        for sd in d["sheets"]:
+            sd["entities"] = sorted(sd.get("entities", []), key=lambda e: e.get("id", 0))
+        d["title_block"] = sorted(d["title_block"], key=lambda e: e.get("id", 0))
+        text = json.dumps(d, sort_keys=True, default=str, separators=(",", ":"))
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    def note_printed(self):
+        """Remember that the project was printed (or exported to PDF) as it is now, with its
+        revision and today's date. Not a step of its own (Undo doesn't take it back), but
+        kept in the file: the project counts as changed until it is saved."""
+        rev, _date = self.current_revision()
+        self.printed = {"digest": self.print_digest(), "rev": rev, "date": today_text()}
+        if not self.is_modified():
+            self.saved_at = -1
+
+    def unprinted_changes(self):
+        """The record of the last print (note_printed) when the project has changed since
+        it and its revision is still the one printed, else None: never printed, printed as
+        it is, or the revision changed since (it was already brought up to date)."""
+        got = self.printed
+        if not got or got.get("rev", "") != self.current_revision()[0]:
+            return None
+        return None if got.get("digest") == self.print_digest() else got
+
     def _apply(self, ops, undo):
         seq = reversed(ops) if undo else ops
         for op in seq:
@@ -5905,7 +5983,8 @@ class Project:
                 "title_block": [e.to_dict() for e in self.title_block.entities.values()],
                 "blocks": [b.to_dict() for b in self.blocks.values()],
                 "sheets": [s.to_dict() for s in self.sheets]} | (
-                    {"revisions": [dict(r) for r in self.revisions]} if self.revisions else {})
+                    {"revisions": [dict(r) for r in self.revisions]} if self.revisions else {}) | (
+                    {"printed": dict(self.printed)} if self.printed else {})
 
     @classmethod
     def from_dict(cls, d):
@@ -5940,6 +6019,9 @@ class Project:
         p = cls()
         p.fields.update(d.get("fields", {}) or {})
         p.revisions = [clean_revision(r) for r in d.get("revisions", []) or []]
+        got = d.get("printed")
+        if isinstance(got, dict) and got.get("digest"):
+            p.printed = {k: str(got.get(k, "") or "") for k in ("digest", "rev", "date")}
         p.zone_format = d.get("zone_format", p.zone_format)
         p.settings.update(d.get("settings", {}) or {})
         if d.get("layers"):

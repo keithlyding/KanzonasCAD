@@ -147,6 +147,58 @@ def widen_for_table(dlg, table, beside=0):
     return width
 
 
+class PrintRevisionDialog(QDialog):
+    """Asked before Print and Export to PDF when the drawing changed since it was last printed
+    (Project.unprinted_changes): update the revision and its date first? Filled with the next
+    revision and today; with a revision history, a description for its new row too."""
+
+    UPDATE, KEEP = 1, 2
+
+    def __init__(self, parent, project, record, what="Print"):
+        super().__init__(parent)
+        self.setWindowTitle(what)
+        self.history = bool(project.revisions)
+        lay = QVBoxLayout(self)
+        rev, _date = project.current_revision()
+        when = record.get("date", "")
+        msg = QLabel("The drawing has changed since it was last printed%s, at revision %s. "
+                     "Update the revision number and date first?" % (
+                         " (%s)" % when if when else "", rev or "(none)"))
+        msg.setWordWrap(True)
+        lay.addWidget(msg)
+        form = QFormLayout()
+        nxt = M.next_revision(project.revisions) if self.history else M.bump_revision(rev)
+        self.rev = QLineEdit(nxt)
+        self.rev.setObjectName("revision")
+        self.date = QLineEdit(M.today_text())
+        self.date.setObjectName("revision_date")
+        form.addRow("Revision", self.rev)
+        form.addRow("Revision date", self.date)
+        self.desc = None
+        if self.history:
+            self.desc = QLineEdit()
+            self.desc.setObjectName("description")
+            form.addRow("Description", self.desc)
+        lay.addLayout(form)
+        box = QDialogButtonBox()
+        self.update_btn = box.addButton("Update and %s" % what.lower(), QDialogButtonBox.AcceptRole)
+        self.keep_btn = box.addButton("%s as it is" % what, QDialogButtonBox.ActionRole)
+        box.addButton(QDialogButtonBox.Cancel)
+        self.update_btn.setDefault(True)
+        self.update_btn.clicked.connect(lambda: self.done(self.UPDATE))
+        self.keep_btn.clicked.connect(lambda: self.done(self.KEEP))
+        box.rejected.connect(self.reject)
+        lay.addWidget(box)
+
+    def answer(self, code):
+        """("update", revision, date, description) / ("keep",) / None (Cancel) for the code
+        exec() gave."""
+        if code == self.UPDATE:
+            return ("update", self.rev.text().strip(), self.date.text().strip(),
+                    self.desc.text().strip() if self.desc is not None else "")
+        return ("keep",) if code == self.KEEP else None
+
+
 def _gray(text):
     lab = QLabel(text)
     lab.setWordWrap(True)
@@ -642,7 +694,11 @@ def project_properties(parent, project, tab=0):
             e.setReadOnly(True)
             e.setToolTip("From the revision history: Sheets > Revisions...")
             edits.pop(k)
-        form.addRow(k, e)
+        if k == "Date":
+            # (the owner, Dec 2026: "revision date just says, "date." I think that should
+            # say revision date": the title block's {Date}, the date of its revision)
+            e.setToolTip("The date of the current revision: the title block's {Date}")
+        form.addRow("Revision date" if k == "Date" else k, e)
     form.addRow(_gray("These fill the title block's {Field} texts on every sheet. {Sheet}, "
                       "{Sheets}, {Sheet title}, {Next sheet}, {Prev sheet}, {First sheet} and "
                       "{Last sheet} come from each sheet, and a sheet can have its own "

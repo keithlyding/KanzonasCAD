@@ -1209,6 +1209,11 @@ project needs one.
 10. **Report windows wide enough for their columns, location names alike in any case** (the
    owner, Dec 14 2026; done in 0.37.18).
 
+9. **Revision before printing** (the owner, Dec 14 2026; done in 0.37.17): Print and Export
+   to PDF ask to update the revision and date when the drawing changed since the last print.
+   With it, Project properties' Date became Revision date, and the title block fit check
+   measures a detail view by its frame and title, not their one box.
+
 ## Next, in build order (each its own pull request with tests)
 Owner, Nov 2026: "do it all", schematic work first (contacts linked to their coil,
 cross-references, wire numbers, off-sheet connectors, more symbols), then the panel.

@@ -32,6 +32,21 @@ build fails without them.
   another are one place in Cables between locations, a cable jacket's locations and a
   terminal's outside (field) side in Terminal strips.
 
+## 0.37.17
+
+**New**
+- Print and Export to PDF ask, when the drawing changed since it was last printed, whether to
+  update the revision number and date first (filled with the next revision and today).
+- Project properties calls the revision's date field Revision date.
+- Check project and the command line say where an open wire end, a bare tap or a near miss is
+  by its sheet and zone (2-A1), not in drawing inches.
+- The help window's search is much faster (it starts at the second letter typed), and the
+  window can be maximized.
+
+**Fixed**
+- A detail view whose frame is clear of the title block and whose title sits beside it is no
+  longer said to be over the title block: only something touching it is.
+
 ## 0.37.16
 
 **New**

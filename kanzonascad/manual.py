@@ -503,9 +503,10 @@ title block you save), and shows on every sheet, printed and in PDFs.</p>
 <ul>
 <li><code>{{Customer}}</code>, <code>{{Project}}</code>, <code>{{Drawing number}}</code>,
 <code>{{Drawn by}}</code>, <code>{{Drawn date}}</code>, <code>{{Checked by}}</code>,
-<code>{{Date}}</code>, <code>{{Revision}}</code> - from Project properties.
+<code>{{Date}}</code>, <code>{{Revision}}</code> - from Project properties, where
+<code>{{Date}}</code> is called <b>Revision date</b>.
 <code>{{Drawn date}}</code> is set to the day the project is made (or made from a template);
-in a project from before it existed, it shows the typed Date. <code>{{Date}}</code> and
+in a project from before it existed, it shows the typed Revision date. <code>{{Date}}</code> and
 <code>{{Revision}}</code> follow the revision history once there is one (see
 <b>Revisions</b>): <code>{{Date}}</code> is the revision date.</li>
 <li><code>{{Print date}}</code> - when the paper copy was made: the date and time a PDF or
@@ -2554,8 +2555,8 @@ and the blanks a copy leaves for you to type.</li>
 a wire end or another symbol's pin without being joined to it (nearer than 0.01", drawing
 units, but not on it) gets a red frame round the spot, on every sheet, until you fix it (on
 the screen only: it doesn't print), and when one appears the command line says where, how far
-and from what ("A wire end at 5.073, 4.323 is 0.0089" from a wire without joining it (sheet
-1)"). It looks connected and isn't. This happens most with a symbol turned to an odd angle
+and from what ("A wire end at 1-C4 is 0.0089" from a wire without joining it", by the
+sheet and zone). It looks connected and isn't. This happens most with a symbol turned to an odd angle
 (45 degrees): its pins aren't on the grid, so a pin, or a wire run from one, can stop a few
 thousandths from a wire it has nothing to do with. The program doesn't join them for you (that
 could wire two circuits together). To clear the mark, either move the two apart (Move the
@@ -3534,7 +3535,10 @@ scale.</li>
 <li>When something drawn runs past the border or lies over the title block at the sheet's
 scale, the status bar says <b>doesn't fit</b> (in amber), and Export to PDF and Print ask before
 printing it cut off, naming what doesn't fit (see Printing). A drawing spread around the title
-block (at the left and above it, nothing on it) fits.</li>
+block (at the left and above it, nothing on it) fits, and so does an object drawn as several
+pieces that each miss it: a detail view whose frame is above the title block and whose title
+is beside it. Only something touching the title block or past the border is said not to
+fit.</li>
 <li>The border, zones and title block are drawn around the real-size drawing, enlarged by the
 scale, so the sheet prints at its paper size (PDF) with the drawing at that scale. DXF
 exports hold the real-size drawing with the border enlarged around it, as AutoCAD drawings
@@ -4318,6 +4322,22 @@ sheet). <b>Print anyway</b> prints; <b>Go back</b> opens the Print window again 
 <b>Show them</b> goes to the first of those sheets with everything on it in view and what
 doesn't fit selected (the command line lists it), so you can move it or use Fit. {{Print
 date}} in the title block is when you printed.</p>
+<p><b>Changed since the last print</b>: Print and Export to PDF remember the drawing as it was
+printed (a whole-sheet print, or any PDF made). When it has changed since and its revision is
+still the one printed, they ask first:</p>
+<ul>
+<li><b>Update and print</b> (or <b>Update and export</b>): sets the revision number and its
+date, filled with the next revision (2 becomes 3, B becomes C) and today, as you leave them, in
+one step that Undo takes back.</li>
+<li><b>With a revision history</b>: Update adds a row to it instead, with the description you
+type.</li>
+<li><b>Print as it is</b> (or <b>Export as it is</b>): prints without changing them.
+<b>Cancel</b> prints nothing.</li>
+<li><b>Not asked</b>: a drawing never printed, or one whose revision you changed yourself
+since.</li>
+<li><b>The record</b>: kept in the project, so the project counts as changed after printing
+until you save it.</li>
+</ul>
 
 <h2 id="windows-and-two-screens">Windows and two screens</h2>
 <p>Any sheet can have a window of its own, to put on another screen: the schematic on one
@@ -4387,13 +4407,15 @@ drawing, or on another screen, while you work (F1 again brings it to the front).
 7.2...). Click one to go there; the one you are reading stays marked as you scroll. The page
 shows one chapter at a time, with links to the chapters before and after it at its end, and
 <b>Previous chapter</b> and <b>Next chapter</b> at the foot of the window.</li>
-<li><b>Search</b>, at the top (Ctrl+F), looks through every chapter as you type, ignoring
-capitals and accents: the whole phrase first, otherwise paragraphs with all the words. A word
+<li><b>Search</b>, at the top (Ctrl+F), looks through every chapter as you type, from the
+second letter (Enter searches for a single letter), ignoring capitals and accents: the whole phrase first, otherwise paragraphs with all the words. A word
 or phrase typed in quotes ("arc", "fit page") is found as whole words only: "arc" finds Arc but
 not search or arcs (words outside quotes are found inside others too). The
-places found replace the contents on the left (click one to go there), every place in the
-chapter shown is marked, and Enter or F3 goes to the next one, Shift+Enter or Shift+F3 to the
-one before ("3 of 17"), from chapter to chapter.</li>
+places found replace the contents on the left (the first 200, then how many more; click one
+to go there), every place in the chapter shown is marked, and Enter or F3 goes to the next one,
+Shift+Enter or Shift+F3 to the one before ("3 of 17"), from chapter to chapter, through every
+place found.</li>
+<li><b>Maximize:</b> the window has minimize and maximize buttons, like any other.</li>
 <li><b>Back</b> and <b>Forward</b> (Alt+Left, Alt+Right) go through the places you visited.</li>
 <li><b>Text size:</b> <b>A&minus;</b> and <b>A+</b> (Ctrl+minus, Ctrl+plus, or Ctrl and the
 mouse wheel) make the text smaller or larger. It starts at 12 points and is remembered.</li>
