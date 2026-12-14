@@ -33,6 +33,9 @@ class ColorPdfTest(unittest.TestCase):
             self.assertTrue(os.path.getsize(path) > 500)
         finally:
             win.settings.remove("pdf_colors")
+            # (a PDF made is remembered in the project, which then counts as changed: closed
+            # without the question whether to save it, which nobody answers in a test)
+            v.project.saved_at = len(v.project.undo_stack)
             win.close()
         self.assertTrue(APP)
 
