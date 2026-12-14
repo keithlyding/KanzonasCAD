@@ -6062,7 +6062,7 @@ class _EditContext:
         retagged = False
         if ed.project.settings.get("tags_auto", False) and (
                 sheets or tags_on or "insert" in kinds or "wire" in kinds or
-                any(op[0] == "block" for op in ed.ops)):
+                "ladder" in kinds or any(op[0] == "block" for op in ed.ops)):
             # devices placed, moved or erased, wires changed (a sheet numbered along them),
             # the setting turned on: each such schematic sheet's unlocked tags in its order
             # (wires alone change only a sheet numbered along its wires)
@@ -6126,10 +6126,16 @@ class _EditContext:
                             if any(e.block in blocks for e in s.inserts())}
             every = sheets or tags_on
             wires_only = "insert" not in kinds and not every and not blocks
+            # (a ladder drawn, moved or erased: a sheet numbered down then across goes by its
+            # ladders and rungs, so its tags follow with no device changed; the battery,
+            # 0.37.13, seed 950, step 183)
+            ladders = {op[1] for op in ed.ops if op[0] == "ent" and "ladder" in (
+                (op[3] or {}).get("kind"), (op[4] or {}).get("kind"))}
             n = len(ed.ops)
             renumber_auto(ed, ed.project, [
                 s for s in ed.project.sheets if (every or s.id in touched) and not (
-                    wires_only and ed.project.number_order(s) != "wires")])
+                    wires_only and ed.project.number_order(s) != "wires" and not (
+                        s.id in ladders and ed.project.number_order(s) == "down"))])
             retagged = len(ed.ops) > n
         if sheets or retagged or "insert" in kinds or "dashbox" in kinds or "dashpoly" in kinds \
                 or any(op[0] == "block" for op in ed.ops):
