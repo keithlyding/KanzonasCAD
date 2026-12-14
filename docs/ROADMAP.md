@@ -1154,6 +1154,33 @@ project needs one.
    keep up), automatic sheet layout (sheets are laid out on purpose).
 5. Print Window cutting off what the preview shows: waiting for the owner's photos (printer,
    paper, Fit or not, PDF or paper only).
+6. **Smaller PDFs: each footprint written once** (the owner, Dec 14 2026: "Put it on the
+   roadmap"; not started). The owner's 32-sheet project exports to 5.2 MB in 0.37.13, 4.4 MB
+   of it pages 6 to 8 (the panel and its two detail views): every copy of a footprint is
+   written out piece by piece (115 terminal blocks of 369 pieces, 22 drives of 636, two
+   5069-IO of 3,806; about 260,000 segments on page 6). Measured: without its 356 large
+   footprint copies the project is 0.43 MB, one copy of each of its 26 footprints 0.67 MB.
+   The plan: draw each block once as a PDF form XObject and place it with a transform per
+   copy, as the PDF already does with a picture (Qt can't: the PDF Qt writes is rewritten
+   after, with pypdf, as pdf_links does). Expected 1 to 2.5 MB (an estimate). To work out:
+   the drawing order (a footprint placed after the rest could cover something drawn over it),
+   line widths at a detail view's scale (a copy per scale, or widths set per scale), colors
+   and ByBlock pieces, line types, layers not printed, and a detail view's clip. Checked
+   page by page against today's export (pixels, texts, links) and in the battery.
+7. **Bold and italic texts and notes, the whole text** (the owner, Dec 14 2026: "Put both on
+   the roadmap, whole text first"; not started). Today a text keeps its position, words,
+   height, angle and alignment and a note also its width and attachment, with no font or
+   style, and a DXF's notes come in as plain words (`fileio.py`, ezdxf's plain_text). The
+   plan: Bold and Italic switches for a text or note in the Properties panel (a selection of
+   several set at once), drawn on screen, printed, in the PDF and written to DXF (a text
+   style per combination); a battery step that sets them through Properties, the kind in
+   `mixed_project`, and a line in a speed budget (thousands drawn, zoomed, moved, undone).
+8. **Bold and italic for part of a note** (after 7; not started). Words chosen while editing
+   a note made bold or italic (Ctrl+B, Ctrl+I), kept inside the note's text. To work out: how
+   it's kept (AutoCAD's own MTEXT codes, so a DXF's bold and italic words come in and go out
+   as they are), line wrapping with mixed widths, the editor, the PDF, fields in braces inside
+   a formatted run, and Find and replace across runs. Much more work than 7, and more places
+   for bugs (an estimate).
 
 ## Next, in build order (each its own pull request with tests)
 Owner, Nov 2026: "do it all", schematic work first (contacts linked to their coil,
