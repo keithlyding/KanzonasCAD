@@ -4337,13 +4337,15 @@ drawing, or on another screen, while you work (F1 again brings it to the front).
 7.2...). Click one to go there; the one you are reading stays marked as you scroll. The page
 shows one chapter at a time, with links to the chapters before and after it at its end, and
 <b>Previous chapter</b> and <b>Next chapter</b> at the foot of the window.</li>
-<li><b>Search</b>, at the top (Ctrl+F), looks through every chapter as you type, ignoring
-capitals and accents: the whole phrase first, otherwise paragraphs with all the words. A word
+<li><b>Search</b>, at the top (Ctrl+F), looks through every chapter as you type, from the
+second letter (Enter searches for a single letter), ignoring capitals and accents: the whole phrase first, otherwise paragraphs with all the words. A word
 or phrase typed in quotes ("arc", "fit page") is found as whole words only: "arc" finds Arc but
 not search or arcs (words outside quotes are found inside others too). The
-places found replace the contents on the left (click one to go there), every place in the
-chapter shown is marked, and Enter or F3 goes to the next one, Shift+Enter or Shift+F3 to the
-one before ("3 of 17"), from chapter to chapter.</li>
+places found replace the contents on the left (the first 200, then how many more; click one
+to go there), every place in the chapter shown is marked, and Enter or F3 goes to the next one,
+Shift+Enter or Shift+F3 to the one before ("3 of 17"), from chapter to chapter, through every
+place found.</li>
+<li><b>Maximize:</b> the window has minimize and maximize buttons, like any other.</li>
 <li><b>Back</b> and <b>Forward</b> (Alt+Left, Alt+Right) go through the places you visited.</li>
 <li><b>Text size:</b> <b>A&minus;</b> and <b>A+</b> (Ctrl+minus, Ctrl+plus, or Ctrl and the
 mouse wheel) make the text smaller or larger. It starts at 12 points and is remembered.</li>
