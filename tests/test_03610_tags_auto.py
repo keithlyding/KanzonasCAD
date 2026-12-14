@@ -240,6 +240,29 @@ class TagsAutoTest(unittest.TestCase):
         self.assertEqual([self.tag(right_high), self.tag(left_low)], ["CR101", "CR102"])
 
 
+    def test_a_ladder_drawn_or_moved_renumbers_a_page_numbered_down(self):
+        # (numbered down then across, a device on a ladder goes by the ladder's column and its
+        # rung: a ladder drawn, moved or erased changes the order with no device changed, and
+        # the tags stayed as they were; the battery, seed 950, step 183)
+        with self.p.edit("Down") as ed:
+            ed.project_settings(dict(self.p.settings, number_order="down"))
+        left_low = self.place("3,2")
+        right_high = self.place("12,9")
+        self.assertEqual([self.tag(left_low), self.tag(right_high)], ["CR101", "CR102"])
+        lad = M.Ladder((1.0, 9.5), (13.0, 9.5), rungs=2, spacing=0.5)
+        with self.p.edit("Ladder") as ed:
+            ed.add(self.s, lad)
+        self.assertEqual([self.tag(right_high), self.tag(left_low)], ["CR101", "CR102"])
+        with self.p.edit("Move") as ed:
+            ed.change(self.s, self.s.entities[lad.id].copy(a=(1.0, 5.0), b=(13.0, 5.0)))
+        self.assertEqual([self.tag(left_low), self.tag(right_high)], ["CR101", "CR102"])
+        self.p.undo()
+        self.assertEqual([self.tag(right_high), self.tag(left_low)], ["CR101", "CR102"])
+        with self.p.edit("Erase") as ed:
+            ed.remove(self.s, lad.id)
+        self.assertEqual([self.tag(left_low), self.tag(right_high)], ["CR101", "CR102"])
+
+
     def test_title_block_strip_leaves_line_by_line_tags_alone(self):
         # (a bottom strip title block put in leaves a device low on the page outside every
         # zone; seed 36996, step 301, numbered it first while the order went by zone. Line by

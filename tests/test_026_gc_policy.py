@@ -7,7 +7,7 @@ import unittest
 import time
 import weakref
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QEventLoop, QTimer
 
 from tests.util import APP, window
 
@@ -64,12 +64,16 @@ class GcPolicyTest(unittest.TestCase):
         del d
         # (waited for until freed, three seconds at most, not a fixed 300 ms: how long the
         # close and its sweep take depends on what else the test process holds)
+        # (a loop of its own: APP.quit() first asks every window to close, and a window an
+        # earlier test left open with a changed project refuses, so APP.exec() never ended:
+        # the build hung on this test when the groups put it after such tests)
         deadline = time.monotonic() + 3.0
+        loop = QEventLoop()
         timer = QTimer()
         timer.timeout.connect(lambda: (gone() is None or time.monotonic() > deadline)
-                              and APP.quit())
+                              and loop.quit())
         timer.start(20)
-        APP.exec()
+        loop.exec()
         timer.stop()
         self.assertIsNone(gone(), "the closed project is still in memory")
 
