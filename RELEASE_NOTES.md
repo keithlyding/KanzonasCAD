@@ -14,6 +14,11 @@ build fails without them.
   screen, printed, and in a DXF). Above the wire stays the default.
 - A sheet can choose its own (Sheet properties: Wire numbers placed), and so can a wire
   (Properties or its Wire number window: Number placed), for every wire of its number.
+
+**Fixed**
+- With tags numbered automatically down then across, drawing, moving or erasing a ladder
+  now renumbers the page's tags in their new order.
+
 ## 0.37.13
 
 **New**
