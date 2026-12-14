@@ -9807,6 +9807,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert p.sheet_number(sh) == want(sh), "sheet %s (%s) is page %s, not %s" % (
                     sh.title, sh.kind, p.sheet_number(sh), want(sh))
         BC.CHECKED["panel pages: each sheet's page as its numbering says"] += 1
+        # (Dec 14 2026: {Last page}, the last page numbered as this one is, i, ii, iii or
+        # 1, 2, 3, in the title block: front matter "ii OF iii", drawings "12 OF 40")
+        from kanzonascad import sheetframe as SF
+        ticked = {k for k, key in (("panel", "panel_roman"), ("report", "report_roman"),
+                                   ("other", "other_roman")) if p.settings.get(key)}
+
+        def rom(x):
+            # (as want's: a sheet's own choice, else a contents page or a kind ticked)
+            return x.roman if x.roman is not None else x.report == "contents" or \
+                x.kind in ticked
+        sh = rnd.choice(p.sheets)
+        last = [x for x in p.sheets if rom(x) == rom(sh)][-1]
+        got = SF.fill_fields("{Sheet} OF {Last page}", SF.field_values(p, sh))
+        assert got == "%s OF %s" % (p.sheet_number(sh), p.sheet_number(last)), \
+            "%s (page %s): {Sheet} OF {Last page} is %r, its last %s page %s" % (
+                sh.title, p.sheet_number(sh), got, "Roman" if rom(sh) else "numbered",
+                p.sheet_number(last))
+        BC.CHECKED["title block: {Last page}, the last of its numbering"] += 1
         if p.settings.get("panel_roman") and len(p.sheets) < 40 and rnd.random() < 0.6:
             def nums():
                 # (the 1, 2, 3 sheets' own: Roman pages after the new one, panel or contents,

@@ -29,7 +29,7 @@ TB_TITLE_H = 0.125
 
 # fields every title block can use besides the project's own (Project properties)
 SHEET_FIELDS = ["Sheet", "Sheets", "Sheet title", "Print date", "Next sheet", "Prev sheet",
-                "Previous sheet", "First sheet", "Last sheet"]
+                "Previous sheet", "First sheet", "Last sheet", "Last page"]
 _FIELD = re.compile(r"\{([^{}]+)\}")
 # the revision history's fields: the latest revision's, and "Rev 1" (the latest), "Rev 2"
 # (the one before)... for a revision table in the title block
@@ -182,15 +182,20 @@ def sheet_nav(project, sheet):
     (the owner, Dec 2026: "next page and previous page" in the title block, and the first and
     last sheets; the number only, whatever it is: a panel sheet numbered ii counts like any
     other). Empty where there is none (no sheet before the first), and all empty on the title
-    block's own sheet."""
+    block's own sheet. Last page: the last page numbered as this one is (the owner, Dec 14
+    2026: front matter "ii OF iii", drawings "12 OF 40"): of the sheets numbered i, ii, iii on
+    one of them (Project.roman_page), of the others on the others."""
     out = dict.fromkeys(("Next sheet", "Prev sheet", "Previous sheet", "First sheet",
-                         "Last sheet"), "")
+                         "Last sheet", "Last page"), "")
     sheets = project.sheets
     if sheet not in sheets:
         return out
     i = sheets.index(sheet)
     out["First sheet"] = project.sheet_number(sheets[0])
     out["Last sheet"] = project.sheet_number(sheets[-1])
+    mine = project.roman_page(sheet)
+    last = next(s for s in reversed(sheets) if project.roman_page(s) == mine)
+    out["Last page"] = project.sheet_number(last)
     if i + 1 < len(sheets):
         out["Next sheet"] = project.sheet_number(sheets[i + 1])
     if i > 0:
@@ -301,6 +306,7 @@ TB_FIELDS = {
     "PREVIOUSSHEET": "Prev sheet", "PREVIOUS_SHEET": "Prev sheet",
     "FIRSTSHEET": "First sheet", "FIRST_SHEET": "First sheet",
     "LASTSHEET": "Last sheet", "LAST_SHEET": "Last sheet",
+    "LASTPAGE": "Last page", "LAST_PAGE": "Last page",
     "TOTAL_SHEETS": "Sheets", "DWGDESC": "Sheet title", "TITLE": "Sheet title",
     "TITLE1": "Sheet title", "SHEET_TITLE": "Sheet title", "DATE": "Date", "REV": "Revision",
     "REVISION": "Revision", "SCALE": "Scale", "DRAWN": "Drawn by", "DRAWNBY": "Drawn by",

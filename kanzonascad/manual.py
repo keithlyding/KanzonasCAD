@@ -215,7 +215,8 @@ and tags. The Roman page is everywhere a page number is: grid references and cro
 CR2... (the prefix and a count shared by all the project's Roman pages), so it never reads like
 a numbered page's tag (CR101 is page 1, then two digits). Renumber sheet and Update numbers
 change an older project's Roman-page tags (CRII01) to this form. The title block's {{Sheets}} still counts every sheet;
-<code>{{Sheet}} OF {{Last sheet}}</code> gives the last page's number instead. A page number typed in Sheet
+<code>{{Sheet}} OF {{Last page}}</code> counts each numbering on its own: "ii OF iii" on the
+front pages, "12 OF 40" on the drawings. A page number typed in Sheet
 properties stays as typed. Turning it on or off renumbers the pages it changes, and their
 unlocked wire numbers and tags follow, in one step (Undo takes it back). The printed set and
 the PDF keep the order of the Sheets panel: put the panel pages where you want them there.</p>
@@ -523,6 +524,12 @@ panel sheets numbered i, ii, iii and schematic sheets 1 to 40, <code>{{Sheets}}<
 counts every sheet), so <code>{{Sheet}} OF {{Last sheet}}</code> gives "12 OF 40" where you
 want the last page's number. They follow the sheets when you add, delete, move or renumber
 them.</li>
+<li><code>{{Last page}}</code> - the page number of the last sheet numbered as this one is:
+on a page numbered i, ii, iii, the last such page; on the others, the last of those. So
+<code>SHEET {{Sheet}} OF {{Last page}}</code> in the title block reads "SHEET ii OF iii" on
+the front pages and "SHEET 12 OF 40" on the drawings (<code>{{Last sheet}}</code> would give
+"ii OF 40" on a front page). With no pages numbered i, ii, iii it is the same as
+<code>{{Last sheet}}</code>.</li>
 <li><code>{{Revision date}}</code>, <code>{{Revision description}}</code> and
 <code>{{Revision by}}</code> - the latest revision's (see <b>Revisions</b> below); and for a
 revision table, <code>{{Rev 1}}</code>, <code>{{Rev 1 date}}</code>,
@@ -575,7 +582,7 @@ block, shown on every sheet in the same place, and leaves the sheet; the old tit
 refused (move the title block onto the sheet, where it goes, first). A block's attributes become fields: AutoCAD Electrical's (through its
 WD_TB attribute, or by name: DWGNO and DWGNAM the drawing number, SHEET and SHEETMAX the sheet
 and how many, NEXTSHEET, PREVSHEET, FIRSTSHEET and LASTSHEET the next, previous, first and last
-sheets' numbers, DWGDESC and TITLE the sheet title, DATE, REV, SCALE, DRAWN, CHECKED, CUSTOMER,
+sheets' numbers, LASTPAGE the last page numbered as this one, DWGDESC and TITLE the sheet title, DATE, REV, SCALE, DRAWN, CHECKED, CUSTOMER,
 PROJECT), revision rows (REV1, REV1DET, BY1, RD1: <code>{{Rev 1}}</code>, its description, by and
 date; KanzonasCAD's Rev 1 is the latest revision), any other its own name, a field of the
 project to fill in Project properties. Their values come along into Project properties when the
