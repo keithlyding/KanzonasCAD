@@ -756,6 +756,10 @@ nobody understands).
     in-line wire numbers): Project properties, Schematic, Wire numbers placed (Above the wire
     to start, or In line); a sheet's own and a wire's own; in line, a gap round the number,
     drawn, printed and cut in a DXF.
+  - **Scoot moves wire numbers** (0.37.18; Benji, Dec 14 2026; the owner: "just make it so
+    the current scoot can also do the wire label"): a number slides along its own wire, as a
+    gauge label does; R puts the program's back. Wire number label clicked where the number
+    already shows moves a hand-placed one there or adds nothing (Benji's stacked copies).
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the
@@ -770,6 +774,11 @@ nobody understands).
   CRii01), read back in either case. The owner asked to be asked where the panel pages go in
   the printed set if it mattered: it doesn't for the numbers (each kind counts only itself),
   so printing and the PDF keep the Sheets panel's order, wherever he puts them.
+- 0.37.18 (owner, Dec 14 2026: "should I do a rom num of last sheet rom num AND a sheet of
+  last sheet?"; recommended one count a numbering, "Yes, add the Last page field"): the title
+  block's {Last page}, the last page numbered as the sheet it is on (Roman among the Roman
+  pages, digits among the others): "SHEET ii OF iii" on the front pages, "SHEET 12 OF 40" on
+  the drawings, one title block for both.
 
 - 0.31.11 (owner, Dec 1 2026): **Table of contents** (Report sheet...). His answers: a lowercase
   Roman page number, first or second in the set; page, title, revision; kept up to date by
@@ -1179,9 +1188,9 @@ project needs one.
    and ByBlock pieces, line types, layers not printed, and a detail view's clip. Checked
    page by page against today's export (pixels, texts, links) and in the battery.
 7. **Bold and italic texts and notes, the whole text** (the owner, Dec 14 2026: "Put both on
-   the roadmap, whole text first"; not started). Today a text keeps its position, words,
+   the roadmap, whole text first"; done in 0.37.18). Before it a text kept its position, words,
    height, angle and alignment and a note also its width and attachment, with no font or
-   style, and a DXF's notes come in as plain words (`fileio.py`, ezdxf's plain_text). The
+   style, and a DXF's notes came in as plain words (`fileio.py`, ezdxf's plain_text). The
    plan: Bold and Italic switches for a text or note in the Properties panel (a selection of
    several set at once), drawn on screen, printed, in the PDF and written to DXF (a text
    style per combination); a battery step that sets them through Properties, the kind in
@@ -1192,6 +1201,13 @@ project needs one.
    as they are), line wrapping with mixed widths, the editor, the PDF, fields in braces inside
    a formatted run, and Find and replace across runs. Much more work than 7, and more places
    for bugs (an estimate).
+9. **A long table of contents in columns** (the owner, Dec 14 2026: "If the TOC gets too long,
+   instead of adding a new page, insert another column to the right", or turn the page to
+   portrait; columns chosen: they hold more rows on the same sheet and keep the set's pages
+   alike; done in 0.37.18): `report_sheets.pages(..., columns=True)`, for the table of
+   contents only.
+10. **Report windows wide enough for their columns, location names alike in any case** (the
+   owner, Dec 14 2026; done in 0.37.18).
 
 9. **Revision before printing** (the owner, Dec 14 2026; done in 0.37.17): Print and Export
    to PDF ask to update the revision and date when the drawing changed since the last print.

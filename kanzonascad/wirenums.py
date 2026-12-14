@@ -2112,12 +2112,13 @@ def labels(project, sheet):
     "wire_label_ends" (paper inches; 0: off) shows it near both its ends instead (the owner,
     0.17.2: "On long stretches of wire, I need to be able to insert wire labels in multiple
     places, preferably automatically but also manually"); and each wire again where Wire
-    number label put one (Wire.labels). Worked out, never stored: the number is always the
-    wire's own."""
+    number label put one (Wire.labels). Where Scoot put a part's numbers (Wire.num_at), they
+    show there instead. Worked out, never stored: the number is always the wire's own."""
     if not enabled(project) or sheet is project.title_block:
         sheet._num_leaders = (None, [])
         sheet._num_clear = (None, set())
         sheet._num_gaps = (None, [])
+        sheet._num_owners = (None, [])
         return []
     got = getattr(sheet, "_num_labels", None)
     ends_at = float(project.settings.get("wire_label_ends", 6.0) or 0.0)
@@ -2152,6 +2153,16 @@ def labels(project, sheet):
                                         # length, wire layer, the number), wiped out of
                                         # their wire)
     spot_of = {}
+    owners = []                         # ((the number, its part, its wire's id, "placed" or
+                                        # "auto", which of the wire's labels)): what Scoot
+                                        # can slide (number_owners)
+    cur = [None]                        # (the part being placed: its numbers' owner, or None
+                                        # for those Scoot leaves alone: a cable's device ends,
+                                        # a fan's)
+
+    def own(t, wid, kind="auto", idx=None):
+        if cur[0] is not None and t is not None:
+            owners.append((t, cur[0], wid, kind, idx))
 
     def inline(w):
         got = spot_of.get(w.id)
@@ -2183,10 +2194,12 @@ def labels(project, sheet):
         along = (y1 - y0) if abs(u[1]) > abs(u[0]) else (x1 - x0)
         gaps.append((tuple(q), u, along / 2.0 + 0.25 * h, layer, t))
 
-    def put(num, q, a, b, layer, w=None):
+    def put(num, q, a, b, layer, w=None, kind="auto", idx=None):
         t = text_at(num, q, a, b, 0.0 if w is not None and inline(w) else 1.0, layer=layer)
         out.append(t)
         taken.append(t.bbox())
+        if w is not None:
+            own(t, w.id, kind, idx)
         if w is not None and inline(w):
             gap(t, q, a, b, layer)
 
@@ -2209,18 +2222,18 @@ def labels(project, sheet):
         number off the wire line can be used"): along their straight pieces, longest first
         (around: the point it should be near), over then under each; else set off to the side
         with a short line back to the wire; else where it always went."""
-        own = {w.id for w in ws}
+        mine = {w.id for w in ws}
         # (on the wires placed as the first is: a number whose wires differ, joined from
         # wires set apart, goes by the first, in line on an in-line wire only)
         inl = inline(ws[0])
-        pieces = [(a, b, w.layer) for w in ws if inline(w) == inl
+        pieces = [(a, b, w.layer, w.id) for w in ws if inline(w) == inl
                   for a, b in zip(w.points, w.points[1:])
                   if abs(a[0] - b[0]) + abs(a[1] - b[1]) > 1e-9]
         if inl:
             # (in line: centered on the wire, a gap round it; where something else crosses
             # it, the next spot along; else the first, as a number above goes where it always
             # went: never set off to the side)
-            return place_inline(num, own, pieces, around)
+            return place_inline(num, mine, pieces, around)
         if not pieces:
             return
         if around is None:
@@ -2229,7 +2242,7 @@ def labels(project, sheet):
             pieces.sort(key=lambda ab: _seg_dist(around, ab[0], ab[1]))
         pieces = pieces[:6]
         first = None
-        for a, b, lay in pieces:
+        for a, b, lay, wid in pieces:
             L = math.hypot(b[0] - a[0], b[1] - a[1])
             mid = _clear_spot(a, b, busy) if around is None else \
                 _closest_on(around, a, b)
@@ -2239,22 +2252,24 @@ def labels(project, sheet):
                 for side in (1.0, -1.0):
                     t = text_at(num, q, a, b, side, layer=lay)
                     if first is None:
-                        first = t
-                    if clear(t.bbox(), own):
+                        first = (t, wid)
+                    if clear(t.bbox(), mine):
                         out.append(t)
                         taken.append(t.bbox())
                         roomy.add(id(t))
+                        own(t, wid)
                         return
         # no room beside it: off to the side, a little line back to the wire
-        a, b, lay = pieces[0]
+        a, b, lay, wid = pieces[0]
         q = _clear_spot(a, b, busy) if around is None else _closest_on(around, a, b)
         for off in (2.5, 4.0, 6.0):
             for side in (1.0, -1.0):
                 t = text_at(num, q, a, b, side, off, layer=lay)
-                if clear(t.bbox(), own):
+                if clear(t.bbox(), mine):
                     out.append(t)
                     taken.append(t.bbox())
                     roomy.add(id(t))
+                    own(t, wid)
                     tb = t.bbox()
                     # (from the wire to the number's near edge)
                     if abs(a[1] - b[1]) > abs(a[0] - b[0]):
@@ -2264,10 +2279,11 @@ def labels(project, sheet):
                     leaders.append((tuple(q), end))
                     leader_layers.append(lay)
                     return
-        out.append(first)
-        taken.append(first.bbox())
+        out.append(first[0])
+        taken.append(first[0].bbox())
+        own(first[0], first[1])
 
-    def place_inline(num, own, pieces, around):
+    def place_inline(num, mine, pieces, around):
         if not pieces:
             return
         if around is None:
@@ -2275,7 +2291,7 @@ def labels(project, sheet):
         else:
             pieces.sort(key=lambda ab: _seg_dist(around, ab[0], ab[1]))
         first = None
-        for a, b, lay in pieces[:6]:
+        for a, b, lay, wid in pieces[:6]:
             L = math.hypot(b[0] - a[0], b[1] - a[1])
             mid = _clear_spot(a, b, busy) if around is None else _closest_on(around, a, b)
             for q in [mid] + [(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
@@ -2283,17 +2299,19 @@ def labels(project, sheet):
                 t = text_at(num, q, a, b, 0.0, layer=lay)
                 fits = gap_fits(t, q, a, b)
                 if first is None:
-                    first = (t, q, a, b, lay)
-                if fits and clear(t.bbox(), own):
+                    first = (t, q, a, b, lay, wid)
+                if fits and clear(t.bbox(), mine):
                     out.append(t)
                     taken.append(t.bbox())
                     roomy.add(id(t))
                     gap(t, q, a, b, lay)
+                    own(t, wid)
                     return
-        t, q, a, b, lay = first
+        t, q, a, b, lay, wid = first
         out.append(t)
         taken.append(t.bbox())
         gap(t, q, a, b, lay)
+        own(t, wid)
 
     def gap_fits(t, q, a, b):
         """Does the gap round an in-line number at q stay inside the piece a-b (its ends
@@ -2361,16 +2379,28 @@ def labels(project, sheet):
                 place(text, [w], around=at)
                 done = True
         return done
-    for (_r, num), ws in parts.items():
+    for key, ws in parts.items():
+        num = key[1]
+        cur[0] = key
         # (where Wire number label put one, on any wire: a cable between two devices too, the
         # battery, 0.36.4, seed 36401)
         for w in ws:
-            for t in w.labels:
+            for n, t in enumerate(w.labels):
                 if t <= w.length() + 1e-9:
                     q, i = w.at_length(t)
-                    put(num, q, w.points[i], w.points[i + 1], w.layer, w)
+                    put(num, q, w.points[i], w.points[i + 1], w.layer, w, "placed", n)
+        cur[0] = None
         if ((TAG_SEP in num and cable_named(project, ws)) or
                 any(w.end_texts for w in ws)) and by_device_ends(num, ws):
+            continue
+        cur[0] = key
+        if any(w.num_at for w in ws):
+            # (where Scoot put them: there, as a hand-placed label goes, and nowhere else)
+            for w in ws:
+                for t in w.num_at:
+                    q, i = w.at_length(min(t, w.length()))
+                    put(num, q, w.points[i], w.points[i + 1], w.layer, w)
+            cur[0] = None
             continue
         ended = False
         if ends_at > 0:
@@ -2384,14 +2414,30 @@ def labels(project, sheet):
                     q, i = w.at_length(t)
                     place(num, [w], around=q)
                 ended = True
-        if ended or by_fan(num, ws):
+        if ended:
+            cur[0] = None
             continue
+        cur[0] = None
+        if by_fan(num, ws):
+            continue
+        cur[0] = key
         place(num, ws)
+        cur[0] = None
     sheet._num_labels = (sig, out)
     sheet._num_leaders = (sig, leaders, leader_layers)
     sheet._num_clear = (sig, roomy)
     sheet._num_gaps = (sig, gaps)
+    sheet._num_owners = (sig, owners)
     return out
+
+
+def number_owners(project, sheet):
+    """[(the number shown (a Text of labels'), its numbering part, its wire's id, "placed" (by
+    Wire number label) or "auto", which of the wire's labels)]: the numbers Scoot can slide
+    along their wires (a cable's numbers by its devices and a fan's are left out)."""
+    labels(project, sheet)
+    got = getattr(sheet, "_num_owners", None)
+    return got[1] if got is not None else []
 
 
 def label_gaps(project, sheet):

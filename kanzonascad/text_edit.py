@@ -43,6 +43,9 @@ class InPlace:
         box.setObjectName("text_in_place")
         f = QFont(view.font())
         f.setPixelSize(max(9, int(round(ent.height * view.scale))))
+        style = getattr(ent, "style", "")
+        f.setBold("b" in style)         # (typed as it is drawn: bold, italic)
+        f.setItalic("i" in style)
         box.setFont(f)
         box.setStyleSheet("background: #fffbe6; color: black; border: 1px solid #3070ff;")
         if multi:

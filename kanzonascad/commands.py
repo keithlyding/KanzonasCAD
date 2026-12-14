@@ -6626,8 +6626,10 @@ class ScootCmd(_TwoPoint):
             self.picking = True
             self.ctx.set_selection(set())
             self.gauge = None
-            self.ctx.prompt("Scoot: click the run of wire to move, or a wire's gauge and "
-                            "color label (or select symbols on a wire first)", [("Reset", "R")])
+            self.num_pick = None
+            self.ctx.prompt("Scoot: click the run of wire to move, a wire number, or a wire's "
+                            "gauge and color label (or select symbols on a wire first)",
+                            [("Reset", "R")])
             return
         self.ax = scoot.axis(self.devs[0])
         self.ents = self.devs
@@ -6711,16 +6713,20 @@ class ScootCmd(_TwoPoint):
     def start(self):
         Command.start(self)
         if self.selecting():
-            self.ctx.prompt("Select objects, or click a wire's gauge and color label to slide it "
-                            "(Enter when done)")
+            self.ctx.prompt("Select objects, or click a wire number or a wire's gauge and color "
+                            "label to slide it (Enter when done)")
 
     def select_click(self, p):
         runs = self._gauge_at(p)
-        if runs is None:
+        num = None if runs is not None else self._number_at(p)
+        if runs is None and num is None:
             return False
         self.phase = None
         self.devs, self.run, self.ents, self.from_pt = [], None, [], None
-        self._gauge_pick(p, runs)
+        if runs is not None:
+            self._gauge_pick(p, runs)
+        else:
+            self._number_pick(p, num)
         return True
 
     # ---- a gauge and color label ----------------------------------------------------------
@@ -6775,20 +6781,26 @@ class ScootCmd(_TwoPoint):
         return out
 
     def _gauge_reset(self):
-        """R: every gauge label on the sheet back where the program puts it."""
+        """R: every gauge label and wire number on the sheet back where the program puts it
+        (a number placed by Wire number label stays where it was put)."""
         sheet = self.ctx.sheet()
-        ws = [w for w in sheet.entities.values() if isinstance(w, M.Wire) and w.gauge_at]
+        ws = [w for w in sheet.entities.values() if isinstance(w, M.Wire) and
+              (w.gauge_at or w.num_at)]
+        ng = sum(1 for w in ws if w.gauge_at)
+        nn = sum(1 for w in ws if w.num_at)
         if ws:
             with self.ctx.edit("Scoot: labels back") as ed:
                 for w in ws:
-                    ed.change(sheet, w.copy(gauge_at=[]))
-        self.ctx.message("%d gauge label(s) put back where the program places them" % len(ws)
-                         if ws else "No gauge label on this sheet was moved")
+                    ed.change(sheet, w.copy(gauge_at=[], num_at=[]))
+        self.ctx.message("%d gauge label(s) and the numbers of %d wire(s) put back where the "
+                         "program places them" % (ng, nn)
+                         if ws else "No gauge label or wire number on this sheet was moved")
         self.finish()
 
     def _gauge_pick(self, p, runs):
         t = next((t for t, _m, rr in self._owners() if rr == runs), None)
         self.gauge = (runs, t.text if t is not None else "", t.height if t else 0.1)
+        self.num_pick = None
         self.picking = False
         self.base = self.last = p
         self.ctx.prompt("Specify where the label goes along its wire")
@@ -6797,11 +6809,81 @@ class ScootCmd(_TwoPoint):
         from .model import Text as _T
         return [_T(p, self.gauge[1], self.gauge[2], 0.0, "center")]
 
+    # ---- a wire number ---------------------------------------------------------------------
+    # (Benji, Dec 14 2026: "move the wire numbers along the wire"; the owner: "just make it so
+    # the current scoot can also do the wire label"): a number slides along its own wire, as
+    # a gauge label does. One placed by Wire number label is moved where it is (Wire.labels);
+    # one the program placed is kept where Scoot put it (Wire.num_at), and the other numbers
+    # of its part where they show now
+    def _number_at(self, p):
+        """(which of wirenums.number_owners, it) of the wire number under p, or None: in its
+        box, or nearer it than its wire (a click on the wire beside it is on the wire)."""
+        from . import wirenums
+        r = 5.0 / max(getattr(self.ctx, "scale", 1.0), 1e-9)
+        sheet = self.ctx.sheet()
+        best = None
+        for n, got in enumerate(wirenums.number_owners(self.ctx.project, sheet)):
+            b = got[0].bbox()
+            if not b:
+                continue
+            dx = max(b[0] - p[0], 0.0, p[0] - b[2])
+            dy = max(b[1] - p[1], 0.0, p[1] - b[3])
+            d = (dx * dx + dy * dy) ** 0.5
+            w = sheet.entities.get(got[2])
+            if d > 0.0 and w is not None and w.distance(p) <= d:
+                continue
+            if d <= r and (best is None or d < best[0]):
+                best = (d, (n, got))
+        return best[1] if best else None
+
+    def _number_pick(self, p, num):
+        self.num_pick = num
+        self.gauge = None
+        self.picking = False
+        self.base = self.last = p
+        self.ctx.prompt("Specify where the number goes along its wire")
+
+    def _number_put(self, p):
+        """The wires that change with the picked number at p along its own wire."""
+        from . import wirenums
+        sheet = self.ctx.sheet()
+        n, (t, part, wid, kind, idx) = self.num_pick
+        w = sheet.entities.get(wid)
+        if not isinstance(w, M.Wire):
+            return []
+        at = round(w.length_at(p), 6)
+        if kind == "placed":
+            if idx >= len(w.labels):
+                return []
+            labs = list(w.labels)
+            labs[idx] = at
+            return [w.copy(labels=labs)] if sorted(labs) != list(w.labels) else []
+        spots = {}
+        for m, (t2, part2, wid2, kind2, _i) in enumerate(
+                wirenums.number_owners(self.ctx.project, sheet)):
+            w2 = sheet.entities.get(wid2)
+            if part2 != part or kind2 != "auto" or not isinstance(w2, M.Wire):
+                continue
+            b = t2.bbox()
+            here = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)
+            spots.setdefault(wid2, []).append(at if m == n else round(w2.length_at(here), 6))
+        out = []
+        for i, ts in spots.items():
+            old = sheet.entities[i]
+            new = old.copy(num_at=ts)
+            if new.num_at != old.num_at:
+                out.append(new)
+        return out
+
     # ---- a wire's run ----------------------------------------------------------------------
     def pick(self, p):
         runs = self._gauge_at(p)
         if runs is not None:
             self._gauge_pick(p, runs)
+            return
+        num = self._number_at(p)
+        if num is not None:
+            self._number_pick(p, num)
             return
         w = self.ctx.pick_entity(p, M.Wire)
         if w is None:
@@ -6828,6 +6910,16 @@ class ScootCmd(_TwoPoint):
         return wirenums.gauge_owners(self.ctx.project, self.ctx.sheet())
 
     def point(self, p):
+        if getattr(self, "num_pick", None) is not None:
+            got = self._number_put(p)
+            if got:
+                sheet = self.ctx.sheet()
+                with self.ctx.edit("Scoot wire number") as ed:
+                    for new in got:
+                        ed.change(sheet, new)
+                self.ctx.message("Wire number moved")
+            self.finish()
+            return
         if getattr(self, "gauge", None) is not None:
             got = self._gauge_put(p, self.gauge[0])
             if got is None:
@@ -6857,6 +6949,9 @@ class ScootCmd(_TwoPoint):
         self.finish()
 
     def preview(self, p):
+        if getattr(self, "num_pick", None) is not None:
+            t = self.num_pick[1][0]
+            return [M.Text(p, t.text, t.height, t.angle, "center")]
         if getattr(self, "gauge", None) is not None:
             return self._gauge_preview(p)
         if self.run is None:
@@ -7575,7 +7670,8 @@ class WireLabelCmd(Command):
     you like (the owner, 0.17.2: "On long stretches of wire, I need to be able to insert wire
     labels in multiple places ... also manually. But don't freeze the wire number"). Each
     shows the wire's own number, whatever it becomes (kept as a place along the wire, not as
-    text); R then a click takes the nearest one off; U undoes the last."""
+    text); a click on one already shown moves it there instead of laying a second over it;
+    R then a click takes the nearest one off; U undoes the last."""
     name, title = "WIRELABEL", "Wire number label"
 
     def begin(self):
@@ -7604,10 +7700,35 @@ class WireLabelCmd(Command):
             near = min(w.labels, key=lambda x: abs(x - t))
             new = [x for x in w.labels if x != near]
         else:
-            new = w.labels + [t]
+            new = self._added(sheet, w, t)
+            if new is None:
+                return
         with self.ctx.edit(self.title) as ed:
             ed.change(sheet, w.copy(labels=new))
         self.done += 1
+
+    def _added(self, sheet, w, t):
+        """w's labels with one at t; a label of its own already there moved to t instead, and
+        None (said why) when its number already shows there (Benji, Dec 14 2026: clicked
+        again, a second number was laid over the first)."""
+        from . import wirenums
+        q = w.at_length(t)[0]
+        mine = [x for x in wirenums.number_owners(self.ctx.project, sheet) if x[2] == w.id]
+        parts = {x[1] for x in mine}
+        for tx, part, wid, kind, idx in wirenums.number_owners(self.ctx.project, sheet):
+            if part not in parts:
+                continue
+            b = tx.bbox()
+            g = tx.height
+            if not (b[0] - g <= q[0] <= b[2] + g and b[1] - g <= q[1] <= b[3] + g):
+                continue
+            if kind == "placed" and wid == w.id and idx < len(w.labels):
+                labs = list(w.labels)
+                labs[idx] = t
+                return labs
+            self.ctx.message("Its number already shows there (Scoot slides it along the wire)")
+            return None
+        return w.labels + [t]
 
     def text(self, s):
         k = s.strip().upper()

@@ -215,7 +215,8 @@ and tags. The Roman page is everywhere a page number is: grid references and cro
 CR2... (the prefix and a count shared by all the project's Roman pages), so it never reads like
 a numbered page's tag (CR101 is page 1, then two digits). Renumber sheet and Update numbers
 change an older project's Roman-page tags (CRII01) to this form. The title block's {{Sheets}} still counts every sheet;
-<code>{{Sheet}} OF {{Last sheet}}</code> gives the last page's number instead. A page number typed in Sheet
+<code>{{Sheet}} OF {{Last page}}</code> counts each numbering on its own: "ii OF iii" on the
+front pages, "12 OF 40" on the drawings. A page number typed in Sheet
 properties stays as typed. Turning it on or off renumbers the pages it changes, and their
 unlocked wire numbers and tags follow, in one step (Undo takes it back). The printed set and
 the PDF keep the order of the Sheets panel: put the panel pages where you want them there.</p>
@@ -524,6 +525,12 @@ panel sheets numbered i, ii, iii and schematic sheets 1 to 40, <code>{{Sheets}}<
 counts every sheet), so <code>{{Sheet}} OF {{Last sheet}}</code> gives "12 OF 40" where you
 want the last page's number. They follow the sheets when you add, delete, move or renumber
 them.</li>
+<li><code>{{Last page}}</code> - the page number of the last sheet numbered as this one is:
+on a page numbered i, ii, iii, the last such page; on the others, the last of those. So
+<code>SHEET {{Sheet}} OF {{Last page}}</code> in the title block reads "SHEET ii OF iii" on
+the front pages and "SHEET 12 OF 40" on the drawings (<code>{{Last sheet}}</code> would give
+"ii OF 40" on a front page). With no pages numbered i, ii, iii it is the same as
+<code>{{Last sheet}}</code>.</li>
 <li><code>{{Revision date}}</code>, <code>{{Revision description}}</code> and
 <code>{{Revision by}}</code> - the latest revision's (see <b>Revisions</b> below); and for a
 revision table, <code>{{Rev 1}}</code>, <code>{{Rev 1 date}}</code>,
@@ -576,7 +583,7 @@ block, shown on every sheet in the same place, and leaves the sheet; the old tit
 refused (move the title block onto the sheet, where it goes, first). A block's attributes become fields: AutoCAD Electrical's (through its
 WD_TB attribute, or by name: DWGNO and DWGNAM the drawing number, SHEET and SHEETMAX the sheet
 and how many, NEXTSHEET, PREVSHEET, FIRSTSHEET and LASTSHEET the next, previous, first and last
-sheets' numbers, DWGDESC and TITLE the sheet title, DATE, REV, SCALE, DRAWN, CHECKED, CUSTOMER,
+sheets' numbers, LASTPAGE the last page numbered as this one, DWGDESC and TITLE the sheet title, DATE, REV, SCALE, DRAWN, CHECKED, CUSTOMER,
 PROJECT), revision rows (REV1, REV1DET, BY1, RD1: <code>{{Rev 1}}</code>, its description, by and
 date; KanzonasCAD's Rev 1 is the latest revision), any other its own name, a field of the
 project to fill in Project properties. Their values come along into Project properties when the
@@ -1775,16 +1782,22 @@ label</b> (as its layer, shown or off: see Wire gauge and color), <b>Color in it
 project, shown or off: Wire color label), <b>Number placed</b> (As the sheet, Above the wire or
 In line: see Wire numbers) and its length.</li>
 <li><b>Text</b>: its wording and <b>Height</b> on paper (a multi-line note's lines are shown;
-double-click it to edit them).</li>
+double-click it to edit them), and <b>Bold</b> and <b>Italic</b>.</li>
+<li><b>Bold and Italic</b> (a text, a multi-line text and a leader's note) make the whole text
+bold, italic or both: on screen, printed, in a PDF, and in a DXF (as text styles using Arial
+Bold and Arial Italic, which AutoCAD reads). A bold text is a little wider, so a note that
+wraps may wrap again. Bold or italic for only part of a note is not available yet.</li>
 <li><b>Line</b>: its <b>Length</b> (kept from its first point) and
 <b>Angle</b>.</li>
 <li><b>Circle</b>: its <b>Radius</b>.</li>
-<li><b>Other kinds</b> (dimensions, hatches, leaders,
+<li><b>Leader</b>: its note's Bold and Italic (double-click it for the rest).</li>
+<li><b>Other kinds</b> (dimensions, hatches,
 dashed boxes, ladders, rail, duct, pictures, polylines, arcs) show General; double-click them
 for their own windows.</li>
 <li><b>Several selected</b>: a field they all have shows their one value, or <b>*varies*</b>
 when they differ (a tick half ticked, a list's first item); set it and it is set on all of
-them. Objects of different kinds show General only.</li>
+them. Objects of different kinds show General only, but for texts, multi-line texts and
+leaders together, which show Bold and Italic too.</li>
 <li>A change applies at once: a text or number typed when you press Enter or leave the field
 (not at every key), a number stepped with its arrows, the Up and Down keys or the mouse wheel
 at each step, a tick or a list when you click it. Each is one step: Undo takes it back, and
@@ -2128,8 +2141,16 @@ Scoot and click the label or its oval, then where it goes: it slides along its o
 point nearest the click, the same distance from the wire, and stays there through moves, cuts,
 joins, saving and opening (one step; Undo puts it back). A group's oval stays within the stretch
 where its wires run side by side: a click where they don't is refused ("Those wires don't run
-side by side there"), and Scoot waits for another point. Type <b>R</b> at Scoot's first prompt to put every label on the
-sheet back where the program places them. The labels can't be selected otherwise.</li>
+side by side there"), and Scoot waits for another point. Type <b>R</b> at Scoot's first prompt to put every label and wire
+number on the sheet back where the program places them (wire numbers put with Wire number label
+stay). The labels can't be selected otherwise.</li>
+<li><b>A wire number</b>: with nothing selected, run Scoot and click the number, then where it
+goes: it slides along its own wire to the point nearest the click, on the same side of the wire
+(in it, for in-line numbers), and stays there through moves, cuts, joins, renumbering, saving
+and opening (one step; Undo puts it back).</li>
+<li><b>Placed by the program or by you</b>: a number the program placed keeps the spot you
+give it, and the wire's other numbers stay where they are; a number you put with Wire number
+label just moves. A click on the wire itself, beside its number, still picks the wire.</li>
 <li><b>Align devices</b> (AEALIGN; Modify menu, Schematic tab), as AutoCAD Electrical's
 Align: click the device to line up with, then the devices to line up, and press Enter. Each
 slides along its own wire (as Scoot) into line: the same column on rungs across, the same row
@@ -2330,7 +2351,8 @@ junctions, <b>where it is out of the way</b>: when another wire, a symbol or its
 cross-reference, or another number is there, it moves along the wire, or to the other side of it, to the first
 spot where it touches nothing. With no room beside the wire anywhere, it is set off to the
 side with a <b>short line</b> back to the wire (drawn, printed and exported with it). A
-number you put with Wire number label stays where you put it. A wire longer than 6 inches on paper shows it near <b>both ends</b> instead (Project
+number you put with Wire number label stays where you put it, and Scoot slides any number
+along its wire (Scoot and Align devices). A wire longer than 6 inches on paper shows it near <b>both ends</b> instead (Project
 properties, Schematic: <b>Number near both ends of wires longer than</b>; Off for one).</p>
 <ul>
 <li><b>One number per connected wire</b>: wires joined end to end share it. A symbol's pins
@@ -2460,6 +2482,9 @@ shows the wire's number as it is now, never a copy typed in, so renumbering chan
 It goes with the wire: moved, copied, joined, cut (each piece keeps the labels on it), undone
 and saved with it. Type <b>R</b> then click near one to take it off; <b>U</b> undoes the
 last.</li>
+<li><b>A click where the number already shows</b> lays no second copy over it: one you put
+there moves to the click, and on the number the program placed the command line says so and
+adds nothing (Scoot slides that one along the wire).</li>
 <li>Numbers are given in the sheet's <b>numbering order</b> (the project's, Project properties,
 Schematic, unless Sheet properties gives the sheet its own: across then down, down then across,
 or along the wires) and then <b>kept</b>: drawing more doesn't renumber what's there. A new
@@ -2831,6 +2856,9 @@ their own: Project properties, Schematic, <b>Wires tapped off a wire are numbere
 that keep the wire's number aren't told apart, and it says so. All three are worked out from the drawing each time they open; <b>Save as CSV or Excel...</b>
 writes them for a label printer (CSV) or as an Excel workbook (pick "Excel workbook" as the
 file's type: its header bold and kept in sight, columns wide enough, counts as numbers).</p>
+<p><b>Window width:</b> a report window (these, the bill of materials, panel materials,
+devices without a footprint and cables between locations) opens wide enough to show all its
+columns, or as many as the screen's width allows; drag its edge to change it.</p>
 <h3 id="report-sheets">Report sheets</h3>
 <p><b>Report sheet...</b> (Reports menu; Output tab: Reports, Update report sheets on its menu) draws a report on sheets of the project, so it prints
 and goes into the PDF with the drawings: pick the bill of materials, wire list, terminal strip
@@ -2877,6 +2905,12 @@ sequence (contents i, panel pages ii, iii...). It keeps itself up to date: a she
 removed, moved, renamed or renumbered, or a revision changed, and it is drawn again in that
 same step, taking as many pages as it needs. Only its table (layer REPORT) is redrawn:
 anything else you draw on its page stays.</p>
+<p><b>A long table of contents</b> runs in columns side by side before it takes another page:
+once a column fills the page's height, the rows go on in another column to its right, under a
+header of its own, and a new page starts only when no more columns fit across. When it all
+fits on one page, the rows are shared evenly between the columns, drawn as big as the page
+allows (70 sheets on ANSI B: two columns of 35). Read it down the first column, then the
+next.</p>
 
 <h2 id="terminal-strips">Terminal strips</h2>
 <p>A terminal strip is the terminals that share its tag (TB1): the <b>Terminals</b> placed on a
@@ -3092,6 +3126,10 @@ pulled between panels and boxes, and where every wire lands on both sides: the p
 <li>Give each sheet its <b>location</b> in Sheet properties: MCP, JB-1, FIELD (any name). A
 device that isn't where its sheet is (a pushbutton in the field drawn on the panel's sheet)
 gets its own: double-click it, <b>Location</b>. Its own wins; leave it empty for its sheet's.</li>
+<li><b>Upper or lower case</b> doesn't matter: FIELD, Field and field are one location, and so
+are MCP and mcp, shown as first spelled in the project; spaces around a name don't count
+either. The same goes for a cable jacket's locations and for which side of a terminal goes
+to another location (Terminal strips).</li>
 <li>A wire number that lands on devices in two or more locations is a conductor to pull.
 Wires joined by off-sheet connectors are one wire (one number), so a wire that goes from the
 MCP's sheet to the junction box's sheet is listed once. A terminal's two sides are two wires:
@@ -3150,7 +3188,8 @@ what you typed, the same Undo; a multi-line note keeps its top, middle or bottom
 properties...</b> (or More...) for its wording, height, angle and
 justification (a new justification moves the text around its insertion point; tick "Keep the
 text where it is", unticked to start, to move only the insertion point instead, which is where
-it snaps and turns around).</td></tr>
+it snaps and turns around). Bold and italic are ticked in the Properties panel (Ctrl+1); the
+edit box shows the text that way.</td></tr>
 <tr><td>Multiline text</td><td>MTEXT, MT, NOTE</td><td>One text of several lines (a note): click a
 corner of its box, then the opposite corner (its lines wrap at the box's width), or press
 Enter after the first corner for no wrapping; type the text in the box that opens (Enter starts
@@ -3162,8 +3201,9 @@ other side stays where it was (a note that didn't wrap takes the width you give 
 stops one text height from the other). <b>Double-click</b> it to change its text where it
 is (Enter starts a new line there, <b>Ctrl+Enter</b> keeps it, Esc drops it); right-click
 <b>Text properties...</b> changes its text, height, wrap width and the point it hangs from (top
-left ... bottom right). A DXF's or DWG's MTEXT
-comes in as one, and DXF export writes it as MTEXT.</td></tr>
+left ... bottom right); the Properties panel makes it bold or italic. A DXF's or DWG's MTEXT
+comes in as one (bold or italic when its text style's font is, or a font code makes all of it
+so), and DXF export writes it as MTEXT.</td></tr>
 <tr><td>Move</td><td>MOVE, M</td><td>Select, base point, second point. A wire end it leaves
 less than 0.01" from a pin or another wire is put on it (never onto a pin or wire the same
 wire already reaches: a wire shorter than that keeps its length). A move that would leave a wire running
@@ -3764,7 +3804,8 @@ and says something about it: AutoCAD's leader and multileader in one. Pick the a
 the next number (one more than the highest balloon in the project), or type your own. The note
 or balloon sits at the end of a short level landing, on the side the last line points to.
 Double-click a leader to change its note (several lines), switch between note and balloon, or
-change its text height; its grips move the arrow and each bend. Its text is paper-sized, like a
+change its text height (the Properties panel makes its note bold or italic); its grips move
+the arrow and each bend. Its text is paper-sized, like a
 dimension's (Project properties, dimension text height), and it goes on layer DIMENSIONS.
 Leaders and multileaders in a DXF or DWG come in as leaders (a multileader's note or balloon
 number with it; a DWG's multileaders aren't readable yet).</li>

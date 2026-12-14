@@ -127,17 +127,31 @@ class TableOfContentsTest(unittest.TestCase):
         after = sorted(e.bbox() for e in made[0].entities.values() if e.layer == "REPORT")
         self.assertNotEqual(before, after)
 
+    def listed_pages(self):
+        """The page numbers the table of contents lists, page by page, column by column (its
+        rows run in columns side by side, 0.37.18: each column under a "Page" header of its
+        own, the page number under it)."""
+        out = []
+        for toc in [s for s in self.p.sheets if s.report == "contents"]:
+            texts = [e for e in toc.entities.values()
+                     if isinstance(e, M.Text) and e.layer == "REPORT"]
+            heads = sorted(t.pos[0] for t in texts if t.text == "Page")
+            for x in heads:
+                out += [t.text for t in sorted(texts, key=lambda t: -t.pos[1])
+                        if abs(t.pos[0] - x) < 1e-6 and t.text != "Page"]
+        return out
+
     def test_many_sheets_take_more_pages(self):
-        for i in range(60):
+        # (more than a page holds in its columns: 70 fit on one ANSI B page in two, 0.37.18)
+        for i in range(300):
             s = self.p.make_sheet("Extra %d" % i)
             with self.p.edit("add") as ed:
                 ed.add_sheet(s)
         made = self.win.report_sheet("contents")
         self.assertGreater(len(made), 1)
         self.assertEqual([self.p.sheet_number(s) for s in made],
-                         ["i", "ii", "iii"][:len(made)])
-        listed = [r[0] for r in self.rows() if r[:2] != ["Page", "Title"]]
-        self.assertEqual(listed, [self.p.sheet_number(s) for s in self.p.sheets])
+                         ["i", "ii", "iii", "iv", "v"][:len(made)])
+        self.assertEqual(self.listed_pages(), [self.p.sheet_number(s) for s in self.p.sheets])
 
 
 if __name__ == "__main__":

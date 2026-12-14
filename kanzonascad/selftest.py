@@ -219,9 +219,18 @@ def system_fonts():
     from PySide6.QtGui import QFontDatabase, QGuiApplication
     if QGuiApplication.platformName() != "offscreen" or "Arial" in QFontDatabase.families():
         return False
-    path = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "arial.ttf")
+    fonts = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+    path = os.path.join(fonts, "arial.ttf")
     if QFontDatabase.addApplicationFont(path) < 0:
         raise AssertionError("Arial couldn't be loaded from %s" % path)
+    # (its bold, italic and bold italic too, as the program on Windows has them: without them
+    # Qt makes bold from the plain letters at their own widths, and a bold text measured as
+    # wide as a plain one, 0.37.18's unit tests on Windows; Windows has all four, but only
+    # the plain one is needed to draw, so a missing one is left to Qt's own bold)
+    for name in ("arialbd.ttf", "ariali.ttf", "arialbi.ttf"):
+        extra = os.path.join(fonts, name)
+        if os.path.exists(extra):
+            QFontDatabase.addApplicationFont(extra)
     from . import render
     render._font_cache.clear()
     render._advance.clear()
@@ -1009,8 +1018,10 @@ def run(log_path):
                 ed.add(s, M.Polyline(sq, True))
                 ed.add(s, M.Hatch([sq], rnd.choice(["SOLID", "ANSI31", "ANSI37", "LINES"]),
                                   45.0, 0.02))
+                # (Dec 14 2026: a quarter each plain, bold, italic and bold italic, each
+                # drawn in its own font)
                 ed.add(s, M.Text((x, y - .2), "TB%d-%d" % (i // 20, i % 20), 0.1,
-                                 rnd.choice([0.0, 90.0])))
+                                 rnd.choice([0.0, 90.0]), style=M.STYLES[i % 4]))
             for i in range(1000):
                 x, y = rnd.uniform(1, 15), rnd.uniform(1, 9)
                 # (0.37.8: every other one with a second arrow, the notes wrapped to a width)
@@ -1018,9 +1029,10 @@ def run(log_path):
                                    "%d" % (i + 1) if i % 3 == 0 else "SEE NOTE %d" % i,
                                    balloon=i % 3 == 0,
                                    extra=[[(x, y + .5)]] if i % 2 else (),
-                                   width=0.0 if i % 3 == 0 else 0.5))
+                                   width=0.0 if i % 3 == 0 else 0.5, style=M.STYLES[i % 4]))
                 ed.add(s, M.MText((x, y), "1. ALL WIRE 14 AWG MTW UNLESS NOTED\n2. GROUND "
-                                  "PER NEC 250", 0.1, 0.0, "TL", 1.5))
+                                  "PER NEC 250", 0.1, 0.0, "TL", 1.5,
+                                  style=M.STYLES[(i + 1) % 4]))
                 # (0.16.4: dashed boxes with a note, as a new kind of object must be measured)
                 ed.add(s, M.DashBox.from_corners((x, y), (x + 1.2, y - .8),
                                                  text="FIELD WIRING\nBY OTHERS", height=0.1))
