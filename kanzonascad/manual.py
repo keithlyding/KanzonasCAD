@@ -260,8 +260,8 @@ numbers).
 Its size and zones are the project's unless you tick "This sheet has its own size and zones";
 then set how many columns run along the top and the first one's number (11 makes a sheet
 continue 11 to 20), and how many rows run down the left and the first one's letter. Grid
-references follow the zones as they are set: change them and every reference updates.
-<b>Several sheets at once</b>: select them in the Sheets panel (Ctrl+click, Shift+click; the
+references follow the zones as they are set: change them and every reference updates.</li>
+<li><b>Several sheets at once</b>: select them in the Sheets panel (Ctrl+click, Shift+click; the
 one shown among them) and open Sheet properties: its title says how many. A field the sheets
 already share shows it; one they differ in shows <b>*varies*</b>, and each sheet keeps its own
 unless you change it. <b>Page number</b> then offers <b>As each sheet has it</b> (when some are
@@ -670,7 +670,8 @@ Rockwell names them (Not used, No Connect, NC; (blank) where the 1769-OW8's diag
 position unlabeled). Where the numbers come from: the 1756 modules (1 to 20; 1 to 36 on the
 1756-IF8) and the 1734 ones (0 to 7) as printed on their terminal blocks; the 5069 ones 0 to 17
 (printed on the 5069-IB16's block; on the 5069-OB16's the same 18 positions counted from the
-top, as its diagram prints no numbers). <b>The 1769 modules' numbers are positions, not printed
+top, as its diagram prints no numbers).</li>
+<li><b>The 1769 modules' numbers are positions, not printed
 numbers</b>: Rockwell prints no screw numbers on a 1769 terminal block, so its 18 positions are
 numbered 1 to 18 from the top, the right and left columns taken in turn, as the door label lays
 them out; the 1769-OF2's blacked-out positions (1 to 4 and 15 to 18, no screw) have no pin.
@@ -875,8 +876,8 @@ to right, L1, L2 and L3 1/2" apart, their base point at the incoming end of L1.<
 <ul>
 <li><b>Insert UDT...</b> (Library menu, and Insert symbol's button menu on the Schematic tab;
 typed INSERTUDT or UDT) lists the UDTs by category with a picture. Pick its choices (a list
-for each, a tick for an optional part) and values: the picture shows it as it will be.
-<b>Insert</b>: it follows the mouse; type R to turn it 90 degrees (any way round: its tags and
+for each, a tick for an optional part) and values: the picture shows it as it will be.</li>
+<li><b>Insert</b>: it follows the mouse; type R to turn it 90 degrees (any way round: its tags and
 ratings stay readable), S then a number to scale it, and click where its base point goes. It
 is placed as a saved circuit is (new tags of the sheet, contacts linked to their own coil, the
 sheet's wire numbers, wires under its symbols cut), in one step. Its contacts are numbered on
@@ -1136,7 +1137,8 @@ their stack, so it closes up with them when one above it is empty (a rating's te
 straight down under the stack joins it too); it goes on with the next name until Enter or Esc.
 Each copy of the block then has a box for it in <b>Properties...</b>: an empty one shows
 nothing. HP, VOLTS, AMPS, FLA, VA, PRI and SEC typed as a plain number show their unit (5 shows
-5HP); any other attribute shows as typed. <b>Color one piece</b>: select a piece in the
+5HP); any other attribute shows as typed.</li>
+<li><b>Color one piece</b>: select a piece in the
 block's tab (a small rectangle, say) and give it a color with <b>Color</b> (the Block tab's
 Modify group, or the Home tab) or the Properties panel's Color; it stays on its layer. Save
 block keeps it: every copy draws that piece in its color and the rest of the block in the
@@ -1772,8 +1774,11 @@ label</b> (as its layer, shown or off: see Wire gauge and color), <b>Color in it
 project, shown or off: Wire color label), <b>Number placed</b> (As the sheet, Above the wire or
 In line: see Wire numbers) and its length.</li>
 <li><b>Text</b>: its wording and <b>Height</b> on paper (a multi-line note's lines are shown;
-double-click it to edit them). <b>Line</b>: its <b>Length</b> (kept from its first point) and
-<b>Angle</b>. <b>Circle</b>: its <b>Radius</b>. Other kinds (dimensions, hatches, leaders,
+double-click it to edit them).</li>
+<li><b>Line</b>: its <b>Length</b> (kept from its first point) and
+<b>Angle</b>.</li>
+<li><b>Circle</b>: its <b>Radius</b>.</li>
+<li><b>Other kinds</b> (dimensions, hatches, leaders,
 dashed boxes, ladders, rail, duct, pictures, polylines, arcs) show General; double-click them
 for their own windows.</li>
 <li><b>Several selected</b>: a field they all have shows their one value, or <b>*varies*</b>
@@ -2038,8 +2043,10 @@ the middle of another (a T), or three or more wire ends at one point, get a <b>d
 Schematic, <b>Wire crossings</b> says how that is drawn: <b>Loop</b> (one wire hops over the
 other, to start in a new project), <b>Gap</b> (one wire is broken briefly) or <b>Plain</b>
 (they just cross: no dot means not connected; projects started before 0.17.1 keep theirs, plain
-unless changed); <b>Which wire jumps</b>: the up-and-down one (to start) or the
-across one. Crossings are found by themselves and follow the wires as they move; they print
+unless changed).</li>
+<li><b>Which wire jumps</b>: the up-and-down one (to start) or the
+across one.</li>
+<li><b>Found by themselves:</b> crossings are found by themselves and follow the wires as they move; they print
 and export to DXF (the jumping wire cut, the loop as a half circle).</li>
 <li><b>Wire crossing</b> (WX; Draw menu, Schematic tab) places one by hand: click a wire where
 it should jump, on a crossing or anywhere else on it (over a symbol's line, say). Type
@@ -2881,7 +2888,8 @@ side is the one wired inside the strip's location (its sheet's location, or the 
 Sheet properties, a device's Location), the external side the one going to another location
 (the field, a junction box), shown with that location: <b>LT1:1 (FIELD)</b>. With no
 locations, the left pin (as the terminal is drawn) is internal and the right pin external.</li>
-<li><b>Jumper</b>: the jumper it is on (J1, J2...). <b>Where</b>: the sheet and zone it is
+<li><b>Jumper</b>: the jumper it is on (J1, J2...).</li>
+<li><b>Where</b>: the sheet and zone it is
 drawn at, or <b>spare</b>.</li>
 </ul>
 <p>Pick one or more terminals (click, Shift+click, Ctrl+click), then:</p>
@@ -3088,7 +3096,8 @@ with the wire number on them: shown as BLK, #6001) or <b>Color coded</b>. Type a
 color or marking in its line (RED, WHT/BLK...); clear it to go back to the default. OK keeps
 it with the project in one step (Edit, Undo takes it back); Cancel keeps nothing.</li>
 <li><b>Save as CSV or Excel...</b>: a line per conductor (from, to, cable, type, wire, color or
-marking, where it lands on each side) for a spreadsheet. <b>Save as PDF...</b>: a page per
+marking, where it lands on each side) for a spreadsheet.</li>
+<li><b>Save as PDF...</b>: a page per
 run, with empty <b>Pulled</b> and <b>Landed</b> columns to tick off on the job.</li>
 <li>Lengths are not part of it: they are worked out on the job. A wire landing in one
 location and on a sheet or device with no location isn't listed; the window says how many
@@ -3206,7 +3215,8 @@ you give (a number, or a letter), by the step (2: 1, 3, 5), with as many digits 
 next row down (texts lined up on their insertion points make a column or a row, however long
 each is). The number <b>replaces</b> the text, or goes in front of it or after it. The
 window shows what it gives and remembers your choices; one Undo puts the texts back.
-<b>An attribute of blocks:</b> with blocks selected (footprints or symbols) whose block has
+<ul>
+<li><b>An attribute of blocks:</b> with blocks selected (footprints or symbols) whose block has
 attributes, the window's <b>Number</b> picks one of them instead of the texts (IPHOST of the
 22 selected blocks), and each block that has it gets the next number in the order: blocks
 side by side whose boxes' middles are within half a block's height make a row (within half its
@@ -3214,8 +3224,8 @@ width, a column), wherever each one's insertion point is, so drives of different
 rail are one row; a block wholly above another (their boxes not side by side at all) is never
 in its row, even when other selected blocks are tall enough to reach both. Each is changed as its attributes window would change it (a footprint's
 attribute linked to its device's changes on the device too); one Undo puts them back. (Before
-0.35.2 the command was Number texts and numbered only texts.)
-<b>Tags of devices:</b> with devices selected (coils, pushbuttons, drives...), or footprints
+0.35.2 the command was Number texts and numbered only texts.)</li>
+<li><b>Tags of devices:</b> with devices selected (coils, pushbuttons, drives...), or footprints
 (each stands for its device), <b>Number</b> offers <b>Tag of the 5 selected devices</b>: each
 device is renamed in the order picked, as typing its tag in Properties renames it: the tag is
 locked (Renumber sheet leaves it), and its contacts and footprints show the new tag. Footprints
@@ -3224,7 +3234,8 @@ their devices lie on the schematic; two footprints of one device count once. A f
 device takes the tag itself. Nothing changes, and the command line says why, when a tag would be
 blank, two would get the same tag, or one is already another device's (tags the selected
 devices have now can be handed round among them). A device name or other attribute you added
-(DEVNAME...) is numbered the same way: pick it in <b>Number</b> instead.</td></tr>
+(DEVNAME...) is numbered the same way: pick it in <b>Number</b> instead.</li>
+</ul></td></tr>
 <tr><td>Erase</td><td>ERASE, E, or Delete</td><td>Removes the selected objects.</td></tr>
 <tr><td>Simplify...</td><td>SIMPLIFY, SIMP</td><td>Removes detail you don't need from the
 selected objects, such as a drawing from a manufacturer's website (Modify menu, Home tab):
@@ -3562,15 +3573,15 @@ unticked, they take the footprint's color)
 for every footprint in the project (projects made before 0.18.1 take 0.08" when opened; their
 labels were the tag height). An empty tag or description shows "?"; an empty rating shows no
 line. It prints and goes into PDF and DXF exports. Changing the tag, part number or
-description (double-click the footprint) changes the label.
-<b>Lines shown to start:</b> Block properties..., <b>Label lines</b>, has a <b>Shown to
+description (double-click the footprint) changes the label.</li>
+<li><b>Lines shown to start:</b> Block properties..., <b>Label lines</b>, has a <b>Shown to
 start</b> tick for each line (in a block's tab too). A copy of the footprint you place then
 shows the lines ticked (a drive's Tag and IP, say); with none ticked it shows what the
 project's <b>New footprints show</b> says (Project properties). A joined line typed in
 Joined lines is listed there once the block is saved (open Block properties again). Saving
 the block with its copies updated then asks whether the copies already placed show those lines
-too: Yes replaces each one's own choice of lines, in the same step (Undo takes it back).
-<b>A size for each line:</b> a footprint block can give each of its label lines a text size
+too: Yes replaces each one's own choice of lines, in the same step (Undo takes it back).</li>
+<li><b>A size for each line:</b> a footprint block can give each of its label lines a text size
 of its own (Block properties..., <b>Label lines</b>: a size beside Tag, Part number, each
 rating and the rest, and any other line the drawing's copies show, such as an attribute of their
 device or a joined line (one made of several attributes, as an IP address: see Joined lines); in inches on paper; blank takes the project's Footprint
@@ -3587,14 +3598,14 @@ blocks from library</b> bring a block's sizes into a project like its other chan
 Lines hidden and shown again (the Footprint label menu, the attributes window's or the
 Properties panel's Shown on it) come back at the size they should be, even with every line
 of a footprint hidden while the project's height or the sheet's scale changed (up to 0.25
-such a footprint's lines came back at the old height, or larger or smaller than the others).
-<b>Turning a line:</b> in the same window, each line's <b>Angle</b> turns it on that copy; it
+such a footprint's lines came back at the old height, or larger or smaller than the others).</li>
+<li><b>Turning a line:</b> in the same window, each line's <b>Angle</b> turns it on that copy; it
 then turns with the footprint (Rotate). A line is kept readable: turned to 180 it is drawn at
 0, and 270 at 90, on the same spot, so it reads from the bottom or the right, as the
 footprint's own lines do. Untick its <b>Keep readable</b> to draw it exactly at its angle,
 upside down included. (Up to 0.24 a line's Angle wasn't kept: it went back to how the
-footprint was turned.)
-<b>Turning a line in its block:</b> Block properties..., <b>Label lines</b>, also gives each
+footprint was turned.)</li>
+<li><b>Turning a line in its block:</b> Block properties..., <b>Label lines</b>, also gives each
 line an <b>Angle</b> and <b>Keep readable</b> for every copy of the block, as for breakers
 mounted side by side that should all read upward: set Tag's Angle to 90. The angle is turned
 from the footprint's own direction, as a copy's line is: a breaker placed at 0 reads upward,
@@ -3636,8 +3647,8 @@ under From its device, kept the same on both, and offered under Shown on it, off
 An attribute added to the footprint block itself is offered under Shown on it as well:
 ticked, it is written on the footprint as a label line, at the label's size (Footprint label
 height), and no longer at its own spot in the block, where on a 1:8 panel it printed an
-eighth of its size. (Up to 0.35 neither could be shown as a label line.)
-<b>Joined lines:</b> a line made of several attributes, as an IP address from the network's
+eighth of its size. (Up to 0.35 neither could be shown as a label line.)</li>
+<li><b>Joined lines:</b> a line made of several attributes, as an IP address from the network's
 first three numbers and each drive's own: in the footprint block's <b>Properties...</b>,
 <b>Joined lines</b>, type one a line, a name, =, then the attributes in braces with what goes
 between them: <code>IP = {{IPNET}}.{{IPHOST}}</code>. Add the attributes to the block (Edit

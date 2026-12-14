@@ -6,6 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.37.15
+
+**Changed**
+- The user manual is easier to skim: each paragraph and list item covers one point and
+  starts with its name in bold. Thirteen places that ran two or more points together are now
+  split.
+
 ## 0.37.14
 
 **New**

@@ -744,6 +744,9 @@ nobody understands).
     print at their block's size on any sheet scale, as its tag does (one from a DXF keeps its
     drawn size), and the Properties panel's blank sizes say whose they are ("0.06, the
     block's").
+  - **Manual by rule 7** (0.37.15, Kanzonas-Site's help template, the owner, Dec 12 2026: one
+    thought per paragraph, skimmable): every block `help/try_window.py` listed with a bold
+    lead-in in its middle is split; the window is template 3.0.4.
   - **Edit commands let go** (0.37.2, the owner, Dec 12 2026: Copy first, "after copying, the
     object being copied needs to get unselected automatically"; asked whether the others should
     too: "Yes, all of them"): Move, Copy, Rotate, Scale, Mirror and Array end with nothing
