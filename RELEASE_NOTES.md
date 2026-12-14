@@ -14,6 +14,10 @@ build fails without them.
   reader finds a wire number or a tag, and text can be copied out. A 32-sheet project went
   from 15 MB to 5 MB. Printing is unchanged.
 
+**Fixed**
+- Lock numbers no longer locks a device that has no tag yet (as it already left a wire with
+  no number alone), so numbering still gives it one.
+
 ## 0.37.12
 
 **Fixed**

@@ -482,10 +482,15 @@ def renumber_auto(ed, project, sheets):
 
 def set_locks(ed, sheet, ents, lock):
     """Lock (or unlock) the tags of the devices among ents (contacts take their device's):
-    TAG_LOCK, as a device's "Lock this tag". Returns how many changed."""
+    TAG_LOCK, as a device's "Lock this tag". Returns how many changed. A device with no tag
+    yet isn't locked, as a wire with no number isn't (wirenums.set_locks): locked blank, numbering
+    would never give it one (the battery, 0.37.13, seed 945, step 326: a pilot light left
+    without a tag by No to three digits, locked, then left out after Yes)."""
     n = 0
     for e in ents:
         if not is_device(e) or locked(e) == lock:
+            continue
+        if lock and not (e.attrs.get("TAG") or "").strip():
             continue
         attrs = dict(e.attrs)
         if lock:

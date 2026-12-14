@@ -1420,7 +1420,7 @@ whole project</b> or <b>These sheets</b>. <b>Unlock</b> in the same window gives
 numbering: a tag locked on another page's number (its sheet moved since) takes its sheet's page
 then, its count kept when free. It is the same lock as a device's <b>Lock this tag</b> and a wire's <b>Lock this
 number</b> (double-click it), which lock one at a time; new wires and devices still get
-numbers. (Freeze cross-references, below, is for a sheet's cross-reference text only.)</li>
+numbers, and so do a wire with no number and a device with no tag: they aren't locked. (Freeze cross-references, below, is for a sheet's cross-reference text only.)</li>
 <li>Contacts take their device's tag (next section); symbols without a tag prefix get no
 tag.</li>
 <li>Behind each tag, every device also has a hidden identity that survives renaming, so
