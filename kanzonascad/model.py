@@ -6282,6 +6282,8 @@ class _EditContext:
             # a cable's conductor renumbered at one end (0.37.9): its marker at the other end
             # takes the same number
             fans.sync_conductors(ed, ed.project)
+            # a jacket's Cable renamed: its markers, other jackets and arrows follow
+            fans.sync_cable_names(ed, ed.project)
         if sheets or "insert" in kinds or "wire" in kinds or any(
                 op[0] == "settings" or (op[0] == "layer" and _named_by_device(op))
                 for op in ed.ops):

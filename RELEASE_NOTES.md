@@ -21,6 +21,25 @@ build fails without them.
 - A detail view whose frame is clear of the title block and whose title sits beside it is no
   longer said to be over the title block: only something touching it is.
 
+## 0.37.16
+
+**New**
+- Renaming a cable's jacket (its Cable in the Properties panel) renames the whole cable: its
+  markers (W101-3 becomes W200-3), its jackets on other sheets and its cable arrows.
+- Check project lists a cable name used for two cables, and cable markers under the jacket of
+  another cable (copied markers that still join the cable they came from).
+
+**Fixed**
+- Typing a wire number on a wire that goes into a cable now explains that the wire takes its
+  number through the cable, instead of only saying it has no open end.
+
+## 0.37.15
+
+**Changed**
+- The user manual is easier to skim: each paragraph and list item covers one point and
+  starts with its name in bold. Thirteen places that ran two or more points together are now
+  split.
+
 ## 0.37.14
 
 **New**

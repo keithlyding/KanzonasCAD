@@ -744,6 +744,9 @@ nobody understands).
     print at their block's size on any sheet scale, as its tag does (one from a DXF keeps its
     drawn size), and the Properties panel's blank sizes say whose they are ("0.06, the
     block's").
+  - **Manual by rule 7** (0.37.15, Kanzonas-Site's help template, the owner, Dec 12 2026: one
+    thought per paragraph, skimmable): every block `help/try_window.py` listed with a bold
+    lead-in in its middle is split; the window is template 3.0.4.
   - **Edit commands let go** (0.37.2, the owner, Dec 12 2026: Copy first, "after copying, the
     object being copied needs to get unselected automatically"; asked whether the others should
     too: "Yes, all of them"): Move, Copy, Rotate, Scale, Mirror and Array end with nothing
@@ -913,6 +916,10 @@ nobody understands).
   name, and the typed ones kept theirs), and a project saved before is joined when opened,
   its joined wires numbered again from where the cable starts. Cut then Paste moves (names
   and typed tags kept; the owner cut and pasted three cables and they lost their names).
+  0.37.16 (the owner, Dec 14 2026: "do the three smaller fixes"): a jacket's Cable renamed
+  renames the cable (markers, jackets, arrows; on its sheet only when two cables share the
+  name), Check project lists a name two cables share, and the Cross-reference box says when a
+  wire goes into a cable.
 - The cable as one object (next after 0.37.9; owner, Dec 13 2026: "can you make it so I can
   move the cable after it's created? ... Once it's created, it's just like a bunch of shapes.
   Shouldn't it be more like a block or grouped"). Asked: one live object (the curves, jacket

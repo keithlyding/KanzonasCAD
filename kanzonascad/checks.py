@@ -29,6 +29,8 @@ CHECKS = [
     ("dup_sources", "Two source arrows of one name", ERROR),
     ("dup_terminals", "Duplicate terminal numbers", ERROR),
     ("dup_footprints", "Two footprints of one device", ERROR),
+    ("dup_cables", "Cable names used by more than one cable", ERROR),
+    ("cable_jacket", "Cable markers named for another cable than their jacket's", ERROR),
     ("outlets", "More outlets or wires than a block or terminal has", ERROR),
     ("lost_parent", "Contacts whose device isn't in the project", ERROR),
     ("lost_source", "Arrows and connectors with no other end", ERROR),
@@ -202,6 +204,64 @@ def _dup_footprints(project, level):
         for s, e in got:
             yield Problem(level, "dup_footprints", "%d footprints are %s" % (len(got), n), s,
                           e.bbox(), (e.id,))
+
+
+def _dup_cables(project, level):
+    """A cable name with a conductor that has more than two markers: two cables of one name
+    (a cable has two ends; the owner's project, Dec 13 2026: CABLE4 used for two cables).
+    Counted by the markers' names too, which are what joins a conductor's ends (the owner's
+    project, Dec 14 2026: CABLE4-1 named markers on four sheets, two of them typed as BLACK,
+    RED..., not listed, and two terminals had two cross-references each)."""
+    from . import fans
+    groups = []                     # (the markers joined as one conductor's ends, both ways)
+    by_name = {}
+    for conds in fans.markers(project).values():
+        for got in conds.values():
+            groups.append(got)
+            for s, e in got:
+                by_name.setdefault((e.attrs.get("TAG") or "").strip().upper(), []).append((s, e))
+    groups.extend(by_name.values())
+    ends, where = {}, {}
+    for got in groups:
+        if len(got) <= 2:
+            continue
+        cable = (got[0][1].attrs.get("CABLE") or "").strip().upper()
+        ends[cable] = max(ends.get(cable, 0), len(got))
+        for s, e in got:
+            where.setdefault(cable, {}).setdefault(s.id, (s, {}))[1][e.id] = e
+    for cable in sorted(ends):
+        for s, es in where[cable].values():
+            es = list(es.values())
+            yield Problem(level, "dup_cables",
+                          "Cable %s has %d ends: more than one cable has this name (rename "
+                          "one: its jacket's Cable in Properties)" % (cable, ends[cable]),
+                          s, _tag_box(es[0]), [e.id for e in es])
+
+
+def _cable_jacket(project, level):
+    """Markers fanned into a jacket of another cable (their Cable not the jacket's): their
+    conductors join that other cable's (the owner's project, Dec 14 2026: CABLE4 markers under
+    the CABLE5 jacket on two sheets joined CABLE4's ends on two others)."""
+    from . import fans
+    for s in project.sheets:
+        wrong = {}
+        for e in s.inserts():
+            if not fans.is_marker(e):
+                continue
+            j = fans.jacket_of(s, e)
+            if j is None:
+                continue
+            mine = (e.attrs.get("CABLE") or "").strip().upper()
+            theirs = (j.attrs.get("CABLE") or "").strip().upper()
+            if mine and theirs and mine != theirs:
+                wrong.setdefault((mine, theirs), []).append(e)
+        for (mine, theirs), es in sorted(wrong.items()):
+            yield Problem(level, "cable_jacket",
+                          "%d marker(s) of cable %s go into the jacket of cable %s: their "
+                          "conductors join cable %s's ends elsewhere (give them the jacket's "
+                          "cable: select them, then Cable and Tag in Properties)" % (
+                              len(es), mine, theirs, mine), s, _tag_box(es[0]),
+                          [e.id for e in es])
 
 
 def _outlets(project, level):
@@ -570,7 +630,8 @@ def _inches(v):
 
 
 _FIND = {"dup_tags": _dup_tags, "dup_wires": _dup_wires, "dup_sources": _dup_sources,
-         "dup_terminals": _dup_terminals, "dup_footprints": _dup_footprints, "outlets": _outlets, "lost_parent": _lost_parent,
+         "dup_terminals": _dup_terminals, "dup_footprints": _dup_footprints,
+         "dup_cables": _dup_cables, "cable_jacket": _cable_jacket, "outlets": _outlets, "lost_parent": _lost_parent,
          "lost_source": _lost_source, "near_miss": _near_miss, "open_ends": _open_ends,
          "bare_taps": _bare_taps,
          "no_footprint": _no_footprint, "no_tag": _no_tag, "lost_device": _lost_device, "overlap": _overlap,

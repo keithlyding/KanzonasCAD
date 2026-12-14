@@ -360,6 +360,11 @@ def fingerprint(state):
         if isinstance(x, str) and RANDOM_ID.fullmatch(x):
             return "#"
         return x
+    if isinstance(state.get("printed"), dict) and "digest" in state["printed"]:
+        # (the last print's digest is a hash of the whole project, those ids in it: left out
+        # like them; its revision and date are compared, and the digest itself is checked
+        # against the project in tests/test_print_revision.py)
+        state = dict(state, printed=dict(state["printed"], digest="#"))
     text = json.dumps(plain(state), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
@@ -12597,6 +12602,71 @@ def _random_editing(log, out, ops, seed, drawing=None):
             p.undo()
             assert norm(p.to_dict()) == before_doc, "Undo didn't put a conductor's number back"
 
+    def op_cable_rename():
+        # (the owner, Dec 14 2026: renaming a cable's jacket renames its cable) as a user does
+        # it: a jacket selected, its Cable typed in the Properties panel. Worked out here, not
+        # from fans.py: every marker, jacket and cable arrow of the old name takes the new
+        # one (a marker named by its cable and conductor, W101-3, renamed with it; one typed
+        # kept), unless two cables share the name (a conductor of it with more than two
+        # markers): then those on the jacket's sheet alone
+        from kanzonascad import props_panel
+        nonlocal s
+        js = [(sh, e) for sh in p.sheets for e in sh.inserts() if e.block == "Cable jacket" and
+              (e.attrs.get("CABLE") or "").strip()]
+        if not js:
+            return
+        sh, j = rnd.choice(js)
+        old = j.attrs["CABLE"].strip().upper()
+        new = "WR%d" % rnd.randint(100, 999999)
+        if any((e.attrs.get("CABLE") or "").strip().upper() == new or
+               (e.attrs.get("TAG") or "").strip().upper().startswith(new)
+               for x in p.sheets for e in x.inserts()):
+            return
+        ends = {}
+        for x in p.sheets:
+            for e in x.inserts():
+                if e.block == "Fan in/out marker" and (e.attrs.get("TAG") or "").strip() and \
+                        (e.attrs.get("CABLE") or "").strip().upper() == old:
+                    c = (e.attrs.get("COND") or "").strip()
+                    ends[c] = ends.get(c, 0) + 1
+        shared = any(n > 2 for n in ends.values())
+
+        def named(e):
+            if e.block in ("Fan in/out marker", "Cable jacket"):
+                return (e.attrs.get("CABLE") or "").strip().upper()
+            if e.block in wirenums.ARROWS:
+                return (e.attrs.get("TAG") or "").strip().upper()
+            return None
+        want = {}
+        for x in p.sheets:
+            for e in x.inserts():
+                if named(e) == old:
+                    renamed = not shared or x is sh
+                    tag = (e.attrs.get("TAG") or "").strip()
+                    if e.block == "Fan in/out marker":
+                        c = (e.attrs.get("COND") or "").strip()
+                        if renamed and tag.upper() == "%s-%s" % (old, c):
+                            tag = "%s-%s" % (new, c)
+                    elif e.block in wirenums.ARROWS and renamed:
+                        tag = new
+                    want[(x.id, e.id)] = (new if renamed else old, tag)
+        v.show_sheet(sh.id)
+        s = v.sheet()
+        v.set_selection({j.id})
+        win.props_fill()
+        by_key = {fl.key: fl for _t, fls in props_panel.fields_for(win, p, sh, [sh.entities[j.id]])
+                  for fl, _v, _x in fls}
+        assert "attr_CABLE" in by_key, "a jacket's Cable not offered in Properties"
+        win.props_apply(by_key["attr_CABLE"], new)
+        for (sid, eid), (name, tag) in want.items():
+            e = p.sheet_by_id(sid).entities.get(eid)
+            assert e is not None, "renaming %s took away one of its objects" % old
+            assert named(e) == name and (e.attrs.get("TAG") or "").strip() == tag, \
+                "%s renamed %s: %s has %s/%s, not %s/%s" % (
+                    old, new, e.block, named(e), e.attrs.get("TAG"), name, tag)
+        BC.CHECKED["a jacket renamed: its cable follows" +
+                   (" (a name two cables share: its sheet only)" if shared else "")] += 1
+
     def op_fan_pins():
         # (0.32.1, the owner: Fan in/out from an M12 port's pins) as a user does it: the master
         # inserted off on its own, maybe a wire on one of its pins, nothing selected, Fan in/out,
@@ -13204,6 +13274,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_terminals_on_junctions, 2),
              (op_fan, 2),
              (op_cable_arrows, 2),
+             (op_cable_rename, 2),
              (op_conductor_number, 2),
              (op_fan_pins, 2),
              (op_number_footprints, 2),
