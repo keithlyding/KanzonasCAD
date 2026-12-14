@@ -4261,13 +4261,20 @@ doesn't fit selected (the command line lists it), so you can move it or use Fit.
 date}} in the title block is when you printed.</p>
 <p><b>Changed since the last print</b>: Print and Export to PDF remember the drawing as it was
 printed (a whole-sheet print, or any PDF made). When it has changed since and its revision is
-still the one printed, they ask first: <b>Update and print</b> (or <b>Update and export</b>)
-sets the revision number and its date, filled with the next revision (2 becomes 3, B becomes
-C) and today, as you leave them, in one step that Undo takes back; with a revision history it
-adds a row to it instead, with the description you type. <b>Print as it is</b> prints without
-changing them; <b>Cancel</b> prints nothing. A drawing never printed isn't asked about, nor
-one whose revision you changed yourself since. The record is kept in the project, so the
-project counts as changed after printing until you save it.</p>
+still the one printed, they ask first:</p>
+<ul>
+<li><b>Update and print</b> (or <b>Update and export</b>): sets the revision number and its
+date, filled with the next revision (2 becomes 3, B becomes C) and today, as you leave them, in
+one step that Undo takes back.</li>
+<li><b>With a revision history</b>: Update adds a row to it instead, with the description you
+type.</li>
+<li><b>Print as it is</b> (or <b>Export as it is</b>): prints without changing them.
+<b>Cancel</b> prints nothing.</li>
+<li><b>Not asked</b>: a drawing never printed, or one whose revision you changed yourself
+since.</li>
+<li><b>The record</b>: kept in the project, so the project counts as changed after printing
+until you save it.</li>
+</ul>
 
 <h2 id="windows-and-two-screens">Windows and two screens</h2>
 <p>Any sheet can have a window of its own, to put on another screen: the schematic on one
