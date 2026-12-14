@@ -2141,15 +2141,15 @@ point nearest the click, the same distance from the wire, and stays there throug
 joins, saving and opening (one step; Undo puts it back). A group's oval stays within the stretch
 where its wires run side by side: a click where they don't is refused ("Those wires don't run
 side by side there"), and Scoot waits for another point. Type <b>R</b> at Scoot's first prompt to put every label and wire
-number on the sheet back where the program places them. The labels can't be selected otherwise.</li>
+number on the sheet back where the program places them (wire numbers put with Wire number label
+stay). The labels can't be selected otherwise.</li>
 <li><b>A wire number</b>: with nothing selected, run Scoot and click the number, then where it
 goes: it slides along its own wire to the point nearest the click, on the same side of the wire
 (in it, for in-line numbers), and stays there through moves, cuts, joins, renumbering, saving
-and opening (one step; Undo puts it back). A number the program placed keeps the spot you
+and opening (one step; Undo puts it back).</li>
+<li><b>Placed by the program or by you</b>: a number the program placed keeps the spot you
 give it, and the wire's other numbers stay where they are; a number you put with Wire number
-label just moves. A click on the wire itself, beside its number, still picks the wire. <b>R</b>
-at Scoot's first prompt puts the program's numbers back where it places them (those put with
-Wire number label stay).</li>
+label just moves. A click on the wire itself, beside its number, still picks the wire.</li>
 <li><b>Align devices</b> (AEALIGN; Modify menu, Schematic tab), as AutoCAD Electrical's
 Align: click the device to line up with, then the devices to line up, and press Enter. Each
 slides along its own wire (as Scoot) into line: the same column on rungs across, the same row
