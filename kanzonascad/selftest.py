@@ -219,9 +219,18 @@ def system_fonts():
     from PySide6.QtGui import QFontDatabase, QGuiApplication
     if QGuiApplication.platformName() != "offscreen" or "Arial" in QFontDatabase.families():
         return False
-    path = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "arial.ttf")
+    fonts = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+    path = os.path.join(fonts, "arial.ttf")
     if QFontDatabase.addApplicationFont(path) < 0:
         raise AssertionError("Arial couldn't be loaded from %s" % path)
+    # (its bold, italic and bold italic too, as the program on Windows has them: without them
+    # Qt makes bold from the plain letters at their own widths, and a bold text measured as
+    # wide as a plain one, 0.37.18's unit tests on Windows; Windows has all four, but only
+    # the plain one is needed to draw, so a missing one is left to Qt's own bold)
+    for name in ("arialbd.ttf", "ariali.ttf", "arialbi.ttf"):
+        extra = os.path.join(fonts, name)
+        if os.path.exists(extra):
+            QFontDatabase.addApplicationFont(extra)
     from . import render
     render._font_cache.clear()
     render._advance.clear()
