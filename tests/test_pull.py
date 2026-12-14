@@ -112,6 +112,30 @@ class PullTest(unittest.TestCase):
         self.assertEqual(jb["lands"], {"MCP": ["TB101-2"], "JB-1": ["LT201:1"]})
         self.assertTrue(jb["num"])                      # (its wire number, as on the drawing)
 
+    def test_location_names_ignore_case(self):
+        # (the owner, Dec 14 2026: devices called FIELD on one sheet and Field on another
+        # are one place, and so are sheets called MCP and mcp; shown as first spelled)
+        b = self.b
+        s1, s2 = b.two_panels()
+        pb = b.place("Pushbutton NO", (8, 5), {"LOC": "Field "})
+        # (terminal 2, the lower of the two: its free side)
+        t2 = min((e for e in s1.inserts() if pull.is_terminal(e)), key=lambda e: e.bbox()[1])
+        b.wire(b.pins(pb)[1], b.pins(t2.id)[1])
+        b.located(s2, "mcp")
+        rs, _unplaced = pull.runs(b.p)
+        self.assertEqual([r["name"] for r in rs], ["MCP ↔ FIELD"])
+        self.assertEqual(len(rs[0]["conductors"]), 2)
+        self.assertEqual({k for c in rs[0]["conductors"] for k in c["lands"]}, {"MCP", "FIELD"})
+
+    def test_a_cable_s_and_a_strip_s_locations_ignore_case(self):
+        from types import SimpleNamespace as NS
+        from kanzonascad import fans, strips
+        a, b, c = (NS(location=loc) for loc in ("MCP", "mcp ", "FIELD"))
+        self.assertEqual(fans.locations([(a, None), (b, None), (c, None)]), "MCP - FIELD")
+        ins = NS(attrs={})
+        self.assertFalse(strips._goes_out(NS(to=[(b, ins, "1")]), "MCP"))
+        self.assertTrue(strips._goes_out(NS(to=[(c, ins, "1")]), "MCP"))
+
     def test_no_locations_no_runs(self):
         b = self.b
         t = b.place("Terminal", (4, 7))

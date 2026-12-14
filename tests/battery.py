@@ -9902,13 +9902,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # (its table's rows, top to bottom, page by page; whatever else is drawn on its pages,
         # even copies of its texts (an array made there, seed 91218), may sit among them: each
         # sheet's page and title found in order, in rows of their own)
+        # A page's table may run in columns side by side (0.37.18, the owner: "instead of
+        # adding a new page, insert another column to the right"), each under a header of its
+        # own: its rows read down one column, then the next to its right
         rows = []
         for y in tocs:
+            ids = set(y.report_ids)
+            lefts = sorted(e.pos[0] for e in y.entities.values()
+                           if isinstance(e, M.Text) and e.id in ids and e.text == "Page")
+            lefts = [lefts[0]] + [a for a, b in zip(lefts[1:], lefts) if a - b > 1e-6] \
+                if lefts else [float("-inf")]
             by_y = {}
             for e in y.entities.values():
                 if isinstance(e, M.Text) and e.layer == "REPORT":
-                    by_y.setdefault(round(e.pos[1], 6), []).append(e.text)
-            rows += [cells for _y, cells in sorted(by_y.items(), key=lambda t: -t[0])]
+                    col = max([i for i, a in enumerate(lefts) if a <= e.pos[0] + 1e-6] or [0])
+                    by_y.setdefault((col, -round(e.pos[1], 6)), []).append(e.text)
+            rows += [cells for _y, cells in sorted(by_y.items())]
+            if len(lefts) > 1:
+                BC.CHECKED["table of contents: read in columns"] += 1
         want = [(p.sheet_number(y), y.title) for y in p.sheets]
 
         def holds(cells, w):

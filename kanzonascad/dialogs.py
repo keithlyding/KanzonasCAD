@@ -123,6 +123,30 @@ def _order_name(key):
     return "along the wires" if key == "wires" else ORDERS[key][0].lower() + ORDERS[key][1:]
 
 
+def widen_for_table(dlg, table, beside=0):
+    """dlg made wide enough to show every column of table as its contents measure (call it
+    after resizeColumnsToContents), as far as the screen it opens on allows, never narrower
+    than it is unless the screen is narrower (the owner, Dec 14 2026: report windows should "open wider to either show all
+    of the columns (if room on monitor view) or the most amount of columns available based on
+    the user's screen resolution"). beside: the width in pixels of what sits beside the table
+    (a list to its left)."""
+    h = table.horizontalHeader()
+    need = sum(h.sectionSize(i) for i in range(h.count()) if not h.isSectionHidden(i))
+    if table.verticalHeader().isVisible():
+        need += table.verticalHeader().sizeHint().width()
+    need += 2 * table.frameWidth() + table.verticalScrollBar().sizeHint().width() + beside
+    lay = dlg.layout()
+    if lay is not None:
+        m = lay.contentsMargins()
+        need += m.left() + m.right()
+    owner = dlg.parentWidget()
+    screen = (owner.screen() if owner is not None else None) or dlg.screen()
+    room = int(screen.availableGeometry().width() * 0.95) if screen is not None else need
+    width = min(max(dlg.width(), need), room)
+    dlg.resize(width, dlg.height())
+    return width
+
+
 def _gray(text):
     lab = QLabel(text)
     lab.setWordWrap(True)
@@ -130,6 +154,7 @@ def _gray(text):
     return lab
 
 
+RUNS_W = 280                    # (pixels: Cables between locations' list of runs)
 _VARY = "\u0000varies"          # (a box's item for sheets that differ: left as each has it)
 VARIES = "*varies*"
 
@@ -2221,6 +2246,7 @@ def report_dialog(parent, title, head, rows, folder, filename, empty_text, note)
             t.setItem(i, j, it)
     t.resizeColumnsToContents()
     lay.addWidget(t, 1)
+    widen_for_table(dlg, t)
     if not rows:
         lay.addWidget(QLabel(empty_text))
     lay.addWidget(_gray(note))
@@ -2278,6 +2304,7 @@ class MissingFootprintsDialog(QDialog):
         self.setWindowTitle("Devices without a footprint")
         self.setObjectName("missing_fp_dialog")
         self.resize(820, 420)
+        self.widened = False
         self.project = None
         self.folder = ""
         self.targets = []
@@ -2318,6 +2345,11 @@ class MissingFootprintsDialog(QDialog):
             for j, cell in enumerate(row):
                 t.setItem(i, j, QTableWidgetItem(cell))
         t.resizeColumnsToContents()
+        if rows and not self.widened:
+            # (once, at its first rows: made narrower by hand, it stays so as it follows the
+            # project's changes)
+            self.widened = True
+            widen_for_table(self, t)
         self.count.setText(missing_fp.describe(len(rows)).capitalize() if rows else
                            "Every device has a footprint.")
         self.save.setEnabled(bool(rows))
@@ -2406,6 +2438,7 @@ def bom_dialog(parent, project, folder):
     loose.toggled.connect(lambda _on: fill())
     lay.addWidget(box)
     fill()
+    widen_for_table(dlg, t)
     dlg.exec()
 
 
@@ -2429,7 +2462,9 @@ def materials_dialog(parent, project, folder):
             it.setFlags(it.flags() & ~Qt.ItemIsEditable)
             t.setItem(i, j, it)
     t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+    t.resizeColumnsToContents()
     lay.addWidget(t, 1)
+    widen_for_table(dlg, t)
     lay.addWidget(_gray("Stock pieces: the cut lengths packed into the stock lengths, longest "
                         "first (saw cuts take no width). Set a piece's stock length, part and "
                         "size by double-clicking it; the project's stock lengths are in Project "
@@ -2648,7 +2683,7 @@ def cables_dialog(parent, project, folder):
     t.verticalHeader().setVisible(False)
     rv.addWidget(t, 1)
     split.addWidget(right)
-    split.setSizes([280, 820])
+    split.setSizes([RUNS_W, 820])
     lay.addWidget(split, 1)
     note = ("Each wire number that lands in two or more locations is a conductor to pull. Where "
             "it lands on a terminal there, the terminal (TB1-12); else the devices' pins "
@@ -2745,6 +2780,11 @@ def cables_dialog(parent, project, folder):
     lay.addWidget(box)
     if rs:
         lst.setCurrentRow(0)
+        # (the runs' list keeps its 280 pixels; the conductors' table takes the rest)
+        side = RUNS_W + split.handleWidth()
+        wide = widen_for_table(dlg, t, side + rv.contentsMargins().left() +
+                               rv.contentsMargins().right())
+        split.setSizes([RUNS_W, wide - side])
     if dlg.exec() != QDialog.Accepted:
         return False
     keep()
