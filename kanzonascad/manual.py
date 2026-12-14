@@ -1840,7 +1840,8 @@ makes it again at once.</p>
 <ul>
 <li><b>Errors</b>: duplicate device tags; duplicate wire numbers (on wires that aren't one
 wire); two source arrows of one name; duplicate terminal numbers on a strip; two footprints of
-one device; more outlets than
+one device; a cable name given to two cables (a conductor with more than two markers); more
+outlets than
 a power distribution block has, or more wires than jumpered terminals have holes; a contact
 whose device isn't in the project; a destination arrow with no source arrow of its name, an
 off-sheet connector with no other end, or an off-sheet connector or cable marker with no name
@@ -2460,7 +2461,10 @@ the other's place under it (7-A2). One step: Undo takes it all back. <b>No: just
 number</b> gives this wire the number as typed, without connectors, and locks it (numbering
 would give an unlocked one a free number again), and that number is then kept on purpose: it
 isn't marked as a duplicate. A wire with no open end
-(both ends on pins or wires) says so: draw it out to where it leaves the sheet first.
+(both ends on pins or wires) says so: draw it out to where it leaves the sheet first. A wire
+going into a cable (its end on a Fan in/out marker) needs no arrows, and the box says so: it
+takes its number through the cable, from the wire on the marker of the same cable and conductor
+at the cable's other end.
 A wire has one source arrow: when the other wire leaves through one already, Destination puts
 just a Destination arrow of its name on this wire (it arrives from there), and Source is
 refused with a message; when this wire has a source arrow already, both are refused (type its
@@ -2683,6 +2687,11 @@ the lines to the point only, and an arrow arriving there brings only its line.</
 the sheets the cable is on, in sheet order (MCP - JB-1), from each sheet's location in the
 Sheets panel; it follows when one changes. The Properties panel shows the jacket's Locations
 but doesn't take typing there: set each sheet's location instead.</li>
+<li><b>Renaming a cable</b> (Fan in/out): type a new Cable on its jacket in the Properties
+panel. Its markers (W101-3 becomes W200-3; a name typed on a marker stays), its jackets on
+other sheets and its cable arrows take the new name in the same step.</li>
+<li><b>A name two cables share</b> (Fan in/out): renaming changes it on that jacket's sheet
+only, since which far end is this cable's can't be told. Check project lists such a name.</li>
 <li><b>The marker shows only its number</b> (Fan in/out): no circle, so it doesn't look like a
 terminal. A project made before 0.37.6 still has the circle on its markers until Fan in/out
 next runs in it; then every marker in it shows only its number.</li>

@@ -1,0 +1,95 @@
+"""A cable renamed by its jacket, a cable name two cables share, and the Cross-reference box
+for a wire going into a cable (the owner, Dec 13 2026: CABLE4 named two cables; wire numbers
+typed on a cable's far end were refused with "This wire has no open end for the
+connector")."""
+import unittest
+
+from tests import test_0377_cable_arrows as base
+from tests import test_0379_conductor_sync as cs
+
+from kanzonascad import checks, fans, props_panel, wirenums
+from kanzonascad import model as M
+
+
+class CableNamesTest(unittest.TestCase):
+    setUp, tearDown = base.CableArrowsTest.setUp, base.CableArrowsTest.tearDown
+    lights, fan = base.CableArrowsTest.lights, base.CableArrowsTest.fan
+    carry = base.CableArrowsTest.carry
+    marks = cs.ConductorSyncTest.marks
+
+    def jacket(self, s):
+        return next(e for e in s.inserts() if fans.is_jacket(e))
+
+    def rename(self, s, e, value):
+        """The jacket's Cable typed in the Properties panel."""
+        self.v.show_sheet(s.id)
+        self.v.set_selection({e.id})
+        self.win.props_fill()
+        fields = props_panel.fields_for(self.win, self.p, s, [s.entities[e.id]])
+        by_key = {f.key: f for _t, fs in fields for f, _v, _x in fs}
+        self.win.props_apply(by_key["attr_CABLE"], value)
+
+    def names(self):
+        """Every marker's, jacket's and arrow's cable name in the project."""
+        out = []
+        for s in self.p.sheets:
+            for e in s.inserts():
+                if fans.is_marker(e):
+                    out.append((e.attrs["CABLE"], e.attrs["TAG"]))
+                elif fans.is_jacket(e):
+                    out.append((e.attrs["CABLE"], None))
+                elif e.block in wirenums.ARROWS:
+                    out.append((e.attrs["TAG"], e.block))
+        return sorted(out, key=str)
+
+    def test_renaming_a_jacket_renames_its_cable_everywhere(self):
+        self.carry()
+        before = self.names()
+        self.assertTrue(all(n == "W101" for n, _x in before))
+        self.rename(self.s1, self.jacket(self.s1), "W200")
+        after = self.names()
+        self.assertEqual(len(after), len(before))
+        self.assertTrue(all(n == "W200" for n, _x in after), after)
+        self.assertEqual(sorted(e.attrs["TAG"] for e in self.marks(self.s2)),
+                         ["W200-1", "W200-2", "W200-3"])
+        self.assertEqual(fans.unmatched(self.p, "W200"), ([], []))
+        self.assertEqual([x for x in checks.run(self.p) if x.check == "lost_source"], [])
+        self.p.undo()
+        self.assertEqual(self.names(), before)
+
+    def test_a_name_two_cables_share_is_listed_and_renamed_on_its_sheet_only(self):
+        s3 = self.p.make_sheet("Box")
+        with self.p.edit("sheet") as ed:
+            ed.add_sheet(s3, 2)
+        for s, tag in ((self.s1, "LTA"), (self.s2, "LTB"), (s3, "LTC")):
+            self.v.show_sheet(s.id)
+            self.fan(self.lights(s, tag), (8.0, 7.5), "CABLE4")
+        got = [x for x in checks.run(self.p) if x.check == "dup_cables"]
+        self.assertEqual(sorted(x.sheet.id for x in got), sorted(s.id for s in
+                                                                (self.s1, self.s2, s3)))
+        self.assertIn("Cable CABLE4 has 3 ends", got[0].text)
+        self.rename(s3, self.jacket(s3), "CABLE5")
+        self.assertEqual({e.attrs["CABLE"] for e in self.marks(s3)}, {"CABLE5"})
+        for s in (self.s1, self.s2):
+            self.assertEqual({e.attrs["CABLE"] for e in self.marks(s)}, {"CABLE4"})
+            self.assertEqual(self.jacket(s).attrs["CABLE"], "CABLE4")
+        self.assertEqual([x for x in checks.run(self.p) if x.check == "dup_cables"], [])
+
+    def test_the_cross_reference_box_says_a_wire_goes_into_a_cable(self):
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W7")
+        m = self.marks(self.s1)[0]
+        q = m.pin_points()[0][1]
+        w = next(w for w in self.s1.wires() if w.touches(q, 1e-6))
+        said = self.win._no_open_end(self.p, [(self.s1, w)], [], None, "18011", "2-A1")
+        self.assertIn("goes into cable W7 at its marker %s" % m.attrs["TAG"], said)
+        self.assertIn("the marker on wire 18011", said)
+        with self.p.edit("wire") as ed:
+            lone = ed.add(self.s1, M.Wire([(2.0, 2.0), (4.0, 2.0)]))
+        self.assertIsNone(fans.marker_at([(self.s1, lone)]))
+        said = self.win._no_open_end(self.p, [(self.s1, lone)], [], None, "18011", "2-A1")
+        self.assertIn("has no open end for the connector", said)
+
+
+if __name__ == "__main__":
+    unittest.main()

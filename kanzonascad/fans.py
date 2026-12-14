@@ -833,6 +833,60 @@ def sync_jackets(ed, project):
                 ed.change(s, e.copy(attrs=dict(e.attrs, CTYPE=want, CLOCS=locs)))
 
 
+def sync_cable_names(ed, project):
+    """In edit ed: a jacket whose Cable was renamed renames its cable (the owner, Dec 14 2026,
+    after CABLE4 named two cables): the cable's markers (a name still the cable's and its
+    conductor, W101-3, follows; one typed stays), its other jackets and the arrows carrying it
+    to other sheets (named by the cable). A name two cables share (a conductor with more than
+    two markers: Check project's dup_cables) is renamed on the jacket's own sheet only: which
+    of the far ends is this cable's can't be told."""
+    renamed = []
+    for op in list(ed.ops):
+        if op[0] != "ent" or not isinstance(op[3], dict) or not isinstance(op[4], dict) or \
+                op[4].get("block") != JACKET:
+            continue
+        old = ((op[3].get("attrs") or {}).get("CABLE") or "").strip()
+        new = ((op[4].get("attrs") or {}).get("CABLE") or "").strip()
+        if old and new and old.upper() != new.upper():
+            renamed.append((op[1], old.upper(), new))
+    if not renamed:
+        return
+    from .wirenums import ARROWS
+    for sid, old, new in renamed:
+        conds = markers(project).get(old, {})
+        shared = any(len(got) > 2 for got in conds.values())
+        sheets = [project.sheet_by_id(sid)] if shared else list(project.sheets)
+        for s in sheets:
+            if s is None:
+                continue
+            for e in list(s.inserts()):
+                attrs = None
+                if (is_marker(e) or is_jacket(e)) and \
+                        (e.attrs.get("CABLE") or "").strip().upper() == old:
+                    attrs = dict(e.attrs, CABLE=new)
+                    n = (e.attrs.get("COND") or "").strip()
+                    if is_marker(e) and (e.attrs.get("TAG") or "").strip().upper() == \
+                            name_of(old, n).upper():
+                        attrs["TAG"] = name_of(new, n)
+                elif e.block in ARROWS and (e.attrs.get("TAG") or "").strip().upper() == old:
+                    attrs = dict(e.attrs, TAG=new)
+                if attrs is not None and attrs != e.attrs:
+                    ed.change(s, e.copy(attrs=attrs))
+
+
+def marker_at(group):
+    """(sheet, marker) of a Fan in/out marker that one of the wires of group, [(sheet, wire)],
+    ends on (a wire going into a cable), or None."""
+    from .wires import TOL
+    for s, w in group:
+        for q in (w.points[0], w.points[-1]):
+            for e in s.query_point(q, TOL):
+                if is_marker(e) and any(math.hypot(p[0] - q[0], p[1] - q[1]) <= TOL
+                                        for _n, p in e.pin_points()):
+                    return s, e
+    return None
+
+
 def touches_jackets(ed):
     """Whether edit ed changed a jacket, or a sheet (its location, its order): then
     sync_jackets."""

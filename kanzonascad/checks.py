@@ -29,6 +29,7 @@ CHECKS = [
     ("dup_sources", "Two source arrows of one name", ERROR),
     ("dup_terminals", "Duplicate terminal numbers", ERROR),
     ("dup_footprints", "Two footprints of one device", ERROR),
+    ("dup_cables", "Cable names used by more than one cable", ERROR),
     ("outlets", "More outlets or wires than a block or terminal has", ERROR),
     ("lost_parent", "Contacts whose device isn't in the project", ERROR),
     ("lost_source", "Arrows and connectors with no other end", ERROR),
@@ -202,6 +203,25 @@ def _dup_footprints(project, level):
         for s, e in got:
             yield Problem(level, "dup_footprints", "%d footprints are %s" % (len(got), n), s,
                           e.bbox(), (e.id,))
+
+
+def _dup_cables(project, level):
+    """A cable name with a conductor that has more than two markers: two cables of one name
+    (a cable has two ends; the owner's project, Dec 13 2026: CABLE4 used for two cables)."""
+    from . import fans
+    for cable, conds in sorted(fans.markers(project).items()):
+        ends = max(len(got) for got in conds.values())
+        if ends <= 2:
+            continue
+        by_sheet = {}
+        for got in conds.values():
+            for s, e in got:
+                by_sheet.setdefault(s.id, (s, []))[1].append(e)
+        for s, es in by_sheet.values():
+            yield Problem(level, "dup_cables",
+                          "Cable %s has %d ends: more than one cable has this name (rename "
+                          "one: its jacket's Cable in Properties)" % (cable, ends),
+                          s, _tag_box(es[0]), [e.id for e in es])
 
 
 def _outlets(project, level):
@@ -561,7 +581,8 @@ def _inches(v):
 
 
 _FIND = {"dup_tags": _dup_tags, "dup_wires": _dup_wires, "dup_sources": _dup_sources,
-         "dup_terminals": _dup_terminals, "dup_footprints": _dup_footprints, "outlets": _outlets, "lost_parent": _lost_parent,
+         "dup_terminals": _dup_terminals, "dup_footprints": _dup_footprints,
+         "dup_cables": _dup_cables, "outlets": _outlets, "lost_parent": _lost_parent,
          "lost_source": _lost_source, "near_miss": _near_miss, "open_ends": _open_ends,
          "bare_taps": _bare_taps,
          "no_footprint": _no_footprint, "no_tag": _no_tag, "lost_device": _lost_device, "overlap": _overlap,
