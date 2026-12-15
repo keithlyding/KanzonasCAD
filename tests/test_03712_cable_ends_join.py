@@ -73,6 +73,36 @@ class CableEndsJoinTest(unittest.TestCase):
         self.assertEqual(self.of(self.s1, "W7")[0].attrs["TAG"], "W7-1")
         self.assertEqual(self.of(self.s2, "W7")[0].attrs["TAG"], "W7-1")
 
+    def test_an_end_erased_leaves_the_other_two_joined(self):
+        """A conductor on three markers (one end doubled: a marker typed to it after the end
+        was taken keeps its own name) and the doubled end erased: the two left are its two
+        ends and take one name (the battery, seed 10711: W-E and W-H on conductor H)."""
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA", ys=self.YS), (8.0, 7.25), "W7")
+        self.v.show_sheet(self.s2.id)
+        self.fan(self.lights(self.s2, "LTB", 16.0, 13.0, ys=self.YS), (10.0, 7.25), "W7")
+        third = self.of(self.s1, "W7")[2]
+        with self.p.edit("typed") as ed:
+            ed.change(self.s1, third.copy(attrs=dict(third.attrs, COND="2", TAG="W7-X")))
+        left = [e for e in self.of(self.s1, "W7") if e.attrs["COND"] == "2"]
+        self.assertEqual(sorted(e.attrs["TAG"] for e in left), ["W7-2", "W7-X"])
+        # (its old conductor's other end followed it: that one erased, conductor 2 is on three)
+        far = [e for e in self.of(self.s2, "W7") if e.attrs["COND"] == "2"]
+        self.assertEqual([e.attrs["TAG"] for e in far], ["W7-2", "W7-3"])
+        with self.p.edit("Erase") as ed:
+            ed.remove(self.s2, far[1].id)
+        self.assertEqual(sorted(e.attrs["TAG"] for e in self.of(self.s1, "W7")
+                                if e.attrs["COND"] == "2"), ["W7-2", "W7-X"])
+        doubled = next(e for e in left if e.attrs["TAG"] == "W7-2")
+        with self.p.edit("Erase") as ed:
+            ed.remove(self.s1, doubled.id)
+        got = [e.attrs["TAG"] for sh in (self.s1, self.s2) for e in self.of(sh, "W7")
+               if e.attrs["COND"] == "2"]
+        self.assertEqual(got, ["W7-2", "W7-2"])
+        self.win.undo()
+        self.assertEqual(sorted(e.attrs["TAG"] for e in self.of(self.s1, "W7")
+                                if e.attrs["COND"] == "2"), ["W7-2", "W7-X"])
+
     def test_cut_and_paste_keeps_the_cable_ends_joined(self):
         """The owner, Dec 13 2026: "I cut and pasted the 3 cables so I could move them to the
         other side, and now my cross references don't realign": a cut pasted is moved, its

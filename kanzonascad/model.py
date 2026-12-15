@@ -1337,7 +1337,10 @@ class Text(Entity):
                 for x, y in local]
 
     def _compute_bbox(self):
-        return G.bbox_of(self.corners())
+        # (and its insertion point, its snap: a text set at its bottom sits a descent above
+        # it, out of the box, and the spatial index never found it to snap to; the long
+        # battery, 0.38, seed 9943, a 2" text F4)
+        return G.bbox_of(self.corners() + [self.pos])
 
     def distance(self, p):
         c = self.corners()
@@ -2984,6 +2987,110 @@ class Run(Composite):
         """A copy L long, p1 staying where it is."""
         (ux, uy), _n = self.axes()
         return self.copy(p2=[self.p1[0] + ux * L, self.p1[1] + uy * L])
+
+
+@_register
+class CableMark(Composite):
+    """A cable marked across its conductors' wires on a schematic, without cutting them (the
+    owner, Dec 15 2026: "How can I mark a cable if I don't use a fan in?", a 480V circuit from
+    a terminal block in the panel to a disconnect and a motor in the field, drawn as its
+    wires, a four-conductor cable in fact; asked: one mark per cable on a page, more on a
+    long run). A line from p1 to p2 across the wires, a short tick across each end, and past
+    p2 the cable's name and type, read across whichever way the line runs. The wires it
+    crosses are the cable's conductors (cablemarks.py); marks of one name are one cable.
+    height: its text's height in drawing units (paper-sized, as a dimension's)."""
+    kind = "cablemark"
+    __slots__ = ("p1", "p2", "cable", "ctype", "height", "_parts")
+
+    def __init__(self, p1, p2, cable="", ctype="", height=0.1, **kw):
+        kw.setdefault("layer", "SYMBOLS")       # (as a Fan in/out jacket)
+        super().__init__(**kw)
+        self.p1, self.p2 = _pt(p1), _pt(p2)
+        self.cable = str(cable or "").strip().upper()
+        self.ctype = str(ctype or "").strip()
+        h = float(height or 0.1)
+        self.height = h if math.isfinite(h) and h > 0 else 0.1
+        self._parts = None
+
+    def _data(self):
+        d = {"p1": list(self.p1), "p2": list(self.p2), "height": self.height}
+        if self.cable:
+            d["cable"] = self.cable
+        if self.ctype:
+            d["ctype"] = self.ctype
+        return d
+
+    @classmethod
+    def _from(cls, d):
+        return cls(d["p1"], d["p2"], d.get("cable", ""), d.get("ctype", ""),
+                   d.get("height", 0.1), layer=d.get("layer", "SYMBOLS"), color=d.get("color"),
+                   id=d.get("id"))
+
+    def name(self):
+        return "Cable " + (self.cable or "?")
+
+    def length(self):
+        return G.dist(self.p1, self.p2)
+
+    def axis(self):
+        """The unit vector from p1 to p2 (across, for a point)."""
+        L = self.length()
+        if L < 1e-12:
+            return (1.0, 0.0)
+        return ((self.p2[0] - self.p1[0]) / L, (self.p2[1] - self.p1[1]) / L)
+
+    def lines(self):
+        """Its text's lines: its name, then its type (each when it has one)."""
+        return [t for t in (self.cable, self.ctype) if t]
+
+    def label_place(self):
+        """(point, align, valign, line step) of its text past p2: beside the end of a line
+        running across (left or right of it, its lines centered on it), above or below the
+        end of one running up or down (its lines centered on it, the name nearer)."""
+        ux, uy = self.axis()
+        h = self.height
+        gap = 0.6 * h
+        q = (self.p2[0] + ux * gap, self.p2[1] + uy * gap)
+        if abs(ux) >= abs(uy):
+            return q, ("left" if ux >= 0 else "right"), "middle", -LABEL_LINE * h
+        if uy > 0:
+            return (q[0], q[1] + 0.2 * h), "center", "bottom", LABEL_LINE * h
+        return (q[0], q[1] - 0.2 * h), "center", "top", -LABEL_LINE * h
+
+    def parts(self):
+        if self._parts is None:
+            ux, uy = self.axis()
+            nx, ny = -uy, ux
+            t = 0.4 * self.height
+            out = [Line(self.p1, self.p2)]
+            for q in (self.p1, self.p2):
+                out.append(Line((q[0] - nx * t, q[1] - ny * t), (q[0] + nx * t, q[1] + ny * t)))
+            lines = self.lines()
+            if lines:
+                q, align, valign, step = self.label_place()
+                if valign == "bottom":
+                    lines = lines[::-1]       # (above the end: the name nearest it)
+                if valign == "middle":
+                    first = (q[0], q[1] - step * (len(lines) - 1) / 2.0)
+                else:
+                    first = q
+                for i, text in enumerate(lines):
+                    out.append(Text((first[0], first[1] + step * i), text, self.height, 0.0,
+                                    align, valign))
+            for e in out:
+                e.layer, e.color = self.layer, self.color
+            self._parts = out
+        return self._parts
+
+    # (snaps and grips as a line's: its ends and middle; an end grip drags that end, to cross
+    # more or fewer wires, the middle moves it)
+    _compute_snaps = Line._compute_snaps
+    grips = Line.grips
+    with_grip = Line.with_grip
+
+    def _map(self, fn, **_kw):
+        # (scaled, its text keeps its height: it is paper-sized)
+        return self.copy(p1=list(fn(self.p1)), p2=list(fn(self.p2)))
 
 
 @_register
@@ -6307,7 +6414,7 @@ def _project_order(p):
         s.number_order = None if o == order else o
 
 
-_BOM_KINDS = {"insert", "rail", "duct", "jumper"}     # (what the bill of materials reads)
+_BOM_KINDS = {"insert", "rail", "duct", "jumper", "cablemark"}    # (what the BOM reads)
 
 
 def _only_udts(op):
@@ -6496,8 +6603,14 @@ class _EditContext:
             # a cable's conductor renumbered at one end (0.37.9): its marker at the other end
             # takes the same number
             fans.sync_conductors(ed, ed.project)
-            # a jacket's Cable renamed: its markers, other jackets and arrows follow
+            # a jacket's Cable renamed: its markers, other jackets and arrows follow; the
+            # markers it moved to the new name leave their conductors of the old one, which
+            # may pair now (the long battery, 0.38, seed 9981, step 294: renamed on one sheet,
+            # the other sheet's two markers of conductor 2, WR81733-1 and WR81733-2, kept)
+            n = len(ed.ops)
             fans.sync_cable_names(ed, ed.project)
+            if len(ed.ops) > n:
+                fans.pair_left(ed, ed.project, n)
         if sheets or "insert" in kinds or "wire" in kinds or any(
                 op[0] == "settings" or (op[0] == "layer" and _named_by_device(op))
                 for op in ed.ops):

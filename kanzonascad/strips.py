@@ -82,21 +82,48 @@ def split_typed(project, typed):
 
 
 def strip_named(project, tag):
-    """The Terminal strip symbol tagged tag (the insert), or None."""
-    got = tags.find_tag(project, tag)
-    return got[1] if got is not None and is_strip_device(got[1]) else None
+    """The Terminal strip symbol tagged tag (the insert), or None: the strip even when another
+    device has the same tag (a Disconnector and a strip both CR985: the strip's terminal typed
+    as CR985-3 was placed linked to none, "No Terminal strip is tagged CR985"; the long
+    battery, 0.38, seed 10804)."""
+    tag = (tag or "").strip().upper()
+    if not tag:
+        return None
+    for s in project.sheets:
+        for e in s.inserts():
+            if is_strip_device(e) and (e.attrs.get("TAG") or "").strip().upper() == tag:
+                return e
+    return None
+
+
+def _skipped(project, skip):
+    """The (sheet id, entity id) pairs skip names: a terminal (the one its sheet holds), a
+    (sheet, id) pair, or an id (on any sheet). Ids are a sheet's own: a terminal on another
+    sheet with the same id is another terminal (the long battery, 0.38, seed 11112, step 789:
+    terminal 104 moved to TB1 took number 4, held by sheet Slot 5's terminal 104)."""
+    if skip is None:
+        return set()
+    if isinstance(skip, tuple):
+        return {(skip[0].id, skip[1])}
+    if hasattr(skip, "id"):
+        mine = {(s.id, skip.id) for s in project.sheets if s.entities.get(skip.id) is skip}
+        if mine:
+            return mine
+        skip = skip.id              # (a copy no sheet holds: its id, as before)
+    return {(s.id, skip) for s in project.sheets if skip in s.entities}
 
 
 def held(project, fp, tag, skip=None):
     """{number: [(sheet, terminal)]} of strip tag's terminals of one kind (footprints when
     fp, else schematic terminals; a terminal block of several poles holds each pole's number),
-    the terminal of id skip left out."""
+    the terminal skip left out (_skipped: a terminal, a (sheet, id) pair or an id)."""
     from .panelwiring import block_poles, terminal_block
     tag = tag.strip().upper()
     out = {}
+    left_out = _skipped(project, skip)
     for s in project.sheets:
         for e in s.inserts():
-            if e.id == skip or (e.attrs.get("TAG") or "").strip().upper() != tag:
+            if (s.id, e.id) in left_out or (e.attrs.get("TAG") or "").strip().upper() != tag:
                 continue
             if fp != (e.defn is not None and e.defn.kind == "footprint"):
                 continue
@@ -127,7 +154,7 @@ def next_number(project, ins, tag):
     footprint; the owner, Dec 2 2026: "I inserted a terminal manually and labeled it TB901.
     But even though 1-10 was already used, it didn't automatically give it 11")."""
     fp = ins.defn is not None and ins.defn.kind == "footprint"
-    return free_number(project, fp, tag, ins.id)
+    return free_number(project, fp, tag, ins)
 
 
 def looks_like_strip(typed, defn):
@@ -170,7 +197,7 @@ def typed_terminal(project, ins, attrs):
         dev = tags.find_tag(project, typed)
         if dev is not None and not is_strip_device(dev[1]):
             return attrs                # (another device's tag: not a strip's)
-        if dev is None and not held(project, fp, typed, ins.id) and \
+        if dev is None and not held(project, fp, typed, ins) and \
                 not looks_like_strip(typed, d):
             return attrs                # (no such strip yet: a tag as typed, TB901-A)
         got = (typed.upper(), next_number(project, ins, typed))
@@ -1038,6 +1065,35 @@ class Layout:
         return out
 
 
+def _keep_erased_on_jumpers(lay, kept, mine):
+    """mine (lay.kept()) with the numbers a jumper kept in the settings for terminals since
+    erased put back on it: the strip's rows don't show them, and written back they were
+    dropped, though a terminal given such a number again is meant to be on the jumper (the
+    sweep, 0.38, seed 11206, step 1455: TB3's jumper 1-2-3, its 3 erased, became 1-2 on OK
+    with nothing changed). Only while the jumper's other terminals are still on one jumper,
+    and the number isn't a row's now."""
+    stored = kept.get(lay.key)
+    if not isinstance(stored, dict):
+        stored = kept.get(TAG_KEY + lay.tag.upper())
+    if not isinstance(stored, dict) or not stored.get("jumpers"):
+        return mine
+    now = {r["num"] for r in lay.rows if r["num"]}
+    was = {r["orig"]: r["num"] for r in lay.rows if r.get("orig")}
+    js = [list(g) for g in mine.get("jumpers") or ()]
+    for g in stored["jumpers"]:
+        g = [str(n) for n in g]
+        gone = [n for n in g if n not in was and n not in now]
+        here = [was[n] for n in g if n in was and was[n]]
+        if not gone or not here:
+            continue
+        on = next((j for j in js if set(here) <= set(j)), None)
+        if on is not None:
+            on.extend(n for n in gone if n not in on)
+    if js:
+        return dict(mine, jumpers=js)
+    return mine
+
+
 def apply(ed, project, layouts):
     """The strips edited written back in one edit: the terminals' new numbers on the drawing
     (every place each is drawn) and each strip's order, spares and jumpers in the settings.
@@ -1064,7 +1120,7 @@ def apply(ed, project, layouts):
                     continue
                 ed.change(s, e.copy(attrs=dict(e.attrs, TERM=r["num"])))
                 n += 1
-        mine = lay.kept()
+        mine = _keep_erased_on_jumpers(lay, kept, lay.kept())
         if lay.key.startswith(TAG_KEY) or TAG_KEY + lay.tag.upper() in kept:
             kept.pop(TAG_KEY + lay.tag.upper(), None)
         if mine:

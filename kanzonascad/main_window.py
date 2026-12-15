@@ -581,6 +581,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self._cmd_act("term_junctions", "Terminals on &junctions", C.TerminalsOnJunctionsCmd,
                       "Terminals on junctions")
         self._cmd_act("fan", "&Fan in/out", C.FanCmd, "Fan in/out")
+        self._cmd_act("cable_mark", "Cable &mark", C.CableMarkCmd, "Cable mark")
         self._cmd_act("distribute", "Dis&tribute objects", C.DistributeCmd, "Distribute")
         self._cmd_act("trim_wire", "Trim w&ire", C.TrimWireCmd, "Trim wire")
         self._cmd_act("wire_label", "Wire number &label", C.WireLabelCmd, "Wire label")
@@ -930,7 +931,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         m = mb.addMenu("&Draw")
         for k in ("line", "polyline", "rect", "CIRCLE", "arc", "text", "mtext", "hatch", None,
                   "wire", "bus", "ladder",
-                  "wire_cross", "sig_arrows", "fan", None,
+                  "wire_cross", "sig_arrows", "fan", "cable_mark", None,
                   "dim_linear", "dim_aligned", "leader", "leader_add", "leader_remove", "dash_box",
                   "dash_poly", "detail", None, "rail",
                   "duct", "jumper"):
@@ -1101,7 +1102,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                                      split_button([a["wire_size"], a["wire_color"]]),
                                      more_button([a["del_dot"], a["clean_wires"]])]),
             ("On the wire", "large", [a["scoot"], a["align_dev"], a["term_junctions"],
-                                     a["fan"]]),
+                                     split_button([a["fan"], a["cable_mark"]])]),
             ("Numbering", "large", [a["update_numbers"], a["renumber"],
                                     more_button([a["lock_numbers"], a["num_source"]])]),
             ("Cross-references", "large", [a["trace_panel"], a["sig_arrows"], a["xref_update"],
@@ -5423,7 +5424,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if not tag or not num or (tag == (old.get("TAG") or "").strip().upper() and
                                   num == (old.get("TERM") or "").strip()):
             return attrs
-        skip = ins.id if ins is not None else None
+        skip = ins
         if ins is not None and (ins.id, tag, num) in getattr(self, "_terminal_settled", ()):
             return attrs                # (asked already, before the step: kept as typed)
         held = strips.number_taken(project, fp, tag, num, skip)
@@ -5635,7 +5636,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                   "close", "select_all", "zoom_ext", "zoom_sheet", "zoom_in", "zoom_out",
                   "sheet_add", "sheet_dup", "sheet_props", "project_props", "layers", "drafting",
                   "schematic_settings", "panel_settings", "object_color", "renumber",
-                  "update_numbers", "lock_numbers", "num_source", "sig_arrows", "fan", "stretch",
+                  "update_numbers", "lock_numbers", "num_source", "sig_arrows", "fan", "cable_mark", "stretch",
                   "xref_update", "xref_freeze", "xref_auto", "dim_linear", "dim_aligned", "dim_units", "leader", "leader_add", "leader_remove", "hatch", "mtext", "use_tb",
                   "rail", "duct", "jumper", "materials", "missing_fp", "bom", "cables", "wire_list", "terminal_list", "terminal_strips", "terminal_plan", "terminal_count", "wiring_list", "attr_vis", "wire_cross", "lay_off", "lay_iso", "lay_on",
                   "lay_lock", "lay_unlock",

@@ -79,7 +79,8 @@ def parts(project, unnumbered=True):
 def rows(project, unnumbered=True):
     """The lines of the bill of materials: [{"item", "qty", "mfr", "cat", "desc", "tags",
     "sheets", "kind"}], parts grouped by manufacturer and catalog number (those without one by
-    their block and description), then DIN rail and wire duct; numbered from 1."""
+    their block and description), then jumpers, cables marked on the wires (CABLEMARK), DIN
+    rail and wire duct; numbered from 1."""
     groups = {}
     for r in parts(project, unnumbered):
         key = (r["mfr"].upper(), r["cat"].upper()) if r["cat"] else \
@@ -96,6 +97,7 @@ def rows(project, unnumbered=True):
     lines = sorted(groups.values(), key=lambda g: (not g["cat"], g["mfr"].upper(),
                                                    g["cat"].upper(), g["desc"].upper()))
     lines += jumper_rows(project)
+    lines += cable_rows(project)
     for m in materials.rows(project):
         lines.append({"qty": m["sticks"], "mfr": m["mfr"], "cat": m["cat"],
                       "desc": "%s, %s (%s stock lengths of %s)" % (
@@ -127,6 +129,22 @@ def jumper_rows(project):
             g["qty"] += 1
             g["sheets"].add(num)
     return [groups[k] for k in sorted(groups, key=lambda k: (not k[1], k))]
+
+
+def cable_rows(project):
+    """The cables marked on the wires (CABLEMARK), a line per cable type: how many cables, their
+    names as its tags (their lengths aren't drawn: the pull list is where they're cut)."""
+    from . import cablemarks
+    groups = {}
+    for name, c in cablemarks.cables(project).items():
+        kind = c["type"] or "(no type)"
+        g = groups.setdefault(kind.upper(), {"qty": 0, "mfr": "", "cat": "",
+                                             "desc": "Cable, " + kind, "tags": [],
+                                             "sheets": set(), "kind": "cable"})
+        g["qty"] += 1
+        g["tags"].append(name)
+        g["sheets"] |= {project.sheet_number(s) for s, _m in c["marks"]}
+    return [groups[k] for k in sorted(groups)]
 
 
 def _natural(t):

@@ -1325,6 +1325,36 @@ def copies_cross(sheet, made):
     return None
 
 
+def _arrow_wires_back(ed, project, sheet, made):
+    """Cut, then Paste (a move): a source arrow put back gives its name back to the wires of
+    its destination arrows of that name (the long battery, 0.38, seed 10908: Source arrow 1126
+    cut, the wire on its Destination arrow 1126 renumbered 1024 while it was gone; pasted
+    back, the two wires one again, numbering kept 1024 and the source followed it): every
+    wire of its group, but one with a number typed on it."""
+    from .wirenums import ARROWS, group_of
+    names = {(e.attrs.get("TAG") or "").strip().upper() for e in made
+             if isinstance(e, M.Insert) and e.block == ARROWS[0]}
+    names.discard("")
+    done = set()
+    for name in sorted(names):
+        for s in project.sheets:
+            for d in list(s.inserts()):
+                if d.block != ARROWS[1] or (d.attrs.get("TAG") or "").strip().upper() != name:
+                    continue
+                for _n, q in d.pin_points():
+                    for w in s.query((q[0] - 1e-6, q[1] - 1e-6, q[0] + 1e-6, q[1] + 1e-6)):
+                        if not isinstance(w, M.Wire) or not w.touches(q) or \
+                                (s.id, w.id) in done:
+                            continue
+                        got = group_of(project, s, w)
+                        for gs, gw in (got[1] if got else [(s, w)]):
+                            done.add((gs.id, gw.id))
+                            cur = gs.entities.get(gw.id)
+                            if isinstance(cur, M.Wire) and not cur.num_lock and \
+                                    (cur.num or "").strip().upper() != name:
+                                ed.change(gs, cur.copy(num=name))
+
+
 class _LiesAlong(Exception):
     """A copied or pasted wire lies along another wire: (the copy, the wire it lies on)."""
 
@@ -1342,8 +1372,11 @@ def copies_along(sheet, made, ed=None):
     if ed is not None:
         mine |= {op[2] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and
                  op[3] is None}
-    for w in made:
-        cur = sheet.entities.get(w.id)
+    # (each of those pieces checked too: a copied terminal cut the copied wire, and the piece
+    # lying along a wire there before was a new wire, never looked at; the long battery, 0.38,
+    # seed 9933)
+    for wid in sorted(mine, key=str):
+        cur = sheet.entities.get(wid)
         if not isinstance(cur, M.Wire):
             continue
         for o in along(sheet, [tuple(q) for q in cur.points], cur.id):
@@ -1391,12 +1424,39 @@ def _drags_clear(ed, sheet, olds, line=None):
             ed.change(sheet, got)
 
 
-def _stretched_clear(ed, sheet, olds):
+class _Stranded(Exception):
+    """A step that would leave a pin without the wire it had: its edit is put back."""
+
+
+def _wired_pins(sheet, wires, only=None):
+    """{(symbol id, pin's place among its pins)} of the pins on these wires (only: of these
+    pins, those on any wire now)."""
+    out = set()
+    if only is not None:
+        for sid, j in only:
+            e = sheet.entities.get(sid)
+            if e is None:
+                continue
+            q = e.pin_points()[j][1]
+            if any(isinstance(w, M.Wire) and w.touches(q) for w in sheet.query(
+                    (q[0] - 1e-6, q[1] - 1e-6, q[0] + 1e-6, q[1] + 1e-6))):
+                out.add((sid, j))
+        return out
+    for w in wires:
+        for e in sheet.query(w.bbox()):
+            if isinstance(e, M.Insert):
+                out |= {(e.id, j) for j, (_n, q) in enumerate(e.pin_points()) if w.touches(q)}
+    return out
+
+
+def _stretched_clear(ed, sheet, olds, had=None):
     """After Stretch wrote its wires (olds: {id: the wire before}): a wire whose ends it
     stretched (not moved whole) that now runs through a symbol's pin or another wire's end
     takes a way clear of them instead (wires.stretch_ends, as a symbol's wires dragged by
     Move: the long battery, 0.30.8, seed 202611303, a wire's corner slid up through a fuse's
-    pin). The preview stays the plain stretch (no search on a mouse move)."""
+    pin). The preview stays the plain stretch (no search on a mouse move). had: {wire id:
+    what it met} before the step, of what moved with it (Scoot: a pin on its middle whose
+    symbol moved is no new pin where it now is)."""
     from .wires import stretch_ends
     for eid, old in olds.items():
         new = sheet.entities.get(eid)
@@ -1414,7 +1474,8 @@ def _stretched_clear(ed, sheet, olds):
             if all(G.dist((v[0] - u[0], v[1] - u[1]), d0) <= 1e-9
                    for u, v in zip(old.points, new.points)):
                 continue
-        got = stretch_ends(sheet, ed.project.settings, old, ends)
+        got = stretch_ends(sheet, ed.project.settings, old, ends,
+                           skip=(had or {}).get(eid, ()))
         if [tuple(q) for q in got.points] != [tuple(q) for q in new.points] and \
                 len(got.points) >= 2:
             ed.change(sheet, got)
@@ -1589,6 +1650,19 @@ class PasteCmd(Command):
                     retag_copies(self.ctx.project, sheet, placed))]
                 ids.update(e.id for e in made)
                 _cut_under(self.ctx, ed, sheet, made)
+                if self.moved:
+                    _arrow_wires_back(ed, self.ctx.project, sheet, made)
+                    # (a device cut and pasted onto another page: its tag, unless typed,
+                    # follows its new page at once, as a page renumbered does (sync_pages); it
+                    # kept page 43's X4303 on page 12 until some sheet's setting was next
+                    # changed. The sweep, 0.38, seed 11103, step 2939)
+                    from .tags import sync_children, sync_pages
+                    sync_pages(ed, self.ctx.project)
+                    # (its contacts left on the old page follow it now, before the step's end
+                    # numbers the pages: they held its old count there, page 6 kept K6001,
+                    # K6003 with K6002 gone to page xix as K25; the long battery, 0.38, seed
+                    # 9972, step 1223)
+                    sync_children(ed, self.ctx.project)
                 hit = copies_cross(sheet, made)
                 if hit:
                     raise _CrossesPin(hit)
@@ -2282,6 +2356,30 @@ def _ends_on_each_other(paths):
     return False
 
 
+def _turns_among(paths, tap, at_start):
+    """Does a bus started (or ended) on wires side by side turn among them: a wire's first (or
+    last) leg not square onto its own wire, or the legs not all heading off the same way? Its
+    corner is then inside the band of wires it starts on, so the wires double back past each
+    other and one can't reach its own (the long battery, 0.38, seed 10011, step 911: off four
+    wires 2" apart, turned 2" from the middle one, wire 2 started off its wire)."""
+    if tap is None:
+        return False
+    k = 1 if tap[0] else 0
+    ways = set()
+    for pts in paths:
+        if len(pts) < 2:
+            return True
+        a, b = (pts[0], pts[1]) if at_start else (pts[-1], pts[-2])
+        if abs(a[1 - k] - b[1 - k]) > 1e-9 or abs(b[k] - a[k]) <= 1e-9:
+            return True
+        ways.add(b[k] > a[k])
+    return len(ways) > 1
+
+
+BUS_AMONG = ("There the bus would turn among the wires side by side it starts or ends on (its "
+             "wires doubling back past each other): click farther off them")
+
+
 BUS_ALONG_WHY = "a wire of it would lie along wire %s (the two would look like one wire): " \
     "click a point that keeps it clear first"
 BUS_ALONG = "Not drawn: " + BUS_ALONG_WHY
@@ -2716,6 +2814,7 @@ class BusCmd(Command):
         self.from_wires = []            # started on a bus's open ends: its wires (_back_over_own)
         self.land_pins = []             # the pins a landed bus ends on, each wire ending on one
         self.tap_start = None           # started on wires side by side: (across, [lines])
+        self._among = False             # (its corner among them: _turns_among)
         self.first_to = None            # the end of its first click's leg or legs
         self.tap_end = None             # ...ended on them
         self.offset = (0.0, 0.0)        # started on a pin or end not the first: from it to
@@ -3568,6 +3667,8 @@ class BusCmd(Command):
         paths = self._on_pins(bus_paths(pts, self.count, self.spacing, self._flip_for(pts)))
         paths = self._onto(self._onto(paths, self.tap_start, True, pts), self.tap_end, False,
                            pts)
+        self._among = len(pts) >= 2 and (_turns_among(paths, self.tap_start, True) or
+                                         _turns_among(paths, self.tap_end, False))
         if self.ctx.project.settings.get("wire_lead", False):
             paths = [bus_leads(self.ctx.sheet(), q) for q in paths]
         return paths
@@ -3603,6 +3704,17 @@ class BusCmd(Command):
                 _bus_near_miss(sheet, paths, self.spacing if len(paths) > 1 else None)
             over = None if hit is not None or back or into or near is not None else \
                 _bus_along(sheet, paths, self.tap_start is not None)
+            # (its corner among the wires side by side it starts or ends on: said only when
+            # nothing more particular is, a wire along one of them say)
+            among = hit is None and not back and not into and near is None and \
+                over is None and not fan and self._among
+            if among:
+                self.ctx.message(BUS_AMONG)
+                if closing:
+                    self.finish()               # (Esc: nothing drawn)
+                    return
+                self._put_back()
+                return
             if hit is not None or back or into or near is not None or over is not None:
                 # (back over the wires it carries on, whichever way it was drawn: onto wires
                 # side by side too; the battery, 0.22.4, seed 468)
@@ -4659,8 +4771,10 @@ class InsertCmd(Command):
             project = self.ctx.project
             self.cands = tags.footprint_candidates(project, self.attrs.get("CAT") or d.catalog)
             from . import panelwiring, strips
+            # (any strip, also one whose tag another device has: tags.devices keeps one device
+            # per tag; seed 10804)
             if self.cands or (panelwiring.terminal_block(d) and any(
-                    strips.is_strip_device(e) for _s, e in tags.devices(project).values())):
+                    strips.is_strip_device(e) for sh in project.sheets for e in sh.inserts())):
                 self.pending, self.footprint_of = p, True
                 if not self.cands:
                     # (every device has its footprint: a terminal block's footprint can still
@@ -6540,6 +6654,104 @@ class JumperCmd(_RunCmd):
                         pitch, self._width())
 
 
+class CableMarkCmd(Command):
+    """CABLEMARK (0.38; the owner, Dec 15 2026: a 480V circuit drawn as wires from a terminal
+    block in the panel to a disconnect and a motor in the field is a four-conductor cable in
+    fact): a line drawn across a cable's conductors where they are drawn as wires, its name and
+    type past its second point (model.CableMark). Click one side of the wires, then the other;
+    then the cable's name (Enter: the next free one, W and the page; or a cable marked on
+    another page, to mark its other end), then its type (4C 12AWG; Enter: none, or the type
+    that cable has). One mark on a page names the cable there; marks of one name are one
+    cable."""
+    name, title = "CABLEMARK", "Cable mark"
+
+    def begin(self):
+        self.p1 = self.p2 = None
+        self.step = "p1"
+        self.ctx.prompt("Specify a point on one side of the cable's wires")
+
+    def _height(self):
+        return float(self.ctx.project.settings.get("tag_height", 0.1)) * self.ctx.sheet().k()
+
+    def _mark(self, p2, cable="", ctype=""):
+        return M.CableMark(self.p1, p2, cable, ctype, self._height())
+
+    def point(self, p):
+        from . import cablemarks
+        if self.step == "p1":
+            self.p1 = self.base = self.last = p
+            self.step = "p2"
+            self.ctx.prompt("Specify a point on the other side of the wires")
+            return
+        if self.step != "p2" or G.dist(self.p1, p) < 1e-6:
+            return
+        got = cablemarks.crossed(self.ctx.sheet(), self._mark(p))
+        if not got:
+            self.ctx.message("The line crosses no wire: draw it across the cable's wires")
+            return
+        self.p2, self.n = p, len(got)
+        self._ask_name()
+
+    def _ask_name(self):
+        from . import cablemarks, fans
+        project, sheet = self.ctx.project, self.ctx.sheet()
+        have = cablemarks.cables(project)
+        # (cables marked on other pages only: this mark may be their other end)
+        elsewhere = [c for c in sorted(have, key=lambda c: (len(c), c))
+                     if all(s is not sheet for s, _m in have[c]["marks"])]
+        self.offer = fans.next_cable(project, sheet)
+        self.step = "name"
+        self.ctx.prompt("%d conductor(s): the cable's name <%s>, or type one" % (
+            self.n, self.offer), [(c, c) for c in [self.offer] + elsewhere[-3:]])
+
+    def _ask_type(self):
+        from . import cablemarks
+        self.type_offer = cablemarks.cables(self.ctx.project).get(
+            self.cable, {}).get("type", "")
+        self.step = "type"
+        self.ctx.prompt("Cable %s: its type, as 4C 12AWG (Enter: %s)" % (
+            self.cable, self.type_offer or "none"), typing=True)
+
+    def text(self, s):
+        t = s.strip()
+        if self.step == "name" and t:
+            name = t.upper()
+            if " " in name or name.startswith("-") or name.endswith("-"):
+                return False
+            self.cable = name
+            self._ask_type()
+            return True
+        if self.step == "type":
+            self._add(t or self.type_offer)
+            return True
+        return False
+
+    def enter(self):
+        if self.step == "name":
+            self.cable = self.offer
+            self._ask_type()
+            return
+        if self.step == "type":
+            self._add(self.type_offer)
+            return
+        self.finish()
+
+    def _add(self, ctype):
+        e = self._mark(self.p2, self.cable, ctype)
+        with self.ctx.edit(self.title) as ed:
+            _layer_shown(self.ctx, ed, e.layer)
+            ed.add(self.ctx.sheet(), e)
+        self.ctx.message("Cable %s marked across %d wire(s)" % (e.cable, self.n))
+        self.finish()
+
+    def preview(self, p):
+        if self.step == "p2" and G.dist(self.p1, p) > 1e-6:
+            return [self._mark(p, "?")]
+        if self.step in ("name", "type"):
+            return [self._mark(self.p2, getattr(self, "cable", "") or self.offer)]
+        return []
+
+
 class DuctCmd(_RunCmd):
     """DUCT: wire duct at real size, from one end to the other. Type its size first: width x
     depth, 2x3 (inches) or 50x75mm."""
@@ -6702,13 +6914,31 @@ class ScootCmd(_TwoPoint):
             return
         olds = {e.id: sheet.entities[e.id] for e in got
                 if isinstance(e, M.Wire) and e.id in sheet.entities}
-        with self.ctx.edit(self.title) as ed:
-            # (a wire squeezed to nothing between what moves and what stays goes)
-            put_changed(ed, sheet, got)
-            # (a wire stretched by the branch moving, its end and the run beside it slid,
-            # keeps clear of the pins it would cross, as with Move and Stretch: the battery,
-            # seed 603, step 864, a run slid through a terminal block's pins)
-            _stretched_clear(ed, sheet, olds)
+        # (the pins on a stretched wire's middle whose symbols move with the branch: still
+        # on it where they go, not pins it would newly cross; the long battery, 0.38, seed
+        # 10809: an overload moving with one wire, its other pin on the middle of one leaving
+        # the branch, which then took a way round it and left it without its wire)
+        from .wires import _met
+        moving = {e.id for e in got if isinstance(e, M.Insert)}
+        had = {eid: {k for k in _met(sheet, old.points, eid) if k[0] == "pin" and
+                     k[1] in moving} for eid, old in olds.items()}
+        wired = _wired_pins(sheet, olds.values())
+        try:
+            with self.ctx.edit(self.title) as ed:
+                # (a wire squeezed to nothing between what moves and what stays goes)
+                put_changed(ed, sheet, got)
+                # (a wire stretched by the branch moving, its end and the run beside it slid,
+                # keeps clear of the pins it would cross, as with Move and Stretch: the
+                # battery, seed 603, step 864, a run slid through a terminal block's pins)
+                _stretched_clear(ed, sheet, olds, had)
+                # (and where no way kept every pin it was on, nothing moves: two symbols
+                # stacked on a slanted wire's middle, the long battery, 0.38, seed 10809)
+                if _wired_pins(sheet, (), wired) != wired:
+                    raise _Stranded()
+        except _Stranded:
+            self.ctx.message(self.STRANDS)
+            self.finish()
+            return
         self.ctx.message("Scooted %s%s" % (M.fmt_inches(abs(d)), "" if self.only else
                                            " with everything attached (%d objects)"
                                            % len(got)))
@@ -8786,6 +9016,7 @@ COMMANDS = {
     "TAGSIDE": (TagSideCmd, ["TSD"]),
     "TERMJ": (TerminalsOnJunctionsCmd, ["TJ"]),
     "FAN": (FanCmd, ["FANINOUT", "FIO"]),
+    "CABLEMARK": (CableMarkCmd, ["CMARK"]),
     "LAYOFF": (LayerOffCmd, []),
     "LAYISO": (LayerIsoCmd, []),
     "LAYON": (LayerOnCmd, []),
