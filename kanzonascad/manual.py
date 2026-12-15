@@ -1771,7 +1771,7 @@ with one contact selected), a symbol's <b>Location</b>, a terminal's <b>Wires le
 (how the wires leaving it are numbered: see Wires leaving a terminal), <b>Lock
 this tag</b> and <b>No footprint needed</b>. Then <b>Text lines</b>: for a symbol, its tag and
 each attribute it can show, with <b>Shown</b>, its <b>Text size</b> on paper, the same size
-on the drawing beside it, and its <b>Angle</b>. Leave Text size blank and the text takes its usual size, shown grayed in the
+in the drawing beside it, and its <b>Angle</b>. Leave Text size blank and the text takes its usual size, shown grayed in the
 box with whose it is: the project's Tag height (Project properties) for the tag, or its
 block's (Edit block) for an attribute, such as <i>0.06, the block's</i>. A copy brought from a
 sheet of another scale prints at another size, and the box says both: <i>0.03 (the block's
@@ -1779,7 +1779,7 @@ sheet of another scale prints at another size, and the box says both: <i>0.03 (t
 at once. It stays the same on paper when the project's Tag height or the sheet's scale
 changes; clear it to go back. Pin names keep the tag height. For a footprint, each line it can show (Tag, Part number, Description,
 Block name and its ratings) with <b>Shown</b>, its <b>Text size</b> on paper (blank: its
-block's, else the project's Footprint label height), the same size on the drawing, its
+block's, else the project's Footprint label height), the same size in the drawing, its
 <b>Angle</b> and <b>Readable</b> (Keep readable), as in its attributes window.</li>
 <li><b>Wire</b>: its <b>Wire number</b> (one wire at a time: typed, it is locked, and a number
 another wire has asks whether it is a cross-reference, as the Wire number window does),
@@ -3612,7 +3612,7 @@ to change no text at all (for a drawing imported before version 0.15.2, whose te
 marked as drawing-sized).</li>
 <li><b>Text when the scale changes</b> is a project setting a sheet can override. Project
 properties, <b>Text keeps its printed size when a sheet's scale changes</b> (ticked to start):
-ticked, texts, tags, attributes, footprint labels and dimensions grow or shrink on the drawing
+ticked, texts, tags, attributes, footprint labels and dimensions grow or shrink in the drawing
 so they print the same size; unticked, they keep their size in the drawing and print bigger or
 smaller with the symbols and footprints around them. A sheet can choose its own in Sheet
 properties, <b>Text, when the scale changes</b> (As the project, Keeps its printed size, or
