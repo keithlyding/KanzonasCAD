@@ -10,7 +10,8 @@ from PySide6.QtWidgets import (QDialog, QFormLayout, QLineEdit, QComboBox, QSpin
                                QHBoxLayout, QPushButton, QInputDialog,
                                QMessageBox, QDoubleSpinBox, QLabel, QHeaderView,
                                QCheckBox, QTabWidget, QWidget, QTreeWidget,
-                               QTreeWidgetItem, QAbstractItemView)
+                               QTreeWidgetItem, QAbstractItemView, QListWidget,
+                               QListWidgetItem)
 
 from . import model as M
 
@@ -1483,6 +1484,17 @@ def _swatch(color):
     return QIcon(pm)
 
 
+def layer_places(project, name):
+    """[(sheet, [ids of its objects on layer name])]: the sheets holding any, in the
+    project's order, then the title block (Layers' Where used)."""
+    out = []
+    for s in project.sheets + [project.title_block]:
+        ids = [e.id for e in s.entities.values() if e.layer == name]
+        if ids:
+            out.append((s, ids))
+    return out
+
+
 class LayersDialog(QDialog):
     """Add, rename, recolor, hide and lock layers (each change is one undoable step). With
     wires_only, the wire layers alone (New makes one), as a part of another window
@@ -1524,10 +1536,12 @@ class LayersDialog(QDialog):
         row = QHBoxLayout()
         buttons = [("New", self._new), ("Rename", self._rename), ("Color...", self._color),
                    ("Delete", self._delete), ("Select unused", self._select_unused),
+                   ("Where used...", self._where_used),
                    ("Set current", self._set_current), ("Wire layers...", self._wire_layers)]
         if wires_only:
             buttons = [(("Add preset..." if lab == "Wire layers..." else lab), slot)
-                       for lab, slot in buttons if lab != "Set current"]
+                       for lab, slot in buttons if lab not in ("Set current", "Where used...")]
+        self.goto = None        # (Where used: (sheet id, layer) to go to once it closes)
         for label, slot in buttons:
             b = QPushButton(label)
             b.setObjectName("layers_" + label.lower().replace(" ", "_").strip("."))
@@ -1545,7 +1559,8 @@ class LayersDialog(QDialog):
                       "the layer's wires or not (control power, say). Wire layers adds the "
                       "480 V, 120 V, 24 VDC and Ethernet ones. "
                       "Select several (Ctrl or Shift) to delete them together; Select unused "
-                      "picks the empty ones.")
+                      "picks the empty ones. Where used lists the sheets holding a layer's "
+                      "objects: Go shows one with them selected.")
         if wires_only:
             note.setText("The layers wires go on. New makes one; Add preset adds the 480 V, "
                          "120 V, 24 VDC and Ethernet ones. Double-click AWG or Wire color to "
@@ -1767,6 +1782,48 @@ class LayersDialog(QDialog):
             for e in s.entities.values():
                 out[e.layer] = out.get(e.layer, 0) + 1
         return out
+
+    def _where_used(self):
+        """The sheets (and the title block) holding objects on the selected layer, with how
+        many on each; Go (or a double-click) closes Layers and shows that sheet with them
+        selected (main_window.layers_dialog)."""
+        name = self._name()
+        if name is None:
+            QMessageBox.information(self, "Layers", "Select a layer first.")
+            return
+        places = layer_places(self.project, name)
+        if not places:
+            QMessageBox.information(self, "Layers", "Nothing is on %s." % name)
+            return
+        d = QDialog(self)
+        d.setWindowTitle("Where %s is used" % name)
+        v = QVBoxLayout(d)
+        v.addWidget(QLabel("Objects on %s:" % name))
+        lst = QListWidget()
+        lst.setObjectName("where_used_list")
+        for sheet, ids in places:
+            if sheet is self.project.title_block:
+                where = "Title block"
+            else:
+                where = ("Sheet %s  %s" % (self.project.sheet_number(sheet), sheet.title or "")
+                         ).rstrip()
+            it = QListWidgetItem("%s: %d object%s" % (where, len(ids),
+                                                     "" if len(ids) == 1 else "s"))
+            it.setData(Qt.UserRole, sheet.id)
+            lst.addItem(it)
+        lst.setCurrentRow(0)
+        v.addWidget(lst)
+        box = QDialogButtonBox(QDialogButtonBox.Cancel)
+        go = box.addButton("Go", QDialogButtonBox.AcceptRole)
+        go.setObjectName("where_used_go")
+        box.accepted.connect(d.accept)
+        box.rejected.connect(d.reject)
+        lst.itemDoubleClicked.connect(lambda _it: d.accept())
+        v.addWidget(box)
+        d.resize(380, 260)
+        if d.exec() and lst.currentItem() is not None:
+            self.goto = (lst.currentItem().data(Qt.UserRole), name)
+            self.accept()
 
     def _select_unused(self):
         used = self._usage()
@@ -2696,7 +2753,7 @@ def cables_dialog(parent, project, folder):
     it lands in each location; Save as CSV... and Save as PDF... (a page per run). What's typed
     is kept with the project in one undoable step (OK). True when changed."""
     from . import pull
-    from PySide6.QtWidgets import QListWidget, QListWidgetItem, QSplitter, QWidget
+    from PySide6.QtWidgets import QSplitter
     rs, unplaced = pull.runs(project)
     cables = {r["key"]: pull.cable(project, r["key"]) for r in rs}
     dlg = QDialog(parent)

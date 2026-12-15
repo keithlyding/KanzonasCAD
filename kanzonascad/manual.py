@@ -316,6 +316,12 @@ whether to delete them too, with everything on them, or keep them. Layer 0 alway
 one Undo brings it all back. The Layer box on the Home and Panel tabs picks the current layer;
 with objects selected, picking a layer moves them to it. The Schematic tab's box is the
 <b>wire layer</b> box (below).</li>
+<li><b>Where used...</b> (in Layers...): finds a layer's objects. Select the layer and click
+it: it lists every sheet holding objects on that layer, and the title block, with how many on
+each. Pick one and click <b>Go</b> (or double-click it): Layers closes and that sheet is
+shown, zoomed to those objects, with them selected (the title block opens in its own tab, as
+Edit title block does). A layer that is off is turned on first (Undo turns it off again); a
+locked layer's objects are shown but not selected.</li>
 </ul>
 
 <h2 id="colors-and-layers">Colors and layers</h2>

@@ -2565,6 +2565,56 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.CHECKED["Line type of a wire set, its number and ends kept"] += 1
         BC.CHECKED["Line type set"] += 1
 
+    def op_layer_where_used():
+        # (0.38.2: Layers' Where used, the owner, Dec 2026: "I have a layer that's used
+        # somewhere but I can't find it") a layer's places worked out here from every object:
+        # the sheets holding any, in order, with their objects; then one gone to as Go does:
+        # that sheet shown, those objects selected (none when the layer is locked) and all in
+        # view; a layer that was off turned on in one step, nothing else changed
+        nonlocal s
+        from PySide6.QtCore import QPointF
+        from kanzonascad import dialogs
+        used = sorted({e.layer for sh in p.sheets for e in sh.entities.values()
+                       if e.layer in p.layers})
+        if not used:
+            return
+        name = rnd.choice(used)
+        want = [(sh, sorted(e.id for e in sh.entities.values() if e.layer == name))
+                for sh in p.sheets + [p.title_block]]
+        want = [(sh, ids) for sh, ids in want if ids]
+        got = [(sh, sorted(ids)) for sh, ids in dialogs.layer_places(p, name)]
+        assert got == want, "Where used for %s: %s, not %s" % (
+            name, [(sh.title, ids) for sh, ids in got], [(sh.title, ids) for sh, ids in want])
+        BC.CHECKED["Where used lists a layer's sheets"] += 1
+        sh, ids = rnd.choice([w for w in want if w[0] is not p.title_block])
+        if rnd.random() < 0.25:
+            lay = p.layers[name].to_dict()
+            with p.edit("Layer") as ed:
+                ed.layer(name, lay, dict(lay, visible=False))
+        was = p.layers[name]
+        ents = {x.id: {k: e.to_dict() for k, e in x.entities.items()} for x in p.sheets}
+        n = len(p.undo_stack)
+        win.go_to_layer(sh.id, name)
+        s = v.sheet()
+        assert s is sh, "Where used went to %r, not %r" % (s.title, sh.title)
+        assert p.layers[name].visible, "Where used left %s off" % name
+        assert len(p.undo_stack) == n + (0 if was.visible else 1), \
+            "Where used: %d steps" % (len(p.undo_stack) - n)
+        assert dict(p.layers[name].to_dict(), visible=True) == \
+            dict(was.to_dict(), visible=True), "Where used changed more of the layer"
+        assert {x.id: {k: e.to_dict() for k, e in x.entities.items()}
+                for x in p.sheets} == ents, "Where used changed objects"
+        assert v.sel == (set() if was.locked else set(ids)), \
+            "Where used selected %d, not %d" % (len(v.sel), 0 if was.locked else len(ids))
+        c0, c1 = v.to_world(QPointF(0, v.height())), v.to_world(QPointF(v.width(), 0))
+        tol = 1e-6 * max(1.0, abs(c0[0]), abs(c0[1]), abs(c1[0]), abs(c1[1]))
+        for i in ids:
+            b = s.entities[i].bbox()
+            assert (b[0] >= c0[0] - tol and b[1] >= c0[1] - tol and b[2] <= c1[0] + tol
+                    and b[3] <= c1[1] + tol), \
+                "Where used: %r on %s not in view" % (s.entities[i], name)
+        BC.CHECKED["Where used shows a layer's objects"] += 1
+
     def op_layer_print():
         # (0.36.7: a layer shown but not printed, the owner, Dec 10 2026: "Am I able to make a
         # layer visible but not printable?") a layer's Print switched, as a user clicks it in
@@ -13785,7 +13835,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_print_revision, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_layer_where_used, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
