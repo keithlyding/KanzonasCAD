@@ -6876,9 +6876,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
             alone = not any(c.block == wirenums.ARROWS[0] and c.id != pick[0].id and
                             (c.attrs.get("TAG") or "").strip().upper() == old
                             for sh in p.sheets for c in sh.inserts())
+            # (a source with no name pairs no destination by name, unnamed ones included;
+            # the sweep, 0.38, seed 11705, step 1322: a source on Roman page i with no name,
+            # three unnamed destinations elsewhere expected to take 1916)
             dests = [(sh, c.id) for sh in p.sheets for c in sh.inserts()
                      if c.block == wirenums.ARROWS[1] and (
-                         c.attrs.get("FROM") == link or alone and not c.attrs.get("FROM") and
+                         c.attrs.get("FROM") == link or alone and old and
+                         not c.attrs.get("FROM") and
                          (c.attrs.get("TAG") or "").strip().upper() == old)]
             others = wirenums.others_numbered(p, s, renum, value) if value.strip() else []
             win.ask_cross_reference = lambda num, where: asked.append(num) or how

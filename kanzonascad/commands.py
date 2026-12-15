@@ -2356,6 +2356,30 @@ def _ends_on_each_other(paths):
     return False
 
 
+def _turns_among(paths, tap, at_start):
+    """Does a bus started (or ended) on wires side by side turn among them: a wire's first (or
+    last) leg not square onto its own wire, or the legs not all heading off the same way? Its
+    corner is then inside the band of wires it starts on, so the wires double back past each
+    other and one can't reach its own (the long battery, 0.38, seed 10011, step 911: off four
+    wires 2" apart, turned 2" from the middle one, wire 2 started off its wire)."""
+    if tap is None:
+        return False
+    k = 1 if tap[0] else 0
+    ways = set()
+    for pts in paths:
+        if len(pts) < 2:
+            return True
+        a, b = (pts[0], pts[1]) if at_start else (pts[-1], pts[-2])
+        if abs(a[1 - k] - b[1 - k]) > 1e-9 or abs(b[k] - a[k]) <= 1e-9:
+            return True
+        ways.add(b[k] > a[k])
+    return len(ways) > 1
+
+
+BUS_AMONG = ("There the bus would turn among the wires side by side it starts or ends on (its "
+             "wires doubling back past each other): click farther off them")
+
+
 BUS_ALONG_WHY = "a wire of it would lie along wire %s (the two would look like one wire): " \
     "click a point that keeps it clear first"
 BUS_ALONG = "Not drawn: " + BUS_ALONG_WHY
@@ -2790,6 +2814,7 @@ class BusCmd(Command):
         self.from_wires = []            # started on a bus's open ends: its wires (_back_over_own)
         self.land_pins = []             # the pins a landed bus ends on, each wire ending on one
         self.tap_start = None           # started on wires side by side: (across, [lines])
+        self._among = False             # (its corner among them: _turns_among)
         self.first_to = None            # the end of its first click's leg or legs
         self.tap_end = None             # ...ended on them
         self.offset = (0.0, 0.0)        # started on a pin or end not the first: from it to
@@ -3642,6 +3667,8 @@ class BusCmd(Command):
         paths = self._on_pins(bus_paths(pts, self.count, self.spacing, self._flip_for(pts)))
         paths = self._onto(self._onto(paths, self.tap_start, True, pts), self.tap_end, False,
                            pts)
+        self._among = len(pts) >= 2 and (_turns_among(paths, self.tap_start, True) or
+                                         _turns_among(paths, self.tap_end, False))
         if self.ctx.project.settings.get("wire_lead", False):
             paths = [bus_leads(self.ctx.sheet(), q) for q in paths]
         return paths
@@ -3677,6 +3704,17 @@ class BusCmd(Command):
                 _bus_near_miss(sheet, paths, self.spacing if len(paths) > 1 else None)
             over = None if hit is not None or back or into or near is not None else \
                 _bus_along(sheet, paths, self.tap_start is not None)
+            # (its corner among the wires side by side it starts or ends on: said only when
+            # nothing more particular is, a wire along one of them say)
+            among = hit is None and not back and not into and near is None and \
+                over is None and not fan and self._among
+            if among:
+                self.ctx.message(BUS_AMONG)
+                if closing:
+                    self.finish()               # (Esc: nothing drawn)
+                    return
+                self._put_back()
+                return
             if hit is not None or back or into or near is not None or over is not None:
                 # (back over the wires it carries on, whichever way it was drawn: onto wires
                 # side by side too; the battery, 0.22.4, seed 468)

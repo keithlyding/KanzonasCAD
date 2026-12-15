@@ -2014,8 +2014,10 @@ through that symbol), it goes on drawing and the command line says why.
 carries that bus on: each wire joins its own, keeping its layer. <b>Start it on wires side by
 side</b> (on the middle of one of three phases running across the sheet) and it drops one wire
 off each, the first off the farthest back, each with a dot where it leaves its own (a click
-that would take one of them along one of those wires is refused: two wires drawn as one); <b>end it
-on them</b> (the last click on one of them, the bus arriving square) and each wire lands on its
+that would take one of them along one of those wires is refused: two wires drawn as one; so is
+a corner among them, the wires doubling back past each other: click farther off them); <b>end it
+on them</b> (the last click on one of them, the bus arriving square, its last corner clear of
+them) and each wire lands on its
 own, the first on the first it meets, crossing the others, and the bus is done: a vertical
 3-phase bus onto horizontal L1, L2, L3. Started anywhere else, it uses the last bus's count and spacing (the same on paper on a sheet of another scale; 3 wires,
 1/2 inch to start): type <b>N</b> (or just the number) for how many, then how far apart (1/2

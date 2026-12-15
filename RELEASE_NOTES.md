@@ -45,6 +45,9 @@ build fails without them.
 - A cable's two ends with different names pair as soon as a marker sharing one of those names
   is erased, or a third marker of that conductor moves to another cable (a jacket renamed on
   one sheet).
+- A bus started or ended on wires side by side no longer turns among them, its wires doubling
+  back past each other and one left off its own wire: that click is refused, and the command
+  line says to click farther off them.
 
 ## 0.37.19
 
