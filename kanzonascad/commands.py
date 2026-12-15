@@ -3975,30 +3975,31 @@ class MakeBlockCmd(Command):
                 ins = M.Insert(
                     pname, self.base_pt, defn=pdef,
                     attrs=tags.new_attrs(project, sheet, pdef, {}),
-                    tag_h=project.settings.get("tag_height") * sheet.k()
-                    if pdef.kind == "symbol" else None,
+                    tag_h=project.settings.get("tag_height") *
+                    project.text_factor(sheet, defn=pdef) if pdef.kind == "symbol" else None,
                     layer=self.ents[0].layer if self.ents else "0")
                 show = M.label_to_start(project.settings, pdef)
                 if pdef.kind == "footprint" and show:
                     # (its label as a footprint placed shows it: its tag to start, "?" until
                     # it has one; Project properties, New footprints show)
-                    ins = ins.copy(label=show, tag_h=self._label_h())
+                    ins = ins.copy(label=show, tag_h=self._label_h(pdef))
                 ins = ed.add(sheet, ins)
             self.ctx.set_selection({ins.id})
         self.ctx.message("Saved %s %s to your library" % (
             "symbol" if d["kind"] == "symbol" else "footprint", defn.name))
         self.finish()
 
-    def _label_h(self):
-        """A footprint label's height on this sheet (Panel settings' size on paper)."""
+    def _label_h(self, defn=None):
+        """A footprint label's height on this sheet (Panel settings' size on paper), for a
+        copy of block defn (its text's rule, Project.text_factor)."""
         return float(self.ctx.project.settings.get("fp_label_height", 0.08)) * \
-            self.ctx.sheet().k()
+            self.ctx.project.text_factor(self.ctx.sheet(), defn=defn)
 
     def _label_above(self, defn):
         """A footprint's label spot to start (Enter): just above the middle of its top edge,
         in the block's coordinates."""
         x0, _y0, x1, y1 = defn.extents()
-        return ((x0 + x1) / 2, y1 + 0.75 * self._label_h())
+        return ((x0 + x1) / 2, y1 + 0.75 * self._label_h(defn))
 
     def _rail_under(self, defn):
         """Where the DIN rail under the drawing crosses it, on the sheet: the middle of the
@@ -4326,7 +4327,8 @@ class InsertCmd(Command):
         # (either way along the run, the one whose tag and number lie on fewer wires: the
         # owner, Dec 2026, a terminal on the right of the ladder had its tag over the rungs)
         from .tagside import clearest
-        tag_h = self.ctx.project.settings.get("tag_height") * sheet.k()
+        tag_h = self.ctx.project.settings.get("tag_height") * \
+            self.ctx.project.text_factor(sheet, defn=d)
         cands = []
         for t in (turn, (turn + 180.0) % 360.0):
             w = M.Insert(d.name, (0.0, 0.0), t, 1.0, self.mirror, {}, d).to_world(mid)
@@ -4643,7 +4645,8 @@ class InsertCmd(Command):
 
     def _make(self, p, defn, mirror=None, attrs=None, angle=None):
         layer = "SYMBOLS" if self.defn.kind == "symbol" else "PANEL"
-        tag_h = self.ctx.project.settings.get("tag_height") * self.ctx.sheet().k() \
+        tag_h = self.ctx.project.settings.get("tag_height") * \
+            self.ctx.project.text_factor(self.ctx.sheet(), defn=defn) \
             if self.defn.kind == "symbol" else None
         return M.Insert(defn.name, p, self.angle if angle is None else angle, 1.0,
                         self.mirror if mirror is None else mirror,
@@ -4915,7 +4918,7 @@ class InsertCmd(Command):
                 show = M.label_to_start(project.settings, defn)
                 if show:
                     ins = ins.copy(label=show, tag_h=float(project.settings.get(
-                        "fp_label_height", 0.08)) * sheet.k())
+                        "fp_label_height", 0.08)) * project.text_factor(sheet, defn=defn))
                 from .panelwiring import terminal_block
                 if terminal_block(defn) and not any(a["attr"] == "TERM"
                                                     for a in defn.attr_texts):
@@ -4985,7 +4988,7 @@ class DashBoxCmd(Command):
         _ask_and_add_box(self, M.DashBox.from_corners(self.first, p, height=self._height()))
 
     def _height(self):
-        return float(self.ctx.project.settings.get("tag_height", 0.1)) * self.ctx.sheet().k()
+        return float(self.ctx.project.settings.get("tag_height", 0.1)) * self.ctx.sheet().text_k()
 
     def preview(self, p):
         if self.first is None or abs(p[0] - self.first[0]) < 1e-9 or \
@@ -5046,7 +5049,7 @@ class DashPolygonCmd(Command):
         _ask_and_add_box(self, M.DashPolygon(pts, height=self._height()))
 
     def _height(self):
-        return float(self.ctx.project.settings.get("tag_height", 0.1)) * self.ctx.sheet().k()
+        return float(self.ctx.project.settings.get("tag_height", 0.1)) * self.ctx.sheet().text_k()
 
     def preview(self, p):
         if not self.points:
@@ -5125,7 +5128,8 @@ class LadderCmd(Command):
     def _ladder(self, rungs):
         k = self.ctx.sheet().k()
         return M.Ladder(self.a, self.b, rungs, self.spacing, self.first,
-                        height=float(self.ctx.project.settings.get("tag_height", 0.1)) * k)
+                        height=float(self.ctx.project.settings.get("tag_height", 0.1)) *
+                        self.ctx.sheet().text_k())
 
     def text(self, s):
         k = s.strip().upper()
@@ -6036,7 +6040,7 @@ class DimLinearCmd(Command):
         self.ctx.prompt("Specify first extension line origin")
 
     def _height(self):
-        return float(self.ctx.project.settings.get("dim_height", 0.1)) * self.ctx.sheet().k()
+        return float(self.ctx.project.settings.get("dim_height", 0.1)) * self.ctx.sheet().text_k()
 
     def _units(self):
         return M.dim_units(self.ctx.project.settings.get("dim_units", "decimal"))
@@ -6330,7 +6334,7 @@ class LeaderCmd(Command):
         self.ctx.prompt("Specify the arrow's point")
 
     def _height(self):
-        return float(self.ctx.project.settings.get("dim_height", 0.1)) * self.ctx.sheet().k()
+        return float(self.ctx.project.settings.get("dim_height", 0.1)) * self.ctx.sheet().text_k()
 
     def point(self, p):
         if self.step != "points":
@@ -8916,8 +8920,7 @@ class DetailCmd(Command):
 
     def _detail(self, p):
         sheet = self.ctx.sheet()
-        k = sheet.k()
-        h = float(self.ctx.project.settings.get("tag_height", 0.1)) * k
+        h = float(self.ctx.project.settings.get("tag_height", 0.1)) * sheet.text_k()
         return M.Detail(self.shape, self.box, p, self.ratio / sheet.scale, height=h)
 
     def _place(self, p):
@@ -8933,7 +8936,7 @@ class DetailCmd(Command):
                              "title block")
             return
         det = self._detail(p)
-        h = float(project.settings.get("tag_height", 0.1)) * src.k()
+        h = float(project.settings.get("tag_height", 0.1)) * src.text_k()
         with self.ctx.edit(self.title) as ed:
             link = details.new_link(project)
             lt = details.free_letter(project)

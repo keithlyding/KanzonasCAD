@@ -37,6 +37,7 @@ _cache = {"sig": None, "by_sheet": {}, "aims": {}}
 def _signature(project):
     return (tuple((s.uid, s.version, project.sheet_number(s), s.size, s.scale, s.cols, s.rows,
                    s.col_start, s.row_start) for s in project.sheets),
+            tuple(s.text_scale_k for s in project.sheets),
             project.zone_format, project.settings.get("xref_height"),
             project.settings.get("xref_device", True),
             tuple(s.xref_device for s in project.sheets),
@@ -268,7 +269,7 @@ def _worked_out(project):
                     children.setdefault(dev, []).append((s, e))
     out = {s.id: [] for s in project.sheets}
     aims = {s.id: [] for s in project.sheets}       # (beside out: where each one leads)
-    hk = {s.id: h * s.k() for s in project.sheets}     # (paper height on scaled sheets)
+    hk = {s.id: h * s.text_k() for s in project.sheets}     # (paper height on scaled sheets)
     joined = {s.id: _joined(project, s)[1] for s in project.sheets}
     key = _order(project)
     for dev, (s, parent) in index.items():

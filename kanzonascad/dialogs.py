@@ -4,7 +4,7 @@ settings. Every change they make goes through one undoable Edit."""
 import math
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPixmap
+from PySide6.QtGui import QColor, QDoubleValidator, QIcon, QPixmap
 from PySide6.QtWidgets import (QDialog, QFormLayout, QLineEdit, QComboBox, QSpinBox,
                                QDialogButtonBox, QVBoxLayout, QTableWidget, QTableWidgetItem,
                                QHBoxLayout, QPushButton, QInputDialog,
@@ -329,6 +329,18 @@ def sheet_properties(parent, project, sheet):
     worder.setToolTip("The order wire numbers go in on this sheet: the tags' numbering order "
                       "(along the wires too), or across and down")
     form.addRow("Wire numbers in", worder)
+    ptext = QComboBox()
+    ptext.setObjectName("sheet_paper_text")
+    ptext.addItem("As the project (%s)" % ("keeps its printed size" if bool(
+        project.settings.get("paper_text", True)) else "keeps its size in the drawing"), None)
+    ptext.addItem("Keeps its printed size", True)
+    ptext.addItem("Keeps its size in the drawing", False)
+    _combo_for(ptext, [s.paper_text for s in sheets])
+    ptext.setToolTip("When this sheet's scale changes: texts, tags, attributes, footprint "
+                     "labels and dimensions grow or shrink so they print the same size, or "
+                     "keep their size in the drawing and print bigger or smaller with what is "
+                     "drawn")
+    form.addRow("Text, when the scale changes", ptext)
     sspot = QComboBox()
     sspot.setObjectName("sheet_num_spot")
     sspot.addItem("As the project (%s)" % SPOT_NAMES[project.num_spot(None)].lower(), None)
@@ -339,6 +351,22 @@ def sheet_properties(parent, project, sheet):
                      "upright), or in line: in the wire, with a gap round the number. A wire "
                      "can choose its own (Properties)")
     form.addRow("Wire numbers placed", sspot)
+    # (the owner, Dec 15 2026: "set the wire number and wire gauge and wire label size from
+    # the project settings. Overridable on each sheet")
+    wire_hs = {}
+    for key, label, where in (("wire_number_height", "Wire number height", "Project properties"),
+                              ("wire_gauge_height", "Gauge label height", "Project properties"),
+                              ("fp_wire_label_height", "Terminal wire label height",
+                               "Panel settings")):
+        box = QLineEdit()
+        box.setObjectName("sheet_" + key)
+        box.setValidator(QDoubleValidator(0.0, 10.0, 4, box))
+        varies = _line_for(box, ["%g" % getattr(s, key) if getattr(s, key) else ""
+                                 for s in sheets],
+                           "As the project (%g)" % project.wire_text_height(None, key))
+        box.setToolTip("Inches on paper on this sheet; blank: the project's (%s)" % where)
+        wire_hs[key] = (box, varies)
+        form.addRow(label + " (on paper)", box)
     srefs = QComboBox()
     srefs.setObjectName("sheet_referencing")
     srefs.addItem("As the project (%s)" % ("ladder" if project.settings.get("referencing") ==
@@ -480,7 +508,17 @@ def sheet_properties(parent, project, sheet):
         common["title"] = title.text().strip()
     if not (loc_varies and not loc.text().strip()):
         common["location"] = loc.text().strip()
+    for key, (box, varies) in wire_hs.items():
+        txt = box.text().strip()
+        if varies and not txt:
+            continue                    # (each sheet keeps its own)
+        try:
+            v = float(txt) if txt else 0.0
+        except ValueError:
+            continue                    # (a lone "." or "-": nothing typed to set)
+        common[key] = v if v > 0 else None
     for key, box in (("kind", kind), ("number_order", order), ("wire_order_tags", worder),
+                     ("paper_text", ptext),
                      ("num_spot", sspot),
                      ("referencing", srefs), ("roman", sroman), ("tap_style", stap),
                      ("show_border", shows["show_border"]),
@@ -931,6 +969,15 @@ def project_properties(parent, project, tab=0):
     worder.setToolTip("Unticked, wire numbers go across and down even on a sheet numbered along "
                       "the wires; a sheet can choose otherwise in its Sheet properties")
     form.addRow("", worder)
+    ptext = QCheckBox("Text keeps its printed size when a sheet's scale changes")
+    ptext.setObjectName("paper_text")
+    ptext.setChecked(bool(st.get("paper_text", True)))
+    ptext.setToolTip("Ticked: texts, tags, attributes, footprint labels and dimensions grow or "
+                     "shrink on the drawing when a sheet's scale changes, so they print the "
+                     "same size. Unticked: they keep their size in the drawing and print "
+                     "bigger or smaller with what is drawn. On every sheet that doesn't choose "
+                     "its own (Sheet properties, or the Sheet scale window)")
+    form.addRow("", ptext)
     taps = QComboBox()
     taps.setObjectName("tap_numbers")
     for key, label in (("suffix", "The wire's number with -1, -2, -3 (2007-1, 2007-2...)"),
@@ -1351,6 +1398,7 @@ def project_properties(parent, project, tab=0):
     settings["wire_num_spot"] = pspot.currentData()
     settings["number_order"] = porder.currentData()
     settings["wire_order_tags"] = worder.isChecked()
+    settings["paper_text"] = ptext.isChecked()
     settings["tap_numbers"] = taps.currentData()
     settings["terminal_numbers"] = terms.currentData()
     settings["hole_order"] = hole_order.currentData()

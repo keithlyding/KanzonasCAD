@@ -182,6 +182,7 @@ def _footprint_key(e, devs, dev_tags, strip_tags):
 def _signature(project):
     return (tuple((s.uid, s.version) for s in project.sheets), wirenums.enabled(project),
             label_height(project),
+            tuple((s.fp_wire_label_height, s.text_scale_k) for s in project.sheets),
             tuple((n, lay.awg, lay.wire_color) for n, lay in project.layers.items()),
             # (a jumper kept or a block's holes changed: the labels of its holes, 0.32)
             repr(project.settings.get(strips.SETTING)),
@@ -346,7 +347,7 @@ class Wiring:
         out = []
         if labels_on(sheet):
             from . import holes
-            h = label_height(self.project) * sheet.k()
+            h = self.project.wire_text_height(sheet, HEIGHT) * sheet.text_k()
             # (a terminal block of several poles is one symbol, each pole a row of its own: a
             # pole's footprints take the row of the pole's number, never another pole's; the
             # sweep, 0.36, seed 8808: pole 1 jumpered, pole 2's footprints lost their labels)

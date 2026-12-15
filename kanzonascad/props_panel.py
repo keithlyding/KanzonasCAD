@@ -63,6 +63,16 @@ KIND_NAMES = {"symbol": "Symbol", "footprint": "Footprint", "block": "Block", "w
               "cablemark": "Cable mark", "picture": "Picture", "wirecross": "Wire crossing"}
 
 
+# what a text, tag or label does when its sheet's scale changes (0.38.1: M.own_rule)
+KEEP_CHOICES = (("Automatic", "auto"), ("Keeps its printed size", "print"),
+                ("Keeps its size in the drawing", "drawing"))
+KEEP_TIP = ("What its text does when the sheet's scale changes. Automatic: as its block says "
+            "(Block properties), else as its sheet says (Sheet properties, else Project "
+            "properties); text that came with a DXF or DWG keeps its size in the drawing. "
+            "Keeps its printed size: it grows or shrinks in the drawing so it prints the same "
+            "size. Keeps its size in the drawing: it prints bigger or smaller with the drawing")
+
+
 class Field:
     """One property: its key (the widget's name is "prop_" + key), label, widget kind ("text",
     "size": a paper size or blank, "number", "check", "choice", "info"), how it reads an
@@ -180,6 +190,16 @@ def general_fields(project):
         ed.change(s, cur.copy(dash={"bylayer": None, "continuous": 0.0}.get(
             value, M.DASH_PAPER * k)))
 
+    def keep_get(e):
+        if not M.has_text(e):
+            return NA
+        return {None: "auto", True: "print", False: "drawing"}[e.keep]
+
+    def keep_put(ed, s, cur, value):
+        want = {"auto": None, "print": True, "drawing": False}[value]
+        if cur.keep is not want:
+            ed.change(s, cur.copy(keep=want))
+
     return [
         Field("kind", "Kind", "info", kind_name),
         Field("layer", "Layer", "choice", lambda e: e.layer, put_layer, choices=layers,
@@ -192,6 +212,8 @@ def general_fields(project):
               tip="ByLayer: its layer's line type (Layers); or its own: drawn whole, or "
                   "dashed (1/16 inch dashes and gaps on paper, as a symbol's link between "
                   "poles). A wire, line, polyline, arc or circle, in a drawing or a block"),
+        Field("keep", "When the scale changes", "choice", keep_get, keep_put,
+              choices=KEEP_CHOICES, tip=KEEP_TIP),
         Field("x", "Position X", "number", pos_get(0), pos_put(0), suffix=" in",
               decimals=POS_DECIMALS,
               tip="Where it is on the sheet, in drawing inches (its insertion point)"),
@@ -339,6 +361,39 @@ def _source_size(project, e, n):
         if a["attr"] == n:
             return a["height"]
     return NA
+
+
+DRAWING_HI = 100000.0
+DRAWING_TIP = ("How tall it is in the drawing, in the sheet's own inches: its printed height "
+               "times the sheet's scale (0.08 on paper is 0.16 on a 1:2 sheet). Type either "
+               "one and the other follows")
+
+
+def drawing_size(key, title, sheet, paper_put, paper_get, paper_blank, whose):
+    """A text line's size on the drawing beside its size on paper (the owner, Dec 15 2026: "I
+    want to be able to see and also edit both, and then when I edit one, the other one
+    automatically converts"): its own size on paper times its copy's drawing inches per paper
+    inch (label_k, else the sheet's); blank, as on paper: the size it is drawn at without one
+    (paper_blank: on paper, at the sheet's scale) and whose that is."""
+    k = sheet.k() or 1.0
+
+    def per(e):
+        return e.label_k or k
+
+    def get(e):
+        v = paper_get(e)
+        if v is NA or not v:
+            return v
+        return round(v * per(e), 4)
+
+    def put(ed, s, cur, value):
+        paper_put(ed, s, cur, value / per(cur) if value else None)
+    blank = "%g, %s" % (round(paper_blank * k, 4), whose) if isinstance(
+        paper_blank, float) else whose
+    return Field(key, title, "size", get, put, blank=blank, row=title,
+                 tip="The same size on the drawing, in the sheet's own inches: on paper times "
+                     "the sheet's scale (0.08 on paper is 0.16 on a 1:2 sheet). Type either "
+                     "one and the other follows; blank: as on paper")
 
 
 def size_blank(on_paper, source, whose):
@@ -593,6 +648,11 @@ def symbol_lines(win, project, sheet, ents):
                          tip="Text size on paper for this copy. Blank: the project's Tag "
                              "height (Project properties) for its tag, or its block's (Edit "
                              "block) for an attribute, the same printed at any sheet scale"))
+        drawn = {_text_size(e, sheet, n) for e in ents if n in e.shown_names()}
+        out.append(drawing_size(
+            "dwg_size_" + n, title, sheet, size_put,
+            lambda e, n=n, key=key: e.label_sizes.get(key) if n in e.shown_names() else NA,
+            next(iter(drawn)) if len(drawn) == 1 else NA, whose))
         out.append(Field("angle_" + n, title, "number",
                          lambda e, n=n: round(e.attr_angle(n), 2) % 360.0
                          if n in e.shown_names() else NA,
@@ -649,6 +709,9 @@ def footprint_lines(win, project, sheet, ents):
             blank = "%g, Panel settings'" % proj_h
         else:
             blank = "the block's"
+        blank_whose = blank.split(", ", 1)[-1]
+        heights = {round(e.label_height(k) / (sheet.k() or 1.0), 4) for e in ents}
+        drawn_fp = next(iter(heights)) if len(heights) == 1 else NA
         out += [
             Field("label_" + k, title, "check", lambda e, k=k: k in M.label_keys(e.label),
                   shown_put, row=title, tip="Shown on it (ticked)"),
@@ -656,6 +719,8 @@ def footprint_lines(win, project, sheet, ents):
                   lambda e, key=key: e.label_sizes.get(key), size_put, blank=blank, row=title,
                   tip="Its text size on paper on this copy; blank: its block's (Block "
                       "properties), else Panel settings' Footprint label height"),
+            drawing_size("dwg_label_size_" + key, title, sheet, size_put,
+                         lambda e, key=key: e.label_sizes.get(key), drawn_fp, blank_whose),
             Field("label_angle_" + key, title, "number",
                   lambda e, key=key: round(e.attr_angle("@" + key), 2) % 360.0,
                   _angle_put(win, project, key, label=True), lo=0.0, hi=359.99, step=90.0,
@@ -805,10 +870,12 @@ def text_fields(win, project, sheet, ents):
             ed.change(s, cur.copy(text=value))
 
     def height_get(e):
-        return round(e.height / (1.0 if e.fixed else k), 4)
+        return round(e.height / k, 4)
 
     def height_put(ed, s, cur, value):
-        h = value * (1.0 if cur.fixed else k)
+        drawing_put(ed, s, cur, value * k)
+
+    def drawing_put(ed, s, cur, h):
         if abs(cur.height - h) > 1e-12:
             ed.change(s, cur.copy(height=h))
     out = []
@@ -818,8 +885,12 @@ def text_fields(win, project, sheet, ents):
         out.append(Field("mtext", "Text", "info",
                          lambda e: " / ".join(e.text.splitlines()) or "",
                          tip="Double-click it to edit its lines where it is"))
-    out.append(Field("height", "Height (on paper)", "number", height_get, height_put,
-                     lo=0.001, hi=100.0, step=0.025, suffix=" in"))
+    out.append(Field("height", "Height (printed)", "number", height_get, height_put,
+                     lo=0.001, hi=100.0, step=0.025, suffix=" in",
+                     tip="How tall it prints. Height (in the drawing) follows it"))
+    out.append(Field("dwg_height", "Height (in the drawing)", "number",
+                     lambda e: round(e.height, 4), drawing_put, lo=0.001, hi=DRAWING_HI,
+                     step=0.025 * k, suffix=" in", tip=DRAWING_TIP))
     return out + style_fields(win, project, sheet, ents)
 
 
@@ -916,7 +987,9 @@ def dash_fields(win, project, sheet, ents):
         return 1.0 if e.fixed else k
 
     def text_h_put(ed, s, cur, value):
-        h = value * per(cur)
+        text_dwg_put(ed, s, cur, value * k)
+
+    def text_dwg_put(ed, s, cur, h):
         if abs(cur.note_height() - h) > 1e-12:
             ed.change(s, cur.copy(text_h=h))
 
@@ -933,10 +1006,13 @@ def dash_fields(win, project, sheet, ents):
               choices=tuple((M.NOTE_JUSTIFY_NAMES[c], c) for c in M.NOTE_JUSTIFY),
               tip="Where its note sits inside it: top, middle or bottom; left, center or "
                   "right"),
-        Field("dash_text_h", "Text height (on paper)", "number",
-              lambda e: round(e.note_height() / per(e), 4), text_h_put, lo=0.001, hi=100.0,
+        Field("dash_text_h", "Text height (printed)", "number",
+              lambda e: round(e.note_height() / k, 4), text_h_put, lo=0.001, hi=100.0,
               step=0.025, suffix=" in", tip="Its note's and its tag's height on paper; its "
-              "dashes keep their length"),
+              "dashes keep their length. Text height (in the drawing) follows it"),
+        Field("dwg_dash_text_h", "Text height (in the drawing)", "number",
+              lambda e: round(e.note_height(), 4), text_dwg_put, lo=0.001, hi=DRAWING_HI,
+              step=0.025 * k, suffix=" in", tip=DRAWING_TIP),
         Field("dash_weight", "Line thickness (on paper)", "size",
               lambda e: round(e.weight / per(e), 4) if e.weight else None, weight_put,
               blank="thin", tip="How thick its dashes print, in inches on paper (0.02 is "
@@ -1313,7 +1389,7 @@ class PropsPanel(QWidget):
                     w.setMinimumWidth(64)
                 rows[f.row].addWidget(w, 0 if isinstance(w, _Check) else 1)
             if title == "Text lines":
-                head = QLabel("Shown, text size, angle" + (", keep readable" if any(
+                head = QLabel("Shown, text size printed, in the drawing, angle" + (", keep readable" if any(
                     f.key.startswith("label_readable_") for f, _v, _x in fs) else "") +
                     " (hold the mouse over one for more)")
                 head.setWordWrap(True)

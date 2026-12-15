@@ -3,7 +3,7 @@ it to every page in that same step, not put back at some later edit of a part it
 sweep, 0.33, seed 7501: a second page set to 1:60 on its own went back to 1:1 when Update
 numbers retagged parts, the devices drawn on it fell in other zones, and Update numbers run
 again numbered them in another order). The page's own change is kept as it was made: a text on
-it kept its size in drawing units with "Text and dimensions keep their size on paper" off."""
+it kept its size in drawing units with "Text and dimensions keep their printed size" off."""
 import unittest
 
 from tests.util import APP, window

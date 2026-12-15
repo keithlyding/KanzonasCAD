@@ -77,7 +77,7 @@ class HideShowTest(unittest.TestCase):
         before = self.heights(f)
         self.assertEqual(before, {"tag": 0.8, "cat": 0.32})
         self.show(f, "")
-        # (Sheet scale, "Text and dimensions keep their size on paper" off: nothing changes)
+        # (Sheet scale, "Text and dimensions keep their printed size" off: nothing changes)
         scalefit.apply(self.p, self.s, "", 0.5, paper_text=False)
         self.show(f, "tag,cat")
         self.assertEqual(self.heights(f), before)

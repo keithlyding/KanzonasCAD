@@ -776,6 +776,15 @@ nobody understands).
     dot gives one dot; Add attribute refuses a pattern as a name; the manual in steps.
   - **A cable marker's Cable typed** (0.37.19; the owner: "I still wasn't able to change the
     cable number"): in the Properties panel and the marker's window; its name follows.
+  - **Text heights** (0.38.1; the owner, Dec 15 2026: "I want to be able to see and also edit
+    both, and then when I edit one, the other one automatically converts"; "Properties, sheet
+    overidable, and block overridable"): Height (printed) and Height (in the drawing), linked;
+    Text when the scale changes for the project, a sheet, a block and an object, the most
+    particular winning; wire label heights per sheet; a copy placed after a scale change sized
+    as the copies already there; older projects' tags sized in the drawing asked about once.
+  - **Next, 0.38.2** (the owner, Dec 15 2026: "Push the security update to 38.2 but don't do it
+    by itself"): ezdwg 0.24.0 (#282) with Layers..., **Where used** (each sheet holding a
+    layer's objects, with a count; picking one goes there and selects them).
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

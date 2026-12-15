@@ -259,14 +259,17 @@ def place(ed, project, sheet, circuit, at, angle=0.0, scale=1.0):
 def _sized(project, sheet, e):
     """A symbol's tag, a footprint's label, at the heights this project gives them on this
     sheet (the circuit may have been saved when they were others, or from another project),
-    as Insert places them."""
+    as Insert places them: a symbol's tag sized on paper even when it came without (a
+    user-defined type's alternative, udts.add_alternative, or a circuit saved before tags
+    were: the owner's project, Dec 15 2026, its copies printed smaller than those placed)."""
     st = project.settings
-    if e.defn is not None and e.defn.kind == "symbol" and (e.tag_h or e.label_sizes):
-        out = e.copy(tag_h=float(st.get("tag_height", 0.1)) * sheet.k(),
-                     label_k=sheet.k() if e.label_sizes else None)
+    if e.defn is not None and e.defn.kind == "symbol" and not e.fixed:
+        tk = project.text_factor(sheet, e)
+        out = e.copy(tag_h=float(st.get("tag_height", 0.1)) * tk,
+                     label_k=tk if e.label_sizes else None)
     elif e.defn is not None and e.defn.kind == "footprint" and (e.label or e.tag_h):
-        out = e.copy(tag_h=float(st.get("fp_label_height", 0.08)) * sheet.k(),
-                     label_k=sheet.k())
+        tk = project.text_factor(sheet, e)
+        out = e.copy(tag_h=float(st.get("fp_label_height", 0.08)) * tk, label_k=tk)
     else:
         return e
     out.id = None

@@ -297,14 +297,17 @@ def outside(project, sheet):
     return misfit_at(project, sheet, sheet.scale)
 
 
-def misfit_at(project, sheet, scale, room_=None, shift=None, paper_text=True):
+def misfit_at(project, sheet, scale, room_=None, shift=None, paper_text=None):
     """outside() as it would be at `scale` (what is drawn as it will be there: box_at), in
     room_ ((area, tb): the sheet turned; room() when None), with the whole drawing moved by
     shift ((dx, dy) real inches; None: where it is), worked out without changing the sheet.
     Fit, the Sheet scale window and turning a sheet move the drawing only when this isn't
     None: up to 0.31 they asked whether the whole drawing's box lay beside the title block,
     and moved a drawing at the left and top right, nothing on the title block, that fit
-    where it was (the owner, Dec 2026: "Don't move if it fits")."""
+    where it was (the owner, Dec 2026: "Don't move if it fits"). paper_text None: as the
+    sheet says (Project.paper_text)."""
+    if paper_text is None:
+        paper_text = project.paper_text(sheet)
     box = box_at(sheet, scale, paper_text)
     if box is None:
         return None
@@ -457,10 +460,13 @@ def centering(box, scale, area, tb):
     return None
 
 
-def fit_for(project, sheet, room_=None, named=None, paper_text=True):
+def fit_for(project, sheet, room_=None, named=None, paper_text=None):
     """(name, scale) Fit picks for a sheet: from what is drawn (as it will be at each scale
     tried: box_at), or, with nothing drawn, from its cabinet size (front and side). None when
-    there is neither. room_: (area, tb) to fit in (the Sheet scale window's, turned)."""
+    there is neither. room_: (area, tb) to fit in (the Sheet scale window's, turned).
+    paper_text None: as the sheet says (Project.paper_text)."""
+    if paper_text is None:
+        paper_text = project.paper_text(sheet)
     area, tb = room(project, sheet) if room_ is None else room_
     named = bool(sheet.scale_name) if named is None else named
     if drawing_box(sheet) is None:
@@ -505,11 +511,18 @@ def turned_offset(project, sheet, rotation, scale=None):
 
 
 def apply(project, sheet, name, scale, cabinet=False, center=False, rotation=None,
-          paper_text=True):
+          paper_text=None):
     """Give a sheet a scale in one undoable edit, with (when cabinet isn't False) its cabinet
     size, (rotation) the sheet turned, and (center) what is drawn moved to the middle of the
     room it fits best at that scale (turned, what is drawn is kept on the page anyway).
-    Returns (dx, dy) moved, or None."""
+    paper_text: whether its texts keep their size on paper, kept as the sheet's own choice
+    when it isn't what it has (Sheet scale's box); None: as the sheet says
+    (Project.paper_text). Returns (dx, dy) moved, or None."""
+    own = sheet.paper_text
+    if paper_text is not None and paper_text != project.paper_text(sheet):
+        own = paper_text                # (kept: the sheet stays as it was left)
+    if paper_text is None:
+        paper_text = project.paper_text(sheet)
     rotation = sheet.rotation if rotation is None else rotation % 360
     turn = rotation != sheet.rotation
     moved = None
@@ -522,9 +535,12 @@ def apply(project, sheet, name, scale, cabinet=False, center=False, rotation=Non
         moved = turned_offset(project, sheet, rotation, scale)
     changes = abs(scale - sheet.scale) > 1e-12 or name != sheet.scale_name
     new_cab = M._cabinet(cabinet) if cabinet is not False else sheet.cabinet
-    if not changes and new_cab == sheet.cabinet and not moved and not turn:
+    if not changes and new_cab == sheet.cabinet and not moved and not turn and \
+            own == sheet.paper_text:
         return None
     with project.edit("Rotate sheet" if turn and not changes else "Sheet scale") as ed:
+        if own != sheet.paper_text:
+            ed.sheet_meta(sheet, paper_text=own)
         if turn:
             ed.sheet_meta(sheet, rotation=rotation)
         if changes:

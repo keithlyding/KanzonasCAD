@@ -3105,6 +3105,17 @@ def _hole_rows(project):
     return [(g, r) for g in holes.cached(project) for r in g.rows for _place in r.places]
 
 
+def label_h(project, sheet, key, default):
+    """A wire label's height in the drawing on a sheet (0.38.1, the owner, Dec 15 2026: wire
+    number, gauge and terminal wire label heights "Overridable on each sheet", and wire labels
+    shrinking with the blocks on a sheet whose text keeps its size in the drawing): the sheet's
+    own height on paper, else the project's, times the drawing inches per paper inch its text
+    was sized at (its scale's, or the scale it had when its text stopped following it)."""
+    own = getattr(sheet, key, None) if key else None
+    paper = float(own) if own else float(project.settings.get(key, default) or default)
+    return paper * (sheet.text_scale_k or sheet.k())
+
+
 def panel_wiring_right(project):
     """(0.28) The device wiring list and the terminal wire labels as the drawing says, worked
     out here from every wire and pin (not strips.py's nets or wirenums' groups): wires joined
@@ -3379,7 +3390,7 @@ def panel_wiring_right(project):
         if not s.terminal_labels:
             assert not got, "terminal labels on a panel sheet with them off"
             continue
-        h = panelwiring.label_height(project) * s.k()
+        h = label_h(project, s, panelwiring.HEIGHT, panelwiring.label_height(project))
         want_l = collections.Counter()
         spots = []
         unsure_here = False
