@@ -100,6 +100,9 @@ class Base(unittest.TestCase):
         self.win.settings.remove(updates.PENDING_KEY)
 
     def tearDown(self):
+        left = [w.windowTitle() for w in APP.topLevelWidgets()
+                if isinstance(w, QDialog) and w.isVisible()]
+        self.assertEqual(left, [], "a window left open")
         self.win._close_update_notice()
         self.win.settings.setValue("update_skip", "")
         self.win.settings.remove(updates.PENDING_KEY)
@@ -114,6 +117,9 @@ class Base(unittest.TestCase):
             dlg.show()
             APP.processEvents()
             boxes.append(self.describe_box(dlg))
+            # (closed as exec would leave it: shown boxes left open were found by the next
+            # file's tests looking for their own window, on Windows: 0.38.1's build)
+            dlg.hide()
             return QDialog.Rejected
         with mock.patch.object(QDialog, "exec", exec_):
             self.win._checker().handle(releases() if data is None else data, manual)

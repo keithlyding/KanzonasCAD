@@ -6,6 +6,26 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.38.1
+
+**New**
+- Text heights both ways: the Properties panel shows a text's Height (printed), how tall it
+  prints, and Height (in the drawing), in the sheet's own inches. Type either and the other
+  follows. The same for dashed box notes and symbol and footprint text lines.
+- Text when the scale changes: keep its printed size, or keep its size in the drawing. Set it
+  for the project (Project properties), override it per sheet (Sheet properties), per block
+  (Block properties) or per object (Properties). The most particular choice wins.
+- Wire number, gauge label and terminal wire label heights can be set per sheet in Sheet
+  properties (blank: the project's).
+
+**Fixed**
+- A symbol placed, the sheet's scale changed, and the same symbol placed again now has the same
+  text size as the first.
+- Wire numbers, gauge labels and cross-references follow the sheet's text setting, so they
+  match the rest of the text on a sheet whose text keeps its size in the drawing.
+- Projects with symbol tags sized in the drawing (some placed from circuits before this
+  version) ask once, when opened, whether to make them match the project's Tag height.
+
 ## 0.38
 
 **New**

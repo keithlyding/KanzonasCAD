@@ -2077,7 +2077,7 @@ def _arrow(ed, project, at, defn, name):
     from .model import Insert, Layer, ADAPTIVE, ensure_block
     s, q, d = at
     d2 = ensure_block(ed, project, defn)
-    tag_h = project.settings.get("tag_height", 0.1) * s.k()
+    tag_h = project.settings.get("tag_height", 0.1) * project.text_factor(s, defn=d2)
     ins = Insert(d2.name, q, math.degrees(math.atan2(d[1], d[0])) % 360.0, 1.0, False,
                  {"TAG": name}, d2, tag_h, layer="SYMBOLS")
     if ins.layer not in project.layers:
@@ -2128,13 +2128,14 @@ def labels(project, sheet):
     # In this case, it's covering a cross reference". They change with other sheets too)
     from . import xrefs
     refs = tuple(tuple(x) for x in xrefs.shown(project, sheet))
-    sig = (sheet.version, sheet.scale, project.settings.get("wire_number_height", 0.08),
+    sig = (sheet.version, sheet.scale, sheet.text_k(),
+           project.wire_text_height(sheet, "wire_number_height"),
            ends_at, tuple(sorted(n for n, lay in project.layers.items() if lay.tag_numbers)),
            refs, project.num_spot(sheet))
     if got is not None and got[0] == sig:
         return got[1]
     k = sheet.k()
-    h = float(project.settings.get("wire_number_height", 0.08)) * k
+    h = project.wire_text_height(sheet, "wire_number_height") * sheet.text_k()
     roots = _sheet_groups(sheet)
     parts = {}
     for w in sheet.wires():
@@ -2490,8 +2491,8 @@ def gauge_labels(project, sheet):
         return []
     shown = {n: lay.wire_label() for n, lay in project.layers.items()
              if lay.wire_label() and lay.gauge_shown}
-    h = float(project.settings.get("wire_number_height", 0.08)) * sheet.k()
-    gh = float(project.settings.get("wire_gauge_height", 0.06)) * sheet.k()
+    h = project.wire_text_height(sheet, "wire_number_height") * sheet.text_k()
+    gh = project.wire_text_height(sheet, "wire_gauge_height") * sheet.text_k()
     every = project.settings.get("wire_gauge_each", "group") == "each"
     colors = bool(project.settings.get("wire_color_shown", False))
     sig = (sheet.version, sheet.scale, h, gh, tuple(sorted(shown.items())), every, colors,

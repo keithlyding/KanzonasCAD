@@ -254,12 +254,20 @@ class ScaledSheetTest(Base):
         # saved and opened: the same
         q = M.Project.from_dict(json.loads(json.dumps(self.p.to_dict())))
         self.assertEqual(texts(q.sheet_by_id(panel.id).entities[fp.id]), texts(e))
-        # the project's height changed: on paper, its sheet's scale times it
+        # the project's height changed: on paper, times the sheet's text scale (0.38.1: the
+        # sheet kept its text's size at 1:4, so its text is drawn as at 1:2, as a footprint
+        # placed there now is)
+        self.assertEqual(panel.text_k(), 2.0)
         with self.p.edit("height") as ed:
             ed.project_settings({"fp_label_height": 0.1})
         e = panel.entities[fp.id]
         self.assertEqual({k: round(t.height, 9) for k, t in e.label_texts()},
-                         {"tag": 0.48, "HP": 0.8, "VOLTS": 0.4})
+                         {"tag": 0.24, "HP": 0.4, "VOLTS": 0.2})
+        with self.p.edit("placed") as ed:
+            put = ed.add(panel, self.now().copy(id=None, tag_h=0.1 * panel.text_k(),
+                                                     label_k=None))
+        self.assertEqual({k: round(t.height, 9) for k, t in put.label_texts()},
+                         {"tag": 0.24, "HP": 0.2, "VOLTS": 0.2})
 
 
 class DialogTest(Base):

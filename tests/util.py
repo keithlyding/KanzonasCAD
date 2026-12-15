@@ -43,12 +43,21 @@ def _simplify_unanswered(self, count, show):
     return None
 
 
+def _size_tags_unanswered(self, project, found):
+    """MainWindow.ask_size_tags with nobody to answer (the question asked when a project with
+    tags sized in the drawing is opened would wait for ever): neither, nothing changed. A test
+    of it answers it (win.ask_size_tags = ..., or its .real, the window's own question)."""
+    return None
+
+
 def window():
     from kanzonascad.main_window import MainWindow
     if not getattr(MainWindow, "_asks_guarded", False):
         MainWindow._asks_guarded = True
         MainWindow.ask_terminal_taken = _terminal_unanswered
         MainWindow.ask_simplify = _simplify_unanswered
+        _size_tags_unanswered.real = MainWindow.ask_size_tags
+        MainWindow.ask_size_tags = _size_tags_unanswered
         MainWindow.ask_tag_digits = _no_answer(MainWindow.ask_tag_digits)
         MainWindow.ask_wire_digits = _no_answer(MainWindow.ask_wire_digits)
     # (each test's window starts with the panels where a new install has them: a window closed

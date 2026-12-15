@@ -1867,6 +1867,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                     self.set_read_only(d, why)
                 self._put_back_kinds(d)
                 self._link_orphans(d)
+                self._size_tags(d)
         except Exception as ex:
             QMessageBox.warning(self, APP, "Couldn't open %s:\n%s" % (path, ex))
             return None
@@ -1911,6 +1912,47 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                   "back)" % (len(got), "" if one else "s", "" if one else "s",
                              "its" if one else "their", "" if one else "s", ", ".join(names)),
                   15000)
+
+    def _size_tags(self, d):
+        """A project opened with symbol copies whose tag isn't sized on paper (M.unsized_tags):
+        asked once whether to make them match (the owner, Dec 15 2026: "Yes it should fix my
+        copies", asked rather than done, as another's drawing may have them on purpose). No
+        is kept in the project, so it isn't asked again."""
+        p = d.project
+        if p.settings.get("tag_sizes_asked") or is_read_only(p):
+            return
+        found = M.unsized_tags(p)
+        if not found:
+            return
+        got = self.ask_size_tags(p, found)
+        if got is None:
+            return
+        if got:
+            with p.edit("Size symbol tags on paper") as ed:
+                M.size_tags(ed, p, found)
+            self._say("%d symbol tag%s sized on paper (Undo takes it back)" % (
+                len(found), "" if len(found) == 1 else "s"), 12000)
+        else:
+            with p.edit("Leave symbol tags as they are") as ed:
+                ed.project_settings({"tag_sizes_asked": True})
+
+    def ask_size_tags(self, project, found):
+        """_size_tags' question: True for Make them match, False for Leave them (kept, not
+        asked again), None for neither (nothing changed, asked at the next open)."""
+        names = sorted({e.attrs.get("TAG") or e.block for _s, e in found})
+        shown = ", ".join(names[:6]) + (", ..." if len(names) > 6 else "")
+        h = float(project.settings.get("tag_height", 0.1))
+        box = QMessageBox(QMessageBox.Question, APP, (
+            "%d symbol tag%s in this project print%s at another size than the rest (%s): "
+            "%s sized in the drawing, not on paper.\n\nMake %s match the project's Tag height "
+            "(%g in on paper)? Undo takes it back." % (
+                len(found), "" if len(found) == 1 else "s", "s" if len(found) == 1 else "",
+                shown, "it is" if len(found) == 1 else "they are",
+                "it" if len(found) == 1 else "them", h)), QMessageBox.NoButton, self)
+        yes = box.addButton("Make them match", QMessageBox.AcceptRole)
+        box.addButton("Leave them", QMessageBox.RejectRole)
+        box.exec()
+        return box.clickedButton() is yes
 
     def _put_back_kinds(self, d):
         """A project opened that lost a symbol or footprint to one of the other kind with
@@ -3692,7 +3734,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             self._label_checks()
             return 0
         sheet = v.sheet()
-        h = float(v.project.settings.get("fp_label_height", 0.08)) * sheet.k()
+        h = float(v.project.settings.get("fp_label_height", 0.08))
         if which and on is None:
             on = not all(which in M.label_keys(e.label) for e in fps)
         with v.project.edit("Footprint label") as ed:
@@ -3705,7 +3747,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 elif not on and which in keys:
                     keys.remove(which)
                 if ",".join(keys) != e.label:
-                    ed.change(sheet, e.copy(label=",".join(keys), tag_h=e.tag_h or h))
+                    ed.change(sheet, e.copy(label=",".join(keys), tag_h=e.tag_h or
+                                            h * v.project.text_factor(sheet, e)))
         self._say("%d footprint(s) %s" % (
             len(fps), ("show their %s" if on else "don't show their %s") %
             M.LABEL_NAMES[which].lower() if which else "show no label"))
@@ -4578,7 +4621,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             new = new.copy(label=",".join(shown["extra"]))
         if "label" in shown:
             new = new.copy(label=shown["label"], tag_h=ins.tag_h or float(
-                project.settings.get("fp_label_height", 0.08)) * sheet.k())
+                project.settings.get("fp_label_height", 0.08)) * project.text_factor(sheet, ins))
         for n, ang in shown.get("angles", {}).items():
             new = new.with_attr_angle(n, ang)
         for n, ang in shown.get("label_angles", {}).items():
