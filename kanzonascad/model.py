@@ -6072,8 +6072,7 @@ class Project:
         for s in sheets:
             if s.id in got:
                 seen[str(s.id)] = self.sheet_revision(s)
-        self.rev_marks = {"colors": {k: v for k, v in colors.items()
-                                     if k in seen.values()}, "sheets": seen}
+        self.rev_marks = {"colors": colors, "sheets": seen}
         if not self.is_modified():
             self.saved_at = -1
 
