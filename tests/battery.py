@@ -12856,7 +12856,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             c = (e.attrs.get("COND") or "").strip()
             tag = (e.attrs.get("TAG") or "").strip()
             want[(sh.id, e.id)] = (new.upper(), ("%s-%s" % (new.upper(), c))
-                                   if tag.upper() == "%s-%s" % (old, c).upper() else tag)
+                                   if tag.upper() == ("%s-%s" % (old, c)).upper() else tag)
         v.show_sheet(sh.id)
         s = v.sheet()
         v.set_selection({e.id for e in pick})
