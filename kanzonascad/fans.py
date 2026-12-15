@@ -548,6 +548,7 @@ def sync_conductors(ed, project):
     the numbers typed as letters kept their names, so the ends still didn't pair)."""
     changed = {}
     touched = {}
+    freed = set()
     for op in ed.ops:
         if op[0] == "ent" and op[4] is None and isinstance(op[3], dict) and \
                 op[3].get("block") == MARKER:
@@ -558,6 +559,12 @@ def sync_conductors(ed, project):
             cable, n = (a.get("CABLE") or "").strip().upper(), (a.get("COND") or "").strip()
             if cable and n:
                 touched.setdefault((cable, n), set()).add(cable + "-")
+            # (its name, shared with a marker of another cable, is that one's alone now: that
+            # one's conductor may pair; W2-2 on a marker of W1 kept W2's G end and its other
+            # end, named W2-2, apart, the long battery, 0.38, seed 11301, step 2251)
+            t = (a.get("TAG") or "").strip().upper()
+            if t:
+                freed.add(t)
             continue
         if op[0] != "ent" or not isinstance(op[4], dict) or op[4].get("block") != MARKER:
             continue
@@ -574,6 +581,14 @@ def sync_conductors(ed, project):
             changed[(op[1], op[2])] = (cable, old, new, (a.get("TAG") or "").strip().upper())
         if (old != new or was != cable) and new and cable:
             touched.setdefault((cable, new), set()).update({cable + "-", was + "-"})
+    if freed:
+        for s in project.sheets:
+            for e in s.inserts():
+                if e.block == MARKER and (e.attrs.get("TAG") or "").strip().upper() in freed:
+                    cable = (e.attrs.get("CABLE") or "").strip().upper()
+                    n = (e.attrs.get("COND") or "").strip()
+                    if cable and n:
+                        touched.setdefault((cable, n), set()).add(cable + "-")
     if changed:
         _renumber(ed, project, changed)
     if touched:

@@ -1656,8 +1656,13 @@ class PasteCmd(Command):
                     # follows its new page at once, as a page renumbered does (sync_pages); it
                     # kept page 43's X4303 on page 12 until some sheet's setting was next
                     # changed. The sweep, 0.38, seed 11103, step 2939)
-                    from .tags import sync_pages
+                    from .tags import sync_children, sync_pages
                     sync_pages(ed, self.ctx.project)
+                    # (its contacts left on the old page follow it now, before the step's end
+                    # numbers the pages: they held its old count there, page 6 kept K6001,
+                    # K6003 with K6002 gone to page xix as K25; the long battery, 0.38, seed
+                    # 9972, step 1223)
+                    sync_children(ed, self.ctx.project)
                 hit = copies_cross(sheet, made)
                 if hit:
                     raise _CrossesPin(hit)

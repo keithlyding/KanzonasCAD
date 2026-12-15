@@ -40,6 +40,10 @@ build fails without them.
   another symbol's pin lying between its own.
 - OK in the Terminal strips window with nothing changed no longer drops from a jumper the
   number of a terminal erased from it (a terminal given that number again is on the jumper).
+- A device cut and pasted onto another page takes its contacts' tags with it at once, so the
+  next device of the page it left takes the free number (with tags numbered automatically).
+- A cable's two ends with different names pair as soon as a marker sharing one of those names
+  is erased.
 
 ## 0.37.19
 
