@@ -3532,7 +3532,7 @@ def renamed_block(defn, name):
 # besides these, any attribute it has by its own name (a linked device's ratings: HP, VOLTS)
 LABELS = {"tag": "TAG", "cat": "CAT", "desc": "DESC", "name": None}
 LABEL_NAMES = {"tag": "Tag", "cat": "Part number", "desc": "Description", "name": "Block name"}
-_LABEL_ATTR = re.compile(r"^[A-Z][A-Z0-9_]*$")
+_LABEL_ATTR = ATTR_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")   # (an attribute's name)
 LABEL_LINE = 1.35               # a label's lines apart, in text heights
 
 
@@ -3604,12 +3604,22 @@ def join_parts(pattern):
 
 def join_value(pattern, attrs):
     """A joined line's text: its pattern with each {NAME} the attribute's value ("?" for one
-    empty while another has one); None when all are empty (no line, as an empty rating)."""
+    empty while another has one); None when all are empty (no line, as an empty rating).
+    A value ending in what the pattern puts after it isn't doubled: IPNET 192.168.1. in
+    {IPNET}.{IPHOST} gives 192.168.1.21, not 192.168.1..21 (the owner's project, Dec 15 2026,
+    its networks typed with their dot)."""
     parts = join_parts(pattern)
     vals = {k: (attrs.get(k) or "").strip() for k in parts}
     if not any(vals.values()):
         return None
-    return _JOIN_PART.sub(lambda m: vals.get(m.group(1).upper()) or "?", pattern)
+
+    def put(m):
+        v = vals.get(m.group(1).upper()) or "?"
+        after = m.string[m.end():m.end() + 1]
+        if after and after != "{" and not after.isalnum() and v != "?" and v.endswith(after):
+            v = v[:-1]
+        return v
+    return _JOIN_PART.sub(put, pattern)
 
 
 def clean_label_joins(joins):
@@ -4033,13 +4043,21 @@ class Insert(Entity):
         # (a footprint's attribute shown as a line of its label is drawn there, at the label's
         # size, not also at its spot: the owner, Dec 8 2026, IPA on a 1:8 panel was 0.01")
         on_label = set(label_keys(self.label)) if d.kind == "footprint" else set()
-        # (and the attributes a shown joined line is made of: IPNET and IPHOST under IP)
-        for key in list(on_label):
-            if key in d.label_joins:
+        # (and the attributes a shown joined line is made of: IPNET and IPHOST under IP; on a
+        # symbol too, under its tag or at a spot of its own in the block, since 0.37.19: the
+        # owner's PLC, Dec 15 2026, its two addresses each drawn as two texts)
+        shown = set(on_label)
+        if d.label_joins:
+            spots = {a["attr"] for a in d.attr_texts}
+            shown |= (set(self.extra_keys()) | spots) - self.hidden
+        for key in shown:
+            if key in d.label_joins and join_value(d.label_joins[key], self.attrs):
                 on_label.update(join_parts(d.label_joins[key]))
         for a in d.attr_texts:
             name = a["attr"]
-            if not self.attrs.get(name, "") or name in self.hidden or name in on_label:
+            val = join_value(d.label_joins[name], self.attrs) if name in d.label_joins else \
+                self.attrs.get(name, "")
+            if not val or name in self.hidden or name in on_label:
                 continue
             at = self.attr_at.get(name)
             if at:

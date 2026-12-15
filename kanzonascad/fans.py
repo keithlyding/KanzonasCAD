@@ -23,6 +23,26 @@ def name_of(cable, n):
     return "%s-%s" % (cable, n)
 
 
+def cable_typed(ins, attrs):
+    """attrs of a cable marker whose Cable was typed (the Properties panel or its window): the
+    name in capitals, as Fan in/out gives it, and its name following when it was still the old
+    cable's and its conductor's (W101-3 becomes W200-3; a name typed stays). Its other end
+    pairs with it by Cable and Conductor (sync_conductors). Anything else: attrs as given."""
+    if not is_marker(ins) or "CABLE" not in attrs:
+        return attrs
+    old = (ins.attrs.get("CABLE") or "").strip().upper()
+    new = (attrs.get("CABLE") or "").strip().upper()
+    if new == (attrs.get("CABLE") or "") and new == old:
+        return attrs
+    out = dict(attrs, CABLE=new)
+    n = (attrs.get("COND") or ins.attrs.get("COND") or "").strip()
+    tag = (attrs.get("TAG") or "").strip()
+    if new and new != old and tag.upper() == (ins.attrs.get("TAG") or "").strip().upper() and \
+            tag.upper() == name_of(old, n).upper():
+        out["TAG"] = name_of(new, n)
+    return out
+
+
 def markers(project):
     """{cable: {conductor number: [(sheet, marker)]}} of the project's fan in/out markers."""
     out = {}

@@ -4559,6 +4559,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         attrs = unlink_renamed(project, ins, attrs)     # (a destination arrow's name typed)
         from .strips import typed_terminal
         attrs = typed_terminal(project, ins, attrs)     # (TB901-1 typed: strip TB901, 1)
+        from .fans import cable_typed
+        attrs = cable_typed(ins, attrs)                 # (a marker's Cable: its name follows)
         attrs = self.terminal_number_checked(project, ins, attrs)
         if attrs is None:
             return []                                   # (a used number, and Cancel)
