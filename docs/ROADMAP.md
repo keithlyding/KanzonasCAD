@@ -782,9 +782,14 @@ nobody understands).
     Text when the scale changes for the project, a sheet, a block and an object, the most
     particular winning; wire label heights per sheet; a copy placed after a scale change sized
     as the copies already there; older projects' tags sized in the drawing asked about once.
-  - **Next, 0.38.2** (the owner, Dec 15 2026: "Push the security update to 38.2 but don't do it
-    by itself"): ezdwg 0.24.0 (#282) with Layers..., **Where used** (each sheet holding a
-    layer's objects, with a count; picking one goes there and selects them).
+  - **Layers' Where used and a new revision highlighted** (0.38.2; the owner, Dec 15 2026:
+    "I have a layer that's used somewhere but I can't find it"; "the first time a document
+    prints after updating the revision, can you highlight the revision in a new rotating
+    color"; "Push the security update to 38.2 but don't do it by itself"): Layers..., Where
+    used... (each sheet holding a layer's objects, with a count; Go selects them there); the
+    revision cell highlighted on a sheet's first paper print at a new revision, five colors in
+    turn, a project setting on for every project (the owner's choice), PDF files never (the
+    owner's choice); ezdwg 0.24.0 (#282).
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

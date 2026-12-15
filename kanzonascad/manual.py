@@ -4473,14 +4473,16 @@ new revision, then yellow again. Every sheet at the same revision gets the same 
 <li><b>Only the first print</b>: later prints of that revision aren't highlighted, until the
 revision changes again. A sheet you haven't printed yet at the new revision is still
 highlighted the first time you print it.</li>
-<li><b>Paper only</b>: a PDF file (Export to PDF, or Print into a PDF file) is never
-highlighted and doesn't count as the first print. The highlight prints in color even with
-Black on white.</li>
-<li><b>Whole sheets</b>: printing Display or Window doesn't highlight, nor count.</li>
+<li><b>Paper only</b>: a PDF file (Export to PDF..., or Print... with PDF file as the printer) is never
+highlighted and doesn't count as the first print.</li>
+<li><b>In color</b>: the highlight prints in color even with Black on white.</li>
+<li><b>Whole sheet only</b>: What to print set to Extents, Display or Window doesn't
+highlight, nor count as the first print.</li>
 <li><b>On or off per project</b>: Project properties, General tab, <b>Highlight a new
-revision on its first print</b>. It is on for every project; a project printed before version
-0.38.2 counts its sheets as printed at the revision printed then. The Print window's preview
-shows the highlight.</li>
+revision on its first print</b>. It is on for every project.</li>
+<li><b>Projects printed before 0.38.2</b>: their sheets count as printed at the revision
+printed then.</li>
+<li><b>In the preview</b>: the Print window's preview shows the highlight.</li>
 </ul>
 
 <h2 id="windows-and-two-screens">Windows and two screens</h2>
