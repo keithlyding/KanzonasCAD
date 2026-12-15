@@ -991,8 +991,8 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
     # what the symbol shows besides its tag (a terminal's number, a PLC point's address)
     for a in (ins.defn.attr_texts if ins.defn is not None else []):
         k = a["attr"]
-        if k in edits:
-            continue
+        if k in edits or k in ins.defn.label_joins:
+            continue        # (a joined line's spot: made of its parts, typed above)
         e = QLineEdit(ins.attrs.get(k, ""))
         e.setObjectName("attr_" + k)
         if k == "TERM":
@@ -1104,7 +1104,7 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
         box = QGroupBox("Shown on the drawing")
         bl = QGridLayout(box)
         for i, n in enumerate(names):
-            val = ins.attrs.get(n, "")
+            val = ins.shown_value(n) if n in ins.defn.label_joins else ins.attrs.get(n, "")
             c = QCheckBox("Pin names" if n == "PINS" else
                           "%s%s" % (n, ("   (%s)" % val) if val else "   (empty)"))
             c.setObjectName("show_" + n)

@@ -424,7 +424,7 @@ def block_fields(win, project, sheet, ents):
     attr_names = []
     for e in ents:
         for a in e.defn.attr_texts:
-            if a["attr"] not in seen:
+            if a["attr"] not in seen and a["attr"] not in e.defn.label_joins:
                 seen.add(a["attr"])
                 attr_names.append(a["attr"])
     if fp and "TERM" not in seen and all(panelwiring.terminal_block(e.defn) for e in ents):
