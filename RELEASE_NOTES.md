@@ -31,6 +31,7 @@ build fails without them.
   that wire (it was placed).
 - Cut, then Paste of a source arrow keeps its name and its wire's number when its destination
   arrow is on the same sheet (the pair took another number).
+- A text set at its bottom snaps to its insertion point when zoomed in.
 
 ## 0.37.19
 

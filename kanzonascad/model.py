@@ -1316,7 +1316,10 @@ class Text(Entity):
                 for x, y in local]
 
     def _compute_bbox(self):
-        return G.bbox_of(self.corners())
+        # (and its insertion point, its snap: a text set at its bottom sits a descent above
+        # it, out of the box, and the spatial index never found it to snap to; the long
+        # battery, 0.38, seed 9943, a 2" text F4)
+        return G.bbox_of(self.corners() + [self.pos])
 
     def distance(self, p):
         c = self.corners()
