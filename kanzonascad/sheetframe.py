@@ -435,6 +435,63 @@ def title_block_entities(project, sheet):
     return _turned(sheet, out)
 
 
+def revision_boxes(project, sheet):
+    """The boxes, on `sheet`, a revision's highlight on paper fills (Project.rev_highlights):
+    for each of the title block's texts showing {Revision}, the cell of the title block's
+    lines it sits in, else (no cell round it, or one too big for a highlight) the text
+    with a margin."""
+    if sheet is project.title_block or not shows(project, sheet, "title_block"):
+        return []
+    from .model import Polyline
+    placed = title_block_entities(project, sheet)
+    segs = []
+    for c in placed:
+        if isinstance(c, Line):
+            segs.append((c.p1, c.p2))
+        elif isinstance(c, Polyline):
+            pts = list(c.points) + ([c.points[0]] if c.closed and c.points else [])
+            segs += list(zip(pts, pts[1:]))
+    k = sheet.k() or 1.0
+    out = []
+    for e, c in zip(project.title_block.entities.values(), placed):
+        if not (isinstance(e, Text) and
+                "revision" in [n.casefold() for n in _FIELD.findall(e.text)]):
+            continue
+        b = c.bbox()
+        if b is None or not c.text.strip():
+            continue
+        cell = _cell_round(segs, b, k)
+        m = 0.25 * c.height
+        out.append(cell or (b[0] - m, b[1] - m, b[2] + m, b[3] + m))
+    return out
+
+
+def _cell_round(segs, b, k):
+    """The box between the nearest of segs (lines across and up and down) round box b on
+    every side, inset a little; None when a side has none or it is over 4" x 1.5" printed
+    (k: drawing inches a paper inch)."""
+    cx, cy = (b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0
+    tol = 1e-6 * max(1.0, abs(cx), abs(cy))
+    left = right = low = high = None
+    for (x0, y0), (x1, y1) in segs:
+        if abs(x0 - x1) <= tol and min(y0, y1) <= cy <= max(y0, y1):
+            if x0 <= b[0] + tol and (left is None or x0 > left):
+                left = x0
+            if x0 >= b[2] - tol and (right is None or x0 < right):
+                right = x0
+        elif abs(y0 - y1) <= tol and min(x0, x1) <= cx <= max(x0, x1):
+            if y0 <= b[1] + tol and (low is None or y0 > low):
+                low = y0
+            if y0 >= b[3] - tol and (high is None or y0 < high):
+                high = y0
+    if None in (left, right, low, high):
+        return None
+    if right - left > 4.0 * k or high - low > 1.5 * k:
+        return None
+    i = 0.015 * k
+    return (left + i, low + i, right - i, high - i)
+
+
 def _turned(sheet, ents):
     """The frame's entities, laid out unturned, turned with the sheet."""
     r = sheet.rotation if sheet is not None else 0

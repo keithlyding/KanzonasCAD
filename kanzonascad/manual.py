@@ -321,6 +321,12 @@ whether to delete them too, with everything on them, or keep them. Layer 0 alway
 one Undo brings it all back. The Layer box on the Home and Panel tabs picks the current layer;
 with objects selected, picking a layer moves them to it. The Schematic tab's box is the
 <b>wire layer</b> box (below).</li>
+<li><b>Where used...</b> (in Layers...): finds a layer's objects. Select the layer and click
+it: it lists every sheet holding objects on that layer, and the title block, with how many on
+each. Pick one and click <b>Go</b> (or double-click it): Layers closes and that sheet is
+shown, zoomed to those objects, with them selected (the title block opens in its own tab, as
+Edit title block does). A layer that is off is turned on first (Undo turns it off again); a
+locked layer's objects are shown but not selected.</li>
 </ul>
 
 <h2 id="colors-and-layers">Colors and layers</h2>
@@ -4456,6 +4462,27 @@ type.</li>
 since.</li>
 <li><b>The record</b>: kept in the project, so the project counts as changed after printing
 until you save it.</li>
+</ul>
+<p><b>A new revision highlighted</b>: the first time a sheet is printed on paper at a new
+revision, the cell of its title block that shows the revision ({{Revision}}) is filled with a
+highlighter color, so the people using the drawing can see at a glance that it is the new
+one.</p>
+<ul>
+<li><b>Five colors in turn</b>: yellow, green, pink, blue and orange, the next one for each
+new revision, then yellow again. Every sheet at the same revision gets the same color.</li>
+<li><b>Only the first print</b>: later prints of that revision aren't highlighted, until the
+revision changes again. A sheet you haven't printed yet at the new revision is still
+highlighted the first time you print it.</li>
+<li><b>Paper only</b>: a PDF file (Export to PDF..., or Print... with PDF file as the printer) is never
+highlighted and doesn't count as the first print.</li>
+<li><b>In color</b>: the highlight prints in color even with Black on white.</li>
+<li><b>Whole sheet only</b>: What to print set to Extents, Display or Window doesn't
+highlight, nor count as the first print.</li>
+<li><b>On or off per project</b>: Project properties, General tab, <b>Highlight a new
+revision on its first print</b>. It is on for every project.</li>
+<li><b>Projects printed before 0.38.2</b>: their sheets count as printed at the revision
+printed then.</li>
+<li><b>In the preview</b>: the Print window's preview shows the highlight.</li>
 </ul>
 
 <h2 id="windows-and-two-screens">Windows and two screens</h2>

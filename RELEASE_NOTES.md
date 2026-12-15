@@ -6,6 +6,21 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.38.2
+
+**New**
+- Layers..., Where used...: select a layer and click it to see every sheet (and the title
+  block) holding objects on that layer, with how many. Go shows that sheet with them selected
+  and in view; a layer that is off is turned on first.
+- A new revision is highlighted on its first print: the first time a sheet is printed on paper
+  at a new revision, its title block's revision cell is filled with a highlighter color (the
+  next of yellow, green, pink, blue and orange), so a new drawing stands out on the floor.
+  Later prints of that revision aren't highlighted, and PDF files never are. Turn it off per
+  project in Project properties ("Highlight a new revision on its first print").
+
+**Fixed**
+- DWG reading updated (ezdwg 0.24.0).
+
 ## 0.38.1
 
 **New**

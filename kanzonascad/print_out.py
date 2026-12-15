@@ -82,11 +82,13 @@ def area_box(sheet, area="sheet", rect=None, project=None):
 
 
 def paint_sheet(painter, project, sheet, page_w, page_h, dpi, fit=True, mono=True,
-                line_width=LINE_WIDTH, box=None, turn_ok=True):
+                line_width=LINE_WIDTH, box=None, turn_ok=True, highlight=None):
     """Paint one sheet on a page of page_w x page_h inches at dpi device pixels an inch, the
     painter's origin at the page's top left (a printer's printable area, or a picture). box:
     the part printed (area_box; the whole paper when None), cut off at its edges; turn_ok:
-    the part may be turned a quarter turn to match the page (Orientation: Automatic)."""
+    the part may be turned a quarter turn to match the page (Orientation: Automatic).
+    highlight: a color the title block's revision is highlighted in (in color even printing
+    black on white: Project.rev_highlights)."""
     from PySide6.QtCore import QRectF
     from PySide6.QtGui import QPainter
     from .render import SheetRenderer
@@ -113,8 +115,18 @@ def paint_sheet(painter, project, sheet, page_w, page_h, dpi, fit=True, mono=Tru
         painter.scale(sheet.scale, -sheet.scale)
         with printing():                            # ({Print date}: now)
             # (line widths are the printed page's: as thin on a sheet shrunk to fit)
+            under = None
+            if highlight:
+                from PySide6.QtGui import QColor
+                from .sheetframe import revision_boxes
+                boxes = revision_boxes(project, sheet)
+
+                def under(qp):
+                    for b in boxes:
+                        qp.fillRect(QRectF(b[0], b[1], b[2] - b[0], b[3] - b[1]),
+                                    QColor(highlight))
             SheetRenderer(project, sheet, dark=False, mono=mono, printing=True).paint(
-                painter, pen_width=line_width / f * sheet.k())
+                painter, pen_width=line_width / f * sheet.k(), under=under)
     finally:
         painter.restore()
 
@@ -131,9 +143,10 @@ def page_inches(printer):
 
 
 def print_sheets(project, printer, sheets, fit=True, mono=True, area="sheet", rect=None,
-                 turn_ok=True):
+                 turn_ok=True, highlights=None):
     """Print sheets (in that order) on a QPrinter, one a page: their area (area_box) fit to
-    the page or at its real size. Returns the page count."""
+    the page or at its real size; highlights: {sheet id: color} for their revisions
+    (Project.rev_highlights). Returns the page count."""
     from PySide6.QtGui import QPainter
     sheets = list(sheets)
     if not sheets:
@@ -154,7 +167,8 @@ def print_sheets(project, printer, sheets, fit=True, mono=True, area="sheet", re
             if i:
                 printer.newPage()
             paint_sheet(painter, project, s, pw, ph, dpi, fit, mono,
-                        box=area_box(s, area, rect, project), turn_ok=turn_ok)
+                        box=area_box(s, area, rect, project), turn_ok=turn_ok,
+                        highlight=(highlights or {}).get(s.id))
     finally:
         painter.end()
     return len(sheets)

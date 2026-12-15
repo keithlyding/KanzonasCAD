@@ -2740,8 +2740,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             if got == "show":
                 return None
             # (Go back: the Print window again, as it was left)
+        lit = dlg.highlights()
         n = dlg.run(self._last_dir())
         if n:
+            if lit:
+                v.project.note_rev_highlighted(dlg.sheets())
             if dlg.area()[0] == "sheet":
                 self.note_printed(v.project)
             self.statusBar().showMessage("Printed %d sheet(s)" % n, 5000)
@@ -3283,6 +3286,56 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             C.set_wire_layer(v, v.current_layer)    # (as picked in the layer box)
         self._fill_layers()
         v.update()
+        if dlg.goto is not None:
+            self.go_to_layer(*dlg.goto)
+
+    def go_to_layer(self, sheet_id, name):
+        """Layers' Where used: the sheet (or the title block, in its own tab) shown with its
+        objects on layer name selected and in view; a layer that is off is turned on first
+        (one step: Undo turns it off again), a locked one's objects only shown."""
+        v = self.view()
+        if v is None:
+            return
+        p = v.project
+        if name not in p.layers:
+            return
+        if sheet_id == M.TITLE_BLOCK_ID and v.sheet() is not p.title_block:
+            if self.edit_title_block() is None:
+                return
+            v = self.view()
+            p = v.project
+        s = p.sheet_by_id(sheet_id)
+        ents = [e for e in s.entities.values() if e.layer == name] if s is not None else []
+        if not ents:
+            self._say("Nothing is on %s there any more" % name)
+            return
+        lay = p.layers[name]
+        said = ""
+        if not lay.visible:
+            before = lay.to_dict()
+            with p.edit("Layer") as ed:
+                ed.layer(name, before, dict(before, visible=True))
+            self._fill_layers()
+            said = "%s was off: it's on now (Undo turns it off again). " % name
+        if v.cmd is not None:
+            v.cancel()
+        if s.id != v.sheet_id:
+            self._leave_title_block(v)
+            v.show_sheet(s.id)
+        box = ents[0].bbox()
+        for e in ents[1:]:
+            box = G.bbox_union(box, e.bbox())
+        k = s.k()
+        v.zoom_to(box, (8.0 * k, 6.0 * k))
+        n = len(ents)
+        if lay.locked:
+            v.set_selection(set())
+            self._say(said + "%d object%s on %s, shown (not selected: the layer is locked)"
+                      % (n, "" if n == 1 else "s", name), 8000)
+        else:
+            v.set_selection({e.id for e in ents})
+            self._say(said + "%d object%s on %s, selected" % (n, "" if n == 1 else "s", name),
+                      8000)
 
     def add_wire_layers(self):
         """Add wire layers: the preset's layers of the groups ticked (480 V, 120 V, 24 VDC,
