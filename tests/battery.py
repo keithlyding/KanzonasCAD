@@ -6937,7 +6937,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # (or a number numbering would give afresh on the arrow's page: the name typed
             # pairs it with a source on another wire, the two wires made one with two
             # sources, numbered anew; seed 5809, 2202 to IX59 named 2204B)
-            mine = any(isinstance(e, M.Insert) and e.block in wirenums.ARROWS and
+            # (any connector picked, a Fan in/out marker too: named by numbering as an arrow
+            # is, it takes the wire's number back; the sweep, 0.38, seed 11603, step 1193: a
+            # destination arrow and a marker on wire 9012 picked, 16012 typed, refused for
+            # the marker as 9012)
+            mine = any(isinstance(e, M.Insert) and e.defn is not None and
+                       e.defn.wiring == "link" and
                        (wirenums.number_at(s, e) or "").upper() == back.upper() for e in pick)
             # (its root: a wire leaving a terminal, terminal_numbers "suffix", is the feeder's
             # number, a dash and the terminal's, 930-B, and a tap's adds -1, a or -a; the
@@ -11670,7 +11675,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         others = set()
         for sh in p.sheets:
             for e in sh.inserts():
-                if e.id == t.id or e.defn is None or e.defn.kind != "symbol" or \
+                # (the terminal itself only: ids are a sheet's own, and a terminal of the
+                # strip with the same id on another sheet holds its number; the sweep, 0.38,
+                # seed 11604, step 2373: TB6's 16 left out, 16 expected for 17)
+                if (sh is s and e.id == t.id) or e.defn is None or \
+                        e.defn.kind != "symbol" or \
                         not BC._has_term(e) or (e.attrs.get("TAG") or "").strip().upper() != tag:
                     continue
                 poles = BC.block_poles(e)
@@ -12969,6 +12978,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         want[(x.id, e.id)] = (new, new)
                         BC.CHECKED["a jacket renamed: a destination linked to its arrow "
                                    "follows"] += 1
+                    elif se is not None and getattr(se, "block", None) == \
+                            wirenums.ARROWS[0] and (x.id, e.id) in want and \
+                            want.get(src, (None, None))[1] != new:
+                        # (and one whose source keeps its name keeps showing it, though on
+                        # the jacket's sheet: a name two cables share, renamed on the
+                        # destination's sheet only; the sweep, 0.38, seed 11612, step 1119)
+                        keep = (se.attrs.get("TAG") or "").strip()
+                        want[(x.id, e.id)] = (keep.upper(), keep)
+                        BC.CHECKED["a jacket renamed: a destination linked to an arrow "
+                                   "not renamed keeps its name"] += 1
         if shared:
             # (and, as 0.38 pairs them, a conductor of the old cable whose markers on the
             # jacket's sheet took the new name, left on exactly two markers elsewhere, each
