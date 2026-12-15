@@ -5828,8 +5828,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if not got.wraps() or rnd.random() < 0.3:
             return
         g = got.grips()
-        near = g[-1][0] - got.side() * (got.width or max(
-            M.text_width(t, got.height) for t in got.note_lines()))
+        near = BC.leader_note_edge(got)
         to = (near + got.side() * rnd.uniform(0.3, 3) * got.height * 10, g[-1][1])
         v.set_selection({got.id})
         v.run(C.GripCmd, got, len(g) - 1)
@@ -5843,7 +5842,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         lines = [t for t in w.parts() if isinstance(t, M.Text)]
         for t in lines:
             # (a word longer than the width stands alone on its line)
-            assert M.text_width(t.text, w.height) <= w.width + 1e-9 or " " not in t.text, \
+            assert M.text_width(t.text, w.height, w.style) <= w.width + 1e-9 or " " not in t.text, \
                 "a leader's line %r wider than %r" % (t.text, w.width)
         assert " ".join(t.text for t in lines).split() == w.text.split(), \
             "a leader's wrapped words out of order"
