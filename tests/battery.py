@@ -8769,6 +8769,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
     # op_paste_same_place checks its names were kept; seed 371301, step 377: a cable's
     # marker cut and pasted kept its name, as 0.37.12 has it)
     pasted_cut = [False]
+    # (the edits such pastes made: undone and redone, one comes back on top of the stack, and
+    # is still a move, not a copy; the sweep, 0.38, seed 11112, step 2385: a marker cut and
+    # pasted at step 2379 kept its name, and an undo after left that Paste on top)
+    cut_pastes = []
 
     def op_paste_same_place():
         # (0.26, the owner: "pressing Enter instead of clicking drops the pasted objects at the
@@ -13761,7 +13765,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             v.set_selection(set())
             if p.undo_stack and p.undo_stack[-1] is not top:
                 BC.leftovers_not_taken(p, p.undo_stack[-1])
-                if not (name == "paste_same_place" and pasted_cut[0]):
+                if name == "paste_same_place" and pasted_cut[0]:
+                    cut_pastes.append(p.undo_stack[-1])
+                if not any(e is p.undo_stack[-1] for e in cut_pastes):
                     BC.copies_blank(p, p.undo_stack[-1])
                 BC.stretched_clear_of_pins(p, p.undo_stack[-1],
                                            drag=name in ("wire_run", "grips", "stretch"))

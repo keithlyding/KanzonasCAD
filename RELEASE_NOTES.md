@@ -38,6 +38,8 @@ build fails without them.
   is kept).
 - A symbol moved off its wires onto another wire no longer joins its old wires through
   another symbol's pin lying between its own.
+- OK in the Terminal strips window with nothing changed no longer drops from a jumper the
+  number of a terminal erased from it (a terminal given that number again is on the jumper).
 
 ## 0.37.19
 

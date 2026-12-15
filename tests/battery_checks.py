@@ -397,6 +397,48 @@ def _on_slanted_wire(sheet, q, lo=1e-6):
     return False
 
 
+def _off_grid_by_design(o):
+    """A symbol whose own definition puts a pin off the 1/64" grid: an M12 port's pins, 0.1"
+    from its middle (the battery's IO-Link master), are where the part has them, off the grid
+    by design as a footprint's screws are."""
+    if not (isinstance(o, M.Insert) and o.defn is not None and o.defn.pins):
+        return False
+    return any(abs(c * 64.0 - round(c * 64.0)) > 1e-6 for pin in o.defn.pins
+               for c in pin["pos"])
+
+
+def _on_design_pin(sheet, q, lo=1e-6):
+    return any(_off_grid_by_design(o) and any(G.dist(q, r) <= lo for _n, r in o.pin_points())
+               for o in sheet.query((q[0] - lo, q[1] - lo, q[0] + lo, q[1] + lo)))
+
+
+def _fanned_from_design_pins(sheet, o):
+    """Whether o, a Fan in/out marker or a wire ending on one, is part of a fan from such a
+    port: a marker of its cable on this sheet wired to one of the port's pins. The fan lays
+    its markers out from the port's pins, so they are off the grid with them (the sweep, 0.38,
+    seed 11209, step 2270: an IO-Link master and its fan moved together, three of the fan's
+    markers and wire ends 0.0094" from a wire left where it was)."""
+    from kanzonascad import fans
+    if isinstance(o, M.Wire):
+        ends = [q for q in (o.points[0], o.points[-1])]
+        marks = [e for q in ends for e in sheet.query((q[0] - 1e-6, q[1] - 1e-6,
+                                                        q[0] + 1e-6, q[1] + 1e-6))
+                 if fans.is_marker(e)]
+        return any(_fanned_from_design_pins(sheet, m) for m in marks)
+    if not fans.is_marker(o):
+        return False
+    cable = (o.attrs.get("CABLE") or "").strip().upper()
+    for m in sheet.inserts():
+        if not fans.is_marker(m) or (m.attrs.get("CABLE") or "").strip().upper() != cable:
+            continue
+        for _n, q in m.pin_points():
+            for w in sheet.query((q[0] - 1e-6, q[1] - 1e-6, q[0] + 1e-6, q[1] + 1e-6)):
+                if isinstance(w, M.Wire) and any(_on_design_pin(sheet, r)
+                                                 for r in (w.points[0], w.points[-1])):
+                    return True
+    return False
+
+
 def _turned_side(sheet, o):
     """Why o (a symbol, or a wire), one side of a near miss, is off the grid by a turned
     symbol, or None: its pin; a wire starting or ending on such a pin (that end, or a run
@@ -408,7 +450,17 @@ def _turned_side(sheet, o):
             # (a footprint's terminals are at its part's real screw places, off the grid by
             # design: 0.28's relays, a 14-pin base's screws 1.2548" from its middle)
             return "a pin of a footprint"
-        return "a pin of a turned symbol" if _turned(o) else None
+        if _turned(o):
+            return "a pin of a turned symbol"
+        if _off_grid_by_design(o):
+            return "a pin off the grid by its symbol's design"
+        return "a fan from pins off the grid by design" if \
+            _fanned_from_design_pins(sheet, o) else None
+    if isinstance(o, M.Wire) and (_on_design_pin(sheet, o.points[0]) or
+                                  _on_design_pin(sheet, o.points[-1])):
+        return "a wire from a pin off the grid by design"
+    if isinstance(o, M.Wire) and _fanned_from_design_pins(sheet, o):
+        return "a fan from pins off the grid by design"
     if isinstance(o, M.Wire) and (_on_turned_pin(sheet, o.points[0]) or
                                   _on_turned_pin(sheet, o.points[-1])):
         return "a wire from a turned symbol's pin"

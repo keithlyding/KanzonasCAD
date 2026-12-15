@@ -1065,6 +1065,35 @@ class Layout:
         return out
 
 
+def _keep_erased_on_jumpers(lay, kept, mine):
+    """mine (lay.kept()) with the numbers a jumper kept in the settings for terminals since
+    erased put back on it: the strip's rows don't show them, and written back they were
+    dropped, though a terminal given such a number again is meant to be on the jumper (the
+    sweep, 0.38, seed 11206, step 1455: TB3's jumper 1-2-3, its 3 erased, became 1-2 on OK
+    with nothing changed). Only while the jumper's other terminals are still on one jumper,
+    and the number isn't a row's now."""
+    stored = kept.get(lay.key)
+    if not isinstance(stored, dict):
+        stored = kept.get(TAG_KEY + lay.tag.upper())
+    if not isinstance(stored, dict) or not stored.get("jumpers"):
+        return mine
+    now = {r["num"] for r in lay.rows if r["num"]}
+    was = {r["orig"]: r["num"] for r in lay.rows if r.get("orig")}
+    js = [list(g) for g in mine.get("jumpers") or ()]
+    for g in stored["jumpers"]:
+        g = [str(n) for n in g]
+        gone = [n for n in g if n not in was and n not in now]
+        here = [was[n] for n in g if n in was and was[n]]
+        if not gone or not here:
+            continue
+        on = next((j for j in js if set(here) <= set(j)), None)
+        if on is not None:
+            on.extend(n for n in gone if n not in on)
+    if js:
+        return dict(mine, jumpers=js)
+    return mine
+
+
 def apply(ed, project, layouts):
     """The strips edited written back in one edit: the terminals' new numbers on the drawing
     (every place each is drawn) and each strip's order, spares and jumpers in the settings.
@@ -1091,7 +1120,7 @@ def apply(ed, project, layouts):
                     continue
                 ed.change(s, e.copy(attrs=dict(e.attrs, TERM=r["num"])))
                 n += 1
-        mine = lay.kept()
+        mine = _keep_erased_on_jumpers(lay, kept, lay.kept())
         if lay.key.startswith(TAG_KEY) or TAG_KEY + lay.tag.upper() in kept:
             kept.pop(TAG_KEY + lay.tag.upper(), None)
         if mine:
