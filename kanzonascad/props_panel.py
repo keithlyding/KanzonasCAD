@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QScrollArea,
                                QVBoxLayout, QWidget)
 
+from . import fans
 from . import panelwiring
 from .fit_label import FitLabel
 from . import model as M
@@ -431,6 +432,11 @@ def block_fields(win, project, sheet, ents):
         # owner, Dec 2 2026, "I thought terminal number was in the properties panel")
         seen.add("TERM")
         attr_names.append("TERM")
+    if "CABLE" not in seen and all(fans.is_marker(e) for e in ents):
+        # (a cable marker's cable, typed: the owner, Dec 15 2026, "I still wasn't able to
+        # change the cable number")
+        seen.add("CABLE")
+        attr_names.append("CABLE")
     if fp:
         # (a linked footprint: its device's ratings, edited here or on the device: the same)
         for e in ents:
@@ -446,7 +452,8 @@ def block_fields(win, project, sheet, ents):
     for k in attr_names:
         def get(e, k=k):
             if any(a["attr"] == k for a in e.defn.attr_texts) or \
-                    k == "TERM" and panelwiring.terminal_block(e.defn):
+                    k == "TERM" and panelwiring.terminal_block(e.defn) or \
+                    k == "CABLE" and fans.is_marker(e):
                 return e.attrs.get(k, "")
             if fp:
                 got = tags.parent_of(project, e)
