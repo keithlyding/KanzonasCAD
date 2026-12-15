@@ -5677,7 +5677,7 @@ class Edit:
         """Give a sheet another scale. The drawing stays real size; texts, tags and
         dimensions are paper-sized, so their heights follow (they print the same size) -
         except those drawing-sized (fixed: brought in with a DXF or DWG), and none of them with
-        paper_text False (Sheet scale: "Text and dimensions keep their size on paper" off)."""
+        paper_text False (Sheet scale: "Text and dimensions keep their printed size" off)."""
         if paper_text is None:
             paper_text = self.project.paper_text(sheet)
         old_k = sheet.k()
@@ -5995,7 +5995,7 @@ class Project:
     def paper_text(self, sheet):
         """Do the sheet's texts, tags and dimensions keep their size on paper when its scale
         changes (Edit.sheet_scale)? Its own choice (Sheet properties), else the project's
-        (Project properties: "Text keeps its size on paper when a sheet's scale changes")."""
+        (Project properties: "Text keeps its printed size when a sheet's scale changes")."""
         got = getattr(sheet, "paper_text", None)
         if isinstance(got, bool):
             return got

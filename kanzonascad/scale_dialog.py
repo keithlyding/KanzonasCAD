@@ -143,7 +143,7 @@ class SheetScaleDialog(QDialog):
         note.setStyleSheet("color: gray;")
         gl.addRow(note)
 
-        self.paper_text = QCheckBox("Text and dimensions keep their size on paper")
+        self.paper_text = QCheckBox("Text and dimensions keep their printed size")
         self.paper_text.setObjectName("paper_text")
         # (the sheet's, else the project's; changed here, kept as the sheet's own: the owner,
         # Dec 15 2026, "I want it to be a project setting and overridable on a sheet")

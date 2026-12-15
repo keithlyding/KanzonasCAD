@@ -1,7 +1,7 @@
 """A sheet's scale and its text (the owner: "when changing scale to >1:1 (basically anything),
 text is massive": an imported panel's 0.5" dimension text became 8" at 1:16). KanzonasCAD's own
 text is paper-sized and follows the scale; what came with a DXF or DWG is drawing-sized and
-keeps its size; Sheet scale's "Text and dimensions keep their size on paper" off changes none."""
+keeps its size; Sheet scale's "Text and dimensions keep their printed size" off changes none."""
 import os
 import tempfile
 import unittest

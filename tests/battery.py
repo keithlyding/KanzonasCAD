@@ -3251,16 +3251,29 @@ def _random_editing(log, out, ops, seed, drawing=None):
             hn = rnd.choice([0.06, 0.08, 0.1, 0.125])
             with p.edit("Project properties") as ed:
                 ed.project_settings({"fp_label_height": hn})
+        tk0 = s.text_scale_k or k0
+        scaled = False
         if rnd.random() < 0.4 and s is not p.title_block:
             name, val = rnd.choice(scalefit.presets_like(s.scale_name))
             if 1.0 / val <= MAX_K:
                 scalefit.apply(p, s, name, val, paper_text=False)
+                scaled = abs(s.k() - k0) > 1e-12
         cur = s.entities[f.id]
         with p.edit("Attributes") as ed:
             for sh, e in win.attribute_changes(p, s, cur, dict(cur.attrs), {"label": label}):
                 ed.change(sh, e)
         now = {k: t.height for k, t in s.entities[f.id].label_texts()}
-        want = dict(had) if hn == ho else {k: (sizes[k] or hn) * k0 for k in had}
+        # (0.38.1: the label is sized as the footprint's rule says, worked out from it, its
+        # block and the sheet: its own choice, else drawing-sized if imported, else its
+        # block's; keeping its printed size, at the sheet's scale now; keeping its size in the
+        # drawing, at the scale its drawing text was sized for; else as the sheet's text, kept
+        # in the drawing by the scale change here; seed 38101, step 985: a footprint whose
+        # block keeps its printed size, shown again at 1:1 after 1:3)
+        rule = cur.keep if cur.keep is not None else False if cur.fixed else \
+            cur.defn.keep_text if cur.defn is not None else None
+        fac = s.k() if rule else (s.drawing_text_k or s.k()) if rule is False else tk0
+        want = dict(had) if hn == ho and not (scaled and rule is not None) else \
+            {k: (sizes[k] or hn) * fac for k in had}
         assert set(now) == set(want), "shown again: lines %r, not %r" % (sorted(now),
                                                                         sorted(want))
         for k in want:
@@ -4165,7 +4178,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             eb = e.bbox()
             # (its text can go a few heights farther out, clear of a wire that wraps round
             # it: xrefs._outside)
-            reach = 8.0 * float(p.settings.get("xref_height", 0.065)) * s.k()
+            reach = 8.0 * float(p.settings.get("xref_height", 0.065)) * (s.text_scale_k or s.k())
 
             def beside(box):
                 return box[0] <= eb[2] + reach and box[2] >= eb[0] - reach and \
@@ -4948,7 +4961,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if wirenums.enabled(p) and now.num:
             shown = {(round(x.pos[0], 6), round(x.pos[1], 6)): x.text
                      for x in wirenums.labels(p, s)}
-            h = float(p.settings.get("wire_number_height", 0.08)) * s.k()
+            h = BC.label_h(p, s, "wire_number_height", 0.08)
             for x in now.labels:
                 spot, _k = now.at_length(x)
                 near = [txt for (px, py), txt in shown.items()
@@ -5173,7 +5186,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.CHECKED["wire number scooted"] += 1
         # (drawn there: its number by the spot)
         if now.num:
-            h = float(p.settings.get("wire_number_height", 0.08)) * s.k()
+            h = BC.label_h(p, s, "wire_number_height", 0.08)
             xs = now.labels if kind == "placed" else now.num_at
             x = min(xs, key=lambda x: abs(x - want))
             spot = now.at_length(x)[0]

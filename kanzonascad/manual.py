@@ -3607,16 +3607,16 @@ step), unless they are set to keep their size in the drawing (below). A symbol's
 prints at the project's Tag height.
 Text, dimensions and leaders that came with a DXF or DWG are <b>drawing-sized</b>: the
 program that drew them sized them for the drawing, so they keep their size in it when the
-scale changes, unless you choose otherwise for them (When the scale changes, below); so do the tags and attributes of the symbols that came with one. In Sheet scale..., untick <b>Text and dimensions keep their size on paper</b>
+scale changes, unless you choose otherwise for them (When the scale changes, below); so do the tags and attributes of the symbols that came with one. In Sheet scale..., untick <b>Text and dimensions keep their printed size</b>
 to change no text at all (for a drawing imported before version 0.15.2, whose text isn't
 marked as drawing-sized).</li>
 <li><b>Text when the scale changes</b> is a project setting a sheet can override. Project
-properties, <b>Text keeps its size on paper when a sheet's scale changes</b> (ticked to start):
+properties, <b>Text keeps its printed size when a sheet's scale changes</b> (ticked to start):
 ticked, texts, tags, attributes, footprint labels and dimensions grow or shrink on the drawing
-so they print the same size; unticked, they keep their size on the drawing and print bigger or
+so they print the same size; unticked, they keep their size in the drawing and print bigger or
 smaller with the symbols and footprints around them. A sheet can choose its own in Sheet
-properties, <b>Text, when the scale changes</b> (As the project, Keeps its size on paper, or
-Keeps its size on the drawing).</li>
+properties, <b>Text, when the scale changes</b> (As the project, Keeps its printed size, or
+Keeps its size in the drawing).</li>
 <li><b>A block's choice</b>: a symbol's or footprint's <b>Block properties...</b> has <b>Text
 when the scale changes</b> (As the sheet, Keeps its printed size, Keeps its size in the
 drawing). Its copies' tags, attributes and labels then do that whatever their sheet says.</li>
@@ -3636,11 +3636,11 @@ version 0.38.1) asks once, when opened, whether to make them match the project's
 <b>Make them match</b> sizes them (Undo takes it back); <b>Leave them</b> keeps them as they
 are and isn't asked again for that project. Copies that came with a DXF or DWG, and copies
 scaled on purpose, are left out.</li>
-<li><b>The Sheet scale window's box</b>, <b>Text and dimensions keep their size on paper</b>,
+<li><b>The Sheet scale window's box</b>, <b>Text and dimensions keep their printed size</b>,
 starts as the sheet's setting. Change it there and the sheet keeps that as its own choice,
 shown in Sheet properties, so it stays as you left it the next time.</li>
 <li><b>Wire numbers, gauge labels, terminal wire labels and cross-references</b> follow the
-same setting: on a sheet whose text keeps its size on the drawing, they shrink and grow with
+same setting: on a sheet whose text keeps its size in the drawing, they shrink and grow with
 the drawing too, and so does new text placed there (a tag, a note, a dimension), so it matches
 the text already on the sheet.</li>
 <li>Footprints aren't scaled by hand on a panel sheet (Scale leaves them out and says so):

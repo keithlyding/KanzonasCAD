@@ -330,14 +330,14 @@ def sheet_properties(parent, project, sheet):
     form.addRow("Wire numbers in", worder)
     ptext = QComboBox()
     ptext.setObjectName("sheet_paper_text")
-    ptext.addItem("As the project (%s)" % ("keeps its size on paper" if bool(
-        project.settings.get("paper_text", True)) else "keeps its size on the drawing"), None)
-    ptext.addItem("Keeps its size on paper (prints the same size)", True)
-    ptext.addItem("Keeps its size on the drawing (with what is drawn)", False)
+    ptext.addItem("As the project (%s)" % ("keeps its printed size" if bool(
+        project.settings.get("paper_text", True)) else "keeps its size in the drawing"), None)
+    ptext.addItem("Keeps its printed size", True)
+    ptext.addItem("Keeps its size in the drawing", False)
     _combo_for(ptext, [s.paper_text for s in sheets])
     ptext.setToolTip("When this sheet's scale changes: texts, tags, attributes, footprint "
                      "labels and dimensions grow or shrink so they print the same size, or "
-                     "keep their size on the drawing and print bigger or smaller with what is "
+                     "keep their size in the drawing and print bigger or smaller with what is "
                      "drawn")
     form.addRow("Text, when the scale changes", ptext)
     sspot = QComboBox()
@@ -958,12 +958,12 @@ def project_properties(parent, project, tab=0):
     worder.setToolTip("Unticked, wire numbers go across and down even on a sheet numbered along "
                       "the wires; a sheet can choose otherwise in its Sheet properties")
     form.addRow("", worder)
-    ptext = QCheckBox("Text keeps its size on paper when a sheet's scale changes")
+    ptext = QCheckBox("Text keeps its printed size when a sheet's scale changes")
     ptext.setObjectName("paper_text")
     ptext.setChecked(bool(st.get("paper_text", True)))
     ptext.setToolTip("Ticked: texts, tags, attributes, footprint labels and dimensions grow or "
                      "shrink on the drawing when a sheet's scale changes, so they print the "
-                     "same size. Unticked: they keep their size on the drawing and print "
+                     "same size. Unticked: they keep their size in the drawing and print "
                      "bigger or smaller with what is drawn. On every sheet that doesn't choose "
                      "its own (Sheet properties, or the Sheet scale window)")
     form.addRow("", ptext)
