@@ -542,12 +542,23 @@ def sync_conductors(ed, project):
     the old number (W2101-4) takes the name of the new one (W2101-A), unless another conductor
     of the cable has it already (then it keeps its old name, still one wire); a name typed
     instead stays. A marker whose Conductor or Cable was changed to those of the one marker
-    waiting at the cable's other end joins it (join(): the owner's project, Dec 13 2026, one
+    waiting at the cable's other end joins it, as do the two left of a conductor when a marker
+    is erased (join(): the owner's project, Dec 13 2026, one
     end lettered 1A, 2A, 1B, 2B, the other numbered 1, 2, 3, 4 by Fan in/out before 0.37.11;
     the numbers typed as letters kept their names, so the ends still didn't pair)."""
     changed = {}
     touched = {}
     for op in ed.ops:
+        if op[0] == "ent" and op[4] is None and isinstance(op[3], dict) and \
+                op[3].get("block") == MARKER:
+            # (one erased can leave its conductor on two markers that don't pair: a third at
+            # one end, typed to that conductor after the end was taken, kept its old name; with
+            # the end it doubled erased, it joins the other end. The battery, seed 10711)
+            a = op[3].get("attrs") or {}
+            cable, n = (a.get("CABLE") or "").strip().upper(), (a.get("COND") or "").strip()
+            if cable and n:
+                touched.setdefault((cable, n), set()).add(cable + "-")
+            continue
         if op[0] != "ent" or not isinstance(op[4], dict) or op[4].get("block") != MARKER:
             continue
         if not isinstance(op[3], dict):

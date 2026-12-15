@@ -11595,8 +11595,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if old not in held and sum(x.attrs["TERM"].strip() == old for x in picked) == 1:
                 assert num == old, "a terminal moved to %s: %s, not its own free %s" % (
                     target, num, old)
-        assert len(set(nums)) == len(nums), "terminals moved to %s share a number: %s" % (
-            target, nums)
+        # (each one moved holds a number no other picked one holds: two already on that strip
+        # sharing one, as they were, are left so)
+        for e, num in zip(picked, nums):
+            if e.attrs["TAG"].strip().upper() != target:
+                assert nums.count(num) == 1, "terminals moved to %s share a number: %s" % (
+                    target, nums)
         assert len(p.undo_stack) == n + 1, "moving terminals to a strip took %d steps" % (
             len(p.undo_stack) - n)
         p.undo()
@@ -12906,6 +12910,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     elif e.block in wirenums.ARROWS and renamed:
                         tag = new
                     want[(x.id, e.id)] = (new if renamed else old, tag)
+        # (a Destination arrow linked by hand to a Source arrow renamed, its Comes from:
+        # "sheet id:id", takes the source's new name on any sheet: a linked destination
+        # follows its source whatever it becomes, wirenums.follow_links)
+        for x in p.sheets:
+            for e in x.inserts():
+                if e.block != wirenums.ARROWS[1]:
+                    continue
+                link = (e.attrs.get("FROM") or "").split(":")
+                if len(link) == 2 and link[0].isdigit() and link[1].isdigit():
+                    src = (int(link[0]), int(link[1]))
+                    sx = p.sheet_by_id(src[0])
+                    se = sx.entities.get(src[1]) if sx is not None else None
+                    if se is not None and getattr(se, "block", None) == wirenums.ARROWS[0] \
+                            and want.get(src, (None, None))[1] == new and \
+                            want.get((x.id, e.id), (None, None))[1] != new:
+                        want[(x.id, e.id)] = (new, new)
+                        BC.CHECKED["a jacket renamed: a destination linked to its arrow "
+                                   "follows"] += 1
         v.show_sheet(sh.id)
         s = v.sheet()
         v.set_selection({j.id})
@@ -12955,6 +12977,29 @@ def _random_editing(log, out, ops, seed, drawing=None):
             tag = (e.attrs.get("TAG") or "").strip()
             want[(sh.id, e.id)] = (new.upper(), ("%s-%s" % (new.upper(), c))
                                    if tag.upper() == ("%s-%s" % (old, c)).upper() else tag)
+        # (and, as 0.37.12 pairs a cable's ends, the new cable's conductor on exactly two of
+        # them, each with no name or one of its own named after the old cable or the new one,
+        # takes one name on both, NEW-c: the cable is new, so they are its only markers)
+        names = {}
+        for x in p.sheets:
+            for e in x.inserts():
+                if e.block == "Fan in/out marker":
+                    t = want.get((x.id, e.id), (None, (e.attrs.get("TAG") or "").strip()))[1]
+                    if t:
+                        names[t.upper()] = names.get(t.upper(), 0) + 1
+        by_cond = {}
+        for e in pick:
+            by_cond.setdefault((e.attrs.get("COND") or "").strip(), []).append((sh.id, e.id))
+        for c, keys in by_cond.items():
+            tags_ = [want[k][1].upper() for k in keys]
+            if not c or len(keys) != 2 or (tags_[0] == tags_[1] and tags_[0]) or not all(
+                    not t or (names.get(t, 0) == 1 and (t.startswith(new.upper() + "-") or
+                                                        t.startswith(old + "-")))
+                    for t in tags_):
+                continue
+            for k in keys:
+                want[k] = (new.upper(), "%s-%s" % (new.upper(), c))
+            BC.CHECKED["a marker's Cable typed: its two ends paired"] += 1
         v.show_sheet(sh.id)
         s = v.sheet()
         v.set_selection({e.id for e in pick})
