@@ -5264,6 +5264,89 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert listed == every, "the bill of materials lists %d jumpers of %d" % (listed, every)
         BC.CHECKED["jumpers on the bill of materials"] += 1
 
+    def op_cable_mark():
+        # (0.38: a cable marked across wires, through CABLEMARK as a user would: two points
+        # across a wire's straight piece, then a name typed or the one offered, then a type
+        # typed or not). What it must be, worked out from every wire of the sheet and not from
+        # cablemarks.py: its points as typed; the wires it crosses, each wire whose pieces the
+        # line meets; its name the one typed, else W, the page and the first two digits no
+        # cable of the project has; the bill of materials counting every named cable
+        from kanzonascad import bom as bom_mod
+        from kanzonascad import cablemarks, fans
+        wires = [e for e in s.entities.values() if isinstance(e, M.Wire)]
+        if not wires:
+            return
+        w = rnd.choice(wires)
+        i = rnd.randrange(len(w.points) - 1)
+        a0, b0 = w.points[i], w.points[i + 1]
+        L = G.dist(a0, b0)
+        if L < 1e-6:
+            return
+        t = rnd.uniform(0.2, 0.8)
+        mid = (a0[0] + (b0[0] - a0[0]) * t, a0[1] + (b0[1] - a0[1]) * t)
+        nx, ny = -(b0[1] - a0[1]) / L, (b0[0] - a0[0]) / L
+        k = s.k()
+        r1, r2 = rnd.uniform(0.1, 2.0) * k, rnd.uniform(0.1, 2.0) * k
+        p1 = (mid[0] - nx * r1, mid[1] - ny * r1)
+        p2 = (mid[0] + nx * r2, mid[1] + ny * r2)
+        typed = [tuple(float(c) for c in fmt(q).split(",")) for q in (p1, p2)]
+
+        def meets(a, b, c, d):
+            r = (b[0] - a[0], b[1] - a[1])
+            q = (d[0] - c[0], d[1] - c[1])
+            den = r[0] * q[1] - r[1] * q[0]
+            if abs(den) < 1e-12:
+                return False
+            e = (c[0] - a[0], c[1] - a[1])
+            u = (e[0] * q[1] - e[1] * q[0]) / den
+            v_ = (e[0] * r[1] - e[1] * r[0]) / den
+            return -1e-9 <= u <= 1 + 1e-9 and -1e-9 <= v_ <= 1 + 1e-9
+        want = {x.id for x in wires
+                if any(meets(typed[0], typed[1], x.points[j], x.points[j + 1])
+                       for j in range(len(x.points) - 1))}
+        names = {e.cable for sh in p.sheets for e in sh.entities.values()
+                 if isinstance(e, M.CableMark) and e.cable}
+        taken = names | set(fans.markers(p)) | {
+            str(c.get("tag", "")).strip().upper()
+            for c in (p.settings.get("cables") or {}).values() if isinstance(c, dict)}
+        page = p.sheet_number(s) or "1"
+        n = 1
+        while ("W%s%02d" % (page, n)).upper() in taken:
+            n += 1
+        if rnd.random() < 0.5 or not names:
+            name, typed_name = ("W%s%02d" % (page, n)).upper(), ""
+        else:
+            name = typed_name = rnd.choice(sorted(names))
+        ctype = rnd.choice(["", "4C 12AWG", "3C 14AWG"])
+        before = set(s.entities)
+        v.run(C.CableMarkCmd)
+        type_in(v, fmt(typed[0]), fmt(typed[1]))
+        if not want:
+            # (a line across no wire is refused: the command waits for another point)
+            assert v.cmd is not None and v.cmd.step == "p2", "CABLEMARK took a line across " \
+                "no wire"
+            v.cancel()
+            BC.CHECKED["cable mark across no wire refused"] += 1
+            return
+        type_in(v, typed_name, ctype)
+        finish()
+        new = [e for i_, e in s.entities.items() if i_ not in before and
+               not (s.report and e.layer == "REPORT")]
+        assert len(new) == 1 and isinstance(new[0], M.CableMark), "CABLEMARK made %r" % (new,)
+        m = new[0]
+        assert (m.p1, m.p2) == (typed[0], typed[1]), "a cable mark at %r, not %r" % (
+            (m.p1, m.p2), typed)
+        assert m.cable == name, "a cable mark named %r, not %r" % (m.cable, name)
+        got = {x.id for x in cablemarks.crossed(s, m)}
+        assert got == want, "a cable mark crosses wires %r, not %r" % (sorted(got), sorted(want))
+        BC.CHECKED["a cable mark as typed, across the wires it crosses"] += 1
+        every = {e.cable for sh in p.sheets for e in sh.entities.values()
+                 if isinstance(e, M.CableMark) and e.cable}
+        listed = sum(r["qty"] for r in bom_mod.rows(p) if r["kind"] == "cable")
+        assert listed == len(every), "the bill of materials lists %d cables of %d" % (
+            listed, len(every))
+        BC.CHECKED["marked cables on the bill of materials"] += 1
+
     def op_dim():
         # (0.34.10: now and then with its layer off, as the owner's drawing had it: placed, the
         # dimension turns it on, or it vanished as it was placed)
@@ -6793,9 +6876,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
             alone = not any(c.block == wirenums.ARROWS[0] and c.id != pick[0].id and
                             (c.attrs.get("TAG") or "").strip().upper() == old
                             for sh in p.sheets for c in sh.inserts())
+            # (a source with no name pairs no destination by name, unnamed ones included;
+            # the sweep, 0.38, seed 11705, step 1322: a source on Roman page i with no name,
+            # three unnamed destinations elsewhere expected to take 1916)
             dests = [(sh, c.id) for sh in p.sheets for c in sh.inserts()
                      if c.block == wirenums.ARROWS[1] and (
-                         c.attrs.get("FROM") == link or alone and not c.attrs.get("FROM") and
+                         c.attrs.get("FROM") == link or alone and old and
+                         not c.attrs.get("FROM") and
                          (c.attrs.get("TAG") or "").strip().upper() == old)]
             others = wirenums.others_numbered(p, s, renum, value) if value.strip() else []
             win.ask_cross_reference = lambda num, where: asked.append(num) or how
@@ -6854,7 +6941,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # (or a number numbering would give afresh on the arrow's page: the name typed
             # pairs it with a source on another wire, the two wires made one with two
             # sources, numbered anew; seed 5809, 2202 to IX59 named 2204B)
-            mine = any(isinstance(e, M.Insert) and e.block in wirenums.ARROWS and
+            # (any connector picked, a Fan in/out marker too: named by numbering as an arrow
+            # is, it takes the wire's number back; the sweep, 0.38, seed 11603, step 1193: a
+            # destination arrow and a marker on wire 9012 picked, 16012 typed, refused for
+            # the marker as 9012)
+            mine = any(isinstance(e, M.Insert) and e.defn is not None and
+                       e.defn.wiring == "link" and
                        (wirenums.number_at(s, e) or "").upper() == back.upper() for e in pick)
             # (its root: a wire leaving a terminal, terminal_numbers "suffix", is the feeder's
             # number, a dash and the terminal's, 930-B, and a tap's adds -1, a or -a; the
@@ -6941,6 +7033,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                           if nm == n_]
                     plain = [a["height"] for a in e.defn.attr_texts if a["attr"] == n_]
                     plain = plain[0] * e.scale if plain else None
+                    if plain is not None and e.paper_attrs() and e.label_k:
+                        # (paper-sized, as its tag: its block's size times the sheet's units,
+                        # Insert.attr_spots; the sweep, 0.38, seed 10607, step 2455: 0.07 at
+                        # 1:8 drawn 0.56)
+                        plain *= e.label_k
                 must = want * e.label_k if want else plain
                 assert not want or e.label_k, "a symbol's own size without its sheet units"
                 for h in hs:
@@ -7346,7 +7443,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         update = QMessageBox.Yes if rnd.random() < 0.8 else QMessageBox.No
         was = {(sh.id, e.id): {k: t.pos for k, t in e.label_texts()}
                for sh, e in BE.copies(p, name)}
-        old_at = p.blocks[name].label_at.get(key)
+        # (the library's block is the one edited: a save answered No left the project's copy
+        # as it was, so the marker left in place keeps the library's spot; the sweep, 0.38,
+        # seeds 9891 and 10610)
+        old_at = lib.get("footprint", shown).label_at.get(key)
         with mock.patch.object(QMessageBox, "question", return_value=update):
             assert win.save_block(), "Save block failed"
         if how == "move":
@@ -7927,7 +8027,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         for r, j in zip(st.rows, shown["jumper"]):
             if j:
                 names.setdefault(j, []).append(r.num)
-        assert sorted(names.values()) == sorted(st.jumpers), \
+        # (each the terminals it bridges, in any order: a jumper kept merged with one the
+        # drawing makes lists the kept one's first, the long battery, 0.38, seed 10912)
+        assert sorted(sorted(g) for g in names.values()) == \
+            sorted(sorted(g) for g in st.jumpers), \
             "jumpers shown %r, kept %r" % (names, st.jumpers)
         sheets = {sh.id: sh for sh in p.sheets}
         for places, poles, num in zip(shown["places"], shown["poles"], shown["nums"]):
@@ -8675,6 +8778,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
     # op_paste_same_place checks its names were kept; seed 371301, step 377: a cable's
     # marker cut and pasted kept its name, as 0.37.12 has it)
     pasted_cut = [False]
+    # (the edits such pastes made: undone and redone, one comes back on top of the stack, and
+    # is still a move, not a copy; the sweep, 0.38, seed 11112, step 2385: a marker cut and
+    # pasted at step 2379 kept its name, and an undo after left that Paste on top)
+    cut_pastes = []
 
     def op_paste_same_place():
         # (0.26, the owner: "pressing Enter instead of clicking drops the pasted objects at the
@@ -8726,6 +8833,20 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert now == kept, "a cut pasted lost what it had: %s, cut %s" % (
                 [x for x in kept if x not in now][:4], len(kept))
             BC.CHECKED["Cut, then Paste: names, typed tags and devices kept"] += 1
+            # (an automatic tag pasted on another page names that page at once; it kept page
+            # 43's X4303 on page 12, the sweep, 0.38, seed 11103, step 2939)
+            page = str(tags_mod.tag_page(p, to))
+            w = tags_mod.digits(p)
+            for e in new:
+                if not isinstance(e, M.Insert) or not tags_mod.is_device(e) or \
+                        tags_mod.locked(e):
+                    continue
+                got = tags_mod.split(e.attrs.get("TAG", ""), tags_mod.tag_prefix(p, e), w)
+                if got is not None and got[0] != "" and page != "":
+                    assert str(got[0]).lower() == page.lower(), \
+                        "a device cut and pasted on page %s kept %s" % (
+                        page, e.attrs.get("TAG"))
+                    BC.CHECKED["Cut, then Paste on a page: an automatic tag names it"] += 1
 
     def op_circuit():
         # (0.29: Save circuit on a handful of objects, then Insert circuit, as the owner would:
@@ -9937,10 +10058,28 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                   if not re.match(r"[ivxlcdm]+\d", str(w.num))))
             before = {x.id: mine(x) for x in p.sheets
                       if x.number in (None, "") and not p.roman_page(x)}
+            w0 = wirenums.digits(p)
             win.report_sheet("contents")
+            w1 = wirenums.digits(p)
+
+            def same_count(nums, w):
+                # (a Roman page renumbered past its last two-digit count asks for more digits,
+                # and Yes renumbers every page: 301 is 3001 then, the same count; the build's
+                # seed 992)
+                out = []
+                for n_ in nums:
+                    # (any page's: a wire keeps a number from another page too)
+                    m_ = re.fullmatch(r"(\d+?)(\d{%d})(\D.*)?" % w, n_)
+                    out.append((m_.group(1), int(m_.group(2)), m_.group(3) or "") if m_
+                               else n_)
+                return sorted(out, key=str)
             for x in p.sheets:
                 if x.id in before:
                     got = mine(x)
+                    if w1 != w0 and got[0] == before[x.id][0]:
+                        got = (got[0], same_count(got[1], w1))
+                        before[x.id] = (got[0], same_count(before[x.id][1], w0))
+                        BC.CHECKED["table of contents: numbers kept through more digits"] += 1
                     assert got == before[x.id], "a table of contents moved sheet %s: %r -> %r" % (
                         x.title, before[x.id], got)
             BC.CHECKED["table of contents: no other page renumbered"] += 1
@@ -11472,7 +11611,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         held = set()
         for sh in p.sheets:
             for e in sh.inserts():
-                if e.id in ids or e.defn is None or e.defn.kind != "symbol" or \
+                # (ids are a sheet's own: another sheet's terminal of the same id holds its
+                # number; the long battery, 0.38, seed 11112, step 789)
+                if (sh is s and e.id in ids) or e.defn is None or e.defn.kind != "symbol" or \
                         not BC._has_term(e) or (e.attrs.get("TAG") or "").strip().upper() != target:
                     continue
                 poles = BC.block_poles(e)
@@ -11504,8 +11645,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             if old not in held and sum(x.attrs["TERM"].strip() == old for x in picked) == 1:
                 assert num == old, "a terminal moved to %s: %s, not its own free %s" % (
                     target, num, old)
-        assert len(set(nums)) == len(nums), "terminals moved to %s share a number: %s" % (
-            target, nums)
+        # (each one moved holds a number no other picked one holds: two already on that strip
+        # sharing one, as they were, are left so)
+        for e, num in zip(picked, nums):
+            if e.attrs["TAG"].strip().upper() != target:
+                assert nums.count(num) == 1, "terminals moved to %s share a number: %s" % (
+                    target, nums)
         assert len(p.undo_stack) == n + 1, "moving terminals to a strip took %d steps" % (
             len(p.undo_stack) - n)
         p.undo()
@@ -11534,7 +11679,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
         others = set()
         for sh in p.sheets:
             for e in sh.inserts():
-                if e.id == t.id or e.defn is None or e.defn.kind != "symbol" or \
+                # (the terminal itself only: ids are a sheet's own, and a terminal of the
+                # strip with the same id on another sheet holds its number; the sweep, 0.38,
+                # seed 11604, step 2373: TB6's 16 left out, 16 expected for 17)
+                if (sh is s and e.id == t.id) or e.defn is None or \
+                        e.defn.kind != "symbol" or \
                         not BC._has_term(e) or (e.attrs.get("TAG") or "").strip().upper() != tag:
                     continue
                 poles = BC.block_poles(e)
@@ -11972,8 +12121,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     [tag + "-" + (e.attrs.get("TERM") or "") for e in ts], nums, st)
             BC.CHECKED["terminals jumpered together: one feeder, the rest counted off it"] += 1
         elif own_way in ("count", "suffix"):
-            # (the top terminal's two wires: in, then out)
-            f, o = nums[0], nums[1]
+            # (the top terminal's two wires: the one first in the numbering order feeds it,
+            # read across then down on the sheet as laid out: on a sheet turned 180 or 270
+            # degrees the right-hand one; the sweep, 0.38, seed 10607, step 697)
+            def read_at(w):
+                return min((-s.unturn(*q)[1], s.unturn(*q)[0]) for q in (w.points[0],
+                                                                         w.points[-1]))
+            first = 0 if read_at(ws[0]) < read_at(ws[1]) else 1
+            f, o = nums[first], nums[1 - first]
+            if s.rotation in (180, 270):
+                BC.CHECKED["a terminal's own Wires leaving it, on a turned sheet"] += 1
             want = f + "-" + (ts[0].attrs.get("TERM") or "").strip()
             ok = o == want if own_way == "suffix" else \
                 o.startswith(f) and re.fullmatch(one, o[len(f):]) is not None
@@ -12807,6 +12964,67 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     elif e.block in wirenums.ARROWS and renamed:
                         tag = new
                     want[(x.id, e.id)] = (new if renamed else old, tag)
+        # (a Destination arrow linked by hand to a Source arrow renamed, its Comes from:
+        # "sheet id:id", takes the source's new name on any sheet: a linked destination
+        # follows its source whatever it becomes, wirenums.follow_links)
+        for x in p.sheets:
+            for e in x.inserts():
+                if e.block != wirenums.ARROWS[1]:
+                    continue
+                link = (e.attrs.get("FROM") or "").split(":")
+                if len(link) == 2 and link[0].isdigit() and link[1].isdigit():
+                    src = (int(link[0]), int(link[1]))
+                    sx = p.sheet_by_id(src[0])
+                    se = sx.entities.get(src[1]) if sx is not None else None
+                    if se is not None and getattr(se, "block", None) == wirenums.ARROWS[0] \
+                            and want.get(src, (None, None))[1] == new and \
+                            want.get((x.id, e.id), (None, None))[1] != new:
+                        want[(x.id, e.id)] = (new, new)
+                        BC.CHECKED["a jacket renamed: a destination linked to its arrow "
+                                   "follows"] += 1
+                    elif se is not None and getattr(se, "block", None) == \
+                            wirenums.ARROWS[0] and (x.id, e.id) in want and \
+                            want.get(src, (None, None))[1] != new:
+                        # (and one whose source keeps its name keeps showing it, though on
+                        # the jacket's sheet: a name two cables share, renamed on the
+                        # destination's sheet only; the sweep, 0.38, seed 11612, step 1119)
+                        keep = (se.attrs.get("TAG") or "").strip()
+                        want[(x.id, e.id)] = (keep.upper(), keep)
+                        BC.CHECKED["a jacket renamed: a destination linked to an arrow "
+                                   "not renamed keeps its name"] += 1
+        if shared:
+            # (and, as 0.38 pairs them, a conductor of the old cable whose markers on the
+            # jacket's sheet took the new name, left on exactly two markers elsewhere, each
+            # with no name or one of its own after the old cable, not one name already, and
+            # its conductor's name on no third marker: both take that name; the long battery,
+            # 0.38, seed 9981, step 294)
+            names, left, moved = {}, {}, set()
+            for x in p.sheets:
+                for e in x.inserts():
+                    if e.block != "Fan in/out marker":
+                        continue
+                    c = (e.attrs.get("COND") or "").strip()
+                    cab, t = want.get((x.id, e.id), (
+                        (e.attrs.get("CABLE") or "").strip().upper(),
+                        (e.attrs.get("TAG") or "").strip()))
+                    if t:
+                        names[t.upper()] = names.get(t.upper(), 0) + 1
+                    if cab == old:
+                        left.setdefault(c, []).append(((x.id, e.id), t.upper()))
+                    elif (x.id, e.id) in want:
+                        moved.add(c)
+            for c, got in left.items():
+                tags_ = [t for _k, t in got]
+                w = "%s-%s" % (old, c)
+                if not c or c not in moved or len(got) != 2 or (
+                        tags_[0] == tags_[1] and tags_[0]) or \
+                        names.get(w.upper(), 0) > sum(1 for t in tags_ if t == w.upper()) or \
+                        not all(not t or (names.get(t, 0) == 1 and t.startswith(old + "-"))
+                                for t in tags_):
+                    continue
+                for k, _t in got:
+                    want[k] = (old, w)
+                BC.CHECKED["a jacket renamed: the old cable's ends left paired"] += 1
         v.show_sheet(sh.id)
         s = v.sheet()
         v.set_selection({j.id})
@@ -12856,6 +13074,29 @@ def _random_editing(log, out, ops, seed, drawing=None):
             tag = (e.attrs.get("TAG") or "").strip()
             want[(sh.id, e.id)] = (new.upper(), ("%s-%s" % (new.upper(), c))
                                    if tag.upper() == ("%s-%s" % (old, c)).upper() else tag)
+        # (and, as 0.37.12 pairs a cable's ends, the new cable's conductor on exactly two of
+        # them, each with no name or one of its own named after the old cable or the new one,
+        # takes one name on both, NEW-c: the cable is new, so they are its only markers)
+        names = {}
+        for x in p.sheets:
+            for e in x.inserts():
+                if e.block == "Fan in/out marker":
+                    t = want.get((x.id, e.id), (None, (e.attrs.get("TAG") or "").strip()))[1]
+                    if t:
+                        names[t.upper()] = names.get(t.upper(), 0) + 1
+        by_cond = {}
+        for e in pick:
+            by_cond.setdefault((e.attrs.get("COND") or "").strip(), []).append((sh.id, e.id))
+        for c, keys in by_cond.items():
+            tags_ = [want[k][1].upper() for k in keys]
+            if not c or len(keys) != 2 or (tags_[0] == tags_[1] and tags_[0]) or not all(
+                    not t or (names.get(t, 0) == 1 and (t.startswith(new.upper() + "-") or
+                                                        t.startswith(old + "-")))
+                    for t in tags_):
+                continue
+            for k in keys:
+                want[k] = (new.upper(), "%s-%s" % (new.upper(), c))
+            BC.CHECKED["a marker's Cable typed: its two ends paired"] += 1
         v.show_sheet(sh.id)
         s = v.sheet()
         v.set_selection({e.id for e in pick})
@@ -13548,7 +13789,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
-             (op_dash_poly, 2), (op_dash_poly_side, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
+             (op_dash_poly, 2), (op_dash_poly_side, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_cable_mark, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2), (op_terminal_numbers, 2),
@@ -13580,7 +13821,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             v.set_selection(set())
             if p.undo_stack and p.undo_stack[-1] is not top:
                 BC.leftovers_not_taken(p, p.undo_stack[-1])
-                if not (name == "paste_same_place" and pasted_cut[0]):
+                if name == "paste_same_place" and pasted_cut[0]:
+                    cut_pastes.append(p.undo_stack[-1])
+                if not any(e is p.undo_stack[-1] for e in cut_pastes):
                     BC.copies_blank(p, p.undo_stack[-1])
                 BC.stretched_clear_of_pins(p, p.undo_stack[-1],
                                            drag=name in ("wire_run", "grips", "stretch"))
@@ -13862,6 +14105,8 @@ def mixed_project(win):
         ed.add(v.sheet(), M.Wire([(1.0, 0.5), (4.0, 0.5)], layer="24VDC BLU-WHT"))
         ed.add(v.sheet(), M.Wire([(9.0, 0.5), (12.0, 0.5)], layer="480V BLK", awg="10",
                                  num_at=[2.0]))        # (its number where Scoot put it)
+        # (0.38) a cable marked across that 480V wire, named and typed
+        ed.add(v.sheet(), M.CableMark((10.5, 0.25), (10.5, 0.75), "W901", "4C 10AWG", 0.1))
     # (0.36.4) an Ethernet cable named by the two devices it joins (Named by device)
     coil_def = win.library.get("symbol", "Relay coil")
     with p.edit("drives on Ethernet") as ed:

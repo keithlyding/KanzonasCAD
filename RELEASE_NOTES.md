@@ -6,6 +6,49 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.38
+
+**New**
+- Cable mark (Draw menu, or CABLEMARK): names a cable whose conductors are drawn as plain
+  wires, with no Fan in/out, as a 480V circuit from a terminal block in the panel to a
+  disconnect and a motor in the field. Click on one side of the wires, then the other, then
+  give the cable's name (Enter takes the next free one, as W1401) and its type (4C 12AWG).
+- One mark on a page is enough: it names every wire it crosses. Mark it again only on a long
+  run, or at its other end on another page with the same name.
+- The pull list (Cables between locations...) names those conductors by the cable and its type,
+  the bill of materials lists the cables by type, and Check project lists a mark that crosses
+  no wire.
+
+**Fixed**
+- Erasing one of three markers of a cable's conductor left the other two unpaired; they now
+  pair again.
+- A terminal block's footprint typed as TB1-4 found the strip even when another device has the
+  strip's tag too (it was placed linked to nothing).
+- Scoot with everything attached no longer leaves a symbol's pin without its wire when that pin
+  sits on the middle of a wire leaving the branch; where no way keeps every pin, nothing moves
+  and it says why.
+- Copy refuses a copy whose wire would lie along another wire also when a copied symbol cuts
+  that wire (it was placed).
+- Cut, then Paste of a source arrow keeps its name and its wire's number when its destination
+  arrow is on the same sheet (the pair took another number).
+- A text set at its bottom snaps to its insertion point when zoomed in.
+- Terminals moved to a strip in the Properties panel no longer take a number a terminal on
+  another sheet already holds on that strip.
+- A device cut and pasted onto another page takes that page in its tag at once (a typed tag
+  is kept).
+- A symbol moved off its wires onto another wire no longer joins its old wires through
+  another symbol's pin lying between its own.
+- OK in the Terminal strips window with nothing changed no longer drops from a jumper the
+  number of a terminal erased from it (a terminal given that number again is on the jumper).
+- A device cut and pasted onto another page takes its contacts' tags with it at once, so the
+  next device of the page it left takes the free number (with tags numbered automatically).
+- A cable's two ends with different names pair as soon as a marker sharing one of those names
+  is erased, or a third marker of that conductor moves to another cable (a jacket renamed on
+  one sheet).
+- A bus started or ended on wires side by side no longer turns among them, its wires doubling
+  back past each other and one left off its own wire: that click is refused, and the command
+  line says to click farther off them.
+
 ## 0.37.19
 
 **New**

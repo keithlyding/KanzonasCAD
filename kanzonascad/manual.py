@@ -1876,7 +1876,8 @@ drawing.</li>
 <li><b>Warnings</b>: a wire end or pin almost touching a wire, wire end or pin without joining
 it (also framed in red); a wire end joined to nothing (no wire, no pin: an incoming supply
 drawn that way shows here too); a wire tapped off the middle of another with no terminal or
-device there (see Wire numbers, A terminal on a tap); a device without a footprint (see Devices without a
+device there (see Wire numbers, A terminal on a tap); a cable mark that crosses no wire, or
+has no cable name (see Cable marks); a device without a footprint (see Devices without a
 footprint); a device with no tag (a symbol with two pins or more, its tag blank: often a block
 of your own made without a tag prefix; give it one in its properties, or a tag prefix in Block
 properties; terminals, arrows, fan in/out markers and grounds aren't listed); a footprint on a
@@ -2013,8 +2014,10 @@ through that symbol), it goes on drawing and the command line says why.
 carries that bus on: each wire joins its own, keeping its layer. <b>Start it on wires side by
 side</b> (on the middle of one of three phases running across the sheet) and it drops one wire
 off each, the first off the farthest back, each with a dot where it leaves its own (a click
-that would take one of them along one of those wires is refused: two wires drawn as one); <b>end it
-on them</b> (the last click on one of them, the bus arriving square) and each wire lands on its
+that would take one of them along one of those wires is refused: two wires drawn as one; so is
+a corner among them, the wires doubling back past each other: click farther off them); <b>end it
+on them</b> (the last click on one of them, the bus arriving square, its last corner clear of
+them) and each wire lands on its
 own, the first on the first it meets, crossing the others, and the bus is done: a vertical
 3-phase bus onto horizontal L1, L2, L3. Started anywhere else, it uses the last bus's count and spacing (the same on paper on a sheet of another scale; 3 wires,
 1/2 inch to start): type <b>N</b> (or just the number) for how many, then how far apart (1/2
@@ -2188,8 +2191,8 @@ Modify menu): the selected symbols go (anything else selected stays), or click t
 one, and the wire each one sat on is <b>joined back up</b> through where it was: delete a
 contact from a rung and the rung is whole again, with its wire number; a 3-pole breaker
 leaves its three wires whole. Wires are joined only where two pins face each other in line,
-each with one wire carrying straight on. <b>Erase</b> (the Delete key) still just erases,
-leaving the gap.</li>
+each with one wire carrying straight on, and no other symbol's pin lies between them.
+<b>Erase</b> (the Delete key) still just erases, leaving the gap.</li>
 <li><b>Clean up wires</b> (WIRECLEAN; under the group's More): cleans the selected wires, or every wire on the sheet
 when none is selected, in one step (Undo puts it back): wires of no length and extra points
 (repeated, or in the middle of a straight run) go, a wire drawn over another goes, and two
@@ -2760,6 +2763,35 @@ middle, then move along the way the wires run: the point stays in line with it.<
 <li>Project properties, Schematic: <b>Number wires</b> (on to start) and the height of wire
 numbers and cross-references.</li>
 </ul>
+<h3 id="cable-marks">Cable marks</h3>
+<p class="where">Draw menu; Schematic tab: On the wire (the Fan in/out button's arrow)</p>
+<ul>
+<li><b>Cable mark</b> (CABLEMARK, CMARK): names a cable whose conductors are drawn as plain
+wires, with no Fan in/out: a 480V circuit drawn from a terminal block in the panel to a
+disconnect and a motor in the field, run as one four-conductor cable. It draws a short line
+across the wires with a tick at each end, and past its second end the cable's name and
+type.</li>
+<li><b>Step 1</b>: click a point on one side of the cable's wires, then a point on the other
+side. The wires the line crosses are the cable's conductors. A line that crosses no wire isn't
+taken: click again, across the wires.</li>
+<li><b>Step 2</b>: the cable's name. <b>Enter</b> takes the one offered: W, the page and the
+next two digits no cable has (W1401, W1402 on page 14). Or type one (W100). The buttons also
+offer the cables marked only on other pages, to mark the other end of one of them.</li>
+<li><b>Step 3</b>: the cable's type, as 4C 12AWG; Enter leaves it empty. For a cable
+already marked elsewhere, Enter takes that cable's type.</li>
+<li><b>One mark is enough</b> on a page: it names every wire it crosses, along their whole
+length. Mark a cable a second time only where the drawing makes it hard to follow: a long run
+across the page, or its other end on another page.</li>
+<li><b>Marks of one name are one cable</b>, on one page or several. The pull list (Cables
+between locations...) lists every conductor its marks cross under that cable's name and type,
+and the bill of materials lists the cable.</li>
+<li><b>Properties</b>: select a mark for its <b>Cable</b>, <b>Cable type</b> and <b>Text
+height (on paper)</b>. A new Cable goes on the marks selected only. A new Cable type goes on
+every mark of that cable, on every page.</li>
+<li><b>Moving it</b>: move, copy, rotate or mirror it as any object; its grips move either end
+or the whole mark. A mark follows the wires it crosses now: move it off them and it names
+none (Check project lists such a mark).</li>
+</ul>
 <h3 id="plc-wire-numbers">Wire numbers by PLC address</h3>
 <ul>
 <li><b>Number wires on PLC I/O points by their address</b> (Project properties, Schematic, or
@@ -3144,6 +3176,8 @@ MCP's sheet to the junction box's sheet is listed once. A terminal's two sides a
 the field wire lands on one side, the panel wiring on the other.</li>
 <li>A conductor that goes through <b>Fan in/out</b> markers is listed with their cable's name
 (W2101) as its cable, whatever is typed for its run; the others take the run's cable.</li>
+<li><b>Cable marks</b>: a conductor whose wire a <b>Cable mark</b> crosses is listed with that
+mark's cable (W1401) and its type (4C 12AWG), whatever is typed for its run.</li>
 <li>The conductors are grouped by the locations they run between (<b>MCP &#8596; JB-1</b>), in
 wire number order. For each location: the terminal it lands on (<b>TB1-12</b>: the strip's tag
 and the terminal's number); where it lands on no terminal there, the devices' pins
@@ -3218,7 +3252,8 @@ wire already reaches: a wire shorter than that keeps its length). A move that wo
 through a pin it didn't touch (joining it to that pin) is refused, and the command line says
 which pin: move it less far, or to one side of the pin. An end put on a pin still lands
 there. A schematic symbol moved (or dragged) onto another wire comes off the wire it was on:
-that wire is joined back up where the symbol was, and the wire it lands on is cut under it, as
+that wire is joined back up where the symbol was (as Delete component joins it: never through
+another symbol's pin), and the wire it lands on is cut under it, as
 when it was inserted there; the command line says so. Moved to empty space, its wires follow
 it as before. When it ends, nothing is left selected.</td></tr>
 <tr><td>Copy objects</td><td>COPY, CO, CP</td><td>Select, base point, then as many copies as
@@ -3789,6 +3824,9 @@ the stock lengths to buy (Panel materials has their cuts). The lines are numbere
 leader's balloon (Leader, B) can show a part's item number on the panel. <b>Save as
 CSV or Excel...</b> writes it for a spreadsheet or a purchase order. Give parts their manufacturer and
 catalog number by double-clicking them, or through a part from the library.</li>
+<li><b>Marked cables</b>: the cables named by <b>Cable marks</b> are listed by their type (Cable,
+4C 12AWG), with how many cables and their names as the tags. Their lengths aren't drawn, so
+they aren't counted: the pull list is where they're cut.</li>
 <li><b>Panel materials...</b> (Panel tab: Reports) lists the project's rail and duct per size and part:
 the pieces and their cut lengths, the total length, and how many stock lengths that takes
 (the cuts packed into stock lengths, longest first; saw cuts take no width). <b>Save as
@@ -4019,8 +4057,9 @@ through a pin isn't placed, and the command line says which: click elsewhere.</l
 <li><b>Cut, then Paste</b> moves: the first paste of a cut keeps everything as it was (tags,
 terminal numbers, wire numbers you typed, and the names of off-sheet connectors and cable
 markers), so a cable cut and pasted to the other side of a sheet stays joined to its other end
-and its wire numbers. Paste the same cut again, or after undoing the cut, for a copy, as
-above.</li>
+and its wire numbers. Pasted on another page, a tag you didn't type takes that page's number,
+keeping its count when the page has it free (CR4303 pasted on page 12: CR1203). Paste the
+same cut again, or after undoing the cut, for a copy, as above.</li>
 <li><b>Delete</b> erases the selection.</li>
 </ul>
 

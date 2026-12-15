@@ -37,6 +37,7 @@ CHECKS = [
     ("near_miss", "Wire ends and pins almost touching without joining", WARNING),
     ("open_ends", "Wire ends joined to nothing", WARNING),
     ("bare_taps", "Wires tapped off another with no terminal or device there", WARNING),
+    ("cable_marks", "Cable marks crossing no wire, or with no name", WARNING),
     ("no_footprint", "Devices without a footprint", WARNING),
     ("no_tag", "Devices without a tag", WARNING),
     ("lost_device", "Footprints with no schematic device", WARNING),
@@ -262,6 +263,20 @@ def _cable_jacket(project, level):
                           "cable: select them, then Cable and Tag in Properties)" % (
                               len(es), mine, theirs, mine), s, _tag_box(es[0]),
                           [e.id for e in es])
+
+
+def _cable_marks(project, level):
+    """Cable marks (CABLEMARK) that name no cable, or cross no wire (the wires moved off them,
+    or were erased): they name no conductor in the pull list."""
+    from . import cablemarks
+    for s, e in cablemarks.marks(project):
+        if not e.cable:
+            yield Problem(level, "cable_marks", "A cable mark with no cable name (select it, "
+                          "then Cable in Properties)", s, e.bbox(), (e.id,))
+        elif not cablemarks.crossed(s, e):
+            yield Problem(level, "cable_marks", "Cable mark %s crosses no wire: it names no "
+                          "conductor (draw it across the cable's wires)" % e.cable, s,
+                          e.bbox(), (e.id,))
 
 
 def _outlets(project, level):
@@ -631,7 +646,7 @@ def _inches(v):
 
 _FIND = {"dup_tags": _dup_tags, "dup_wires": _dup_wires, "dup_sources": _dup_sources,
          "dup_terminals": _dup_terminals, "dup_footprints": _dup_footprints,
-         "dup_cables": _dup_cables, "cable_jacket": _cable_jacket, "outlets": _outlets, "lost_parent": _lost_parent,
+         "dup_cables": _dup_cables, "cable_jacket": _cable_jacket, "cable_marks": _cable_marks, "outlets": _outlets, "lost_parent": _lost_parent,
          "lost_source": _lost_source, "near_miss": _near_miss, "open_ends": _open_ends,
          "bare_taps": _bare_taps,
          "no_footprint": _no_footprint, "no_tag": _no_tag, "lost_device": _lost_device, "overlap": _overlap,

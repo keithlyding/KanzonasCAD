@@ -60,11 +60,13 @@ def markers(project):
 
 def next_cable(project, sheet):
     """The cable name offered: W, the sheet's page and the next two digits free (W2101 on page
-    21), passing over the fan cables and pull-list cable tags the project has."""
+    21), passing over the fan cables, cable marks and pull-list cable tags the project has."""
     used = set(markers(project))
     for c in (project.settings.get("cables") or {}).values():
         if isinstance(c, dict) and c.get("tag"):
             used.add(str(c["tag"]).strip().upper())
+    from . import cablemarks
+    used |= cablemarks.used_names(project)
     page = project.sheet_number(sheet) or "1"
     n = 1
     while ("W%s%02d" % (page, n)).upper() in used:
@@ -540,12 +542,30 @@ def sync_conductors(ed, project):
     the old number (W2101-4) takes the name of the new one (W2101-A), unless another conductor
     of the cable has it already (then it keeps its old name, still one wire); a name typed
     instead stays. A marker whose Conductor or Cable was changed to those of the one marker
-    waiting at the cable's other end joins it (join(): the owner's project, Dec 13 2026, one
+    waiting at the cable's other end joins it, as do the two left of a conductor when a marker
+    is erased (join(): the owner's project, Dec 13 2026, one
     end lettered 1A, 2A, 1B, 2B, the other numbered 1, 2, 3, 4 by Fan in/out before 0.37.11;
     the numbers typed as letters kept their names, so the ends still didn't pair)."""
     changed = {}
     touched = {}
+    freed = set()
     for op in ed.ops:
+        if op[0] == "ent" and op[4] is None and isinstance(op[3], dict) and \
+                op[3].get("block") == MARKER:
+            # (one erased can leave its conductor on two markers that don't pair: a third at
+            # one end, typed to that conductor after the end was taken, kept its old name; with
+            # the end it doubled erased, it joins the other end. The battery, seed 10711)
+            a = op[3].get("attrs") or {}
+            cable, n = (a.get("CABLE") or "").strip().upper(), (a.get("COND") or "").strip()
+            if cable and n:
+                touched.setdefault((cable, n), set()).add(cable + "-")
+            # (its name, shared with a marker of another cable, is that one's alone now: that
+            # one's conductor may pair; W2-2 on a marker of W1 kept W2's G end and its other
+            # end, named W2-2, apart, the long battery, 0.38, seed 11301, step 2251)
+            t = (a.get("TAG") or "").strip().upper()
+            if t:
+                freed.add(t)
+            continue
         if op[0] != "ent" or not isinstance(op[4], dict) or op[4].get("block") != MARKER:
             continue
         if not isinstance(op[3], dict):
@@ -561,10 +581,43 @@ def sync_conductors(ed, project):
             changed[(op[1], op[2])] = (cable, old, new, (a.get("TAG") or "").strip().upper())
         if (old != new or was != cable) and new and cable:
             touched.setdefault((cable, new), set()).update({cable + "-", was + "-"})
+        if (old != new or was != cable) and old and was:
+            # (and its old conductor, left on the other markers of its old cable, may pair now,
+            # as when it is erased: a cable renamed on one sheet left its other sheet's two
+            # markers of conductor 2, WR81733-1 and WR81733-2, apart; the long battery, 0.38,
+            # seed 9981, step 294)
+            touched.setdefault((was, old), set()).add(was + "-")
+    if freed:
+        for s in project.sheets:
+            for e in s.inserts():
+                if e.block == MARKER and (e.attrs.get("TAG") or "").strip().upper() in freed:
+                    cable = (e.attrs.get("CABLE") or "").strip().upper()
+                    n = (e.attrs.get("COND") or "").strip()
+                    if cable and n:
+                        touched.setdefault((cable, n), set()).add(cable + "-")
     if changed:
         _renumber(ed, project, changed)
     if touched:
         join(project, touched, lambda s, e: ed.change(s, e))
+
+
+def pair_left(ed, project, since):
+    """In edit ed: the conductors that markers changed by ed's ops from since on (a jacket's
+    Cable renamed, sync_cable_names) left behind on their old cable, joined where two markers
+    are left of one (join()); the long battery, 0.38, seed 9981, step 294: WR81733 renamed on
+    one sheet, the other sheet's two markers of conductor 2, WR81733-1 and WR81733-2, kept
+    apart by the third, renamed. Returns how many markers were renamed."""
+    touched = {}
+    for op in ed.ops[since:]:
+        if op[0] != "ent" or not isinstance(op[3], dict) or op[3].get("block") != MARKER:
+            continue
+        a = op[3].get("attrs") or {}
+        b = (op[4] or {}).get("attrs") or {} if isinstance(op[4], dict) else {}
+        was, old = (a.get("CABLE") or "").strip().upper(), (a.get("COND") or "").strip()
+        if was and old and (was, old) != ((b.get("CABLE") or "").strip().upper(),
+                                          (b.get("COND") or "").strip()):
+            touched.setdefault((was, old), set()).add(was + "-")
+    return join(project, touched, lambda s, e: ed.change(s, e)) if touched else 0
 
 
 def _renumber(ed, project, changed):

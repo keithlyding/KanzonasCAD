@@ -760,6 +760,14 @@ nobody understands).
     the current scoot can also do the wire label"): a number slides along its own wire, as a
     gauge label does; R puts the program's back. Wire number label clicked where the number
     already shows moves a hand-placed one there or adds nothing (Benji's stacked copies).
+  - **Cable marks** (0.38; the owner, Dec 15 2026: "How can I mark a cable if I don't use a
+    fan in?", a 480V circuit from a terminal block in the MCP to a disconnect and motor in the
+    field, run as one 4-conductor cable; then "if the cable is on the same page, I only need
+    it to be marked on one end, unless it's a really long cable on the page"): CABLEMARK draws
+    a line across the wires with the cable's name and type; one mark names every wire it
+    crosses, marks of one name are one cable. The pull list names those conductors by it, the
+    bill of materials lists the cables by type (a count: lengths aren't drawn), Check project
+    lists a mark crossing no wire. Not yet: the fan cables on the bill of materials too.
   - **Joined lines fixed and placed** (0.37.19; the owner's PLC, Dec 15 2026: "I put the IP1
     and IP2 in the joined lines section exactly and it didn't take", and its two addresses not
     centered on each other): a symbol's Joined lines kept by Block properties; a joined line

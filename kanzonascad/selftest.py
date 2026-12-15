@@ -93,6 +93,11 @@ BUDGET = {
     "jumper_move": 1.0,         # all moved in one edit, then drawn
     "jumper_undo": 1.0,         # that undone, then drawn
     "jumper_bom": 0.5,          # the bill of materials of them
+    "cablemark_open": 2.0,      # 2,000 cable marks across 2,000 wires added and drawn
+    "cablemark_zoom": 2.0,      # ten zoomed repaints of them
+    "cablemark_move": 1.0,      # all moved in one edit, then drawn
+    "cablemark_undo": 1.0,      # that undone, then drawn
+    "cablemark_pull": 1.0,      # the pull list's cables of their wires, and the bill of materials
     "group_make": 1.0,          # 20,000 lines made one group with GROUP, then drawn
     "group_break": 1.0,         # that group taken apart with UNGROUP, then drawn
     "group_window": 0.1,        # a window's 10,000 objects with their groups (10,000 pairs)
@@ -1541,6 +1546,67 @@ def run(log_path):
         return ("2,000 jumpers: drawn %.2f s, 10 zooms %.2f s, moved %.2f s, undone %.2f s; "
                 "on the bill of materials %.3f s" % (do, dz, dm, du, db))
     log.check("speed budget (jumpers)", jumpers_speed)
+
+    def cablemarks_speed():
+        # (0.38: cable marks across wires, at scale: 500 cables of four wires, each marked
+        # four times; the pull list works out the wires each crosses)
+        from . import bom, cablemarks, wirenums
+        w = state["win"]
+        p = M.Project.new()
+        s = p.sheets[0]
+        t = time.perf_counter()
+        with p.edit("Cable marks") as ed:
+            for i in range(500):
+                x, y = 1.0 + (i % 20) * 1.6, 1.0 + (i // 20) * 0.8
+                for j in range(4):
+                    ed.add(s, M.Wire([(x, y + j * 0.12), (x + 1.4, y + j * 0.12)]))
+                for j in range(4):
+                    ed.add(s, M.CableMark((x + 0.2 + j * 0.3, y - 0.06),
+                                          (x + 0.2 + j * 0.3, y + 0.42), "W%d" % i,
+                                          "4C 12AWG" if i % 2 else "4C 10AWG", 0.05))
+        d = w.add_document(p)
+        v = d.view
+        v.zoom("extents")
+        v.repaint()
+        app.processEvents()
+        do = time.perf_counter() - t
+        assert do < BUDGET["cablemark_open"], "2,000 cable marks added and drawn in %.2f s" % do
+        t = time.perf_counter()
+        for _k in range(10):
+            v.zoom_at(1.25, None)
+            v._moving_until = 0.0
+            v.repaint()
+        dz = time.perf_counter() - t
+        assert dz < BUDGET["cablemark_zoom"], "ten zoomed repaints took %.2f s" % dz
+        v.zoom("extents")
+        marks = [e for e in s.entities.values() if isinstance(e, M.CableMark)]
+        t = time.perf_counter()
+        with p.edit("Move") as ed:
+            for e in marks:
+                ed.change(s, e.moved(0.05, 0.0))
+        v.repaint()
+        dm = time.perf_counter() - t
+        assert dm < BUDGET["cablemark_move"], "2,000 cable marks moved in %.2f s" % dm
+        t = time.perf_counter()
+        p.undo()
+        v.repaint()
+        du = time.perf_counter() - t
+        assert du < BUDGET["cablemark_undo"], "the move undone in %.2f s" % du
+        gs = wirenums._assemble(p)[0]
+        t = time.perf_counter()
+        named = cablemarks.by_group(p, gs)
+        rows = [r for r in bom.rows(p) if r["kind"] == "cable"]
+        dp = time.perf_counter() - t
+        assert len(named) == 2000 and all(len(n) == 1 for n in named.values()), \
+            "the wires' cables: %d named" % len(named)
+        assert sorted(r["qty"] for r in rows) == [250, 250], \
+            "the bill of materials: %r" % [(r["desc"], r["qty"]) for r in rows]
+        assert dp < BUDGET["cablemark_pull"], "the cables of 2,000 wires in %.2f s" % dp
+        p.saved_at = len(p.undo_stack)
+        w.close_tab(w.tabs.indexOf(d))
+        return ("2,000 cable marks: drawn %.2f s, 10 zooms %.2f s, moved %.2f s, undone %.2f s; "
+                "their wires' cables and the bill of materials %.3f s" % (do, dz, dm, du, dp))
+    log.check("speed budget (cable marks)", cablemarks_speed)
 
     def dashed_lines():
         w = state["win"]
