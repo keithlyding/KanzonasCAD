@@ -7025,6 +7025,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                           if nm == n_]
                     plain = [a["height"] for a in e.defn.attr_texts if a["attr"] == n_]
                     plain = plain[0] * e.scale if plain else None
+                    if plain is not None and e.paper_attrs() and e.label_k:
+                        # (paper-sized, as its tag: its block's size times the sheet's units,
+                        # Insert.attr_spots; the sweep, 0.38, seed 10607, step 2455: 0.07 at
+                        # 1:8 drawn 0.56)
+                        plain *= e.label_k
                 must = want * e.label_k if want else plain
                 assert not want or e.label_k, "a symbol's own size without its sheet units"
                 for h in hs:
@@ -7430,7 +7435,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         update = QMessageBox.Yes if rnd.random() < 0.8 else QMessageBox.No
         was = {(sh.id, e.id): {k: t.pos for k, t in e.label_texts()}
                for sh, e in BE.copies(p, name)}
-        old_at = p.blocks[name].label_at.get(key)
+        # (the library's block is the one edited: a save answered No left the project's copy
+        # as it was, so the marker left in place keeps the library's spot; the sweep, 0.38,
+        # seeds 9891 and 10610)
+        old_at = lib.get("footprint", shown).label_at.get(key)
         with mock.patch.object(QMessageBox, "question", return_value=update):
             assert win.save_block(), "Save block failed"
         if how == "move":
@@ -12056,8 +12064,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     [tag + "-" + (e.attrs.get("TERM") or "") for e in ts], nums, st)
             BC.CHECKED["terminals jumpered together: one feeder, the rest counted off it"] += 1
         elif own_way in ("count", "suffix"):
-            # (the top terminal's two wires: in, then out)
-            f, o = nums[0], nums[1]
+            # (the top terminal's two wires: the one first in the numbering order feeds it,
+            # read across then down on the sheet as laid out: on a sheet turned 180 or 270
+            # degrees the right-hand one; the sweep, 0.38, seed 10607, step 697)
+            def read_at(w):
+                return min((-s.unturn(*q)[1], s.unturn(*q)[0]) for q in (w.points[0],
+                                                                         w.points[-1]))
+            first = 0 if read_at(ws[0]) < read_at(ws[1]) else 1
+            f, o = nums[first], nums[1 - first]
+            if s.rotation in (180, 270):
+                BC.CHECKED["a terminal's own Wires leaving it, on a turned sheet"] += 1
             want = f + "-" + (ts[0].attrs.get("TERM") or "").strip()
             ok = o == want if own_way == "suffix" else \
                 o.startswith(f) and re.fullmatch(one, o[len(f):]) is not None
