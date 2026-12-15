@@ -19,6 +19,15 @@ build fails without them.
   the bill of materials lists the cables by type, and Check project lists a mark that crosses
   no wire.
 
+**Fixed**
+- Erasing one of three markers of a cable's conductor left the other two unpaired; they now
+  pair again.
+- A terminal block's footprint typed as TB1-4 found the strip even when another device has the
+  strip's tag too (it was placed linked to nothing).
+- Scoot with everything attached no longer leaves a symbol's pin without its wire when that pin
+  sits on the middle of a wire leaving the branch; where no way keeps every pin, nothing moves
+  and it says why.
+
 ## 0.37.19
 
 **New**

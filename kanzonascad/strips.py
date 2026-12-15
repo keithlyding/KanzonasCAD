@@ -82,9 +82,18 @@ def split_typed(project, typed):
 
 
 def strip_named(project, tag):
-    """The Terminal strip symbol tagged tag (the insert), or None."""
-    got = tags.find_tag(project, tag)
-    return got[1] if got is not None and is_strip_device(got[1]) else None
+    """The Terminal strip symbol tagged tag (the insert), or None: the strip even when another
+    device has the same tag (a Disconnector and a strip both CR985: the strip's terminal typed
+    as CR985-3 was placed linked to none, "No Terminal strip is tagged CR985"; the long
+    battery, 0.38, seed 10804)."""
+    tag = (tag or "").strip().upper()
+    if not tag:
+        return None
+    for s in project.sheets:
+        for e in s.inserts():
+            if is_strip_device(e) and (e.attrs.get("TAG") or "").strip().upper() == tag:
+                return e
+    return None
 
 
 def held(project, fp, tag, skip=None):

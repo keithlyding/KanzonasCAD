@@ -1391,12 +1391,39 @@ def _drags_clear(ed, sheet, olds, line=None):
             ed.change(sheet, got)
 
 
-def _stretched_clear(ed, sheet, olds):
+class _Stranded(Exception):
+    """A step that would leave a pin without the wire it had: its edit is put back."""
+
+
+def _wired_pins(sheet, wires, only=None):
+    """{(symbol id, pin's place among its pins)} of the pins on these wires (only: of these
+    pins, those on any wire now)."""
+    out = set()
+    if only is not None:
+        for sid, j in only:
+            e = sheet.entities.get(sid)
+            if e is None:
+                continue
+            q = e.pin_points()[j][1]
+            if any(isinstance(w, M.Wire) and w.touches(q) for w in sheet.query(
+                    (q[0] - 1e-6, q[1] - 1e-6, q[0] + 1e-6, q[1] + 1e-6))):
+                out.add((sid, j))
+        return out
+    for w in wires:
+        for e in sheet.query(w.bbox()):
+            if isinstance(e, M.Insert):
+                out |= {(e.id, j) for j, (_n, q) in enumerate(e.pin_points()) if w.touches(q)}
+    return out
+
+
+def _stretched_clear(ed, sheet, olds, had=None):
     """After Stretch wrote its wires (olds: {id: the wire before}): a wire whose ends it
     stretched (not moved whole) that now runs through a symbol's pin or another wire's end
     takes a way clear of them instead (wires.stretch_ends, as a symbol's wires dragged by
     Move: the long battery, 0.30.8, seed 202611303, a wire's corner slid up through a fuse's
-    pin). The preview stays the plain stretch (no search on a mouse move)."""
+    pin). The preview stays the plain stretch (no search on a mouse move). had: {wire id:
+    what it met} before the step, of what moved with it (Scoot: a pin on its middle whose
+    symbol moved is no new pin where it now is)."""
     from .wires import stretch_ends
     for eid, old in olds.items():
         new = sheet.entities.get(eid)
@@ -1414,7 +1441,8 @@ def _stretched_clear(ed, sheet, olds):
             if all(G.dist((v[0] - u[0], v[1] - u[1]), d0) <= 1e-9
                    for u, v in zip(old.points, new.points)):
                 continue
-        got = stretch_ends(sheet, ed.project.settings, old, ends)
+        got = stretch_ends(sheet, ed.project.settings, old, ends,
+                           skip=(had or {}).get(eid, ()))
         if [tuple(q) for q in got.points] != [tuple(q) for q in new.points] and \
                 len(got.points) >= 2:
             ed.change(sheet, got)
@@ -4656,8 +4684,10 @@ class InsertCmd(Command):
             project = self.ctx.project
             self.cands = tags.footprint_candidates(project, self.attrs.get("CAT") or d.catalog)
             from . import panelwiring, strips
+            # (any strip, also one whose tag another device has: tags.devices keeps one device
+            # per tag; seed 10804)
             if self.cands or (panelwiring.terminal_block(d) and any(
-                    strips.is_strip_device(e) for _s, e in tags.devices(project).values())):
+                    strips.is_strip_device(e) for sh in project.sheets for e in sh.inserts())):
                 self.pending, self.footprint_of = p, True
                 if not self.cands:
                     # (every device has its footprint: a terminal block's footprint can still
@@ -6796,13 +6826,31 @@ class ScootCmd(_TwoPoint):
             return
         olds = {e.id: sheet.entities[e.id] for e in got
                 if isinstance(e, M.Wire) and e.id in sheet.entities}
-        with self.ctx.edit(self.title) as ed:
-            # (a wire squeezed to nothing between what moves and what stays goes)
-            put_changed(ed, sheet, got)
-            # (a wire stretched by the branch moving, its end and the run beside it slid,
-            # keeps clear of the pins it would cross, as with Move and Stretch: the battery,
-            # seed 603, step 864, a run slid through a terminal block's pins)
-            _stretched_clear(ed, sheet, olds)
+        # (the pins on a stretched wire's middle whose symbols move with the branch: still
+        # on it where they go, not pins it would newly cross; the long battery, 0.38, seed
+        # 10809: an overload moving with one wire, its other pin on the middle of one leaving
+        # the branch, which then took a way round it and left it without its wire)
+        from .wires import _met
+        moving = {e.id for e in got if isinstance(e, M.Insert)}
+        had = {eid: {k for k in _met(sheet, old.points, eid) if k[0] == "pin" and
+                     k[1] in moving} for eid, old in olds.items()}
+        wired = _wired_pins(sheet, olds.values())
+        try:
+            with self.ctx.edit(self.title) as ed:
+                # (a wire squeezed to nothing between what moves and what stays goes)
+                put_changed(ed, sheet, got)
+                # (a wire stretched by the branch moving, its end and the run beside it slid,
+                # keeps clear of the pins it would cross, as with Move and Stretch: the
+                # battery, seed 603, step 864, a run slid through a terminal block's pins)
+                _stretched_clear(ed, sheet, olds, had)
+                # (and where no way kept every pin it was on, nothing moves: two symbols
+                # stacked on a slanted wire's middle, the long battery, 0.38, seed 10809)
+                if _wired_pins(sheet, (), wired) != wired:
+                    raise _Stranded()
+        except _Stranded:
+            self.ctx.message(self.STRANDS)
+            self.finish()
+            return
         self.ctx.message("Scooted %s%s" % (M.fmt_inches(abs(d)), "" if self.only else
                                            " with everything attached (%d objects)"
                                            % len(got)))

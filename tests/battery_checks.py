@@ -2905,8 +2905,11 @@ def _strip_row_right(project, s, e, st, r, poles, devs, wires, many, numbered):
     """strips_right for terminal e's row r on strip st (a pole of a terminal block of several,
     poles block_poles(e): its own pins alone)."""
     par = devs.get(e.attrs.get("PARENT") or "")
+    # (with no tag yet, the terminal's own letters and "?", as the drawing shows it, whatever
+    # its device: one linked to a disconnect with no tag is TB?, not DS?, the battery, seed
+    # 10801)
     want = ((par if par is not None else e).attrs.get("TAG") or "").strip() or \
-        _no_strip(project, par if par is not None else e)
+        _no_strip(project, e)
     assert st.tag == want, "terminal %s on strip %s, not %s" % (e.id, st.tag, want)
     pins = dict(e.pin_points())
     if poles:
@@ -3160,7 +3163,7 @@ def panel_wiring_right(project):
                 if strip.startswith("tag:") and strip[4:] in strip_tags:
                     strip = strip_tags[strip[4:]]
                 stag = ((devs[strip][1] if strip in devs else e).attrs.get("TAG") or
-                        "").strip() or _no_strip(project, devs[strip][1] if strip in devs else e)
+                        "").strip() or _no_strip(project, e)    # (its own letters: _strip_row_right)
                 key, name = (("term", strip, num), "%s-%s" % (stag, num)) if num else (
                     ("one", s.id, e.id), stag)
                 main = True

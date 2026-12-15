@@ -10028,10 +10028,28 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                                   if not re.match(r"[ivxlcdm]+\d", str(w.num))))
             before = {x.id: mine(x) for x in p.sheets
                       if x.number in (None, "") and not p.roman_page(x)}
+            w0 = wirenums.digits(p)
             win.report_sheet("contents")
+            w1 = wirenums.digits(p)
+
+            def same_count(nums, w):
+                # (a Roman page renumbered past its last two-digit count asks for more digits,
+                # and Yes renumbers every page: 301 is 3001 then, the same count; the build's
+                # seed 992)
+                out = []
+                for n_ in nums:
+                    # (any page's: a wire keeps a number from another page too)
+                    m_ = re.fullmatch(r"(\d+?)(\d{%d})(\D.*)?" % w, n_)
+                    out.append((m_.group(1), int(m_.group(2)), m_.group(3) or "") if m_
+                               else n_)
+                return sorted(out, key=str)
             for x in p.sheets:
                 if x.id in before:
                     got = mine(x)
+                    if w1 != w0 and got[0] == before[x.id][0]:
+                        got = (got[0], same_count(got[1], w1))
+                        before[x.id] = (got[0], same_count(before[x.id][1], w0))
+                        BC.CHECKED["table of contents: numbers kept through more digits"] += 1
                     assert got == before[x.id], "a table of contents moved sheet %s: %r -> %r" % (
                         x.title, before[x.id], got)
             BC.CHECKED["table of contents: no other page renumbered"] += 1
