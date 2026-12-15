@@ -898,7 +898,8 @@ def block_with_details(defn, details):
         d["no_fp"] = bool(details.get("no_fp", d.get("no_fp", False)))
         d["pass_layer"] = details.get("pass_layer", d.get("pass_layer", ""))
         d["holes"] = int(details.get("holes", d.get("holes", 0)) or 0)
-        for k in ("label_sizes", "label_rot", "label_as_set", "label_at", "label_show"):
+        for k in ("label_sizes", "label_rot", "label_as_set", "label_joins", "label_at",
+                  "label_show"):
             d.pop(k, None)                  # (a footprint's)
         # (its Joined lines are a symbol's too, 0.37: kept as typed; dropped here until
         # 0.37.19, the owner's PLC, Dec 15 2026, "I put the IP1 and IP2 in the joined lines
