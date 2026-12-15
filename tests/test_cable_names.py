@@ -105,6 +105,62 @@ class CableNamesTest(unittest.TestCase):
         self.assertEqual([x for x in checks.run(self.p)
                           if x.check in ("dup_cables", "cable_jacket")], [])
 
+    def test_a_markers_cable_is_typed_in_properties(self):
+        # (the owner, Dec 15 2026: "I still wasn't able to change the cable number": a
+        # marker's Cable was only shown or hidden, never typed, so markers copied from CABLE4
+        # under a CABLE5 jacket could only be deleted and drawn again)
+        self.carry()                                       # (W101: sheet 1 to sheet 2)
+        s3 = self.p.make_sheet("Box")
+        with self.p.edit("sheet") as ed:
+            ed.add_sheet(s3, 2)
+        self.v.show_sheet(s3.id)
+        self.fan(self.lights(s3, "LTC"), (8.0, 7.5), "W102")
+        with self.p.edit("copied names") as ed:
+            for m in self.marks(s3):
+                ed.change(s3, m.copy(attrs=dict(m.attrs, CABLE="W101",
+                                                 TAG="W101-" + m.attrs["COND"])))
+        ms = self.marks(s3)
+        ms[0] = s3.entities[ms[0].id]
+        with self.p.edit("one typed") as ed:
+            ed.change(s3, ms[0].copy(attrs=dict(ms[0].attrs, TAG="MINE")))
+        self.assertTrue([x for x in checks.run(self.p) if x.check == "cable_jacket"])
+        self.v.set_selection({e.id for e in ms})
+        self.win.props_fill()
+        fields = props_panel.fields_for(self.win, self.p, s3, [s3.entities[e.id] for e in ms])
+        by_key = {f.key: f for _t, fs in fields for f, _v, _x in fs}
+        self.assertIn("attr_CABLE", by_key)
+        self.win.props_apply(by_key["attr_CABLE"], "w102")
+        got = {e.attrs["COND"]: (e.attrs["CABLE"], e.attrs["TAG"]) for e in self.marks(s3)}
+        conds = sorted(got)
+        self.assertEqual(got[conds[0]], ("W102", "MINE"))      # (a name typed stays)
+        for n in conds[1:]:
+            self.assertEqual(got[n], ("W102", "W102-" + n))
+        self.assertEqual([x for x in checks.run(self.p)
+                          if x.check in ("dup_cables", "cable_jacket")], [])
+        self.p.undo()
+        self.assertEqual({e.attrs["CABLE"] for e in self.marks(s3)}, {"W101"})
+
+    def test_a_markers_window_types_its_cable(self):
+        from PySide6.QtWidgets import QDialog, QLineEdit
+        from unittest import mock
+        from kanzonascad import library_panel
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W7")
+        m = self.marks(self.s1)[0]
+
+        def answer(dlg):
+            box = dlg.findChild(QLineEdit, "attr_CABLE")
+            self.assertIsNotNone(box)
+            self.assertEqual(box.text(), "W7")
+            box.setText("W8")
+            return QDialog.Accepted
+        with mock.patch.object(QDialog, "exec", answer):
+            got = library_panel.attributes_dialog(self.win, self.win.library, m, self.p,
+                                                  self.s1, {})
+        self.assertEqual(got["CABLE"], "W8")
+        new = fans.cable_typed(m, got)
+        self.assertEqual((new["CABLE"], new["TAG"]), ("W8", "W8-" + m.attrs["COND"]))
+
     def test_the_cross_reference_box_says_a_wire_goes_into_a_cable(self):
         self.v.show_sheet(self.s1.id)
         self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W7")

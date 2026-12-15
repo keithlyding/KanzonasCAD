@@ -445,6 +445,15 @@ def attr_problem(project, sess, name):
         return "An attribute's name has no spaces (AutoCAD's don't): FLA, not FULL LOAD"
     if name == "TAG":
         return "The tag has its own marker (the blue text on BLOCK TAG)"
+    if "=" in name or "{" in name or "}" in name:
+        # (the owner's IO Link Master, Dec 15 2026: "IP={IPNET}.{IPHOST}" added as an
+        # attribute's name, which never showed anything)
+        return ("That's a joined line, not an attribute: add each part as an attribute "
+                "(IPNET, then IPHOST), then type the line in the block's Properties..., "
+                "Joined lines")
+    if not M.ATTR_NAME.match(name):
+        return ("An attribute's name is letters, digits and _, starting with a letter "
+                "(IPNET, HP, FLA2)")
     if name in attr_names(project, sess):
         return "There's already an attribute %s: type another name" % name
     return None

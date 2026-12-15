@@ -901,6 +901,11 @@ def block_with_details(defn, details):
         for k in ("label_sizes", "label_rot", "label_as_set", "label_joins", "label_at",
                   "label_show"):
             d.pop(k, None)                  # (a footprint's)
+        # (its Joined lines are a symbol's too, 0.37: kept as typed; dropped here until
+        # 0.37.19, the owner's PLC, Dec 15 2026, "I put the IP1 and IP2 in the joined lines
+        # section exactly and it didn't take")
+        if "label_joins" in details:
+            d["label_joins"] = dict(details["label_joins"])
         if d.get("tag_pos") is None and defn.kind != "symbol" and defn.entities:
             # (a footprint becoming a symbol: its tag above its drawing, as Make block puts it)
             boxes = [e.bbox() for e in defn.entities]
@@ -987,8 +992,8 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
     # what the symbol shows besides its tag (a terminal's number, a PLC point's address)
     for a in (ins.defn.attr_texts if ins.defn is not None else []):
         k = a["attr"]
-        if k in edits:
-            continue
+        if k in edits or k in ins.defn.label_joins:
+            continue        # (a joined line's spot: made of its parts, typed above)
         e = QLineEdit(ins.attrs.get(k, ""))
         e.setObjectName("attr_" + k)
         if k == "TERM":
@@ -1001,6 +1006,16 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
             e.setPlaceholderText("a number shows as %s" % M.attr_display(k, "5"))
         form.addRow({"TERM": "Terminal number", "ADDR": "Address (I:0/3, %I0.3...)",
                      "RATING": "Rating"}.get(k, unit[0] if unit else k), e)
+    from . import fans
+    if fans.is_marker(ins) and "CABLE" not in edits:
+        # (the cable its conductor is in: the owner, Dec 15 2026, "I still wasn't able to
+        # change the cable number" with Cable only shown or hidden here)
+        e = QLineEdit(ins.attrs.get("CABLE", ""))
+        e.setObjectName("attr_CABLE")
+        e.setToolTip("The cable this conductor is in: its two ends pair by Cable and "
+                     "Conductor. A name still the cable's and conductor's (W101-3) follows it.")
+        edits["CABLE"] = e
+        form.addRow("Cable", e)
     pin_nums = None
     from . import pinnumbers
     if pinnumbers.numberable(ins):
@@ -1090,7 +1105,7 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
         box = QGroupBox("Shown on the drawing")
         bl = QGridLayout(box)
         for i, n in enumerate(names):
-            val = ins.attrs.get(n, "")
+            val = ins.shown_value(n) if n in ins.defn.label_joins else ins.attrs.get(n, "")
             c = QCheckBox("Pin names" if n == "PINS" else
                           "%s%s" % (n, ("   (%s)" % val) if val else "   (empty)"))
             c.setObjectName("show_" + n)

@@ -12825,6 +12825,131 @@ def _random_editing(log, out, ops, seed, drawing=None):
         BC.CHECKED["a jacket renamed: its cable follows" +
                    (" (a name two cables share: its sheet only)" if shared else "")] += 1
 
+    def op_marker_cable():
+        # (the owner, Dec 15 2026: "I still wasn't able to change the cable number": a
+        # marker's Cable had no field) as a user does it: some of one cable's markers on a
+        # sheet selected, their Cable typed in the Properties panel. Worked out here, not from
+        # fans.py: each takes the new name in capitals, and its name follows when it was the
+        # old cable's and its conductor's (W101-3 to W200-3; one typed stays); nothing else
+        # on any sheet changes cable
+        from kanzonascad import props_panel
+        nonlocal s
+        ms = {}
+        for sh in p.sheets:
+            for e in sh.inserts():
+                c = (e.attrs.get("CABLE") or "").strip()
+                if e.block == "Fan in/out marker" and c:
+                    ms.setdefault((sh.id, c.upper()), []).append(e)
+        if not ms:
+            return
+        (sid, old), got = rnd.choice(sorted(ms.items(), key=lambda kv: (kv[0], len(kv[1]))))
+        sh = p.sheet_by_id(sid)
+        pick = rnd.sample(got, rnd.randint(1, len(got)))
+        new = "wm%d" % rnd.randint(100, 999999)
+        if any((e.attrs.get("CABLE") or "").strip().upper() == new.upper()
+               for x in p.sheets for e in x.inserts()):
+            return
+        before = {(x.id, e.id): (e.attrs.get("CABLE"), e.attrs.get("TAG"))
+                  for x in p.sheets for e in x.inserts() if e.block == "Fan in/out marker"}
+        want = {}
+        for e in pick:
+            c = (e.attrs.get("COND") or "").strip()
+            tag = (e.attrs.get("TAG") or "").strip()
+            want[(sh.id, e.id)] = (new.upper(), ("%s-%s" % (new.upper(), c))
+                                   if tag.upper() == ("%s-%s" % (old, c)).upper() else tag)
+        v.show_sheet(sh.id)
+        s = v.sheet()
+        v.set_selection({e.id for e in pick})
+        win.props_fill()
+        by_key = {fl.key: fl for _t, fls in props_panel.fields_for(
+            win, p, sh, [sh.entities[e.id] for e in pick]) for fl, _v, _x in fls}
+        assert "attr_CABLE" in by_key, "a marker's Cable not offered in Properties"
+        win.props_apply(by_key["attr_CABLE"], new)
+        for x in p.sheets:
+            for e in x.inserts():
+                key = (x.id, e.id)
+                if key in want:
+                    got_ = ((e.attrs.get("CABLE") or "").strip(),
+                            (e.attrs.get("TAG") or "").strip())
+                    assert got_ == want[key], "a marker's Cable %s typed %r: %r, not %r" % (
+                        old, new, got_, want[key])
+                elif key in before and e.block == "Fan in/out marker":
+                    assert e.attrs.get("CABLE") == before[key][0], \
+                        "typing %s's Cable on %d marker(s) changed another's: %r to %r" % (
+                            old, len(pick), before[key][0], e.attrs.get("CABLE"))
+        BC.CHECKED["a marker's Cable typed in Properties"] += 1
+
+    def op_sym_joined():
+        # (the owner's PLC, Dec 15 2026: Joined lines typed in a symbol's Block properties
+        # "didn't take", and its two addresses, each two texts, weren't centered) a symbol's
+        # block given two attributes and a joined line of them through Block properties'
+        # own step (block_with_details), the line at a spot of its own or under the tag; the
+        # parts typed in the Properties panel, the network with its dot or without. Worked
+        # out here: the line shows the network, one dot, the host; at its spot when it has one;
+        # its parts not drawn as well; hidden, its parts are drawn again
+        from kanzonascad import library_panel, props_panel
+        nonlocal s
+        syms_ = [(sh, e) for sh in p.sheets for e in sh.inserts()
+                 if e.defn is not None and e.defn.kind == "symbol" and e.defn.tag_pos is not None
+                 and e.defn.role == "device" and not e.defn.builtin]
+        if not syms_:
+            return
+        sh, e = rnd.choice(syms_)
+        d = e.defn
+        at = rnd.random() < 0.5
+        spot = (0.0, -0.55)
+        if "BATJIP" not in d.label_joins:
+            nd = M.BlockDef.from_dict(d.to_dict())
+            have = {a["attr"] for a in nd.attr_texts}
+            nd.attr_texts = list(nd.attr_texts) + [
+                a for a in ({"attr": "BATJNET", "pos": spot, "height": 0.08, "align": "right"},
+                            {"attr": "BATJHOST", "pos": spot, "height": 0.08, "align": "left"})
+                if a["attr"] not in have]
+            if at and "BATJIP" not in have:
+                nd.attr_texts.append({"attr": "BATJIP", "pos": spot, "height": 0.08})
+            nd, _pins = library_panel.block_with_details(nd, {"label_joins": dict(
+                nd.label_joins, BATJIP="{BATJNET}.{BATJHOST}")})
+            assert "BATJIP" in nd.label_joins, "Block properties dropped a symbol's joined line"
+            with p.edit("Block properties") as ed:
+                ed.block(nd)
+        d = p.blocks[d.name]
+        at = any(a["attr"] == "BATJIP" for a in d.attr_texts)
+        net = rnd.choice(["192.168.1", "192.168.1.", "10.0.0"])
+        host = str(rnd.randint(1, 254))
+        v.show_sheet(sh.id)
+        s = v.sheet()
+        v.set_selection({e.id})
+        win.props_fill()
+        by_key = {fl.key: fl for _t, fls in props_panel.fields_for(win, p, sh, [sh.entities[e.id]])
+                  for fl, _v, _x in fls}
+        assert "attr_BATJNET" in by_key and "attr_BATJIP" not in by_key, \
+            "a joined line's parts not offered, or the line itself offered to type: %r" % sorted(
+                k for k in by_key if k.startswith("attr_"))
+        win.props_apply(by_key["attr_BATJNET"], net)
+        cur = sh.entities[e.id]
+        with p.edit("host") as ed:
+            cur = ed.change(sh, cur.copy(attrs=dict(cur.attrs, BATJHOST=host), hidden=sorted(
+                set(cur.hidden) - {"BATJIP"}), label="" if at else "BATJIP"))
+        cur = sh.entities[e.id]
+        want = "%s.%s" % (net.rstrip("."), host)
+        spots = {n: q for n, q, _a, _x in cur.attr_spots()}
+        assert "BATJIP" in spots and cur.shown_value("BATJIP") == want, \
+            "joined line BATJIP %s: %r shown, want %r" % (
+                "at its spot" if at else "under the tag", cur.shown_value("BATJIP")
+                if "BATJIP" in spots else None, want)
+        assert not {"BATJNET", "BATJHOST"} & set(spots), \
+            "BATJIP shown, its parts drawn too: %r" % sorted(spots)
+        if at:
+            q = cur.to_world(spot)
+            assert G.dist(spots["BATJIP"], q) < 1e-9, "BATJIP at %r, its spot %r" % (
+                spots["BATJIP"], q)
+        with p.edit("hide") as ed:
+            ed.change(sh, cur.copy(hidden=sorted(set(cur.hidden) | {"BATJIP"})))
+        spots = {n for n, *_x in sh.entities[e.id].attr_spots()}
+        assert {"BATJNET", "BATJHOST"} <= spots and "BATJIP" not in spots, \
+            "BATJIP hidden: %r drawn" % sorted(spots)
+        BC.CHECKED["a symbol's joined line" + (" at its spot" if at else " under its tag")] += 1
+
     def op_fan_pins():
         # (0.32.1, the owner: Fan in/out from an M12 port's pins) as a user does it: the master
         # inserted off on its own, maybe a wire on one of its pins, nothing selected, Fan in/out,
@@ -13420,7 +13545,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_print_revision, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
