@@ -43,7 +43,8 @@ build fails without them.
 - A device cut and pasted onto another page takes its contacts' tags with it at once, so the
   next device of the page it left takes the free number (with tags numbered automatically).
 - A cable's two ends with different names pair as soon as a marker sharing one of those names
-  is erased.
+  is erased, or a third marker of that conductor moves to another cable (a jacket renamed on
+  one sheet).
 
 ## 0.37.19
 

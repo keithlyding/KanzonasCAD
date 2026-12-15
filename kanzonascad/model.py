@@ -6441,8 +6441,14 @@ class _EditContext:
             # a cable's conductor renumbered at one end (0.37.9): its marker at the other end
             # takes the same number
             fans.sync_conductors(ed, ed.project)
-            # a jacket's Cable renamed: its markers, other jackets and arrows follow
+            # a jacket's Cable renamed: its markers, other jackets and arrows follow; the
+            # markers it moved to the new name leave their conductors of the old one, which
+            # may pair now (the long battery, 0.38, seed 9981, step 294: renamed on one sheet,
+            # the other sheet's two markers of conductor 2, WR81733-1 and WR81733-2, kept)
+            n = len(ed.ops)
             fans.sync_cable_names(ed, ed.project)
+            if len(ed.ops) > n:
+                fans.sync_conductors(ed, ed.project, since=n)
         if sheets or "insert" in kinds or "wire" in kinds or any(
                 op[0] == "settings" or (op[0] == "layer" and _named_by_device(op))
                 for op in ed.ops):

@@ -12969,6 +12969,39 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         want[(x.id, e.id)] = (new, new)
                         BC.CHECKED["a jacket renamed: a destination linked to its arrow "
                                    "follows"] += 1
+        if shared:
+            # (and, as 0.38 pairs them, a conductor of the old cable whose markers on the
+            # jacket's sheet took the new name, left on exactly two markers elsewhere, each
+            # with no name or one of its own after the old cable, not one name already, and
+            # its conductor's name on no third marker: both take that name; the long battery,
+            # 0.38, seed 9981, step 294)
+            names, left, moved = {}, {}, set()
+            for x in p.sheets:
+                for e in x.inserts():
+                    if e.block != "Fan in/out marker":
+                        continue
+                    c = (e.attrs.get("COND") or "").strip()
+                    cab, t = want.get((x.id, e.id), (
+                        (e.attrs.get("CABLE") or "").strip().upper(),
+                        (e.attrs.get("TAG") or "").strip()))
+                    if t:
+                        names[t.upper()] = names.get(t.upper(), 0) + 1
+                    if cab == old:
+                        left.setdefault(c, []).append(((x.id, e.id), t.upper()))
+                    elif (x.id, e.id) in want:
+                        moved.add(c)
+            for c, got in left.items():
+                tags_ = [t for _k, t in got]
+                w = "%s-%s" % (old, c)
+                if not c or c not in moved or len(got) != 2 or (
+                        tags_[0] == tags_[1] and tags_[0]) or \
+                        names.get(w.upper(), 0) > sum(1 for t in tags_ if t == w.upper()) or \
+                        not all(not t or (names.get(t, 0) == 1 and t.startswith(old + "-"))
+                                for t in tags_):
+                    continue
+                for k, _t in got:
+                    want[k] = (old, w)
+                BC.CHECKED["a jacket renamed: the old cable's ends left paired"] += 1
         v.show_sheet(sh.id)
         s = v.sheet()
         v.set_selection({j.id})
