@@ -40,11 +40,13 @@ def markers(project):
 
 def next_cable(project, sheet):
     """The cable name offered: W, the sheet's page and the next two digits free (W2101 on page
-    21), passing over the fan cables and pull-list cable tags the project has."""
+    21), passing over the fan cables, cable marks and pull-list cable tags the project has."""
     used = set(markers(project))
     for c in (project.settings.get("cables") or {}).values():
         if isinstance(c, dict) and c.get("tag"):
             used.add(str(c["tag"]).strip().upper())
+    from . import cablemarks
+    used |= cablemarks.used_names(project)
     page = project.sheet_number(sheet) or "1"
     n = 1
     while ("W%s%02d" % (page, n)).upper() in used:

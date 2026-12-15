@@ -14,7 +14,7 @@ and type (W101, 12C #14 TC), whether its conductors are numbered (black, with th
 on them) or color coded, and each conductor's color or marking. Lengths are left to the job.
 """
 
-from . import fans, wirenums
+from . import cablemarks, fans, wirenums
 
 MARKINGS = {"numbered": "Numbered (black, wire numbers on them)",
             "colors": "Color coded"}
@@ -113,6 +113,10 @@ def runs(project):
     (they may need a location to show)."""
     gs, info, _dist, _taps, conns = wirenums._assemble(project)
     fan = fans.by_group(conns)          # (a conductor of a fan in/out cable: named by it)
+    # (and one a cable mark crosses: cablemarks.py)
+    for g, names in cablemarks.by_group(project, gs).items():
+        got = fan.setdefault(g, [])
+        got.extend(n for n in names if n not in got)
     order = {}
     named = {}                          # (place_key: the spelling it first comes in with)
     for s in project.sheets:
@@ -197,6 +201,7 @@ def table(project, cables=None):
     head = ["From", "To", "Cable", "Cable type", "Wire", "Color / marking",
             "Lands at (from)", "Lands at (to)"]
     rows = []
+    types = cablemarks.types(project)
     for r in runs(project)[0]:
         c = (cables or {}).get(r["key"]) or cable(project, r["key"])
         a, b = r["locs"][0], ", ".join(r["locs"][1:])
@@ -206,7 +211,10 @@ def table(project, cables=None):
                 ", ".join(cd["lands"][r["locs"][1]])
             # (a conductor of a fan in/out cable is named by it: fans.py)
             tag = ", ".join(cd.get("cables") or ()) or c["tag"]
-            rows.append([a, b, tag, c["type"], cd["num"] or "(no number)",
+            # (a marked cable's type is its marks': cablemarks.py)
+            kind = ", ".join(types[n] for n in cd.get("cables") or () if n in types) \
+                or c["type"]
+            rows.append([a, b, tag, kind, cd["num"] or "(no number)",
                          marking_of(c, cd["num"]), ", ".join(cd["lands"][a]), far])
     return head, rows
 

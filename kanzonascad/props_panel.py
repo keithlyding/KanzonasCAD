@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QScrollArea,
                                QVBoxLayout, QWidget)
 
-from . import panelwiring
+from . import cablemarks, panelwiring
 from .fit_label import FitLabel
 from . import model as M
 
@@ -60,7 +60,7 @@ KIND_NAMES = {"symbol": "Symbol", "footprint": "Footprint", "block": "Block", "w
               "dashpoly": "Dashed polygon", "callout": "Detail callout",
               "detail": "Detail view",
               "ladder": "Ladder", "rail": "DIN rail", "duct": "Wire duct", "jumper": "Jumper",
-              "picture": "Picture", "wirecross": "Wire crossing"}
+              "cablemark": "Cable mark", "picture": "Picture", "wirecross": "Wire crossing"}
 
 
 class Field:
@@ -938,6 +938,39 @@ def dash_fields(win, project, sheet, ents):
     ]
 
 
+def cablemark_fields(win, project, sheet, ents):
+    """A cable mark's (CABLEMARK) cable name, type and text height. A type is the cable's: it
+    goes on every mark of that name, on every sheet (marks of one name are one cable); a name
+    goes on the marks selected only (so one marked by mistake can be given another)."""
+    k = sheet.k() or 1.0
+
+    def name_put(ed, s, cur, value):
+        v = value.strip().upper()
+        if " " in v:
+            raise ValueError("A cable's name has no spaces (W1401)")
+        if cur.cable != v:
+            ed.change(s, cur.copy(cable=v))
+
+    def type_put(ed, s, cur, value):
+        v = value.strip()
+        for sh, e in cablemarks.marks(project):
+            now = sh.entities.get(e.id, e)
+            if (now is cur or (cur.cable and now.cable == cur.cable)) and now.ctype != v:
+                ed.change(sh, now.copy(ctype=v))
+
+    def height_put(ed, s, cur, value):
+        if abs(cur.height - value * k) > 1e-12:
+            ed.change(s, cur.copy(height=value * k))
+    return [Field("cable", "Cable", "text", lambda e: e.cable, name_put,
+                  tip="The cable's name (W1401): the pull list names the wires it crosses by "
+                  "it"),
+            Field("cable_type", "Cable type", "text", lambda e: e.ctype, type_put,
+                  tip="As 4C 12AWG: on every mark of this cable"),
+            Field("height", "Text height (on paper)", "number",
+                  lambda e: round(e.height / k, 4), height_put, lo=0.001, hi=100.0,
+                  step=0.025, suffix=" in")]
+
+
 GROUPS = {"symbol": ("Symbol", block_fields, symbol_lines),
           "footprint": ("Footprint", block_fields, footprint_lines),
           "wire": ("Wire", wire_fields, None),
@@ -948,7 +981,8 @@ GROUPS = {"symbol": ("Symbol", block_fields, symbol_lines),
           "circle": ("Circle", circle_fields, None),
           "detail": ("Detail view", detail_fields, None),
           "dashbox": ("Dashed box", dash_fields, None),
-          "dashpoly": ("Dashed polygon", dash_fields, None)}
+          "dashpoly": ("Dashed polygon", dash_fields, None),
+          "cablemark": ("Cable mark", cablemark_fields, None)}
 
 
 def fields_for(win, project, sheet, ents):

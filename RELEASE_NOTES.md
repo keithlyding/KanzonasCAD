@@ -6,6 +6,19 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.38
+
+**New**
+- Cable mark (Draw menu, or CABLEMARK): names a cable whose conductors are drawn as plain
+  wires, with no Fan in/out, as a 480V circuit from a terminal block in the panel to a
+  disconnect and a motor in the field. Click on one side of the wires, then the other, then
+  give the cable's name (Enter takes the next free one, as W1401) and its type (4C 12AWG).
+- One mark on a page is enough: it names every wire it crosses. Mark it again only on a long
+  run, or at its other end on another page with the same name.
+- The pull list (Cables between locations...) names those conductors by the cable and its type,
+  the bill of materials lists the cables by type, and Check project lists a mark that crosses
+  no wire.
+
 ## 0.37.18
 
 **New**

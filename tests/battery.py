@@ -5264,6 +5264,89 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert listed == every, "the bill of materials lists %d jumpers of %d" % (listed, every)
         BC.CHECKED["jumpers on the bill of materials"] += 1
 
+    def op_cable_mark():
+        # (0.38: a cable marked across wires, through CABLEMARK as a user would: two points
+        # across a wire's straight piece, then a name typed or the one offered, then a type
+        # typed or not). What it must be, worked out from every wire of the sheet and not from
+        # cablemarks.py: its points as typed; the wires it crosses, each wire whose pieces the
+        # line meets; its name the one typed, else W, the page and the first two digits no
+        # cable of the project has; the bill of materials counting every named cable
+        from kanzonascad import bom as bom_mod
+        from kanzonascad import cablemarks, fans
+        wires = [e for e in s.entities.values() if isinstance(e, M.Wire)]
+        if not wires:
+            return
+        w = rnd.choice(wires)
+        i = rnd.randrange(len(w.points) - 1)
+        a0, b0 = w.points[i], w.points[i + 1]
+        L = G.dist(a0, b0)
+        if L < 1e-6:
+            return
+        t = rnd.uniform(0.2, 0.8)
+        mid = (a0[0] + (b0[0] - a0[0]) * t, a0[1] + (b0[1] - a0[1]) * t)
+        nx, ny = -(b0[1] - a0[1]) / L, (b0[0] - a0[0]) / L
+        k = s.k()
+        r1, r2 = rnd.uniform(0.1, 2.0) * k, rnd.uniform(0.1, 2.0) * k
+        p1 = (mid[0] - nx * r1, mid[1] - ny * r1)
+        p2 = (mid[0] + nx * r2, mid[1] + ny * r2)
+        typed = [tuple(float(c) for c in fmt(q).split(",")) for q in (p1, p2)]
+
+        def meets(a, b, c, d):
+            r = (b[0] - a[0], b[1] - a[1])
+            q = (d[0] - c[0], d[1] - c[1])
+            den = r[0] * q[1] - r[1] * q[0]
+            if abs(den) < 1e-12:
+                return False
+            e = (c[0] - a[0], c[1] - a[1])
+            u = (e[0] * q[1] - e[1] * q[0]) / den
+            v_ = (e[0] * r[1] - e[1] * r[0]) / den
+            return -1e-9 <= u <= 1 + 1e-9 and -1e-9 <= v_ <= 1 + 1e-9
+        want = {x.id for x in wires
+                if any(meets(typed[0], typed[1], x.points[j], x.points[j + 1])
+                       for j in range(len(x.points) - 1))}
+        names = {e.cable for sh in p.sheets for e in sh.entities.values()
+                 if isinstance(e, M.CableMark) and e.cable}
+        taken = names | set(fans.markers(p)) | {
+            str(c.get("tag", "")).strip().upper()
+            for c in (p.settings.get("cables") or {}).values() if isinstance(c, dict)}
+        page = p.sheet_number(s) or "1"
+        n = 1
+        while ("W%s%02d" % (page, n)).upper() in taken:
+            n += 1
+        if rnd.random() < 0.5 or not names:
+            name, typed_name = ("W%s%02d" % (page, n)).upper(), ""
+        else:
+            name = typed_name = rnd.choice(sorted(names))
+        ctype = rnd.choice(["", "4C 12AWG", "3C 14AWG"])
+        before = set(s.entities)
+        v.run(C.CableMarkCmd)
+        type_in(v, fmt(typed[0]), fmt(typed[1]))
+        if not want:
+            # (a line across no wire is refused: the command waits for another point)
+            assert v.cmd is not None and v.cmd.step == "p2", "CABLEMARK took a line across " \
+                "no wire"
+            v.cancel()
+            BC.CHECKED["cable mark across no wire refused"] += 1
+            return
+        type_in(v, typed_name, ctype)
+        finish()
+        new = [e for i_, e in s.entities.items() if i_ not in before and
+               not (s.report and e.layer == "REPORT")]
+        assert len(new) == 1 and isinstance(new[0], M.CableMark), "CABLEMARK made %r" % (new,)
+        m = new[0]
+        assert (m.p1, m.p2) == (typed[0], typed[1]), "a cable mark at %r, not %r" % (
+            (m.p1, m.p2), typed)
+        assert m.cable == name, "a cable mark named %r, not %r" % (m.cable, name)
+        got = {x.id for x in cablemarks.crossed(s, m)}
+        assert got == want, "a cable mark crosses wires %r, not %r" % (sorted(got), sorted(want))
+        BC.CHECKED["a cable mark as typed, across the wires it crosses"] += 1
+        every = {e.cable for sh in p.sheets for e in sh.entities.values()
+                 if isinstance(e, M.CableMark) and e.cable}
+        listed = sum(r["qty"] for r in bom_mod.rows(p) if r["kind"] == "cable")
+        assert listed == len(every), "the bill of materials lists %d cables of %d" % (
+            listed, len(every))
+        BC.CHECKED["marked cables on the bill of materials"] += 1
+
     def op_dim():
         # (0.34.10: now and then with its layer off, as the owner's drawing had it: placed, the
         # dimension turns it on, or it vanished as it was placed)
@@ -13424,7 +13507,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
-             (op_dash_poly, 2), (op_dash_poly_side, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
+             (op_dash_poly, 2), (op_dash_poly_side, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_cable_mark, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
              (op_udt, 4), (op_udt_copy, 2), (op_tag_digits, 1), (op_wire_digits, 1),
              (op_arrow_copy, 2), (op_strip_group, 2), (op_terminal_tee, 2), (op_terminal_numbers, 2),
@@ -13738,6 +13821,8 @@ def mixed_project(win):
         ed.add(v.sheet(), M.Wire([(1.0, 0.5), (4.0, 0.5)], layer="24VDC BLU-WHT"))
         ed.add(v.sheet(), M.Wire([(9.0, 0.5), (12.0, 0.5)], layer="480V BLK", awg="10",
                                  num_at=[2.0]))        # (its number where Scoot put it)
+        # (0.38) a cable marked across that 480V wire, named and typed
+        ed.add(v.sheet(), M.CableMark((10.5, 0.25), (10.5, 0.75), "W901", "4C 10AWG", 0.1))
     # (0.36.4) an Ethernet cable named by the two devices it joins (Named by device)
     coil_def = win.library.get("symbol", "Relay coil")
     with p.edit("drives on Ethernet") as ed:

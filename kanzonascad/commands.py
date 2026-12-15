@@ -6536,6 +6536,104 @@ class JumperCmd(_RunCmd):
                         pitch, self._width())
 
 
+class CableMarkCmd(Command):
+    """CABLEMARK (0.38; the owner, Dec 15 2026: a 480V circuit drawn as wires from a terminal
+    block in the panel to a disconnect and a motor in the field is a four-conductor cable in
+    fact): a line drawn across a cable's conductors where they are drawn as wires, its name and
+    type past its second point (model.CableMark). Click one side of the wires, then the other;
+    then the cable's name (Enter: the next free one, W and the page; or a cable marked on
+    another page, to mark its other end), then its type (4C 12AWG; Enter: none, or the type
+    that cable has). One mark on a page names the cable there; marks of one name are one
+    cable."""
+    name, title = "CABLEMARK", "Cable mark"
+
+    def begin(self):
+        self.p1 = self.p2 = None
+        self.step = "p1"
+        self.ctx.prompt("Specify a point on one side of the cable's wires")
+
+    def _height(self):
+        return float(self.ctx.project.settings.get("tag_height", 0.1)) * self.ctx.sheet().k()
+
+    def _mark(self, p2, cable="", ctype=""):
+        return M.CableMark(self.p1, p2, cable, ctype, self._height())
+
+    def point(self, p):
+        from . import cablemarks
+        if self.step == "p1":
+            self.p1 = self.base = self.last = p
+            self.step = "p2"
+            self.ctx.prompt("Specify a point on the other side of the wires")
+            return
+        if self.step != "p2" or G.dist(self.p1, p) < 1e-6:
+            return
+        got = cablemarks.crossed(self.ctx.sheet(), self._mark(p))
+        if not got:
+            self.ctx.message("The line crosses no wire: draw it across the cable's wires")
+            return
+        self.p2, self.n = p, len(got)
+        self._ask_name()
+
+    def _ask_name(self):
+        from . import cablemarks, fans
+        project, sheet = self.ctx.project, self.ctx.sheet()
+        have = cablemarks.cables(project)
+        # (cables marked on other pages only: this mark may be their other end)
+        elsewhere = [c for c in sorted(have, key=lambda c: (len(c), c))
+                     if all(s is not sheet for s, _m in have[c]["marks"])]
+        self.offer = fans.next_cable(project, sheet)
+        self.step = "name"
+        self.ctx.prompt("%d conductor(s): the cable's name <%s>, or type one" % (
+            self.n, self.offer), [(c, c) for c in [self.offer] + elsewhere[-3:]])
+
+    def _ask_type(self):
+        from . import cablemarks
+        self.type_offer = cablemarks.cables(self.ctx.project).get(
+            self.cable, {}).get("type", "")
+        self.step = "type"
+        self.ctx.prompt("Cable %s: its type, as 4C 12AWG (Enter: %s)" % (
+            self.cable, self.type_offer or "none"), typing=True)
+
+    def text(self, s):
+        t = s.strip()
+        if self.step == "name" and t:
+            name = t.upper()
+            if " " in name or name.startswith("-") or name.endswith("-"):
+                return False
+            self.cable = name
+            self._ask_type()
+            return True
+        if self.step == "type":
+            self._add(t or self.type_offer)
+            return True
+        return False
+
+    def enter(self):
+        if self.step == "name":
+            self.cable = self.offer
+            self._ask_type()
+            return
+        if self.step == "type":
+            self._add(self.type_offer)
+            return
+        self.finish()
+
+    def _add(self, ctype):
+        e = self._mark(self.p2, self.cable, ctype)
+        with self.ctx.edit(self.title) as ed:
+            _layer_shown(self.ctx, ed, e.layer)
+            ed.add(self.ctx.sheet(), e)
+        self.ctx.message("Cable %s marked across %d wire(s)" % (e.cable, self.n))
+        self.finish()
+
+    def preview(self, p):
+        if self.step == "p2" and G.dist(self.p1, p) > 1e-6:
+            return [self._mark(p, "?")]
+        if self.step in ("name", "type"):
+            return [self._mark(self.p2, getattr(self, "cable", "") or self.offer)]
+        return []
+
+
 class DuctCmd(_RunCmd):
     """DUCT: wire duct at real size, from one end to the other. Type its size first: width x
     depth, 2x3 (inches) or 50x75mm."""
@@ -8783,6 +8881,7 @@ COMMANDS = {
     "TAGSIDE": (TagSideCmd, ["TSD"]),
     "TERMJ": (TerminalsOnJunctionsCmd, ["TJ"]),
     "FAN": (FanCmd, ["FANINOUT", "FIO"]),
+    "CABLEMARK": (CableMarkCmd, ["CMARK"]),
     "LAYOFF": (LayerOffCmd, []),
     "LAYISO": (LayerIsoCmd, []),
     "LAYON": (LayerOnCmd, []),

@@ -1875,7 +1875,8 @@ drawing.</li>
 <li><b>Warnings</b>: a wire end or pin almost touching a wire, wire end or pin without joining
 it (also framed in red); a wire end joined to nothing (no wire, no pin: an incoming supply
 drawn that way shows here too); a wire tapped off the middle of another with no terminal or
-device there (see Wire numbers, A terminal on a tap); a device without a footprint (see Devices without a
+device there (see Wire numbers, A terminal on a tap); a cable mark that crosses no wire, or
+has no cable name (see Cable marks); a device without a footprint (see Devices without a
 footprint); a device with no tag (a symbol with two pins or more, its tag blank: often a block
 of your own made without a tag prefix; give it one in its properties, or a tag prefix in Block
 properties; terminals, arrows, fan in/out markers and grounds aren't listed); a footprint on a
@@ -2752,6 +2753,35 @@ middle, then move along the way the wires run: the point stays in line with it.<
 <li>Project properties, Schematic: <b>Number wires</b> (on to start) and the height of wire
 numbers and cross-references.</li>
 </ul>
+<h3 id="cable-marks">Cable marks</h3>
+<p class="where">Draw menu; Schematic tab: On the wire (the Fan in/out button's arrow)</p>
+<ul>
+<li><b>Cable mark</b> (CABLEMARK, CMARK): names a cable whose conductors are drawn as plain
+wires, with no Fan in/out: a 480V circuit drawn from a terminal block in the panel to a
+disconnect and a motor in the field, run as one four-conductor cable. It draws a short line
+across the wires with a tick at each end, and past its second end the cable's name and
+type.</li>
+<li><b>Step 1</b>: click a point on one side of the cable's wires, then a point on the other
+side. The wires the line crosses are the cable's conductors. A line that crosses no wire isn't
+taken: click again, across the wires.</li>
+<li><b>Step 2</b>: the cable's name. <b>Enter</b> takes the one offered: W, the page and the
+next two digits no cable has (W1401, W1402 on page 14). Or type one (W100). The buttons also
+offer the cables marked only on other pages, to mark the other end of one of them.</li>
+<li><b>Step 3</b>: the cable's type, as 4C 12AWG; Enter leaves it empty. For a cable
+already marked elsewhere, Enter takes that cable's type.</li>
+<li><b>One mark is enough</b> on a page: it names every wire it crosses, along their whole
+length. Mark a cable a second time only where the drawing makes it hard to follow: a long run
+across the page, or its other end on another page.</li>
+<li><b>Marks of one name are one cable</b>, on one page or several. The pull list (Cables
+between locations...) lists every conductor its marks cross under that cable's name and type,
+and the bill of materials lists the cable.</li>
+<li><b>Properties</b>: select a mark for its <b>Cable</b>, <b>Cable type</b> and <b>Text
+height (on paper)</b>. A new Cable goes on the marks selected only. A new Cable type goes on
+every mark of that cable, on every page.</li>
+<li><b>Moving it</b>: move, copy, rotate or mirror it as any object; its grips move either end
+or the whole mark. A mark follows the wires it crosses now: move it off them and it names
+none (Check project lists such a mark).</li>
+</ul>
 <h3 id="plc-wire-numbers">Wire numbers by PLC address</h3>
 <ul>
 <li><b>Number wires on PLC I/O points by their address</b> (Project properties, Schematic, or
@@ -3136,6 +3166,8 @@ MCP's sheet to the junction box's sheet is listed once. A terminal's two sides a
 the field wire lands on one side, the panel wiring on the other.</li>
 <li>A conductor that goes through <b>Fan in/out</b> markers is listed with their cable's name
 (W2101) as its cable, whatever is typed for its run; the others take the run's cable.</li>
+<li><b>Cable marks</b>: a conductor whose wire a <b>Cable mark</b> crosses is listed with that
+mark's cable (W1401) and its type (4C 12AWG), whatever is typed for its run.</li>
 <li>The conductors are grouped by the locations they run between (<b>MCP &#8596; JB-1</b>), in
 wire number order. For each location: the terminal it lands on (<b>TB1-12</b>: the strip's tag
 and the terminal's number); where it lands on no terminal there, the devices' pins
@@ -3756,6 +3788,9 @@ the stock lengths to buy (Panel materials has their cuts). The lines are numbere
 leader's balloon (Leader, B) can show a part's item number on the panel. <b>Save as
 CSV or Excel...</b> writes it for a spreadsheet or a purchase order. Give parts their manufacturer and
 catalog number by double-clicking them, or through a part from the library.</li>
+<li><b>Marked cables</b>: the cables named by <b>Cable marks</b> are listed by their type (Cable,
+4C 12AWG), with how many cables and their names as the tags. Their lengths aren't drawn, so
+they aren't counted: the pull list is where they're cut.</li>
 <li><b>Panel materials...</b> (Panel tab: Reports) lists the project's rail and duct per size and part:
 the pieces and their cut lengths, the total length, and how many stock lengths that takes
 (the cuts packed into stock lengths, longest first; saw cuts take no width). <b>Save as
