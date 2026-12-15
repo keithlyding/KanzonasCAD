@@ -76,7 +76,8 @@ class PagePreview(QWidget):
         print_out.paint_sheet(p, d.project, s, pw, ph, k, d.fit.isChecked(),
                               d.mono.isChecked(), line_width=max(print_out.LINE_WIDTH, 1.0 / k),
                               box=print_out.area_box(s, area, rect, d.project),
-                              turn_ok=d.orientation() == "auto")
+                              turn_ok=d.orientation() == "auto",
+                              highlight=d.highlights().get(s.id))
         p.restore()
 
 
@@ -449,12 +450,21 @@ class PrintDialog(QDialog):
         if ps is not None:
             st.setValue(paper_key(name), paper_id(ps))
 
+    def highlights(self):
+        """{sheet id: color}: the sheets whose revision this print highlights (their first
+        whole-sheet print on paper at that revision: Project.rev_highlights); none into a PDF
+        file (the owner's choice: paper only)."""
+        if self.to_pdf() or self.area()[0] != "sheet":
+            return {}
+        return self.project.rev_highlights(self.sheets())
+
     def _print_on(self, printer):
         from . import print_out
         area, rect = self.area()
         return print_out.print_sheets(self.project, printer, self.sheets(),
                                       self.fit.isChecked(), self.mono.isChecked(), area, rect,
-                                      turn_ok=self.orientation() == "auto")
+                                      turn_ok=self.orientation() == "auto",
+                                      highlights=self.highlights())
 
     def preview(self):
         from PySide6.QtPrintSupport import QPrintPreviewDialog

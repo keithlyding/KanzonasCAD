@@ -4416,6 +4416,25 @@ since.</li>
 <li><b>The record</b>: kept in the project, so the project counts as changed after printing
 until you save it.</li>
 </ul>
+<p><b>A new revision highlighted</b>: the first time a sheet is printed on paper at a new
+revision, the cell of its title block that shows the revision ({{Revision}}) is filled with a
+highlighter color, so the people using the drawing can see at a glance that it is the new
+one.</p>
+<ul>
+<li><b>Five colors in turn</b>: yellow, green, pink, blue and orange, the next one for each
+new revision, then yellow again. Every sheet at the same revision gets the same color.</li>
+<li><b>Only the first print</b>: later prints of that revision aren't highlighted, until the
+revision changes again. A sheet you haven't printed yet at the new revision is still
+highlighted the first time you print it.</li>
+<li><b>Paper only</b>: a PDF file (Export to PDF, or Print into a PDF file) is never
+highlighted and doesn't count as the first print. The highlight prints in color even with
+Black on white.</li>
+<li><b>Whole sheets</b>: printing Display or Window doesn't highlight, nor count.</li>
+<li><b>On or off per project</b>: Project properties, General tab, <b>Highlight a new
+revision on its first print</b>. It is on for every project; a project printed before version
+0.38.2 counts its sheets as printed at the revision printed then. The Print window's preview
+shows the highlight.</li>
+</ul>
 
 <h2 id="windows-and-two-screens">Windows and two screens</h2>
 <p>Any sheet can have a window of its own, to put on another screen: the schematic on one

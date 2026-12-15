@@ -2698,8 +2698,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             if got == "show":
                 return None
             # (Go back: the Print window again, as it was left)
+        lit = dlg.highlights()
         n = dlg.run(self._last_dir())
         if n:
+            if lit:
+                v.project.note_rev_highlighted(dlg.sheets())
             if dlg.area()[0] == "sheet":
                 self.note_printed(v.project)
             self.statusBar().showMessage("Printed %d sheet(s)" % n, 5000)

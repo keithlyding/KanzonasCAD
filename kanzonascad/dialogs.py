@@ -705,6 +705,16 @@ def project_properties(parent, project, tab=0):
                       "{Last sheet} come from each sheet, and a sheet can have its own "
                       "revision (Sheet properties). Sheets > Edit title block changes the "
                       "title block's layout and adds fields of your own."))
+    # (the owner, Dec 15 2026: a new revision highlighted on its first print, so the
+    # electricians notice they have the new one)
+    rev_lit = QCheckBox("Highlight a new revision on its first print")
+    rev_lit.setObjectName("rev_highlight")
+    rev_lit.setChecked(bool(st.get("rev_highlight", True)))
+    rev_lit.setToolTip("The first time a sheet is printed on paper at a new revision, its "
+                       "revision in the title block is highlighted, in the next of five "
+                       "colors in turn; later prints of that revision aren't. PDF files never "
+                       "are.")
+    form.addRow("", rev_lit)
     zf = QLineEdit(project.zone_format)
     zf.setToolTip("{sheet}, {row} and {col} are replaced: {sheet}-{row}{col} gives 6-D1")
     form.addRow("Grid reference format", zf)
@@ -1300,6 +1310,7 @@ def project_properties(parent, project, tab=0):
     settings["text_height"] = text_h.value()
     settings["tb_position"] = tbpos.currentData()
     settings["referencing"] = refs.currentData()
+    settings["rev_highlight"] = rev_lit.isChecked()
     settings["ladder_numbers"] = rung_nums.currentData()
     settings["ladder_spacing"] = rung_sp.value()
     settings["show_border"] = show_border.isChecked()

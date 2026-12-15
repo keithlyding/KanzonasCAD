@@ -96,6 +96,11 @@ XREF_HEIGHT_BEFORE_018 = 0.08   # (see Project.from_dict: such projects take the
 # layout ones (size, zones) from here
 DEFAULT_SETTINGS = {
     "text_height": 0.125,       # new text
+    # a sheet's revision highlighted on its first paper print at a new revision, in the next
+    # of REV_HIGHLIGHTS (Project.rev_highlights; the owner, Dec 15 2026: "when I bring a new
+    # revision out to the floor, the electricians will more easily notice"); every project,
+    # those from before too (the owner's choice)
+    "rev_highlight": True,
     "tag_height": 0.1,          # device tags on symbols
     # the symbols Insert symbol offers: "jic" (JIC/NFPA, US) or "iec" (IEC 60617): a project's
     # own (Project properties, Schematic; 0.29); every project from before is JIC
@@ -5437,6 +5442,11 @@ def caps_tag(ent):
     return ent
 
 
+# highlighter colors a new revision takes in turn (yellow, green, pink, blue, orange): light
+# enough that the black revision printed over them stays easy to read
+REV_HIGHLIGHTS = ["#fff44f", "#a6f28f", "#ff9ed2", "#8fd3ff", "#ffc069"]
+
+
 def today_text():
     """Today's date as US drawings write it: 11/05/2026."""
     import datetime
@@ -5696,6 +5706,9 @@ class Project:
         self.revisions = []
         # what was last printed or exported to PDF (note_printed): {digest, rev, date}, or {}
         self.printed = {}
+        # revisions highlighted on paper (rev_highlights): {"colors": {revision: color index},
+        # "sheets": {sheet id as text: the revision its last highlighted print showed}}
+        self.rev_marks = {}
         self.layers = {}
         for name, color in DEFAULT_LAYERS:
             self.layers[name] = Layer(name, color)
@@ -5994,9 +6007,10 @@ class Project:
         import hashlib
         import json
         d = self.to_dict()
-        for k in ("saved_by", "printed"):
+        for k in ("saved_by", "printed", "rev_marks"):
             d.pop(k, None)
-        d["settings"] = {k: v for k, v in d["settings"].items() if k != "checks_ok"}
+        d["settings"] = {k: v for k, v in d["settings"].items()
+                         if k not in ("checks_ok", "rev_highlight")}
         # (each sheet's objects in id order: Undo puts an object it brings back at the end of
         # its sheet's list, the same drawing; the battery, seed 371701, step 1345)
         for sd in d["sheets"]:
@@ -6011,6 +6025,55 @@ class Project:
         kept in the file: the project counts as changed until it is saved."""
         rev, _date = self.current_revision()
         self.printed = {"digest": self.print_digest(), "rev": rev, "date": today_text()}
+        if not self.is_modified():
+            self.saved_at = -1
+
+    def sheet_revision(self, sheet):
+        """The revision a sheet's title block shows ({Revision}: its own, else the latest of
+        the history that applies to it, else the project's)."""
+        from .sheetframe import field_values
+        return str(field_values(self, sheet).get("Revision", "") or "")
+
+    def rev_highlights(self, sheets):
+        """{sheet id: highlight color} for the sheets of a paper print whose revision hasn't
+        been highlighted on paper yet (the project's Highlight a new revision on its first
+        print: rev_highlight), each revision in its own color of REV_HIGHLIGHTS, the next one
+        in turn for a revision new to them."""
+        return self._rev_plan(sheets)[0]
+
+    def _rev_plan(self, sheets):
+        """(rev_highlights' answer, the revisions' color indexes with those new to it, what
+        each sheet's last highlighted print showed)."""
+        colors = dict(self.rev_marks.get("colors", {}))
+        seen = dict(self.rev_marks.get("sheets", {}))
+        out = {}
+        if not self.settings.get("rev_highlight", True):
+            return out, colors, seen
+        nxt = (max(colors.values()) + 1) if colors else 0
+        for s in sheets:
+            if s is self.title_block:
+                continue
+            rev = self.sheet_revision(s)
+            if seen.get(str(s.id)) == rev:
+                continue
+            if rev not in colors:
+                colors[rev] = nxt
+                nxt += 1
+            out[s.id] = REV_HIGHLIGHTS[colors[rev] % len(REV_HIGHLIGHTS)]
+        return out, colors, seen
+
+    def note_rev_highlighted(self, sheets):
+        """The sheets just printed on paper with their revisions highlighted (rev_highlights):
+        not highlighted again until their revision changes. Kept in the file, not a step of
+        its own (as note_printed)."""
+        got, colors, seen = self._rev_plan(sheets)
+        if not got:
+            return
+        for s in sheets:
+            if s.id in got:
+                seen[str(s.id)] = self.sheet_revision(s)
+        self.rev_marks = {"colors": {k: v for k, v in colors.items()
+                                     if k in seen.values()}, "sheets": seen}
         if not self.is_modified():
             self.saved_at = -1
 
@@ -6109,7 +6172,10 @@ class Project:
                 "blocks": [b.to_dict() for b in self.blocks.values()],
                 "sheets": [s.to_dict() for s in self.sheets]} | (
                     {"revisions": [dict(r) for r in self.revisions]} if self.revisions else {}) | (
-                    {"printed": dict(self.printed)} if self.printed else {})
+                    {"printed": dict(self.printed)} if self.printed else {}) | (
+                    {"rev_marks": {"colors": dict(self.rev_marks.get("colors", {})),
+                                   "sheets": dict(self.rev_marks.get("sheets", {}))}}
+                    if self.rev_marks or self.printed else {})
 
     @classmethod
     def from_dict(cls, d):
@@ -6147,6 +6213,20 @@ class Project:
         got = d.get("printed")
         if isinstance(got, dict) and got.get("digest"):
             p.printed = {k: str(got.get(k, "") or "") for k in ("digest", "rev", "date")}
+        got = d.get("rev_marks")
+        if got is None and p.printed.get("rev"):
+            # (a project printed before 0.38.2 kept this: its sheets count as printed on paper
+            # at the revision printed then, not highlighted again until it changes)
+            got = {"sheets": {str(sd.get("id")): p.printed["rev"]
+                              for sd in d.get("sheets", []) or [] if isinstance(sd, dict)}}
+        if isinstance(got, dict):
+            colors, seen = got.get("colors"), got.get("sheets")
+            p.rev_marks = {
+                "colors": {str(k): int(v) for k, v in (colors or {}).items()
+                           if isinstance(v, int) and not isinstance(v, bool)}
+                if isinstance(colors, dict) else {},
+                "sheets": {str(k): str(v) for k, v in (seen or {}).items()}
+                if isinstance(seen, dict) else {}}
         p.zone_format = d.get("zone_format", p.zone_format)
         p.settings.update(d.get("settings", {}) or {})
         if d.get("layers"):
