@@ -1139,7 +1139,8 @@ BLOCK ATTRIBUTES are where a terminal's number, a PLC address or a rating shows;
 alignment and angle (Edit text: middle center, say, so a rating sits in the middle of a fuse
 whichever way it is turned) are kept with the block. <b>Add attribute</b> (ADDATTR, ATTDEF,
 ATT, AA; Library menu and the Block tab, in that tab) gives the block one more: type its name
-(HP, VOLTS, FLA, KW... one word, no spaces; TAG has its own marker), then click where its
+(HP, VOLTS, FLA, KW... one word of letters, digits and _; TAG has its own marker; a joined
+line's name gives that line a spot, see Joined lines), then click where its
 value shows, or type <b>S</b> to put it under the block's ratings (RATING, HP, VOLTS...), in
 their stack, so it closes up with them when one above it is empty (a rating's text copied
 straight down under the stack joins it too); it goes on with the next name until Enter or Esc.
@@ -2716,6 +2717,13 @@ Properties panel, or double-click the marker's number and type it there (letters
 1A): the cable's marker of that conductor at the other
 end, on any sheet, takes the same number in the same step. Typed to match the one marker
 still waiting at the other end, the two join as one wire.</li>
+<li><b>A marker's cable</b> (Fan in/out): select one or more markers and type their
+<b>Cable</b> in the Properties panel, or double-click a marker and type it in its window. A
+marker still named for its old cable and its conductor (W101-3) is renamed with it (W200-3); a
+name you typed stays. Use it to move markers copied from another cable over to the cable of
+the jacket they go into: Check project lists such markers. Its two ends pair by Cable and
+Conductor, so type the same Cable at both ends. (Up to 0.37.18 the window only showed or hid
+it.)</li>
 <li><b>The second end</b> (Fan in/out): at a cable's second end, with as many conductors as
 its first, the markers take the first end's numbers in reading order, letters too: a cable
 whose conductors were renamed A, B, C at its first end is lettered A, B, C at its second.</li>
@@ -3735,21 +3743,46 @@ An attribute added to the footprint block itself is offered under Shown on it as
 ticked, it is written on the footprint as a label line, at the label's size (Footprint label
 height), and no longer at its own spot in the block, where on a 1:8 panel it printed an
 eighth of its size. (Up to 0.35 neither could be shown as a label line.)</li>
-<li><b>Joined lines:</b> a line made of several attributes, as an IP address from the network's
-first three numbers and each drive's own: in the footprint block's <b>Properties...</b>,
-<b>Joined lines</b>, type one a line, a name, =, then the attributes in braces with what goes
-between them: <code>IP = {{IPNET}}.{{IPHOST}}</code>. Add the attributes to the block (Edit
-block, Add attribute), then type their values on the copies: select all the drives' footprints
-and type IPNET once in the Properties panel, then each one's IPHOST. Each copy offers IP under
-Shown on it, off to start; ticked, it shows 192.168.10.21 from its own values (? for one not
-typed yet; no line while none is), and its IPNET and IPHOST are no longer drawn at their spots.
-The block keeps only the pattern, never the values. On the bill of materials the device and its
-footprint are one part. Typing another tag on a footprint (double-click it) makes it that
-device's footprint, or, if no device has that tag, a footprint of its own showing it.</li>
-<li><b>Joined lines on a symbol:</b> a symbol block takes Joined lines too, in its
-Properties..., written the same way (<code>IP = {{IPNET}}.{{IPHOST}}</code>). Each copy offers
-the line in its window's Shown on the drawing, unticked to start, and writes it under its tag
-when ticked, from its own values.</li>
+<li><b>Joined lines:</b> one line made of several attributes, such as an IP address made of the
+network's first three numbers (IPNET, the same on every drive) and each device's own last
+number (IPHOST). The block keeps only the pattern; each copy fills it in from its own values.
+Setting one up takes the three steps below, in that order; they are the same for a footprint
+block and a symbol block.</li>
+<li><b>Step 1, the attributes:</b> open the block (select a copy, then <b>Edit block...</b>) and
+use <b>Add attribute</b> once for each part: type <code>IPNET</code> and click where it shows,
+then <code>IPHOST</code> and click. Each name is one word of letters, digits and _. The pattern
+itself (<code>IP={{IPNET}}.{{IPHOST}}</code>) is not an attribute's name: Add attribute refuses
+it and points you to Joined lines. Save the block.</li>
+<li><b>Step 2, the pattern:</b> select a copy on the drawing and choose <b>Block
+properties...</b> (Library menu), or pick the block in the Library panel and click its
+<b>Properties...</b>. In the <b>Joined lines</b> box, type one line for each joined
+line: its name, =, then the attributes' names in braces with what goes between them:
+<code>IP = {{IPNET}}.{{IPHOST}}</code>. Click OK, and Yes when it asks to update the drawing's
+copies. A block with two network ports takes two lines, <code>IP1 = {{IPNET1}}.{{IPHOST1}}</code>
+and <code>IP2 = {{IPNET2}}.{{IPHOST2}}</code>. Open the window again to check they are
+there. (Up to 0.37.18 a symbol block lost what was typed in this box when you clicked OK.)</li>
+<li><b>Step 3, the values:</b> type each part on the copies, in the Properties panel or in a
+copy's window (double-click it): select all the drives and type IPNET once (192.168.10), then
+each one's IPHOST (21, 22...). The network can be typed with its last dot or without it:
+192.168.10. and the pattern's dot still give 192.168.10.21, not two dots. A part not typed yet
+shows ?; with none typed, there is no line.</li>
+<li><b>Where it shows:</b> on a footprint, tick it under <b>Shown on it</b> in the copy's
+window; on a symbol, tick it under <b>Shown on the drawing</b>, and it goes under the tag (drag
+it by its grip to move it). Either way, the attributes it is made of are no longer drawn at
+their own spots, so the address isn't shown twice.</li>
+<li><b>A spot of its own:</b> to put the line at the same place on every copy, give it a spot
+in the block: in Edit block..., use Add attribute with the line's own name (IP), click where its
+middle goes, and save. Every copy then draws the whole line there, centered on that point
+(Edit text changes its alignment), shown to start, and hidden or shown again with its box under
+Shown on the drawing. Two lines placed one above the other at the same point across stay
+centered on each other whatever their lengths. An IPNET aligned right and an IPHOST aligned
+left at one point can't do that: they line up at the dot, not at their middles.</li>
+<li><b>Nothing to type for the line itself:</b> the Properties panel and the copy's window
+have boxes for its parts, never for the line; its value is shown beside its box under Shown on
+the drawing.</li>
+<li><b>A footprint and its device:</b> on the bill of materials the device and its footprint
+are one part. Typing another tag on a footprint (double-click it) makes it that device's
+footprint, or, if no device has that tag, a footprint of its own showing it.</li>
 <li><b>Footprints snap onto DIN rail.</b> While you place a footprint (Insert), move it,
 copy it or drag it, once its <b>DIN rail point</b> (the middle of its rail clip) comes over a
 rail it locks onto the rail's centerline and slides along the rail with the mouse, whatever

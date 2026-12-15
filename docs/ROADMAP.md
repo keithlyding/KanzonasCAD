@@ -768,6 +768,14 @@ nobody understands).
     crosses, marks of one name are one cable. The pull list names those conductors by it, the
     bill of materials lists the cables by type (a count: lengths aren't drawn), Check project
     lists a mark crossing no wire. Not yet: the fan cables on the bill of materials too.
+  - **Joined lines fixed and placed** (0.37.19; the owner's PLC, Dec 15 2026: "I put the IP1
+    and IP2 in the joined lines section exactly and it didn't take", and its two addresses not
+    centered on each other): a symbol's Joined lines kept by Block properties; a joined line
+    can have a spot of its own in its block (Add attribute with its name), drawn whole and
+    centered there; shown on a symbol, its parts aren't drawn too; a network typed with its
+    dot gives one dot; Add attribute refuses a pattern as a name; the manual in steps.
+  - **A cable marker's Cable typed** (0.37.19; the owner: "I still wasn't able to change the
+    cable number"): in the Properties panel and the marker's window; its name follows.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

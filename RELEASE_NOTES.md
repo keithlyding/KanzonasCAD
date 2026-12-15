@@ -19,6 +19,24 @@ build fails without them.
   the bill of materials lists the cables by type, and Check project lists a mark that crosses
   no wire.
 
+## 0.37.19
+
+**New**
+- A joined line (such as IP = {IPNET}.{IPHOST}) can have a spot of its own in its block: in
+  Edit block..., use Add attribute with the line's name (IP) and click where its middle goes.
+  Every copy draws the whole address there, centered, so two addresses one above the other
+  line up on their middles.
+- A cable marker's Cable can be typed: in the Properties panel for one or several markers, or
+  in a marker's window. Its name (CABLE4-1) follows the new cable (CABLE5-1).
+- The user manual walks through Joined lines step by step.
+
+**Fixed**
+- Joined lines typed in a symbol block's Block properties... were lost when you clicked OK.
+- On a symbol, a shown joined line no longer leaves its parts (IPNET, IPHOST) drawn as well.
+- A network typed with its last dot (192.168.1.) no longer gives two dots (192.168.1..21).
+- Add attribute no longer accepts a joined line's pattern as an attribute's name; it says to
+  type it in Block properties..., Joined lines.
+
 ## 0.37.18
 
 **New**

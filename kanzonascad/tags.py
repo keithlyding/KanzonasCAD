@@ -924,7 +924,7 @@ def linked_keys(device):
     d = device.defn
     for a in (d.attr_texts if d is not None else ()):
         k = a["attr"]
-        if k not in keys and _ATTR_NAME.match(k) and \
+        if k not in keys and _ATTR_NAME.match(k) and k not in d.label_joins and \
                 not any(k == n or k.startswith(n) and k[len(n):].isdigit() for n in _NOT_LINKED):
             keys.append(k)
     return keys

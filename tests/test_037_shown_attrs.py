@@ -224,6 +224,12 @@ class SymbolJoinedLines(unittest.TestCase):
                                        self.p.blocks[self.NAME])
         self.assertTrue(seen["enabled"])
         self.assertEqual(got["label_joins"], {"IP": "{IPNET}.{IPHOST}", "NET": "{IPNET}"})
+        # (and the block made from the answers keeps them: until 0.37.19 a symbol's were
+        # dropped there, the owner's PLC, Dec 15 2026, "it didn't take")
+        from kanzonascad.library_panel import block_with_details
+        new, _pins = block_with_details(self.p.blocks[self.NAME], got)
+        self.assertEqual(new.label_joins, {"IP": "{IPNET}.{IPHOST}", "NET": "{IPNET}"})
+        self.assertEqual(M.BlockDef.from_dict(new.to_dict()).label_joins, new.label_joins)
 
 
 if __name__ == "__main__":
