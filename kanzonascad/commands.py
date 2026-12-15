@@ -1652,6 +1652,12 @@ class PasteCmd(Command):
                 _cut_under(self.ctx, ed, sheet, made)
                 if self.moved:
                     _arrow_wires_back(ed, self.ctx.project, sheet, made)
+                    # (a device cut and pasted onto another page: its tag, unless typed,
+                    # follows its new page at once, as a page renumbered does (sync_pages); it
+                    # kept page 43's X4303 on page 12 until some sheet's setting was next
+                    # changed. The sweep, 0.38, seed 11103, step 2939)
+                    from .tags import sync_pages
+                    sync_pages(ed, self.ctx.project)
                 hit = copies_cross(sheet, made)
                 if hit:
                     raise _CrossesPin(hit)

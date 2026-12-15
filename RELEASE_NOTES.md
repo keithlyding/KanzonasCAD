@@ -32,6 +32,12 @@ build fails without them.
 - Cut, then Paste of a source arrow keeps its name and its wire's number when its destination
   arrow is on the same sheet (the pair took another number).
 - A text set at its bottom snaps to its insertion point when zoomed in.
+- Terminals moved to a strip in the Properties panel no longer take a number a terminal on
+  another sheet already holds on that strip.
+- A device cut and pasted onto another page takes that page in its tag at once (a typed tag
+  is kept).
+- A symbol moved off its wires onto another wire no longer joins its old wires through
+  another symbol's pin lying between its own.
 
 ## 0.37.19
 

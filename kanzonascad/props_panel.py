@@ -279,8 +279,8 @@ def _terminal_tag_put(win, project):
             return
         attrs = dict(cur.attrs, TAG=value)
         num = (attrs.get("TERM") or "").strip()
-        if num and strips.number_taken(project, False, value, num, cur.id):
-            attrs["TERM"] = strips.free_number(project, False, value, cur.id)
+        if num and strips.number_taken(project, False, value, num, (s, cur.id)):
+            attrs["TERM"] = strips.free_number(project, False, value, (s, cur.id))
         attrs = tags.link_attrs(attrs, strips.strip_named(project, value))
         apply_changes(ed, win.attribute_changes(project, s, cur, attrs, {}))
     return put
@@ -305,7 +305,7 @@ def _terminals_keeping_first(project):
                 return False
             again = num in seen
             seen.add(num)
-            return again or bool(strips.number_taken(project, False, tag, num, e.id))
+            return again or bool(strips.number_taken(project, False, tag, num, e))
         keys = [must_change(e) for e in ents]
         return [e for _k, _i, e in sorted(zip(keys, range(len(ents)), ents))]
     return order

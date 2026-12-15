@@ -2093,6 +2093,8 @@ def heal(ed, sheet, ins):
                 continue
             if abs(a[1] - b[1]) > TOL and abs(a[0] - b[0]) > TOL:
                 continue                                # (not in line)
+            if _pin_between(sheet, a, b, ins.id):
+                continue
             pairs.append((abs(a[0] - b[0]) + abs(a[1] - b[1]), a, b))
     used, n = set(), 0
     for _d, a, b in sorted(pairs):
@@ -2130,6 +2132,22 @@ def heal(ed, sheet, ins):
         used.update((a, b))
         n += 1
     return n
+
+
+def _pin_between(sheet, a, b, skip):
+    """Is a pin of a symbol other than the one of id skip on the line from a to b, between
+    them? Joined there, the wire would run through it, wired to it on the way (the sweep,
+    0.38, seed 11112, step 1838: a terminal sitting over a motor's pin moved away, and its two
+    wires joined through the motor's pin)."""
+    box = (min(a[0], b[0]) - TOL, min(a[1], b[1]) - TOL,
+           max(a[0], b[0]) + TOL, max(a[1], b[1]) + TOL)
+    for e in sheet.query(box):
+        if not isinstance(e, Insert) or e.id == skip:
+            continue
+        for _n, q in e.pin_points():
+            if not _same(q, a) and not _same(q, b) and G.dist_to_segment(q, a, b) <= TOL:
+                return True
+    return False
 
 
 MISS = 0.03125      # paper inches: a wire end this near a pin or wire without joining it

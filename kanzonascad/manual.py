@@ -2189,8 +2189,8 @@ Modify menu): the selected symbols go (anything else selected stays), or click t
 one, and the wire each one sat on is <b>joined back up</b> through where it was: delete a
 contact from a rung and the rung is whole again, with its wire number; a 3-pole breaker
 leaves its three wires whole. Wires are joined only where two pins face each other in line,
-each with one wire carrying straight on. <b>Erase</b> (the Delete key) still just erases,
-leaving the gap.</li>
+each with one wire carrying straight on, and no other symbol's pin lies between them.
+<b>Erase</b> (the Delete key) still just erases, leaving the gap.</li>
 <li><b>Clean up wires</b> (WIRECLEAN; under the group's More): cleans the selected wires, or every wire on the sheet
 when none is selected, in one step (Undo puts it back): wires of no length and extra points
 (repeated, or in the middle of a straight run) go, a wire drawn over another goes, and two
@@ -3250,7 +3250,8 @@ wire already reaches: a wire shorter than that keeps its length). A move that wo
 through a pin it didn't touch (joining it to that pin) is refused, and the command line says
 which pin: move it less far, or to one side of the pin. An end put on a pin still lands
 there. A schematic symbol moved (or dragged) onto another wire comes off the wire it was on:
-that wire is joined back up where the symbol was, and the wire it lands on is cut under it, as
+that wire is joined back up where the symbol was (as Delete component joins it: never through
+another symbol's pin), and the wire it lands on is cut under it, as
 when it was inserted there; the command line says so. Moved to empty space, its wires follow
 it as before. When it ends, nothing is left selected.</td></tr>
 <tr><td>Copy objects</td><td>COPY, CO, CP</td><td>Select, base point, then as many copies as
@@ -4054,8 +4055,9 @@ through a pin isn't placed, and the command line says which: click elsewhere.</l
 <li><b>Cut, then Paste</b> moves: the first paste of a cut keeps everything as it was (tags,
 terminal numbers, wire numbers you typed, and the names of off-sheet connectors and cable
 markers), so a cable cut and pasted to the other side of a sheet stays joined to its other end
-and its wire numbers. Paste the same cut again, or after undoing the cut, for a copy, as
-above.</li>
+and its wire numbers. Pasted on another page, a tag you didn't type takes that page's number,
+keeping its count when the page has it free (CR4303 pasted on page 12: CR1203). Paste the
+same cut again, or after undoing the cut, for a copy, as above.</li>
 <li><b>Delete</b> erases the selection.</li>
 </ul>
 

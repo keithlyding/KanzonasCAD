@@ -5381,7 +5381,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if not tag or not num or (tag == (old.get("TAG") or "").strip().upper() and
                                   num == (old.get("TERM") or "").strip()):
             return attrs
-        skip = ins.id if ins is not None else None
+        skip = ins
         if ins is not None and (ins.id, tag, num) in getattr(self, "_terminal_settled", ()):
             return attrs                # (asked already, before the step: kept as typed)
         held = strips.number_taken(project, fp, tag, num, skip)

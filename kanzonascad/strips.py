@@ -96,16 +96,34 @@ def strip_named(project, tag):
     return None
 
 
+def _skipped(project, skip):
+    """The (sheet id, entity id) pairs skip names: a terminal (the one its sheet holds), a
+    (sheet, id) pair, or an id (on any sheet). Ids are a sheet's own: a terminal on another
+    sheet with the same id is another terminal (the long battery, 0.38, seed 11112, step 789:
+    terminal 104 moved to TB1 took number 4, held by sheet Slot 5's terminal 104)."""
+    if skip is None:
+        return set()
+    if isinstance(skip, tuple):
+        return {(skip[0].id, skip[1])}
+    if hasattr(skip, "id"):
+        mine = {(s.id, skip.id) for s in project.sheets if s.entities.get(skip.id) is skip}
+        if mine:
+            return mine
+        skip = skip.id              # (a copy no sheet holds: its id, as before)
+    return {(s.id, skip) for s in project.sheets if skip in s.entities}
+
+
 def held(project, fp, tag, skip=None):
     """{number: [(sheet, terminal)]} of strip tag's terminals of one kind (footprints when
     fp, else schematic terminals; a terminal block of several poles holds each pole's number),
-    the terminal of id skip left out."""
+    the terminal skip left out (_skipped: a terminal, a (sheet, id) pair or an id)."""
     from .panelwiring import block_poles, terminal_block
     tag = tag.strip().upper()
     out = {}
+    left_out = _skipped(project, skip)
     for s in project.sheets:
         for e in s.inserts():
-            if e.id == skip or (e.attrs.get("TAG") or "").strip().upper() != tag:
+            if (s.id, e.id) in left_out or (e.attrs.get("TAG") or "").strip().upper() != tag:
                 continue
             if fp != (e.defn is not None and e.defn.kind == "footprint"):
                 continue
@@ -136,7 +154,7 @@ def next_number(project, ins, tag):
     footprint; the owner, Dec 2 2026: "I inserted a terminal manually and labeled it TB901.
     But even though 1-10 was already used, it didn't automatically give it 11")."""
     fp = ins.defn is not None and ins.defn.kind == "footprint"
-    return free_number(project, fp, tag, ins.id)
+    return free_number(project, fp, tag, ins)
 
 
 def looks_like_strip(typed, defn):
@@ -179,7 +197,7 @@ def typed_terminal(project, ins, attrs):
         dev = tags.find_tag(project, typed)
         if dev is not None and not is_strip_device(dev[1]):
             return attrs                # (another device's tag: not a strip's)
-        if dev is None and not held(project, fp, typed, ins.id) and \
+        if dev is None and not held(project, fp, typed, ins) and \
                 not looks_like_strip(typed, d):
             return attrs                # (no such strip yet: a tag as typed, TB901-A)
         got = (typed.upper(), next_number(project, ins, typed))

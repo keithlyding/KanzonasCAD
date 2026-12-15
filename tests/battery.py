@@ -8820,6 +8820,20 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert now == kept, "a cut pasted lost what it had: %s, cut %s" % (
                 [x for x in kept if x not in now][:4], len(kept))
             BC.CHECKED["Cut, then Paste: names, typed tags and devices kept"] += 1
+            # (an automatic tag pasted on another page names that page at once; it kept page
+            # 43's X4303 on page 12, the sweep, 0.38, seed 11103, step 2939)
+            page = str(tags_mod.tag_page(p, to))
+            w = tags_mod.digits(p)
+            for e in new:
+                if not isinstance(e, M.Insert) or not tags_mod.is_device(e) or \
+                        tags_mod.locked(e):
+                    continue
+                got = tags_mod.split(e.attrs.get("TAG", ""), tags_mod.tag_prefix(p, e), w)
+                if got is not None and got[0] != "" and page != "":
+                    assert str(got[0]).lower() == page.lower(), \
+                        "a device cut and pasted on page %s kept %s" % (
+                        page, e.attrs.get("TAG"))
+                    BC.CHECKED["Cut, then Paste on a page: an automatic tag names it"] += 1
 
     def op_circuit():
         # (0.29: Save circuit on a handful of objects, then Insert circuit, as the owner would:
@@ -11584,7 +11598,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         held = set()
         for sh in p.sheets:
             for e in sh.inserts():
-                if e.id in ids or e.defn is None or e.defn.kind != "symbol" or \
+                # (ids are a sheet's own: another sheet's terminal of the same id holds its
+                # number; the long battery, 0.38, seed 11112, step 789)
+                if (sh is s and e.id in ids) or e.defn is None or e.defn.kind != "symbol" or \
                         not BC._has_term(e) or (e.attrs.get("TAG") or "").strip().upper() != target:
                     continue
                 poles = BC.block_poles(e)
