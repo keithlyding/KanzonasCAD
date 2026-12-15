@@ -145,7 +145,9 @@ class SheetScaleDialog(QDialog):
 
         self.paper_text = QCheckBox("Text and dimensions keep their size on paper")
         self.paper_text.setObjectName("paper_text")
-        self.paper_text.setChecked(True)
+        # (the sheet's, else the project's; changed here, kept as the sheet's own: the owner,
+        # Dec 15 2026, "I want it to be a project setting and overridable on a sheet")
+        self.paper_text.setChecked(project.paper_text(sheet))
         self.paper_text.setToolTip(
             "On: KanzonasCAD's own text, tags and dimensions grow or shrink with the scale, so "
             "they print the same size. Text and dimensions that came with a DXF or DWG keep "

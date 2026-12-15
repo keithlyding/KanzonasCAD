@@ -257,11 +257,16 @@ see Colors and layers), its <b>Numbering order</b> (as the project, or its own: 
 tags), its <b>References</b> (as the project, Grid or Ladder: see Ladders),
 how its <b>Tap numbers end in</b> (as the project, -1, a or -a: see Wire numbers), and
 its <b>Wire numbers placed</b> (As the project, Above the wire or In line: see Wire
-numbers).
+numbers), <b>Text, when the scale changes</b> (see Sheet scale), and its own <b>Wire number
+height</b>, <b>Gauge label height</b> and <b>Terminal wire label height</b> (on paper).
 Its size and zones are the project's unless you tick "This sheet has its own size and zones";
 then set how many columns run along the top and the first one's number (11 makes a sheet
 continue 11 to 20), and how many rows run down the left and the first one's letter. Grid
 references follow the zones as they are set: change them and every reference updates.</li>
+<li><b>A sheet's own wire label heights</b>: Wire number height, Gauge label height and
+Terminal wire label height, in inches on paper, are the project's (Project properties) unless a
+sheet has its own: type one in Sheet properties, or leave the box blank (it shows the
+project's, grayed) to follow the project. Several sheets selected take it at once.</li>
 <li><b>Several sheets at once</b>: select them in the Sheets panel (Ctrl+click, Shift+click; the
 one shown among them) and open Sheet properties: its title says how many. A field the sheets
 already share shows it; one they differ in shows <b>*varies*</b>, and each sheet keeps its own
@@ -1557,7 +1562,7 @@ and the tag (drag them anywhere). Double-click it to change its note or what it 
 Its text and dashes are paper-sized (the tag height in Project properties), it goes on layer
 NOTES, and it moves, copies, turns, prints and exports to DXF (as dashes and texts) like any
 object. Select one (or several, dashed polygons too) and the Properties panel's
-<b>Justification</b> moves the note, and <b>Text height (on paper)</b> sets the height of its note and tag, its dashes keeping their length, and
+<b>Justification</b> moves the note, <b>Text height (printed)</b> sets the height of its note and tag, its dashes keeping their length (or <b>Text height (in the drawing)</b>, the same height in the sheet's own inches), and
 <b>Line thickness (on paper)</b> how thick its dashes are drawn and printed, in inches on paper
 (0.02 is about half a millimeter; blank: the thin line everything else is drawn with). Both
 keep their size on paper when the sheet's scale changes, and a DXF gets the thickness as its
@@ -1741,7 +1746,8 @@ copies all of it.</p>
 <ul>
 <li><b>General</b>, for anything: its kind, <b>Layer</b> (a list), <b>Color</b> (ByLayer, a
 few colors, or Other... for any), for wires, lines, polylines, rectangles, arcs and circles
-its <b>Line type</b> (ByLayer, Continuous or Dashed: see Dashed lines and wires), and where it makes sense its <b>Position X</b> and <b>Y</b>
+its <b>Line type</b> (ByLayer, Continuous or Dashed: see Dashed lines and wires), for text, a
+tag or a label its <b>When the scale changes</b> (see Sheet scale), and where it makes sense its <b>Position X</b> and <b>Y</b>
 (its insertion point, in drawing inches) and <b>Rotation</b> (turned about that point; a symbol
 moved this way takes its wires with it). For a symbol or footprint, Position X and Y are where
 it is placed: type a value and it moves there, its wires with it, in one step of Undo. They
@@ -1764,8 +1770,8 @@ ratings are its device's, as in its attributes window), a contact's <b>Pin numbe
 with one contact selected), a symbol's <b>Location</b>, a terminal's <b>Wires leaving it</b>
 (how the wires leaving it are numbered: see Wires leaving a terminal), <b>Lock
 this tag</b> and <b>No footprint needed</b>. Then <b>Text lines</b>: for a symbol, its tag and
-each attribute it can show, with <b>Shown</b>, its <b>Text size</b> on paper and its
-<b>Angle</b>. Leave Text size blank and the text takes its usual size, shown grayed in the
+each attribute it can show, with <b>Shown</b>, its <b>Text size</b> on paper, the same size
+on the drawing beside it, and its <b>Angle</b>. Leave Text size blank and the text takes its usual size, shown grayed in the
 box with whose it is: the project's Tag height (Project properties) for the tag, or its
 block's (Edit block) for an attribute, such as <i>0.06, the block's</i>. A copy brought from a
 sheet of another scale prints at another size, and the box says both: <i>0.03 (the block's
@@ -1773,8 +1779,8 @@ sheet of another scale prints at another size, and the box says both: <i>0.03 (t
 at once. It stays the same on paper when the project's Tag height or the sheet's scale
 changes; clear it to go back. Pin names keep the tag height. For a footprint, each line it can show (Tag, Part number, Description,
 Block name and its ratings) with <b>Shown</b>, its <b>Text size</b> on paper (blank: its
-block's, else the project's Footprint label height), its <b>Angle</b> and <b>Readable</b> (Keep
-readable), as in its attributes window.</li>
+block's, else the project's Footprint label height), the same size on the drawing, its
+<b>Angle</b> and <b>Readable</b> (Keep readable), as in its attributes window.</li>
 <li><b>Wire</b>: its <b>Wire number</b> (one wire at a time: typed, it is locked, and a number
 another wire has asks whether it is a cross-reference, as the Wire number window does),
 <b>Lock number</b>, <b>Named by device</b> and the <b>Label at</b> each end on a device (see
@@ -1782,8 +1788,16 @@ Ethernet cables named by device), its <b>Gauge</b> (blank: its layer's), <b>Gaug
 label</b> (as its layer, shown or off: see Wire gauge and color), <b>Color in its label</b> (as the
 project, shown or off: Wire color label), <b>Number placed</b> (As the sheet, Above the wire or
 In line: see Wire numbers) and its length.</li>
-<li><b>Text</b>: its wording and <b>Height</b> on paper (a multi-line note's lines are shown;
-double-click it to edit them), and <b>Bold</b> and <b>Italic</b>.</li>
+<li><b>Text</b>: its wording, <b>Height (printed)</b> and <b>Height (in the drawing)</b> (a
+multi-line note's lines are shown; double-click it to edit them), and <b>Bold</b> and
+<b>Italic</b>.</li>
+<li><b>Height printed and in the drawing</b> are the same height two ways, for a text, a
+dashed box's note and a symbol's or footprint's text lines. Printed is how tall it is on the
+printout, measured with a ruler. In the drawing is how tall it is in the sheet's own inches,
+where the drawing is real size: the printed height times the sheet's scale. On a 1:2 sheet
+everything prints at half its size, so 0.08 printed is 0.16 in the drawing. Type either one and
+the other follows, in one Undo step. A text that came with a DXF or DWG shows what it really
+prints at too.</li>
 <li><b>Bold and Italic</b> (a text, a multi-line text and a leader's note) make the whole text
 bold, italic or both: on screen, printed, in a PDF, and in a DXF (as text styles using Arial
 Bold and Arial Italic, which AutoCAD reads). A bold text is a little wider, so a note that
@@ -3554,13 +3568,46 @@ in model space do.</li>
 <li>Text, multi-line text, tags, a symbol's attributes, cross-references, wire numbers,
 leaders and dimension text you make in KanzonasCAD are <b>paper-sized</b>: new text at 1/8 inch prints 1/8 inch high
 whatever the scale. Changing a sheet's scale changes their heights with it (in one undoable
-step). A symbol's attributes print at the size its block gives them (Edit block), as its tag
+step), unless they are set to keep their size in the drawing (below). A symbol's attributes print at the size its block gives them (Edit block), as its tag
 prints at the project's Tag height.
 Text, dimensions and leaders that came with a DXF or DWG are <b>drawing-sized</b>: the
 program that drew them sized them for the drawing, so they keep their size in it when the
-scale changes; so do the tags and attributes of the symbols that came with one. In Sheet scale..., untick <b>Text and dimensions keep their size on paper</b>
+scale changes, unless you choose otherwise for them (When the scale changes, below); so do the tags and attributes of the symbols that came with one. In Sheet scale..., untick <b>Text and dimensions keep their size on paper</b>
 to change no text at all (for a drawing imported before version 0.15.2, whose text isn't
 marked as drawing-sized).</li>
+<li><b>Text when the scale changes</b> is a project setting a sheet can override. Project
+properties, <b>Text keeps its size on paper when a sheet's scale changes</b> (ticked to start):
+ticked, texts, tags, attributes, footprint labels and dimensions grow or shrink on the drawing
+so they print the same size; unticked, they keep their size on the drawing and print bigger or
+smaller with the symbols and footprints around them. A sheet can choose its own in Sheet
+properties, <b>Text, when the scale changes</b> (As the project, Keeps its size on paper, or
+Keeps its size on the drawing).</li>
+<li><b>A block's choice</b>: a symbol's or footprint's <b>Block properties...</b> has <b>Text
+when the scale changes</b> (As the sheet, Keeps its printed size, Keeps its size in the
+drawing). Its copies' tags, attributes and labels then do that whatever their sheet says.</li>
+<li><b>An object's own choice</b>: select text, a symbol or a footprint (one or many) and set
+<b>When the scale changes</b> in the Properties panel. <b>Automatic</b> does as its block
+says, else as its sheet says (text that came with a DXF or DWG keeps its size in the drawing);
+<b>Keeps its printed size</b> or <b>Keeps its size in the drawing</b> wins over its block and
+its sheet. To make imported text follow the scale like your own, select it and choose Keeps
+its printed size.</li>
+<li><b>The most particular choice wins</b>: an object's own, then its block's, then its
+sheet's, then the project's. A copy placed after a scale change is sized to match the copies
+already there, whichever choice they follow, so the same symbol's text is the same size
+before and after.</li>
+<li><b>Symbol tags sized in the drawing</b>: a project with symbol copies whose tag was sized
+in the drawing rather than on paper (some placed from a circuit or a user-defined type before
+version 0.38.1) asks once, when opened, whether to make them match the project's Tag height.
+<b>Make them match</b> sizes them (Undo takes it back); <b>Leave them</b> keeps them as they
+are and isn't asked again for that project. Copies that came with a DXF or DWG, and copies
+scaled on purpose, are left out.</li>
+<li><b>The Sheet scale window's box</b>, <b>Text and dimensions keep their size on paper</b>,
+starts as the sheet's setting. Change it there and the sheet keeps that as its own choice,
+shown in Sheet properties, so it stays as you left it the next time.</li>
+<li><b>Wire numbers, gauge labels, terminal wire labels and cross-references</b> follow the
+same setting: on a sheet whose text keeps its size on the drawing, they shrink and grow with
+the drawing too, and so does new text placed there (a tag, a note, a dimension), so it matches
+the text already on the sheet.</li>
 <li>Footprints aren't scaled by hand on a panel sheet (Scale leaves them out and says so):
 bring a manufacturer's drawing to real size with Scale, Reference before it becomes a
 footprint.</li>

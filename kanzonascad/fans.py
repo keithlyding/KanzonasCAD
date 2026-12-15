@@ -451,7 +451,7 @@ def place(ed, project, sheet, defn, items, q, cable, layer=None, jacket=None, th
     if "SYMBOLS" not in project.layers:
         ed.layer("SYMBOLS", None, M.Layer("SYMBOLS", M.ADAPTIVE).to_dict())
     cable = cable.strip().upper()
-    tag_h = project.settings.get("tag_height") * sheet.k()
+    tag_h = project.settings.get("tag_height") * project.text_factor(sheet, defn=defn)
     out = []
     u = items_way(items, q)
     paths = routes([x.end if isinstance(x, Stub) else x[1] for x in items], q, sheet.k(), u)
@@ -821,7 +821,7 @@ def arrive(ed, project, sheet, p, cable, jacket, layer):
     jd = M.ensure_block(ed, project, jacket)
     at, ang = jacket_spot(q, (-1.0, 0.0))
     attrs = {"CABLE": cable, "CTYPE": cable_type(project, cable)}
-    tag_h = project.settings.get("tag_height") * sheet.k()
+    tag_h = project.settings.get("tag_height") * project.text_factor(sheet, defn=jd)
     ed.add(sheet, M.Insert(jd.name, at, ang, 1.0, False, attrs, jd, tag_h, layer="SYMBOLS"))
     return sheet, tuple(p), (-1.0, 0.0)
 

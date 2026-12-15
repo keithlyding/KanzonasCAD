@@ -129,6 +129,11 @@ DEFAULT_SETTINGS = {
     "cols": 10, "rows": 8, "col_start": 1, "row_start": 0,
     "xref_auto": True,          # cross-references follow every change (else: Update command)
     "wire_order_tags": True,    # wire numbers in the tags' numbering order (else across/down)
+    # texts, tags and dimensions keep their size on paper when a sheet's scale changes (else
+    # they keep their size on the drawing, shrinking and growing with what is drawn), on every
+    # sheet that doesn't choose its own (Sheet properties; the owner, Dec 15 2026: "I want it to
+    # be a project setting and overridable on a sheet"); Project.paper_text
+    "paper_text": True,
     # the numbering order of every sheet that doesn't choose its own (Sheet properties):
     # "across" (then down), "down" (then across) or "wires" (along the wires from each sheet's
     # Numbering source); Project.number_order (the owner, Nov 30 2026: a project setting with a
@@ -273,6 +278,15 @@ def text_width(text, height, style=""):
     return w * BOLD_WIDER if "b" in style else w
 
 
+def _positive(v):
+    """A positive number read from a file, else None (missing, zero or not a number)."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) and v > 0 else None
+
+
 def _pt(p):
     return (float(p[0]), float(p[1]))
 
@@ -290,7 +304,7 @@ def _register(cls):
 
 class Entity:
     kind = "entity"
-    __slots__ = ("id", "layer", "color", "_bbox", "_snaps", "fixed", "group")
+    __slots__ = ("id", "layer", "color", "_bbox", "_snaps", "fixed", "group", "keep")
 
     def __init__(self, layer="0", color=BYLAYER, id=None):
         self.id = id
@@ -305,6 +319,10 @@ class Entity:
         # DWG, sized for the drawing by the program that drew it: a new sheet scale leaves its
         # height as it is (KanzonasCAD's own are paper-sized and follow the scale)
         self.fixed = False
+        # its text when its sheet's scale changes (0.38.1, the owner: "Properties, sheet
+        # overridable, and block overridable"): True keeps its printed size, False its size in
+        # the drawing, None as its block, else its sheet, else its project says (text_rule)
+        self.keep = None
 
     # ---- storing -------------------------------------------------------------------------
     def to_dict(self):
@@ -313,6 +331,8 @@ class Entity:
             d["color"] = self.color
         if self.fixed:
             d["fixed"] = True
+        if self.keep is not None:
+            d["keep"] = self.keep
         if self.group:
             d["group"] = self.group
         d.update(self._data())
@@ -329,6 +349,7 @@ class Entity:
             raise ValueError("unknown entity kind %r" % d.get("kind"))
         e = cls._from(d, blocks or {}) if cls is Insert else cls._from(d)
         e.fixed = bool(d.get("fixed", False))
+        e.keep = d.get("keep") if isinstance(d.get("keep"), bool) else None
         e.group = d.get("group") or None
         return e
 
@@ -3172,8 +3193,12 @@ class BlockDef:
                  builtin=False, wiring="", attr_texts=(), manufacturer="", family="",
                  series="", catalog="", rail_pos=None, own_colors=False, show_pins=False,
                  phases="", label_sizes=None, label_rot=None, label_as_set=(), no_fp=False,
-                 holes=0, label_joins=None, label_at=None, label_show="", pass_layer=""):
+                 holes=0, label_joins=None, label_at=None, label_show="", pass_layer="",
+                 keep_text=None):
         self.name = str(name)
+        # its copies' text when a sheet's scale changes (0.38.1): True keeps its printed size,
+        # False its size in the drawing, None as the sheet says (Block properties)
+        self.keep_text = keep_text if isinstance(keep_text, bool) else None
         self.kind = kind if kind in BLOCK_KINDS else "symbol"
         self.entities = list(entities)
         # (a pin's own wire layer, set in the block editor's Pins...: a wire started on it goes
@@ -3308,7 +3333,8 @@ class BlockDef:
                     {"label_joins": dict(self.label_joins)} if self.label_joins else {}) | (
                     {"label_at": {k: list(v) for k, v in self.label_at.items()}}
                     if self.label_at else {}) | (
-                    {"label_show": self.label_show} if self.label_show else {})
+                    {"label_show": self.label_show} if self.label_show else {}) | (
+                    {"keep_text": self.keep_text} if self.keep_text is not None else {})
 
     @classmethod
     def from_dict(cls, d, builtin=False):
@@ -3323,7 +3349,7 @@ class BlockDef:
                    d.get("phases", ""), d.get("label_sizes"), d.get("label_rot"),
                    d.get("label_as_set", ()), d.get("no_fp", False), d.get("holes", 0),
                    d.get("label_joins"), d.get("label_at"), d.get("label_show", ""),
-                   d.get("pass_layer", ""))
+                   d.get("pass_layer", ""), d.get("keep_text"))
 
     @property
     def shown_name(self):
@@ -3504,7 +3530,7 @@ _CHANGE_WORDS = (("drawing", ("entities", "own_colors")),
                  ("part", MAKER_FIELDS),
                  ("description", ("description", "category")),
                  ("DIN rail point", ("rail_pos",)),
-                 ("settings", ("role", "contact", "no_fp", "kind")))
+                 ("settings", ("role", "contact", "no_fp", "kind", "keep_text")))
 
 
 def block_changes(old, new):
@@ -3865,6 +3891,8 @@ class Insert(Entity):
         d.update(changes)
         e = Insert._from(d, {self.block: self.defn} if self.defn is not None else {})
         e.group = d.get("group") or None    # (its group kept, or the one asked for)
+        e.fixed = bool(d.get("fixed", False))
+        e.keep = d.get("keep") if isinstance(d.get("keep"), bool) else None
         return e
 
     # ---- placing the block's content -----------------------------------------------------
@@ -4625,23 +4653,68 @@ def row_letters(n, start=0):
     return out
 
 
-def paper_sized(e):
-    """Does e keep its size on paper (a text, dimension, leader, multi-line text or a symbol's
-    tag: their heights follow the sheet's scale), unlike the drawing, which is real size?
-    Not when drawing-sized (fixed: brought in with a DXF or DWG)."""
-    if e.fixed:
-        return False
+def has_text(e):
+    """Is e text whose size is set on paper (a text, dimension, leader, multi-line text, note,
+    callout, detail view, or a block reference's tag or label lines)?"""
     return isinstance(e, (Text, Dimension, Leader, MText, DashBox, Callout, Detail)) or \
         (isinstance(e, Insert) and bool(e.tag_h or e.label_sizes))
 
 
-def paper_scaled(e, f):
+def own_rule(e):
+    """What e itself says its text does when its sheet's scale changes: its own choice
+    (Properties), else drawing-sized when brought in with a DXF or DWG (fixed), else its
+    block's (Block properties); True keeps its printed size, False its size in the drawing,
+    None: as its sheet says (Project.paper_text)."""
+    if e.keep is not None:
+        return e.keep
+    if e.fixed:
+        return False
+    d = getattr(e, "defn", None)
+    if d is not None and d.keep_text is not None:
+        return d.keep_text
+    return None
+
+
+def paper_sized(e, sheet_rule=True):
+    """Does e's text keep its size on paper when its sheet's scale changes (its heights follow
+    the scale), unlike the drawing, which is real size? sheet_rule: the sheet's choice
+    (Project.paper_text), for one with none of its own (own_rule)."""
+    if not has_text(e):
+        return False
+    got = own_rule(e)
+    return sheet_rule if got is None else got
+
+
+def unsized_tags(project):
+    """[(sheet, symbol copy)] whose tag isn't sized on paper (tag_h None: drawn at its block's
+    height in the drawing), so it prints another size than a copy placed now (the owner's
+    project, Dec 15 2026: ETH101, AC801... placed from user-defined types before 0.38.1).
+    Not one brought in with a DXF or DWG (fixed), nor one scaled (sized on purpose)."""
+    out = []
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.defn is not None and e.defn.kind == "symbol" and not e.tag_h and \
+                    not e.fixed and abs(e.scale - 1.0) < 1e-9:
+                out.append((s, e))
+    return out
+
+
+def size_tags(ed, project, found):
+    """In edit ed: the copies unsized_tags found given the project's Tag height on paper, as
+    a copy placed now has it."""
+    h = float(project.settings.get("tag_height", 0.1))
+    for s, e in found:
+        ed.change(s, e.copy(tag_h=h * project.text_factor(s, e)))
+
+
+def paper_scaled(e, f, sheet_rule=True):
     """e as it is when the sheet's drawing units per paper inch grow f times (Edit.sheet_scale,
-    and Fit working out the drawing's size at another scale), or None when e doesn't change."""
+    and Fit working out the drawing's size at another scale), or None when e doesn't change.
+    sheet_rule: the sheet's choice (paper_sized)."""
     if can_dash(e) and e.dash and not e.fixed:
-        # (its dashes keep their length on paper)
-        return e.copy(dash=e.dash * f)
-    if not paper_sized(e):
+        # (its dashes keep their length on paper, as the sheet's text does)
+        return e.copy(dash=e.dash * f) if sheet_rule else None
+    if not paper_sized(e, sheet_rule):
         return None
     if isinstance(e, MText):
         return e.copy(height=e.height * f, width=e.width * f)    # (it wraps where it did)
@@ -4903,6 +4976,21 @@ class Sheet:
         # says (None: Project properties' "Wire numbers follow the tags' order"; the owner,
         # 0.18: "both a sheet and project setting")
         self.wire_order_tags = None
+        # texts keep their size on paper when its scale changes (True), keep their size on the
+        # drawing (False), or as the project says (None; Project.paper_text)
+        self.paper_text = None
+        # drawing units per paper inch its text is sized for when not k() (text_k)
+        self.text_scale_k = None
+        # the same for text set to keep its size in the drawing by its block or itself (own_rule
+        # False) when not k() (Project.text_factor)
+        self.drawing_text_k = None
+        # wire numbers', gauge labels' and footprint wire labels' heights on paper here: None,
+        # the project's (Project.wire_text_height; the owner, Dec 15 2026: "set the wire number
+        # and wire gauge and wire label size from the project settings. Overridable on each
+        # sheet")
+        self.wire_number_height = None
+        self.wire_gauge_height = None
+        self.fp_wire_label_height = None
         # the border and zones, the title block: shown (True), not (False), or as the project
         # says (None: Project properties, Schematic)
         self.show_border = None
@@ -5026,6 +5114,14 @@ class Sheet:
         """Drawing units per paper inch: 1 on a 1:1 sheet, 4 on a 1:4 one."""
         return 1.0 / self.scale if self.scale > 0 else 1.0
 
+    def text_k(self):
+        """Drawing units per paper inch of its text: k(), unless its scale changed while its
+        text kept its size on the drawing (Project.paper_text): then the scale its text was
+        sized for, so wire numbers, gauge labels, cross-references and new text stay the size
+        of the text already there (the owner, Dec 15 2026: wire labels shrink with the
+        blocks too)."""
+        return self.text_scale_k or self.k()
+
     def scale_text(self):
         """The scale as written on the drawing: its preset's name, or 1:4."""
         if self.scale_name:
@@ -5118,7 +5214,7 @@ class Sheet:
             # (a footprint's label lines' sizes, a symbol's texts' own, are paper inches: this
             # sheet's units for them, once, as its tag_h took them; before it is drawn or
             # indexed here. A symbol's attributes too, when its tag is paper-sized: 0.37.3)
-            ent.label_k = self.k()
+            ent.label_k = self.text_k()
             ent._world = ent._bbox = ent._snaps = ent._body = None
         self.entities[ent.id] = ent
         self.index.add(ent)
@@ -5185,6 +5281,12 @@ class Sheet:
              "num_spot": self.num_spot,
              "number_from": self.number_from,
              "wire_order_tags": self.wire_order_tags,
+             "paper_text": self.paper_text,
+             "text_scale_k": self.text_scale_k,
+             "drawing_text_k": self.drawing_text_k,
+             "wire_number_height": self.wire_number_height,
+             "wire_gauge_height": self.wire_gauge_height,
+             "fp_wire_label_height": self.fp_wire_label_height,
              "show_border": self.show_border,
              "show_title_block": self.show_title_block,
              "xref_device": self.xref_device,
@@ -5263,6 +5365,12 @@ class Sheet:
         self.num_spot = d.get("num_spot") if d.get("num_spot") in NUM_SPOTS else None
         self.number_from = d.get("number_from")
         self.wire_order_tags = d.get("wire_order_tags")
+        self.paper_text = d.get("paper_text") if isinstance(d.get("paper_text"), bool) else None
+        self.text_scale_k = _positive(d.get("text_scale_k"))
+        self.drawing_text_k = _positive(d.get("drawing_text_k"))
+        self.wire_number_height = _positive(d.get("wire_number_height"))
+        self.wire_gauge_height = _positive(d.get("wire_gauge_height"))
+        self.fp_wire_label_height = _positive(d.get("fp_wire_label_height"))
         self.show_border = d.get("show_border")
         self.show_title_block = d.get("show_title_block")
         self.xref_device = d.get("xref_device")
@@ -5423,6 +5531,11 @@ class Edit:
         if isinstance(old, Insert) and isinstance(ent, Insert):
             self.pin_moves.append((sheet, pin_keys(old.pin_points()), pin_keys(ent.pin_points())))
         op = self._remember(sheet, ent.id)
+        if isinstance(ent, Insert) and ent.label_k is None and (
+                ent.label or ent.label_sizes or ent.paper_attrs()):
+            # (its label lines' and texts' own sizes, paper inches: the sheet's units for them,
+            # as its own rule, its block's or the sheet's sizes its text; Sheet._put otherwise)
+            ent.label_k = self.project.text_factor(sheet, ent)
         sheet._put(caps_tag(ent))
         op[4] = ent.to_dict()
         return ent
@@ -5453,20 +5566,37 @@ class Edit:
         sheet.set_meta(after)
         self.ops.append(["meta", sheet.id, before, after])
 
-    def sheet_scale(self, sheet, scale, name="", paper_text=True):
+    def sheet_scale(self, sheet, scale, name="", paper_text=None):
         """Give a sheet another scale. The drawing stays real size; texts, tags and
         dimensions are paper-sized, so their heights follow (they print the same size) -
         except those drawing-sized (fixed: brought in with a DXF or DWG), and none of them with
         paper_text False (Sheet scale: "Text and dimensions keep their size on paper" off)."""
+        if paper_text is None:
+            paper_text = self.project.paper_text(sheet)
         old_k = sheet.k()
+        tk = sheet.text_k()
+        dk = sheet.drawing_text_k or old_k
         self.sheet_meta(sheet, scale=float(scale), scale_name=name)
-        f = sheet.k() / old_k
-        if abs(f - 1.0) < 1e-12 or not paper_text:
-            return
-        for e in list(sheet.entities.values()):
-            c = paper_scaled(e, f)
-            if c is not None:
-                self.change(sheet, c)
+        k = sheet.k()
+        f = k / old_k
+        held = False
+        if abs(f - 1.0) >= 1e-12:
+            for e in list(sheet.entities.values()):
+                c = paper_scaled(e, f, paper_text)
+                if c is not None:
+                    self.change(sheet, c)
+                elif own_rule(e) is False and has_text(e) and not (e.fixed and e.keep is None):
+                    held = True
+        # (the units of the text that follows the sheet: grown with the scale when it keeps its
+        # printed size, else kept, so wire numbers and new text stay the size of the text
+        # already there; and of the text its block or itself keeps the size in the drawing,
+        # kept while there is some, so a new copy matches the old ones)
+        tk = tk * f if paper_text else tk
+        dk = dk if held else k
+        for key, v in (("text_scale_k", tk), ("drawing_text_k", dk)):
+            own = None if abs(v - k) <= 1e-9 * k else v
+            if own != getattr(sheet, key):
+                self.sheet_meta(sheet, **{key: own})
 
     def add_sheet(self, sheet, index=None):
         p = self.project
@@ -5527,7 +5657,7 @@ class Edit:
                         # (paper inches times the sheet's units per paper inch, as a symbol
                         # placed there takes it: up to 0.37.1 a sheet at 1:2's tags were set
                         # to half their size on paper)
-                        self.change(s, e.copy(tag_h=after["tag_height"] * s.k()))
+                        self.change(s, e.copy(tag_h=after["tag_height"] * p.text_factor(s, e)))
         if after.get("fp_label_height") != before.get("fp_label_height"):
             for s in p.sheets:
                 for e in list(s.entities.values()):
@@ -5536,8 +5666,9 @@ class Edit:
                         # a footprint's label: paper-sized, its own height (0.18.1); one
                         # with its lines all hidden too, so they come back at this height
                         # (0.26: up to 0.25 they came back at the old one)
-                        self.change(s, e.copy(tag_h=float(after["fp_label_height"]) * s.k(),
-                                              label_k=s.k()))
+                        tk = p.text_factor(s, e)
+                        self.change(s, e.copy(tag_h=float(after["fp_label_height"]) * tk,
+                                              label_k=tk))
         if after.get("fp_label_color", "") != before.get("fp_label_color", ""):
             for s in p.sheets:
                 for e in list(s.entities.values()):
@@ -5731,6 +5862,37 @@ class Project:
             if got in NUM_SPOTS:
                 return got
         return "above"
+
+    def wire_text_height(self, sheet, key):
+        """A wire label's height on paper on a sheet (key: "wire_number_height",
+        "wire_gauge_height" or "fp_wire_label_height"): the sheet's own (Sheet properties),
+        else the project's (Project properties, Panel settings)."""
+        own = getattr(sheet, key, None) if sheet is not None else None
+        if own:
+            return float(own)
+        try:
+            return float(self.settings.get(key, DEFAULT_SETTINGS[key])) or DEFAULT_SETTINGS[key]
+        except (TypeError, ValueError):
+            return DEFAULT_SETTINGS[key]     # (a hand-edited file's bad value: the default)
+
+    def text_factor(self, sheet, e=None, defn=None):
+        """Drawing units per paper inch to size text on the sheet by: that of an entity e (or a
+        new copy of block defn), as its own rule, its block's or the sheet's says (own_rule),
+        so a copy placed after a scale change is the size of those already there (the owner,
+        Dec 15 2026). None of both: the sheet's own text (wire numbers, new text)."""
+        got = own_rule(e) if e is not None else (defn.keep_text if defn is not None else None)
+        if got is None:
+            return sheet.text_k()
+        return sheet.k() if got else (sheet.drawing_text_k or sheet.k())
+
+    def paper_text(self, sheet):
+        """Do the sheet's texts, tags and dimensions keep their size on paper when its scale
+        changes (Edit.sheet_scale)? Its own choice (Sheet properties), else the project's
+        (Project properties: "Text keeps its size on paper when a sheet's scale changes")."""
+        got = getattr(sheet, "paper_text", None)
+        if isinstance(got, bool):
+            return got
+        return bool(self.settings.get("paper_text", True))
 
     def number_order(self, sheet):
         """The numbering order in effect on the sheet (NUMBER_ORDERS): its own, else the

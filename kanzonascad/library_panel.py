@@ -637,6 +637,20 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
     hole_box.setToolTip("A terminal's wire holes (2 on most; 3 or 4 on multi-hole blocks): a "
                         "jumpered group of its terminals takes that many wires a terminal, the "
                         "source in the first hole")
+    # (0.38.1, the owner: "Properties, sheet overridable, and block overridable": its copies'
+    # text when a sheet's scale changes, M.own_rule)
+    keep = QComboBox()
+    keep.setObjectName("block_keep_text")
+    for text, v in (("As the sheet", None), ("Keeps its printed size", True),
+                    ("Keeps its size in the drawing", False)):
+        keep.addItem(text, v)
+    keep.setCurrentIndex(max(keep.findData(defn.keep_text if defn is not None else None), 0))
+    keep.setToolTip("What its copies' tag, attributes and label do when a sheet's scale "
+                    "changes: as the sheet says (Sheet properties, else Project properties); "
+                    "keep their printed size, growing or shrinking in the drawing; or keep "
+                    "their size in the drawing, printing bigger or smaller with it. A copy "
+                    "can choose its own in Properties")
+    form.addRow("Text when the scale changes", keep)
     sym_rows = [("Part in cross-references", role), ("Contact", contact),
                 ("Tag prefix", prefix), ("Wire numbers through it", wiring),
                 (pin_label, pins), ("", show_pins), ("Phases", phases), ("", no_fp),
@@ -737,6 +751,7 @@ def block_details_dialog(parent, library, kind_hint="symbol", defn=None, on_help
            "prefix": prefix.text().strip().upper(), "wiring": wiring.currentData(),
            "pin_names": pin_list(), "show_pins": show_pins.isChecked(),
            "phases": phases.currentData(), "no_fp": no_fp.isChecked(),
+           "keep_text": keep.currentData(),
            "pass_layer": (("on" if pass_box.isChecked() else "off")
                           if pass_box.isChecked() != pass_was else
                           (defn.pass_layer if defn is not None else "")),
@@ -890,6 +905,8 @@ def block_with_details(defn, details):
     for k in ("name", "category", "description") + M.MAKER_FIELDS:
         d[k] = details.get(k, d.get(k, ""))
     d["kind"] = details.get("kind") or defn.kind     # (its kind can change: footprint <-> symbol)
+    if "keep_text" in details:
+        d["keep_text"] = details["keep_text"]
     if d["kind"] == "symbol":
         for k in ("role", "contact", "prefix", "wiring"):
             d[k] = details.get(k, d.get(k, ""))

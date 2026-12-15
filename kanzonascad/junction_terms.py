@@ -216,7 +216,7 @@ def _placed(project, sheet, defn, q, attrs):
     if k is not None:
         base = math.degrees(math.atan2(fb[1] - fa[1], fb[0] - fa[0]))
         angle = round((math.degrees(math.atan2(k[1], k[0])) - base) % 180.0, 9) % 180.0
-    tag_h = project.settings.get("tag_height") * sheet.k()
+    tag_h = project.settings.get("tag_height") * project.text_factor(sheet, defn=defn)
     cands = []
     # (either way along the run: the one whose tag and number lie on fewer wires)
     for turn in (angle, (angle + 180.0) % 360.0):

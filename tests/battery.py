@@ -6500,6 +6500,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return e.layer
         if key == "color":
             return e.color
+        if key == "keep":
+            # (0.38.1: what its text does when the sheet's scale changes, its own choice)
+            return {None: "auto", True: "print", False: "drawing"}[e.keep]
         if key in ("TAG", "DESC", "MFR", "CAT", "LOC", "EXT"):
             return e.attrs.get(key, "")
         if key.startswith("attr_"):
@@ -6516,6 +6519,20 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return key[6:] not in e.hidden
         if key.startswith("angle_"):
             return round(e.attr_angle(key[6:]), 2) % 360.0
+        if key.startswith("dwg_size_") or key.startswith("dwg_label_size_"):
+            # (0.38.1: a size of its own on the drawing, the sheet's inches: on paper times
+            # its copy's drawing inches per paper inch, label_k, else the sheet's)
+            n_ = key[9:] if key.startswith("dwg_size_") else key[15:]
+            if key.startswith("dwg_size_") and n_ not in e.shown_names():
+                return UNREAD
+            own = e.label_sizes.get(M.label_size_key(n_))
+            return round(own * (e.label_k or sh.k()), 4) if own else None
+        if key == "dwg_height":
+            return round(e.height, 4)
+        if key == "dash_text_h":
+            return round(e.note_height() / sh.k(), 4)
+        if key == "dwg_dash_text_h":
+            return round(e.note_height(), 4)
         if key.startswith("label_size_"):
             return e.label_sizes.get(key[11:])
         if key.startswith("size_"):
@@ -6543,7 +6560,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if key == "text":
             return e.text
         if key == "height":
-            return round(e.height / (1.0 if e.fixed else sh.k()), 4)
+            # (on paper, a drawing-sized one too: 0.38.1)
+            return round(e.height / sh.k(), 4)
         if key == "length":
             return round(G.dist(e.p1, e.p2), 6)
         if key == "radius":
@@ -6888,7 +6906,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 want = value + (was - round(was, 4))
             if key == "wire_lock" and not e.num:
                 continue
-            if key.startswith("size_") and got is UNREAD:
+            if key.startswith(("size_", "dwg_size_")) and got is UNREAD:
                 continue                # (a symbol that can't show that line: left alone)
             if key[5:] in tags_mod.NUMBER_ATTRS and key.startswith("attr_") and not value:
                 continue                # (left blank: numbered on its strip by itself)
@@ -6927,11 +6945,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 ok = got == want
             assert ok, "Properties: %s set to %r on %d object(s); %s holds %r" % (
                 key, value, len(pick), PP.kind_name(e), got)
-            if key.startswith("size_") and got is not UNREAD:
+            if key.startswith("dwg_") and got not in (None, UNREAD):
+                # (0.38.1: typed on the drawing, the size on paper is it over the sheet's
+                # drawing inches per paper inch, its copy's for a symbol's or footprint's line)
+                paper = model_value(key[4:], e, s)
+                per = (e.label_k or s.k()) if "size_" in key else s.k()
+                assert paper is not None and abs(paper * per - got) < 1e-3, \
+                    "%s set to %r on the drawing: %r on paper (x %g)" % (key, value, paper, per)
+                BC.CHECKED["properties: a height typed on the drawing, on paper follows"] += 1
+            if key.startswith(("size_", "dwg_size_")) and got is not UNREAD:
                 # (0.36.8: drawn at it, worked out from the copy: the size on paper times its
                 # sheet units (label_k), else the project's tag height or its block's spot,
-                # times its scale)
-                n_ = key[5:]
+                # times its scale; 0.38.1, typed on the drawing: drawn at just that)
+                n_ = key.split("size_", 1)[1]
                 if n_ == "TAG":
                     t = e.tag_text()
                     hs = [t.height] if t is not None else []
@@ -6941,7 +6967,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                           if nm == n_]
                     plain = [a["height"] for a in e.defn.attr_texts if a["attr"] == n_]
                     plain = plain[0] * e.scale if plain else None
-                must = want * e.label_k if want else plain
+                must = (want if key.startswith("dwg_") else want * e.label_k) if want else plain
                 assert not want or e.label_k, "a symbol's own size without its sheet units"
                 for h in hs:
                     assert must is not None and abs(h - must) < 1e-9, \
@@ -9438,15 +9464,133 @@ def _random_editing(log, out, ops, seed, drawing=None):
                                     e.attrs.get("TAG"), n, got, want)
                             n_ok += 1
                 return n_ok
+            # (0.38.1: text keeps its size on paper or on the drawing, as the project says or
+            # the sheet its own; the owner, Dec 15 2026: "a project setting and overridable on
+            # a sheet")
+            how = rnd.random()
+            if how < 0.2:
+                with p.edit("Project properties") as ed:
+                    ed.project_settings({"paper_text": not p.settings.get("paper_text", True)})
+            elif how < 0.4:
+                with p.edit("Sheet properties") as ed:
+                    ed.sheet_meta(s, paper_text=rnd.choice([True, False, None]))
+            own = s.paper_text
+            keeps = own if own is not None else bool(p.settings.get("paper_text", True))
+            # (0.38.1: an object's own choice, Properties' "When the scale changes", or its
+            # block's, Block properties: the owner, Dec 15 2026, "Properties, sheet
+            # overridable, and block overridable"), set as a user does
+            from kanzonascad import props_panel as PP_
+            texty = [e for e in s.entities.values()
+                     if isinstance(e, (M.Text, M.MText)) or
+                     (isinstance(e, M.Insert) and e.tag_h)]
+            if texty and rnd.random() < 0.4:
+                pick_ = rnd.sample(texty, min(len(texty), rnd.randint(1, 3)))
+                v.set_selection({e.id for e in pick_})
+                win.props_fill()
+                by_key = {fl.key: fl for _t, fls in PP_.fields_for(win, p, s, pick_)
+                          for fl, _v, _x in fls}
+                if "keep" in by_key:
+                    choice = rnd.choice(["auto", "print", "drawing"])
+                    win.props_apply(by_key["keep"], choice)
+                    for e in pick_:
+                        got_ = s.entities[e.id].keep
+                        assert got_ is {"auto": None, "print": True, "drawing": False}[choice], \
+                            "When the scale changes set to %s: keep %r" % (choice, got_)
+                    BC.CHECKED["When the scale changes set in Properties"] += 1
+                v.set_selection(set())
+            if rnd.random() < 0.2:
+                syms_ = sorted({e.block for e in s.inserts() if e.tag_h and e.defn is not None})
+                if syms_:
+                    from kanzonascad import library_panel as LP_
+                    bn = rnd.choice(syms_)
+                    with p.edit("Block properties") as ed:
+                        ed.block(LP_.block_with_details(p.blocks[bn], {
+                            "keep_text": rnd.choice([None, True, False])})[0])
+
+            def rule_of(e):
+                # (worked out from the object, its block and the sheet, not M.own_rule: its own
+                # choice, else drawing-sized if imported, else its block's, else the sheet's)
+                if e.keep is not None:
+                    return e.keep
+                if e.fixed:
+                    return False
+                if isinstance(e, M.Insert) and e.defn is not None and \
+                        e.defn.keep_text is not None:
+                    return e.defn.keep_text
+                return keeps
+
+            def number_hs():
+                # (the wire numbers' heights shown: all one, as the sheet's height says)
+                return {round(t.height, 9) for t in wirenums.labels(p, s)}
+            if rnd.random() < 0.3:
+                # (0.38.1: a sheet's own wire number height, the owner, Dec 15 2026: "Overridable
+                # on each sheet": its numbers grow by what it grew by)
+                before_hs = number_hs()
+                paper0 = s.wire_number_height or float(p.settings.get("wire_number_height",
+                                                                      0.08))
+                b = rnd.choice([0.06, 0.1, 0.15])
+                with p.edit("Sheet properties") as ed:
+                    ed.sheet_meta(s, wire_number_height=b)
+                after_hs = number_hs()
+                if len(before_hs) == 1 and len(after_hs) == 1:
+                    h0, h1 = next(iter(before_hs)), next(iter(after_hs))
+                    assert abs(h1 - h0 * b / paper0) <= 1e-6 * max(1.0, h1), \
+                        "wire numbers %r tall with the sheet's own %g, %r with %g before" % (
+                            h1, b, h0, paper0)
+                    BC.CHECKED["wire numbers at a sheet's own height"] += 1
+            k0 = s.k()
+            num_was = number_hs()
             was = printed()
+            texts = {e.id: (e.height, rule_of(e)) for e in s.entities.values()
+                     if isinstance(e, M.Text)}
+            tagged = {e.id: (e.tag_h, rule_of(e)) for e in s.inserts() if e.tag_h}
+            attr_rule = {e.id: rule_of(e) for e in s.inserts()}
             win._set_scale(name, val)
+            f = s.k() / k0
             now = printed()
+            num_now = number_hs()
+            if len(num_was) == 1 and len(num_now) == 1:
+                h0, h1 = next(iter(num_was)), next(iter(num_now))
+                want = h0 * f if keeps else h0
+                assert abs(h1 - want) <= 1e-6 * max(1.0, want), \
+                    "wire numbers %r tall at the new scale, not %r (text keeps its size %s)" % (
+                        h1, want, "on paper" if keeps else "on the drawing")
+                BC.CHECKED["wire numbers at a new scale as its text (%s)" % (
+                    "on paper" if keeps else "on the drawing")] += 1
             for key, h in was.items():
                 if key in now:
-                    assert abs(now[key] - h) <= 1e-9 * max(1.0, h), \
-                        "a symbol's attribute printed %r tall, %r before the new scale" % (
-                            now[key], h)
-            if was:
+                    r_ = attr_rule.get(key[0], keeps)
+                    want = h if r_ else h / f
+                    assert abs(now[key] - want) <= 1e-9 * max(1.0, want), \
+                        "a symbol's attribute printed %r tall, %r before the new scale " \
+                        "(keeps its size %s)" % (now[key], h, "on paper" if r_ else
+                                                 "on the drawing")
+            for i, (h, r_) in texts.items():
+                e = s.entities.get(i)
+                if e is not None:
+                    want = h * f if r_ else h
+                    assert abs(e.height - want) <= 1e-9 * max(1.0, want), \
+                        "a text %r tall at the new scale, not %r (keeps its size %s; %s)" % (
+                            e.height, want, "on paper" if r_ else "in the drawing",
+                            "its own" if e.keep is not None else "the sheet's"
+                            if own is not None else "the project's")
+                    if r_ != keeps:
+                        BC.CHECKED["text at a new scale as its own or its block's choice"] += 1
+            for i, (h, r_) in tagged.items():
+                e = s.entities.get(i)
+                if e is not None and e.tag_h:
+                    want = h * f if r_ else h
+                    assert abs(e.tag_h - want) <= 1e-9 * max(1.0, want), \
+                        "%s's tag %r tall at the new scale, not %r (keeps its size %s)" % (
+                            e.attrs.get("TAG"), e.tag_h, want,
+                            "printed" if r_ else "in the drawing")
+                    if r_ != keeps:
+                        BC.CHECKED["a tag at a new scale as its own or its block's choice"] += 1
+            if was or texts:
+                BC.CHECKED["text at a new scale as the %s says (%s)" % (
+                    "sheet" if own is not None else "project",
+                    "on paper" if keeps else "on the drawing")] += 1
+            if was and keeps:
                 BC.CHECKED["symbol attributes print the same size at a new scale"] += 1
             if block_sized():
                 BC.CHECKED["symbol attributes print at their block's size"] += 1

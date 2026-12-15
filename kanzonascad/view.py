@@ -316,10 +316,10 @@ class CadView(QWidget):
         """New text's height in drawing units: the project's paper height (Project properties;
         TEXT's height prompt sets it too, as AutoCAD's TEXTSIZE), times the sheet's factor on
         a scaled panel sheet, so it prints the same size at any scale."""
-        return float(self.project.settings["text_height"]) * self.sheet().k()
+        return float(self.project.settings["text_height"]) * self.sheet().text_k()
 
     def set_text_height(self, v):
-        self.project.settings["text_height"] = float(v) / self.sheet().k()
+        self.project.settings["text_height"] = float(v) / self.sheet().text_k()
 
     def switch_to(self, cls):
         """A command handing over to another way of doing it (CIRCLE's 3P, 2P, TTR)."""
