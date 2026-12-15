@@ -75,6 +75,15 @@ def check_index(sheet, rnd):
 
 
 # ---- selection ---------------------------------------------------------------------------------
+def leader_note_edge(leader):
+    """The x of the near edge of a leader's note, where its width grip measures from: the
+    grip's x less the note's width in the leader's own style (nightly #279: a bold note is
+    wider, and measuring it as plain text put the edge 8% of its width off)."""
+    w = leader.width or max(M.text_width(t, leader.height, leader.style)
+                            for t in leader.note_lines())
+    return leader.grips()[-1][0] - leader.side() * w
+
+
 def selectable(view, e):
     return view.layer_visible(e.layer) and not view.layer_locked(e.layer)
 
