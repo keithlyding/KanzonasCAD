@@ -511,11 +511,19 @@ def part_dialog(parent, library, part=None, symbol=None, footprint=None, manufac
         box.setCurrentIndex(i if i >= 0 else 0)
     notes = QPlainTextEdit(p.notes)
     notes.setMaximumHeight(70)
+    per = QSpinBox()
+    per.setObjectName("part_contacts")
+    per.setRange(1, 24)
+    per.setValue(p.per_part())
+    per.setToolTip("For a contact block or auxiliary contact: how many contacts one of this part "
+                   "gives (an auxiliary block with 1 N.O. and 1 N.C.: 2). The bill of materials "
+                   "counts a device's contacts of this part by it.")
     form.addRow("Manufacturer", mfr)
     form.addRow("Catalog number", cat)
     form.addRow("Description", desc)
     form.addRow("Schematic symbol", sym)
     form.addRow("Panel footprint", fp)
+    form.addRow("Contacts in one part", per)
     form.addRow("Notes", notes)
     form.addRow(_hint("Placing the part's symbol or footprint fills in its manufacturer, "
                       "catalog number and description (for the bill of materials)."))
@@ -530,6 +538,7 @@ def part_dialog(parent, library, part=None, symbol=None, footprint=None, manufac
     p.description = desc.text().strip()
     p.symbol, p.footprint = sym.currentData(), fp.currentData()
     p.notes = notes.toPlainText().strip()
+    p.contacts = str(per.value()) if per.value() > 1 else ""
     return p
 
 
@@ -1296,10 +1305,12 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
             p = library.part(it.data(Qt.UserRole))
             if p is None:
                 return
-            for k, val in p.attrs().items():
+            got = p.attrs()
+            for k, val in got.items():
                 if k in edits:
                     edits[k].setText(val)
             part_id[0] = p.id
+            part_id.append(got.get("CONTACTS", ""))
         lst.itemDoubleClicked.connect(use)
         v.addWidget(lst)
     else:
@@ -1378,6 +1389,12 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
             out = pinnumbers.typed(out, nums)
     if part_id[0]:
         out["PART"] = part_id[0]
+    if len(part_id) > 1:
+        # (a part picked: its contacts per part, or none)
+        if part_id[-1]:
+            out["CONTACTS"] = part_id[-1]
+        else:
+            out.pop("CONTACTS", None)
     if lock.isChecked():
         out["TAG_LOCK"] = "1"
     else:

@@ -4911,6 +4911,18 @@ class InsertCmd(Command):
                 attrs, warn = self._footprint_part(project, defn, attrs)
             ins = self._make(p, defn, self.placed_mirror).copy(attrs=attrs)
             ins = ins.copy(attrs=tags.new_attrs(project, sheet, defn, ins.attrs))
+            if tags.is_contact_block(ins) and not (ins.attrs.get("CAT") or "").strip():
+                # (a contact block placed with no part: the part of the last one of its kind,
+                # said on the command line, the owner, Dec 15 2026)
+                got = tags.last_contact_part(project, defn.name)
+                if got:
+                    ins = ins.copy(attrs=dict(ins.attrs, **got))
+                    said = "%s: catalog number %s, as the last one (double-click it to " \
+                        "change it)" % (defn.name, got["CAT"])
+                else:
+                    said = "%s has no catalog number: double-click it to give it one, so it " \
+                        "is on the bill of materials" % defn.name
+                warn = "%s. %s" % (warn, said) if warn else said
             if defn.kind == "footprint":
                 # its label to start (Project properties, New footprints show): its tag, "?"
                 # until it has one (the owner, 0.34.11: one with no tag showed its block's name,
