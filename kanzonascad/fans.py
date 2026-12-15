@@ -534,7 +534,7 @@ def unmatched(project, cable):
             sorted((n for n, ms in got.items() if len(ms) > 2), key=key))
 
 
-def sync_conductors(ed, project, since=0):
+def sync_conductors(ed, project):
     """In edit ed: a marker whose conductor number was changed (the owner, Dec 13 2026: "I
     changed the conductor numbers (to letters) on the source of a cable but they didn't change
     on the destination on another sheet") gives that number to its cable's markers of the old
@@ -545,12 +545,11 @@ def sync_conductors(ed, project, since=0):
     waiting at the cable's other end joins it, as do the two left of a conductor when a marker
     is erased (join(): the owner's project, Dec 13 2026, one
     end lettered 1A, 2A, 1B, 2B, the other numbered 1, 2, 3, 4 by Fan in/out before 0.37.11;
-    the numbers typed as letters kept their names, so the ends still didn't pair). since: the
-    first of ed's ops to look at (those another step added after it ran)."""
+    the numbers typed as letters kept their names, so the ends still didn't pair)."""
     changed = {}
     touched = {}
     freed = set()
-    for op in ed.ops[since:]:
+    for op in ed.ops:
         if op[0] == "ent" and op[4] is None and isinstance(op[3], dict) and \
                 op[3].get("block") == MARKER:
             # (one erased can leave its conductor on two markers that don't pair: a third at
@@ -600,6 +599,25 @@ def sync_conductors(ed, project, since=0):
         _renumber(ed, project, changed)
     if touched:
         join(project, touched, lambda s, e: ed.change(s, e))
+
+
+def pair_left(ed, project, since):
+    """In edit ed: the conductors that markers changed by ed's ops from since on (a jacket's
+    Cable renamed, sync_cable_names) left behind on their old cable, joined where two markers
+    are left of one (join()); the long battery, 0.38, seed 9981, step 294: WR81733 renamed on
+    one sheet, the other sheet's two markers of conductor 2, WR81733-1 and WR81733-2, kept
+    apart by the third, renamed. Returns how many markers were renamed."""
+    touched = {}
+    for op in ed.ops[since:]:
+        if op[0] != "ent" or not isinstance(op[3], dict) or op[3].get("block") != MARKER:
+            continue
+        a = op[3].get("attrs") or {}
+        b = (op[4] or {}).get("attrs") or {} if isinstance(op[4], dict) else {}
+        was, old = (a.get("CABLE") or "").strip().upper(), (a.get("COND") or "").strip()
+        if was and old and (was, old) != ((b.get("CABLE") or "").strip().upper(),
+                                          (b.get("COND") or "").strip()):
+            touched.setdefault((was, old), set()).add(was + "-")
+    return join(project, touched, lambda s, e: ed.change(s, e)) if touched else 0
 
 
 def _renumber(ed, project, changed):

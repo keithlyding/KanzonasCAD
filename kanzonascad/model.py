@@ -6448,7 +6448,7 @@ class _EditContext:
             n = len(ed.ops)
             fans.sync_cable_names(ed, ed.project)
             if len(ed.ops) > n:
-                fans.sync_conductors(ed, ed.project, since=n)
+                fans.pair_left(ed, ed.project, n)
         if sheets or "insert" in kinds or "wire" in kinds or any(
                 op[0] == "settings" or (op[0] == "layer" and _named_by_device(op))
                 for op in ed.ops):
