@@ -8018,7 +8018,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         for r, j in zip(st.rows, shown["jumper"]):
             if j:
                 names.setdefault(j, []).append(r.num)
-        assert sorted(names.values()) == sorted(st.jumpers), \
+        # (each the terminals it bridges, in any order: a jumper kept merged with one the
+        # drawing makes lists the kept one's first, the long battery, 0.38, seed 10912)
+        assert sorted(sorted(g) for g in names.values()) == \
+            sorted(sorted(g) for g in st.jumpers), \
             "jumpers shown %r, kept %r" % (names, st.jumpers)
         sheets = {sh.id: sh for sh in p.sheets}
         for places, poles, num in zip(shown["places"], shown["poles"], shown["nums"]):

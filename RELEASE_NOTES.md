@@ -27,6 +27,10 @@ build fails without them.
 - Scoot with everything attached no longer leaves a symbol's pin without its wire when that pin
   sits on the middle of a wire leaving the branch; where no way keeps every pin, nothing moves
   and it says why.
+- Copy refuses a copy whose wire would lie along another wire also when a copied symbol cuts
+  that wire (it was placed).
+- Cut, then Paste of a source arrow keeps its name and its wire's number when its destination
+  arrow is on the same sheet (the pair took another number).
 
 ## 0.37.19
 

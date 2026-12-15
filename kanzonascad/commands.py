@@ -1325,6 +1325,36 @@ def copies_cross(sheet, made):
     return None
 
 
+def _arrow_wires_back(ed, project, sheet, made):
+    """Cut, then Paste (a move): a source arrow put back gives its name back to the wires of
+    its destination arrows of that name (the long battery, 0.38, seed 10908: Source arrow 1126
+    cut, the wire on its Destination arrow 1126 renumbered 1024 while it was gone; pasted
+    back, the two wires one again, numbering kept 1024 and the source followed it): every
+    wire of its group, but one with a number typed on it."""
+    from .wirenums import ARROWS, group_of
+    names = {(e.attrs.get("TAG") or "").strip().upper() for e in made
+             if isinstance(e, M.Insert) and e.block == ARROWS[0]}
+    names.discard("")
+    done = set()
+    for name in sorted(names):
+        for s in project.sheets:
+            for d in list(s.inserts()):
+                if d.block != ARROWS[1] or (d.attrs.get("TAG") or "").strip().upper() != name:
+                    continue
+                for _n, q in d.pin_points():
+                    for w in s.query((q[0] - 1e-6, q[1] - 1e-6, q[0] + 1e-6, q[1] + 1e-6)):
+                        if not isinstance(w, M.Wire) or not w.touches(q) or \
+                                (s.id, w.id) in done:
+                            continue
+                        got = group_of(project, s, w)
+                        for gs, gw in (got[1] if got else [(s, w)]):
+                            done.add((gs.id, gw.id))
+                            cur = gs.entities.get(gw.id)
+                            if isinstance(cur, M.Wire) and not cur.num_lock and \
+                                    (cur.num or "").strip().upper() != name:
+                                ed.change(gs, cur.copy(num=name))
+
+
 class _LiesAlong(Exception):
     """A copied or pasted wire lies along another wire: (the copy, the wire it lies on)."""
 
@@ -1342,8 +1372,11 @@ def copies_along(sheet, made, ed=None):
     if ed is not None:
         mine |= {op[2] for op in ed.ops if op[0] == "ent" and op[1] == sheet.id and
                  op[3] is None}
-    for w in made:
-        cur = sheet.entities.get(w.id)
+    # (each of those pieces checked too: a copied terminal cut the copied wire, and the piece
+    # lying along a wire there before was a new wire, never looked at; the long battery, 0.38,
+    # seed 9933)
+    for wid in sorted(mine, key=str):
+        cur = sheet.entities.get(wid)
         if not isinstance(cur, M.Wire):
             continue
         for o in along(sheet, [tuple(q) for q in cur.points], cur.id):
@@ -1617,6 +1650,8 @@ class PasteCmd(Command):
                     retag_copies(self.ctx.project, sheet, placed))]
                 ids.update(e.id for e in made)
                 _cut_under(self.ctx, ed, sheet, made)
+                if self.moved:
+                    _arrow_wires_back(ed, self.ctx.project, sheet, made)
                 hit = copies_cross(sheet, made)
                 if hit:
                     raise _CrossesPin(hit)
