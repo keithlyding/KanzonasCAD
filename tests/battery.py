@@ -5638,6 +5638,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # 1006-1, 1006-1a, 1006a..., and that wire may be carried from another page by arrows,
         # page 1's 1001 tapped on page 2 is 1001-1 there: the long battery's seed 4793)
         base = TAP_TAIL.sub("", now[0].num)
+        # (a wire leaving a terminal, terminal_numbers "suffix": its feeder's number, a dash and
+        # the terminal's, numbered from the feeder as a tap is; the feeder a tap itself, 4002-a
+        # through terminal 6 is 4002-a-6: the sweep, 0.39, seed 11912, step 1767)
+        thru = re.fullmatch(r"(.+?[0-9A-Za-z])-([A-Za-z0-9]+)", now[0].num) \
+            if base == now[0].num and WN.split(base, WN.digits(p)) is None else None
+        if thru is not None and WN.split(TAP_TAIL.sub("", thru.group(1)), WN.digits(p)):
+            base = TAP_TAIL.sub("", thru.group(1))
+            BC.CHECKED["a source's wire leaving a terminal: numbered from its feeder"] += 1
         got = WN.split(base, WN.digits(p))
         if got is None and WN.by_io_address(p):
             return                          # (numbered by a PLC point's address, O:3/0)
@@ -8896,8 +8904,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         for x in p.sheets:
             for e in x.inserts():
                 d = e.defn
+                # (a strip's terminal is one whose block has a TERM attribute, numbered or not:
+                # TB908-1 carries its number in its tag; seed 11910, step 1481)
                 if d is None or d.kind != "symbol" or d.role != "child" or \
-                        (e.attrs.get("TERM") or "").strip():
+                        any(t.get("attr") == "TERM" for t in d.attr_texts):
                     continue
                 cat = (e.attrs.get("CAT") or "").strip() or d.catalog
                 if not cat:
@@ -8980,7 +8990,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 if v.cmd is not None:
                     v.input_text(fmt(at))
                 if v.cmd is not None:
-                    v.input_text(dev.attrs["TAG"])
+                    # (its tag now: a panel sheet added before its page renumbers its tag,
+                    # DS2402 to DS2502; the sweep, 0.39, seed 11912, step 1846)
+                    v.input_text(tags_mod.devices(p)[dev_id][1].attrs["TAG"])
                 finish()
                 new = [e for i, e in ps.entities.items() if i not in got
                        and isinstance(e, M.Insert)]
@@ -8995,6 +9007,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             f = place({"MFR": part["mfr"], "CAT": part["cat"]})
             if f is None:
                 return
+            dev = tags_mod.devices(p)[dev_id][1]
             assert f.attrs.get("PARENT") == dev_id and f.attrs.get("ADDON") == \
                 part["cat"].upper() and f.attrs.get("CAT") == part["cat"], \
                 "%s's part %s placed as %s" % (dev.attrs["TAG"], part["cat"], {
@@ -14186,6 +14199,37 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     if tags_mod.is_footprint(e) and t and "?" not in t and t not in names and \
                             e.attrs.get("PARENT") not in devs:
                         want.add((sh.id, e.id))
+            # (0.39, Add part: a footprint of an extra part its device no longer has, on any
+            # sheet: neither in the device's ADDPARTS nor a catalog number of one of its
+            # contacts other than the device's own)
+            has = {}
+            for d, dev in devs.items():
+                own = ((dev.attrs.get("CAT") or "").strip() or
+                       (dev.defn.catalog if dev.defn is not None else "") or "").upper()
+                try:
+                    rows_json = json.loads(dev.attrs.get("ADDPARTS") or "[]")
+                except ValueError:
+                    rows_json = []
+                cats = {str(r.get("cat") or "").strip().upper() for r in rows_json
+                        if isinstance(r, dict)}
+                has[d] = (cats - {""}, own)
+            for sh in p.sheets:
+                for e in sh.inserts():
+                    if tags_mod.is_child(e) and not strips_mod.is_terminal(e) and \
+                            e.attrs.get("PARENT") in has:
+                        c = ((e.attrs.get("CAT") or "").strip() or
+                             (e.defn.catalog if e.defn is not None else "") or "").upper()
+                        cats, own = has[e.attrs["PARENT"]]
+                        if c and c != own:
+                            cats.add(c)
+            for sh in p.sheets:
+                for e in sh.inserts():
+                    a = (e.attrs.get("ADDON") or "").strip().upper()
+                    if a and tags_mod.is_footprint(e) and e.attrs.get("PARENT") in has and \
+                            a not in has[e.attrs["PARENT"]][0]:
+                        want.add((sh.id, e.id))
+                        BC.CHECKED["check project: an extra part's footprint its device "
+                                   "no longer has"] += 1
             listed = {(x.sheet.id, i) for x in rows if x.check == "lost_device" for i in x.ids}
             assert listed == want, "Check project's footprints of no device: %s listed, %s " \
                 "not" % (sorted(listed - want)[:3], sorted(want - listed)[:3])

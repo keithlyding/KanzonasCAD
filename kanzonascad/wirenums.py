@@ -1447,7 +1447,10 @@ def _sync_pass(ed, project, renumber):
         if locked:
             fixed[g] = locked
             got = split(locked, width)
-            if got:
+            # (only a plain number holds its count: a locked 1103A, a distribution output of
+            # 1103, or a tap's 1103-1 leaves 1103 to the wire it comes from; the sweep, 0.39,
+            # seed 11901, step 369: 1103A locked, its feeder moved to 1107)
+            if got and not got[2]:
                 taken.setdefault(got[0], set()).add(got[1])
     outputs = tap_outputs(dist, tapped, info)
     want = dict(fixed)
