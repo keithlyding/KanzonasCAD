@@ -97,6 +97,15 @@ def per_part(attrs, cat):
     return max(1, int(n))
 
 
+def _part_catalogs(project):
+    """{TAG: catalog number} of the devices' part lines (parts: a device and its footprint
+    together), what their contact blocks and extra parts go on: a device whose catalog number
+    is on its panel footprint only goes by it too, as its own line does (the owner's E-stop,
+    Dec 16 2026: its contact blocks were "for E-Stop" beside its line 800T)."""
+    return {r["tag"].upper(): r["cat"] for r in parts(project, False)
+            if r["cat"] and not r["tag"].endswith("?")}
+
+
 def contact_parts(project):
     """The contacts bought as parts of their own (the owner, Dec 15 2026: "If I have an e-stop
     with multiple contact blocks attached to it, I need to know which ones I need to buy"): a
@@ -108,6 +117,7 @@ def contact_parts(project):
     from . import strips
     devs = tags.devices(project)
     groups = {}
+    cats = None
     for s in project.sheets:
         num = project.sheet_number(s)
         for e in sorted(s.inserts(), key=lambda x: x.id):
@@ -126,7 +136,10 @@ def contact_parts(project):
                 on = ""
                 if par is not None:
                     pa = par[1].attrs
-                    on = pa.get("CAT", "").strip() or par[1].defn.catalog or \
+                    if cats is None:
+                        cats = _part_catalogs(project)
+                    on = cats.get(pa.get("TAG", "").strip().upper()) or \
+                        pa.get("CAT", "").strip() or par[1].defn.catalog or \
                         pa.get("DESC", "").strip() or par[1].defn.description or \
                         par[1].defn.shown_name
                     tag = pa.get("TAG", "").strip() or tag
@@ -151,6 +164,7 @@ def extra_parts(project):
     the device's catalog number (else its description or block)."""
     from . import addparts
     out = []
+    cats = None
     for s in project.sheets:
         num = project.sheet_number(s)
         for e in sorted(s.inserts(), key=lambda x: x.id):
@@ -160,7 +174,10 @@ def extra_parts(project):
             if not parts:
                 continue
             a, d = e.attrs, e.defn
-            on = a.get("CAT", "").strip() or d.catalog or a.get("DESC", "").strip() or \
+            if cats is None:
+                cats = _part_catalogs(project)
+            on = cats.get(a.get("TAG", "").strip().upper()) or \
+                a.get("CAT", "").strip() or d.catalog or a.get("DESC", "").strip() or \
                 d.description or d.shown_name
             for p in parts:
                 out.append({"tag": a.get("TAG", "").strip(), "mfr": p["mfr"], "cat": p["cat"],

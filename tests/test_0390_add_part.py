@@ -94,6 +94,17 @@ class AddPartModelTest(unittest.TestCase):
         # (the 4th pole once: its footprint is the part's, not a second one)
         self.assertEqual(sum(g["qty"] for g in bom.rows(self.p) if g["kind"] == "part"), 11)
 
+    def test_for_the_catalog_number_on_its_footprint_only(self):
+        # (the device's catalog number on its panel footprint only, as on the owner's E-stop:
+        # its extra parts are "for" it, as its own line is, not for its description)
+        with self.p.edit("no cat") as ed:
+            e = self.s.entities[self.ds.id]
+            ed.change(self.s, e.copy(attrs={k: v for k, v in e.attrs.items()
+                                            if k not in ("CAT", "MFR")}))
+        self.fp("DS 3P")
+        self.assertEqual(self.line("194R-J30-1753")["tags"], ["DS201"])
+        self.assertIn("for 194R-J30-1753", self.line("194R-PY")["desc"])
+
     def test_two_footprints_are_not_duplicates(self):
         self.fp("DS 3P")
         self.fp("DS 4th pole", "194R-30-NJ", at=(5, 2))

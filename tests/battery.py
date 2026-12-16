@@ -8893,6 +8893,29 @@ def _random_editing(log, out, ops, seed, drawing=None):
             with p.edit("belongs") as ed:
                 ed.change(s, made[0].copy(attrs=tags_mod.link_attrs(dict(made[0].attrs),
                                                                      s.entities[es.id])))
+        es = s.entities.get(es.id)
+        if es is not None and rnd.random() < 0.5 and \
+                not ((es.attrs.get("CAT") or "").strip() or es.defn.catalog):
+            # (its catalog number on its panel footprint only, as on the owner's E-stop, Dec 16
+            # 2026: its blocks are "for" that number, as its own line is): a footprint placed
+            # through Insert with the part, the E-stop's tag typed
+            from kanzonascad.panelwiring import terminal_block
+            panels = [x for x in p.sheets if x.kind == "panel"]
+            plain = [nm for nm in fps if not terminal_block(lib.get("footprint", nm))]
+            if panels and plain:
+                ps = rnd.choice(panels)
+                v.show_sheet(ps.id)
+                bb = ps.extents()
+                at = (round(((bb[2] if bb is not None else 0.0) + 20.0 * ps.k()) / 0.25) * 0.25,
+                      round((bb[1] if bb is not None else 0.0) / 0.25) * 0.25)
+                v.run(C.InsertCmd, lib.get("footprint", rnd.choice(plain)),
+                      {"MFR": "Allen-Bradley", "CAT": "800FM-MT44"})
+                if v.cmd is not None:
+                    v.input_text(fmt(at))
+                if v.cmd is not None:
+                    v.input_text(es.attrs.get("TAG") or "")
+                finish()
+                v.show_sheet(s.id)
         devs = {}
         for x in p.sheets:
             for e in x.inserts():
@@ -8931,6 +8954,35 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 "the bill of materials lists %d of %s, the contacts need %d and the devices " \
                 "%d" % (got, cat, n, dev_parts)
         BC.CHECKED["contact blocks bought: one part per so many contacts per device"] += 1
+        # (and what they go on, "for" the catalog number on their device's own line: its
+        # schematic copy and footprints together, the number on whichever has it; the owner's
+        # E-stop, Dec 16 2026, 800T on its footprint only, its blocks were "for E-Stop").
+        # Checked where every copy of the device has the one catalog number
+        for (par, cat), _c in counts.items():
+            if par.startswith("tag:"):
+                continue
+            tag = (devs[par].attrs.get("TAG") or "").strip().upper()
+            if not tag or "?" in tag:
+                continue
+            cats = set()
+            for x in p.sheets:
+                for e in x.inserts():
+                    d = e.defn
+                    if d is None or (e.attrs.get("TAG") or "").strip().upper() != tag or \
+                            (e.attrs.get("ADDON") or "").strip() or not (
+                                d.kind == "footprint" or d.role in ("device", "parent")):
+                        continue
+                    c = (e.attrs.get("CAT") or "").strip() or d.catalog
+                    if c:
+                        cats.add(c.upper())
+            if len(cats) != 1:
+                continue
+            line = [r for r in rows if r["kind"] == "part" and r["cat"].upper() == cat]
+            assert line and ("FOR " in line[0]["desc"].upper() and
+                             next(iter(cats)) in line[0]["desc"].upper().partition("FOR ")[2]), \
+                "contact blocks %s of %s: %r, not for its catalog number %s" % (
+                    cat, tag, line[0]["desc"] if line else None, next(iter(cats)))
+            BC.CHECKED["contact blocks: for the catalog number on their device's line"] += 1
 
     def op_add_part():
         # (0.39, Add part, the owner, Dec 15 2026, from Benji's disconnect: its 4th pole,

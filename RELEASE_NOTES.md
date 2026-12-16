@@ -22,6 +22,9 @@ build fails without them.
 **Fixed**
 - Locking the number of a distribution block's output (1103A) or a tap (1103-1) no longer
   renumbers the wire feeding it and takes the lock off.
+- A contact block or extra part on the bill of materials now says "for" the device's catalog
+  number when that number is on the device's panel footprint only (it said "for E-Stop", the
+  description, beside the device's own 800T line).
 
 ## 0.38.4
 

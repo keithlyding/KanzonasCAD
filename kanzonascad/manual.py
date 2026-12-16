@@ -3957,7 +3957,8 @@ pushbutton's 800F-X10 contact block, a contactor's 100-FA11 auxiliary block) are
 with their device. Each is on the line of its catalog number, with its device's tag once per
 part (PB1, PB1 for two blocks on PB1).</li>
 <li><b>What they go on</b>: a contact block's line says it in its description, "(for
-800FM-MT44)": its device's catalog number, else the device's description. One catalog number
+800FM-MT44)": the catalog number on its device's own line (from the device's schematic symbol
+or its panel footprint, whichever has it), else the device's description. One catalog number
 used on several devices lists each.</li>
 <li><b>Contacts in one part</b>: an auxiliary block with two contacts (100-FA11: 1 N.O. and
 1 N.C.) is one part. The bill of materials counts a device's contacts of a part by the part's
