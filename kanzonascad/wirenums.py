@@ -2552,21 +2552,26 @@ def gauge_labels(project, sheet):
                     best = (d, a, b)
         if best is not None:
             bests.append((g, [color], best[1], best[2]))
-            owners_of.setdefault((best[1], best[2]), []).append([w.id for w in ws])
+            # (by its gauge too, a bundle being of one gauge: two wires of two sizes exactly
+            # over each other each named by its own label; the sweep, 0.39, seed 12503, step
+            # 144: a 16 AWG wire under a 12 AWG one, both labels named the 16 AWG one)
+            owners_of.setdefault((best[1], best[2], g), []).append([w.id for w in ws])
     bests = _one_per_bundle(bests, BUNDLE_GAP * sheet.k()) if not every else \
         [(g, c, a, b, [(a, b)]) for g, c, a, b in bests]
     beside = _beside_numbers(project, sheet, h)
     pages = page_bounds(project, sheet)
     marks = []
     owners = []
+    used = {}               # (each run given to one label only, across the labels)
     for g, colors, a, b, members in bests:
         text = " ".join(t for t in (g, ", ".join(c for c in colors if c)) if t)
-        runs, used = [], {}
+        runs = []
         for m in members:
-            got = owners_of.get(tuple(m), [])
-            j = used.get(tuple(m), 0)
+            key = (tuple(m[0]), tuple(m[1]), g)
+            got = owners_of.get(key, [])
+            j = used.get(key, 0)
             runs.append(got[j] if j < len(got) else [])
-            used[tuple(m)] = j + 1
+            used[key] = j + 1
         at = next((at_of[tuple(m)] for m in members if tuple(m) in at_of), None)
         if at is not None:
             # (on the piece of the wire that holds it, not another of the bundle's)

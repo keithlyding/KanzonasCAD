@@ -31,6 +31,8 @@ build fails without them.
   in the drawing: such a text grew at the new scale and could run past the border.
 - Report sheet now says how many pages the report took once the pages after it were
   renumbered (it could say 7 for a list drawn on 10).
+- Two wires of different sizes drawn exactly over each other each keep their own gauge
+  label: both labels named the same wire, so Scoot could move the wrong one.
 
 ## 0.38.4
 

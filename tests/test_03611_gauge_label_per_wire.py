@@ -111,6 +111,20 @@ class GaugeLabelPerWireTest(unittest.TestCase):
         self.settle()
         self.assertEqual(self.win.props_panel.widgets["gauge_label"].currentText(), PP.VARIES)
 
+    def test_two_sizes_one_over_the_other(self):
+        # (the sweep, 0.39, seed 12503, step 144: a 16 AWG wire and a 12 AWG one drawn exactly
+        # over each other, each its own label; both labels named the 16 AWG wire, so Scoot
+        # picked the wrong one and the 12 AWG wire had a 16 AWG label as its own)
+        with self.p.edit("wire") as ed:
+            over = ed.add(self.s, M.Wire([(1.0, 8.0), (9.0, 8.0)], layer="WIRE BLU", awg="12"))
+        named = {}
+        for t, _mark, runs in wirenums.gauge_owners(self.p, self.s):
+            for run in runs:
+                for i in run:
+                    named.setdefault(i, set()).add(t.text.split(" AWG")[0])
+        self.assertEqual(named.get(over.id), {"12"})
+        self.assertEqual(named.get(self.top.id), {"16"})
+
 
 if __name__ == "__main__":
     unittest.main()
