@@ -838,15 +838,19 @@ under the device's tag, and the ones you draw on the panel get footprints of the
 <li><b>Extra parts</b> (a device's attributes window: double-click the device): a table of the
 parts bought with it, one a row, with the quantity, manufacturer, catalog number and
 description (4 fuses: Qty 4).</li>
-<li><b>Add part</b> adds a row to type into; <b>From library...</b> adds one of your library's
-parts (type in the filter to find it); <b>Remove</b> takes off the selected rows.</li>
+<li><b>Add part</b>: adds a row to type into.</li>
+<li><b>From library...</b>: adds one of your library's parts (type in the filter to find
+it).</li>
+<li><b>Remove</b>: takes off the selected rows.</li>
 <li><b>Footprint</b>: tick it for a part drawn on the panel (the 4th pole beside the
-disconnect). Until its footprint is placed, Check project lists it under Devices without a
-footprint ("DS201's 194R-30-NJ has no footprint on a panel sheet").</li>
+disconnect).</li>
+<li><b>Until it's placed</b>: Check project lists it under Devices without a footprint
+("DS201's 194R-30-NJ has no footprint on a panel sheet").</li>
 <li><b>Placing an extra part's footprint</b>: Insert offers the device first when the
 footprint's catalog number is the part's ("Enter for DS201's 194R-30-NJ"). Or type the
 device's tag: once the device has its own footprint, the next one is its part waiting for a
-footprint. The footprint shows the device's tag and the part's catalog number.</li>
+footprint.</li>
+<li><b>What the footprint shows</b>: the device's tag and the part's catalog number.</li>
 <li><b>Not a duplicate</b>: a device's own footprint and its parts' footprints are one each.
 Check project calls it a duplicate only when two footprints draw the same thing (two of the
 device, or two of one part).</li>
@@ -858,8 +862,8 @@ the schematic, with a catalog number of its own. It is then on the bill of mater
 contact block is, and its footprint is placed the same way (type the device's tag), as that
 contact's part.</li>
 <li><b>In a library part</b>: a part's window (Library panel, Parts) has the same table, so a
-disconnect part brings its extra parts with it whenever you use it. <b>Save to library as
-part</b> on a device keeps its extra parts in the part.</li>
+disconnect part brings its extra parts with it whenever you use it.</li>
+<li><b>Save to library as part</b> on a device keeps its extra parts in the part.</li>
 </ul>
 <h3 id="the-library-popup">The Library popup</h3>
 <p>The <b>Library</b> opens as a popup window, as AutoCAD Electrical's icon menu does, so the
