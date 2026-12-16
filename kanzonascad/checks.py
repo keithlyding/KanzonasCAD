@@ -491,7 +491,9 @@ def _local_box(d):
     got = getattr(d, "_kz_local_box", None)
     if got is None or got[0] is not d.entities:
         bb = None
-        for x in d.entities:
+        # (not its pieces on a layer of its own that doesn't print: an Airgaps layer's
+        # clearances are round the part, not the part)
+        for x in d.body_entities():
             bb = G.bbox_union(bb, x.bbox())
         got = d._kz_local_box = (d.entities, bb)
     return got[1]

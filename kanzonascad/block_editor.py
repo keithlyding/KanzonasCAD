@@ -147,6 +147,8 @@ def open_block(defn):
 
     def at(q):
         return (q[0] + ox, q[1] + oy)
+    for name, lay in defn.layers.items():
+        p.layers[name] = M.Layer.from_dict(lay)     # (its layers of its own, as it has them)
     for i, e in enumerate(defn.entities):
         p.ensure_layer(e.layer)
         put(e.moved(ox, oy), ("ent", i))
@@ -219,6 +221,8 @@ def to_block(project, sess):
     lines = {}
     warnings = []
     measured = 0
+    p = project
+    used = set()
     for eid, e in s.entities.items():
         if e.layer == LAYER_BASE:
             continue
@@ -307,6 +311,7 @@ def to_block(project, sess):
             if same and i is not None:
                 ents.append((0, i, eid, [old.entities[i]]))
                 continue
+            nested = e.defn.layers if isinstance(e, M.Insert) and e.defn is not None else None
             parts = e.exploded() if isinstance(e, M.Insert) else [e]
             out = []
             for q in parts:
@@ -315,8 +320,15 @@ def to_block(project, sess):
                 # (on layer 0, drawn on its copy's layer; a color given to the piece kept,
                 # the rest in the copy's color: own_colors below; the owner, 0.25: "I want
                 # to key it at the same layer but just change the color of ... a little
-                # rectangle in the block")
-                c.layer = "0"
+                # rectangle in the block". A piece drawn on a layer of its own keeps it, and
+                # the block keeps the layer: Benji, Dec 15 2026, a non-printing Airgaps layer.
+                # A block placed here and exploded: its own layers kept, the rest on 0)
+                own = q.layer in nested if nested is not None else \
+                    q.layer != "0" and q.layer not in MARKER_LAYERS and q.layer in p.layers
+                if own:
+                    used.add(q.layer)
+                else:
+                    c.layer = "0"
                 out.append(c)
             ents.append((0 if i is not None else 1, i if i is not None else eid, eid, out))
     ents.sort(key=lambda t: (t[0], t[1]))
@@ -351,8 +363,15 @@ def to_block(project, sess):
     for _o, _k, eid, out in ents:
         for c in out:
             defn.entities.append(c)
+            if c.layer != "0":
+                used.add(c.layer)
         if len(out) == 1:
             base[eid] = (s.entities[eid].to_dict(), ("ent", len(defn.entities) - 1))
+    # (its layers of its own as the tab has them now: Layers... there sets their color, Print
+    # and line type; one kept from before the tab opened as the block had it)
+    defn.layers = M.clean_block_layers({
+        n: project.layers[n].to_dict() if n in project.layers else old.layers.get(n, {})
+        for n in sorted(used)})
     defn.pins = [dict(p[3], pos=M._pt(p[3]["pos"])) for p in pins]
     pin_map = {q["name"]: None for q in old.pins}
     for k, p in enumerate(pins):

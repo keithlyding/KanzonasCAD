@@ -3418,6 +3418,21 @@ class BlockDef:
         # letter its project's tags are made of (K? in a project of IEC 60617 symbols). Not
         # kept in the file: set by the project it is in (Project.sync_tag_letters)
         self.tag_letter = ""
+        # the layers of its own its pieces are on (Benji, Dec 15 2026: a non-printing Airgaps
+        # layer kept in the block, "so I don't need to add them in the panel drawing
+        # constantly"): {name: Layer dict}, added to a project the block goes into when it
+        # hasn't that layer (Edit.block); a piece on layer 0 is drawn on its copy's layer
+        self.layers = {}
+
+    def piece_layer(self, e):
+        """Is e (one of its pieces) on a layer of its own (layers), not its copy's?"""
+        return e.layer in self.layers
+
+    def body_entities(self):
+        """Its pieces but those on a layer of its own that doesn't print (an Airgaps layer's
+        clearances): the part itself, for its box in Check project."""
+        return [e for e in self.entities if not (e.layer in self.layers and
+                                                 self.layers[e.layer].get("plot") is False)]
 
     def to_dict(self):
         return {"name": self.name, "kind": self.kind, "category": self.category,
@@ -3446,10 +3461,18 @@ class BlockDef:
                     {"label_at": {k: list(v) for k, v in self.label_at.items()}}
                     if self.label_at else {}) | (
                     {"label_show": self.label_show} if self.label_show else {}) | (
-                    {"keep_text": self.keep_text} if self.keep_text is not None else {})
+                    {"keep_text": self.keep_text} if self.keep_text is not None else {}) | (
+                    {"layers": {k: dict(v) for k, v in sorted(self.layers.items())}}
+                    if self.layers else {})
 
     @classmethod
     def from_dict(cls, d, builtin=False):
+        b = cls._from_parts(d, builtin)
+        b.layers = clean_block_layers(d.get("layers"))
+        return b
+
+    @classmethod
+    def _from_parts(cls, d, builtin):
         return cls(d["name"], d.get("kind", "symbol"),
                    [Entity.from_dict(e) for e in d.get("entities", [])], d.get("pins", []),
                    d.get("tag_pos"), d.get("tag_height", 0.1), d.get("category", ""),
@@ -3621,6 +3644,16 @@ def project_block(project, name, kind):
     return None
 
 
+def clean_block_layers(got):
+    """A block's layers of its own as kept ({name: Layer dict}), anything else left out: layer
+    0 never (its pieces are drawn on their copy's layer)."""
+    out = {}
+    for k, v in (got or {}).items() if isinstance(got, dict) else ():
+        if isinstance(v, dict) and str(k) and str(k) != "0":
+            out[str(k)] = Layer.from_dict(dict(v, name=str(k))).to_dict()
+    return out
+
+
 def ensure_block(ed, project, defn):
     """In edit ed: a library block put in the project, as Insert puts it there (a block of its
     name and kind already in it stays as it is), under project_block_name. Returns the
@@ -3634,7 +3667,7 @@ def ensure_block(ed, project, defn):
 
 
 # what Update blocks from library calls each part of a block that differs (block_changes)
-_CHANGE_WORDS = (("drawing", ("entities", "own_colors")),
+_CHANGE_WORDS = (("drawing", ("entities", "own_colors", "layers")),
                  ("pins", ("pins", "show_pins", "wiring", "phases", "pass_layer", "holes")),
                  ("tag", ("tag_pos", "tag_height", "prefix")),
                  ("attributes", ("attr_texts", "label_sizes", "label_rot", "label_as_set",
@@ -4553,7 +4586,10 @@ class Insert(Entity):
                                     a["height"] * self.scale, ang, a.get("align", "center"),
                                     a.get("valign", "baseline")))
             own = d is not None and d.own_colors
+            mine = d.layers if d is not None else {}
             for w in out:
+                if mine and w.layer in mine:
+                    continue            # (on a layer of its block's own: its layer, its color)
                 keep = own and w.color is not None
                 w.layer = self.layer
                 if not keep:
@@ -5801,6 +5837,11 @@ class Edit:
         old = p.blocks.get(defn.name)
         self.ops.append(["block", defn.name, old.to_dict() if old else None, defn.to_dict()])
         p._set_block(defn.name, defn.to_dict())
+        for name, lay in defn.layers.items():
+            # (a layer of its own the project hasn't: added as the block has it; one the
+            # project has keeps the project's color, Print and line type, as AutoCAD does)
+            if name not in p.layers:
+                self.layer(name, None, dict(lay))
         if old is not None and old.pins != defn.pins:
             from .pinnumbers import follow_block
             follow_block(self, p, old, p.blocks.get(defn.name))
@@ -6405,6 +6446,9 @@ class Project:
         for bd in d.get("blocks", []) or []:
             b = BlockDef.from_dict(bd)
             p.blocks[b.name] = b
+            for name, lay in b.layers.items():
+                if name not in p.layers:
+                    p.layers[name] = Layer.from_dict(lay)   # (deleted since: back as it was)
         if "fp_strip_tag_once" not in (d.get("settings") or {}):
             p.settings["fp_strip_tag_once"] = False     # (from before 0.31.1: as drawn then)
         if "tap_numbers" not in (d.get("settings") or {}):
