@@ -6,6 +6,19 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.39
+
+**New**
+- Extra parts (Add part): a device's attributes window (double-click it) has a table of the
+  parts bought with it that its symbol doesn't draw, such as a disconnect's 4th pole, handle,
+  shaft, terminal shields and fuses. Each goes on the bill of materials under the device's
+  tag, with its quantity.
+- Tick Footprint for a part drawn on the panel. Insert offers the device when you place a
+  footprint of that catalog number, or type the device's tag; the footprint shows the
+  device's tag. Check project lists a ticked part with no footprint yet, and a footprint
+  whose part was taken off.
+- A library part has the same table, so a disconnect part brings its extra parts with it.
+
 ## 0.38.4
 
 **New**
