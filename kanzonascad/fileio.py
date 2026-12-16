@@ -352,6 +352,11 @@ def _define_block(doc, d, bname, texts_as_attrs=False):
                 _text_attrib(a, x)
                 continue
             c = x.copy()
+            if d.piece_layer(x):
+                # (a piece on a layer of the block's own keeps it, ByLayer: an Airgaps layer
+                # stays an Airgaps layer in AutoCAD)
+                _write(blk, c, in_block=True)
+                continue
             c.layer = "0"
             if not (d.own_colors and c.color not in (None, M.ADAPTIVE)):
                 c.color = None

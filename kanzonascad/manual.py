@@ -305,7 +305,9 @@ footprint), and <b>Terminal wire label height</b> (see Panel wiring).</li>
 that hasn't one of its own (WIRES to start); <b>A sheet starts on</b>, the wire layer a sheet
 starts on (see Colors and layers); and the project's wire layers in a list, as in
 Layers...: <b>New</b> makes a wire layer of any name (CONTROL, say), <b>Add preset...</b> adds
-the 480 V, 120 V, 24 VDC and Ethernet ones, and Rename, Color..., Delete, the gauge (AWG), wire
+the 480 V, 120 V, 24 VDC and Ethernet ones, <b>Import...</b> brings in the wire layers of
+another project or a template (as Import... in Layers..., listing only its wire layers), and
+Rename, Color..., Delete, the gauge (AWG), wire
 color, Gauge shown and Named by device (Yes: its wires numbered by the devices they connect,
 as Ethernet cables) work as in Layers.... Changes in the list are made at once (Undo takes
 them back), even if you then click Cancel. Drag a divider between the column titles to widen
@@ -327,6 +329,18 @@ each. Pick one and click <b>Go</b> (or double-click it): Layers closes and that 
 shown, zoomed to those objects, with them selected (the title block opens in its own tab, as
 Edit title block does). A layer that is off is turned on first (Undo turns it off again); a
 locked layer's objects are shown but not selected.</li>
+<li><b>Import...</b> (in Layers...): brings in layers from another project or a template (the
+wire layers you made in your last job, say). Pick the project file: it lists that file's
+layers, each marked New, Different here or The same already. Tick the ones to bring in (the
+new ones are ticked to start; Tick all and Untick all do them all), then click
+<b>Import</b>.</li>
+<li><b>A layer you have already</b>: ticked, it takes that file's color, line type, Print,
+gauge, wire color, Gauge shown and Named by device; it stays on or off and locked or unlocked
+as it is here. One that is the same already can't be ticked.</li>
+<li><b>Layer 0</b>: never imported.</li>
+<li><b>Undo</b> takes the whole import back in one step.</li>
+<li><b>Objects on those layers</b>: never changed, but those on a layer that took new settings
+show its new color and line type.</li>
 </ul>
 
 <h2 id="colors-and-layers">Colors and layers</h2>
@@ -1161,6 +1175,21 @@ straight down under the stack joins it too); it goes on with the next name until
 Each copy of the block then has a box for it in <b>Properties...</b>: an empty one shows
 nothing. HP, VOLTS, AMPS, FLA, VA, PRI and SEC typed as a plain number show their unit (5 shows
 5HP); any other attribute shows as typed.</li>
+<li><b>A layer of its own in a block</b>: in the block's tab, make a layer with
+<b>Layers...</b> (AIRGAPS for the clearances a maker asks for round a part, say), set its color
+and Print, and draw on it. Save block keeps those pieces on that layer and the layer with the
+block.</li>
+<li><b>In every copy</b>: those pieces are drawn on that layer, whatever layer the copy is on;
+the rest of the block, drawn on layer 0 in the tab, is drawn on the copy's layer, as
+before.</li>
+<li><b>Air gaps that don't print</b>: turn the layer's <b>Print</b> off and every copy shows
+the clearances on the screen and leaves them off prints and PDFs.</li>
+<li><b>Check project</b>: the overlapping footprints and enclosure checks measure the part
+without them.</li>
+<li><b>The layer in a project</b>: placing the block adds its layer to a project that hasn't
+it, as the block has it (one Undo takes both back).</li>
+<li><b>A layer of that name already</b>: the project keeps its own color and Print.</li>
+<li><b>In a DXF</b>: the pieces stay on that layer.</li>
 <li><b>Color one piece</b>: select a piece in the
 block's tab (a small rectangle, say) and give it a color with <b>Color</b> (the Block tab's
 Modify group, or the Home tab) or the Properties panel's Color; it stays on its layer. Save
@@ -4550,6 +4579,9 @@ KanzonasCAD's own settings.</li>
 (one per customer, say).</li>
 <li>A new project from a template is untitled: Save asks where to put it, and the template file
 is never changed by it. To change a template, open it like any project, change it and Save.</li>
+<li><b>Layers into a project you have already</b>: <b>Import...</b> in Layers... (or in
+Project properties, Wire layers) brings in the layers of a template or any other project,
+those you tick (see Layers...).</li>
 <li><b>Edit &gt; Options...</b>, Files, shows which template new projects start from;
 <b>Built-in</b> goes back to KanzonasCAD's own settings.</li>
 </ul>

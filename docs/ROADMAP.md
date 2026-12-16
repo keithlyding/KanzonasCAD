@@ -804,11 +804,14 @@ nobody understands).
        footprint, placed on the panel under the device's tag (Benji's 194R-30-NJ 4th pole);
        the rest not drawn (handle, shaft, terminal shields). Both ways the owner named: a
        4-pole symbol with two footprints, or the add-on drawn as a contact of DS1.
-    2. **Layers kept inside blocks** (Benji's non-printing Airgaps layer, the manufacturer's
-       clearances): a block's pieces on a named layer keep it; the per-layer Print switch then
-       hides it from prints.
-    3. **Import layers from another project or template** (the owner: wire layers made in one
-       project wanted in every new one; AutoCAD Electrical's wire type Import).
+    2. **Layers kept inside blocks** (0.38.4; Benji's non-printing Airgaps layer, the
+       manufacturer's clearances): a block's pieces on a named layer keep it, in every copy,
+       the block editor and DXF; the layer comes into the project with the block, and the
+       per-layer Print switch then hides it from prints. Layer 0 pieces still take the copy's.
+    3. **Import layers from another project or template** (0.38.4; the owner: wire layers made
+       in one project wanted in every new one; AutoCAD Electrical's wire type Import): Layers...
+       (and Wire layers) Import..., a list of the file's layers ticked to bring in, new or
+       different here, a layer's On and Locked kept as this project has them, one Undo step.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

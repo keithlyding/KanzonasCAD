@@ -6,6 +6,17 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.38.4
+
+**New**
+- Layers inside blocks: a block's pieces drawn on a layer of their own keep it in every copy,
+  so a footprint can carry a non-printing layer (air gaps, clearances): turn off that layer's
+  Print in Layers... and it shows on screen but not on paper. Pieces on layer 0 still take the
+  copy's layer.
+- Import layers: Layers... (and Project properties, Wire layers) has an Import... button that
+  brings layers from another project or template, wire layers included. Tick the ones you
+  want; your own On and Locked settings are kept, and one Undo takes it back.
+
 ## 0.38.3
 
 **New**
