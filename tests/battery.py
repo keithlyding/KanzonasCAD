@@ -2615,6 +2615,78 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 "Where used: %r on %s not in view" % (s.entities[i], name)
         BC.CHECKED["Where used shows a layer's objects"] += 1
 
+    def op_import_layers():
+        # (0.38.4: Layers' Import, the owner, Dec 15 2026: the wire layers of one project
+        # wanted in the next ones) another project's layers, some of this project's names
+        # with other settings and some new, imported as Import layers does with some ticked:
+        # worked out here from what Import means, not layer_import's code: a ticked new layer
+        # as the file has it, a ticked one of this project's with the file's settings but its
+        # own On and Locked, every other layer and every object as it was; one step, undone
+        # and redone exactly
+        import json
+        from kanzonascad import dialogs
+        colors = ["#ff8c00", "#9040ff", "#3070ff", "7", "#00b050"]
+        theirs = []
+        mine = [n for n in p.layers if n != "0"]
+        for name in rnd.sample(mine, min(len(mine), rnd.randint(0, 3))):
+            theirs.append(dict(p.layers[name].to_dict(), color=rnd.choice(colors),
+                               awg=rnd.choice(["", "14", "16"]), plot=rnd.random() < 0.7,
+                               visible=rnd.random() < 0.5, locked=rnd.random() < 0.5))
+        for i in range(rnd.randint(1, 3)):
+            theirs.append(M.Layer("BATTERY IMPORT %d" % rnd.randint(1, 6),
+                                  rnd.choice(colors), awg=rnd.choice(["", "18"]),
+                                  wire_color=rnd.choice(["", "VIO"]),
+                                  linetype=rnd.choice(["continuous", "dashed"]),
+                                  plot=rnd.random() < 0.7).to_dict())
+        theirs.append(M.Layer("0", "#ff0000").to_dict())      # (layer 0: never imported)
+        src = M.Project()
+        d = src.to_dict()
+        d["layers"] = theirs
+        path = os.path.join(tempfile.mkdtemp(dir=out, prefix="layers-"), "Other.kzcad")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        file_layers = {}
+        for ld in theirs:
+            if ld["name"] != "0":
+                file_layers[ld["name"]] = ld        # (the last of a name, as a dict would)
+        before = {n: lay.to_dict() for n, lay in p.layers.items()}
+        ents = {x.id: {k: e.to_dict() for k, e in x.entities.items()} for x in p.sheets}
+        picked = [n for n in file_layers if rnd.random() < 0.7]
+        want = dict(before)
+        for n in picked:
+            lay = dict(file_layers[n])
+            if n in before:
+                lay["visible"], lay["locked"] = before[n]["visible"], before[n]["locked"]
+            want[n] = M.Layer.from_dict(lay).to_dict()
+        dlg = dialogs.LayersDialog(win, p, "0")
+        seen = []
+
+        def ask(_parent, _source, rows):
+            seen.extend(r[0] for r in rows)
+            return picked
+        n0 = len(p.undo_stack)
+        dlg.import_from(path, ask)
+        dlg.close()
+        assert sorted(seen) == sorted(file_layers), "Import layers listed %s, not %s" % (
+            sorted(seen), sorted(file_layers))
+        got = {n: lay.to_dict() for n, lay in p.layers.items()}
+        assert got == want, "Import layers: %s, not %s" % (
+            {n: got.get(n) for n in set(got) | set(want) if got.get(n) != want.get(n)},
+            {n: want.get(n) for n in set(got) | set(want) if got.get(n) != want.get(n)})
+        assert {x.id: {k: e.to_dict() for k, e in x.entities.items()}
+                for x in p.sheets} == ents, "Import layers changed objects"
+        BC.CHECKED["Import layers: the ticked ones as the file has them, On and Locked kept"] += 1
+        if got != before:
+            assert len(p.undo_stack) == n0 + 1, "Import layers: %d steps" % (
+                len(p.undo_stack) - n0)
+            p.undo()
+            assert {n: lay.to_dict() for n, lay in p.layers.items()} == before, \
+                "Import layers undone: the layers aren't as they were"
+            p.redo()
+            assert {n: lay.to_dict() for n, lay in p.layers.items()} == want, \
+                "Import layers redone: not as imported"
+            BC.CHECKED["Import layers undone and redone in one step"] += 1
+
     def op_layer_print():
         # (0.36.7: a layer shown but not printed, the owner, Dec 10 2026: "Am I able to make a
         # layer visible but not printable?") a layer's Print switched, as a user clicks it in
@@ -14129,7 +14201,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_print_revision, 2), (op_rev_highlight, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_layer_where_used, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_layer_where_used, 1), (op_import_layers, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_layers, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),

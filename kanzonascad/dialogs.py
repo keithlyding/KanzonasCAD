@@ -1596,7 +1596,8 @@ class LayersDialog(QDialog):
         buttons = [("New", self._new), ("Rename", self._rename), ("Color...", self._color),
                    ("Delete", self._delete), ("Select unused", self._select_unused),
                    ("Where used...", self._where_used),
-                   ("Set current", self._set_current), ("Wire layers...", self._wire_layers)]
+                   ("Set current", self._set_current), ("Wire layers...", self._wire_layers),
+                   ("Import...", self._import)]
         if wires_only:
             buttons = [(("Add preset..." if lab == "Wire layers..." else lab), slot)
                        for lab, slot in buttons if lab not in ("Set current", "Where used...")]
@@ -1616,13 +1617,15 @@ class LayersDialog(QDialog):
                       "give a wire layer its wire's gauge and color: its wires show them (a "
                       "color of two, BLU/WHT, draws them striped); click Gauge shown to show it beside "
                       "the layer's wires or not (control power, say). Wire layers adds the "
-                      "480 V, 120 V, 24 VDC and Ethernet ones. "
+                      "480 V, 120 V, 24 VDC and Ethernet ones; Import takes layers from "
+                      "another project or a template. "
                       "Select several (Ctrl or Shift) to delete them together; Select unused "
                       "picks the empty ones. Where used lists the sheets holding a layer's "
                       "objects: Go shows one with them selected.")
         if wires_only:
             note.setText("The layers wires go on. New makes one; Add preset adds the 480 V, "
-                         "120 V, 24 VDC and Ethernet ones. Double-click AWG or Wire color to "
+                         "120 V, 24 VDC and Ethernet ones; Import takes the wire layers of "
+                         "another project or a template. Double-click AWG or Wire color to "
                          "give a layer its wire's gauge and color (BLU/WHT draws them "
                          "striped); click the Line type (Dashed: field wiring, say), the bulb "
                          "(On), the padlock (Locked), the printer (Print), Gauge shown or Named "
@@ -1766,6 +1769,44 @@ class LayersDialog(QDialog):
             with self.project.edit("Add wire layers") as ed:
                 wirelayers.add_preset(ed, self.project, groups)
             self._fill()
+
+    def _import(self):
+        """Import...: layers of another project or a template (layer_import.py)."""
+        import os
+        # (starting in this project's folder: the one it's beside is the likely source)
+        start = os.path.dirname(self.project.path) if self.project.path else ""
+        path, _f = QFileDialog.getOpenFileName(
+            self, "Import wire layers" if self.wires_only else "Import layers", start,
+            "KanzonasCAD project (*.kzcad)")
+        if path:
+            self.import_from(path)
+
+    def import_from(self, path, ask=None):
+        """The layers of the project or template at path, those ticked in Import layers (ask:
+        a stand-in for that window, given the rows, for the tests) added or updated in one
+        edit. Returns (added, changed), or None (unreadable, nothing to import, cancelled)."""
+        import os
+        from . import layer_import
+        try:
+            layers = layer_import.read(path)
+        except (OSError, ValueError) as ex:
+            QMessageBox.warning(self, "Import layers", "Couldn't read %s:\n%s" % (path, ex))
+            return None
+        if self.wires_only:
+            layers = {n: d for n, d in layers.items() if layer_import.is_wire(d)}
+        if not layers:
+            QMessageBox.information(self, "Import layers", "%s has no %slayers to import."
+                                    % (os.path.basename(path),
+                                       "wire " if self.wires_only else ""))
+            return None
+        rows = [(n, d, layer_import.status(self.project, n, d)) for n, d in layers.items()]
+        names = (ask or import_layers_question)(self, os.path.basename(path), rows)
+        if not names:
+            return None
+        with self.project.edit("Import layers") as ed:
+            got = layer_import.apply(ed, self.project, layers, names)
+        self._fill()
+        return got
 
     def _set_current(self):
         n = self._name()
@@ -3823,6 +3864,65 @@ def wire_layers_question(parent):
     if dlg.exec() != QDialog.Accepted:
         return None
     return [g for g, b in boxes if b.isChecked()]
+
+
+def import_layers_question(parent, source, rows):
+    """Import layers: the file's layers, each ticked to be imported ([(name, layer dict,
+    "new" | "same" | "different")]): new ones ticked, ones this project has with other
+    settings not (tick to take the file's), ones the same greyed. [names] or None."""
+    dlg = QDialog(parent)
+    dlg.setWindowTitle("Import layers")
+    dlg.resize(560, 420)
+    v = QVBoxLayout(dlg)
+    note = QLabel("The layers of %s. A new one is added as it is there. One this project has "
+                  "already, with other settings, takes that file's color, line type, Print, "
+                  "gauge and wire color when you tick it; its On and Locked stay as they "
+                  "are here. Undo takes the import back." % source)
+    note.setWordWrap(True)
+    v.addWidget(note)
+    table = QTableWidget(len(rows), 3, dlg)
+    table.setObjectName("import_layers_table")
+    table.setHorizontalHeaderLabels(["Layer", "Wire", "Here"])
+    table.verticalHeader().hide()
+    table.setEditTriggers(QTableWidget.NoEditTriggers)
+    table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+    what = {"new": "New", "same": "The same already", "different": "Different here"}
+    for r, (name, d, st) in enumerate(rows):
+        it = QTableWidgetItem(name)
+        flags = Qt.ItemIsUserCheckable | Qt.ItemIsSelectable
+        if st != "same":
+            flags |= Qt.ItemIsEnabled
+        it.setFlags(flags)
+        it.setCheckState(Qt.Checked if st == "new" else Qt.Unchecked)
+        table.setItem(r, 0, it)
+        lay = M.Layer.from_dict(d)
+        table.setItem(r, 1, QTableWidgetItem(lay.wire_label()))
+        table.setItem(r, 2, QTableWidgetItem(what[st]))
+    v.addWidget(table)
+    row = QHBoxLayout()
+    for label, on in (("Tick all", True), ("Untick all", False)):
+        b = QPushButton(label, dlg)
+        b.setObjectName("import_layers_" + label.lower().replace(" ", "_"))
+
+        def tick(_c=False, on=on):
+            for r in range(table.rowCount()):
+                it = table.item(r, 0)
+                if it.flags() & Qt.ItemIsEnabled:
+                    it.setCheckState(Qt.Checked if on else Qt.Unchecked)
+        b.clicked.connect(tick)
+        row.addWidget(b)
+    row.addStretch(1)
+    v.addLayout(row)
+    bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    bb.button(QDialogButtonBox.Ok).setText("Import")
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    v.addWidget(bb)
+    if dlg.exec() != QDialog.Accepted:
+        return None
+    return [table.item(r, 0).text() for r in range(table.rowCount())
+            if table.item(r, 0).checkState() == Qt.Checked
+            and table.item(r, 0).flags() & Qt.ItemIsEnabled]
 
 
 def assign_part_dialog(parent, parts, brand):
