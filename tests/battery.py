@@ -8980,7 +8980,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         cats.add(c.upper())
             if len(cats) != 1:
                 continue
-            line = [r for r in rows if r["kind"] == "part" and r["cat"].upper() == cat]
+            # (its device's line: one of that catalog number by another maker is a line of
+            # its own, for another device; the sweep, 0.39, seed 12405: ACME's 100-FA11 on
+            # S17004 read for PB303's)
+            line = [r for r in rows if r["kind"] == "part" and r["cat"].upper() == cat and
+                    tag in {t.strip().upper() for t in r.get("tags", ())}]
             assert line and ("FOR " in line[0]["desc"].upper() and
                              next(iter(cats)) in line[0]["desc"].upper().partition("FOR ")[2]), \
                 "contact blocks %s of %s: %r, not for its catalog number %s" % (
