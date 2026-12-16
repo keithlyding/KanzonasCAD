@@ -14199,37 +14199,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     if tags_mod.is_footprint(e) and t and "?" not in t and t not in names and \
                             e.attrs.get("PARENT") not in devs:
                         want.add((sh.id, e.id))
-            # (0.39, Add part: a footprint of an extra part its device no longer has, on any
-            # sheet: neither in the device's ADDPARTS nor a catalog number of one of its
-            # contacts other than the device's own)
-            has = {}
-            for d, dev in devs.items():
-                own = ((dev.attrs.get("CAT") or "").strip() or
-                       (dev.defn.catalog if dev.defn is not None else "") or "").upper()
-                try:
-                    rows_json = json.loads(dev.attrs.get("ADDPARTS") or "[]")
-                except ValueError:
-                    rows_json = []
-                cats = {str(r.get("cat") or "").strip().upper() for r in rows_json
-                        if isinstance(r, dict)}
-                has[d] = (cats - {""}, own)
-            for sh in p.sheets:
-                for e in sh.inserts():
-                    if tags_mod.is_child(e) and not strips_mod.is_terminal(e) and \
-                            e.attrs.get("PARENT") in has:
-                        c = ((e.attrs.get("CAT") or "").strip() or
-                             (e.defn.catalog if e.defn is not None else "") or "").upper()
-                        cats, own = has[e.attrs["PARENT"]]
-                        if c and c != own:
-                            cats.add(c)
-            for sh in p.sheets:
-                for e in sh.inserts():
-                    a = (e.attrs.get("ADDON") or "").strip().upper()
-                    if a and tags_mod.is_footprint(e) and e.attrs.get("PARENT") in has and \
-                            a not in has[e.attrs["PARENT"]][0]:
-                        want.add((sh.id, e.id))
-                        BC.CHECKED["check project: an extra part's footprint its device "
-                                   "no longer has"] += 1
+            # (0.39, Add part: and an extra part's footprint its device no longer has)
+            for got in BC.lost_part_footprints(p):
+                want.add(got)
+                BC.CHECKED["check project: an extra part's footprint its device no longer "
+                           "has"] += 1
             listed = {(x.sheet.id, i) for x in rows if x.check == "lost_device" for i in x.ids}
             assert listed == want, "Check project's footprints of no device: %s listed, %s " \
                 "not" % (sorted(listed - want)[:3], sorted(want - listed)[:3])

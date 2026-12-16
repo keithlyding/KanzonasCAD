@@ -1607,6 +1607,45 @@ def missing_footprints(project):
     return out
 
 
+def lost_part_footprints(project):
+    """{(sheet id, footprint id)} of the footprints of an extra part (Add part, ADDON) whose
+    device no longer has it, on any sheet, worked out here from every object: the catalog number
+    neither in the device's ADDPARTS nor a catalog number of one of its contacts (not a strip's
+    terminal) other than the device's own (the sweep, 0.39, seeds 11904 and 11906 to 11910)."""
+    import json
+    from kanzonascad import strips as strips_mod, tags as tags_mod
+    devs = {e.attrs["DEV"]: e for sh in project.sheets for e in sh.inserts()
+            if tags_mod.is_device(e) and e.attrs.get("DEV")}
+    has = {}
+    for d, dev in devs.items():
+        own = ((dev.attrs.get("CAT") or "").strip() or
+               (dev.defn.catalog if dev.defn is not None else "") or "").upper()
+        try:
+            got = json.loads(dev.attrs.get("ADDPARTS") or "[]")
+        except ValueError:
+            got = []
+        cats = {str(r.get("cat") or "").strip().upper() for r in got
+                if isinstance(r, dict)} if isinstance(got, list) else set()
+        has[d] = (cats - {""}, own)
+    for sh in project.sheets:
+        for e in sh.inserts():
+            if tags_mod.is_child(e) and not strips_mod.is_terminal(e) and \
+                    e.attrs.get("PARENT") in has:
+                c = ((e.attrs.get("CAT") or "").strip() or
+                     (e.defn.catalog if e.defn is not None else "") or "").upper()
+                cats, own = has[e.attrs["PARENT"]]
+                if c and c != own:
+                    cats.add(c)
+    out = set()
+    for sh in project.sheets:
+        for e in sh.inserts():
+            a = (e.attrs.get("ADDON") or "").strip().upper()
+            if a and tags_mod.is_footprint(e) and e.attrs.get("PARENT") in has and \
+                    a not in has[e.attrs["PARENT"]][0]:
+                out.add((sh.id, e.id))
+    return out
+
+
 def missing_right(win, project):
     """The check's devices are those worked out here; the status bar counts them; the sheet
     shown marks each of its own (the marks on) or none (off)."""
@@ -1628,7 +1667,10 @@ def missing_right(win, project):
     # (and the footprints there tagged as no device, Dec 8 2026: Check project's list of them
     # is checked against the drawing in tests/battery.py)
     mine = sorted([s.entities[i].bbox() for sid, i in want if sid == s.id] +
-                  [e.bbox() for sh, e, _t, _w in dupes.lost_footprints(project) if sh is s])
+                  [e.bbox() for sh, e, _t, _w in dupes.lost_footprints(project) if sh is s] +
+                  # (and an extra part's footprint its device no longer has: 0.39)
+                  [s.entities[i].bbox() for sid, i in lost_part_footprints(project)
+                   if sid == s.id])
     assert sorted(boxes) == (mine if missing_fp.marks_on(project) else []), \
         "%d orange marks on the sheet, %d devices without a footprint or footprints of no " \
         "device there" % (len(boxes), len(mine))
