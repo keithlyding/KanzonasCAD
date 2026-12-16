@@ -8585,6 +8585,28 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if seen:
             BC.CHECKED["wires on PLC points apart where they can be"] += 1
 
+    def off_terminal_number(g, n, gs):
+        """Is n, group g's number, a wire leaving a terminal (terminal_numbers "suffix"): a
+        number of numbering's, a tap's ending or not, then a dash and the number of a terminal
+        one of g's wires reaches, at a pin or at the terminal's point on a junction? Worked out
+        from the drawing (nightly 20261216, seed 202612161, step 2288: 712-X417 off terminal
+        X417 on 712's wire, a PLC point's wire, I/O numbering turned off)."""
+        feeder, dash, term = n.rpartition("-")
+        if not dash or not term or not feeder or \
+                wirenums.split(TAP_TAIL.sub("", feeder), wirenums.digits(p)) is None:
+            return False
+        tol = 1e-6 * max(1.0, s.k())
+        for sh, a in gs[g]:
+            for e in sh.inserts():
+                if (e.attrs.get("TERM") or "").strip() != term or e.defn is None or \
+                        not any(t.get("attr") == "TERM" for t in e.defn.attr_texts):
+                    continue
+                if any(a.touches(q, tol) for q in [e.pos] + [q for _n, q in e.pin_points()]):
+                    BC.CHECKED["a wire on a PLC point leaving a terminal, numbering by "
+                               "address off"] += 1
+                    return True
+        return False
+
     def off_typed_number(g, n, gs):
         """Is n, group g's number, a tap's number off a wire with a number typed by hand,
         worked out from the drawing: a wire of another group touching an end of one of g's
@@ -8777,7 +8799,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     full = any(BC.wire_page_full(p, p.sheet_number(sh)) for sh, _w in gs[g])
                     assert not nums & addrs and all(
                         (n and (wirenums.split(TAP_TAIL.sub("", n), wirenums.digits(p)) or
-                                off_typed_number(g, n, gs))) or (n is None and full)
+                                off_typed_number(g, n, gs) or off_terminal_number(g, n, gs)))
+                        or (n is None and full)
                         for n in nums), \
                         "with I/O numbering off, a wire on PLC point %s is %s" % (
                             sorted(addrs), nums)
