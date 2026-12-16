@@ -8965,10 +8965,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     "tag:" + (e.attrs.get("TAG") or "").strip().upper()
                 n, _sep, of = (e.attrs.get("CONTACTS") or "").partition("|")
                 per = int(n) if n.isdigit() and of.upper() == cat.upper() else 1
-                c = counts.setdefault((par, cat.upper()), [0, 1])
+                # (and by its maker: one maker's block holds none of another's contacts; the
+                # sweep, 0.39, seed 12704, step 812: S5003's six 100-FA11 contacts, one by ACME
+                # and five by Allen-Bradley, 2 a block, are 1 + 3 blocks, not 3)
+                mfr = ((e.attrs.get("MFR") or "").strip() or d.manufacturer or "").upper()
+                c = counts.setdefault((par, cat.upper(), mfr), [0, 1])
                 c[0] += 1
                 c[1] = max(c[1], per)
-        for (_par, cat), (n, per) in counts.items():
+        for (_par, cat, _mfr), (n, per) in counts.items():
             want[cat] = want.get(cat, 0) + -(-n // per)
         if not want:
             return
@@ -8984,7 +8988,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # schematic copy and footprints together, the number on whichever has it; the owner's
         # E-stop, Dec 16 2026, 800T on its footprint only, its blocks were "for E-Stop").
         # Checked where every copy of the device has the one catalog number
-        for (par, cat), _c in counts.items():
+        for par, cat in sorted({(par, cat) for par, cat, _mfr in counts}):
             if par.startswith("tag:"):
                 continue
             tag = (devs[par].attrs.get("TAG") or "").strip().upper()

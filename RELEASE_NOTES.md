@@ -33,6 +33,8 @@ build fails without them.
   renumbered (it could say 7 for a list drawn on 10).
 - Two wires of different sizes drawn exactly over each other each keep their own gauge
   label: both labels named the same wire, so Scoot could move the wrong one.
+- A symbol's text size typed in Properties as its size on the drawing is now kept as typed
+  on a sheet whose text keeps its size in the drawing (it could be kept at a third of it).
 
 ## 0.38.4
 
