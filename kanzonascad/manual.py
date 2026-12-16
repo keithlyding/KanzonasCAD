@@ -1522,9 +1522,9 @@ CR602), so a leftover contact never ends up on a device it wasn't drawn for. Era
 contacts too, or link them elsewhere (Belongs to), and the tag is free again.</li>
 <li><b>A contact block's part</b>: a pushbutton or selector switch contact block placed with no
 part takes the part of the last one of its kind (a Pushbutton contact NO the last Pushbutton
-contact NO's: 800F-X10), and the command line says so. Double-click it to change it. With none
-yet, the command line says it has no catalog number. It is on the bill of materials once it
-has one.</li>
+contact NO's: 800F-X10), and the command line says so. Double-click it to change it.</li>
+<li><b>The first of its kind</b>: with none placed yet, the command line says it has no catalog
+number. It is on the bill of materials once it has one.</li>
 </ul>
 <h3 id="contact-pin-numbers">Pin numbers</h3>
 <ul>
@@ -3888,7 +3888,7 @@ the stock lengths to buy (Panel materials has their cuts). The lines are numbere
 leader's balloon (Leader, B) can show a part's item number on the panel. <b>Save as
 CSV or Excel...</b> writes it for a spreadsheet or a purchase order. Give parts their manufacturer and
 catalog number by double-clicking them, or through a part from the library.</li>
-<li><b>Contact blocks and auxiliary contacts</b> with a catalog number of their own (a
+<li><b>Contact blocks and auxiliary contacts</b>: those with a catalog number of their own (a
 pushbutton's 800F-X10 contact block, a contactor's 100-FA11 auxiliary block) are parts bought
 with their device. Each is on the line of its catalog number, with its device's tag once per
 part (PB1, PB1 for two blocks on PB1).</li>
@@ -3898,8 +3898,10 @@ used on several devices lists each.</li>
 <li><b>Contacts in one part</b>: an auxiliary block with two contacts (100-FA11: 1 N.O. and
 1 N.C.) is one part. The bill of materials counts a device's contacts of a part by the part's
 <b>Contacts in one part</b> (its Part window; the built-in 100-FA11, 100-FA20 and 140M-C-AFA11
-say 2): an NO and an NC from one 100-FA11 on M1 are one part, a third contact a second one.
-Type another catalog number on a contact and it counts as one part again.</li>
+say 2): an NO and an NC from one 100-FA11 on M1 are one part, and a third contact from it on
+M1 starts a second part.</li>
+<li><b>Another catalog number on a contact</b>: type one that isn't the part's and the contact
+counts as one part of its own again.</li>
 <li><b>Marked cables</b>: the cables named by <b>Cable marks</b> are listed by their type (Cable,
 4C 12AWG), with how many cables and their names as the tags. Their lengths aren't drawn, so
 they aren't counted: the pull list is where they're cut.</li>
