@@ -441,10 +441,14 @@ def _bare_taps(project, level):
 
 
 def _no_footprint(project, level):
-    from . import missing_fp
+    from . import addparts, missing_fp
     for s, e in missing_fp.find(project).missing:
         yield Problem(level, "no_footprint", "Device %s has no footprint on a panel sheet"
                       % _name(e), s, _tag_box(e), (e.id,))
+    for s, e, part in addparts.open_slots(project):
+        # (an extra part ticked to have a footprint: Add part, addparts.py)
+        yield Problem(level, "no_footprint", "%s's %s has no footprint on a panel sheet"
+                      % (_name(e), part["cat"]), s, _tag_box(e), (e.id,))
 
 
 def no_tag(e):
@@ -474,6 +478,11 @@ def _lost_device(project, level):
     for s, e, t, what in dupes.lost_footprints(project):
         yield Problem(level, "lost_device", "Footprint %s: no %s %s on the schematics"
                       % (t, what, t), s, _tag_box(e), (e.id,))
+    from . import addparts
+    for s, e, t, cat in addparts.lost(project):
+        # (marked as an extra part its device no longer has: taken off it in Add part)
+        yield Problem(level, "lost_device", "Footprint %s (%s): %s has no part %s"
+                      % (t, cat, t, cat), s, _tag_box(e), (e.id,))
 
 
 def _local_box(d):

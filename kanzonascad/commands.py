@@ -4577,6 +4577,11 @@ class InsertCmd(Command):
         got = tags.devices(project).get(out.get("PARENT") or "")
         dev = got[1] if got is not None and not strips.is_strip_device(got[1]) else None
         warn = None
+        if dev is not None and out.get("ADDON"):
+            # (an extra part's footprint: the part's catalog number, not the device's)
+            dev = None
+            warn = "The footprint of %s's %s" % (got[1].attrs.get("TAG") or "the device",
+                                                 out["ADDON"])
         dcat = (dev.attrs.get("CAT") or "").strip() if dev is not None else ""
         if dcat and own["CAT"] and dcat.upper() != own["CAT"].upper():
             out["CAT"] = dcat
@@ -4640,7 +4645,13 @@ class InsertCmd(Command):
             # Block properties set there and maybe not in the library's; seed 9401, step 507:
             # a strip's catalog number taken over the project copy's)
             defn = M.project_block(self.ctx.project, self.defn.name, "footprint") or self.defn
-            return tags.link_footprint(self.attrs, device, defn)
+            attrs = tags.link_footprint(self.attrs, device, defn)
+            # (the device has its own footprint: this one draws its extra part of the
+            # footprint's catalog number, the 4th pole beside its disconnect; addparts.py)
+            from . import addparts
+            part = addparts.slot_for(self.ctx.project, device,
+                                     self.attrs.get("CAT") or defn.catalog)
+            return addparts.link(attrs, part) if part is not None else attrs
         return tags.link_attrs(self.attrs, device)
 
     def _make(self, p, defn, mirror=None, attrs=None, angle=None):
@@ -4769,7 +4780,8 @@ class InsertCmd(Command):
             # which schematic device it is: its tag shows on it, and follows it
             from . import tags
             project = self.ctx.project
-            self.cands = tags.footprint_candidates(project, self.attrs.get("CAT") or d.catalog)
+            self.cands = tags.footprint_candidates(project, self.attrs.get("CAT") or d.catalog,
+                                                   addons=True)
             from . import panelwiring, strips
             # (any strip, also one whose tag another device has: tags.devices keeps one device
             # per tag; seed 10804)
@@ -4784,8 +4796,14 @@ class InsertCmd(Command):
                     return
                 s, e = self.cands[0]
                 desc = e.attrs.get("DESC", "") or e.defn.description or e.defn.name
+                from . import addparts
+                part = addparts.slot_for(project, e, self.attrs.get("CAT") or d.catalog)
+                who = e.attrs.get("TAG", "?")
+                if part is not None:
+                    # (its extra part's footprint: "DS201's 194R-30-NJ, 4th pole")
+                    who, desc = "%s's %s" % (who, part["cat"]), part["desc"] or desc
                 self.ctx.prompt("Which device is it: Enter for %s (%s, %s), type a tag (a "
-                                "terminal: TB1-4), or N for none" % (e.attrs.get("TAG", "?"), desc,
+                                "terminal: TB1-4), or N for none" % (who, desc,
                                           project.zone_text(s, e.pos[0], e.pos[1]) or "?"),
                                 [("List", "L"), ("None", "N")])
                 return

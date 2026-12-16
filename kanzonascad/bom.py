@@ -22,7 +22,9 @@ def parts(project, unnumbered=True):
     """The parts placed: [{"tag", "mfr", "cat", "desc", "block", "sheets"}], a tagged part once
     (its device and footprint together). unnumbered False: parts without a catalog number
     left out."""
+    from . import addparts
     by_tag, loose = {}, []
+    extra = addparts.addons(project)
     for s in project.sheets:
         num = project.sheet_number(s)
         # (in the order they were made, by id, not the sheet's: a part erased and put back by
@@ -55,6 +57,14 @@ def parts(project, unnumbered=True):
                    "desc": desc, "block": d.shown_name, "sheets": {num}}
             if not rec["tag"]:
                 continue                # (no tag: not a part, the owner, Dec 3 2026)
+            addon = addparts.addon_of(e) if d.kind == "footprint" else ""
+            if addon:
+                # (an extra part's footprint: the part is on its device's line, extra_parts or
+                # contact_parts; one its device doesn't have, a part of its own, Check
+                # project naming it)
+                if addon not in extra.get(a.get("PARENT") or "", {}):
+                    loose.append(rec)
+                continue
             term = (a.get("TERM") or "").strip()
             if term and not rec["tag"].endswith("?"):
                 # (a strip's terminals share its tag, TB1: each is a part, TB1-1, TB1-2...)
@@ -134,6 +144,30 @@ def contact_parts(project):
     return out
 
 
+def extra_parts(project):
+    """The parts added to devices (Add part: addparts.py, the owner, Dec 15 2026: a
+    disconnect's 4th pole, handle, shaft, shields and fuses, "separate BOM lines"), as
+    contact_parts gives them: [{"tag", "mfr", "cat", "desc", "qty", "for", "sheets"}], "for"
+    the device's catalog number (else its description or block)."""
+    from . import addparts
+    out = []
+    for s in project.sheets:
+        num = project.sheet_number(s)
+        for e in sorted(s.inserts(), key=lambda x: x.id):
+            if e.defn is None or not tags.is_device(e):
+                continue
+            parts = addparts.read(e.attrs)
+            if not parts:
+                continue
+            a, d = e.attrs, e.defn
+            on = a.get("CAT", "").strip() or d.catalog or a.get("DESC", "").strip() or \
+                d.description or d.shown_name
+            for p in parts:
+                out.append({"tag": a.get("TAG", "").strip(), "mfr": p["mfr"], "cat": p["cat"],
+                            "desc": p["desc"], "qty": p["qty"], "for": on, "sheets": {num}})
+    return out
+
+
 def rows(project, unnumbered=True):
     """The lines of the bill of materials: [{"item", "qty", "mfr", "cat", "desc", "tags",
     "sheets", "kind"}], parts grouped by manufacturer and catalog number (those without one by
@@ -152,7 +186,7 @@ def rows(project, unnumbered=True):
         if not g["desc"] and r["desc"]:
             g["desc"] = r["desc"]
         g["sheets"] |= r["sheets"]
-    for r in contact_parts(project):
+    for r in contact_parts(project) + extra_parts(project):
         # (with the parts of the same catalog number: its devices' tags, once per part, and
         # what it goes on, "for 800FM-MT44"; the owner, Dec 15 2026: grouped, and "you would
         # buy them both together")

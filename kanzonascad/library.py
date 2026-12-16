@@ -55,7 +55,7 @@ def safe_name(name):
 
 class Part:
     FIELDS = ("manufacturer", "catalog", "description", "symbol", "footprint", "notes",
-              "contacts")
+              "contacts", "extras")
 
     def __init__(self, id=None, builtin=False, **kw):
         self.id = id or uuid.uuid4().hex[:12]
@@ -98,6 +98,11 @@ class Part:
                "PART": self.id}
         if self.per_part() > 1:
             out["CONTACTS"] = "%d|%s" % (self.per_part(), self.catalog)
+        # (its extra parts, kept as a device keeps them: Add part, addparts.py)
+        from . import addparts
+        got = addparts.written({}, addparts.read({addparts.KEY: self.extras}))
+        if got:
+            out.update(got)
         return out
 
 
