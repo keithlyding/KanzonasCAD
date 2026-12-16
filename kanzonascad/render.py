@@ -554,8 +554,11 @@ class SheetRenderer:
             if isinstance(e, M.Picture):
                 ch.pictures.append(e)
                 continue
-            if isinstance(e, M.Insert) and e.defn is not None and e.defn.own_colors:
-                # (an imported block: each piece in its own color, as AutoCAD shows it)
+            if isinstance(e, M.Insert) and e.defn is not None and (e.defn.own_colors or
+                                                                   e.defn.layers):
+                # (an imported block: each piece in its own color, as AutoCAD shows it; one
+                # with pieces on layers of its own: each drawn as its layer says, an Airgaps
+                # layer left off a print when it doesn't print)
                 self._fill_chunk(ch, e.world_entities())
                 continue
             key = self.pal.color(self.project, e).rgba()

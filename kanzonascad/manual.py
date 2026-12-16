@@ -1158,6 +1158,17 @@ straight down under the stack joins it too); it goes on with the next name until
 Each copy of the block then has a box for it in <b>Properties...</b>: an empty one shows
 nothing. HP, VOLTS, AMPS, FLA, VA, PRI and SEC typed as a plain number show their unit (5 shows
 5HP); any other attribute shows as typed.</li>
+<li><b>A layer of its own in a block</b>: in the block's tab, make a layer with
+<b>Layers...</b> (AIRGAPS for the clearances a maker asks for round a part, say), set its color
+and Print, and draw on it. Save block keeps those pieces on that layer and the layer with the
+block. Every copy draws them on that layer, whatever layer the copy is on; the rest of the
+block, drawn on layer 0 in the tab, is drawn on the copy's layer, as before.</li>
+<li><b>Air gaps that don't print</b>: turn the layer's <b>Print</b> off and every copy shows
+the clearances on the screen and leaves them off prints and PDFs. Check project's overlapping
+footprints and enclosure checks measure the part without them.</li>
+<li><b>The layer in a project</b>: placing the block adds its layer to a project that hasn't
+it, as the block has it (one Undo takes both back). A project with a layer of that name keeps
+its own color and Print. A DXF keeps the pieces on that layer.</li>
 <li><b>Color one piece</b>: select a piece in the
 block's tab (a small rectangle, say) and give it a color with <b>Color</b> (the Block tab's
 Modify group, or the Home tab) or the Properties panel's Color; it stays on its layer. Save

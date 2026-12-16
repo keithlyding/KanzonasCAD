@@ -6212,13 +6212,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
         n = len(p.undo_stack)
         with p.edit("Project properties") as ed:
             ed.project_settings({"tags_auto": on})
-        assert len(p.undo_stack) == n + 1, "Number tags automatically: not one step"
+        # (turned on, a page's 100th tag asks to switch to more digits: Yes is a step of its
+        # own, as after Update numbers; seed 38401, step 826: Three-digit tag counts)
+        extra = [e.name for e in p.undo_stack[n + 1:]]
+        if extra and on and all(re.fullmatch(r"(Three|Four)-digit tag counts", x)
+                                for x in extra):
+            BC.CHECKED["Number tags automatically, then the switch to more digits"] += 1
+            extra = []
+        assert len(p.undo_stack) >= n + 1 and not extra, \
+            "Number tags automatically: not one step (%s)" % extra
         BC.CHECKED["Number tags automatically turned %s" % ("on" if on else "off")] += 1
         if rnd.random() < 0.3:
-            win.undo()
+            steps = len(p.undo_stack) - n          # (the digit switch undone first)
+            for _i in range(steps):
+                win.undo()
             got = {(sh.id, e.id): e.attrs.get("TAG") for sh in p.sheets for e in sh.inserts()}
             assert got == before, "Undo of Number tags automatically didn't give the tags back"
-            win.redo()
+            for _i in range(steps):
+                win.redo()
 
     def op_plc_slot():
         # (0.36.9, the owner, Dec 10 2026: "When I place a plc io card footprint, it needs to
@@ -11391,6 +11402,75 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         PIECES, cols, color, e.color)
                 BC.CHECKED["a block piece's own color on its copies"] += 1
 
+    def op_block_layers():
+        # (0.38.4, Benji, Dec 15 2026: a non-printing Airgaps layer kept in the block) in a
+        # block's tab a layer made (Print on or off at random) and a rectangle drawn on it,
+        # saved with its copies updated: the block keeps the layer, the project has it (its
+        # own settings when it had one), every copy draws the rectangle on that layer in its
+        # color and its other pieces on the copy's layer; one Undo puts the block back
+        from unittest import mock
+        name = "BATTERY AIRGAPS"
+        if not any(e.block_name == PIECES for sh in p.sheets for e in sh.inserts()) or \
+                rnd.random() < 0.3:
+            win.library_panel.insertRequested.emit(lib.get("symbol", PIECES), {})
+            if v.cmd is not None:
+                v.input_text(fmt(pt()))
+            finish()
+        had = p.layers[name].to_dict() if name in p.layers else None
+        d = win.edit_block("symbol", PIECES)
+        if d is None:
+            return
+        bp = d.view.project
+        bs = d.view.sheet()
+        plot = rnd.random() < 0.5
+        with bp.edit("Layer") as ed:
+            if name in bp.layers:
+                ed.layer(name, bp.layers[name].to_dict(), M.Layer(name, "#00c000",
+                                                                  plot=plot).to_dict())
+            else:
+                ed.layer(name, None, M.Layer(name, "#00c000", plot=plot).to_dict())
+        old = [e for e in bs.entities.values() if e.layer == name]
+        with bp.edit("Draw") as ed:
+            for e in old:
+                ed.remove(bs, e.id)
+            c = next(e for e in bs.entities.values() if isinstance(e, M.Circle))
+            r = c.radius * 2.0
+            x, y = c.center
+            ed.add(bs, M.Polyline([(x - r, y - r), (x + r, y - r), (x + r, y + r), (x - r, y + r)],
+                                  True, layer=name))
+        steps = len(p.undo_stack)
+        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+            assert win.save_block(), "Save block failed"
+        if win.doc() is not None and win.doc().view.project is not p:
+            return
+        defn = p.blocks.get(M.project_block(p, PIECES, "symbol").name
+                            if M.project_block(p, PIECES, "symbol") else PIECES)
+        assert defn is not None and defn.layers.get(name, {}).get("plot", True) is plot, \
+            "the block didn't keep its layer %s (Print %s): %r" % (
+                name, plot, defn.layers if defn is not None else None)
+        want = had if had is not None else M.Layer(name, "#00c000", plot=plot).to_dict()
+        assert name in p.layers and p.layers[name].to_dict() == want, \
+            "the project's layer %s: %r, wanted %r" % (
+                name, p.layers[name].to_dict() if name in p.layers else None, want)
+        for sh in p.sheets:
+            for e in sh.inserts():
+                if e.defn is not defn:
+                    continue
+                got = sorted((type(w).__name__, w.layer) for w in e.world_entities()
+                             if isinstance(w, (M.Line, M.Circle, M.Polyline)))
+                assert got == sorted([("Circle", e.layer), ("Line", e.layer),
+                                      ("Polyline", name)]), \
+                    "a copy of %s draws its pieces on %r (copy on %s)" % (PIECES, got, e.layer)
+                assert next(w for w in e.world_entities()
+                            if isinstance(w, M.Polyline)).color is None, \
+                    "a piece on the block's layer isn't ByLayer"
+                BC.CHECKED["a block's piece on a layer of its own, on its copies"] += 1
+        if had is None and len(p.undo_stack) > steps:
+            p.undo()
+            assert name not in p.layers, "Undo left the block's layer in the project"
+            p.redo()
+            BC.CHECKED["a block's layer added with it, undone with it"] += 1
+
     RAILFP = "Battery rail point"
     lib.save_block(M.BlockDef(RAILFP, "footprint",
                               [M.Polyline([(0, 0), (1, 0), (1, 2), (0, 2)], True)],
@@ -14051,7 +14131,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_redo, 4), (op_print, 2), (op_print_revision, 2), (op_rev_highlight, 2), (op_window, 2), (op_update_blocks, 1),
              (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_layer_where_used, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
-             (op_same_name, 3), (op_lock_file, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
+             (op_same_name, 3), (op_lock_file, 1), (op_block_layers, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_dash_poly_side, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_cable_mark, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
              (op_circuit, 3), (op_symbol_standard, 2), (op_strips, 4), (op_panel_wiring, 6),
@@ -14441,7 +14521,16 @@ def mixed_project(win):
                                         {"attr": "BATFLA", "pos": [0.0, -0.3], "height": 0.08,
                                          "stack": True},
                                         {"attr": "BATKW", "pos": [0.0, -0.45], "height": 0.08,
-                                         "stack": True}]))
+                                         "stack": True}],
+                                    # (0.38.4) and its air gaps on a layer of its own that
+                                    # doesn't print
+                                    entities=list(fp0["entities"]) + [
+                                        M.Polyline([(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0),
+                                                    (-1.0, 1.0)], True,
+                                                   layer="BATTERY GAPS").to_dict()],
+                                    layers={"BATTERY GAPS": {"name": "BATTERY GAPS",
+                                                             "color": "#00c000",
+                                                             "plot": False}}))
     with p.edit("a footprint with sized label lines") as ed:
         ed.block(fpd)
         fpi = ed.add(panel, M.Insert(fpn, (20, 20), defn=p.blocks[fpn],
@@ -14459,6 +14548,8 @@ def mixed_project(win):
     # (Dec 8 2026: a joined line, its block's pattern filled from the copy's own values)
     assert dict(fpi.label_texts())["NETIP"].text == "192.168.10.21"
     assert [a[0] for a in fpi.attr_spots()][-2:] == ["BATFLA", "BATKW"]
+    assert not p.layers["BATTERY GAPS"].plot and any(
+        w.layer == "BATTERY GAPS" for w in fpi.world_entities())
     # (its part number placed by its block, Edit block's label line spots: turned with it)
     assert G.dist(dict(fpi.label_texts())["cat"].pos, (20.5, 20.25)) < 1e-9
     # (0.31.1) three terminals of a strip butted side by side: its tag once over them, a number
