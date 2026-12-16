@@ -6,6 +6,29 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.38.4
+
+**New**
+- Layers inside blocks: a block's pieces drawn on a layer of their own keep it in every copy,
+  so a footprint can carry a non-printing layer (air gaps, clearances): turn off that layer's
+  Print in Layers... and it shows on screen but not on paper. Pieces on layer 0 still take the
+  copy's layer.
+- Import layers: Layers... (and Project properties, Wire layers) has an Import... button that
+  brings layers from another project or template, wire layers included. Tick the ones you
+  want; your own On and Locked settings are kept, and one Undo takes it back.
+
+## 0.38.3
+
+**New**
+- Contact blocks and auxiliary contacts are on the bill of materials: a contact with a catalog
+  number of its own (an E-stop's 800F-X10 and 800F-X01 blocks, a contactor's 100-FA11) gets a
+  line of its own, grouped by catalog number, with its device's tag and what it goes on
+  ("for 800FM-MT44"). Contacts with no catalog number stay part of their device.
+- A part can say how many contacts it gives (Contacts in one part), so a 100-FA11 used for an
+  NO and an NC on one contactor counts as one block.
+- A contact block placed with no part takes the last one's (said on the command line), and
+  Check project lists contact blocks with no catalog number.
+
 ## 0.38.2
 
 **New**

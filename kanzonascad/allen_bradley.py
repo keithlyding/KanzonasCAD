@@ -394,10 +394,10 @@ def ab_footprints():
 
 
 # ---- parts ---------------------------------------------------------------------------------
-def _part(cat, description, symbol="", footprint="", notes="", id=None):
+def _part(cat, description, symbol="", footprint="", notes="", id=None, contacts=""):
     return Part(id or "ab-" + cat.lower(), builtin=True, manufacturer=AB, catalog=cat,
                 description=description, symbol=symbol, footprint=footprint,
-                notes=(notes + ". " if notes else "") + CHECK)
+                notes=(notes + ". " if notes else "") + CHECK, contacts=contacts)
 
 
 def ab_parts():
@@ -414,9 +414,9 @@ def ab_parts():
         P.append(_part(cat, "Contactor, %d A (AC-3), 120V AC coil, %s" % (amps, aux),
                        "Contactor coil", fp, "Coil code D: 120V 60 Hz"))
     P.append(_part("100-FA11", "Auxiliary contact block for 100-C, 1 N.O. 1 N.C., front mount",
-                   "Contact NO"))
+                   "Contact NO", contacts="2"))
     P.append(_part("100-FA20", "Auxiliary contact block for 100-C, 2 N.O., front mount",
-                   "Contact NO"))
+                   "Contact NO", contacts="2"))
     # Bulletin 140M-C2E motor protection circuit breakers by current range
     for cat, lo, hi in (("140M-C2E-B25", 1.6, 2.5), ("140M-C2E-B40", 2.5, 4.0),
                         ("140M-C2E-B63", 4.0, 6.3), ("140M-C2E-C10", 6.3, 10.0),
@@ -425,7 +425,7 @@ def ab_parts():
                        "Motor protection circuit breaker 3-pole", "Motor protector (DIN)",
                        "Set its dial to the motor's full-load amps"))
     P.append(_part("140M-C-AFA11", "Auxiliary contact for 140M-C, 1 N.O. 1 N.C., front mount",
-                   "Contact NO"))
+                   "Contact NO", contacts="2"))
     # E300 electronic overload relays: a sensing module chosen for the motor's current
     P.append(_part("", "E300 electronic overload relay (Bulletin 193), its sensing module "
                        "chosen for the motor's full-load amps",

@@ -869,6 +869,30 @@ def is_child(e):
     return isinstance(e, Insert) and d is not None and d.kind == "symbol" and d.role == "child"
 
 
+def is_contact_block(e):
+    """A pushbutton's or selector switch's contact block (a contact whose device is a PB or SS,
+    normally open or closed): bought as a part of its own, unlike a relay's contacts, which
+    are the relay's."""
+    d = getattr(e, "defn", None)
+    return is_child(e) and d.prefix in ("PB", "SS") and d.contact in ("NO", "NC")
+
+
+def last_contact_part(project, block):
+    """The manufacturer, catalog number, description and contacts per part
+    ({"MFR", "CAT", "DESC", "CONTACTS"}) of the newest contact block of this block that has a
+    catalog number, or None: what the next one placed starts with (the owner, Dec 15 2026,
+    asking for a catalog number as a contact block is placed; filled in, not asked)."""
+    best = None
+    for s in project.sheets:
+        for e in s.inserts():
+            if e.block_name == block and is_child(e) and (e.attrs.get("CAT") or "").strip() \
+                    and (best is None or e.id > best.id):
+                best = e
+    if best is None:
+        return None
+    return {k: best.attrs[k] for k in ("MFR", "CAT", "DESC", "CONTACTS") if best.attrs.get(k)}
+
+
 def _terminal_block(defn):
     from .panelwiring import terminal_block
     return terminal_block(defn)

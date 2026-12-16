@@ -810,6 +810,9 @@ connector, male (pins)</b> and <b>female (sockets)</b>, <b>M12 4-pin D-coded con
 footprint of its gender (<b>Assign part...</b> on a placed connector says which it is).
 Assign part... offers them for the devices of their symbols. A built-in part
 can't be deleted; changed (double-click it), your copy takes its place.</li>
+<li><b>Contacts in one part</b> (a part's window): how many contacts one of the part gives, 1
+unless set. An auxiliary block with 1 N.O. and 1 N.C. gives 2, and the bill of materials counts
+a device's contacts of the part by it.</li>
 <li><b>A symbol and a footprint with the same name</b> (a starter's schematic symbol and its
 panel footprint, both "Starter") stay apart in a project: placed from the Library, made with
 Make block, brought in by Import I/O list or pasted, the one that comes second is kept as
@@ -1546,6 +1549,11 @@ a tag such a contact or footprint holds: a new device, Renumber sheet, Update nu
 renumbered, copies and the parts of a UDT skip it (CR601's contacts left, the next relay is
 CR602), so a leftover contact never ends up on a device it wasn't drawn for. Erase the
 contacts too, or link them elsewhere (Belongs to), and the tag is free again.</li>
+<li><b>A contact block's part</b>: a pushbutton or selector switch contact block placed with no
+part takes the part of the last one of its kind (a Pushbutton contact NO the last Pushbutton
+contact NO's: 800F-X10), and the command line says so. Double-click it to change it.</li>
+<li><b>The first of its kind</b>: with none placed yet, the command line says it has no catalog
+number. It is on the bill of materials once it has one.</li>
 </ul>
 <h3 id="contact-pin-numbers">Pin numbers</h3>
 <ul>
@@ -1937,7 +1945,9 @@ minimum; a source arrow with no destination.</li>
 <li><b>The enclosure</b> of a panel sheet is the largest closed outline (a closed polyline or a
 rectangle) drawn on a layer named PANEL, ENCLOSURE or BACKPANEL, in any case. A footprint
 touching its edge from inside is fine. A panel sheet with no such outline isn't checked.</li>
-<li><b>Information</b>: a device with no catalog number (its own CAT, or its symbol's).</li>
+<li><b>Information</b>: a device or a pushbutton's or selector switch's contact block with no
+catalog number (its own CAT, or its symbol's), so a contact block isn't left off the bill of
+materials.</li>
 <li><b>Text too small</b> is measured as it prints: a text's height on paper at its sheet's
 scale (0.4" drawn on a 1:4 sheet prints 0.1"). The minimum is 0.08" to start. A text inside
 a detail view's window that the detail view prints at the minimum or more isn't listed: it can
@@ -3894,7 +3904,8 @@ uses, once, with how many: one line per manufacturer and catalog number, with th
 description, the tags (CR1, CR2...) and the sheets they are on, smallest first, Roman pages
 before numbered ones (i, ii, 1, 2, 10; Panel materials lists its sheets the same way). A device and its panel
 footprint share a tag, so they are one part (the manufacturer, catalog number and description
-come from whichever has them); a contact belongs to its device and has no line of its own.
+come from whichever has them); a contact with no catalog number belongs to its device and has
+no line of its own.
 Only tagged parts are listed: a block without a tag (an off-sheet connector, a ground, a
 footprint placed with none) is not a part, while a device still waiting for its number (CR?)
 is. A strip's terminal footprints, tagged TB1 and numbered, are a part each (TB1-1,
@@ -3906,6 +3917,20 @@ the stock lengths to buy (Panel materials has their cuts). The lines are numbere
 leader's balloon (Leader, B) can show a part's item number on the panel. <b>Save as
 CSV or Excel...</b> writes it for a spreadsheet or a purchase order. Give parts their manufacturer and
 catalog number by double-clicking them, or through a part from the library.</li>
+<li><b>Contact blocks and auxiliary contacts</b>: those with a catalog number of their own (a
+pushbutton's 800F-X10 contact block, a contactor's 100-FA11 auxiliary block) are parts bought
+with their device. Each is on the line of its catalog number, with its device's tag once per
+part (PB1, PB1 for two blocks on PB1).</li>
+<li><b>What they go on</b>: a contact block's line says it in its description, "(for
+800FM-MT44)": its device's catalog number, else the device's description. One catalog number
+used on several devices lists each.</li>
+<li><b>Contacts in one part</b>: an auxiliary block with two contacts (100-FA11: 1 N.O. and
+1 N.C.) is one part. The bill of materials counts a device's contacts of a part by the part's
+<b>Contacts in one part</b> (its Part window; the built-in 100-FA11, 100-FA20 and 140M-C-AFA11
+say 2): an NO and an NC from one 100-FA11 on M1 are one part, and a third contact from it on
+M1 starts a second part.</li>
+<li><b>Another catalog number on a contact</b>: type one that isn't the part's and the contact
+counts as one part of its own again.</li>
 <li><b>Marked cables</b>: the cables named by <b>Cable marks</b> are listed by their type (Cable,
 4C 12AWG), with how many cables and their names as the tags. Their lengths aren't drawn, so
 they aren't counted: the pull list is where they're cut.</li>

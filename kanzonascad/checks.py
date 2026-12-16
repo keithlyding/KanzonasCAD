@@ -44,7 +44,7 @@ CHECKS = [
     ("overlap", "Footprints overlapping each other", WARNING),
     ("outside", "Footprints not wholly inside the enclosure", WARNING),
     ("small_text", "Text printing smaller than the minimum", WARNING),
-    ("no_catalog", "Devices without a catalog number", INFO),
+    ("no_catalog", "Devices and contact blocks without a catalog number", INFO),
 ]
 TITLES = {k: t for k, t, _l in CHECKS}
 
@@ -626,15 +626,19 @@ def _no_catalog(project, level):
     from . import tags
     for s in project.sheets:
         for e in s.inserts():
-            if not tags.is_device(e):
+            block = tags.is_contact_block(e)
+            if not tags.is_device(e) and not block:
                 continue
             t = (e.attrs.get("TAG") or "").strip().upper()
             if not t or "?" in t:
                 continue
             cat = (e.attrs.get("CAT") or "").strip() or (getattr(e.defn, "catalog", "") or "")
             if not cat.strip():
-                yield Problem(level, "no_catalog", "Device %s has no catalog number" % t, s,
-                              _tag_box(e), (e.id,))
+                # (a contact block is bought on its own: listed so it isn't left off the bill
+                # of materials, the owner, Dec 15 2026)
+                yield Problem(level, "no_catalog", "%s %s has no catalog number" % (
+                    "Contact block (%s) of" % e.defn.contact if block else "Device", t), s,
+                    e.bbox() if block else _tag_box(e), (e.id,))
 
 
 def _short(text, n=24):

@@ -790,6 +790,28 @@ nobody understands).
     revision cell highlighted on a sheet's first paper print at a new revision, five colors in
     turn, a project setting on for every project (the owner's choice), PDF files never (the
     owner's choice); ezdwg 0.24.0 (#282).
+  - **Contact blocks on the bill of materials** (0.38.3; the owner, Dec 15 2026, after Benji's
+    email about a 4-pole disconnect: "If I have an e-stop with multiple contact blocks attached
+    to it, I need to know which ones I need to buy"): a contact with a catalog number is a part,
+    grouped by catalog number with what it goes on (the owner's choice: both); Contacts in one
+    part for blocks of two contacts; a contact block takes the last one's part; Check project
+    lists blocks with none.
+  - **Next, from Benji's email** (the owner, Dec 15 2026: "go ahead with the list... let's just
+    get it done"), in this order:
+    1. **Add part** (0.39): extra parts on a device, a row each (catalog number, quantity), in
+       the window where its part is picked, kept simple ("AutoCAD Electrical ... has a really
+       big learning curve ... How do we make this intuitive?"); an extra part may have a
+       footprint, placed on the panel under the device's tag (Benji's 194R-30-NJ 4th pole);
+       the rest not drawn (handle, shaft, terminal shields). Both ways the owner named: a
+       4-pole symbol with two footprints, or the add-on drawn as a contact of DS1.
+    2. **Layers kept inside blocks** (0.38.4; Benji's non-printing Airgaps layer, the
+       manufacturer's clearances): a block's pieces on a named layer keep it, in every copy,
+       the block editor and DXF; the layer comes into the project with the block, and the
+       per-layer Print switch then hides it from prints. Layer 0 pieces still take the copy's.
+    3. **Import layers from another project or template** (0.38.4; the owner: wire layers made
+       in one project wanted in every new one; AutoCAD Electrical's wire type Import): Layers...
+       (and Wire layers) Import..., a list of the file's layers ticked to bring in, new or
+       different here, a layer's On and Locked kept as this project has them, one Undo step.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the
