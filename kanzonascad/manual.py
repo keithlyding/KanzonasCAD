@@ -305,7 +305,9 @@ footprint), and <b>Terminal wire label height</b> (see Panel wiring).</li>
 that hasn't one of its own (WIRES to start); <b>A sheet starts on</b>, the wire layer a sheet
 starts on (see Colors and layers); and the project's wire layers in a list, as in
 Layers...: <b>New</b> makes a wire layer of any name (CONTROL, say), <b>Add preset...</b> adds
-the 480 V, 120 V, 24 VDC and Ethernet ones, and Rename, Color..., Delete, the gauge (AWG), wire
+the 480 V, 120 V, 24 VDC and Ethernet ones, <b>Import...</b> brings in the wire layers of
+another project or a template (as Import... in Layers..., listing only its wire layers), and
+Rename, Color..., Delete, the gauge (AWG), wire
 color, Gauge shown and Named by device (Yes: its wires numbered by the devices they connect,
 as Ethernet cables) work as in Layers.... Changes in the list are made at once (Undo takes
 them back), even if you then click Cancel. Drag a divider between the column titles to widen
@@ -327,6 +329,16 @@ each. Pick one and click <b>Go</b> (or double-click it): Layers closes and that 
 shown, zoomed to those objects, with them selected (the title block opens in its own tab, as
 Edit title block does). A layer that is off is turned on first (Undo turns it off again); a
 locked layer's objects are shown but not selected.</li>
+<li><b>Import...</b> (in Layers...): brings in layers from another project or a template (the
+wire layers you made in your last job, say). Pick the project file: it lists that file's
+layers, each marked New, Different here or The same already. Tick the ones to bring in (the
+new ones are ticked to start; Tick all and Untick all do them all), then click
+<b>Import</b>.</li>
+<li><b>A layer you have already</b>: ticked, it takes that file's color, line type, Print,
+gauge, wire color, Gauge shown and Named by device; it stays on or off and locked or unlocked
+as it is here. One that is the same already can't be ticked. Layer 0 is never imported.</li>
+<li><b>Undo</b> takes the whole import back in one step. Objects are never changed, but those
+on a layer that took new settings show its new color and line type.</li>
 </ul>
 
 <h2 id="colors-and-layers">Colors and layers</h2>
@@ -4525,6 +4537,9 @@ KanzonasCAD's own settings.</li>
 (one per customer, say).</li>
 <li>A new project from a template is untitled: Save asks where to put it, and the template file
 is never changed by it. To change a template, open it like any project, change it and Save.</li>
+<li><b>Layers into a project you have already</b>: <b>Import...</b> in Layers... (or in
+Project properties, Wire layers) brings in the layers of a template or any other project,
+those you tick (see Layers...).</li>
 <li><b>Edit &gt; Options...</b>, Files, shows which template new projects start from;
 <b>Built-in</b> goes back to KanzonasCAD's own settings.</li>
 </ul>
