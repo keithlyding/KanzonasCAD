@@ -4890,7 +4890,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # (the wire just drawn taps nothing: its tap is one level down, the first: -1, a
             # or -a as the tap's own style says, else its sheet's, else the project's)
             style = tap[0].tap_style or s.tap_style or p.settings.get("tap_style") or "-1"
-            want = {"same": main.num, "suffix": main.num + style}
+            # (the first ending no other wire holds: the sweep, 0.39, seed 12808, step 2858,
+            # 2004a locked on two wires of page 2, the tap off a new 2004 was 2004b)
+            held = {x.num for sh in p.sheets for x in sh.wires()
+                    if x.num and x.num_lock and x.id != tap[0].id}
+            i = 0
+            while main.num + wirenums.tap_suffix(style, i) in held:
+                i += 1
+            if i:
+                BC.CHECKED["tap numbered past an ending another wire holds"] += 1
+            want = {"same": main.num, "suffix": main.num + wirenums.tap_suffix(style, i)}
             if how == "own":
                 assert tap[0].num != main.num, "a tap with its own number: %s, %s" % (
                     tap[0].num, main.num)
