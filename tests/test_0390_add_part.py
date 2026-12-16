@@ -122,6 +122,12 @@ class AddPartModelTest(unittest.TestCase):
         self.assertEqual(self.titles("lost_device"),
                          ["Footprint DS201 (194R-30-NJ): DS201 has no part 194R-30-NJ"])
         self.assertEqual([e.id for _s, e, _t, _c in addparts.lost(self.p)], [f.id])
+        # (framed orange on its panel sheet with the footprints of no device: the sweep, 0.39,
+        # seed 11907, step 1659)
+        from kanzonascad import missing_fp
+        sh = next(x for x in self.p.sheets if f.id in x.entities and x.entities[f.id] is not None
+                  and x.kind == "panel")
+        self.assertIn(sh.entities[f.id].bbox(), missing_fp.marks(self.p, sh))
         # (still bought: a part of its own on the bill of materials until it's sorted out)
         self.assertEqual(self.line("194R-30-NJ")["qty"], 1)
 

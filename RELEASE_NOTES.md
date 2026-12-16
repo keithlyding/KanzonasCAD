@@ -19,6 +19,10 @@ build fails without them.
   whose part was taken off.
 - A library part has the same table, so a disconnect part brings its extra parts with it.
 
+**Fixed**
+- Locking the number of a distribution block's output (1103A) or a tap (1103-1) no longer
+  renumbers the wire feeding it and takes the lock off.
+
 ## 0.38.4
 
 **New**

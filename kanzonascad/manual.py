@@ -854,8 +854,8 @@ footprint.</li>
 <li><b>Not a duplicate</b>: a device's own footprint and its parts' footprints are one each.
 Check project calls it a duplicate only when two footprints draw the same thing (two of the
 device, or two of one part).</li>
-<li><b>A part taken off</b>: its footprint stays, listed by Check project under Footprints
-with no schematic device ("Footprint DS201 (194R-30-NJ): DS201 has no part 194R-30-NJ"), and
+<li><b>A part taken off</b>: its footprint stays, framed orange as a footprint of no device
+and listed by Check project under Footprints with no schematic device ("Footprint DS201 (194R-30-NJ): DS201 has no part 194R-30-NJ"), and
 counted on its own on the bill of materials until you delete it or add the part back.</li>
 <li><b>Drawn as a contact instead</b>: the 4th pole can also be the disconnect's contact on
 the schematic, with a catalog number of its own. It is then on the bill of materials as a
