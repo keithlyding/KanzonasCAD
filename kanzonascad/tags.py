@@ -550,6 +550,20 @@ def fix_sheet(ed, project, sheet, letters=False):
     return changed
 
 
+def fix_sheets(ed, project, sheets):
+    """fix_sheet on each of sheets, in order; and, when that left a device with no tag for want
+    of a free count (project.tags_full), once more: a device on a later sheet that held a
+    count of another page (LT93 on page 34, its tag of a page in Roman numerals) gave it up
+    when its own sheet's turn came, after the earlier sheets' devices found none free (the
+    sweep, 0.39, seed 13006, step 1432). Returns how many changed."""
+    full = set(project.tags_full)
+    n = sum(fix_sheet(ed, project, s) for s in sheets)
+    if n and project.tags_full - full:
+        project.tags_full = full        # (asked about only if the second pass finds none)
+        n += sum(fix_sheet(ed, project, s) for s in sheets)
+    return n
+
+
 def _program_tag(project, e, width, page):
     """(prefix, page, count) of device e's tag when numbering gave it (unlocked, made as the
     project's tags are: prefix, page, its sheet's, and width digits), (prefix, None, None) when

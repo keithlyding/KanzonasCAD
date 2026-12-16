@@ -6889,8 +6889,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if value and alone:
             bb = got.bbox()
             k = 3.0 * s.k()
-            near = [t[2] for t in xrefs.shown(p, s) if bb[0] - k <= t[0] <= bb[2] + k and
-                    bb[1] - k <= t[1] <= bb[3] + k]
+            # (by the text as drawn, not its middle: a long one turned up a wire running up
+            # and down starts past the arrow's tip and is centered far up it; the sweep,
+            # 0.39, seed 13010, step 2806)
+            near = [t[2] for t in xrefs.shown(p, s)
+                    for tb in [xrefs.text_item(t).bbox()]
+                    if tb[0] <= bb[2] + k and tb[2] >= bb[0] - k and
+                    tb[1] <= bb[3] + k and tb[3] >= bb[1] - k]
             assert any(value in t for t in near), "an arrow going outside doesn't show %r " \
                 "(%r beside it)" % (value, near)
             lost = [x for x in checks.run(p, only={"lost_source"}) if x.sheet is s and

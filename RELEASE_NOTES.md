@@ -38,6 +38,10 @@ build fails without them.
 - Number tags automatically, down then across: devices one over the other at the same place
   along a ladder rung are numbered top first (they went in the order they were drawn, and
   an Undo could turn them around).
+- Update numbers and cross-references, keeping tags, on several sheets: a device left with
+  no tag because its page's counts were all taken now gets one freed on a later sheet in the
+  same step (a device there moved to its own page's tag), and the window no longer asks
+  about more digits then.
 
 ## 0.38.4
 
