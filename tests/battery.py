@@ -10239,8 +10239,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         auto = bool(p.settings.get("tags_auto"))
 
         def untagged():
+            # (but one locked with no tag before the step: numbering leaves a locked tag as it
+            # is, blank too; the sweep, 0.39, seed 12903, step 2609: a pilot light of the
+            # page locked blank, two without a tag after No)
             return [eid for eid in mine if eid in s.entities and
-                    "TAG" not in s.entities[eid].attrs]
+                    "TAG" not in s.entities[eid].attrs and
+                    not before.get((s.id, eid), (None, False))[1]]
         assert len(new) == 1 and len(asked_digits) == n_asked + (0 if declined else 1), \
             "the 100th %s: asked %d times" % (pre, len(asked_digits) - n_asked)
         BC.CHECKED["tag digits: the 100th asks once" if not declined else
