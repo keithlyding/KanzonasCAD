@@ -11287,6 +11287,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # out: the build's seed 723)
         from kanzonascad.reports import terminal_poles, pole_numbers
         made = set()
+        fed_by = {}         # (an output found: the number it was numbered from)
 
         def through(n, m, t):
             # (numbered: the first wire's number and the last terminal's, 2011-4 off TB903-4
@@ -11294,10 +11295,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # its taps or outputs)
             if not t or not re.fullmatch(r".+-" + re.escape(t) + r"[a-z]*", n):
                 return False
-            if deeper(m, n):
+            if deeper(m, n) and fed_by.get(m, n) == n:
                 # (m numbered off n: n feeds it, never the other way; 106-1 into TB101-1,
                 # 106-1-1 out, the terminal's number the tap's own: the build's seed 794,
-                # step 24)
+                # step 24. Unless m is an output found already, numbered from another: 114
+                # into TB6-11, 114-11 out into TB1-1, 114-1 out, "114-11" only reading as
+                # 114-1's; the sweep, 0.39, seed 12507, step 49)
                 return False
             base = n[:n.rindex("-" + t)]
             # (or an output of base already found, whatever its terminal's number: 219 into
@@ -11352,10 +11355,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
                             here = {w.num for w in sw if w.num for n in pole
                                     if n in at and w.touches(at[n], 1e-6)}
                             for n in here - made:
-                                if any(n != m and (deeper(n, m) or through(n, m, t))
-                                       and not meet(sw, n, m, here) for m in here):
-                                    made.add(n)
-                                    grown = True
+                                for m in here:
+                                    if n != m and (deeper(n, m) or through(n, m, t)) \
+                                            and not meet(sw, n, m, here):
+                                        made.add(n)
+                                        if t and re.fullmatch(
+                                                r".+-" + re.escape(t) + r"[a-z]*", n):
+                                            fed_by[n] = n[:n.rindex("-" + t)]
+                                        grown = True
+                                        break
                 # (0.36.12: terminals jumpered together counting off their feeder, 197 into
                 # TB3-1, 197-a out of it and 197-b out of TB3-3 on its jumper: an output of
                 # the jumper, though the feeder isn't on its terminal, seed 36125, step 99)
