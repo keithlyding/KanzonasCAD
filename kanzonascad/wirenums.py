@@ -2815,22 +2815,30 @@ def page_bounds(project, sheet):
     return out
 
 
+_IN = 1e-9
+
+
 def _onto_page(t, page, tb):
     """The label t slid the least way onto the page and off the title block, when no spot
     along its wire is (a label longer than the room beside its wire: the sweep, 0.39, seed
     12409, step 1544, texts sized for 1:12 on a 1:2 sheet, an 11" label 2.6" in from the edge,
     half of it off the sheet). Where it can't fit, its left or bottom edge at the page's."""
     x0, y0, x1, y1 = t.bbox()
-    dx = page[0] - x0 if x0 < page[0] or x1 - x0 > page[2] - page[0] else \
-        min(0.0, page[2] - x1)
-    dy = page[1] - y0 if y0 < page[1] or y1 - y0 > page[3] - page[1] else \
-        min(0.0, page[3] - y1)
+    # (each slide goes _IN further, so that rounding the moved box can't leave it a hair
+    # outside: on Windows' letter widths one came to rest at 0.6249999999999996, the border
+    # at 0.625, and off_page still found it off the page)
+    dx = page[0] - x0 + _IN if x0 < page[0] or x1 - x0 > page[2] - page[0] else \
+        min(0.0, page[2] - x1 - _IN)
+    dy = page[1] - y0 + _IN if y0 < page[1] or y1 - y0 > page[3] - page[1] else \
+        min(0.0, page[3] - y1 - _IN)
     x0, y0, x1, y1 = x0 + dx, y0 + dy, x1 + dx, y1 + dy
     if tb is not None and x0 < tb[2] and x1 > tb[0] and y0 < tb[3] and y1 > tb[1]:
         # (onto the title block: above it, else left of it, whichever moves it less and
         # stays on the page)
-        ways = [(abs(tb[3] - y0), 0.0, tb[3] - y0) if tb[3] + (y1 - y0) <= page[3] else None,
-                (abs(x1 - tb[0]), tb[0] - x1, 0.0) if tb[0] - (x1 - x0) >= page[0] else None]
+        ways = [(abs(tb[3] - y0), 0.0, tb[3] - y0 + _IN)
+                if tb[3] + (y1 - y0) + _IN <= page[3] else None,
+                (abs(x1 - tb[0]), tb[0] - x1 - _IN, 0.0)
+                if tb[0] - (x1 - x0) - _IN >= page[0] else None]
         ways = [w for w in ways if w is not None]
         if ways:
             _d, ex, ey = min(ways)

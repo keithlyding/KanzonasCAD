@@ -82,6 +82,22 @@ class GaugeLabelOnPageTest(unittest.TestCase):
         for b in boxes:
             self.assertTrue(self.inside(b, page), (b, page))
 
+    def test_slid_wholly_onto_the_page_whatever_the_rounding(self):
+        # (0.39's Windows build: a label slid onto the page came to rest at
+        # 0.6249999999999996, the border at 0.625, so off_page still found it off the page)
+        import random
+        page = self.s.zone_frame()
+        rnd = random.Random(39)
+        for _ in range(2000):
+            t = M.Text((page[0] - rnd.uniform(0.0, 3.0), rnd.uniform(page[1] + 1, page[3] - 1)),
+                       "14 AWG BLU/WHT, BLU" * rnd.randint(1, 3), rnd.uniform(0.08, 0.4),
+                       align=rnd.choice(("left", "center", "right")), valign="middle")
+            if t.bbox()[2] - t.bbox()[0] >= page[2] - page[0]:
+                continue
+            moved = wirenums._onto_page(t, page, None)
+            self.assertFalse(wirenums.off_page(moved.bbox(), page, None),
+                             (t.pos, moved.bbox(), page))
+
 
 if __name__ == "__main__":
     unittest.main()
