@@ -6,6 +6,43 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.39
+
+**New**
+- Extra parts (Add part): a device's attributes window (double-click it) has a table of the
+  parts bought with it that its symbol doesn't draw, such as a disconnect's 4th pole, handle,
+  shaft, terminal shields and fuses. Each goes on the bill of materials under the device's
+  tag, with its quantity.
+- Tick Footprint for a part drawn on the panel. Insert offers the device when you place a
+  footprint of that catalog number, or type the device's tag; the footprint shows the
+  device's tag. Check project lists a ticked part with no footprint yet, and a footprint
+  whose part was taken off.
+- A library part has the same table, so a disconnect part brings its extra parts with it.
+
+**Fixed**
+- Locking the number of a distribution block's output (1103A) or a tap (1103-1) no longer
+  renumbers the wire feeding it and takes the lock off.
+- A contact block or extra part on the bill of materials now says "for" the device's catalog
+  number when that number is on the device's panel footprint only (it said "for E-Stop", the
+  description, beside the device's own 800T line).
+- A wire gauge label too long for the room beside its wire (on a sheet whose text is sized
+  for a bigger scale) is now moved onto the sheet instead of running off its edge.
+- Fit now counts a text set to keep its printed size in a project whose text keeps its size
+  in the drawing: such a text grew at the new scale and could run past the border.
+- Report sheet now says how many pages the report took once the pages after it were
+  renumbered (it could say 7 for a list drawn on 10).
+- Two wires of different sizes drawn exactly over each other each keep their own gauge
+  label: both labels named the same wire, so Scoot could move the wrong one.
+- A symbol's text size typed in Properties as its size on the drawing is now kept as typed
+  on a sheet whose text keeps its size in the drawing (it could be kept at a third of it).
+- Number tags automatically, down then across: devices one over the other at the same place
+  along a ladder rung are numbered top first (they went in the order they were drawn, and
+  an Undo could turn them around).
+- Update numbers and cross-references, keeping tags, on several sheets: a device left with
+  no tag because its page's counts were all taken now gets one freed on a later sheet in the
+  same step (a device there moved to its own page's tag), and the window no longer asks
+  about more digits then.
+
 ## 0.38.4
 
 **New**

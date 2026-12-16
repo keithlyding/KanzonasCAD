@@ -228,7 +228,10 @@ def footprints(project):
                 continue
             tag = (e.attrs.get("TAG") or "").strip().upper()
             if tag and "?" not in tag:
-                by.setdefault(tag, []).append((s, e))
+                # (a device's extra part's footprint, its 4th pole: one of its own beside the
+                # device's, "CR201 (194R-30-NJ)"; addparts.py)
+                addon = (e.attrs.get("ADDON") or "").strip().upper()
+                by.setdefault("%s (%s)" % (tag, addon) if addon else tag, []).append((s, e))
     got = {t: v for t, v in by.items() if len(v) > 1}
     _cache["fp_sig"], _cache["fp"] = sig, got
     return got

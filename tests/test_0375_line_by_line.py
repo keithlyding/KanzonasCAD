@@ -80,6 +80,22 @@ class LineByLineTest(unittest.TestCase):
         self.assertEqual(self.by_count(devs),
                          ["r1_left", "r1_right", "r2_left", "r2_right", "next_r1"])
 
+    def test_one_over_the_other_on_a_rung_the_higher_first(self):
+        # (the sweep, 0.39, seed 12810, step 767: devices stacked at one place along a rung
+        # were numbered in the order they happened to be in, bottom first after an undo; the
+        # higher first, whichever was drawn first)
+        with self.p.edit("Project properties") as ed:
+            ed.project_settings({"number_order": "down"})
+        with self.p.edit("ladders") as ed:
+            ed.add(self.s, M.Ladder((1.5, 9.0), (6.5, 9.0), rungs=8, spacing=0.5))
+        for spots in ({"low": (2.5, 8.9), "high": (2.5, 9.2)},
+                      {"high": (4.5, 9.2), "low": (4.5, 8.9)}):
+            for e in list(self.s.inserts()):
+                with self.p.edit("clear") as ed:
+                    ed.remove(self.s, e.id)
+            devs = self.coils(spots)
+            self.assertEqual(self.by_count(devs), ["high", "low"], spots)
+
     def test_down_without_a_ladder_goes_down_each_column(self):
         with self.p.edit("Project properties") as ed:
             ed.project_settings({"number_order": "down"})

@@ -149,9 +149,12 @@ def marks(project, sheet):
     "Orange is for non existent"); none when the marks are off."""
     if not marks_on(project):
         return []
-    from . import dupes
+    from . import addparts, dupes
+    # (and an extra part's footprint whose part its device no longer has, Add part: Check
+    # project lists it with them; the sweep, 0.39, seed 11907, step 1659)
     return [e.bbox() for e in find(project).by_sheet.get(sheet.id, ())] + [
-        e.bbox() for s, e, _t, _w in dupes.lost_footprints(project) if s is sheet]
+        e.bbox() for s, e, _t, _w in dupes.lost_footprints(project) if s is sheet] + [
+        e.bbox() for s, e, _t, _c in addparts.lost(project) if s is sheet]
 
 
 def describe(n):

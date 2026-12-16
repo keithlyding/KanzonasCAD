@@ -2624,8 +2624,9 @@ def bom_dialog(parent, project, folder):
         t.resizeColumnsToContents()
         empty.setVisible(not body)
         save.setEnabled(bool(body))
-    lay.addWidget(_gray("A device and its panel footprint share a tag: one part. Contacts are "
-                        "their device's. Rail and duct: the stock lengths to buy (Panel "
+    lay.addWidget(_gray("A device and its panel footprint share a tag: one part. Contacts with "
+                        "no catalog number of their own are their device's. Rail and duct: "
+                        "the stock lengths to buy (Panel "
                         "materials has their cuts). Item numbers follow this list: a leader's "
                         "balloon (LE, B) can show them."))
     box = QDialogButtonBox(QDialogButtonBox.Close)

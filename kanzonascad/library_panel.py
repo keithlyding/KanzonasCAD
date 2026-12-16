@@ -426,7 +426,10 @@ class LibraryPanel(QWidget):
                 QMessageBox.information(self, "Insert part", "This part's %s (%s) isn't in the "
                                         "library." % (which, name or "none"))
                 return
-            self.insertRequested.emit(defn, part.attrs())
+            attrs = part.attrs()
+            if which == "footprint":
+                attrs.pop("ADDPARTS", None)     # (its extra parts are its device's)
+            self.insertRequested.emit(defn, attrs)
             return
         defn = self.library.get(kind, key)
         if defn is not None:
@@ -525,8 +528,13 @@ def part_dialog(parent, library, part=None, symbol=None, footprint=None, manufac
     form.addRow("Panel footprint", fp)
     form.addRow("Contacts in one part", per)
     form.addRow("Notes", notes)
+    from . import addparts
+    from .addparts_ui import ExtraPartsTable
+    extra = ExtraPartsTable(addparts.read({addparts.KEY: p.extras}), library, dlg)
+    form.addRow(extra)
     form.addRow(_hint("Placing the part's symbol or footprint fills in its manufacturer, "
-                      "catalog number and description (for the bill of materials)."))
+                      "catalog number and description (for the bill of materials), and its "
+                      "extra parts."))
     form.addRow(_buttons(dlg))
     while True:
         if dlg.exec() != QDialog.Accepted:
@@ -539,6 +547,7 @@ def part_dialog(parent, library, part=None, symbol=None, footprint=None, manufac
     p.symbol, p.footprint = sym.currentData(), fp.currentData()
     p.notes = notes.toPlainText().strip()
     p.contacts = str(per.value()) if per.value() > 1 else ""
+    p.extras = addparts.written({}, extra.parts()).get(addparts.KEY, "")
     return p
 
 
@@ -970,7 +979,7 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
     the attributes not to show on this copy (its "Shown on the drawing" boxes); for a
     footprint also "label_sizes", its label lines' own sizes, and "sizes_all": whether the
     sizes changed go to others too (the other footprints selected with it)."""
-    from . import missing_fp, tags
+    from . import addparts, missing_fp, tags
     dlg = QDialog(parent)
     dlg.setWindowTitle("%s: attributes" % ins.block_name)
     v = QVBoxLayout(dlg)
@@ -1292,6 +1301,11 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
     except (OSError, ValueError) as ex:
         v.addWidget(_hint("Couldn't read your library's parts: %s" % ex))
     part_id = [ins.attrs.get("PART", "")]
+    extra = None
+    if tags.is_device(ins):
+        # (Add part: what it is bought with, the owner, Dec 15 2026; addparts.py)
+        from .addparts_ui import ExtraPartsTable
+        extra = ExtraPartsTable(addparts.read(ins.attrs), library, dlg)
     if parts:
         v.addWidget(QLabel("Parts in your library for %s (double-click one to use it):"
                            % ins.block_name))
@@ -1311,11 +1325,18 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
                     edits[k].setText(val)
             part_id[0] = p.id
             part_id.append(got.get("CONTACTS", ""))
+            if extra is not None and got.get(addparts.KEY):
+                # (the part's extra parts with it: its 4th pole, handle, fuses...)
+                extra.table.setRowCount(0)
+                for x in addparts.read(got):
+                    extra.add(x)
         lst.itemDoubleClicked.connect(use)
         v.addWidget(lst)
     else:
         v.addWidget(_hint("No part in your library links to %s yet (Library panel, Parts, "
                           "New part...)." % ins.block_name))
+    if extra is not None:
+        v.addWidget(extra)
     v.addWidget(_buttons(dlg))
     free_to_move(dlg)
     if dlg.exec() != QDialog.Accepted:
@@ -1395,6 +1416,8 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
             out["CONTACTS"] = part_id[-1]
         else:
             out.pop("CONTACTS", None)
+    if extra is not None:
+        out = addparts.written(out, extra.parts())
     if lock.isChecked():
         out["TAG_LOCK"] = "1"
     else:

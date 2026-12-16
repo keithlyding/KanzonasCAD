@@ -59,6 +59,22 @@ class TextHeightsTest(Base):
         self.type("dwg_size_TAG", "")
         self.assertEqual(self.s.entities[c.id].label_sizes, {})
 
+    def test_a_symbol_tag_where_text_keeps_its_drawing_size(self):
+        # (the sweep, 0.39, seed 12704, step 541: on a sheet whose text keeps its drawing size,
+        # drawn for another scale, a copy with no sizes of its own yet took 0.06 typed on the
+        # drawing as 0.02: the panel went by the sheet's scale, the edit by the text's)
+        with self.p.edit("rule") as ed:
+            ed.sheet_meta(self.s, paper_text=False, text_scale_k=6.0)
+        c = self.add(self.coil, (5, 5), attrs={"TAG": "CR1"})     # (no tag_h: no label_k)
+        self.assertIsNone(self.s.entities[c.id].label_k)
+        self.assertNotAlmostEqual(self.p.text_factor(self.s, c), self.k)
+        self.win.properties()
+        self.select(c)
+        self.type("dwg_size_TAG", "0.06")
+        got = self.s.entities[c.id]
+        self.assertAlmostEqual(got.label_sizes["TAG"] * got.label_k, 0.06)
+        self.assertAlmostEqual(float(self.w("dwg_size_TAG").text()), 0.06)
+
     def test_a_footprint_label(self):
         f = self.add(self.fpdef, (5, 5), attrs={"TAG": "CB1"}, tag_h=0.08 * self.k)
         self.win.properties()

@@ -830,6 +830,41 @@ when it opens: the lost one comes back from your library, its copies drawn with 
 the command line says so (one step: Undo takes it back). When your library hasn't got it, its
 copies stay as they are and the command line says which.</li>
 </ul>
+<h3 id="extra-parts">Extra parts (Add part)</h3>
+<p>A device is often bought with parts its symbol doesn't draw: a disconnect with its 4th pole,
+handle, shaft, terminal shields, monitor contact and fuses. Each goes on the bill of materials
+under the device's tag, and the ones you draw on the panel get footprints of their own.</p>
+<ul>
+<li><b>Extra parts</b> (a device's attributes window: double-click the device): a table of the
+parts bought with it, one a row, with the quantity, manufacturer, catalog number and
+description (4 fuses: Qty 4).</li>
+<li><b>Add part</b>: adds a row to type into.</li>
+<li><b>From library...</b>: adds one of your library's parts (type in the filter to find
+it).</li>
+<li><b>Remove</b>: takes off the selected rows.</li>
+<li><b>Footprint</b>: tick it for a part drawn on the panel (the 4th pole beside the
+disconnect).</li>
+<li><b>Until it's placed</b>: Check project lists it under Devices without a footprint
+("DS201's 194R-30-NJ has no footprint on a panel sheet").</li>
+<li><b>Placing an extra part's footprint</b>: Insert offers the device first when the
+footprint's catalog number is the part's ("Enter for DS201's 194R-30-NJ"). Or type the
+device's tag: once the device has its own footprint, the next one is its part waiting for a
+footprint.</li>
+<li><b>What the footprint shows</b>: the device's tag and the part's catalog number.</li>
+<li><b>Not a duplicate</b>: a device's own footprint and its parts' footprints are one each.
+Check project calls it a duplicate only when two footprints draw the same thing (two of the
+device, or two of one part).</li>
+<li><b>A part taken off</b>: its footprint stays, framed orange as a footprint of no device
+and listed by Check project under Footprints with no schematic device ("Footprint DS201 (194R-30-NJ): DS201 has no part 194R-30-NJ"), and
+counted on its own on the bill of materials until you delete it or add the part back.</li>
+<li><b>Drawn as a contact instead</b>: the 4th pole can also be the disconnect's contact on
+the schematic, with a catalog number of its own. It is then on the bill of materials as a
+contact block is, and its footprint is placed the same way (type the device's tag), as that
+contact's part.</li>
+<li><b>In a library part</b>: a part's window (Library panel, Parts) has the same table, so a
+disconnect part brings its extra parts with it whenever you use it.</li>
+<li><b>Save to library as part</b> on a device keeps its extra parts in the part.</li>
+</ul>
 <h3 id="the-library-popup">The Library popup</h3>
 <p>The <b>Library</b> opens as a popup window, as AutoCAD Electrical's icon menu does, so the
 drawing keeps the whole width: <b>Insert symbol...</b> (Schematic tab) opens it on its Symbols,
@@ -3922,13 +3957,17 @@ pushbutton's 800F-X10 contact block, a contactor's 100-FA11 auxiliary block) are
 with their device. Each is on the line of its catalog number, with its device's tag once per
 part (PB1, PB1 for two blocks on PB1).</li>
 <li><b>What they go on</b>: a contact block's line says it in its description, "(for
-800FM-MT44)": its device's catalog number, else the device's description. One catalog number
+800FM-MT44)": the catalog number on its device's own line (from the device's schematic symbol
+or its panel footprint, whichever has it), else the device's description. One catalog number
 used on several devices lists each.</li>
 <li><b>Contacts in one part</b>: an auxiliary block with two contacts (100-FA11: 1 N.O. and
 1 N.C.) is one part. The bill of materials counts a device's contacts of a part by the part's
 <b>Contacts in one part</b> (its Part window; the built-in 100-FA11, 100-FA20 and 140M-C-AFA11
 say 2): an NO and an NC from one 100-FA11 on M1 are one part, and a third contact from it on
 M1 starts a second part.</li>
+<li><b>Extra parts</b> (Add part, see Parts): each is a line of its catalog number with its
+device's tag once per part (4 fuses on DS201: DS201 four times), "for" the device's catalog
+number. A footprint drawing one of them isn't counted again.</li>
 <li><b>Another catalog number on a contact</b>: type one that isn't the part's and the contact
 counts as one part of its own again.</li>
 <li><b>Marked cables</b>: the cables named by <b>Cable marks</b> are listed by their type (Cable,

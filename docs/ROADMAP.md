@@ -798,7 +798,9 @@ nobody understands).
     lists blocks with none.
   - **Next, from Benji's email** (the owner, Dec 15 2026: "go ahead with the list... let's just
     get it done"), in this order:
-    1. **Add part** (0.39): extra parts on a device, a row each (catalog number, quantity), in
+    1. **Add part** (0.39, done: the Extra parts table in the attributes window and the Part
+       window, ADDPARTS/ADDON, Insert offering the device, the bill of materials and Check
+       project): extra parts on a device, a row each (catalog number, quantity), in
        the window where its part is picked, kept simple ("AutoCAD Electrical ... has a really
        big learning curve ... How do we make this intuitive?"); an extra part may have a
        footprint, placed on the panel under the device's tag (Benji's 194R-30-NJ 4th pole);

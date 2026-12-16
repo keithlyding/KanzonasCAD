@@ -1447,7 +1447,10 @@ def _sync_pass(ed, project, renumber):
         if locked:
             fixed[g] = locked
             got = split(locked, width)
-            if got:
+            # (only a plain number holds its count: a locked 1103A, a distribution output of
+            # 1103, or a tap's 1103-1 leaves 1103 to the wire it comes from; the sweep, 0.39,
+            # seed 11901, step 369: 1103A locked, its feeder moved to 1107)
+            if got and not got[2]:
                 taken.setdefault(got[0], set()).add(got[1])
     outputs = tap_outputs(dist, tapped, info)
     want = dict(fixed)
@@ -2549,21 +2552,26 @@ def gauge_labels(project, sheet):
                     best = (d, a, b)
         if best is not None:
             bests.append((g, [color], best[1], best[2]))
-            owners_of.setdefault((best[1], best[2]), []).append([w.id for w in ws])
+            # (by its gauge too, a bundle being of one gauge: two wires of two sizes exactly
+            # over each other each named by its own label; the sweep, 0.39, seed 12503, step
+            # 144: a 16 AWG wire under a 12 AWG one, both labels named the 16 AWG one)
+            owners_of.setdefault((best[1], best[2], g), []).append([w.id for w in ws])
     bests = _one_per_bundle(bests, BUNDLE_GAP * sheet.k()) if not every else \
         [(g, c, a, b, [(a, b)]) for g, c, a, b in bests]
     beside = _beside_numbers(project, sheet, h)
     pages = page_bounds(project, sheet)
     marks = []
     owners = []
+    used = {}               # (each run given to one label only, across the labels)
     for g, colors, a, b, members in bests:
         text = " ".join(t for t in (g, ", ".join(c for c in colors if c)) if t)
-        runs, used = [], {}
+        runs = []
         for m in members:
-            got = owners_of.get(tuple(m), [])
-            j = used.get(tuple(m), 0)
+            key = (tuple(m[0]), tuple(m[1]), g)
+            got = owners_of.get(key, [])
+            j = used.get(key, 0)
             runs.append(got[j] if j < len(got) else [])
-            used[tuple(m)] = j + 1
+            used[key] = j + 1
         at = next((at_of[tuple(m)] for m in members if tuple(m) in at_of), None)
         if at is not None:
             # (on the piece of the wire that holds it, not another of the bundle's)
@@ -2613,6 +2621,8 @@ def gauge_labels(project, sheet):
                                                  for o in out):
                 first = q
                 break
+        if at is None and off_page(first.bbox(), *pages):
+            first = _onto_page(first, *pages)
         out.append(first)
         owners.append((first, None, runs))
     sheet._gauge_labels = (sig, out)
@@ -2803,6 +2813,37 @@ def page_bounds(project, sheet):
     out = (sheet.zone_frame(), tb)
     sheet._page_bounds = (key, out)
     return out
+
+
+_IN = 1e-9
+
+
+def _onto_page(t, page, tb):
+    """The label t slid the least way onto the page and off the title block, when no spot
+    along its wire is (a label longer than the room beside its wire: the sweep, 0.39, seed
+    12409, step 1544, texts sized for 1:12 on a 1:2 sheet, an 11" label 2.6" in from the edge,
+    half of it off the sheet). Where it can't fit, its left or bottom edge at the page's."""
+    x0, y0, x1, y1 = t.bbox()
+    # (each slide goes _IN further, so that rounding the moved box can't leave it a hair
+    # outside: on Windows' letter widths one came to rest at 0.6249999999999996, the border
+    # at 0.625, and off_page still found it off the page)
+    dx = page[0] - x0 + _IN if x0 < page[0] or x1 - x0 > page[2] - page[0] else \
+        min(0.0, page[2] - x1 - _IN)
+    dy = page[1] - y0 + _IN if y0 < page[1] or y1 - y0 > page[3] - page[1] else \
+        min(0.0, page[3] - y1 - _IN)
+    x0, y0, x1, y1 = x0 + dx, y0 + dy, x1 + dx, y1 + dy
+    if tb is not None and x0 < tb[2] and x1 > tb[0] and y0 < tb[3] and y1 > tb[1]:
+        # (onto the title block: above it, else left of it, whichever moves it less and
+        # stays on the page)
+        ways = [(abs(tb[3] - y0), 0.0, tb[3] - y0 + _IN)
+                if tb[3] + (y1 - y0) + _IN <= page[3] else None,
+                (abs(x1 - tb[0]), tb[0] - x1 - _IN, 0.0)
+                if tb[0] - (x1 - x0) - _IN >= page[0] else None]
+        ways = [w for w in ways if w is not None]
+        if ways:
+            _d, ex, ey = min(ways)
+            dx, dy = dx + ex, dy + ey
+    return t.copy(pos=(t.pos[0] + dx, t.pos[1] + dy))
 
 
 def off_page(box, page, tb):

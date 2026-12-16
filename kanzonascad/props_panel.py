@@ -369,16 +369,20 @@ DRAWING_TIP = ("How tall it is in the drawing, in the sheet's own inches: its pr
                "one and the other follows")
 
 
-def drawing_size(key, title, sheet, paper_put, paper_get, paper_blank, whose):
+def drawing_size(key, title, project, sheet, paper_put, paper_get, paper_blank, whose):
     """A text line's size on the drawing beside its size on paper (the owner, Dec 15 2026: "I
     want to be able to see and also edit both, and then when I edit one, the other one
     automatically converts"): its own size on paper times its copy's drawing inches per paper
-    inch (label_k, else the sheet's); blank, as on paper: the size it is drawn at without one
-    (paper_blank: on paper, at the sheet's scale) and whose that is."""
+    inch (label_k, else what the edit will give it: Project.text_factor, its text rule's);
+    blank, as on paper: the size it is drawn at without one (paper_blank: on paper, at the
+    sheet's scale) and whose that is."""
     k = sheet.k() or 1.0
 
     def per(e):
-        return e.label_k or k
+        # (not the sheet's scale for a copy with no label_k yet: Edit.add stamps the text
+        # rule's, and where text keeps its drawing size that differs; the sweep, 0.39, seed
+        # 12704, step 541: 0.06 typed on the drawing kept as 0.02)
+        return e.label_k or project.text_factor(sheet, e) or k
 
     def get(e):
         v = paper_get(e)
@@ -650,7 +654,7 @@ def symbol_lines(win, project, sheet, ents):
                              "block) for an attribute, the same printed at any sheet scale"))
         drawn = {_text_size(e, sheet, n) for e in ents if n in e.shown_names()}
         out.append(drawing_size(
-            "dwg_size_" + n, title, sheet, size_put,
+            "dwg_size_" + n, title, project, sheet, size_put,
             lambda e, n=n, key=key: e.label_sizes.get(key) if n in e.shown_names() else NA,
             next(iter(drawn)) if len(drawn) == 1 else NA, whose))
         out.append(Field("angle_" + n, title, "number",
@@ -719,7 +723,7 @@ def footprint_lines(win, project, sheet, ents):
                   lambda e, key=key: e.label_sizes.get(key), size_put, blank=blank, row=title,
                   tip="Its text size on paper on this copy; blank: its block's (Block "
                       "properties), else Panel settings' Footprint label height"),
-            drawing_size("dwg_label_size_" + key, title, sheet, size_put,
+            drawing_size("dwg_label_size_" + key, title, project, sheet, size_put,
                          lambda e, key=key: e.label_sizes.get(key), drawn_fp, blank_whose),
             Field("label_angle_" + key, title, "number",
                   lambda e, key=key: round(e.attr_angle("@" + key), 2) % 360.0,

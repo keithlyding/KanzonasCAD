@@ -60,6 +60,12 @@ people on AutoCAD.
 
 ![Cables between locations: what to pull and where each wire lands](docs/screenshot-cables.png)
 
+![A cable mark names the conductors of a 480V circuit drawn as plain wires](docs/screenshot-cable-marks.png)
+
+![A new revision highlighted in the title block on its first print](docs/screenshot-revision.png)
+
+![The bill of materials: an E-stop's contact blocks and a disconnect's fuses on lines of their own](docs/screenshot-bom.png)
+
 Coming next: macOS (Apple Silicon and Intel), check-out and check-in of sheets, shared
 libraries. The plan is in [docs/ROADMAP.md](docs/ROADMAP.md).
 

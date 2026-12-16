@@ -60,7 +60,8 @@ def linked_footprint(project, dev):
         return ""
     for s in project.sheets:
         for e in s.inserts():
-            if tags.is_footprint(e) and e.attrs.get("PARENT") == dev_id:
+            if tags.is_footprint(e) and e.attrs.get("PARENT") == dev_id and \
+                    not e.attrs.get("ADDON"):       # (not an extra part's: addparts.py)
                 return e.block_name
     return ""
 
@@ -71,6 +72,9 @@ def part_from(project, dev):
     cat = (dev.attrs.get("CAT") or "").strip()
     if not cat:
         return None, "give it a catalog number first (double-click it: Catalog number)"
+    from . import addparts
     return Part(manufacturer=(dev.attrs.get("MFR") or "").strip(), catalog=cat,
                 description=(dev.attrs.get("DESC") or "").strip(), symbol=dev.block_name,
-                footprint=linked_footprint(project, dev)), None
+                footprint=linked_footprint(project, dev),
+                extras=addparts.written({}, addparts.read(dev.attrs)).get(addparts.KEY,
+                                                                          "")), None

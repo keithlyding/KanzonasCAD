@@ -398,9 +398,14 @@ def order_key(sheet, how):
                 r = lad.rung_at(p)
                 if r is not None:
                     z = sheet.zone_at(lad.a[0], lad.a[1])
-                    (ux, uy), _d = lad._axes()
+                    (ux, uy), (dx, dy) = lad._axes()
                     along = (p[0] - lad.a[0]) * ux + (p[1] - lad.a[1]) * uy
-                    return (cols.get(z[1], 0) if z else 0, 0, i, r, round(along, 6))
+                    # (two at one place along a rung, one over the other: the higher first,
+                    # not as they happened to be drawn; the sweep, 0.39, seed 12810, step 767,
+                    # an undo gave nine pilot lights stacked on one rung back in another order)
+                    down = (p[0] - lad.a[0]) * dx + (p[1] - lad.a[1]) * dy
+                    return (cols.get(z[1], 0) if z else 0, 0, i, r, round(along, 6),
+                            round(down, 6))
             z = sheet.zone_at(p[0], p[1])
             return (cols.get(z[1], 0) if z else 0, 1, 0, round(-y, 6), round(x, 6))
     else:
@@ -543,6 +548,20 @@ def fix_sheet(ed, project, sheet, letters=False):
         ed.change(sheet, e.copy(attrs=attrs))
         changed += 1
     return changed
+
+
+def fix_sheets(ed, project, sheets):
+    """fix_sheet on each of sheets, in order; and, when that left a device with no tag for want
+    of a free count (project.tags_full), once more: a device on a later sheet that held a
+    count of another page (LT93 on page 34, its tag of a page in Roman numerals) gave it up
+    when its own sheet's turn came, after the earlier sheets' devices found none free (the
+    sweep, 0.39, seed 13006, step 1432). Returns how many changed."""
+    full = set(project.tags_full)
+    n = sum(fix_sheet(ed, project, s) for s in sheets)
+    if n and project.tags_full - full:
+        project.tags_full = full        # (asked about only if the second pass finds none)
+        n += sum(fix_sheet(ed, project, s) for s in sheets)
+    return n
 
 
 def _program_tag(project, e, width, page):
@@ -791,7 +810,7 @@ def retag_copies(project, sheet, ents, links=True, keep_typed=False):
             if free is None:
                 free = footprint_candidates(project)
             attrs = {k: v for k, v in e.attrs.items()
-                     if k not in ("PARENT", "TAG") and k not in LINKED_ATTRS}
+                     if k not in ("PARENT", "TAG", "ADDON") and k not in LINKED_ATTRS}
             cat = (e.attrs.get("CAT") or own_default(e.defn, "CAT")).strip().upper()
             got = next((x for x in free if cat and
                         (x[1].attrs.get("CAT") or "").strip().upper() == cat), None)
@@ -903,11 +922,12 @@ def is_footprint(e):
     return isinstance(e, Insert) and d is not None and d.kind == "footprint"
 
 
-def footprint_candidates(project, cat=""):
+def footprint_candidates(project, cat="", addons=False):
     """[(sheet, device)] a footprint about to be placed can be (the owner, 0.16: "I need parts
     to auto label when inserting footprints"): the devices no footprint is yet (linked, or
     with its tag), one with the footprint's catalog number first, then in page order and,
-    on a page, by tag."""
+    on a page, by tag. addons (Insert): devices with an extra part waiting for its footprint
+    too (addparts.open_slots), never for a copy (Copy keeps to devices with none)."""
     linked, tagged = set(), set()
     for s in project.sheets:
         for e in s.inserts():
@@ -926,6 +946,19 @@ def footprint_candidates(project, cat=""):
             same = bool(cat) and e.attrs.get("CAT", "").strip().upper() == cat
             m = re.match(r"([A-Za-z]*)(\d*)", tag)
             out.append(((0 if same else 1, i, m.group(1), int(m.group(2) or 0), tag), s, e))
+    if addons:
+        # (Insert: a device's extra part waiting for its footprint, the 4th pole beside its
+        # disconnect, addparts.py: first when it is of the footprint's catalog number, else
+        # after the devices; one entry a device)
+        from . import addparts
+        seen = set()
+        for s, e, part in addparts.open_slots(project, contacts=True):
+            dev = e.attrs.get("DEV") or ""
+            same = bool(cat) and part["cat"].upper() == cat
+            if dev in linked and dev not in seen and (same or not cat):
+                seen.add(dev)
+                out.append(((-1 if same else 2, project.sheets.index(s), "", 0,
+                             e.attrs.get("TAG", "")), s, e))
     out.sort(key=lambda t: t[0])
     return [(s, e) for _k, s, e in out]
 

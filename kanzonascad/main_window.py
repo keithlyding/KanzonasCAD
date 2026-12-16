@@ -4286,7 +4286,12 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 return []
         p = v.project
         with p.edit("Report sheet") as ed:
-            made = RS.update(ed, p, key, v.sheet())
+            RS.update(ed, p, key, v.sheet())
+        # (its pages as the edit leaves them: closing it renumbers the sheets after its new
+        # pages, their wire numbers and tags with them, and the report is drawn again, on
+        # more or fewer pages; the sweep, 0.39, seed 12403: a wire list grew from 7 pages to
+        # 10, and the 7 were said)
+        made = [s for s in p.sheets if s.report == key]
         self._fill_sheets()
         if made:
             v.show_sheet(made[0].id)
@@ -5098,7 +5103,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                     n = sum(tags.renumber_sheet(ed, p, s, others=sheets[i + 1:])
                             for i, s in enumerate(sheets))
                 else:
-                    n = sum(tags.fix_sheet(ed, p, s) for s in sheets)
+                    n = tags.fix_sheets(ed, p, sheets)
                 done.append("%d device tag(s)" % n)
             if got["wires"] and wirenums.enabled(p):
                 wirenums.sync(ed, p, renumber=sheets if got["renumber"] else None)

@@ -64,6 +64,40 @@ class GaugeLabelOnPageTest(unittest.TestCase):
             self.assertFalse(b[0] < tb[2] and b[2] > tb[0] and b[1] < tb[3] and b[3] > tb[1],
                              (b, tb))
 
+    def test_a_label_longer_than_the_room_beside_its_wire(self):
+        # (the sweep, 0.39, seed 12409, step 1544: texts sized for a scale six times the
+        # sheet's, a bundle's label 11" long on a wire 2.6" in from the left edge: half of it
+        # out past the border; slid onto the page)
+        x0, _y0, _x1, y1 = self.s.zone_frame()
+        k = self.s.k()
+        self.s.text_scale_k = 6.0 * k
+        with self.p.edit("wires") as ed:
+            for j, (lay, r) in enumerate((("24VDC BLU-WHT", 1.3), ("24VDC BLU", 1.1))):
+                y = y1 - (2.0 + 0.25 * j) * k
+                ed.add(self.s, M.Wire([(x0 + 0.25 * k, y), (x0 + r * k, y),
+                                       (x0 + r * k, y - 0.6 * k)], layer=lay))
+        page = self.s.zone_frame()
+        boxes = self.boxes()
+        self.assertTrue(any(b[2] - b[0] > 2.0 * k for b in boxes), boxes)
+        for b in boxes:
+            self.assertTrue(self.inside(b, page), (b, page))
+
+    def test_slid_wholly_onto_the_page_whatever_the_rounding(self):
+        # (0.39's Windows build: a label slid onto the page came to rest at
+        # 0.6249999999999996, the border at 0.625, so off_page still found it off the page)
+        import random
+        page = self.s.zone_frame()
+        rnd = random.Random(39)
+        for _ in range(2000):
+            t = M.Text((page[0] - rnd.uniform(0.0, 3.0), rnd.uniform(page[1] + 1, page[3] - 1)),
+                       "14 AWG BLU/WHT, BLU" * rnd.randint(1, 3), rnd.uniform(0.08, 0.4),
+                       align=rnd.choice(("left", "center", "right")), valign="middle")
+            if t.bbox()[2] - t.bbox()[0] >= page[2] - page[0]:
+                continue
+            moved = wirenums._onto_page(t, page, None)
+            self.assertFalse(wirenums.off_page(moved.bbox(), page, None),
+                             (t.pos, moved.bbox(), page))
+
 
 if __name__ == "__main__":
     unittest.main()

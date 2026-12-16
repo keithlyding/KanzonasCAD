@@ -150,6 +150,25 @@ class ContactPartsTest(unittest.TestCase):
         self.contact("PB NO", "PB1", d, "800F-X10")
         self.assertIn("for emergency stop", self.line("800F-X10")["desc"].lower())
 
+    def test_the_operators_catalog_number_on_its_footprint_only(self):
+        # (the owner's E-stop, Dec 16 2026: 800T on its panel footprint, none on the schematic;
+        # its contact blocks were "for E-Stop" beside its own line, 800T)
+        d = self.dev("PB", "PB1")
+        with self.p.edit("desc and footprint") as ed:
+            e = next(x for x in self.s.inserts() if x.attrs.get("DEV") == d)
+            ed.change(self.s, e.copy(attrs=dict(e.attrs, DESC="E-Stop")))
+            ed.block(M.BlockDef("PB footprint", "footprint", [M.Circle((0, 0), 0.5)]))
+            ed.add(self.s, M.Insert("PB footprint", (8, 8), attrs={
+                "TAG": "PB1", "PARENT": d, "MFR": AB, "CAT": "800T-FXT6A5"},
+                defn=self.p.blocks["PB footprint"]))
+        self.contact("PB NC", "PB1", d, "800T-XD2")
+        self.contact("PB NC", "PB1", d, "800T-XD2")
+        self.assertEqual(self.line("800T-FXT6A5")["tags"], ["PB1"])
+        got = self.line("800T-XD2")
+        self.assertEqual(got["qty"], 2)
+        self.assertIn("for 800t-fxt6a5", got["desc"].lower())
+        self.assertNotIn("e-stop", got["desc"].lower())
+
     def test_check_project_lists_blocks_without_a_catalog_number(self):
         d = self.dev("PB", "PB1", "800FM-MT44")
         self.contact("PB NO", "PB1", d)

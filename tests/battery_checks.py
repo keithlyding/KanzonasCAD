@@ -371,6 +371,19 @@ def ends_left_short(sheet, ends, lo=1e-6, hi=0.01):
     return out
 
 
+def _scaled_off_grid(sheet, o):
+    """A symbol placed at a scale of its own (Insert circuit's S, Scale) whose pins that puts
+    off the sheet's 1/64" grid, as a turned symbol's are: what was 0.0156" from a wire is
+    0.0078" at half size, a near miss the program marks (the sweep, 0.39, seed 12512, step
+    197: a circuit put in at 0.5, a terminal's pin beside a wire it was routed past)."""
+    if not (isinstance(o, M.Insert) and o.defn is not None and o.defn.pins and
+            abs(o.scale - 1.0) > 1e-9):
+        return False
+    g = sheet.k() / 64.0
+    return any(abs(c / g - round(c / g)) > 1e-6
+               for _n, r in o.pin_points() for c in (r[0] - o.pos[0], r[1] - o.pos[1]))
+
+
 def _turned(o):
     """A symbol with pins turned off the right angles (its pins off the grid)."""
     return isinstance(o, M.Insert) and o.defn is not None and bool(o.defn.pins) and \
@@ -452,6 +465,8 @@ def _turned_side(sheet, o):
             return "a pin of a footprint"
         if _turned(o):
             return "a pin of a turned symbol"
+        if _scaled_off_grid(sheet, o):
+            return "a pin of a symbol scaled off the grid"
         if _off_grid_by_design(o):
             return "a pin off the grid by its symbol's design"
         return "a fan from pins off the grid by design" if \
@@ -464,6 +479,11 @@ def _turned_side(sheet, o):
     if isinstance(o, M.Wire) and (_on_turned_pin(sheet, o.points[0]) or
                                   _on_turned_pin(sheet, o.points[-1])):
         return "a wire from a turned symbol's pin"
+    if isinstance(o, M.Wire) and any(
+            _scaled_off_grid(sheet, x) and any(G.dist(q, r) <= 1e-6 for _n, r in x.pin_points())
+            for q in (o.points[0], o.points[-1])
+            for x in sheet.query((q[0] - 1e-6, q[1] - 1e-6, q[0] + 1e-6, q[1] + 1e-6))):
+        return "a wire from a scaled symbol's pin"
     if isinstance(o, M.Wire) and (_on_slanted_wire(sheet, o.points[0]) or
                                   _on_slanted_wire(sheet, o.points[-1])):
         return "a wire tapped onto a slanted wire"
@@ -607,7 +627,7 @@ def fit_oracle(project, sheet):
         # (only when it fits at no scale: text alone bigger than the room, which on paper never
         # shrinks; then Fit picks the scale the drawing itself fits at)
         most = 1.0 / 100000
-        far = box_scaled(sheet, most)
+        far = box_scaled(sheet, most, project.paper_text(sheet))
         assert not truly_fits(project, sheet, (far[2] - far[0]) * most,
                               (far[3] - far[1]) * most), \
             "after Fit (%s) the drawing runs %s" % (sheet.scale_text(), why)
@@ -620,7 +640,7 @@ def fit_oracle(project, sheet):
         nxt = 1.0 / (n - 1) if n > 1 else None
     if nxt is None:
         return
-    b = box_scaled(sheet, nxt)
+    b = box_scaled(sheet, nxt, project.paper_text(sheet))
     assert not truly_fits(project, sheet, (b[2] - b[0]) * nxt, (b[3] - b[1]) * nxt), \
         "Fit chose %s but 1:%g fits too" % (sheet.scale_text(), 1 / nxt)
     CHECKED["fit"] += 1
@@ -653,7 +673,9 @@ def fits_in_place(project, sheet, scale):
         t = None if r is None else tuple(c / k0 for c in r)
     tol = 0.01
     for e in fit_objects(sheet):
-        c = M.paper_scaled(e, f) if abs(f - 1.0) > 1e-12 else None
+        # (by its own choice, else the sheet's: with the project's text kept its size in the
+        # drawing, it stays as it is; the long battery, 0.39, seed 10213)
+        c = M.paper_scaled(e, f, project.paper_text(sheet)) if abs(f - 1.0) > 1e-12 else None
         b = tuple(v / k for v in (c or e).bbox())
         if b[0] < x0 - tol or b[1] < y0 - tol or b[2] > x1 + tol or b[3] > y1 + tol:
             return False
@@ -667,7 +689,7 @@ def box_beside_block(project, sheet, scale):
     """Does the drawing's whole box at `scale` (box_scaled), where it is, lie beside, above
     or below the title block (inside the zone frame, off the block)? Worked out here."""
     tol = 1e-6
-    b = tuple(c * scale for c in box_scaled(sheet, scale))
+    b = tuple(c * scale for c in box_scaled(sheet, scale, project.paper_text(sheet)))
     return any(b[0] >= q[0] - tol and b[1] >= q[1] - tol and b[2] <= q[2] + tol and
                b[3] <= q[3] + tol for q in free_regions(project, sheet))
 
@@ -691,12 +713,13 @@ def fit_checked(project, sheet, scale, do_fit):
     do_fit()
     if here:
         fit_left_in_place({i: e for i, e in before.items()
-                           if i not in table or i in sheet.entities}, sheet, f)
+                           if i not in table or i in sheet.entities}, sheet, f,
+                          project.paper_text(sheet))
     fit_oracle(project, sheet)
     return here
 
 
-def fit_left_in_place(before, sheet, f):
+def fit_left_in_place(before, sheet, f, paper_text=True):
     """After Fit on a drawing that already fit where it is at the scale Fit chose
     (fits_in_place; before: its objects then; f: how many times the drawing units per paper
     inch grew): nothing moved, paper-sized objects only grown (the owner, Dec 2026: "Don't
@@ -705,7 +728,7 @@ def fit_left_in_place(before, sheet, f):
     def close(x, y):
         return abs(x - y) <= 1e-9 * max(1.0, abs(x), abs(y))
     for i, e in before.items():
-        want = (M.paper_scaled(e, f) if abs(f - 1.0) > 1e-12 else None) or e
+        want = (M.paper_scaled(e, f, paper_text) if abs(f - 1.0) > 1e-12 else None) or e
         got = sheet.entities[i].bbox()
         assert all(close(x, y) for x, y in zip(want.bbox(), got)), \
             "Fit moved a drawing that fit where it was (%s: %s -> %s)" % (
@@ -713,13 +736,13 @@ def fit_left_in_place(before, sheet, f):
     CHECKED["Fit left a drawing that fit where it was"] += 1
 
 
-def box_scaled(sheet, scale):
+def box_scaled(sheet, scale, paper_text=True):
     """The drawing's box at another scale, worked out here (paper-sized pieces as
     Edit.sheet_scale makes them), not by scalefit."""
     f = (1.0 / scale) / sheet.k()
     bb = None
     for e in fit_objects(sheet):
-        c = M.paper_scaled(e, f) if hasattr(M, "paper_scaled") else None
+        c = M.paper_scaled(e, f, paper_text)
         bb = G.bbox_union(bb, (c or e).bbox())
     return bb
 
@@ -1607,6 +1630,45 @@ def missing_footprints(project):
     return out
 
 
+def lost_part_footprints(project):
+    """{(sheet id, footprint id)} of the footprints of an extra part (Add part, ADDON) whose
+    device no longer has it, on any sheet, worked out here from every object: the catalog number
+    neither in the device's ADDPARTS nor a catalog number of one of its contacts (not a strip's
+    terminal) other than the device's own (the sweep, 0.39, seeds 11904 and 11906 to 11910)."""
+    import json
+    from kanzonascad import strips as strips_mod, tags as tags_mod
+    devs = {e.attrs["DEV"]: e for sh in project.sheets for e in sh.inserts()
+            if tags_mod.is_device(e) and e.attrs.get("DEV")}
+    has = {}
+    for d, dev in devs.items():
+        own = ((dev.attrs.get("CAT") or "").strip() or
+               (dev.defn.catalog if dev.defn is not None else "") or "").upper()
+        try:
+            got = json.loads(dev.attrs.get("ADDPARTS") or "[]")
+        except ValueError:
+            got = []
+        cats = {str(r.get("cat") or "").strip().upper() for r in got
+                if isinstance(r, dict)} if isinstance(got, list) else set()
+        has[d] = (cats - {""}, own)
+    for sh in project.sheets:
+        for e in sh.inserts():
+            if tags_mod.is_child(e) and not strips_mod.is_terminal(e) and \
+                    e.attrs.get("PARENT") in has:
+                c = ((e.attrs.get("CAT") or "").strip() or
+                     (e.defn.catalog if e.defn is not None else "") or "").upper()
+                cats, own = has[e.attrs["PARENT"]]
+                if c and c != own:
+                    cats.add(c)
+    out = set()
+    for sh in project.sheets:
+        for e in sh.inserts():
+            a = (e.attrs.get("ADDON") or "").strip().upper()
+            if a and tags_mod.is_footprint(e) and e.attrs.get("PARENT") in has and \
+                    a not in has[e.attrs["PARENT"]][0]:
+                out.add((sh.id, e.id))
+    return out
+
+
 def missing_right(win, project):
     """The check's devices are those worked out here; the status bar counts them; the sheet
     shown marks each of its own (the marks on) or none (off)."""
@@ -1628,7 +1690,10 @@ def missing_right(win, project):
     # (and the footprints there tagged as no device, Dec 8 2026: Check project's list of them
     # is checked against the drawing in tests/battery.py)
     mine = sorted([s.entities[i].bbox() for sid, i in want if sid == s.id] +
-                  [e.bbox() for sh, e, _t, _w in dupes.lost_footprints(project) if sh is s])
+                  [e.bbox() for sh, e, _t, _w in dupes.lost_footprints(project) if sh is s] +
+                  # (and an extra part's footprint its device no longer has: 0.39)
+                  [s.entities[i].bbox() for sid, i in lost_part_footprints(project)
+                   if sid == s.id])
     assert sorted(boxes) == (mine if missing_fp.marks_on(project) else []), \
         "%d orange marks on the sheet, %d devices without a footprint or footprints of no " \
         "device there" % (len(boxes), len(mine))
@@ -4337,7 +4402,8 @@ def tags_in_order(project):
                 rx, ry = q[0] - lad.a[0], q[1] - lad.a[1]
                 along, down = rx * ux + ry * uy, (rx * uy - ry * ux) / lad.spacing
                 if -w / 3 <= along <= w * 4 / 3 and -0.5 <= down <= lad.rungs - 0.5:
-                    return i, lad, min(max(int(round(down)), 0), lad.rungs - 1), along
+                    return i, lad, min(max(int(round(down)), 0), lad.rungs - 1), along, \
+                        rx * uy - ry * ux
             return None
 
         def key(e):
@@ -4347,9 +4413,11 @@ def tags_in_order(project):
                 return (round(-y, 6), round(x, 6))
             got = on_ladder(q)
             if got is not None:
-                i, lad, rung, along = got
+                i, lad, rung, along, below = got
                 z = s.zone_at(lad.a[0], lad.a[1])
-                return (cols.get(z[1], 0) if z else 0, 0, i, rung, round(along, 6))
+                # (at one place along a rung, the higher first: the sweep, 0.39, seed 12810)
+                return (cols.get(z[1], 0) if z else 0, 0, i, rung, round(along, 6),
+                        round(below, 6))
             z = s.zone_at(q[0], q[1])
             return (cols.get(z[1], 0) if z else 0, 1, 0, round(-y, 6), round(x, 6))
         by = {}

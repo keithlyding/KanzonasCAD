@@ -4890,7 +4890,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # (the wire just drawn taps nothing: its tap is one level down, the first: -1, a
             # or -a as the tap's own style says, else its sheet's, else the project's)
             style = tap[0].tap_style or s.tap_style or p.settings.get("tap_style") or "-1"
-            want = {"same": main.num, "suffix": main.num + style}
+            # (the first ending no other wire holds: the sweep, 0.39, seed 12808, step 2858,
+            # 2004a locked on two wires of page 2, the tap off a new 2004 was 2004b)
+            held = {x.num for sh in p.sheets for x in sh.wires()
+                    if x.num and x.num_lock and x.id != tap[0].id}
+            i = 0
+            while main.num + wirenums.tap_suffix(style, i) in held:
+                i += 1
+            if i:
+                BC.CHECKED["tap numbered past an ending another wire holds"] += 1
+            want = {"same": main.num, "suffix": main.num + wirenums.tap_suffix(style, i)}
             if how == "own":
                 assert tap[0].num != main.num, "a tap with its own number: %s, %s" % (
                     tap[0].num, main.num)
@@ -5638,6 +5647,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # 1006-1, 1006-1a, 1006a..., and that wire may be carried from another page by arrows,
         # page 1's 1001 tapped on page 2 is 1001-1 there: the long battery's seed 4793)
         base = TAP_TAIL.sub("", now[0].num)
+        # (a wire leaving a terminal, terminal_numbers "suffix": its feeder's number, a dash and
+        # the terminal's, numbered from the feeder as a tap is; the feeder a tap itself, 4002-a
+        # through terminal 6 is 4002-a-6: the sweep, 0.39, seed 11912, step 1767)
+        thru = re.fullmatch(r"(.+?[0-9A-Za-z])-([A-Za-z0-9]+)", now[0].num) \
+            if base == now[0].num and WN.split(base, WN.digits(p)) is None else None
+        if thru is not None and WN.split(TAP_TAIL.sub("", thru.group(1)), WN.digits(p)):
+            base = TAP_TAIL.sub("", thru.group(1))
+            BC.CHECKED["a source's wire leaving a terminal: numbered from its feeder"] += 1
         got = WN.split(base, WN.digits(p))
         if got is None and WN.by_io_address(p):
             return                          # (numbered by a PLC point's address, O:3/0)
@@ -6872,8 +6889,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         if value and alone:
             bb = got.bbox()
             k = 3.0 * s.k()
-            near = [t[2] for t in xrefs.shown(p, s) if bb[0] - k <= t[0] <= bb[2] + k and
-                    bb[1] - k <= t[1] <= bb[3] + k]
+            # (by the text as drawn, not its middle: a long one turned up a wire running up
+            # and down starts past the arrow's tip and is centered far up it; the sweep,
+            # 0.39, seed 13010, step 2806)
+            near = [t[2] for t in xrefs.shown(p, s)
+                    for tb in [xrefs.text_item(t).bbox()]
+                    if tb[0] <= bb[2] + k and tb[2] >= bb[0] - k and
+                    tb[1] <= bb[3] + k and tb[3] >= bb[1] - k]
             assert any(value in t for t in near), "an arrow going outside doesn't show %r " \
                 "(%r beside it)" % (value, near)
             lost = [x for x in checks.run(p, only={"lost_source"}) if x.sheet is s and
@@ -7188,7 +7210,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # drawing inches per paper inch, its copy's for a symbol's or footprint's line)
                 paper = model_value(key[4:], e, s)
                 per = (e.label_k or s.k()) if "size_" in key else s.k()
-                assert paper is not None and abs(paper * per - got) < 1e-3, \
+                # (the paper size read back rounded to 4 places, as the panel shows it: off
+                # by up to half of 0.0001 times the scale; battery-long, 0.39, seed 10211:
+                # 0.25 typed at 1:37 read back 0.0068 on paper, 0.2516)
+                assert paper is not None and abs(paper * per - got) < 1e-3 + 5e-5 * per, \
                     "%s set to %r on the drawing: %r on paper (x %g)" % (key, value, paper, per)
                 BC.CHECKED["properties: a height typed on the drawing, on paper follows"] += 1
             if key.startswith(("size_", "dwg_size_")) and got is not UNREAD:
@@ -8600,13 +8625,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
         """Is n, group g's number, a tap's number off a wire with a number typed by hand,
         worked out from the drawing: a wire of another group touching an end of one of g's
         on its sheet (or g touching one of its ends), numbered m, with n m and a tap's ending
-        (-1, a, -a, 1a...), and n's root (every tap ending taken off) a locked number? A tap
+        (-1, a, -a, 1a...), and n a locked number with a tap's ending after it? A tap
         is numbered from the wire it taps, whatever that number is (manual: Taps): a tap off
         a source arrow's wire, renumbered CR995 by the name typed for the arrow, is CR995-1
         (the long battery, 0.30, seed 5252, step 465: the tap on a PLC point, numbering by
         address turned off)."""
-        root = TAP_TAIL.sub("", n)
-        if not any(w.num == root and w.num_lock for sh in p.sheets for w in sh.wires()):
+        # (a locked number with tap endings after it: TAP_TAIL takes none off after a
+        # lowercase letter, so a tap of a typed ii56-a, ii56-a-a, read as no tap at all; the
+        # long battery, 0.39, seed 10263, step 1518)
+        if not any(w.num_lock and w.num and n.startswith(w.num) and
+                   TAP_END.fullmatch(n[len(w.num):]) for sh in p.sheets for w in sh.wires()):
             return False
         mine = {(sh.id, w.id) for sh, w in gs[g]}
         tol = 1e-6 * max(1.0, s.k())
@@ -8908,6 +8936,29 @@ def _random_editing(log, out, ops, seed, drawing=None):
             with p.edit("belongs") as ed:
                 ed.change(s, made[0].copy(attrs=tags_mod.link_attrs(dict(made[0].attrs),
                                                                      s.entities[es.id])))
+        es = s.entities.get(es.id)
+        if es is not None and rnd.random() < 0.5 and \
+                not ((es.attrs.get("CAT") or "").strip() or es.defn.catalog):
+            # (its catalog number on its panel footprint only, as on the owner's E-stop, Dec 16
+            # 2026: its blocks are "for" that number, as its own line is): a footprint placed
+            # through Insert with the part, the E-stop's tag typed
+            from kanzonascad.panelwiring import terminal_block
+            panels = [x for x in p.sheets if x.kind == "panel"]
+            plain = [nm for nm in fps if not terminal_block(lib.get("footprint", nm))]
+            if panels and plain:
+                ps = rnd.choice(panels)
+                v.show_sheet(ps.id)
+                bb = ps.extents()
+                at = (round(((bb[2] if bb is not None else 0.0) + 20.0 * ps.k()) / 0.25) * 0.25,
+                      round((bb[1] if bb is not None else 0.0) / 0.25) * 0.25)
+                v.run(C.InsertCmd, lib.get("footprint", rnd.choice(plain)),
+                      {"MFR": "Allen-Bradley", "CAT": "800FM-MT44"})
+                if v.cmd is not None:
+                    v.input_text(fmt(at))
+                if v.cmd is not None:
+                    v.input_text(es.attrs.get("TAG") or "")
+                finish()
+                v.show_sheet(s.id)
         devs = {}
         for x in p.sheets:
             for e in x.inserts():
@@ -8919,8 +8970,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         for x in p.sheets:
             for e in x.inserts():
                 d = e.defn
+                # (a strip's terminal is one whose block has a TERM attribute, numbered or not:
+                # TB908-1 carries its number in its tag; seed 11910, step 1481)
                 if d is None or d.kind != "symbol" or d.role != "child" or \
-                        (e.attrs.get("TERM") or "").strip():
+                        any(t.get("attr") == "TERM" for t in d.attr_texts):
                     continue
                 cat = (e.attrs.get("CAT") or "").strip() or d.catalog
                 if not cat:
@@ -8929,10 +8982,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     "tag:" + (e.attrs.get("TAG") or "").strip().upper()
                 n, _sep, of = (e.attrs.get("CONTACTS") or "").partition("|")
                 per = int(n) if n.isdigit() and of.upper() == cat.upper() else 1
-                c = counts.setdefault((par, cat.upper()), [0, 1])
+                # (and by its maker: one maker's block holds none of another's contacts; the
+                # sweep, 0.39, seed 12704, step 812: S5003's six 100-FA11 contacts, one by ACME
+                # and five by Allen-Bradley, 2 a block, are 1 + 3 blocks, not 3)
+                mfr = ((e.attrs.get("MFR") or "").strip() or d.manufacturer or "").upper()
+                c = counts.setdefault((par, cat.upper(), mfr), [0, 1])
                 c[0] += 1
                 c[1] = max(c[1], per)
-        for (_par, cat), (n, per) in counts.items():
+        for (_par, cat, _mfr), (n, per) in counts.items():
             want[cat] = want.get(cat, 0) + -(-n // per)
         if not want:
             return
@@ -8944,6 +9001,149 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 "the bill of materials lists %d of %s, the contacts need %d and the devices " \
                 "%d" % (got, cat, n, dev_parts)
         BC.CHECKED["contact blocks bought: one part per so many contacts per device"] += 1
+        # (and what they go on, "for" the catalog number on their device's own line: its
+        # schematic copy and footprints together, the number on whichever has it; the owner's
+        # E-stop, Dec 16 2026, 800T on its footprint only, its blocks were "for E-Stop").
+        # Checked where every copy of the device has the one catalog number
+        for par, cat in sorted({(par, cat) for par, cat, _mfr in counts}):
+            if par.startswith("tag:"):
+                continue
+            tag = (devs[par].attrs.get("TAG") or "").strip().upper()
+            if not tag or "?" in tag:
+                continue
+            cats = set()
+            for x in p.sheets:
+                for e in x.inserts():
+                    d = e.defn
+                    if d is None or (e.attrs.get("TAG") or "").strip().upper() != tag or \
+                            (e.attrs.get("ADDON") or "").strip() or not (
+                                d.kind == "footprint" or d.role in ("device", "parent")):
+                        continue
+                    c = (e.attrs.get("CAT") or "").strip() or d.catalog
+                    if c:
+                        cats.add(c.upper())
+            if len(cats) != 1:
+                continue
+            # (its device's line: one of that catalog number by another maker is a line of
+            # its own, for another device; the sweep, 0.39, seed 12405: ACME's 100-FA11 on
+            # S17004 read for PB303's)
+            line = [r for r in rows if r["kind"] == "part" and r["cat"].upper() == cat and
+                    tag in {t.strip().upper() for t in r.get("tags", ())}]
+            assert line and ("FOR " in line[0]["desc"].upper() and
+                             next(iter(cats)) in line[0]["desc"].upper().partition("FOR ")[2]), \
+                "contact blocks %s of %s: %r, not for its catalog number %s" % (
+                    cat, tag, line[0]["desc"] if line else None, next(iter(cats)))
+            BC.CHECKED["contact blocks: for the catalog number on their device's line"] += 1
+
+    def op_add_part():
+        # (0.39, Add part, the owner, Dec 15 2026, from Benji's disconnect: its 4th pole,
+        # handle and fuses on the bill of materials, the 4th pole drawn by a footprint of its
+        # own) a device given extra parts as its attributes window gives them, then, for one
+        # ticked Footprint, its device's footprint (when it has none) and the part's placed
+        # through Insert with the device's tag typed; worked out here from every device and
+        # footprint: the footprint is the part's under the device's tag, no duplicate, no
+        # part waiting; the bill of materials lists each extra part by its quantities
+        from kanzonascad import addparts, dupes
+        from kanzonascad.panelwiring import terminal_block
+        devs = [(sh, e) for sh in p.sheets if sh.kind != "panel" and not sh.report
+                for e in sh.inserts() if tags_mod.is_device(e) and e.attrs.get("DEV")
+                and (e.attrs.get("TAG") or "").strip() and "?" not in e.attrs["TAG"]
+                and not strips_mod.is_strip_device(e)
+                and tags_mod.find_tag(p, e.attrs["TAG"]) is not None
+                and tags_mod.find_tag(p, e.attrs["TAG"])[1] is e]
+        if not devs:
+            return
+        sh, dev = rnd.choice(devs)
+        pool = ["BATTERY-X%d" % i for i in range(1, 6)]
+        parts = [{"qty": rnd.randint(1, 4), "mfr": "Battery", "cat": c,
+                  "desc": rnd.choice(["", "Handle", "4th pole"]), "fp": rnd.random() < 0.5}
+                 for c in rnd.sample(pool, rnd.randint(1, 3))]
+        n = len(p.undo_stack)
+        with p.edit("Attributes") as ed:
+            for x, e in win.attribute_changes(p, sh, dev, addparts.written(dev.attrs, parts),
+                                              {}):
+                ed.change(x, e)
+        assert len(p.undo_stack) == n + 1, "Add part: not one step"
+        dev = sh.entities[dev.id]
+        assert addparts.read(dev.attrs) == [addparts.clean(x) for x in parts], \
+            "Add part kept %s, not %s" % (addparts.read(dev.attrs), parts)
+        want = [x for x in parts if x["fp"]]
+        dev_id = dev.attrs["DEV"]
+        mine = [(x, e) for x in p.sheets for e in x.inserts() if tags_mod.is_footprint(e)
+                and e.attrs.get("PARENT") == dev_id]
+        if want and len([1 for _x, e in mine if not e.attrs.get("ADDON")]) <= 1 and not any(
+                e.attrs.get("ADDON") == want[0]["cat"] for _x, e in mine):
+            panels = [x for x in p.sheets if x.kind == "panel"]
+            if not panels:
+                ps = p.make_sheet("Panel")
+                ps.kind = "panel"
+                with p.edit("New sheet") as ed:
+                    ed.add_sheet(ps)
+                panels = [ps]
+            ps = rnd.choice(panels)
+            v.show_sheet(ps.id)
+            plain = [nm for nm in fps if not terminal_block(lib.get("footprint", nm))]
+
+            def place(attrs):
+                bb = ps.extents()
+                at = (round(((bb[2] if bb is not None else 0.0) + 20.0 * ps.k()) / 0.25) * 0.25,
+                      round((bb[1] if bb is not None else 0.0) / 0.25) * 0.25)
+                got = set(ps.entities)
+                v.run(C.InsertCmd, lib.get("footprint", rnd.choice(plain)), attrs)
+                if v.cmd is not None:
+                    v.input_text(fmt(at))
+                if v.cmd is not None:
+                    # (its tag now: a panel sheet added before its page renumbers its tag,
+                    # DS2402 to DS2502; the sweep, 0.39, seed 11912, step 1846)
+                    v.input_text(tags_mod.devices(p)[dev_id][1].attrs["TAG"])
+                finish()
+                new = [e for i, e in ps.entities.items() if i not in got
+                       and isinstance(e, M.Insert)]
+                return new[0] if len(new) == 1 else None
+            if not any(not e.attrs.get("ADDON") for _x, e in mine):
+                own = place({})
+                if own is None or own.attrs.get("PARENT") != dev_id:
+                    return
+                assert not own.attrs.get("ADDON"), \
+                    "a device's first footprint placed as its part %s" % own.attrs["ADDON"]
+            part = want[0]
+            f = place({"MFR": part["mfr"], "CAT": part["cat"]})
+            if f is None:
+                return
+            dev = tags_mod.devices(p)[dev_id][1]
+            assert f.attrs.get("PARENT") == dev_id and f.attrs.get("ADDON") == \
+                part["cat"].upper() and f.attrs.get("CAT") == part["cat"], \
+                "%s's part %s placed as %s" % (dev.attrs["TAG"], part["cat"], {
+                    k: f.attrs.get(k) for k in ("PARENT", "ADDON", "CAT", "TAG")})
+            tag = dev.attrs["TAG"].strip().upper()
+            assert "%s (%s)" % (tag, part["cat"].upper()) not in dupes.footprints(p) and \
+                not (tag in dupes.footprints(p) and len(dupes.footprints(p)[tag]) == 2 and
+                     any(e.id == f.id for _x, e in dupes.footprints(p)[tag])), \
+                "the part's footprint called a duplicate: %s" % sorted(dupes.footprints(p))
+            assert not any(e is dev and q["cat"] == part["cat"]
+                           for _x, e, q in addparts.open_slots(p)), \
+                "%s's %s still waiting for its footprint" % (tag, part["cat"])
+            BC.CHECKED["Add part: a part's footprint placed under its device's tag"] += 1
+        # the bill of materials, from every device's parts and the footprints of the pool's
+        # catalog numbers (left alone when one isn't its part's: copied, its part taken off)
+        fps_of = [e for x in p.sheets for e in x.inserts() if tags_mod.is_footprint(e) and
+                  (e.attrs.get("CAT") or "").upper() in pool]
+        if any(not e.attrs.get("ADDON") or e.attrs.get("PARENT") not in tags_mod.devices(p)
+               or not any(q["cat"].upper() == e.attrs["ADDON"] for q in addparts.read(
+                   tags_mod.devices(p)[e.attrs["PARENT"]][1].attrs)) for e in fps_of):
+            return
+        want_qty = {}
+        for x in p.sheets:
+            for e in x.inserts():
+                if tags_mod.is_device(e):
+                    for q in addparts.read(e.attrs):
+                        if q["cat"] in pool:
+                            want_qty[q["cat"]] = want_qty.get(q["cat"], 0) + q["qty"]
+        got_qty = {r["cat"]: r["qty"] for r in bom.rows(p) if r["kind"] == "part" and
+                   r["cat"] in pool}
+        assert got_qty == want_qty, "bill of materials %s, the devices' parts %s" % (
+            got_qty, want_qty)
+        BC.CHECKED["Add part: each extra part on the bill of materials by its quantity"] += 1
 
     def op_copy_onto_wire():
         # (a symbol copied, moved or pasted onto a wire cuts it between its pins, as one
@@ -10044,8 +10244,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         auto = bool(p.settings.get("tags_auto"))
 
         def untagged():
+            # (but one locked with no tag before the step: numbering leaves a locked tag as it
+            # is, blank too; the sweep, 0.39, seed 12903, step 2609: a pilot light of the
+            # page locked blank, two without a tag after No)
             return [eid for eid in mine if eid in s.entities and
-                    "TAG" not in s.entities[eid].attrs]
+                    "TAG" not in s.entities[eid].attrs and
+                    not before.get((s.id, eid), (None, False))[1]]
         assert len(new) == 1 and len(asked_digits) == n_asked + (0 if declined else 1), \
             "the 100th %s: asked %d times" % (pre, len(asked_digits) - n_asked)
         BC.CHECKED["tag digits: the 100th asks once" if not declined else
@@ -10165,9 +10369,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             for sh in p.sheets:
                 for x in sh.wires():
                     got = wirenums.split(x.num or "", w)
-                    # (a locked number holds its count whatever its suffix, as numbering
-                    # keeps it: 4012B typed holds 12 on page 4; the sweep, 0.34, seed 8312)
-                    if got and got[0] == page and (not got[2] or x.num_lock):
+                    # (only a plain number holds its count, locked or not: a locked 4012B
+                    # leaves 4012 to the wire it comes from, 0.39; the long battery, 0.39,
+                    # seed 10212, step 1920: a locked 5xxA counted, 599 left free)
+                    if got and got[0] == page and not got[2]:
                         held.add(got[1])
             k = s.k()
             with p.edit("full page of wires") as ed:
@@ -10241,9 +10446,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 for sh in p.sheets:
                     for x in sh.wires():
                         c = wirenums.split(x.num or "", w + 1)
-                        # (a locked number holds the count it reads as, an ending too)
-                        if x.num != mine_num and c and c[0] == page and \
-                                (not c[2] or x.num_lock):
+                        # (a plain number holds the count it reads as; one with an ending
+                        # leaves it, locked too: 0.39)
+                        if x.num != mine_num and c and c[0] == page and not c[2]:
                             taken.add(c[1])
                 assert got is not None and got[0] == page and got[1] not in taken and \
                     all(c in taken for c in range(1, got[1])), \
@@ -11107,6 +11312,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # out: the build's seed 723)
         from kanzonascad.reports import terminal_poles, pole_numbers
         made = set()
+        fed_by = {}         # (an output found: the number it was numbered from)
 
         def through(n, m, t):
             # (numbered: the first wire's number and the last terminal's, 2011-4 off TB903-4
@@ -11114,10 +11320,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
             # its taps or outputs)
             if not t or not re.fullmatch(r".+-" + re.escape(t) + r"[a-z]*", n):
                 return False
-            if deeper(m, n):
+            if deeper(m, n) and fed_by.get(m, n) == n:
                 # (m numbered off n: n feeds it, never the other way; 106-1 into TB101-1,
                 # 106-1-1 out, the terminal's number the tap's own: the build's seed 794,
-                # step 24)
+                # step 24. Unless m is an output found already, numbered from another: 114
+                # into TB6-11, 114-11 out into TB1-1, 114-1 out, "114-11" only reading as
+                # 114-1's; the sweep, 0.39, seed 12507, step 49)
                 return False
             base = n[:n.rindex("-" + t)]
             # (or an output of base already found, whatever its terminal's number: 219 into
@@ -11172,10 +11380,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
                             here = {w.num for w in sw if w.num for n in pole
                                     if n in at and w.touches(at[n], 1e-6)}
                             for n in here - made:
-                                if any(n != m and (deeper(n, m) or through(n, m, t))
-                                       and not meet(sw, n, m, here) for m in here):
-                                    made.add(n)
-                                    grown = True
+                                for m in here:
+                                    if n != m and (deeper(n, m) or through(n, m, t)) \
+                                            and not meet(sw, n, m, here):
+                                        made.add(n)
+                                        if t and re.fullmatch(
+                                                r".+-" + re.escape(t) + r"[a-z]*", n):
+                                            fed_by[n] = n[:n.rindex("-" + t)]
+                                        grown = True
+                                        break
                 # (0.36.12: terminals jumpered together counting off their feeder, 197 into
                 # TB3-1, 197-a out of it and 197-b out of TB3-3 on its jumper: an output of
                 # the jumper, though the feeder isn't on its terminal, seed 36125, step 99)
@@ -14073,7 +14286,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     t = (e.attrs.get("TAG") or "").strip().upper()
                     if t and "?" not in t and tags_mod.is_footprint(e) and \
                             not panelwiring.terminal_block(e.defn):
-                        by.setdefault(t, set()).add((sh.id, e.id))
+                        # (0.39: a device's footprint and each of its extra parts' are one
+                        # each, Add part: two of the device, or two of one part, are two)
+                        by.setdefault((t, (e.attrs.get("ADDON") or "").strip().upper()),
+                                      set()).add((sh.id, e.id))
             want = {i for ids in by.values() if len(ids) > 1 for i in ids}
             listed = {(x.sheet.id, i) for x in rows if x.check == "dup_footprints"
                       for i in x.ids}
@@ -14099,6 +14315,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     if tags_mod.is_footprint(e) and t and "?" not in t and t not in names and \
                             e.attrs.get("PARENT") not in devs:
                         want.add((sh.id, e.id))
+            # (0.39, Add part: and an extra part's footprint its device no longer has)
+            lost_parts = BC.lost_part_footprints(p)
+            want |= lost_parts
+            BC.CHECKED["check project: an extra part's footprint its device no longer "
+                       "has"] += len(lost_parts)
             listed = {(x.sheet.id, i) for x in rows if x.check == "lost_device" for i in x.ids}
             assert listed == want, "Check project's footprints of no device: %s listed, %s " \
                 "not" % (sorted(listed - want)[:3], sorted(want - listed)[:3])
@@ -14311,7 +14532,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_print_revision, 2), (op_rev_highlight, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_layer_where_used, 1), (op_import_layers, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_contact_parts, 2), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_layer_where_used, 1), (op_import_layers, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_contact_parts, 2), (op_add_part, 2), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_layers, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -14852,6 +15073,24 @@ def mixed_project(win):
     assert not any(e.attrs.get("TAG") in ("CB1", "PLC1", "CR1") for _sh, e in
                    missing_fp.find(p).missing), [e.attrs.get("TAG") for _sh, e in
                                                  missing_fp.find(p).missing]
+    # (0.39) Add part: PLC1's power supply, drawn by a footprint of its own beside it, and two
+    # input cards, each a line of the bill of materials; the two footprints no duplicate
+    from kanzonascad import addparts, bom as bom_mod, dupes
+    with p.edit("Attributes") as ed:
+        plc = [e for e in s.inserts() if e.attrs.get("TAG") == "PLC1"][0]
+        ed.change(s, plc.copy(attrs=addparts.written(plc.attrs, [
+            {"qty": 1, "mfr": "Allen-Bradley", "cat": "1769-PA4", "desc": "Power supply",
+             "fp": True},
+            {"qty": 2, "mfr": "Allen-Bradley", "cat": "1769-IQ16", "desc": "Input card"}])))
+        plc = s.entities[plc.id]
+        ed.add(panel, M.Insert(fpn, (34, 20), defn=p.blocks[fpn], attrs=addparts.link(
+            tags.link_footprint({}, plc, p.blocks[fpn]), addparts.read(plc.attrs)[0]),
+            tag_h=0.08 * panel.k(), label="tag"))
+    assert not any(t.startswith("PLC1") for t in dupes.footprints(p)), dupes.footprints(p)
+    assert addparts.open_slots(p) == [], addparts.open_slots(p)
+    assert {r["cat"]: r["qty"] for r in bom_mod.rows(p) if r["cat"] in ("1769-PA4",
+                                                                       "1769-IQ16")} == \
+        {"1769-PA4": 1, "1769-IQ16": 2}, bom_mod.rows(p)
     # (0.27) a terminal strip placed through Insert, its terminals wired to the coil's rung
     # and out to the field; reordered, with a spare and a jumper (Terminal strips' OK)
     v.show_sheet(p.sheets[0].id)
