@@ -607,7 +607,7 @@ def fit_oracle(project, sheet):
         # (only when it fits at no scale: text alone bigger than the room, which on paper never
         # shrinks; then Fit picks the scale the drawing itself fits at)
         most = 1.0 / 100000
-        far = box_scaled(sheet, most)
+        far = box_scaled(sheet, most, project.paper_text(sheet))
         assert not truly_fits(project, sheet, (far[2] - far[0]) * most,
                               (far[3] - far[1]) * most), \
             "after Fit (%s) the drawing runs %s" % (sheet.scale_text(), why)
@@ -620,7 +620,7 @@ def fit_oracle(project, sheet):
         nxt = 1.0 / (n - 1) if n > 1 else None
     if nxt is None:
         return
-    b = box_scaled(sheet, nxt)
+    b = box_scaled(sheet, nxt, project.paper_text(sheet))
     assert not truly_fits(project, sheet, (b[2] - b[0]) * nxt, (b[3] - b[1]) * nxt), \
         "Fit chose %s but 1:%g fits too" % (sheet.scale_text(), 1 / nxt)
     CHECKED["fit"] += 1
@@ -653,7 +653,9 @@ def fits_in_place(project, sheet, scale):
         t = None if r is None else tuple(c / k0 for c in r)
     tol = 0.01
     for e in fit_objects(sheet):
-        c = M.paper_scaled(e, f) if abs(f - 1.0) > 1e-12 else None
+        # (by its own choice, else the sheet's: with the project's text kept its size in the
+        # drawing, it stays as it is; the long battery, 0.39, seed 10213)
+        c = M.paper_scaled(e, f, project.paper_text(sheet)) if abs(f - 1.0) > 1e-12 else None
         b = tuple(v / k for v in (c or e).bbox())
         if b[0] < x0 - tol or b[1] < y0 - tol or b[2] > x1 + tol or b[3] > y1 + tol:
             return False
@@ -667,7 +669,7 @@ def box_beside_block(project, sheet, scale):
     """Does the drawing's whole box at `scale` (box_scaled), where it is, lie beside, above
     or below the title block (inside the zone frame, off the block)? Worked out here."""
     tol = 1e-6
-    b = tuple(c * scale for c in box_scaled(sheet, scale))
+    b = tuple(c * scale for c in box_scaled(sheet, scale, project.paper_text(sheet)))
     return any(b[0] >= q[0] - tol and b[1] >= q[1] - tol and b[2] <= q[2] + tol and
                b[3] <= q[3] + tol for q in free_regions(project, sheet))
 
@@ -691,12 +693,13 @@ def fit_checked(project, sheet, scale, do_fit):
     do_fit()
     if here:
         fit_left_in_place({i: e for i, e in before.items()
-                           if i not in table or i in sheet.entities}, sheet, f)
+                           if i not in table or i in sheet.entities}, sheet, f,
+                          project.paper_text(sheet))
     fit_oracle(project, sheet)
     return here
 
 
-def fit_left_in_place(before, sheet, f):
+def fit_left_in_place(before, sheet, f, paper_text=True):
     """After Fit on a drawing that already fit where it is at the scale Fit chose
     (fits_in_place; before: its objects then; f: how many times the drawing units per paper
     inch grew): nothing moved, paper-sized objects only grown (the owner, Dec 2026: "Don't
@@ -705,7 +708,7 @@ def fit_left_in_place(before, sheet, f):
     def close(x, y):
         return abs(x - y) <= 1e-9 * max(1.0, abs(x), abs(y))
     for i, e in before.items():
-        want = (M.paper_scaled(e, f) if abs(f - 1.0) > 1e-12 else None) or e
+        want = (M.paper_scaled(e, f, paper_text) if abs(f - 1.0) > 1e-12 else None) or e
         got = sheet.entities[i].bbox()
         assert all(close(x, y) for x, y in zip(want.bbox(), got)), \
             "Fit moved a drawing that fit where it was (%s: %s -> %s)" % (
@@ -713,13 +716,13 @@ def fit_left_in_place(before, sheet, f):
     CHECKED["Fit left a drawing that fit where it was"] += 1
 
 
-def box_scaled(sheet, scale):
+def box_scaled(sheet, scale, paper_text=True):
     """The drawing's box at another scale, worked out here (paper-sized pieces as
     Edit.sheet_scale makes them), not by scalefit."""
     f = (1.0 / scale) / sheet.k()
     bb = None
     for e in fit_objects(sheet):
-        c = M.paper_scaled(e, f) if hasattr(M, "paper_scaled") else None
+        c = M.paper_scaled(e, f, paper_text)
         bb = G.bbox_union(bb, (c or e).bbox())
     return bb
 

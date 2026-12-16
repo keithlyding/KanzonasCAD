@@ -64,6 +64,24 @@ class GaugeLabelOnPageTest(unittest.TestCase):
             self.assertFalse(b[0] < tb[2] and b[2] > tb[0] and b[1] < tb[3] and b[3] > tb[1],
                              (b, tb))
 
+    def test_a_label_longer_than_the_room_beside_its_wire(self):
+        # (the sweep, 0.39, seed 12409, step 1544: texts sized for a scale six times the
+        # sheet's, a bundle's label 11" long on a wire 2.6" in from the left edge: half of it
+        # out past the border; slid onto the page)
+        x0, _y0, _x1, y1 = self.s.zone_frame()
+        k = self.s.k()
+        self.s.text_scale_k = 6.0 * k
+        with self.p.edit("wires") as ed:
+            for j, (lay, r) in enumerate((("24VDC BLU-WHT", 1.3), ("24VDC BLU", 1.1))):
+                y = y1 - (2.0 + 0.25 * j) * k
+                ed.add(self.s, M.Wire([(x0 + 0.25 * k, y), (x0 + r * k, y),
+                                       (x0 + r * k, y - 0.6 * k)], layer=lay))
+        page = self.s.zone_frame()
+        boxes = self.boxes()
+        self.assertTrue(any(b[2] - b[0] > 2.0 * k for b in boxes), boxes)
+        for b in boxes:
+            self.assertTrue(self.inside(b, page), (b, page))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7196,7 +7196,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # drawing inches per paper inch, its copy's for a symbol's or footprint's line)
                 paper = model_value(key[4:], e, s)
                 per = (e.label_k or s.k()) if "size_" in key else s.k()
-                assert paper is not None and abs(paper * per - got) < 1e-3, \
+                # (the paper size read back rounded to 4 places, as the panel shows it: off
+                # by up to half of 0.0001 times the scale; battery-long, 0.39, seed 10211:
+                # 0.25 typed at 1:37 read back 0.0068 on paper, 0.2516)
+                assert paper is not None and abs(paper * per - got) < 1e-3 + 5e-5 * per, \
                     "%s set to %r on the drawing: %r on paper (x %g)" % (key, value, paper, per)
                 BC.CHECKED["properties: a height typed on the drawing, on paper follows"] += 1
             if key.startswith(("size_", "dwg_size_")) and got is not UNREAD:
@@ -10314,9 +10317,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
             for sh in p.sheets:
                 for x in sh.wires():
                     got = wirenums.split(x.num or "", w)
-                    # (a locked number holds its count whatever its suffix, as numbering
-                    # keeps it: 4012B typed holds 12 on page 4; the sweep, 0.34, seed 8312)
-                    if got and got[0] == page and (not got[2] or x.num_lock):
+                    # (only a plain number holds its count, locked or not: a locked 4012B
+                    # leaves 4012 to the wire it comes from, 0.39; the long battery, 0.39,
+                    # seed 10212, step 1920: a locked 5xxA counted, 599 left free)
+                    if got and got[0] == page and not got[2]:
                         held.add(got[1])
             k = s.k()
             with p.edit("full page of wires") as ed:
@@ -10390,9 +10394,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 for sh in p.sheets:
                     for x in sh.wires():
                         c = wirenums.split(x.num or "", w + 1)
-                        # (a locked number holds the count it reads as, an ending too)
-                        if x.num != mine_num and c and c[0] == page and \
-                                (not c[2] or x.num_lock):
+                        # (a plain number holds the count it reads as; one with an ending
+                        # leaves it, locked too: 0.39)
+                        if x.num != mine_num and c and c[0] == page and not c[2]:
                             taken.add(c[1])
                 assert got is not None and got[0] == page and got[1] not in taken and \
                     all(c in taken for c in range(1, got[1])), \

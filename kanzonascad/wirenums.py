@@ -2616,6 +2616,8 @@ def gauge_labels(project, sheet):
                                                  for o in out):
                 first = q
                 break
+        if at is None and off_page(first.bbox(), *pages):
+            first = _onto_page(first, *pages)
         out.append(first)
         owners.append((first, None, runs))
     sheet._gauge_labels = (sig, out)
@@ -2806,6 +2808,29 @@ def page_bounds(project, sheet):
     out = (sheet.zone_frame(), tb)
     sheet._page_bounds = (key, out)
     return out
+
+
+def _onto_page(t, page, tb):
+    """The label t slid the least way onto the page and off the title block, when no spot
+    along its wire is (a label longer than the room beside its wire: the sweep, 0.39, seed
+    12409, step 1544, texts sized for 1:12 on a 1:2 sheet, an 11" label 2.6" in from the edge,
+    half of it off the sheet). Where it can't fit, its left or bottom edge at the page's."""
+    x0, y0, x1, y1 = t.bbox()
+    dx = page[0] - x0 if x0 < page[0] or x1 - x0 > page[2] - page[0] else \
+        min(0.0, page[2] - x1)
+    dy = page[1] - y0 if y0 < page[1] or y1 - y0 > page[3] - page[1] else \
+        min(0.0, page[3] - y1)
+    x0, y0, x1, y1 = x0 + dx, y0 + dy, x1 + dx, y1 + dy
+    if tb is not None and x0 < tb[2] and x1 > tb[0] and y0 < tb[3] and y1 > tb[1]:
+        # (onto the title block: above it, else left of it, whichever moves it less and
+        # stays on the page)
+        ways = [(abs(tb[3] - y0), 0.0, tb[3] - y0) if tb[3] + (y1 - y0) <= page[3] else None,
+                (abs(x1 - tb[0]), tb[0] - x1, 0.0) if tb[0] - (x1 - x0) >= page[0] else None]
+        ways = [w for w in ways if w is not None]
+        if ways:
+            _d, ex, ey = min(ways)
+            dx, dy = dx + ex, dy + ey
+    return t.copy(pos=(t.pos[0] + dx, t.pos[1] + dy))
 
 
 def off_page(box, page, tb):

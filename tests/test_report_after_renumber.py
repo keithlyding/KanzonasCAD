@@ -48,6 +48,32 @@ class ReportAfterRenumberTest(unittest.TestCase):
         self.assertEqual(self.second.entities[self.relay.id].attrs["TAG"], was)
         self.assertFalse(any(s.report for s in self.p.sheets))
 
+    def test_its_pages_as_the_step_leaves_them(self):
+        # (the sweep, 0.39, seed 12403: the sheets after a wire list's new pages renumbered,
+        # their wire numbers with them, the list drawn again as the step closed came out on
+        # 10 pages; Report sheet gave the 7 it had drawn first, and said 7. Here the list
+        # grows once the step's own drawing of it is done, as that one's did)
+        real_update, real_table = report_sheets.update, report_sheets.table
+        grown = []
+
+        def update(ed, project, key, after=None, model=None):
+            made = real_update(ed, project, key, after, model)
+            grown.append(True)
+            return made
+
+        def table(project, key):
+            head, rows = real_table(project, key)
+            return head, rows * (60 if grown else 1)
+        report_sheets.update, report_sheets.table = update, table
+        try:
+            self.v.show_sheet(self.first.id)
+            made = self.win.report_sheet("missing_fp")
+        finally:
+            report_sheets.update, report_sheets.table = real_update, real_table
+        pages = [s for s in self.p.sheets if s.report == "missing_fp"]
+        self.assertGreater(len(pages), 1)
+        self.assertEqual([s.id for s in made], [s.id for s in pages])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -164,43 +164,46 @@ def box_at(sheet, scale, paper_text=True):
     text, dimensions, leaders and tags keep their size on paper, so they grow in real inches
     at a smaller scale (Edit.sheet_scale; paper_text False: they don't). Up to 0.15.7 Fit
     measured the drawing at the scale it had: going from 1:20 to 1:1683 made a note at its
-    edge 84 times taller, and the drawing ran past the border after Fit."""
+    edge 84 times taller, and the drawing ran past the border after Fit. An object's own
+    choice (Properties: its text keeps its printed size or not) over the sheet's: up to 0.39,
+    with paper_text False, a text kept printed-size by its own choice was measured as it was,
+    grew, and ran past the border after Fit (the long battery, 0.39, seed 10213)."""
     box = drawing_box(sheet)
-    if box is None or not paper_text:
+    if box is None:
         return box
     f = (1.0 / scale) / sheet.k() if scale > 0 else 1.0
     if abs(f - 1.0) < 1e-12:
         return box
-    bb = _fit_parts(sheet)[0]
-    for pb in _paper_boxes(sheet, f):
+    bb = _fit_parts(sheet, paper_text)[0]
+    for pb in _paper_boxes(sheet, f, paper_text):
         bb = G.bbox_union(bb, pb)
     return bb
 
 
-def _fit_parts(sheet):
-    """(the box of what keeps its size in real inches, [what keeps its size on paper]), kept
-    per sheet version."""
+def _fit_parts(sheet, paper_text=True):
+    """(the box of what keeps its size in real inches, [what keeps its size on paper]), with
+    the sheet's choice paper_text for what has none of its own, kept per sheet version."""
     got = getattr(sheet, "_fit_parts", None)
-    if got is None or got[0] != sheet.version:
+    if got is None or got[0] != (sheet.version, paper_text):
         rigid, paper = None, []
         for e in fit_entities(sheet):
-            if M.paper_sized(e):
+            if M.paper_sized(e, paper_text):
                 paper.append(e)
             else:
                 rigid = G.bbox_union(rigid, e.bbox())
-        got = sheet._fit_parts = (sheet.version, rigid, paper)
+        got = sheet._fit_parts = ((sheet.version, paper_text), rigid, paper)
     return got[1], got[2]
 
 
-def _paper_boxes(sheet, f):
+def _paper_boxes(sheet, f, paper_text=True):
     """The boxes (real inches) of what keeps its size on paper, as each will be when the
     drawing units per paper inch grow f times (box_at), kept per sheet version and f: the
     Sheet scale window asks on every change."""
-    key = (sheet.version, f)
+    key = (sheet.version, f, paper_text)
     got = getattr(sheet, "_paper_boxes", None)
     if got is None or got[0] != key:
-        got = sheet._paper_boxes = (key, [M.paper_scaled(e, f).bbox()
-                                          for e in _fit_parts(sheet)[1]])
+        got = sheet._paper_boxes = (key, [(M.paper_scaled(e, f, paper_text) or e).bbox()
+                                          for e in _fit_parts(sheet, paper_text)[1]])
     return got[1]
 
 
@@ -318,8 +321,8 @@ def misfit_at(project, sheet, scale, room_=None, shift=None, paper_text=None):
     # (the margins are what Fit keeps clear, not the limit: the limit is the frame itself)
     if _past(b, area):
         return "past the border"
-    f = k / sheet.k() if paper_text else 1.0
-    if tb is not None and _on_title_block(sheet, _block(tb), k, (dx, dy), f):
+    f = k / sheet.k()
+    if tb is not None and _on_title_block(sheet, _block(tb), k, (dx, dy), f, paper_text):
         return "over the title block"
     return None
 
@@ -357,13 +360,13 @@ def _pieces(e):
     return [] if bb is None else [bb]
 
 
-def _on_title_block(sheet, t, k, shift=(0.0, 0.0), f=1.0):
+def _on_title_block(sheet, t, k, shift=(0.0, 0.0), f=1.0, paper_text=True):
     """True when some object (one of its pieces: _pieces) overlaps the title block t (paper
     inches), at k drawing units per paper inch, the drawing moved by shift (real inches), what keeps its
     size on paper grown f times (misfit_at): only those the sheet's spatial index finds
     there are measured (the status bar asks on every change, on sheets of 60,000 objects),
-    kept per sheet version."""
-    key = (sheet.version, k, t, shift, f)
+    kept per sheet version. paper_text: the sheet's choice, for what has none of its own."""
+    key = (sheet.version, k, t, shift, f, paper_text)
     got = getattr(sheet, "_tb_hit", None)
     if got is not None and got[0] == key:
         return got[1]
@@ -380,10 +383,11 @@ def _on_title_block(sheet, t, k, shift=(0.0, 0.0), f=1.0):
         return over(e.bbox()) and any(over(bb) for bb in _pieces(e))
     skip = _table_left_out(sheet)
     hit = any(on(e) for e in sheet.query(rect)
-              if not (grown and M.paper_sized(e)) and
+              if not (grown and M.paper_sized(e, paper_text)) and
               not (skip and getattr(e, "layer", None) == REPORT_LAYER))
     if not hit and grown:
-        hit = any(on(M.paper_scaled(e, f) or e) for e in _fit_parts(sheet)[1])
+        hit = any(on(M.paper_scaled(e, f, paper_text) or e)
+                  for e in _fit_parts(sheet, paper_text)[1])
     sheet._tb_hit = (key, hit)
     return hit
 
@@ -490,7 +494,7 @@ def turned_offset(project, sheet, rotation, scale=None):
     object by object: misfit_at), the middle of the room it fits best. None when nothing is
     drawn or nothing need move."""
     scale = sheet.scale if scale is None else scale
-    box = box_at(sheet, scale)
+    box = box_at(sheet, scale, project.paper_text(sheet))
     if box is None:
         return None
     tmp = as_rotated(sheet, rotation)

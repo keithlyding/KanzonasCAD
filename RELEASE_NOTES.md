@@ -25,6 +25,12 @@ build fails without them.
 - A contact block or extra part on the bill of materials now says "for" the device's catalog
   number when that number is on the device's panel footprint only (it said "for E-Stop", the
   description, beside the device's own 800T line).
+- A wire gauge label too long for the room beside its wire (on a sheet whose text is sized
+  for a bigger scale) is now moved onto the sheet instead of running off its edge.
+- Fit now counts a text set to keep its printed size in a project whose text keeps its size
+  in the drawing: such a text grew at the new scale and could run past the border.
+- Report sheet now says how many pages the report took once the pages after it were
+  renumbered (it could say 7 for a list drawn on 10).
 
 ## 0.38.4
 
