@@ -336,9 +336,11 @@ new ones are ticked to start; Tick all and Untick all do them all), then click
 <b>Import</b>.</li>
 <li><b>A layer you have already</b>: ticked, it takes that file's color, line type, Print,
 gauge, wire color, Gauge shown and Named by device; it stays on or off and locked or unlocked
-as it is here. One that is the same already can't be ticked. Layer 0 is never imported.</li>
-<li><b>Undo</b> takes the whole import back in one step. Objects are never changed, but those
-on a layer that took new settings show its new color and line type.</li>
+as it is here. One that is the same already can't be ticked.</li>
+<li><b>Layer 0</b>: never imported.</li>
+<li><b>Undo</b> takes the whole import back in one step.</li>
+<li><b>Objects on those layers</b>: never changed, but those on a layer that took new settings
+show its new color and line type.</li>
 </ul>
 
 <h2 id="colors-and-layers">Colors and layers</h2>
@@ -1173,14 +1175,18 @@ nothing. HP, VOLTS, AMPS, FLA, VA, PRI and SEC typed as a plain number show thei
 <li><b>A layer of its own in a block</b>: in the block's tab, make a layer with
 <b>Layers...</b> (AIRGAPS for the clearances a maker asks for round a part, say), set its color
 and Print, and draw on it. Save block keeps those pieces on that layer and the layer with the
-block. Every copy draws them on that layer, whatever layer the copy is on; the rest of the
-block, drawn on layer 0 in the tab, is drawn on the copy's layer, as before.</li>
+block.</li>
+<li><b>In every copy</b>: those pieces are drawn on that layer, whatever layer the copy is on;
+the rest of the block, drawn on layer 0 in the tab, is drawn on the copy's layer, as
+before.</li>
 <li><b>Air gaps that don't print</b>: turn the layer's <b>Print</b> off and every copy shows
-the clearances on the screen and leaves them off prints and PDFs. Check project's overlapping
-footprints and enclosure checks measure the part without them.</li>
+the clearances on the screen and leaves them off prints and PDFs.</li>
+<li><b>Check project</b>: the overlapping footprints and enclosure checks measure the part
+without them.</li>
 <li><b>The layer in a project</b>: placing the block adds its layer to a project that hasn't
-it, as the block has it (one Undo takes both back). A project with a layer of that name keeps
-its own color and Print. A DXF keeps the pieces on that layer.</li>
+it, as the block has it (one Undo takes both back).</li>
+<li><b>A layer of that name already</b>: the project keeps its own color and Print.</li>
+<li><b>In a DXF</b>: the pieces stay on that layer.</li>
 <li><b>Color one piece</b>: select a piece in the
 block's tab (a small rectangle, say) and give it a color with <b>Color</b> (the Block tab's
 Modify group, or the Home tab) or the Properties panel's Color; it stays on its layer. Save
