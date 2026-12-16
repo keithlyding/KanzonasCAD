@@ -14200,10 +14200,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                             e.attrs.get("PARENT") not in devs:
                         want.add((sh.id, e.id))
             # (0.39, Add part: and an extra part's footprint its device no longer has)
-            for got in BC.lost_part_footprints(p):
-                want.add(got)
-                BC.CHECKED["check project: an extra part's footprint its device no longer "
-                           "has"] += 1
+            lost_parts = BC.lost_part_footprints(p)
+            want |= lost_parts
+            BC.CHECKED["check project: an extra part's footprint its device no longer "
+                       "has"] += len(lost_parts)
             listed = {(x.sheet.id, i) for x in rows if x.check == "lost_device" for i in x.ids}
             assert listed == want, "Check project's footprints of no device: %s listed, %s " \
                 "not" % (sorted(listed - want)[:3], sorted(want - listed)[:3])
