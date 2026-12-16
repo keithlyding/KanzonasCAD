@@ -54,7 +54,8 @@ def safe_name(name):
 
 
 class Part:
-    FIELDS = ("manufacturer", "catalog", "description", "symbol", "footprint", "notes")
+    FIELDS = ("manufacturer", "catalog", "description", "symbol", "footprint", "notes",
+              "contacts")
 
     def __init__(self, id=None, builtin=False, **kw):
         self.id = id or uuid.uuid4().hex[:12]
@@ -81,10 +82,23 @@ class Part:
             out += " - " + self.description
         return out
 
+    def per_part(self):
+        """How many contacts one of this part gives (an auxiliary block with 1 N.O. and 1 N.C.:
+        2), 1 when not set."""
+        try:
+            return max(1, int(self.contacts or 1))
+        except ValueError:
+            return 1
+
     def attrs(self):
-        """What a block reference of this part carries."""
-        return {"MFR": self.manufacturer, "CAT": self.catalog, "DESC": self.description,
-                "PART": self.id}
+        """What a block reference of this part carries (CONTACTS: its contacts per part with
+        its catalog number, read only while the copy still has that catalog number:
+        bom.per_part)."""
+        out = {"MFR": self.manufacturer, "CAT": self.catalog, "DESC": self.description,
+               "PART": self.id}
+        if self.per_part() > 1:
+            out["CONTACTS"] = "%d|%s" % (self.per_part(), self.catalog)
+        return out
 
 
 class Library:

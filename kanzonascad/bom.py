@@ -4,7 +4,9 @@ and catalog number, with how many, their description, tags and sheets.
 A part is a device placed on a schematic (a symbol that gets a tag: a coil, a pushbutton) or
 a footprint on a panel; a device and its footprint share a tag, so they are one part, their
 manufacturer, catalog number and description taken from whichever has them. A contact belongs
-to its device (not a part of its own). Only tagged parts are listed (the owner, Dec 3 2026:
+to its device; one with a catalog number of its own (a pushbutton's contact block, a
+contactor's auxiliary block) is a part too, bought with its device: contact_parts. Only tagged
+parts are listed (the owner, Dec 3 2026:
 "only shows tagged devices, as opposed to every block"): a block without a tag (an off-sheet
 connector, a ground, a footprint placed with none) is not a part; a device still waiting for
 its number (CR?) is. DIN rail and wire duct come in as the stock lengths to buy (Panel
@@ -76,6 +78,62 @@ def parts(project, unnumbered=True):
     return out
 
 
+def per_part(attrs, cat):
+    """How many contacts one part gives, from the part placed (its CONTACTS, "2|100-FA11"),
+    while the copy still has that catalog number; else 1."""
+    n, _sep, was = (attrs.get("CONTACTS") or "").partition("|")
+    if was.strip().upper() != cat.strip().upper() or not n.strip().isdigit():
+        return 1
+    return max(1, int(n))
+
+
+def contact_parts(project):
+    """The contacts bought as parts of their own (the owner, Dec 15 2026: "If I have an e-stop
+    with multiple contact blocks attached to it, I need to know which ones I need to buy"): a
+    contact (not a strip's terminal) with a catalog number, counted by its device and catalog
+    number, one part per so many contacts (per_part: an auxiliary block with 1 N.O. and 1
+    N.C. is one part for two contacts). [{"tag", "mfr", "cat", "desc", "qty", "for",
+    "sheets"}]; "for": the device's catalog number (else its description or block), what the
+    part goes on. A contact with no catalog number belongs to its device and isn't listed."""
+    from . import strips
+    devs = tags.devices(project)
+    groups = {}
+    for s in project.sheets:
+        num = project.sheet_number(s)
+        for e in sorted(s.inserts(), key=lambda x: x.id):
+            if not tags.is_child(e) or e.defn is None or strips.is_terminal(e):
+                continue
+            a, d = e.attrs, e.defn
+            cat = a.get("CAT", "").strip() or d.catalog
+            if not cat:
+                continue
+            tag = a.get("TAG", "").strip()
+            par = devs.get(a.get("PARENT") or "")
+            owner = ("dev", a["PARENT"]) if par is not None else ("tag", tag.upper())
+            key = (owner, (a.get("MFR", "").strip() or d.manufacturer).upper(), cat.upper())
+            g = groups.get(key)
+            if g is None:
+                on = ""
+                if par is not None:
+                    pa = par[1].attrs
+                    on = pa.get("CAT", "").strip() or par[1].defn.catalog or \
+                        pa.get("DESC", "").strip() or par[1].defn.description or \
+                        par[1].defn.shown_name
+                    tag = pa.get("TAG", "").strip() or tag
+                g = groups[key] = {"tag": tag, "mfr": a.get("MFR", "").strip() or
+                                   d.manufacturer, "cat": cat, "desc": a.get("DESC", "").strip()
+                                   or d.description, "n": 0, "per": 1, "for": on,
+                                   "sheets": set()}
+            g["n"] += 1
+            g["per"] = max(g["per"], per_part(a, cat))
+            g["sheets"].add(num)
+    out = []
+    for g in groups.values():
+        g["qty"] = -(-g.pop("n") // g.pop("per"))
+        out.append(g)
+    return out
+
+
 def rows(project, unnumbered=True):
     """The lines of the bill of materials: [{"item", "qty", "mfr", "cat", "desc", "tags",
     "sheets", "kind"}], parts grouped by manufacturer and catalog number (those without one by
@@ -94,6 +152,28 @@ def rows(project, unnumbered=True):
         if not g["desc"] and r["desc"]:
             g["desc"] = r["desc"]
         g["sheets"] |= r["sheets"]
+    for r in contact_parts(project):
+        # (with the parts of the same catalog number: its devices' tags, once per part, and
+        # what it goes on, "for 800FM-MT44"; the owner, Dec 15 2026: grouped, and "you would
+        # buy them both together")
+        key = (r["mfr"].upper(), r["cat"].upper())
+        g = groups.setdefault(key, {"qty": 0, "mfr": r["mfr"], "cat": r["cat"],
+                                    "desc": r["desc"], "tags": [], "sheets": set(),
+                                    "kind": "part"})
+        g["qty"] += r["qty"]
+        if r["tag"] and not r["tag"].endswith("?"):
+            g["tags"] += [r["tag"]] * r["qty"]
+        if not g["desc"] and r["desc"]:
+            g["desc"] = r["desc"]
+        if r["for"]:
+            g.setdefault("for", [])
+            if r["for"] not in g["for"]:
+                g["for"].append(r["for"])
+        g["sheets"] |= r["sheets"]
+    for g in groups.values():
+        if g.get("for"):
+            g["desc"] = "%s (for %s)" % (g["desc"], ", ".join(sorted(g["for"], key=_natural))) \
+                if g["desc"] else "For %s" % ", ".join(sorted(g["for"], key=_natural))
     lines = sorted(groups.values(), key=lambda g: (not g["cat"], g["mfr"].upper(),
                                                    g["cat"].upper(), g["desc"].upper()))
     lines += jumper_rows(project)
