@@ -371,6 +371,19 @@ def ends_left_short(sheet, ends, lo=1e-6, hi=0.01):
     return out
 
 
+def _scaled_off_grid(sheet, o):
+    """A symbol placed at a scale of its own (Insert circuit's S, Scale) whose pins that puts
+    off the sheet's 1/64" grid, as a turned symbol's are: what was 0.0156" from a wire is
+    0.0078" at half size, a near miss the program marks (the sweep, 0.39, seed 12512, step
+    197: a circuit put in at 0.5, a terminal's pin beside a wire it was routed past)."""
+    if not (isinstance(o, M.Insert) and o.defn is not None and o.defn.pins and
+            abs(o.scale - 1.0) > 1e-9):
+        return False
+    g = sheet.k() / 64.0
+    return any(abs(c / g - round(c / g)) > 1e-6
+               for _n, r in o.pin_points() for c in (r[0] - o.pos[0], r[1] - o.pos[1]))
+
+
 def _turned(o):
     """A symbol with pins turned off the right angles (its pins off the grid)."""
     return isinstance(o, M.Insert) and o.defn is not None and bool(o.defn.pins) and \
@@ -452,6 +465,8 @@ def _turned_side(sheet, o):
             return "a pin of a footprint"
         if _turned(o):
             return "a pin of a turned symbol"
+        if _scaled_off_grid(sheet, o):
+            return "a pin of a symbol scaled off the grid"
         if _off_grid_by_design(o):
             return "a pin off the grid by its symbol's design"
         return "a fan from pins off the grid by design" if \
@@ -464,6 +479,11 @@ def _turned_side(sheet, o):
     if isinstance(o, M.Wire) and (_on_turned_pin(sheet, o.points[0]) or
                                   _on_turned_pin(sheet, o.points[-1])):
         return "a wire from a turned symbol's pin"
+    if isinstance(o, M.Wire) and any(
+            _scaled_off_grid(sheet, x) and any(G.dist(q, r) <= 1e-6 for _n, r in x.pin_points())
+            for q in (o.points[0], o.points[-1])
+            for x in sheet.query((q[0] - 1e-6, q[1] - 1e-6, q[0] + 1e-6, q[1] + 1e-6))):
+        return "a wire from a scaled symbol's pin"
     if isinstance(o, M.Wire) and (_on_slanted_wire(sheet, o.points[0]) or
                                   _on_slanted_wire(sheet, o.points[-1])):
         return "a wire tapped onto a slanted wire"
