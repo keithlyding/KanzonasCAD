@@ -35,6 +35,9 @@ build fails without them.
   label: both labels named the same wire, so Scoot could move the wrong one.
 - A symbol's text size typed in Properties as its size on the drawing is now kept as typed
   on a sheet whose text keeps its size in the drawing (it could be kept at a third of it).
+- Number tags automatically, down then across: devices one over the other at the same place
+  along a ladder rung are numbered top first (they went in the order they were drawn, and
+  an Undo could turn them around).
 
 ## 0.38.4
 

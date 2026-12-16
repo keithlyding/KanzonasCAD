@@ -4402,7 +4402,8 @@ def tags_in_order(project):
                 rx, ry = q[0] - lad.a[0], q[1] - lad.a[1]
                 along, down = rx * ux + ry * uy, (rx * uy - ry * ux) / lad.spacing
                 if -w / 3 <= along <= w * 4 / 3 and -0.5 <= down <= lad.rungs - 0.5:
-                    return i, lad, min(max(int(round(down)), 0), lad.rungs - 1), along
+                    return i, lad, min(max(int(round(down)), 0), lad.rungs - 1), along, \
+                        rx * uy - ry * ux
             return None
 
         def key(e):
@@ -4412,9 +4413,11 @@ def tags_in_order(project):
                 return (round(-y, 6), round(x, 6))
             got = on_ladder(q)
             if got is not None:
-                i, lad, rung, along = got
+                i, lad, rung, along, below = got
                 z = s.zone_at(lad.a[0], lad.a[1])
-                return (cols.get(z[1], 0) if z else 0, 0, i, rung, round(along, 6))
+                # (at one place along a rung, the higher first: the sweep, 0.39, seed 12810)
+                return (cols.get(z[1], 0) if z else 0, 0, i, rung, round(along, 6),
+                        round(below, 6))
             z = s.zone_at(q[0], q[1])
             return (cols.get(z[1], 0) if z else 0, 1, 0, round(-y, 6), round(x, 6))
         by = {}

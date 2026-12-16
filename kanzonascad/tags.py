@@ -398,9 +398,14 @@ def order_key(sheet, how):
                 r = lad.rung_at(p)
                 if r is not None:
                     z = sheet.zone_at(lad.a[0], lad.a[1])
-                    (ux, uy), _d = lad._axes()
+                    (ux, uy), (dx, dy) = lad._axes()
                     along = (p[0] - lad.a[0]) * ux + (p[1] - lad.a[1]) * uy
-                    return (cols.get(z[1], 0) if z else 0, 0, i, r, round(along, 6))
+                    # (two at one place along a rung, one over the other: the higher first,
+                    # not as they happened to be drawn; the sweep, 0.39, seed 12810, step 767,
+                    # an undo gave nine pilot lights stacked on one rung back in another order)
+                    down = (p[0] - lad.a[0]) * dx + (p[1] - lad.a[1]) * dy
+                    return (cols.get(z[1], 0) if z else 0, 0, i, r, round(along, 6),
+                            round(down, 6))
             z = sheet.zone_at(p[0], p[1])
             return (cols.get(z[1], 0) if z else 0, 1, 0, round(-y, 6), round(x, 6))
     else:

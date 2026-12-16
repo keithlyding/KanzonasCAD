@@ -8611,13 +8611,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
         """Is n, group g's number, a tap's number off a wire with a number typed by hand,
         worked out from the drawing: a wire of another group touching an end of one of g's
         on its sheet (or g touching one of its ends), numbered m, with n m and a tap's ending
-        (-1, a, -a, 1a...), and n's root (every tap ending taken off) a locked number? A tap
+        (-1, a, -a, 1a...), and n a locked number with a tap's ending after it? A tap
         is numbered from the wire it taps, whatever that number is (manual: Taps): a tap off
         a source arrow's wire, renumbered CR995 by the name typed for the arrow, is CR995-1
         (the long battery, 0.30, seed 5252, step 465: the tap on a PLC point, numbering by
         address turned off)."""
-        root = TAP_TAIL.sub("", n)
-        if not any(w.num == root and w.num_lock for sh in p.sheets for w in sh.wires()):
+        # (a locked number with tap endings after it: TAP_TAIL takes none off after a
+        # lowercase letter, so a tap of a typed ii56-a, ii56-a-a, read as no tap at all; the
+        # long battery, 0.39, seed 10263, step 1518)
+        if not any(w.num_lock and w.num and n.startswith(w.num) and
+                   TAP_END.fullmatch(n[len(w.num):]) for sh in p.sheets for w in sh.wires()):
             return False
         mine = {(sh.id, w.id) for sh, w in gs[g]}
         tol = 1e-6 * max(1.0, s.k())
