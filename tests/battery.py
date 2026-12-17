@@ -4248,7 +4248,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
         def opens(w):
             return [q for q in (w.points[0], w.points[-1])
                     if not W.connects_at(s, q, exclude=w.id)]
-        ws = [w for w in s.wires() if opens(w) and G.dist(w.points[0], w.points[-1]) > 0.5]
+        # (a wire on a hidden or locked layer can't be clicked: the visible one beside it
+        # is taken, as it should be; seed 39201 step 4779)
+        ws = [w for w in s.wires() if opens(w) and G.dist(w.points[0], w.points[-1]) > 0.5
+              and v.layer_visible(w.layer) and not v.layer_locked(w.layer)]
         if len(ws) < 2:
             return
         a, b = rnd.sample(ws, 2)
@@ -13903,7 +13906,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         sh, e = rnd.choice(syms_)
         d = e.defn
         at = rnd.random() < 0.5
-        spot = (0.0, -0.55)
+        # (its spot clear of the block's other lines: lines laid over each other spread
+        # apart as their text grows (0.39.1), as the owner's MTR201's do; seed 39201 step
+        # 5853, a Fuses 3-pole's RATING at (0, -0.535))
+        others = [a["pos"] for a in d.attr_texts
+                  if not str(a["attr"]).startswith("BATJ")] + \
+            ([d.tag_pos] if d.tag_pos is not None else [])
+        spot = (0.0, min([-0.55] + [q[1] - 0.5 for q in others if abs(q[1] + 0.55) < 0.5]))
         if "BATJIP" not in d.label_joins:
             nd = M.BlockDef.from_dict(d.to_dict())
             have = {a["attr"] for a in nd.attr_texts}
@@ -13920,6 +13929,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 ed.block(nd)
         d = p.blocks[d.name]
         at = any(a["attr"] == "BATJIP" for a in d.attr_texts)
+        if at:
+            spot = next(tuple(a["pos"]) for a in d.attr_texts if a["attr"] == "BATJIP")
+            # (a line added to the block since, or one at a spot of its own, can lie over
+            # it: then it spreads, and its exact spot isn't checked)
+            alone = not any(
+                G.dist(tuple(a["pos"]), spot) < 1.2 * max(a["height"], 0.08)
+                for a in d.attr_texts if not str(a["attr"]).startswith("BATJ"))
         net = rnd.choice(["192.168.1", "192.168.1.", "10.0.0"])
         host = str(rnd.randint(1, 254))
         v.show_sheet(sh.id)
@@ -13945,7 +13961,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 if "BATJIP" in spots else None, want)
         assert not {"BATJNET", "BATJHOST"} & set(spots), \
             "BATJIP shown, its parts drawn too: %r" % sorted(spots)
-        if at:
+        exact = at and alone and not set(cur.attr_at) - {"BATJNET", "BATJHOST"}
+        if exact:
             q = cur.to_world(spot)
             assert G.dist(spots["BATJIP"], q) < 1e-9, "BATJIP at %r, its spot %r" % (
                 spots["BATJIP"], q)
@@ -13954,7 +13971,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         spots = {n for n, *_x in sh.entities[e.id].attr_spots()}
         assert {"BATJNET", "BATJHOST"} <= spots and "BATJIP" not in spots, \
             "BATJIP hidden: %r drawn" % sorted(spots)
-        BC.CHECKED["a symbol's joined line" + (" at its spot" if at else " under its tag")] += 1
+        BC.CHECKED["a symbol's joined line" + ((" at its spot" if exact else
+                                                 " at its spot, beside other lines") if at
+                                                else " under its tag")] += 1
 
     def op_fan_pins():
         # (0.32.1, the owner: Fan in/out from an M12 port's pins) as a user does it: the master
