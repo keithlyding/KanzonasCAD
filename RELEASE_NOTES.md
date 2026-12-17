@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.39.3
+
+**Fixed**
+- End plates and end stops no longer count as terminals: they take no terminal number on a
+  strip, aren't asked for one when placed, and Check project doesn't treat them as devices.
+
 ## 0.39.2
 
 **Fixed**

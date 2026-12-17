@@ -220,11 +220,13 @@ def footprints(project):
     sig = tuple((s.uid, s.version) for s in project.sheets)
     if _cache.get("fp_sig") == sig:
         return _cache["fp"]
-    from .panelwiring import terminal_block
+    from .panelwiring import end_piece, terminal_block
     by = {}
     for s in project.sheets:
         for e in s.inserts():
-            if not tags.is_footprint(e) or terminal_block(e.defn):
+            # (a strip's end plates and end stops are no device's: one placed before 0.39.3
+            # kept its strip's tag)
+            if not tags.is_footprint(e) or terminal_block(e.defn) or end_piece(e.defn):
                 continue
             tag = (e.attrs.get("TAG") or "").strip().upper()
             if tag and "?" not in tag:
@@ -247,7 +249,7 @@ def lost_footprints(project):
     if _cache.get("lost_sig") == sig:
         return _cache["lost"]
     from . import strips
-    from .panelwiring import terminal_block
+    from .panelwiring import end_piece, terminal_block
 
     def name(e):
         return (e.attrs.get("TAG") or "").strip().upper() or e.block
@@ -261,7 +263,7 @@ def lost_footprints(project):
         if s.kind != "panel":
             continue
         for e in s.inserts():
-            if not tags.is_footprint(e):
+            if not tags.is_footprint(e) or end_piece(e.defn):
                 continue
             t = (e.attrs.get("TAG") or "").strip().upper()
             par = e.attrs.get("PARENT")
