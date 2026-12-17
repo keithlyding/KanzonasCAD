@@ -10304,7 +10304,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     # (a tag of its sheet's page follows the page; another keeps its own)
                     # (with automatic tags, every one its sheet's page now, none on a page
                     # numbered in Roman numerals, K3; the sweep, 0.36.10, seed 9401, step 651)
-                    want = BC.tag_page(p, p.sheet_by_id(sid)) if auto else \
+                    # (automatic tags number schematic pages only: a device on a panel
+                    # or report sheet keeps its tag as without them; nightly, seed
+                    # 202612172, step 1827: S7 on a bill of materials, page 8)
+                    sh_ = p.sheet_by_id(sid)
+                    numbered = sh_.kind != "panel" and not getattr(sh_, "report", None) and \
+                        sh_ is not p.title_block
+                    want = BC.tag_page(p, sh_) if auto and numbered else \
                         here if got[0] == was_page.get(sid) else got[0]
                     now = tags_mod.split(e.attrs.get("TAG", ""), tags_mod.tag_prefix(p, e), 3)
                     assert now is not None and now[0] == want, \
