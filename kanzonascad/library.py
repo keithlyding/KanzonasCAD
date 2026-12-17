@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import time
 import uuid
 
 from .model import BlockDef
@@ -629,6 +630,27 @@ def _write_text(path, text):
 
 # ---- many files written safely at once (Import blocks) ------------------------------------
 flushes = {"files": 0, "full": 0, "no_sync": 0}     # (counted by write_texts: the self-test)
+# (write_texts' steps timed, added up over its calls, for the self-test's report of where an
+# import's time went: {step: [seconds in all, the longest one file took]})
+write_times = {}
+
+
+def _timed(step, fn):
+    """fn, its calls timed into write_times[step]."""
+    def run(i):
+        t0 = time.perf_counter()
+        try:
+            return fn(i)
+        finally:
+            dt = time.perf_counter() - t0
+            got = write_times.setdefault(step, [0.0, 0.0])
+            got[1] = max(got[1], dt)
+    return run
+
+
+def _step_time(step, t0):
+    """The wall time since t0 added to write_times[step]."""
+    write_times.setdefault(step, [0.0, 0.0])[0] += time.perf_counter() - t0
 
 
 def write_texts(items, pool=None):
@@ -675,23 +697,32 @@ def write_texts(items, pool=None):
     def ok():
         return [i for i in range(n) if i not in err]
     try:
-        err.update(_each(pool, stage, range(n)))
-        err.update(_each(pool, flush, ok()))
+        for step, fn, todo in (("write", stage, range(n)), ("flush", flush, None)):
+            t0 = time.perf_counter()
+            err.update(_each(pool, _timed(step, fn), ok() if todo is None else todo))
+            _step_time(step, t0)
         # (the disk asked once, for each folder's disk, to empty its cache: every file
         # flushed without that above is on the disk itself before any takes its name)
         waiting, flushed = {}, set(no_sync)
         for i in ok():
             if i in flushed:
                 waiting.setdefault(os.path.dirname(os.path.abspath(tmp[i])), []).append(i)
+        t0 = time.perf_counter()
         for group in waiting.values():
             try:
-                os.fsync(files[group[-1]].fileno())
+                _timed("disk cache", lambda i: os.fsync(files[i].fileno()))(group[-1])
             except OSError as ex:
                 err.update((i, ex) for i in group)
-        err.update(_each(pool, close, ok()))
-        err.update(_each(pool, rename, ok()))
+        if waiting:
+            _step_time("disk cache", t0)
+        for step, fn in (("close", close), ("rename", rename)):
+            t0 = time.perf_counter()
+            err.update(_each(pool, _timed(step, fn), ok()))
+            _step_time(step, t0)
         if renamed and sys.platform != "win32":
+            t0 = time.perf_counter()
             _flush_folders({os.path.dirname(os.path.abspath(items[i][0])) for i in renamed})
+            _step_time("folders", t0)
         flushes["files"] += len(renamed)
         flushes["full"] += len(synced_alone) + len(waiting)
         flushes["no_sync"] += len(no_sync)

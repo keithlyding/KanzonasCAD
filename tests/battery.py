@@ -14594,6 +14594,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.strip_groups_right(p)
                 BC.holes_right(p)
                 BC.arrows_follow(p)
+                BC.markers_follow_jackets(p)
                 BC.missing_right(win, p)
                 BC.twins_apart(p)
                 BC.strips_right(p)

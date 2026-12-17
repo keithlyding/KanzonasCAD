@@ -1957,8 +1957,8 @@ makes it again at once.</p>
 <li><b>Errors</b>: duplicate device tags; duplicate wire numbers (on wires that aren't one
 wire); two source arrows of one name; duplicate terminal numbers on a strip; two footprints of
 one device; a cable name given to two cables (a conductor, or a marker name, on more than two
-markers); cable markers under the jacket of another cable (copied from another cable: their
-conductors join that cable's, not the jacket's; give them the jacket's Cable and Tag); more
+markers); cable markers under the jacket of another cable (in a project saved before 0.39.1,
+until it is opened: opening gives them the jacket's cable); more
 outlets than
 a power distribution block has, or more wires than jumpered terminals have holes; a contact
 whose device isn't in the project; a destination arrow with no source arrow of its name, an
@@ -2815,11 +2815,14 @@ end, on any sheet, takes the same number in the same step. Typed to match the on
 still waiting at the other end, the two join as one wire.</li>
 <li><b>A marker's cable</b> (Fan in/out): select one or more markers and type their
 <b>Cable</b> in the Properties panel, or double-click a marker and type it in its window. A
-marker still named for its old cable and its conductor (W101-3) is renamed with it (W200-3); a
-name you typed stays. Use it to move markers copied from another cable over to the cable of
-the jacket they go into: Check project lists such markers. Its two ends pair by Cable and
-Conductor, so type the same Cable at both ends. (Up to 0.37.18 the window only showed or hid
-it.)</li>
+marker still named for its old cable (W101-3) is renamed with it (W200-3); a name you typed
+stays. Its two ends pair by Cable and Conductor, so type the same Cable at both ends.</li>
+<li><b>Markers in a jacket carry its cable</b> (Fan in/out): a marker whose line goes into a
+jacket always has that jacket's cable. Markers copied or drawn into the jacket of another
+cable take its name in the same step (W101-3 becomes W102-3). Typing the Cable of a marker in
+a jacket renames the jacket's cable, as Renaming a cable does. A project saved before 0.39.1
+with markers in the jacket of another cable has them put right when it opens, in one step
+Undo takes back.</li>
 <li><b>The second end</b> (Fan in/out): at a cable's second end, with as many conductors as
 its first, the markers take the first end's numbers in reading order, letters too: a cable
 whose conductors were renamed A, B, C at its first end is lettered A, B, C at its second.</li>
@@ -3690,6 +3693,11 @@ program that drew them sized them for the drawing, so they keep their size in it
 scale changes, unless you choose otherwise for them (When the scale changes, below); so do the tags and attributes of the symbols that came with one. In Sheet scale..., untick <b>Text and dimensions keep their printed size</b>
 to change no text at all (for a drawing imported before version 0.15.2, whose text isn't
 marked as drawing-sized).</li>
+<li><b>Attribute lines one under another</b> on a symbol spread apart as they grow, so they
+don't print over each other: on a 1:2 sheet a motor's 0.75HP, 460VAC and 1.6FLA, drawn in its
+block 0.14 inch apart, sit 0.28 inch apart in the drawing, and still 0.14 inch apart on paper.
+The line nearest the symbol stays where it is; the others move away from it, at their angle.
+Lines spaced well apart in the block, or dragged apart on the copy, stay where they are.</li>
 <li><b>Text when the scale changes</b> is a project setting a sheet can override. Project
 properties, <b>Text keeps its printed size when a sheet's scale changes</b> (ticked to start):
 ticked, texts, tags, attributes, footprint labels and dimensions grow or shrink in the drawing

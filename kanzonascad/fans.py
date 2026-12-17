@@ -960,6 +960,54 @@ def sync_cable_names(ed, project):
                     ed.change(s, e.copy(attrs=attrs))
 
 
+def sync_marker_cables(ed, project):
+    """In edit ed: a Fan in/out marker whose conductor's line leads into a jacket takes that
+    jacket's cable (the owner, Dec 2026: markers CABLE4-1 to CABLE4-4 left under a jacket
+    renamed CABLE5, joining CABLE4's ends on other sheets; Check project's cable_jacket found
+    them, but each was put right by hand). Only on the sheets where ed changed a marker, a
+    jacket or a line or polyline. Returns how many markers changed."""
+    sids = set()
+    for op in ed.ops:
+        if op[0] != "ent":
+            continue
+        for d in (op[3], op[4]):
+            if isinstance(d, dict) and (d.get("block") in (MARKER, JACKET) or
+                                        d.get("kind") in ("line", "polyline")):
+                sids.add(op[1])
+    sheets = [s for s in (project.sheet_by_id(i) for i in sids) if s is not None]
+    return follow_jackets(sheets, lambda s, e: ed.change(s, e))
+
+
+def follow_jackets(sheets, put):
+    """sync_marker_cables' work on these sheets (all of a project opened that was saved
+    before 0.39.1): each marker in a jacket of another cable given the jacket's, put(sheet,
+    marker). A name starting with its old cable's follows (CABLE4-1 to CABLE5-1), one with
+    none is given the new cable's and its conductor's; one typed otherwise stays. Returns
+    how many markers changed."""
+    n = 0
+    for s in sheets:
+        for e in [e for e in s.inserts() if is_marker(e)]:
+            j = jacket_of(s, e)
+            if j is None:
+                continue
+            mine = (e.attrs.get("CABLE") or "").strip().upper()
+            theirs = (j.attrs.get("CABLE") or "").strip().upper()
+            if not theirs or mine == theirs:
+                continue
+            attrs = dict(e.attrs, CABLE=theirs)
+            cond = (e.attrs.get("COND") or "").strip()
+            tag = (e.attrs.get("TAG") or "").strip().upper()
+            if not tag:
+                attrs["TAG"] = name_of(theirs, cond)
+            elif mine and tag.startswith(mine + "-"):
+                # (named for its old cable, CABLE4-1 with its conductor typed BLACK since:
+                # the new cable's name in its place)
+                attrs["TAG"] = theirs + (e.attrs.get("TAG") or "").strip()[len(mine):]
+            put(s, e.copy(attrs=attrs))
+            n += 1
+    return n
+
+
 def marker_at(group):
     """(sheet, marker) of a Fan in/out marker that one of the wires of group, [(sheet, wire)],
     ends on (a wire going into a cable), or None."""

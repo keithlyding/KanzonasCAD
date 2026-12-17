@@ -6,6 +6,17 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.39.1
+
+**Fixed**
+- A symbol's attribute lines drawn one under another (a motor's horsepower, voltage and
+  amps) no longer print over each other on a sheet at 1:2 or other scales: they spread apart
+  as their text grows, the line nearest the symbol staying where it is.
+- Fan in/out markers whose lines go into a cable's jacket now always carry that jacket's
+  cable: markers copied from another cable take its name at once, and typing a marker's Cable
+  renames the whole cable. Older projects with markers in the wrong jacket are put right when
+  opened.
+
 ## 0.39
 
 **New**
