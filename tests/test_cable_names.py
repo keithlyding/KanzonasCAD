@@ -75,11 +75,8 @@ class CableNamesTest(unittest.TestCase):
             self.assertEqual(self.jacket(s).attrs["CABLE"], "CABLE4")
         self.assertEqual([x for x in checks.run(self.p) if x.check == "dup_cables"], [])
 
-    def test_markers_named_for_another_cable_than_their_jacket(self):
-        # (the owner's project, Dec 14 2026: markers copied from CABLE4, named CABLE4-1...,
-        # their conductors typed BLACK, RED..., under a CABLE5 jacket on two sheets: they
-        # joined CABLE4's ends on two other sheets, and terminals there had two
-        # cross-references each; neither check listed it)
+    def box_sheet(self):
+        """W101 from sheet 1 to sheet 2, and a third sheet with cable W102 fanned out."""
         self.carry()                                       # (W101: sheet 1 to sheet 2)
         s3 = self.p.make_sheet("Box")
         with self.p.edit("sheet") as ed:
@@ -88,57 +85,98 @@ class CableNamesTest(unittest.TestCase):
         self.fan(self.lights(s3, "LTC"), (8.0, 7.5), "W102")
         self.assertEqual([x for x in checks.run(self.p)
                           if x.check in ("dup_cables", "cable_jacket")], [])
-        with self.p.edit("copied names") as ed:
-            for m in self.marks(s3):
-                n = m.attrs["COND"]
-                ed.change(s3, m.copy(attrs=dict(m.attrs, CABLE="W101", TAG="W101-" + n,
-                                                 COND="C" + n)))
-        got = [x for x in checks.run(self.p) if x.check == "cable_jacket"]
+        return s3
+
+    def saved_with_wrong_names(self, s3, saved_by=None):
+        """The project as a file holding s3's markers named for W101 under the W102 jacket
+        (the owner's project, Dec 14 2026: markers copied from CABLE4, named CABLE4-1...,
+        under a CABLE5 jacket on two sheets), opened."""
+        d = self.p.to_dict()
+        if saved_by is not None:
+            d["saved_by"] = saved_by
+        for sd in d["sheets"]:
+            if sd["id"] != s3.id:
+                continue
+            for e in sd["entities"]:
+                if e.get("block") == fans.MARKER:
+                    n = e["attrs"]["COND"]
+                    e["attrs"].update(CABLE="W101", TAG="W101-" + n)
+        return M.Project.from_dict(d)
+
+    def test_markers_named_for_another_cable_than_their_jacket(self):
+        # (they joined CABLE4's ends on two other sheets, and terminals there had two
+        # cross-references each; neither check listed it. Since 0.39.1 an edit can't leave
+        # them so, sync_marker_cables, but a file saved before can hold them)
+        s3 = self.box_sheet()
+        p = self.saved_with_wrong_names(s3)
+        t3 = p.sheet_by_id(s3.id)
+        got = [x for x in checks.run(p) if x.check == "cable_jacket"]
         self.assertEqual([x.sheet.id for x in got], [s3.id])
         self.assertIn("of cable W101 go into the jacket of cable W102", got[0].text)
-        self.assertEqual(sorted(got[0].ids), sorted(e.id for e in self.marks(s3)))
-        dup = [x for x in checks.run(self.p) if x.check == "dup_cables"]
+        self.assertEqual(sorted(got[0].ids), sorted(e.id for e in self.marks(t3)))
+        dup = [x for x in checks.run(p) if x.check == "dup_cables"]
         self.assertEqual(sorted(x.sheet.id for x in dup),
                          sorted((self.s1.id, self.s2.id, s3.id)))
         self.assertIn("Cable W101 has 3 ends", dup[0].text)
-        self.p.undo()
+
+    def test_a_file_saved_before_has_its_markers_put_right_on_opening(self):
+        s3 = self.box_sheet()
+        p = self.saved_with_wrong_names(s3, saved_by="0.39")
+        t3 = p.sheet_by_id(s3.id)
+        self.assertEqual({(e.attrs["CABLE"], e.attrs["TAG"]) for e in self.marks(t3)},
+                         {("W102", "W102-" + e.attrs["COND"]) for e in self.marks(t3)})
+        self.assertEqual([x for x in checks.run(p)
+                          if x.check in ("dup_cables", "cable_jacket")], [])
+        p.undo()                    # (one step, as it was saved)
+        self.assertEqual({e.attrs["CABLE"] for e in self.marks(t3)}, {"W101"})
+
+    def test_markers_given_another_cable_take_their_jackets(self):
+        # (#76: markers under a jacket of another cable are put right as they get there, not
+        # left for Check project to find)
+        s3 = self.box_sheet()
+        ms = self.marks(s3)
+        with self.p.edit("one typed") as ed:
+            ed.change(s3, ms[0].copy(attrs=dict(ms[0].attrs, TAG="MINE")))
+        with self.p.edit("copied names") as ed:
+            for m in self.marks(s3):
+                n = m.attrs["COND"]
+                tag = "MINE" if m.id == ms[0].id else "W101-" + n
+                ed.change(s3, m.copy(attrs=dict(m.attrs, CABLE="W101", TAG=tag)))
+        got = {e.attrs["COND"]: (e.attrs["CABLE"], e.attrs["TAG"]) for e in self.marks(s3)}
+        for n, (cable, tag) in got.items():
+            self.assertEqual(cable, "W102")
+            self.assertEqual(tag, "MINE" if n == ms[0].attrs["COND"] else "W102-" + n)
         self.assertEqual([x for x in checks.run(self.p)
                           if x.check in ("dup_cables", "cable_jacket")], [])
+        self.assertEqual(fans.unmatched(self.p, "W101"), ([], []))
 
     def test_a_markers_cable_is_typed_in_properties(self):
         # (the owner, Dec 15 2026: "I still wasn't able to change the cable number": a
-        # marker's Cable was only shown or hidden, never typed, so markers copied from CABLE4
-        # under a CABLE5 jacket could only be deleted and drawn again)
-        self.carry()                                       # (W101: sheet 1 to sheet 2)
-        s3 = self.p.make_sheet("Box")
-        with self.p.edit("sheet") as ed:
-            ed.add_sheet(s3, 2)
-        self.v.show_sheet(s3.id)
-        self.fan(self.lights(s3, "LTC"), (8.0, 7.5), "W102")
-        with self.p.edit("copied names") as ed:
-            for m in self.marks(s3):
-                ed.change(s3, m.copy(attrs=dict(m.attrs, CABLE="W101",
-                                                 TAG="W101-" + m.attrs["COND"])))
+        # marker's Cable was only shown or hidden, never typed. A marker in a jacket carries
+        # the jacket's cable, so typed it renames the jacket's, and with it the cable's
+        # markers, other jackets and arrows)
+        s3 = self.box_sheet()
         ms = self.marks(s3)
-        ms[0] = s3.entities[ms[0].id]
         with self.p.edit("one typed") as ed:
             ed.change(s3, ms[0].copy(attrs=dict(ms[0].attrs, TAG="MINE")))
-        self.assertTrue([x for x in checks.run(self.p) if x.check == "cable_jacket"])
         self.v.set_selection({e.id for e in ms})
         self.win.props_fill()
         fields = props_panel.fields_for(self.win, self.p, s3, [s3.entities[e.id] for e in ms])
         by_key = {f.key: f for _t, fs in fields for f, _v, _x in fs}
         self.assertIn("attr_CABLE", by_key)
-        self.win.props_apply(by_key["attr_CABLE"], "w102")
+        self.win.props_apply(by_key["attr_CABLE"], "w103")
+        self.assertEqual(self.jacket(s3).attrs["CABLE"], "W103")
         got = {e.attrs["COND"]: (e.attrs["CABLE"], e.attrs["TAG"]) for e in self.marks(s3)}
         conds = sorted(got)
-        self.assertEqual(got[conds[0]], ("W102", "MINE"))      # (a name typed stays)
-        for n in conds[1:]:
-            self.assertEqual(got[n], ("W102", "W102-" + n))
+        self.assertEqual(got[ms[0].attrs["COND"]], ("W103", "MINE"))   # (a name typed stays)
+        for n in conds:
+            if n != ms[0].attrs["COND"]:
+                self.assertEqual(got[n], ("W103", "W103-" + n))
         self.assertEqual([x for x in checks.run(self.p)
                           if x.check in ("dup_cables", "cable_jacket")], [])
         self.p.undo()
-        self.assertEqual({e.attrs["CABLE"] for e in self.marks(s3)}, {"W101"})
+        self.assertEqual({e.attrs["CABLE"] for e in self.marks(s3)}, {"W102"})
+        self.assertEqual(self.jacket(s3).attrs["CABLE"], "W102")
 
     def test_a_markers_window_types_its_cable(self):
         from PySide6.QtWidgets import QDialog, QLineEdit
