@@ -85,6 +85,36 @@ def terminal_block(defn):
         (defn.prefix or "").strip().upper() == "TB" or term
 
 
+def _ends(sheets):
+    return [(s, e) for s in sheets for e in s.inserts()
+            if e.defn is not None and e.defn.kind == "footprint" and end_piece(e.defn) and
+            not terminal_block(e.defn)]
+
+
+def old_end_piece_tags(sheets, put):
+    """End pieces placed before 0.39.3 (numbered as terminals then) given back without the
+    strip's tag, its terminal number and the device it was linked to by that tag: put(sheet,
+    the changed copy). Its own parts (catalog number...) stay. Tagged by hand with a tag no
+    terminal has, and never numbered, it keeps it. Returns how many changed (the owner, Dec 17
+    2026: "end plates should lose their old strip tag")."""
+    ends = _ends(sheets)
+    if not ends:
+        return 0
+    strip_tags = {(e.attrs.get("TAG") or "").strip().upper() for s in sheets
+                  for e in s.inserts()
+                  if e.defn is not None and terminal_block(e.defn)} - {""}
+    n = 0
+    for s, e in ends:
+        tag = (e.attrs.get("TAG") or "").strip().upper()
+        numbered = bool((e.attrs.get("TERM") or "").strip())
+        if not numbered and tag not in strip_tags:
+            continue
+        put(s, e.copy(attrs={k: v for k, v in e.attrs.items()
+                             if k not in ("TAG", "TERM", "PARENT")}))
+        n += 1
+    return n
+
+
 def labels_on(sheet):
     """Whether a sheet shows terminal wire labels (a panel sheet with them turned on)."""
     return sheet.kind == "panel" and bool(getattr(sheet, "terminal_labels", False))

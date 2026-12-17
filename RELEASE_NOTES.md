@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.39.4
+
+**Fixed**
+- End plates and end stops placed before 0.39.3 lose their strip's tag and terminal number when
+  the project is opened (one step Undo takes back). Their own part numbers stay.
+
 ## 0.39.3
 
 **Fixed**

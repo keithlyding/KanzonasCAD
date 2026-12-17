@@ -3223,8 +3223,8 @@ stop</b> and a footprint of your own whose name or description says end plate, e
 barrier, end anchor, end bracket, end clamp, end cover or end section take no terminal number
 and no place on the strip, its terminal plan or Number terminal footprints. Placed, one is asked
 for no terminal and no device, and Check project doesn't count it as a device. Give such a block a
-Terminal number attribute (TERM) of its own and it is a terminal again. One placed before 0.39.3
-keeps the strip's tag it was given, ignored.</p>
+Terminal number attribute (TERM) of its own and it is a terminal again. A project saved before
+0.39.4 loses its end pieces' strip tags and numbers when it is opened, in one step Undo takes back.</p>
 <p><b>A terminal footprint without pins:</b> when a footprint whose block has no pins becomes a
 strip's terminal (its Terminal number typed, placed as TB1-4, or Number terminal footprints),
 the command line says so once per block (not for every footprint, until you restart): its

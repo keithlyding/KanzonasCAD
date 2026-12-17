@@ -5654,6 +5654,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self.ribbon.set_group_names(on)
         self.settings.setValue("ribbon_group_names", bool(on))
 
+    def _system_scheme_changed(self, _scheme):
+        if self._theme_mode == "system":
+            self._apply_theme("system", False)
+
     def _apply_theme(self, mode, save=True):
         if mode not in ("light", "dark", "system"):
             mode = "light"
@@ -5661,9 +5665,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if not getattr(self, "_follows_system", False):
             # "Same as system": follow Windows switching between light and dark while open
             try:
+                # (a method of the window, not a function holding it: the application
+                # outlives a window, and a function it held kept every window closed alive,
+                # with its project, Undo and caches; the battery, 0.39.4)
                 QGuiApplication.styleHints().colorSchemeChanged.connect(
-                    lambda _s: self._theme_mode == "system" and self._apply_theme("system",
-                                                                                  False))
+                    self._system_scheme_changed)
                 self._follows_system = True
             except AttributeError:
                 pass
