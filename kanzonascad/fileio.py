@@ -1310,6 +1310,10 @@ def _read_one(de, k, out, skipped, depth, blocks=None, keep=False):
                         vals[_shown_name(att.dxf.tag)] = v
             ins = M.Insert(defn.name, (de.dxf.insert[0] * k, de.dxf.insert[1] * k), r, s, mirror,
                            vals, defn, layer=layer, color=kw["color"])
+            # (drawing-sized, as the texts beside it, _drawing_sized: its tag and attributes
+            # kept as the program that drew it sized them, and not one of the copies whose tag
+            # opening asks to size on paper, unsized_tags)
+            ins.fixed = True
             # each copy's attributes as AutoCAD shows them on it (the owner's AutoCAD Electrical
             # drawing: 411 attributes hidden copy by copy were shown over the others, and moved
             # ones were drawn back on their block's spot): hidden here, or placed elsewhere
@@ -1661,7 +1665,9 @@ def _own_blocks(ed, project, ents):
         defn = done[key]
         # (a copy pointing at the project's block, keeping all of the reference's own: its
         # attributes hidden or moved on it were lost when it was made again field by field)
-        out.append(M.Insert._from(dict(e.to_dict(), block=defn.name), {defn.name: defn}))
+        n = M.Insert._from(dict(e.to_dict(), block=defn.name), {defn.name: defn})
+        n.fixed, n.keep, n.group = e.fixed, e.keep, e.group    # (_from reads the block's own only)
+        out.append(n)
     return out
 
 

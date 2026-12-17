@@ -6789,6 +6789,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return round(e.attr_angle("@" + key[12:]), 2) % 360.0
         if key.startswith("label_readable_"):
             return fp_line_readable(e, key[15:])
+        if key == "label_TERMNUM":
+            # (a terminal footprint's Terminal number on its tag line, TB1-4: its TERM not
+            # hidden; not a label line of that name. The nightly, seed 202612164, step 565:
+            # ticked on an end stop, the number shown, read as no label line TERMNUM)
+            return "TERM" not in e.hidden
         if key.startswith("label_"):
             return key[6:] in M.label_keys(e.label)
         if key == "gauge":

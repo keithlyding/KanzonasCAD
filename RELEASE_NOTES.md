@@ -16,6 +16,9 @@ build fails without them.
   cable: markers copied from another cable take its name at once, and typing a marker's Cable
   renames the whole cable. Older projects with markers in the wrong jacket are put right when
   opened.
+- Symbols brought in with a DXF or DWG keep their tags and attributes the size they were
+  drawn when a sheet's scale changes, as their texts do, and opening a project no longer
+  offers to resize them.
 
 ## 0.39
 
