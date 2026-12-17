@@ -7206,6 +7206,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # arrows in capitals; the sweep, 0.36, seeds 9008 and 8808: cr988 typed on a
                 # source arrow, CR988 kept)
                 ok = got.upper() == want.upper()
+            elif key == "attr_CABLE" and isinstance(e, M.Insert) and \
+                    e.block == "Fan in/out marker" and BC.marker_jacket(s, e) is not None:
+                # (0.39.1: a marker whose line leads into a jacket carries that jacket's cable;
+                # its Cable typed renames the cable, its jacket's with it, and left blank can't
+                # take it out: the ultra battery, seed 39201 step 28, two such markers' Cable
+                # typed blank, WP43915 kept)
+                theirs = (BC.marker_jacket(s, e).attrs.get("CABLE") or "").strip().upper()
+                typed = str(want).strip().upper()
+                ok = got == theirs and (not typed or theirs == typed)
+                if ok:
+                    BC.CHECKED["properties: a marker's Cable in a jacket: the jacket's%s" % (
+                        "" if str(want).strip() else " (left blank)")] += 1
             else:
                 ok = got == want
             assert ok, "Properties: %s set to %r on %d object(s); %s holds %r" % (

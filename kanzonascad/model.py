@@ -3951,7 +3951,11 @@ class Insert(Entity):
         # off their spot): the ones not shown here, and where some are shown instead of the
         # block's spot ({name: (x, y, angle)}, in the block's own coordinates)
         self.hidden = frozenset(str(h) for h in (hidden or ()))
+        # (x, y, angle in the block's coordinates, and, since 0.39.2, how much its text had
+        # grown when it was put there, attr_growth: _spread_grown spreads it only by what it
+        # has grown since)
         self.attr_at = {str(k): (float(v[0]), float(v[1]), float(v[2]) if len(v) > 2 else 0.0)
+                        + ((float(v[3]),) if len(v) > 3 else ())
                         for k, v in (attr_at or {}).items()}
         # an attribute turned on this copy (the owner, 0.17.5: "I need to be able to rotate
         # attributes"): {name: degrees in the block's own coordinates}, so it turns with the
@@ -4178,6 +4182,27 @@ class Insert(Entity):
         d = self.defn
         return bool(d is not None and d.kind == "symbol" and self.tag_h and not self.fixed)
 
+    def attr_growth(self, name):
+        """How much an attribute's text on this copy has grown from its block's height: its own
+        size (own_height) or the sheet's units per paper inch (label_k) when its attributes are
+        paper-sized; 1.0 at its drawn size, or for one its block has no spot for."""
+        d = self.defn
+        a = next((t for t in d.attr_texts if t["attr"] == name), None) if d is not None else None
+        if a is None or not a.get("height"):
+            return 1.0
+        own = self.own_height(name)
+        if own:
+            return own / self.scale / a["height"]
+        if self.paper_attrs() and self.label_k and self.label_k != 1.0:
+            return self.label_k
+        return 1.0
+
+    def growth_mark(self, name):
+        """The 4th value of an attr_at place put now: (attr_growth,) when the text has grown,
+        so _spread_grown leaves it where it was put; () at its drawn size."""
+        g = self.attr_growth(name)
+        return (g,) if abs(g - 1.0) > 1e-12 else ()
+
     def _turned(self, name):
         """The angle on the drawing of an attribute turned on this copy (attr_rot), or of a
         footprint's label line ("@KEY") turned in its block (BlockDef.label_rot)."""
@@ -4253,6 +4278,7 @@ class Insert(Entity):
             if name in self.attr_align:
                 a = dict(a, align=self.attr_align[name][0], valign=self.attr_align[name][1])
             base = a["height"]
+            placed = at[3] if at and len(at) > 3 else 1.0
             own = self.own_height(name)
             if own:
                 # (its own size on this copy: its spot's height, as every reader of it takes
@@ -4262,7 +4288,11 @@ class Insert(Entity):
                 # (its block's size on paper, as its tag: grown with the sheet's units per
                 # paper inch, label_k)
                 a = dict(a, height=a["height"] * self.label_k)
-            grown.append(a["height"] / base if base else None)
+            # (one dragged to a place of its own spreads only by what its text has grown since
+            # it was put there: one dropped now stays exactly where it was dropped, the ultra
+            # battery, seed 39206 step 513, AMPS dropped at 2.25, 3 drawn 270" away on a 1:100
+            # sheet; one put there before 0.39.2, at its drawn size, as the owner's MTR201)
+            grown.append(a["height"] / base / placed if base and placed > 0 else None)
             out.append((name, q, ang, a))
         return _spread_grown(self, out, grown) + self._extra_spots(len(out))
 
@@ -4655,7 +4685,8 @@ class Insert(Entity):
         name = self.text_grips()[i - 1][0]
         old = self.attr_at.get(name)
         at = dict(self.attr_at)
-        at[name] = self.to_local(p) + ((old[2],) if old else (0.0,))
+        at[name] = self.to_local(p) + ((old[2],) if old else (0.0,)) + \
+            self.growth_mark(name)
         return self.copy(attr_at={k: list(v) for k, v in at.items()})
 
     def moved(self, dx, dy):
@@ -4687,10 +4718,10 @@ class Insert(Entity):
 
 def _spread_grown(ins, spots, grown):
     """attr_spots' entries with the lines of a block's attributes that sit one beside another
-    spread apart as their texts grew (grown: each one's height over its spot's). The block's
-    spots, and the places they were dragged to together, are as far apart as the block's own
-    text height needs; texts grown for the sheet's scale (label_k, 2 on a sheet at 1:2) or to a
-    copy's own size laid over each other: the owner's MTR201, its 0.75HP, 460VAC and 1.6FLA
+    spread apart as their texts grew (grown: each one's height over its spot's; None for one
+    dragged to a place of its own, which stays there). The block's spots are as far apart as
+    the block's own text height needs; texts grown for the sheet's scale (label_k, 2 on a
+    sheet at 1:2) or to a copy's own size laid over each other: the owner's MTR201, its 0.75HP, 460VAC and 1.6FLA
     turned with the motor, at 1:2. A run of lines at one angle, each closer to the next across
     its reading direction than 1.2 times their height (overlapping, or all but), is enlarged
     about the one nearest the symbol's middle by the most any of them grew: that one stays,
