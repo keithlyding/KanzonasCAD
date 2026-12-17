@@ -1127,8 +1127,9 @@ def follow_jackets(sheets, put):
 def _follow(s, ends, markers, put):
     """Each of markers (on sheet s, its _Ends) in a jacket of another cable given the jacket's,
     put(sheet, marker). Its name follows as a jacket renamed renames it (sync_cable_names):
-    one that was its old cable's and its conductor's (CABLE4-1 to CABLE5-1), or none; one
-    typed stays. Returns how many changed."""
+    one that was its old cable's and its conductor's (CABLE4-1 to CABLE5-1) takes the new
+    one's; one typed, or none, stays (the ultra battery, seeds 39201 and 39307: an unnamed
+    marker given a name here, left unnamed by a rename). Returns how many changed."""
     n = 0
     for e in markers:
         j = ends.jacket_of(e)
@@ -1141,7 +1142,7 @@ def _follow(s, ends, markers, put):
         attrs = dict(e.attrs, CABLE=theirs)
         cond = (e.attrs.get("COND") or "").strip()
         tag = (e.attrs.get("TAG") or "").strip().upper()
-        if not tag or (mine and tag == name_of(mine, cond).upper()):
+        if mine and tag and tag == name_of(mine, cond).upper():
             attrs["TAG"] = name_of(theirs, cond)
         put(s, e.copy(attrs=attrs))
         n += 1

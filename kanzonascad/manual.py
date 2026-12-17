@@ -3701,6 +3701,8 @@ paper. The line nearest the symbol stays where it is; the others move away from 
 angle.</li>
 <li><b>Lines that stay put</b>: lines spaced well apart in the block, or dragged apart on the
 copy, stay where they are.</li>
+<li><b>A line you drag</b>: stays exactly where you drop it, at any scale. It spreads with the
+others only if its text grows after that (the sheet's scale changed from 1:1 to 1:2, say).</li>
 <li><b>Text when the scale changes</b> is a project setting a sheet can override. Project
 properties, <b>Text keeps its printed size when a sheet's scale changes</b> (ticked to start):
 ticked, texts, tags, attributes, footprint labels and dimensions grow or shrink in the drawing
