@@ -38,10 +38,14 @@ class CableEndsJoinTest(unittest.TestCase):
         # the numbered end that Fan in/out made before 0.37.11)
         self.v.show_sheet(self.s2.id)
         self.fan(self.lights(self.s2, "LTB", 16.0, 13.0, ys=self.YS), (10.0, 7.25), "OTHER")
+        # (its jacket named too: since 0.39.1 markers in a jacket carry its cable)
         with self.p.edit("named") as ed:
             for e in self.of(self.s2, "OTHER"):
                 ed.change(self.s2, e.copy(attrs=dict(
                     e.attrs, CABLE="CABLE1", TAG=fans.name_of("CABLE1", e.attrs["COND"]))))
+            for j in [e for e in self.s2.inserts() if fans.is_jacket(e) and
+                      e.attrs.get("CABLE") == "OTHER"]:
+                ed.change(self.s2, j.copy(attrs=dict(j.attrs, CABLE="CABLE1")))
         self.assertEqual([e.attrs["COND"] for e in self.of(self.s2, "CABLE1")],
                          ["1", "2", "3", "4"])
         self.assertEqual(len(self.lost()), 8)

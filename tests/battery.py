@@ -13655,22 +13655,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
             p.undo()
             assert norm(p.to_dict()) == before_doc, "Undo didn't put a conductor's number back"
 
-    def op_cable_rename():
+    def op_cable_rename(sh=None, j=None, new=None, via=None):
         # (the owner, Dec 14 2026: renaming a cable's jacket renames its cable) as a user does
         # it: a jacket selected, its Cable typed in the Properties panel. Worked out here, not
         # from fans.py: every marker, jacket and cable arrow of the old name takes the new
         # one (a marker named by its cable and conductor, W101-3, renamed with it; one typed
         # kept), unless two cables share the name (a conductor of it with more than two
-        # markers): then those on the jacket's sheet alone
+        # markers): then those on the jacket's sheet alone. via: markers in jacket j, their
+        # Cable typed instead (op_marker_cable: since 0.39.1 that renames the jacket's)
         from kanzonascad import props_panel
         nonlocal s
-        js = [(sh, e) for sh in p.sheets for e in sh.inserts() if e.block == "Cable jacket" and
-              (e.attrs.get("CABLE") or "").strip()]
-        if not js:
-            return
-        sh, j = rnd.choice(js)
+        if j is None:
+            js = [(sh, e) for sh in p.sheets for e in sh.inserts()
+                  if e.block == "Cable jacket" and (e.attrs.get("CABLE") or "").strip()]
+            if not js:
+                return
+            sh, j = rnd.choice(js)
+            new = "WR%d" % rnd.randint(100, 999999)
         old = j.attrs["CABLE"].strip().upper()
-        new = "WR%d" % rnd.randint(100, 999999)
         if any((e.attrs.get("CABLE") or "").strip().upper() == new or
                (e.attrs.get("TAG") or "").strip().upper().startswith(new)
                for x in p.sheets for e in x.inserts()):
@@ -13766,12 +13768,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 BC.CHECKED["a jacket renamed: the old cable's ends left paired"] += 1
         v.show_sheet(sh.id)
         s = v.sheet()
-        v.set_selection({j.id})
+        typed = [j] if via is None else via
+        v.set_selection({e.id for e in typed})
         win.props_fill()
-        by_key = {fl.key: fl for _t, fls in props_panel.fields_for(win, p, sh, [sh.entities[j.id]])
-                  for fl, _v, _x in fls}
+        by_key = {fl.key: fl for _t, fls in props_panel.fields_for(
+            win, p, sh, [sh.entities[e.id] for e in typed]) for fl, _v, _x in fls}
         assert "attr_CABLE" in by_key, "a jacket's Cable not offered in Properties"
-        win.props_apply(by_key["attr_CABLE"], new)
+        win.props_apply(by_key["attr_CABLE"], new if via is None else new.lower())
         for (sid, eid), (name, tag) in want.items():
             e = p.sheet_by_id(sid).entities.get(eid)
             assert e is not None, "renaming %s took away one of its objects" % old
@@ -13779,7 +13782,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 "%s renamed %s: %s has %s/%s, not %s/%s" % (
                     old, new, e.block, named(e), e.attrs.get("TAG"), name, tag)
         BC.CHECKED["a jacket renamed: its cable follows" +
-                   (" (a name two cables share: its sheet only)" if shared else "")] += 1
+                   (" (a name two cables share: its sheet only)" if shared else "") +
+                   (" (typed on its markers)" if via is not None else "")] += 1
 
     def op_marker_cable():
         # (the owner, Dec 15 2026: "I still wasn't able to change the cable number": a
@@ -13804,6 +13808,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         new = "wm%d" % rnd.randint(100, 999999)
         if any((e.attrs.get("CABLE") or "").strip().upper() == new.upper()
                for x in p.sheets for e in x.inserts()):
+            return
+        inside = [j for j in (BC.marker_jacket(sh, e) for e in pick) if j is not None]
+        if inside:
+            # (a marker in a jacket carries its cable: typed, the jacket's is renamed, and
+            # the whole cable with it, 0.39.1)
+            op_cable_rename(sh, inside[0], new.upper(), via=pick)
             return
         before = {(x.id, e.id): (e.attrs.get("CABLE"), e.attrs.get("TAG"))
                   for x in p.sheets for e in x.inserts() if e.block == "Fan in/out marker"}

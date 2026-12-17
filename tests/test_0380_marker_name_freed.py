@@ -4,10 +4,13 @@ another marker sharing one of the names erased (the long battery, 0.38, seed 113
 marker of cable WR911845; that marker deleted, the ends kept their two names), or a third
 marker of the conductor moved to another cable (seed 9981, step 294: cable WR81733 renamed on
 one sheet, its other sheet's two markers of conductor 2, WR81733-1 and WR81733-2, kept)."""
+import math
 import unittest
 
 from tests import test_0377_cable_arrows as base
 from tests import test_0379_conductor_sync as cs
+
+from kanzonascad import fans
 
 
 class MarkerNameFreedTest(unittest.TestCase):
@@ -60,6 +63,17 @@ class MarkerNameFreedTest(unittest.TestCase):
 
     def test_ends_pair_when_a_third_marker_leaves_the_cable(self):
         far = self.doubled()
+        # (out of its jacket first, its conductor's line erased: since 0.39.1 a marker in a
+        # jacket carries the jacket's cable)
+        pins = [q for _n, q in far.pin_points()]
+        with self.p.edit("Erase") as ed:
+            for o in list(self.s2.entities.values()):
+                ends = fans._line_ends(o)
+                if ends and any(math.hypot(q[0] - x[0], q[1] - x[1]) < 1e-6
+                                for q in pins for x in (ends[0], ends[-1])):
+                    ed.remove(self.s2, o.id)
+        self.assertIsNone(fans.jacket_of(self.s2, self.s2.entities[far.id]))
+        far = self.s2.entities[far.id]
         with self.p.edit("Cable") as ed:
             ed.change(self.s2, far.copy(attrs=dict(far.attrs, CABLE="W9", TAG="W9-2")))
         self.assertEqual(self.ends("W7", "2"), ["W7-2", "W7-2"])

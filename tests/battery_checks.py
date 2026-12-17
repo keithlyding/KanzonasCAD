@@ -4680,11 +4680,11 @@ def jackets_agree(project):
         CHECKED["cable jackets: one type, the locations"] += 1
 
 
-def markers_follow_jackets(project, tol=1e-6):
-    """Every Fan in/out marker whose conductor's line leads, end to end through lines and
-    polylines, to a jacket carries that jacket's cable (0.39.1, the owner's CABLE4 markers
-    under a CABLE5 jacket). Worked out here, not from fans.py: from each marker's pin along
-    the lines whose ends meet, to a jacket's end (its place and JACKET_L along its angle)."""
+def marker_jacket(sheet, m, tol=1e-6):
+    """The jacket a Fan in/out marker's conductor line leads to on sheet, end to end through
+    lines and polylines, or None. Worked out here, not from fans.py: from the marker's pin
+    along the lines whose ends meet, to a jacket's end (its place and JACKET_L along its
+    angle)."""
     from kanzonascad import fans, model as M
 
     def ends_of(e):
@@ -4698,35 +4698,42 @@ def markers_follow_jackets(project, tol=1e-6):
 
     def at(a, b):
         return math.hypot(a[0] - b[0], a[1] - b[1]) <= tol
-    n = 0
-    for s in project.sheets:
-        jackets = [e for e in s.inserts() if e.block == fans.JACKET]
-        if not jackets:
-            continue
-        jends = []
-        for j in jackets:
+    jends = []
+    for j in sheet.inserts():
+        if j.block == fans.JACKET:
             r = math.radians(j.angle)
             jends.append((j, [j.pos, (j.pos[0] + math.cos(r) * fans.JACKET_L,
                                       j.pos[1] + math.sin(r) * fans.JACKET_L)]))
+    if not jends:
+        return None
+    seen = set()
+    todo = [q for _n, q in m.pin_points()]
+    while todo and len(seen) < 400:
+        q = todo.pop()
+        hit = [j for j, es in jends if any(at(x, q) for x in es)]
+        if hit and seen:
+            return hit[0]
+        for o in sheet.query_point(q, tol):
+            es = ends_of(o)
+            if es is None or o.id in seen:
+                continue
+            for k, x in enumerate(es):
+                if at(x, q):
+                    seen.add(o.id)
+                    todo.append(es[1 - k])
+    return None
+
+
+def markers_follow_jackets(project):
+    """Every Fan in/out marker whose conductor's line leads to a jacket (marker_jacket)
+    carries that jacket's cable (0.39.1, the owner's CABLE4 markers under a CABLE5 jacket)."""
+    from kanzonascad import fans
+    n = 0
+    for s in project.sheets:
         for m in s.inserts():
             if m.block != fans.MARKER:
                 continue
-            found, seen = None, set()
-            todo = [q for _n, q in m.pin_points()]
-            while todo and found is None and len(seen) < 400:
-                q = todo.pop()
-                hit = [j for j, es in jends if any(at(x, q) for x in es)]
-                if hit and seen:
-                    found = hit[0]
-                    break
-                for o in s.query_point(q, tol):
-                    es = ends_of(o)
-                    if es is None or o.id in seen:
-                        continue
-                    for k, x in enumerate(es):
-                        if at(x, q):
-                            seen.add(o.id)
-                            todo.append(es[1 - k])
+            found = marker_jacket(s, m)
             if found is None:
                 continue
             want = (found.attrs.get("CABLE") or "").strip().upper()

@@ -981,9 +981,9 @@ def sync_marker_cables(ed, project):
 def follow_jackets(sheets, put):
     """sync_marker_cables' work on these sheets (all of a project opened that was saved
     before 0.39.1): each marker in a jacket of another cable given the jacket's, put(sheet,
-    marker). A name starting with its old cable's follows (CABLE4-1 to CABLE5-1), one with
-    none is given the new cable's and its conductor's; one typed otherwise stays. Returns
-    how many markers changed."""
+    marker). Its name follows as a jacket renamed renames it (sync_cable_names): one that
+    was its old cable's and its conductor's (CABLE4-1 to CABLE5-1), or none; one typed stays.
+    Returns how many markers changed."""
     n = 0
     for s in sheets:
         for e in [e for e in s.inserts() if is_marker(e)]:
@@ -997,12 +997,8 @@ def follow_jackets(sheets, put):
             attrs = dict(e.attrs, CABLE=theirs)
             cond = (e.attrs.get("COND") or "").strip()
             tag = (e.attrs.get("TAG") or "").strip().upper()
-            if not tag:
+            if not tag or (mine and tag == name_of(mine, cond).upper()):
                 attrs["TAG"] = name_of(theirs, cond)
-            elif mine and tag.startswith(mine + "-"):
-                # (named for its old cable, CABLE4-1 with its conductor typed BLACK since:
-                # the new cable's name in its place)
-                attrs["TAG"] = theirs + (e.attrs.get("TAG") or "").strip()[len(mine):]
             put(s, e.copy(attrs=attrs))
             n += 1
     return n

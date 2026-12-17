@@ -90,7 +90,7 @@ class CableNamesTest(unittest.TestCase):
     def saved_with_wrong_names(self, s3, saved_by=None):
         """The project as a file holding s3's markers named for W101 under the W102 jacket
         (the owner's project, Dec 14 2026: markers copied from CABLE4, named CABLE4-1...,
-        their conductors typed BLACK, RED..., under a CABLE5 jacket on two sheets), opened."""
+        under a CABLE5 jacket on two sheets), opened."""
         d = self.p.to_dict()
         if saved_by is not None:
             d["saved_by"] = saved_by
@@ -100,7 +100,7 @@ class CableNamesTest(unittest.TestCase):
             for e in sd["entities"]:
                 if e.get("block") == fans.MARKER:
                     n = e["attrs"]["COND"]
-                    e["attrs"].update(CABLE="W101", TAG="W101-" + n, COND="C" + n)
+                    e["attrs"].update(CABLE="W101", TAG="W101-" + n)
         return M.Project.from_dict(d)
 
     def test_markers_named_for_another_cable_than_their_jacket(self):
@@ -124,7 +124,7 @@ class CableNamesTest(unittest.TestCase):
         p = self.saved_with_wrong_names(s3, saved_by="0.39")
         t3 = p.sheet_by_id(s3.id)
         self.assertEqual({(e.attrs["CABLE"], e.attrs["TAG"]) for e in self.marks(t3)},
-                         {("W102", "W102-" + e.attrs["COND"][1:]) for e in self.marks(t3)})
+                         {("W102", "W102-" + e.attrs["COND"]) for e in self.marks(t3)})
         self.assertEqual([x for x in checks.run(p)
                           if x.check in ("dup_cables", "cable_jacket")], [])
         p.undo()                    # (one step, as it was saved)
