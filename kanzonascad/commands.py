@@ -4775,9 +4775,11 @@ class InsertCmd(Command):
             self.ctx.message("Nothing to link this %s to yet (a %s device): placed unlinked "
                              "(double-click it to link it later)"
                              % (d.name.lower(), tags.prefix_for(project, d) or "parent"))
+        from .panelwiring import end_piece
         if d.kind == "footprint" and not self.attrs.get("TAG") and \
-                not self.attrs.get("PARENT"):
-            # which schematic device it is: its tag shows on it, and follows it
+                not self.attrs.get("PARENT") and not end_piece(d):
+            # which schematic device it is: its tag shows on it, and follows it (a strip's
+            # end plate or end stop is no device's: placed as it is)
             from . import tags
             project = self.ctx.project
             self.cands = tags.footprint_candidates(project, self.attrs.get("CAT") or d.catalog,

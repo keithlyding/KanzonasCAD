@@ -55,15 +55,34 @@ def label_height(project):
         return DEFAULT_HEIGHT
 
 
+# (what a strip's end pieces are called: they sit on the rail with its terminals but aren't
+# terminals; the owner, Dec 17 2026: "End stops and end plates should definitely not count as
+# terminals")
+END_PIECES = ("end plate", "end stop", "end barrier", "end anchor", "end bracket", "end clamp",
+              "end cover", "end section")
+
+
+def end_piece(defn):
+    """Whether a footprint block is a terminal strip's end piece (an end plate, an end stop,
+    an end barrier or anchor...), by its name or description."""
+    text = " ".join((defn.name or "", getattr(defn, "description", "") or "")).lower()
+    return any(w in text for w in END_PIECES)
+
+
 def terminal_block(defn):
     """Whether a footprint block is a terminal's: its name or category says Terminal, its tag
     prefix is TB, or it has a terminal number attribute (TERM; the owner, Dec 2 2026: a
     footprint named TB_Medium got no terminal number, a name mustn't decide what a part is).
-    Placed, it is asked which terminal of a strip it is (TB1-4)."""
-    return defn is not None and defn.kind == "footprint" and (
-        "terminal" in defn.name.lower() or "terminal" in (defn.category or "").lower() or
-        (defn.prefix or "").strip().upper() == "TB" or
-        any(a.get("attr") == "TERM" for a in defn.attr_texts))
+    Placed, it is asked which terminal of a strip it is (TB1-4). A strip's end piece (end_piece:
+    the Terminal end plate, an End stop) isn't one, unless it has a terminal number attribute
+    of its own."""
+    if defn is None or defn.kind != "footprint":
+        return False
+    term = any(a.get("attr") == "TERM" for a in defn.attr_texts)
+    if end_piece(defn) and not term:
+        return False
+    return "terminal" in defn.name.lower() or "terminal" in (defn.category or "").lower() or \
+        (defn.prefix or "").strip().upper() == "TB" or term
 
 
 def labels_on(sheet):

@@ -3218,6 +3218,13 @@ step. The command line says how many were numbered, how many a schematic termina
 behind and which numbers have none yet (place those terminals on the schematic and they link
 by their number), and any two footprints on top of each other (numbered one after the
 other: erase one).</p>
+<p><b>End plates and end stops aren't terminals:</b> the <b>Terminal end plate</b>, the <b>End
+stop</b> and a footprint of your own whose name or description says end plate, end stop, end
+barrier, end anchor, end bracket, end clamp, end cover or end section take no terminal number
+and no place on the strip, its terminal plan or Number terminal footprints. Placed, one is asked
+for no terminal and no device, and Check project doesn't count it as a device. Give such a block a
+Terminal number attribute (TERM) of its own and it is a terminal again. One placed before 0.39.3
+keeps the strip's tag it was given, ignored.</p>
 <p><b>A terminal footprint without pins:</b> when a footprint whose block has no pins becomes a
 strip's terminal (its Terminal number typed, placed as TB1-4, or Number terminal footprints),
 the command line says so once per block (not for every footprint, until you restart): its

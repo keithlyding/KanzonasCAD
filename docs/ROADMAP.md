@@ -820,6 +820,11 @@ nobody understands).
     scale or a copy's own size, the line nearest the symbol kept; lines spaced apart at their
     drawn size are left. Decided here, not asked: the spacing follows the growth (as text
     placed at the bigger scale would be), rather than a fixed gap.
+  - **End plates and end stops aren't terminals** (0.39.3; the owner, Dec 17 2026: "End stops
+    and end plates should definitely not count as terminals"): an end piece, by its name or
+    description, takes no terminal number and is no device's, unless its block has a Terminal
+    number attribute of its own. Decided here, not asked: one placed before keeps the strip's
+    tag it was given (ignored) rather than having it taken off.
   - **A dragged line stays where it is dropped** (0.39.2, found by the ultra battery): a
     place keeps how much its text had grown when it was dropped, and spreads only with growth
     after that. An unnamed marker stays unnamed when it follows its jacket.

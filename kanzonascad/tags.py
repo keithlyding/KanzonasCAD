@@ -803,7 +803,7 @@ def retag_copies(project, sheet, ents, links=True, keep_typed=False):
             attrs = {k: v for k, v in e.attrs.items() if k not in ("TAG", "FROM")}
             e = e.copy(attrs=attrs)
         elif is_footprint(e) and not keep_typed and not _terminal_block(e.defn) and \
-                (e.attrs.get("PARENT") or e.attrs.get("TAG")):
+                not _end_piece(e.defn) and (e.attrs.get("PARENT") or e.attrs.get("TAG")):
             # (the owner, Dec 8 2026: "When copying panel footprints, the new one takes the
             # same tag number": a copy is the next device of its catalog number with no
             # footprint yet, as Insert offers it, else no device: "?", double-click to link)
@@ -910,6 +910,11 @@ def last_contact_part(project, block):
     if best is None:
         return None
     return {k: best.attrs[k] for k in ("MFR", "CAT", "DESC", "CONTACTS") if best.attrs.get(k)}
+
+
+def _end_piece(defn):
+    from .panelwiring import end_piece
+    return end_piece(defn)
 
 
 def _terminal_block(defn):
@@ -1128,8 +1133,9 @@ def orphan_footprints(project, index=None):
     that has no footprint yet, one footprint and one device of that tag (the owner, Dec 10
     2026: fuse blocks FU908 to FU911 placed before their fuses were drawn stayed footprints of
     their own, without the fuses' ratings; "Yes absolutely" to linking them). A strip's
-    terminal footprints are left out (they carry the strip's tag, not a device's)."""
-    from .panelwiring import terminal_block
+    terminal footprints are left out (they carry the strip's tag, not a device's), and its end
+    plates and end stops (no device's)."""
+    from .panelwiring import end_piece, terminal_block
     index = devices(project) if index is None else index
     by_tag = {}
     for _dev, (_s, e) in index.items():
@@ -1142,7 +1148,8 @@ def orphan_footprints(project, index=None):
                 continue
             if e.attrs.get("PARENT"):
                 have.add(e.attrs["PARENT"])
-            elif e.attrs.get("TAG", "").strip() and not terminal_block(e.defn):
+            elif e.attrs.get("TAG", "").strip() and not terminal_block(e.defn) and \
+                    not end_piece(e.defn):
                 alone.setdefault(e.attrs["TAG"].strip().upper(), []).append((s, e))
     out = []
     for tag, fps in alone.items():
