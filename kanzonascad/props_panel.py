@@ -233,6 +233,15 @@ def _attr_put(win, project, k):
     def put(ed, s, cur, value):
         attrs = dict(cur.attrs)
         value = (value or "").strip()
+        if k == "CABLE" and value and fans.is_marker(cur):
+            j = fans.jacket_of(s, cur)
+            if j is not None:
+                # (a marker in a jacket carries the jacket's cable, fans.sync_marker_cables:
+                # its Cable typed renames the jacket's, which renames the cable's markers,
+                # other jackets and arrows with it, fans.sync_cable_names)
+                if (j.attrs.get("CABLE") or "").strip().upper() != value.upper():
+                    ed.change(s, j.copy(attrs=dict(j.attrs, CABLE=value.upper())))
+                return
         if k == "TAG" and M.caps_tagged(cur):
             value = value.upper()           # (tags are always in capitals)
         attrs[k] = value

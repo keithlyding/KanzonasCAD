@@ -4213,7 +4213,7 @@ class Insert(Entity):
             dx, dy = a1[0] - a0[0], a1[1] - a0[1]
             if abs(dx) > abs(dy):
                 across = (a0, math.hypot(dx, dy))
-        out, k = [], 0
+        out, k, grown = [], 0, []
         # (a footprint's attribute shown as a line of its label is drawn there, at the label's
         # size, not also at its spot: the owner, Dec 8 2026, IPA on a 1:8 panel was 0.01")
         on_label = set(label_keys(self.label)) if d.kind == "footprint" else set()
@@ -4252,6 +4252,7 @@ class Insert(Entity):
                 q = self.to_world(pos)
             if name in self.attr_align:
                 a = dict(a, align=self.attr_align[name][0], valign=self.attr_align[name][1])
+            base = a["height"]
             own = self.own_height(name)
             if own:
                 # (its own size on this copy: its spot's height, as every reader of it takes
@@ -4261,8 +4262,9 @@ class Insert(Entity):
                 # (its block's size on paper, as its tag: grown with the sheet's units per
                 # paper inch, label_k)
                 a = dict(a, height=a["height"] * self.label_k)
+            grown.append(a["height"] / base if base else None)
             out.append((name, q, ang, a))
-        return out + self._extra_spots(len(out))
+        return _spread_grown(self, out, grown) + self._extra_spots(len(out))
 
     def extra_keys(self):
         """The attributes (and joined lines) this symbol copy shows with no spot of its own in
@@ -4681,6 +4683,70 @@ class Insert(Entity):
             c.id = None
             out.append(c)
         return out
+
+
+def _spread_grown(ins, spots, grown):
+    """attr_spots' entries with the lines of a block's attributes that sit one beside another
+    spread apart as their texts grew (grown: each one's height over its spot's). The block's
+    spots, and the places they were dragged to together, are as far apart as the block's own
+    text height needs; texts grown for the sheet's scale (label_k, 2 on a sheet at 1:2) or to a
+    copy's own size laid over each other: the owner's MTR201, its 0.75HP, 460VAC and 1.6FLA
+    turned with the motor, at 1:2. A run of lines at one angle, each closer to the next across
+    its reading direction than 1.2 times their height (overlapping, or all but), is enlarged
+    about the one nearest the symbol's middle by the most any of them grew: that one stays,
+    the others move away from the symbol, at their angles, as text placed at a bigger scale
+    would be. Lines a user has spaced apart at their drawn size are left where they are."""
+    idx = [i for i, g in enumerate(grown) if g is not None and g > 1.0 + 1e-9]
+    if len(idx) < 2:
+        return spots
+    d = ins.defn
+    mid = ins.to_world(d.middle()) if d is not None else ins.pos
+    out = list(spots)
+    by_angle = {}
+    for i in idx:
+        by_angle.setdefault(round(spots[i][2] % 360.0, 3), []).append(i)
+    for ang, members in by_angle.items():
+        if len(members) < 2:
+            continue
+        r = math.radians(ang)
+        ux, uy = math.cos(r), math.sin(r)               # (along the text)
+        nx, ny = -uy, ux                                 # (across it: line to line)
+
+        def across(i):
+            q = spots[i][1]
+            return q[0] * nx + q[1] * ny
+
+        def along(i):
+            q = spots[i][1]
+            return q[0] * ux + q[1] * uy
+
+        def half_width(i):
+            name, q, a_, a = spots[i]
+            return Text(q, ins.shown_value(name), a["height"] * ins.scale, a_,
+                        a.get("align", "center"), a.get("valign", "baseline")).width() / 2.0
+
+        members.sort(key=across)
+        runs, run = [], [members[0]]
+        for i, j in zip(members, members[1:]):
+            h = max(spots[i][3]["height"], spots[j][3]["height"]) * ins.scale
+            near = across(j) - across(i) < h * 1.2 - 1e-9
+            side = abs(along(j) - along(i)) <= half_width(i) + half_width(j) + h
+            if near and side:
+                run.append(j)
+            else:
+                runs.append(run)
+                run = [j]
+        runs.append(run)
+        for run in runs:
+            if len(run) < 2:
+                continue
+            g = max(grown[i] for i in run)
+            a0 = min(run, key=lambda i: G.dist(spots[i][1], mid))
+            q0 = spots[a0][1]
+            for i in run:
+                name, q, a_, a = spots[i]
+                out[i] = (name, (q0[0] + (q[0] - q0[0]) * g, q0[1] + (q[1] - q0[1]) * g), a_, a)
+    return out
 
 
 def _mirror_fix(src, mapped, ins):
@@ -6406,6 +6472,19 @@ class Project:
             from . import fans
             with p.edit("Join cable ends") as ed:
                 fans.join_waiting(p, lambda s, e: ed.change(s, e))
+        if not saved_by or version_tuple(saved_by) < (0, 39, 1):
+            # (markers in a jacket of another cable, left by a jacket renamed before 0.38 or
+            # markers copied under it: since 0.39.1 every edit gives them the jacket's,
+            # fans.sync_marker_cables; one saved before is put right on opening, in one step
+            # Undo takes back, and only when there is one)
+            from . import fans
+            bad = []
+            fans.follow_jackets(p.sheets, lambda s, e: bad.append(e))
+            if bad:
+                with p.edit("Markers take their jacket's cable") as ed:
+                    n = len(ed.ops)
+                    fans.follow_jackets(p.sheets, lambda s, e: ed.change(s, e))
+                    fans.pair_left(ed, p, n)
         return p
 
     @classmethod
@@ -6734,6 +6813,13 @@ class _EditContext:
             n = len(ed.ops)
             fans.sync_cable_names(ed, ed.project)
             if len(ed.ops) > n:
+                fans.pair_left(ed, ed.project, n)
+        if "insert" in kinds or "line" in kinds or "polyline" in kinds:
+            # a marker whose conductor's line leads into a jacket of another cable takes the
+            # jacket's (the owner's CABLE4 markers under the CABLE5 jacket); its old
+            # conductor's other markers pair again as after a rename
+            n = len(ed.ops)
+            if fans.sync_marker_cables(ed, ed.project):
                 fans.pair_left(ed, ed.project, n)
         if sheets or "insert" in kinds or "wire" in kinds or any(
                 op[0] == "settings" or (op[0] == "layer" and _named_by_device(op))

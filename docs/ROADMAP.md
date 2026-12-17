@@ -814,6 +814,17 @@ nobody understands).
        in one project wanted in every new one; AutoCAD Electrical's wire type Import): Layers...
        (and Wire layers) Import..., a list of the file's layers ticked to bring in, new or
        different here, a layer's On and Locked kept as this project has them, one Undo step.
+  - **Attribute lines spread as they grow** (0.39.1; the owner's MTR201 at 1:2, Dec 2026:
+    0.75HP, 460VAC and 1.6FLA printed over each other): lines one under another, closer than
+    1.2 times their height, are spaced apart by as much as their text grew for the sheet's
+    scale or a copy's own size, the line nearest the symbol kept; lines spaced apart at their
+    drawn size are left. Decided here, not asked: the spacing follows the growth (as text
+    placed at the bigger scale would be), rather than a fixed gap.
+  - **Markers follow their jacket's cable** (0.39.1; the owner's CABLE4 markers under a CABLE5
+    jacket): a marker whose line goes into a jacket always carries its cable, put right in the
+    step that changes it and on opening an older project. Decided here, not asked: a marker's
+    Cable typed while it is in a jacket renames the jacket's (the whole cable), rather than
+    being refused or put back, keeping the owner's Dec 15 ask that it can be typed.
 
 - Roman pages by kind (owner, Dec 2 2026): Project properties, General, **Page numbers i, ii,
   iii...**: a tick each for Panel, Report and Other sheets (the panel tick moved here from the

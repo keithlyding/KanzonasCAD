@@ -242,7 +242,9 @@ def _dup_cables(project, level):
 def _cable_jacket(project, level):
     """Markers fanned into a jacket of another cable (their Cable not the jacket's): their
     conductors join that other cable's (the owner's project, Dec 14 2026: CABLE4 markers under
-    the CABLE5 jacket on two sheets joined CABLE4's ends on two others)."""
+    the CABLE5 jacket on two sheets joined CABLE4's ends on two others). Since 0.39.1 an edit
+    of their sheet, or opening a project saved before, gives them the jacket's
+    (fans.sync_marker_cables, fans.follow_jackets)."""
     from . import fans
     for s in project.sheets:
         wrong = {}
@@ -259,8 +261,8 @@ def _cable_jacket(project, level):
         for (mine, theirs), es in sorted(wrong.items()):
             yield Problem(level, "cable_jacket",
                           "%d marker(s) of cable %s go into the jacket of cable %s: their "
-                          "conductors join cable %s's ends elsewhere (give them the jacket's "
-                          "cable: select them, then Cable and Tag in Properties)" % (
+                          "conductors join cable %s's ends elsewhere (a change to a line or "
+                          "marker on this sheet gives them the jacket's cable)" % (
                               len(es), mine, theirs, mine), s, _tag_box(es[0]),
                           [e.id for e in es])
 
