@@ -820,6 +820,9 @@ nobody understands).
     scale or a copy's own size, the line nearest the symbol kept; lines spaced apart at their
     drawn size are left. Decided here, not asked: the spacing follows the growth (as text
     placed at the bigger scale would be), rather than a fixed gap.
+  - **A dragged line stays where it is dropped** (0.39.2, found by the ultra battery): a
+    place keeps how much its text had grown when it was dropped, and spreads only with growth
+    after that. An unnamed marker stays unnamed when it follows its jacket.
   - **Markers follow their jacket's cable** (0.39.1; the owner's CABLE4 markers under a CABLE5
     jacket): a marker whose line goes into a jacket always carries its cable, put right in the
     step that changes it and on opening an older project. Decided here, not asked: a marker's

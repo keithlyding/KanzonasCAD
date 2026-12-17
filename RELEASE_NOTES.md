@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.39.2
+
+**Fixed**
+- An attribute line you drag stays exactly where you drop it, also on sheets at big scales
+  such as 1:100 (it could jump far away).
+- A Fan in/out marker with no name of its own no longer takes a name like CABLE5-3 when its
+  jacket is renamed.
+
 ## 0.39.1
 
 **Fixed**

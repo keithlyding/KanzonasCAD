@@ -109,7 +109,7 @@ def tag_on_side(e, side):
         flat = (-e.angle) % 360.0           # (read across: attr_spots adds the symbol's angle)
         for n, q in zip(names, pts):
             lx, ly = e.to_local(q)
-            at[n] = (lx, ly, flat)
+            at[n] = (lx, ly, flat) + e.growth_mark(n)     # (placed at its grown size)
             align[n] = how
     new = e.copy(attr_at=at, attr_rot=rot, attr_align=align)
     return e if new.to_dict() == e.to_dict() else new
@@ -136,7 +136,8 @@ def tag_justified(e, how):
         a = math.radians(t.angle)
         lx, ly = e.to_local((t.pos[0] + d * math.cos(a), t.pos[1] + d * math.sin(a)))
         old = at.get(n)
-        at[n] = (lx, ly, old[2] if old else ((-e.angle) % 360.0 if n != "TAG" else 0.0))
+        at[n] = (lx, ly, old[2] if old else ((-e.angle) % 360.0 if n != "TAG" else 0.0)) + \
+            e.growth_mark(n)
         align[n] = (how, t.valign)
     new = e.copy(attr_at=at, attr_align=align)
     return e if new.to_dict() == e.to_dict() else new
