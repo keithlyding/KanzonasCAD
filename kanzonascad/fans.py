@@ -964,43 +964,107 @@ def sync_marker_cables(ed, project):
     """In edit ed: a Fan in/out marker whose conductor's line leads into a jacket takes that
     jacket's cable (the owner, Dec 2026: markers CABLE4-1 to CABLE4-4 left under a jacket
     renamed CABLE5, joining CABLE4's ends on other sheets; Check project's cable_jacket found
-    them, but each was put right by hand). Only on the sheets where ed changed a marker, a
-    jacket or a line or polyline. Returns how many markers changed."""
-    sids = set()
+    them, but each was put right by hand). Only the markers ed could have moved into another
+    jacket (_markers_touched): not every marker of a sheet whenever a jacket's type or
+    location changes (a type typed on one of 1,000 jackets took 2.9 s). Returns how many
+    markers changed."""
+    n = 0
+    for s, ms in _markers_touched(ed, project):
+        n += _follow(s, ms, lambda s, e: ed.change(s, e))
+    return n
+
+
+_PLACED = ("pos", "angle", "scale", "mirror")
+
+
+def _markers_touched(ed, project):
+    """[(sheet, [marker])] of the markers whose jacket edit ed could have changed: those it
+    changed, and those reached through lines and polylines end to end from the ends of a line
+    it changed (where it was and where it is) or of a jacket it put, erased, moved or gave
+    another cable (not one given only another type or locations)."""
+    marks, seeds = {}, {}
     for op in ed.ops:
         if op[0] != "ent":
             continue
-        for d in (op[3], op[4]):
-            if isinstance(d, dict) and (d.get("block") in (MARKER, JACKET) or
-                                        d.get("kind") in ("line", "polyline")):
-                sids.add(op[1])
-    sheets = [s for s in (project.sheet_by_id(i) for i in sids) if s is not None]
-    return follow_jackets(sheets, lambda s, e: ed.change(s, e))
+        sid, old, new = op[1], op[3], op[4]
+        for d in (old, new):
+            if not isinstance(d, dict):
+                continue
+            if d.get("block") == MARKER:
+                marks.setdefault(sid, set()).add(d.get("id"))
+            elif d.get("kind") in ("line", "polyline"):
+                pts = [d["p1"], d["p2"]] if d.get("kind") == "line" else d.get("points") or []
+                if pts:
+                    seeds.setdefault(sid, []).extend((pts[0], pts[-1]))
+            elif d.get("block") == JACKET and not (
+                    isinstance(old, dict) and isinstance(new, dict) and
+                    all(old.get(k) == new.get(k) for k in _PLACED) and
+                    (old.get("attrs") or {}).get("CABLE") == (new.get("attrs") or {}).get("CABLE")):
+                a = math.radians(d.get("angle", 0.0))
+                q = d["pos"]
+                seeds.setdefault(sid, []).extend(
+                    (q, (q[0] + math.cos(a) * JACKET_L, q[1] + math.sin(a) * JACKET_L)))
+    out = []
+    for sid in set(marks) | set(seeds):
+        s = project.sheet_by_id(sid)
+        if s is None:
+            continue
+        found = {}
+        for i in marks.get(sid, ()):
+            e = s.entities.get(i)
+            if is_marker(e):
+                found[e.id] = e
+        found.update((e.id, e) for e in _markers_from(s, seeds.get(sid, ())))
+        if found:
+            out.append((s, list(found.values())))
+    return out
+
+
+def _markers_from(sheet, points, tol=1e-6):
+    """The markers whose pins are reached from points through lines and polylines meeting end
+    to end (stopping at jackets, as cable_of does)."""
+    seen, todo, out = set(), [tuple(q) for q in points], []
+    while todo and len(seen) < 20000:
+        q = todo.pop()
+        for o in _touching(sheet, q, None, tol):
+            if o.id in seen:
+                continue
+            seen.add(o.id)
+            if is_marker(o):
+                out.append(o)
+            ends = _line_ends(o)
+            if ends is not None:
+                todo.extend((tuple(ends[0]), tuple(ends[-1])))
+    return out
 
 
 def follow_jackets(sheets, put):
-    """sync_marker_cables' work on these sheets (all of a project opened that was saved
-    before 0.39.1): each marker in a jacket of another cable given the jacket's, put(sheet,
-    marker). Its name follows as a jacket renamed renames it (sync_cable_names): one that
-    was its old cable's and its conductor's (CABLE4-1 to CABLE5-1), or none; one typed stays.
-    Returns how many markers changed."""
+    """sync_marker_cables' work on every marker of these sheets (all of a project opened that
+    was saved before 0.39.1). Returns how many markers changed."""
+    return sum(_follow(s, [e for e in s.inserts() if is_marker(e)], put) for s in sheets)
+
+
+def _follow(s, markers, put):
+    """Each of markers (on sheet s) in a jacket of another cable given the jacket's,
+    put(sheet, marker). Its name follows as a jacket renamed renames it (sync_cable_names):
+    one that was its old cable's and its conductor's (CABLE4-1 to CABLE5-1), or none; one
+    typed stays. Returns how many changed."""
     n = 0
-    for s in sheets:
-        for e in [e for e in s.inserts() if is_marker(e)]:
-            j = jacket_of(s, e)
-            if j is None:
-                continue
-            mine = (e.attrs.get("CABLE") or "").strip().upper()
-            theirs = (j.attrs.get("CABLE") or "").strip().upper()
-            if not theirs or mine == theirs:
-                continue
-            attrs = dict(e.attrs, CABLE=theirs)
-            cond = (e.attrs.get("COND") or "").strip()
-            tag = (e.attrs.get("TAG") or "").strip().upper()
-            if not tag or (mine and tag == name_of(mine, cond).upper()):
-                attrs["TAG"] = name_of(theirs, cond)
-            put(s, e.copy(attrs=attrs))
-            n += 1
+    for e in markers:
+        j = jacket_of(s, e)
+        if j is None:
+            continue
+        mine = (e.attrs.get("CABLE") or "").strip().upper()
+        theirs = (j.attrs.get("CABLE") or "").strip().upper()
+        if not theirs or mine == theirs:
+            continue
+        attrs = dict(e.attrs, CABLE=theirs)
+        cond = (e.attrs.get("COND") or "").strip()
+        tag = (e.attrs.get("TAG") or "").strip().upper()
+        if not tag or (mine and tag == name_of(mine, cond).upper()):
+            attrs["TAG"] = name_of(theirs, cond)
+        put(s, e.copy(attrs=attrs))
+        n += 1
     return n
 
 
