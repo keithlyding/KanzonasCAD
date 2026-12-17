@@ -128,6 +128,11 @@ nothing.
   branch named `sweep/<anything>` (or, once the workflow is on main, Actions > Battery sweep >
   Run workflow). A `sweep/` branch doesn't run the builds (the owner's choice:
   its commit is built on its own branch). Locally, a four-core machine takes two hours or more for ten.
+- **The ultra battery** (the owner, Dec 17 2026: "Only runs manually when I request it"): the
+  **Ultra battery** workflow (`.github/workflows/ultra-battery.yml`), twice the sweep: 24 seeds
+  of 6,000 steps side by side, seeds no other run uses. Never start it unless the owner asks
+  for it: Actions > Ultra battery > Run workflow, on the branch to test. Fix what it finds as
+  any battery failure.
 - Its drawings stay realistic (the owner's choice, Nov 2026): sheets up to 1:100, drawing
   within about 10,000 inches of the origin (`MAX_K`, `FAR` in tests/battery.py). Past that,
   Fit and the battery's own spots fed each other until sheets of 1:68,593 had wires 500,000
