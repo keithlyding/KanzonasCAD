@@ -969,8 +969,8 @@ def sync_marker_cables(ed, project):
     location changes (a type typed on one of 1,000 jackets took 2.9 s). Returns how many
     markers changed."""
     n = 0
-    for s, ms in _markers_touched(ed, project):
-        n += _follow(s, ms, lambda s, e: ed.change(s, e))
+    for s, ends, ms in _markers_touched(ed, project):
+        n += _follow(s, ends, ms, lambda s, e: ed.change(s, e))
     return n
 
 
@@ -978,10 +978,11 @@ _PLACED = ("pos", "angle", "scale", "mirror")
 
 
 def _markers_touched(ed, project):
-    """[(sheet, [marker])] of the markers whose jacket edit ed could have changed: those it
-    changed, and those reached through lines and polylines end to end from the ends of a line
-    it changed (where it was and where it is) or of a jacket it put, erased, moved or gave
-    another cable (not one given only another type or locations)."""
+    """[(sheet, its _Ends, [marker])] of the markers whose jacket edit ed could have changed, on sheets
+    with markers: those it changed, and those reached through lines and polylines end to end
+    from the ends of a line it moved (where they were and where they are; not one given only
+    a group, layer or color) or of a jacket it put, erased, moved or gave another cable (not
+    one given only another type or locations)."""
     marks, seeds = {}, {}
     for op in ed.ops:
         if op[0] != "ent":
@@ -993,9 +994,9 @@ def _markers_touched(ed, project):
             if d.get("block") == MARKER:
                 marks.setdefault(sid, set()).add(d.get("id"))
             elif d.get("kind") in ("line", "polyline"):
-                pts = [d["p1"], d["p2"]] if d.get("kind") == "line" else d.get("points") or []
-                if pts:
-                    seeds.setdefault(sid, []).extend((pts[0], pts[-1]))
+                pts = _dict_ends(d)
+                if pts and _dict_ends(old if d is new else new) != pts:
+                    seeds.setdefault(sid, []).extend(pts)
             elif d.get("block") == JACKET and not (
                     isinstance(old, dict) and isinstance(new, dict) and
                     all(old.get(k) == new.get(k) for k in _PLACED) and
@@ -1007,51 +1008,130 @@ def _markers_touched(ed, project):
     out = []
     for sid in set(marks) | set(seeds):
         s = project.sheet_by_id(sid)
-        if s is None:
+        if s is None or not any(is_marker(e) for e in s.inserts()):
             continue
-        found = {}
+        ends, found = _Ends(s), {}
         for i in marks.get(sid, ()):
             e = s.entities.get(i)
             if is_marker(e):
                 found[e.id] = e
-        found.update((e.id, e) for e in _markers_from(s, seeds.get(sid, ())))
+        found.update((e.id, e) for e in ends.markers_from(seeds.get(sid, ())))
         if found:
-            out.append((s, list(found.values())))
+            out.append((s, ends, list(found.values())))
     return out
 
 
-def _markers_from(sheet, points, tol=1e-6):
-    """The markers whose pins are reached from points through lines and polylines meeting end
-    to end (stopping at jackets, as cable_of does)."""
-    seen, todo, out = set(), [tuple(q) for q in points], []
-    while todo and len(seen) < 20000:
-        q = todo.pop()
-        for o in _touching(sheet, q, None, tol):
-            if o.id in seen:
-                continue
-            seen.add(o.id)
-            if is_marker(o):
-                out.append(o)
-            ends = _line_ends(o)
+def _dict_ends(d):
+    """The two ends of a line or polyline as written (Entity.to_dict), or None."""
+    if not isinstance(d, dict) or d.get("kind") not in ("line", "polyline"):
+        return None
+    pts = [d["p1"], d["p2"]] if d.get("kind") == "line" else d.get("points") or []
+    return [tuple(pts[0]), tuple(pts[-1])] if pts else None
+
+
+class _Ends:
+    """The places on a sheet where a marker's line can lead, read once for a pass of
+    sync_marker_cables or follow_jackets: the ends of its lines and polylines, its jackets'
+    ends and its markers' pins, as _touching finds them (within tol), without the spatial
+    index: a fan's 1,000 curves all reach its jacket, so their boxes cover one another and
+    every point there gave a thousand candidates."""
+
+    def __init__(self, sheet, tol=1e-6):
+        self.tol, self.grid, self.jackets = tol, {}, {}
+        for e in sheet.entities.values():
+            ends = _line_ends(e)
             if ends is not None:
-                todo.extend((tuple(ends[0]), tuple(ends[-1])))
-    return out
+                self._put(self.grid, ends[0], e)
+                if not _at(ends[0], ends[-1], 0.0):
+                    self._put(self.grid, ends[-1], e)
+            elif is_jacket(e):
+                for q in jacket_ends(e):
+                    self._put(self.jackets, q, e)
+            elif is_marker(e):
+                for _n, q in e.pin_points():
+                    self._put(self.grid, q, e)
+
+    def _key(self, q):
+        return (math.floor(q[0] / self.tol), math.floor(q[1] / self.tol))
+
+    def _put(self, grid, q, e):
+        grid.setdefault(self._key(q), []).append((tuple(q), e))
+
+    def at(self, q, skip=None, grid=None):
+        """What has a line end or pin (grid: self.jackets, a jacket end) within tol of q (not
+        skip), once each."""
+        grid = self.grid if grid is None else grid
+        kx, ky = self._key(q)
+        out, ids = [], set()
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for p, e in grid.get((kx + dx, ky + dy), ()):
+                    if e.id != skip and e.id not in ids and _at(p, q, self.tol):
+                        ids.add(e.id)
+                        out.append(e)
+        return out
+
+    def jacket_of(self, marker):
+        """jacket_of(sheet, marker) through these ends."""
+        for _n, q in marker.pin_points():
+            for o in self.at(q):
+                if _line_ends(o) is not None:
+                    j = self.cable_of(o)
+                    if j is not None:
+                        return j
+        return None
+
+    def cable_of(self, line):
+        """cable_of(sheet, line) through these ends."""
+        seen, todo = {line.id}, [line]
+        while todo and len(seen) < 200:
+            e = todo.pop()
+            for q in (_line_ends(e)[0], _line_ends(e)[-1]):
+                j = self.at(q, grid=self.jackets)
+                if j:
+                    return j[0]
+                for o in self.at(q, e.id):
+                    if o.id not in seen and _line_ends(o) is not None:
+                        seen.add(o.id)
+                        todo.append(o)
+        return None
+
+    def markers_from(self, points):
+        """The markers whose pins are reached from points through lines and polylines meeting
+        end to end (stopping at jackets, as cable_of does)."""
+        seen, done, todo, out = set(), set(), [tuple(q) for q in points], []
+        while todo:
+            q = todo.pop()
+            if self._key(q) in done:
+                continue
+            done.add(self._key(q))
+            for o in self.at(q):
+                if o.id in seen:
+                    continue
+                seen.add(o.id)
+                if is_marker(o):
+                    out.append(o)
+                ends = _line_ends(o)
+                if ends is not None:
+                    todo.extend((tuple(ends[0]), tuple(ends[-1])))
+        return out
 
 
 def follow_jackets(sheets, put):
     """sync_marker_cables' work on every marker of these sheets (all of a project opened that
     was saved before 0.39.1). Returns how many markers changed."""
-    return sum(_follow(s, [e for e in s.inserts() if is_marker(e)], put) for s in sheets)
+    return sum(_follow(s, _Ends(s), [e for e in s.inserts() if is_marker(e)], put)
+               for s in sheets if any(is_marker(e) for e in s.inserts()))
 
 
-def _follow(s, markers, put):
-    """Each of markers (on sheet s) in a jacket of another cable given the jacket's,
+def _follow(s, ends, markers, put):
+    """Each of markers (on sheet s, its _Ends) in a jacket of another cable given the jacket's,
     put(sheet, marker). Its name follows as a jacket renamed renames it (sync_cable_names):
     one that was its old cable's and its conductor's (CABLE4-1 to CABLE5-1), or none; one
     typed stays. Returns how many changed."""
     n = 0
     for e in markers:
-        j = jacket_of(s, e)
+        j = ends.jacket_of(e)
         if j is None:
             continue
         mine = (e.attrs.get("CABLE") or "").strip().upper()
