@@ -380,9 +380,10 @@ def paint_pictures(painter, pictures, view=None):
 
 
 class _Chunk:
-    __slots__ = ("strokes", "fills", "areas", "texts", "stripes", "pictures", "thick")
+    __slots__ = ("strokes", "fills", "areas", "texts", "stripes", "pictures", "thick", "forms")
 
     def __init__(self):
+        self.forms = []         # [(rgba, insert)]: copies whose lines are their block's form
         self.pictures = []      # (pictures: drawn first, under everything)
         self.stripes = {}       # rgba -> PathList: two-color wires' stripes (BLU/WHT)
         self.strokes = {}       # rgba -> PathList
@@ -417,6 +418,8 @@ class SheetRenderer:
         self._field_sig = None
         self._values = None
         self._shown = {}                # id: (entity, values signature, filled copy)
+        # (an exported PDF: pdf_forms.Forms, each block's lines written once; else None)
+        self.forms = None
 
     def set_dark(self, dark):
         if dark != self.pal.dark:
@@ -509,7 +512,8 @@ class SheetRenderer:
                 self._field_chunks.discard(k)
             ch = _Chunk()
             self._fill_chunk(ch, ents)
-            if ch.strokes or ch.thick or ch.fills or ch.areas or ch.texts or ch.pictures:
+            if ch.strokes or ch.thick or ch.fills or ch.areas or ch.texts or ch.pictures or \
+                    ch.forms:
                 self.chunks[k] = ch
             else:
                 self.chunks.pop(k, None)
@@ -595,6 +599,8 @@ class SheetRenderer:
                 if p is None:
                     p = ch.thick[(key, e.weight)] = PathList()
                 add_entity(p, e)
+            elif self.forms is not None and isinstance(e, M.Insert) and self.forms.takes(e):
+                ch.forms.append((key, e))
             else:
                 p = ch.strokes.get(key)
                 if p is None:
@@ -827,6 +833,9 @@ class SheetRenderer:
             if r is None or r.sheet is not src or r.pal.dark != self.pal.dark or \
                     r.pal.mono != self.pal.mono:
                 r = DetailRenderer(self.project, src, self.pal, self.printing)
+            if r.forms is not self.forms:
+                r.forms = self.forms
+                r._key = None                   # (its objects sorted again, for its forms)
             keep[eid] = r
             x0, y0, x1, y1 = det.box
             painter.save()
@@ -892,6 +901,8 @@ class SheetRenderer:
                 painter.setPen(pen)
                 for path in paths:
                     painter.drawPath(path)
+            for rgba, e in ch.forms:
+                self.forms.draw(painter, e, rgba, pen_width)
             for rgba, paths in ch.stripes.items():
                 painter.setPen(stripe_pen(QColor.fromRgba(rgba), pen_width))
                 for path in paths:

@@ -1796,7 +1796,10 @@ def _write_pdf(project, tmp, path, sheets, line_width, mono, note, links):
     from PySide6.QtCore import QMarginsF, QSizeF
     from PySide6.QtGui import QPainter, QPageSize, QPageLayout, QPdfWriter
     from .render import SheetRenderer
+    from . import pdf_forms
     sheets = list(sheets or project.sheets)
+    # (each block's lines written once, its copies placing it: pdf_forms)
+    forms = pdf_forms.Forms(project) if pdf_forms.available() else None
     writer = QPdfWriter(tmp)
     writer.setCreator("KanzonasCAD")
     writer.setTitle(project.fields.get("Project", "") or os.path.basename(path))
@@ -1825,14 +1828,24 @@ def _write_pdf(project, tmp, path, sheets, line_width, mono, note, links):
             # stay paper widths)
             painter.scale(dpi * s.scale, -dpi * s.scale)
             with printing():            # ({Print date}: now)
-                SheetRenderer(project, s, dark=False, mono=mono, printing=True).paint(
-                    painter, pen_width=line_width * s.k())
+                r = SheetRenderer(project, s, dark=False, mono=mono, printing=True)
+                r.forms = forms
+                r.paint(painter, pen_width=line_width * s.k())
     finally:
         if painter is not None and painter.isActive():
             painter.end()
     del painter, writer             # (the file closed before it is put in its place)
     from . import pdf_links
-    if links and sheets and pdf_links.add_links(project, tmp, sheets) is None and note:
-        note("The PDF has no cross-reference links: pypdf isn't installed "
-             "(pip install pypdf).")
+    both = None
+    if forms is not None and forms.order:
+        both = (forms, tmp + ".blocks")
+        forms.write(both[1])
+    try:
+        if (links and sheets or both) and pdf_links.add_links(
+                project, tmp, sheets, forms=both, links_too=links) is None and links and note:
+            note("The PDF has no cross-reference links: pypdf isn't installed "
+                 "(pip install pypdf).")
+    finally:
+        if both is not None and os.path.exists(both[1]):
+            os.remove(both[1])
     return len(sheets)

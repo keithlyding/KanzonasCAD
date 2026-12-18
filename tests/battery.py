@@ -15660,6 +15660,8 @@ def files(log, out):
     assert n == len(p.sheets) and open(pdf, "rb").read(4) == b"%PDF"
     # (0.23.1: each cross-reference a link to what it names; one to a sheet left out, none)
     links = BC.pdf_links_right(p, pdf, p.sheets)
+    # (0.39.6: each block's lines written once, as drawn copy by copy before)
+    BC.pdf_blocks_once(p, out)
     # (and its copy with the contacts on CR1, one more on the panel sheet at 1:4: references
     # from sheet to sheet; all of it, then the panel alone, its reference's sheet left out)
     r = M.Project.load(path)
