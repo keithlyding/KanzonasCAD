@@ -6,6 +6,16 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.39.5
+
+**New**
+- Bold and italic words in a note: double-click the note, choose the words and press Ctrl+B or
+  Ctrl+I (or click B or I over the box). They stay bold or italic when you edit the text
+  around them, and go to and come from DXF as AutoCAD writes them.
+
+**Fixed**
+- Braces typed in a note are no longer lost when it goes out to DXF and back.
+
 ## 0.39.4
 
 **Fixed**

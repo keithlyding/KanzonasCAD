@@ -1035,9 +1035,11 @@ def run(log_path):
                                    balloon=i % 3 == 0,
                                    extra=[[(x, y + .5)]] if i % 2 else (),
                                    width=0.0 if i % 3 == 0 else 0.5, style=M.STYLES[i % 4]))
+                # (0.39.5: every other one with words bold or italic of their own, #77)
                 ed.add(s, M.MText((x, y), "1. ALL WIRE 14 AWG MTW UNLESS NOTED\n2. GROUND "
                                   "PER NEC 250", 0.1, 0.0, "TL", 1.5,
-                                  style=M.STYLES[(i + 1) % 4]))
+                                  style=M.STYLES[(i + 1) % 4],
+                                  marks=[[12, 18, "b"], [40, 47, "bi"]] if i % 2 else None))
                 # (0.16.4: dashed boxes with a note, as a new kind of object must be measured)
                 ed.add(s, M.DashBox.from_corners((x, y), (x + 1.2, y - .8),
                                                  text="FIELD WIRING\nBY OTHERS", height=0.1))

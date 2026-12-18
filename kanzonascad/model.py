@@ -1662,16 +1662,159 @@ def wrap_lines(text, height, width, style=""):
     return out
 
 
+# ---- bold and italic words in a note (the owner's list, #77: "then part of a note") --------
+# A note keeps its plain text (what Find, fields and the checks read) and, beside it, marks:
+# [start, end, style] over its characters, each a stretch set in a style of its own (STYLES)
+# instead of the note's. An edit of the text carries them with the characters
+# (styles_remapped): a word typed inside a bold word is bold, one typed in its place takes
+# the style of what it replaced.
+
+def clean_marks(marks, n, base=""):
+    """marks as kept: inside 0..n, in order, not overlapping (a later one wins), none empty
+    or in the note's own style (base), touching ones of one style joined."""
+    styles = [base] * n
+    for m in marks or ():
+        try:
+            a, b, st = int(m[0]), int(m[1]), str(m[2])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if st not in STYLES:
+            continue
+        for i in range(max(0, a), min(n, b)):
+            styles[i] = st
+    return marks_of(styles, base)
+
+
+def marks_of(styles, base=""):
+    """The marks of a list of each character's style."""
+    out = []
+    for i, st in enumerate(styles):
+        if st == base:
+            continue
+        if out and out[-1][1] == i and out[-1][2] == st:
+            out[-1][1] = i + 1
+        else:
+            out.append([i, i + 1, st])
+    return out
+
+
+def char_styles(n, base, marks):
+    """Each of n characters' style."""
+    styles = [base] * n
+    for a, b, st in marks:
+        styles[a:b] = [st] * (b - a)
+    return styles
+
+
+def _chars_remapped(old, styles, new):
+    import difflib
+    out = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, new,
+                                                       autojunk=False).get_opcodes():
+        if tag == "equal":
+            out += styles[i1:i2]
+        elif tag in ("replace", "insert"):
+            if tag == "replace":
+                st = styles[i1]
+            elif out:
+                st = out[-1]
+            elif i1 < len(styles):
+                st = styles[i1]
+            else:
+                st = styles[-1] if styles else ""
+            out += [st] * (j2 - j1)
+    return out
+
+
+_TOKENS = re.compile(r"\s+|[^\s]+")
+
+
+def styles_remapped(old, styles, new):
+    """Each character of new's style, carried from old's (styles: each of old's), word by word:
+    kept words keep theirs; a word typed over one takes its style (all of it, when it was in
+    one), else that of the character before (a word typed at the end of a bold word is bold),
+    else after."""
+    if old == new:
+        return list(styles)
+    import difflib
+    a = _TOKENS.findall(old)
+    b = _TOKENS.findall(new)
+    starts, at = [], 0
+    for t in a:
+        starts.append(at)
+        at += len(t)
+    starts.append(at)
+    out = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b,
+                                                       autojunk=False).get_opcodes():
+        o0, o1 = starts[i1], starts[i2]
+        chunk = "".join(b[j1:j2])
+        if tag == "equal":
+            out += styles[o0:o1]
+        elif tag == "replace":
+            was = styles[o0:o1]
+            out += [was[0]] * len(chunk) if len(set(was)) == 1 else \
+                _chars_remapped("".join(a[i1:i2]), was, chunk)
+        elif tag == "insert":
+            st = out[-1] if out else (styles[o0] if o0 < len(styles) else
+                                      (styles[-1] if styles else ""))
+            out += [st] * len(chunk)
+    return out
+
+
+def style_runs(chars, styles):
+    """(text, style) stretches of chars of one style."""
+    out = []
+    for c, st in zip(chars, styles):
+        if out and out[-1][1] == st:
+            out[-1][0] += c
+        else:
+            out.append([c, st])
+    return [(t, st) for t, st in out]
+
+
+def runs_width(runs, height):
+    return sum(text_width(t, height, st) for t, st in runs)
+
+
+def wrap_runs(text, height, width, styles):
+    """wrap_lines for a note with marks: each line a list of (text, style) stretches."""
+    out = []
+    at = 0
+    for para in str(text).split("\n"):
+        pst = styles[at:at + len(para)]
+        at += len(para) + 1
+        if width <= 0:
+            out.append(style_runs(para, pst))
+            continue
+        line, line_st = "", []
+        i = 0
+        for word in para.split(" "):
+            wst = pst[i:i + len(word)]
+            sp = pst[i - 1:i] if i else []
+            i += len(word) + 1
+            trial, trial_st = (word, wst) if not line else (line + " " + word,
+                                                           line_st + sp + wst)
+            if line and runs_width(style_runs(trial, trial_st), height) > width:
+                out.append(style_runs(line, line_st))
+                line, line_st = word, list(wst)
+            else:
+                line, line_st = trial, list(trial_st)
+        out.append(style_runs(line, line_st))
+    return out
+
+
 @_register
 class MText(Composite):
     """Multi-line text (AutoCAD's MTEXT): its lines one under the other (at its newlines, and
     wrapped to width when width is over 0), placed by attach (TL top left ... BR bottom right)
     at pos, turned by angle."""
     kind = "mtext"
-    __slots__ = ("pos", "text", "height", "angle", "attach", "width", "style", "_parts")
+    __slots__ = ("pos", "text", "height", "angle", "attach", "width", "style", "marks",
+                 "_parts")
 
     def __init__(self, pos, text, height=0.125, angle=0.0, attach="TL", width=0.0, style="",
-                 **kw):
+                 marks=None, **kw):
         super().__init__(**kw)
         self.style = style if style in STYLES else ""
         self.pos = _pt(pos)
@@ -1680,11 +1823,15 @@ class MText(Composite):
         self.angle = float(angle) % 360.0
         self.attach = attach if attach in MTEXT_ATTACH else "TL"
         self.width = max(0.0, float(width or 0.0))
+        # (words in a style of their own: [start, end, style] over text, see clean_marks)
+        self.marks = clean_marks(marks, len(self.text), self.style) if marks else []
         self._parts = None
 
     def _data(self):
         d = {"pos": list(self.pos), "text": self.text, "height": self.height,
              "attach": self.attach}
+        if self.marks:
+            d["marks"] = [list(m) for m in self.marks]
         if self.angle:
             d["angle"] = self.angle
         if self.width:
@@ -1697,10 +1844,32 @@ class MText(Composite):
     def _from(cls, d):
         return cls(d["pos"], d.get("text", ""), d.get("height", 0.125), d.get("angle", 0.0),
                    d.get("attach", "TL"), d.get("width", 0.0), d.get("style", ""),
-                   layer=d.get("layer", "0"), color=d.get("color"), id=d.get("id"))
+                   d.get("marks"), layer=d.get("layer", "0"), color=d.get("color"),
+                   id=d.get("id"))
+
+    def copy(self, **changes):
+        """A changed copy; a new text without marks given carries the marks with its
+        characters (styles_remapped)."""
+        if "text" in changes and "marks" not in changes and self.marks:
+            new = str(changes["text"] or "")
+            styles = styles_remapped(self.text, self.char_styles(), new)
+            changes["marks"] = marks_of(styles, changes.get("style", self.style))
+        return Composite.copy(self, **changes)
+
+    def char_styles(self):
+        """Each character's style: the note's, or its mark's."""
+        return char_styles(len(self.text), self.style, self.marks)
 
     def lines(self):
+        if self.marks:
+            return ["".join(t for t, _st in line) for line in self.line_runs()]
         return wrap_lines(self.text, self.height, self.width, self.style)
+
+    def line_runs(self):
+        """Its lines, each as (text, style) stretches."""
+        if not self.marks:
+            return [[(t, self.style)] if t else [] for t in self.lines()]
+        return wrap_runs(self.text, self.height, self.width, self.char_styles())
 
     def parts(self):
         """Its lines as texts, one under the other, the block of them placed by attach."""
@@ -1714,10 +1883,23 @@ class MText(Composite):
         top = {"T": 0.0, "M": total / 2, "B": total}[row]      # its top above pos
         align = {"L": "left", "C": "center", "R": "right"}[col]
         out = []
+        runs = self.line_runs() if self.marks else None
         for i, line in enumerate(lines):
-            if line.strip():
-                q = G.polar(self.pos, top - i * step, self.angle + 90)
-                out.append(Text(q, line, h, self.angle, align, "top", self.style))
+            if not line.strip():
+                continue
+            q = G.polar(self.pos, top - i * step, self.angle + 90)
+            if runs is None or len(runs[i]) < 2:
+                st = runs[i][0][1] if runs else self.style
+                out.append(Text(q, line, h, self.angle, align, "top", st))
+                continue
+            # (stretches of their own styles side by side, the line placed as one)
+            ws = [text_width(t, h, st) for t, st in runs[i]]
+            x = {"left": 0.0, "center": -sum(ws) / 2, "right": -sum(ws)}[align]
+            for (t, st), w in zip(runs[i], ws):
+                if t.strip():
+                    out.append(Text(G.polar(q, x, self.angle), t, h, self.angle, "left",
+                                    "top", st))
+                x += w
         for e in out:
             e.layer, e.color = self.layer, self.color
         self._parts = out
@@ -1738,6 +1920,8 @@ class MText(Composite):
         """Its box's width: the width it wraps to, else its longest line's."""
         if self.width > 0:
             return self.width
+        if self.marks:
+            return max([runs_width(r, self.height) for r in self.line_runs()] + [0.0])
         return max([text_width(t, self.height, self.style) for t in self.lines()] + [0.0])
 
     def _box(self):

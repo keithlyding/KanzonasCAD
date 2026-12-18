@@ -1879,7 +1879,8 @@ prints at too.</li>
 <li><b>Bold and Italic</b> (a text, a multi-line text and a leader's note) make the whole text
 bold, italic or both: on screen, printed, in a PDF, and in a DXF (as text styles using Arial
 Bold and Arial Italic, which AutoCAD reads). A bold text is a little wider, so a note that
-wraps may wrap again. Bold or italic for only part of a note is not available yet.</li>
+wraps may wrap again. On a note with some words bold or italic, ticked or unticked it sets
+every word, each keeping its other style.</li>
 <li><b>Line</b>: its <b>Length</b> (kept from its first point) and
 <b>Angle</b>.</li>
 <li><b>Circle</b>: its <b>Radius</b>.</li>
@@ -3348,9 +3349,12 @@ other side stays where it was (a note that didn't wrap takes the width you give 
 stops one text height from the other). <b>Double-click</b> it to change its text where it
 is (Enter starts a new line there, <b>Ctrl+Enter</b> keeps it, Esc drops it); right-click
 <b>Text properties...</b> changes its text, height, wrap width and the point it hangs from (top
-left ... bottom right); the Properties panel makes it bold or italic. A DXF's or DWG's MTEXT
-comes in as one (bold or italic when its text style's font is, or a font code makes all of it
-so), and DXF export writes it as MTEXT.</td></tr>
+left ... bottom right); the Properties panel makes it bold or italic. Some of its words alone:
+choose them in that edit box and press <b>Ctrl+B</b> or <b>Ctrl+I</b>, or click <b>B</b> or
+<b>I</b> over the box (again to take it off; with none chosen, what you type next); they keep
+their style when the text around them changes. A DXF's or DWG's MTEXT comes in as one (bold or
+italic when its text style's font is, and words AutoCAD's font codes make bold or italic stay
+so), and DXF export writes it as MTEXT, its bold and italic words in those codes.</td></tr>
 <tr><td>Move</td><td>MOVE, M</td><td>Select, base point, second point. A wire end it leaves
 less than 0.01" from a pin or another wire is put on it (never onto a pin or wire the same
 wire already reaches: a wire shorter than that keeps its length). A move that would leave a wire running
@@ -4773,6 +4777,8 @@ symbol; Insert circuit: the same circuit; Insert UDT: the same UDT, with the sam
 <tr><td>Esc</td><td>Cancel the command; clear the selection (anywhere in the window)</td></tr>
 <tr><td>Ctrl+Enter</td><td>In a window that asks something: OK (even from a box of several
 lines, where Enter starts a new line)</td></tr>
+<tr><td>Ctrl+B / Ctrl+I</td><td>In a multi-line note's edit box on the drawing: bold or italic
+on the words chosen</td></tr>
 <tr><td>Typing</td><td>Goes to the command line unless a box that takes text has the
 focus</td></tr>
 <tr><td>Right-click</td><td>In a command: Enter (Bus: a menu of its options, Enter first); with

@@ -913,16 +913,29 @@ STYLED = (M.Text, M.MText, M.Leader)
 def style_fields(win, project, sheet, ents):
     """Bold and Italic, the whole text of a text, multi-line text or leader's note (the owner,
     Dec 14 2026: "Put both on the roadmap, whole text first"): several selected set at once,
-    *varies* when they differ."""
+    *varies* when they differ. A note with words of their own style (its marks) is ticked when
+    all of it is; ticked or unticked, every word follows, the other style of each kept."""
     def field(key, label, letter):
         def get(e):
-            return letter in e.style if isinstance(e, STYLED) else NA
+            if not isinstance(e, STYLED):
+                return NA
+            if getattr(e, "marks", None):
+                return all(letter in st for st in e.char_styles())
+            return letter in e.style
+
+        def turned(st, value):
+            bold = ("b" in st) if letter != "b" else bool(value)
+            italic = ("i" in st) if letter != "i" else bool(value)
+            return M.text_style(bold, italic)
 
         def put(ed, s, cur, value):
-            bold = ("b" in cur.style) if letter != "b" else bool(value)
-            italic = ("i" in cur.style) if letter != "i" else bool(value)
-            style = M.text_style(bold, italic)
-            if style != cur.style:
+            style = turned(cur.style, value)
+            if getattr(cur, "marks", None):
+                styles = [turned(st, value) for st in cur.char_styles()]
+                new = cur.copy(style=style, marks=M.marks_of(styles, style))
+                if new.to_dict() != cur.to_dict():
+                    ed.change(s, new)
+            elif style != cur.style:
                 ed.change(s, cur.copy(style=style))
         return Field(key, label, "check", get, put,
                      tip="The whole text in %s (on screen, printed, in a PDF and a DXF)"
