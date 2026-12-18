@@ -4267,9 +4267,10 @@ def footprints_linked(project):
 
 
 def block_poles_fp(defn):
-    """A terminal block's footprint (it carries its strip's tag, not a device's)."""
-    from kanzonascad.panelwiring import terminal_block
-    return bool(terminal_block(defn))
+    """A terminal block's footprint (it carries its strip's tag, not a device's), or a strip's
+    end plate or end stop (no device's since 0.39.3)."""
+    from kanzonascad.panelwiring import end_piece, terminal_block
+    return bool(terminal_block(defn) or end_piece(defn))
 
 
 def sheets_follow_project(project):

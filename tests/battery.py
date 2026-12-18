@@ -6446,9 +6446,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     if t not in used), None)
         if tag is None:
             return
-        from kanzonascad.panelwiring import terminal_block
-        # (not a terminal block's: it carries its strip's tag, never linked to a device so)
-        plain = [n for n in fps if not terminal_block(lib.get("footprint", n))]
+        from kanzonascad.panelwiring import end_piece, terminal_block
+        # (not a terminal block's: it carries its strip's tag, never linked to a device so; nor
+        # a strip's end plate or end stop, no device's since 0.39.3: seed 1048, step 774)
+        plain = [n for n in fps if not terminal_block(lib.get("footprint", n))
+                 and not end_piece(lib.get("footprint", n))]
         before = set(ps.entities)
         v.run(C.InsertCmd, lib.get("footprint", rnd.choice(plain)), {})
         if v.cmd is not None:
@@ -14031,14 +14033,21 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 set(cur.hidden) - {"BATJIP"}), label="" if at else "BATJIP"))
         cur = sh.entities[e.id]
         want = "%s.%s" % (net.rstrip("."), host)
-        spots = {n: q for n, q, _a, _x in cur.attr_spots()}
+        drawn = cur.attr_spots()
+        spots = {n: q for n, q, _a, _x in drawn}
+        # (texts grown for the sheet's scale, or to a copy's own size, spread apart where they
+        # would lie over each other at their grown size, 0.39.1: then its exact spot isn't
+        # checked either; seed 1048 step 771, a Motor 3-phase turned on a 1:16 sheet, its
+        # ratings stacked across and BATJIP among them)
+        base = {x["attr"]: x["height"] for x in d.attr_texts}
+        grew = any(abs(x["height"] - base.get(n, x["height"])) > 1e-12 for n, _q, _a, x in drawn)
         assert "BATJIP" in spots and cur.shown_value("BATJIP") == want, \
             "joined line BATJIP %s: %r shown, want %r" % (
                 "at its spot" if at else "under the tag", cur.shown_value("BATJIP")
                 if "BATJIP" in spots else None, want)
         assert not {"BATJNET", "BATJHOST"} & set(spots), \
             "BATJIP shown, its parts drawn too: %r" % sorted(spots)
-        exact = at and alone and not set(cur.attr_at) - {"BATJNET", "BATJHOST"}
+        exact = at and alone and not grew and not set(cur.attr_at) - {"BATJNET", "BATJHOST"}
         if exact:
             q = cur.to_world(spot)
             assert G.dist(spots["BATJIP"], q) < 1e-9, "BATJIP at %r, its spot %r" % (
