@@ -1253,7 +1253,11 @@ project needs one.
 5. Print Window cutting off what the preview shows: waiting for the owner's photos (printer,
    paper, Fit or not, PDF or paper only).
 6. **Smaller PDFs: each footprint written once** (the owner, Dec 14 2026: "Put it on the
-   roadmap"; not started). The owner's 32-sheet project exports to 5.2 MB in 0.37.13, 4.4 MB
+   roadmap"; done in 0.39.6, `pdf_forms`: a stand-in for the panel below, 649 KB to 123 KB.
+   Decided here, not asked: symbols as well as footprints; only where it makes the file
+   smaller; blocks with dashed pieces, or pieces in colors or on layers of their own, drawn
+   copy by copy as before; a block's lines drawn after the other lines of their part of the
+   sheet, which only changes which of two crossing lines is on top). The owner's 32-sheet project exports to 5.2 MB in 0.37.13, 4.4 MB
    of it pages 6 to 8 (the panel and its two detail views): every copy of a footprint is
    written out piece by piece (115 terminal blocks of 369 pieces, 22 drives of 636, two
    5069-IO of 3,806; about 260,000 segments on page 6). Measured: without its 356 large

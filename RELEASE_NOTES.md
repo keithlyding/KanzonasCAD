@@ -6,6 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.39.6
+
+**New**
+- Smaller PDFs: a footprint or symbol used many times has its lines written into the PDF once,
+  each copy referring to them. A panel of a hundred terminal blocks and twenty drives makes a
+  file a fraction of the size; the pages look the same.
+
 ## 0.39.5
 
 **New**

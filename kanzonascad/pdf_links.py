@@ -76,10 +76,11 @@ def links(project, sheets, tops):
     return out
 
 
-def add_links(project, path, sheets):
+def add_links(project, path, sheets, forms=None, links_too=True):
     """Add the cross-reference links to the PDF export_pdf wrote at path (its pages the
     sheets, in order). Returns how many, or None when pypdf isn't there (the PDF is left as
-    it is, without links)."""
+    it is, without links). forms: (pdf_forms.Forms, the PDF its forms were written to),
+    swapped in in the same rewrite of the file; links_too False: the forms alone."""
     try:
         from pypdf import PdfReader, PdfWriter
         from pypdf.generic import (ArrayObject, DictionaryObject, FloatObject, NameObject,
@@ -91,10 +92,12 @@ def add_links(project, path, sheets):
     for page in reader.pages:
         mb = page.mediabox
         tops.append((float(mb.top), float(mb.width), float(mb.height)))
-    got = links(project, sheets, tops)
-    if not got:
+    got = links(project, sheets, tops) if links_too else []
+    if not got and not (forms and forms[0].order):
         return 0
     writer = PdfWriter(clone_from=reader)
+    if forms:
+        forms[0].swap(writer, forms[1])
     pages = list(writer.pages)
     for i, rect, j, box in got:
         writer.add_annotation(pages[i], DictionaryObject({

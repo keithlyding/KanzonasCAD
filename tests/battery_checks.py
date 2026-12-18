@@ -4791,3 +4791,90 @@ def note_marks_right(e):
         "".join(c + (st and "<%s>" % st) for c, st in want[:60]))
     if e.marks:
         CHECKED["note words drawn in their styles"] += 1
+
+
+def pdf_pages(path, dpi=60):
+    """An exported PDF's pages drawn as pictures (Qt's own PDF reader): [rows x columns x RGB]."""
+    import numpy as np
+    from PySide6.QtCore import QSize
+    from PySide6.QtGui import QImage
+    from PySide6.QtPdf import QPdfDocument
+    doc = QPdfDocument()
+    doc.load(path)
+    out = []
+    for i in range(doc.pageCount()):
+        sz = doc.pagePointSize(i)
+        img = doc.render(i, QSize(round(sz.width() * dpi / 72.0),
+                                  round(sz.height() * dpi / 72.0)))
+        img = img.convertToFormat(QImage.Format_RGB888)
+        w, h, line = img.width(), img.height(), img.bytesPerLine()
+        a = np.frombuffer(img.constBits(), np.uint8, count=h * line).reshape(h, line)
+        out.append(a[:, :w * 3].reshape(h, w, 3).copy())
+    doc.close()
+    return out
+
+
+def ink_apart(a, b):
+    """How many pixels are inked in one picture and paper in the other (a line or text
+    missing, or more of it): not the soft edges, nor where two lines cross in another order."""
+    import numpy as np
+    if a.shape != b.shape:
+        return a.size
+    diff = np.abs(a.astype(np.int16) - b.astype(np.int16)).max(axis=2)
+    paper = (a > 235).all(axis=2) | (b > 235).all(axis=2)
+    return int(((diff > 128) & paper).sum())
+
+
+def pdf_texts(path):
+    """Each page's texts, line by line (pypdf ends a line after a form, too)."""
+    from pypdf import PdfReader
+    return [[ln.strip() for ln in pg.extract_text().splitlines() if ln.strip()]
+            for pg in PdfReader(path).pages]
+
+
+def pdf_blocks_once(project, out, sheets=None):
+    """(0.39.6) An exported PDF's blocks written once each, each copy placing its block's form
+    (pdf_forms), draw the pages as the PDF drawn copy by copy did: every page alike, inked
+    where it was and nowhere else, at a detail view's scale too, in black and in color; the
+    same texts and cross-reference links; no placeholder picture left, no form written twice.
+    Every block it can take is taken here (worth: always), the rule of when it pays aside."""
+    from unittest import mock
+    from pypdf import PdfReader
+    from kanzonascad import fileio, pdf_forms
+    sheets = list(sheets or project.sheets)
+    stamp = mock.patch("kanzonascad.sheetframe.stamp_now", lambda: "12/18/2026 3:14 PM")
+    for mono in (True, False):
+        old = os.path.join(out, "blocks-old.pdf")
+        new = os.path.join(out, "blocks-once.pdf")
+        with stamp, mock.patch.object(pdf_forms, "available", lambda: False):
+            fileio.export_pdf(project, old, sheets=sheets, mono=mono)
+        with stamp, mock.patch.object(pdf_forms, "worth", lambda pieces, copies: True):
+            fileio.export_pdf(project, new, sheets=sheets, mono=mono)
+        a, b = pdf_pages(old), pdf_pages(new)
+        assert len(a) == len(b) == len(sheets), (len(a), len(b))
+        for i, (x, y) in enumerate(zip(a, b)):
+            n = ink_apart(x, y)
+            assert n == 0, "PDF page %d (%s): %d pixels inked in one and not the other with " \
+                "its blocks written once" % (i + 1, "black" if mono else "color", n)
+        assert pdf_texts(old) == pdf_texts(new), "PDF texts changed with blocks written once"
+        r = PdfReader(new)
+        seen, forms = set(), {}
+        for pg in r.pages:
+            for _k, ref in (pg["/Resources"].get("/XObject") or {}).items():
+                o = ref.get_object()
+                if ref.idnum in seen:
+                    continue
+                seen.add(ref.idnum)
+                if o.get("/Subtype") == "/Image":
+                    assert not (o.get("/Height") == 1 and o.get("/Width", 0) >= pdf_forms.TAG_W), \
+                        "a block's placeholder picture left in the PDF"
+                elif o.get("/Subtype") == "/Form":
+                    data = o.get_data()
+                    assert data not in forms, "a block's form written twice"
+                    forms[data] = ref.idnum
+        if mono:
+            pdf_links_right(project, new, sheets)
+        CHECKED["PDF: blocks written once, drawn as before (%s)" % (
+            "black" if mono else "color")] += 1
+        if forms:
+            CHECKED["PDF: blocks written once, some taken"] += 1

@@ -4471,6 +4471,13 @@ command line says so.)</li>
 drawn letter shapes, so you can search the PDF (Ctrl+F in your PDF reader: a wire number,
 a tag) and copy text out of it, and the file is about a third of the size. Printing still
 draws the letters as shapes.</li>
+<li><b>Blocks written once</b>: a footprint or symbol used many times has its lines written into
+the PDF once, and each copy refers to them, so a panel of a hundred terminal blocks and
+twenty drives makes a file a fraction of the size. Only where it makes the file smaller:
+small blocks used a few times are written out copy by copy, as are blocks with dashed lines
+or pieces in colors or on layers of their own. The pages look the same either way, and a PDF
+reader shows and prints them as before. (This also needs pypdf; without it every copy is
+written out.)</li>
 <li><b>When a file can't be written</b> (any export: PDF, DXF, a report saved as CSV or Excel,
 the pull list, Print into a PDF file): a message says so and why. Most often the file is open
 in another program: Adobe Acrobat or Reader, or Excel, keeps a file it shows locked on Windows,
