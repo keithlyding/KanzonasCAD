@@ -2962,9 +2962,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             from . import text_edit
             sheet = v.sheet()
 
-            def done(text, side=None, ent=ent, sheet=sheet):
+            def done(text, side=None, styles=None, ent=ent, sheet=sheet):
                 now = sheet.entities.get(ent.id)
-                new = text_edit.changed(now, text, side) if now is not None else None
+                new = text_edit.changed(now, text, side, styles) if now is not None else None
                 if new is not None:
                     with v.project.edit("Edit text") as ed:
                         ed.change(sheet, new)

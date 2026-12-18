@@ -1273,12 +1273,14 @@ project needs one.
    several set at once), drawn on screen, printed, in the PDF and written to DXF (a text
    style per combination); a battery step that sets them through Properties, the kind in
    `mixed_project`, and a line in a speed budget (thousands drawn, zoomed, moved, undone).
-8. **Bold and italic for part of a note** (after 7; not started). Words chosen while editing
-   a note made bold or italic (Ctrl+B, Ctrl+I), kept inside the note's text. To work out: how
-   it's kept (AutoCAD's own MTEXT codes, so a DXF's bold and italic words come in and go out
-   as they are), line wrapping with mixed widths, the editor, the PDF, fields in braces inside
-   a formatted run, and Find and replace across runs. Much more work than 7, and more places
-   for bugs (an estimate).
+8. **Bold and italic for part of a note** (done in 0.39.5). Words chosen in a note's edit box
+   on the drawing made bold or italic (Ctrl+B, Ctrl+I, or B and I over the box). Decided here,
+   not asked: kept beside the note's plain text as marks (start, end, style), not as AutoCAD's
+   codes inside it, so fields, the checks and everything else reading a note's words read
+   them as before; AutoCAD's codes are what DXF writes and reads. A change of the text carries
+   the marks word by word (a word typed over a bold one is bold). Bold or Italic ticked in the
+   Properties panel sets every word of the note. There's no Find and replace for drawing texts
+   to carry them across.
 9. **A long table of contents in columns** (the owner, Dec 14 2026: "If the TOC gets too long,
    instead of adding a new page, insert another column to the right", or turn the page to
    portrait; columns chosen: they hold more rows on the same sheet and keep the set's pages

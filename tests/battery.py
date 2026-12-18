@@ -263,6 +263,8 @@ def check_sheet(sheet):
             assert tag == tag.upper(), "the tag %r isn't in capitals" % tag
             if tag:
                 BC.CHECKED["tags in capitals"] += 1
+        if isinstance(e, M.MText):
+            BC.note_marks_right(e)
         if isinstance(e, M.Wire):
             assert len(e.points) >= 2, e.points
             for a, b in zip(e.points, e.points[1:]):
@@ -6444,9 +6446,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     if t not in used), None)
         if tag is None:
             return
-        from kanzonascad.panelwiring import terminal_block
-        # (not a terminal block's: it carries its strip's tag, never linked to a device so)
-        plain = [n for n in fps if not terminal_block(lib.get("footprint", n))]
+        from kanzonascad.panelwiring import end_piece, terminal_block
+        # (not a terminal block's: it carries its strip's tag, never linked to a device so; nor
+        # a strip's end plate or end stop, no device's since 0.39.3: seed 1048, step 774)
+        plain = [n for n in fps if not terminal_block(lib.get("footprint", n))
+                 and not end_piece(lib.get("footprint", n))]
         before = set(ps.entities)
         v.run(C.InsertCmd, lib.get("footprint", rnd.choice(plain)), {})
         if v.cmd is not None:
@@ -6853,6 +6857,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert (("i" if letter == "b" else "b") in got.style) == \
                 (("i" if letter == "b" else "b") in e.style), "%s changed the other style" % key
             assert got.text == e.text, "%s changed the words" % key
+            if isinstance(got, M.MText):
+                # (#77: a note with words of their own styles: every word follows, the
+                # other style of each kept)
+                other = "i" if letter == "b" else "b"
+                was, now = BC.note_styles(e), BC.note_styles(got)
+                assert all((letter in st) == want for st in now) and \
+                    [other in st for st in now] == [other in st for st in was], \
+                    "%s set on a note: its words' styles %r" % (key, BC.note_words(got))
         if any((letter in e.style) != want for e in pick):
             assert len(p.undo_stack) == n_undo + 1, "Bold or Italic: not one step"
             p.undo()
@@ -6863,6 +6875,67 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert all((letter in s.entities[e.id].style) == want for e in pick), \
                     "Bold or Italic redone isn't as set"
         BC.CHECKED["bold or italic set through Properties"] += 1
+
+    def op_note_words():
+        # (the owner's list, #77: "then part of a note") words chosen in a note's edit box on
+        # the drawing made bold or italic, by Ctrl+B or Ctrl+I or the B and I over it, as a user
+        # does: those characters and only those change, the words stay; one step that undoes
+        # and redoes exactly; Esc leaves it as it was
+        from PySide6.QtGui import QTextCursor
+        from PySide6.QtTest import QTest
+        notes = [e for e in s.entities.values() if isinstance(e, M.MText) and
+                 e.text.strip() and v.layer_visible(e.layer) and not v.layer_locked(e.layer)]
+        if not notes:
+            return
+        e = rnd.choice(notes)
+        a = rnd.randrange(len(e.text))
+        z = rnd.randint(a + 1, min(len(e.text), a + 14))
+        key = rnd.choice("bi")
+        was = BC.note_styles(e)
+        # (worked out here: toggled on the chosen characters, off when they all have it; a
+        # line's end has no style of its own, the note's)
+        on = not all(key in st for st, ch in zip(was[a:z], e.text[a:z]) if ch != "\n")
+        want = list(was)
+        for i in range(a, z):
+            if e.text[i] == "\n":
+                continue
+            st = set(want[i]) | {key} if on else set(want[i]) - {key}
+            want[i] = ("b" if "b" in st else "") + ("i" if "i" in st else "")
+        before = e.to_dict()
+        n_undo = len(p.undo_stack)
+        win.edit_text(e)
+        box = v.in_place.box
+        c = box.textCursor()
+        c.setPosition(a)
+        c.setPosition(z, QTextCursor.KeepAnchor)
+        box.setTextCursor(c)
+        how = rnd.random()
+        if how < 0.4:
+            QTest.keyClick(box, Qt.Key_B if key == "b" else Qt.Key_I, Qt.ControlModifier)
+        else:
+            v.in_place.toggle(key)          # (its B or I over the box)
+        if rnd.random() < 0.15:
+            QTest.keyClick(box, Qt.Key_Escape)
+            assert s.entities[e.id].to_dict() == before, "Esc changed the note"
+            assert len(p.undo_stack) == n_undo, "Esc made a step"
+            BC.CHECKED["note words: Esc leaves it"] += 1
+            return
+        v.in_place.finish(True)
+        got = s.entities[e.id]
+        assert got.text == e.text, "the note's words changed: %r to %r" % (e.text, got.text)
+        assert BC.note_styles(got) == want, "words %d-%d %s %s: %r, not %r" % (
+            a, z, key, "on" if on else "off", BC.note_words(got),
+            BC.note_words(e.copy(marks=BC.marks_of(want, e.style))))
+        if want == was:
+            assert len(p.undo_stack) == n_undo, "nothing changed, but a step"
+            return
+        assert len(p.undo_stack) == n_undo + 1, "Bold or Italic on words: not one step"
+        p.undo()
+        assert s.entities[e.id].to_dict() == before, "words' Bold or Italic undone isn't as before"
+        if rnd.random() < 0.7:
+            p.redo()
+            assert BC.note_styles(s.entities[e.id]) == want, "redone isn't as set"
+        BC.CHECKED["note words made bold or italic in the edit box"] += 1
 
     def op_outside():
         # (the owner, Dec 8 2026: an arrow to or from outside the project, "Ethernet from a
@@ -13960,14 +14033,21 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 set(cur.hidden) - {"BATJIP"}), label="" if at else "BATJIP"))
         cur = sh.entities[e.id]
         want = "%s.%s" % (net.rstrip("."), host)
-        spots = {n: q for n, q, _a, _x in cur.attr_spots()}
+        drawn = cur.attr_spots()
+        spots = {n: q for n, q, _a, _x in drawn}
+        # (texts grown for the sheet's scale, or to a copy's own size, spread apart where they
+        # would lie over each other at their grown size, 0.39.1: then its exact spot isn't
+        # checked either; seed 1048 step 771, a Motor 3-phase turned on a 1:16 sheet, its
+        # ratings stacked across and BATJIP among them)
+        base = {x["attr"]: x["height"] for x in d.attr_texts}
+        grew = any(abs(x["height"] - base.get(n, x["height"])) > 1e-12 for n, _q, _a, x in drawn)
         assert "BATJIP" in spots and cur.shown_value("BATJIP") == want, \
             "joined line BATJIP %s: %r shown, want %r" % (
                 "at its spot" if at else "under the tag", cur.shown_value("BATJIP")
                 if "BATJIP" in spots else None, want)
         assert not {"BATJNET", "BATJHOST"} & set(spots), \
             "BATJIP shown, its parts drawn too: %r" % sorted(spots)
-        exact = at and alone and not set(cur.attr_at) - {"BATJNET", "BATJHOST"}
+        exact = at and alone and not grew and not set(cur.attr_at) - {"BATJNET", "BATJHOST"}
         if exact:
             q = cur.to_world(spot)
             assert G.dist(spots["BATJIP"], q) < 1e-9, "BATJIP at %r, its spot %r" % (
@@ -14585,7 +14665,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_print_revision, 2), (op_rev_highlight, 2), (op_window, 2), (op_update_blocks, 1),
              (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_layer_where_used, 1), (op_import_layers, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_contact_parts, 2), (op_add_part, 2), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
-             (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
+             (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_note_words, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_layers, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
              (op_dash_poly, 2), (op_dash_poly_side, 2), (op_join, 3), (op_group, 2), (op_symbol_extras, 2), (op_jumper, 2), (op_cable_mark, 2), (op_simplify, 2), (op_bus_swap, 2), (op_fp_label_hidden, 2),
@@ -15047,6 +15127,9 @@ def mixed_project(win):
         # (Dec 14 2026: bold and italic, a whole text, note and leader's note)
         ed.add(s, M.Text((1, 12), "CAUTION", 0.125, style="b"))
         ed.add(s, M.MText((5, 12), "FIELD NOTE\nBY OTHERS", 0.125, style="i"))
+        # (#77, 0.39.5: words of a note bold or italic, the rest as the note)
+        ed.add(s, M.MText((8, 12), "PANEL MUST BE GROUNDED\nSEE {Project} NOTE 4", 0.125,
+                          marks=[[0, 5, "b"], [14, 22, "bi"], [27, 36, "i"]]))
         ed.add(s, M.Leader([(14, 11), (15, 12)], "VERIFY IN FIELD", style="bi"))
         ed.add(s, M.Polyline([(17, 1), (19, 1), (19, 2), (17, 2)], True))
         ed.add(s, M.Hatch([[(17, 1), (19, 1), (19, 2), (17, 2)]], "ANSI31", 45.0, 0.125))
@@ -15521,6 +15604,19 @@ def files(log, out):
                 "DXF: the line on %s isn't on %s" % (BAD_LAYER, out_name)
             notes.append("a layer AutoCAD can't name, out to DXF")
         dxf_groups_back(s, ents)
+        # (#77: a note's words in their own styles come back from DXF in them, worked out
+        # from the note's own characters: its fields filled as it is written out)
+        from kanzonascad.sheetframe import field_values, filled
+        for e in s.entities.values():
+            if isinstance(e, M.MText) and e.marks:
+                shown = filled(e, field_values(p, s))
+                want = BC.note_styles(shown)
+                got = [b for b in ents if isinstance(b, M.MText) and b.text == shown.text]
+                assert any(BC.note_styles(b) == want for b in got), \
+                    "DXF: %r came back with %r, not %r" % (
+                        shown.text, [(b.style, BC.note_words(b)) for b in got],
+                        (shown.style, BC.note_words(shown)))
+                BC.CHECKED["DXF note words in their styles"] += 1
         # (0.20: every symbol and footprint out as a block and back as the same one, its tag
         # and its pins where they were; worked out from the sheet, not the export)
         mine = sorted((e for e in s.inserts() if e.defn is not None),

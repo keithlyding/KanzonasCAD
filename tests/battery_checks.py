@@ -4267,9 +4267,10 @@ def footprints_linked(project):
 
 
 def block_poles_fp(defn):
-    """A terminal block's footprint (it carries its strip's tag, not a device's)."""
-    from kanzonascad.panelwiring import terminal_block
-    return bool(terminal_block(defn))
+    """A terminal block's footprint (it carries its strip's tag, not a device's), or a strip's
+    end plate or end stop (no device's since 0.39.3)."""
+    from kanzonascad.panelwiring import end_piece, terminal_block
+    return bool(terminal_block(defn) or end_piece(defn))
 
 
 def sheets_follow_project(project):
@@ -4743,3 +4744,50 @@ def markers_follow_jackets(project):
                     m.attrs.get("TAG"), have, want))
             n += 1
     CHECKED["markers carry their jacket's cable"] += n
+
+
+# ---- words of a note in their own styles (#77) ----------------------------------------------
+def note_styles(e):
+    """Each of a note's characters' style, from its marks (worked out here)."""
+    out = [e.style] * len(e.text)
+    for a, b, st in e.marks:
+        for i in range(a, b):
+            out[i] = st
+    return out
+
+
+def marks_of(styles, base):
+    out = []
+    for i, st in enumerate(styles):
+        if st == base:
+            continue
+        if out and out[-1][1] == i and out[-1][2] == st:
+            out[-1][1] += 1
+        else:
+            out.append([i, i + 1, st])
+    return out
+
+
+def note_words(e):
+    """A note's words in a style of their own: [(text, style)]."""
+    return [(e.text[a:b], st) for a, b, st in e.marks]
+
+
+def note_marks_right(e):
+    """A note's marks as kept (inside its text, in order, apart, none empty or in its own
+    style, touching ones of one style joined), and each of its characters drawn in its style:
+    what it draws, read in order, is its text's characters (spaces and line ends aside)."""
+    n, end, last = len(e.text), 0, None
+    for a, b, st in e.marks:
+        assert 0 <= a < b <= n and a >= end, "a note's marks out of order: %r" % e.marks
+        assert st in M.STYLES and st != e.style, "a mark in the note's own style: %r" % e.marks
+        assert not (a == end and st == last), "touching marks of one style: %r" % e.marks
+        end, last = b, st
+    styles = note_styles(e)
+    want = [(c, styles[i]) for i, c in enumerate(e.text) if not c.isspace()]
+    drawn = [(c, part.style) for part in e.parts() for c in part.text if not c.isspace()]
+    assert drawn == want, "a note drawn as %r, not %r" % (
+        "".join(c + (st and "<%s>" % st) for c, st in drawn[:60]),
+        "".join(c + (st and "<%s>" % st) for c, st in want[:60]))
+    if e.marks:
+        CHECKED["note words drawn in their styles"] += 1

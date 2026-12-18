@@ -483,10 +483,65 @@ def _dxf_text_style(doc, style):
 _MTEXT_FONT = re.compile(r"^\{?\\f[^;|]*((?:\|[^;|]*)*);")
 
 
-def _style_of(de):
+def _mtext_escaped(t):
+    return t.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}") \
+        .replace("\n", "\\P")
+
+
+def mtext_content(e):
+    """A note as DXF's MTEXT writes it: its words in a style of their own (its marks) in
+    AutoCAD's font codes, {\\fArial|b1|i0;...}, and braces and backslashes kept as typed (up
+    to 0.39.4 braces typed in a note were read back as AutoCAD's grouping and lost)."""
+    if not e.marks:
+        return _mtext_escaped(e.text)
+    out = []
+    for text, st in M.style_runs(e.text, e.char_styles()):
+        if st == e.style:
+            out.append(_mtext_escaped(text))
+        else:
+            out.append("{\\fArial|b%d|i%d;%s}" % ("b" in st, "i" in st, _mtext_escaped(text)))
+    return "".join(out)
+
+
+def mtext_marks(de, text, base):
+    """The marks of an MTEXT read as text (its plain text) in style base: its words set bold
+    or italic by font codes ({\\fArial|b1;...}), each in its own."""
+    if "\\f" not in (de.text or "") and "\\F" not in (de.text or ""):
+        return []
+    from ezdxf.fonts.fonts import FontFace
+    from ezdxf.tools.text import MTextContext, MTextParser, TokenType
+    # (outside its codes a note is in its text style's font: a code that starts it covers
+    # only what is inside its braces, though base takes it for the note's own)
+    own = _style_of(de, codes=False)
+    ctx = MTextContext()
+    ctx.font_face = FontFace(family="Arial", style="Italic" if "i" in own else "Regular",
+                             weight=700 if "b" in own else 400)
+    chars, styles = [], []
+    for tok in MTextParser(de.text, ctx):
+        f = tok.ctx.font_face
+        st = M.text_style(f.weight >= 600, f.style.lower() in ("italic", "oblique"))
+        if tok.type == TokenType.WORD:
+            t = tok.data
+        elif tok.type in (TokenType.SPACE, TokenType.NBSP):
+            t = " "
+        elif tok.type == TokenType.NEW_PARAGRAPH:
+            t, st = "\n", own
+        elif tok.type == TokenType.TABULATOR:
+            t = "\t"
+        elif tok.type == TokenType.STACK:
+            t = "/".join(str(x) for x in tok.data[:2])
+        else:
+            continue
+        chars.append(t)
+        styles += [st] * len(t)
+    return M.marks_of(M.styles_remapped("".join(chars), styles, text), base)
+
+
+def _style_of(de, codes=True):
     """A DXF text's style as KanzonasCAD's ("", "b", "i", "bi"): from its text style's font
     (Arial Bold's arialbd.ttf, a font named ...Bold Italic...), or, for a multi-line text, a
-    font code that starts it (AutoCAD's {\\fArial|b1|i0|...;...}: all of it in that font)."""
+    font code that starts it (AutoCAD's {\\fArial|b1|i0|...;...}: all of it in that font;
+    codes False: its text style's font alone)."""
     bold = italic = False
     doc = de.doc
     sname = de.dxf.get("style", "Standard") or "Standard"
@@ -497,7 +552,7 @@ def _style_of(de):
         bold = "bold" in words or font.endswith(("bd", "bi", "z")) and font.startswith("arial")
         italic = ("italic" in words or "oblique" in words or
                   font.endswith(("i", "bi")) and font.startswith("arial"))
-    if de.dxftype() == "MTEXT":
+    if codes and de.dxftype() == "MTEXT":
         m = _MTEXT_FONT.match(de.text or "")
         if m:
             codes = m.group(1).split("|")
@@ -555,7 +610,7 @@ def _write(msp, e, k=1.0, in_block=False):
             attribs["width"] = e.width
         if e.style:
             attribs["style"] = _dxf_text_style(msp.doc, e.style)
-        ent = msp.add_mtext(e.text.replace("\n", "\\P"), dxfattribs=attribs)
+        ent = msp.add_mtext(mtext_content(e), dxfattribs=attribs)
     elif isinstance(e, M.Text):
         from ezdxf.enums import TextEntityAlignment
         attribs.update(height=e.height, rotation=e.angle)
@@ -1262,10 +1317,11 @@ def _read_one(de, k, out, skipped, depth, blocks=None, keep=False):
             if depth == 0:
                 # one multiline text of KanzonasCAD's (in a block or a dimension: its lines)
                 ap = int(de.dxf.get("attachment_point", 1) or 1)
-                out.append(M.MText(P(de.dxf.insert), de.plain_text(), h, ang,
+                text, style = de.plain_text(), _style_of(de)
+                out.append(M.MText(P(de.dxf.insert), text, h, ang,
                                    M.MTEXT_ATTACH[max(1, min(9, ap)) - 1],
                                    (de.dxf.get("width", 0.0) or 0.0) * k,
-                                   style=_style_of(de), **kw))
+                                   style=style, marks=mtext_marks(de, text, style), **kw))
                 return
             lines = de.plain_text().split("\n")
             x, y = P(de.dxf.insert)
