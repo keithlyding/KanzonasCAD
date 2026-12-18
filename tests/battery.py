@@ -14438,14 +14438,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
             names |= {(e.attrs.get("TAG") or "").strip().upper() or e.block
                       for sh in p.sheets if sh.kind != "panel" for e in sh.inserts()
                       if strips_mod.is_terminal(e)}
+            from kanzonascad.panelwiring import end_piece
             want = set()
             for sh in p.sheets:
                 if sh.kind != "panel":
                     continue
                 for e in sh.inserts():
                     t = (e.attrs.get("TAG") or "").strip().upper()
+                    # (a strip's end plate or end stop is no device's, 0.39.3: never one of
+                    # no device, whatever tag it carries; seed 1051 step 741, an End stop
+                    # tagged NT326-4)
                     if tags_mod.is_footprint(e) and t and "?" not in t and t not in names and \
-                            e.attrs.get("PARENT") not in devs:
+                            e.attrs.get("PARENT") not in devs and \
+                            not end_piece(e.defn):
                         want.add((sh.id, e.id))
             # (0.39, Add part: and an extra part's footprint its device no longer has)
             lost_parts = BC.lost_part_footprints(p)
