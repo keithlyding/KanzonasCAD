@@ -823,8 +823,13 @@ nobody understands).
   - **End plates and end stops aren't terminals** (0.39.3; the owner, Dec 17 2026: "End stops
     and end plates should definitely not count as terminals"): an end piece, by its name or
     description, takes no terminal number and is no device's, unless its block has a Terminal
-    number attribute of its own. Decided here, not asked: one placed before keeps the strip's
-    tag it was given (ignored) rather than having it taken off.
+    number attribute of its own. One placed before loses the strip's tag and number when its
+    project is opened (0.39.4; the owner, Dec 17 2026: "end plates should lose their old strip
+    tag"), its own part kept.
+  - **The battery deletes each section's leftover windows** (0.39.4; the owner, Dec 17 2026),
+    so its speed checks measure the app, not 150 windows left by earlier sections; the 8 s
+    budget is unchanged. Its check that a closed window is let go found the light/dark signal
+    holding every window closed (fixed).
   - **A dragged line stays where it is dropped** (0.39.2, found by the ultra battery): a
     place keeps how much its text had grown when it was dropped, and spreads only with growth
     after that. An unnamed marker stays unnamed when it follows its jacket.

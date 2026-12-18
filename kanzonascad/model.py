@@ -6516,6 +6516,15 @@ class Project:
                     n = len(ed.ops)
                     fans.follow_jackets(p.sheets, lambda s, e: ed.change(s, e))
                     fans.pair_left(ed, p, n)
+        if not saved_by or version_tuple(saved_by) < (0, 39, 4):
+            # (end plates and end stops placed before 0.39.3 were numbered as terminals of
+            # their strip, with its tag; since, they're not terminals, and one saved before
+            # loses that tag and number on opening, in one step Undo takes back, and only
+            # when there is one: panelwiring.old_end_piece_tags)
+            from . import panelwiring
+            if panelwiring.old_end_piece_tags(p.sheets, lambda s, e: None):
+                with p.edit("End plates lose their strip's tag") as ed:
+                    panelwiring.old_end_piece_tags(p.sheets, lambda s, e: ed.change(s, e))
         return p
 
     @classmethod

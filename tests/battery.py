@@ -15834,6 +15834,49 @@ def speed_imported(log, out):
     return text
 
 
+def close_windows():
+    """Every window and dialog a section left behind deleted, before the next section: the
+    owner, Dec 17 2026 (the ultra battery's open-and-draw timing went over its 8 s on two
+    seeds, measured 1.45 s with no other window, 2.40 s beside 150 left by the sections before;
+    each kept about 700 widgets that every repaint and layout went past). What the app itself
+    still holds of a closed window once Python has collected is checked (leftover_windows):
+    deleting them here mustn't hide a window the program keeps alive."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from kanzonascad import gcpolicy
+    left = [w for w in QApplication.topLevelWidgets() if not w.parent()]
+    for w in left:
+        w.hide()
+        w.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    APP.processEvents()
+    gcpolicy.sweep()
+    return len(left)
+
+
+def leftover_windows():
+    """The program's main windows still alive in Python after close_windows (none: a closed
+    window the program still pointed at, from a list or a signal, would be kept with its
+    project, its Undo and its caches)."""
+    import gc
+    from kanzonascad import gcpolicy
+    from kanzonascad.main_window import MainWindow
+    was = gcpolicy.installed()
+    gcpolicy.uninstall()    # (it sets aside what outlives a collection, and that isn't listed)
+    try:
+        gc.collect()
+        return sum(1 for o in gc.get_objects() if isinstance(o, MainWindow))
+    finally:
+        if was:
+            gcpolicy.install()
+            gc.freeze()
+
+
+def windows_let_go(deleted, kept):
+    held = ["%d after %s" % (n, name) for name, n in kept if n]
+    assert not held, "main windows still alive once closed and collected: " + ", ".join(held)
+    return "%d windows and dialogs deleted between sections" % sum(deleted)
+
+
 def main(argv):
     out = argv[1] if len(argv) > 1 and not argv[1].startswith("--") else \
         tempfile.mkdtemp(prefix="kanzonascad-battery-")
@@ -15853,19 +15896,27 @@ def main(argv):
     log.say("KanzonasCAD %s battery, Python %s, %s, seed %d" % (
         kanzonascad.__version__, sys.version.split()[0], sys.platform,  # slop-ok: (logged)
         seed))
-    log.check("random editing", lambda: random_editing(log, out, ops, seed, drawing))
-    log.check("every menu command", lambda: every_command(log, out))
-    log.check("files", lambda: files(log, out))
-    log.check("speed at scale", lambda: speed(log, out))
-    log.check("a drawing as AutoCAD Electrical writes it",
-              lambda: real_drawing(log, out))
+    deleted, kept = [], []
+
+    def section(name, fn):
+        log.check(name, fn)
+        deleted.append(close_windows())
+        kept.append((name, leftover_windows()))
+
+    section("random editing", lambda: random_editing(log, out, ops, seed, drawing))
+    section("every menu command", lambda: every_command(log, out))
+    section("files", lambda: files(log, out))
+    section("speed at scale", lambda: speed(log, out))
+    section("a drawing as AutoCAD Electrical writes it",
+            lambda: real_drawing(log, out))
     if drawing:
-        log.check("your drawing (%s)" % os.path.basename(drawing),
-                  lambda: real_drawing(log, out, drawing))
-    log.check("Fit on many drawings", lambda: fit_many(log, out))
-    log.check("Windows paths", lambda: windows_paths(log, out))
-    log.check("speed on an imported drawing", lambda: speed_imported(log, out))
-    log.check("pictures", lambda: pictures(log, out))
+        section("your drawing (%s)" % os.path.basename(drawing),
+                lambda: real_drawing(log, out, drawing))
+    section("Fit on many drawings", lambda: fit_many(log, out))
+    section("Windows paths", lambda: windows_paths(log, out))
+    section("speed on an imported drawing", lambda: speed_imported(log, out))
+    section("pictures", lambda: pictures(log, out))
+    log.check("closed windows let go", lambda: windows_let_go(deleted, kept))
     CLOSER.stop()
     log.say("%d failure(s); output in %s" % (log.failures, out))
     return 1 if log.failures else 0
