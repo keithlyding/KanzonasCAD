@@ -835,6 +835,11 @@ nobody understands).
     footprint's outline (its lines on layers that print, so a non-printing Airgaps layer
     doesn't hide it). Decided here, not asked: a switch per rail (Hidden behind parts), on for
     new rails, off for rails drawn before; the outline is the hull of the part's lines.
+  - **Edit part...** (0.39.7; Benji, Dec 18 2026: "after I make a part, I don't see any way to
+    edit it"): a button on the library's Parts tab and a right-click menu on a part (Insert,
+    Edit part..., New part..., Delete). Next from the same email, after the DIN rail hidden
+    behind parts (0.39.8, above): torque specs (0.40: kept with the part, overridable on a
+    device, N·m and lb-in both shown, and a torque report), waiting on Benji's answers.
   - **A dragged line stays where it is dropped** (0.39.2, found by the ultra battery): a
     place keeps how much its text had grown when it was dropped, and spreads only with growth
     after that. An unnamed marker stays unnamed when it follows its jacket.

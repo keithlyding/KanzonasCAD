@@ -17,6 +17,11 @@ build fails without them.
 **Fixed**
 - Dashed lines and wires on a dashed layer are drawn again with the right dashes when you
   change the sheet's scale.
+## 0.39.7
+
+**New**
+- Edit part...: in the library's Parts tab, select a part and click Edit part..., or
+  right-click it, to change its catalog number, description, symbol, footprint or extra parts.
 
 ## 0.39.6
 

@@ -895,6 +895,11 @@ spot, read across too. Select a symbol to see a grip on its tag (and on a Rating
 shows at one spot): drag it anywhere, and it stays there on that copy, following the symbol
 when it is moved or turned (Undo puts it back). In the Parts tab, Insert asks whether to place
 the part's symbol or its footprint.</p>
+<p><b>Edit part...</b> (the Parts tab: select a part and click it, or right-click the part, or
+double-click it) opens the part's window to change its manufacturer, catalog number,
+description, symbol, footprint and extra parts: a catalog number typed wrong is put right
+there, with no need to make the part again. Projects already using the part keep the copy
+they have (see Assign part).</p>
 <h3 id="saved-circuits">Saved circuits</h3>
 <p>A circuit you draw again and again (a motor starter rung, a 3-wire control, an E-stop
 string, a pilot light) can be kept in the library and placed whole, as AutoCAD Electrical's
@@ -4489,8 +4494,8 @@ the PDF once, and each copy refers to them, so a panel of a hundred terminal blo
 twenty drives makes a file a fraction of the size. Only where it makes the file smaller:
 small blocks used a few times are written out copy by copy, as are blocks with dashed lines
 or pieces in colors or on layers of their own. The pages look the same either way, and a PDF
-reader shows and prints them as before. (This also needs pypdf; without it every copy is
-written out.)</li>
+reader shows and prints them as before. (Run from source without the pypdf library, every
+copy is written out.)</li>
 <li><b>When a file can't be written</b> (any export: PDF, DXF, a report saved as CSV or Excel,
 the pull list, Print into a PDF file): a message says so and why. Most often the file is open
 in another program: Adobe Acrobat or Reader, or Excel, keeps a file it shows locked on Windows,
