@@ -75,6 +75,25 @@ class CableNamesTest(unittest.TestCase):
             self.assertEqual(self.jacket(s).attrs["CABLE"], "CABLE4")
         self.assertEqual([x for x in checks.run(self.p) if x.check == "dup_cables"], [])
 
+    def test_a_shared_name_typed_on_markers_renames_their_sheet_only(self):
+        # (the sweep, 0.40, seeds 13705 and 13709: markers out of their jacket typed with the
+        # jacket in one step took the new name first, so the name counted as it was after the
+        # step looked like one cable's, and the other cables' markers on other sheets were
+        # renamed too)
+        s3 = self.p.make_sheet("Box")
+        with self.p.edit("sheet") as ed:
+            ed.add_sheet(s3, 2)
+        for s, tag in ((self.s1, "LTA"), (self.s2, "LTB"), (s3, "LTC")):
+            self.v.show_sheet(s.id)
+            self.fan(self.lights(s, tag), (8.0, 7.5), "CABLE4")
+        with self.p.edit("Properties") as ed:
+            for e in self.marks(s3) + [self.jacket(s3)]:
+                ed.change(s3, e.copy(attrs=dict(e.attrs, CABLE="CABLE5")))
+        self.assertEqual({e.attrs["CABLE"] for e in self.marks(s3)}, {"CABLE5"})
+        for s in (self.s1, self.s2):
+            self.assertEqual({e.attrs["CABLE"] for e in self.marks(s)}, {"CABLE4"})
+            self.assertEqual(self.jacket(s).attrs["CABLE"], "CABLE4")
+
     def box_sheet(self):
         """W101 from sheet 1 to sheet 2, and a third sheet with cable W102 fanned out."""
         self.carry()                                       # (W101: sheet 1 to sheet 2)

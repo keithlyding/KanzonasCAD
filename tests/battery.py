@@ -3811,8 +3811,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         from kanzonascad import panelwiring
 
         def fp_tags(sheet_ents):
+            # (nor an end plate or end stop, no device's since 0.39.3: a copy of one keeps
+            # the tag typed on it, as Check project allows; the sweep, 0.40, seed 13710, step
+            # 1172, an end plate tagged NT179-5 copied)
             return [(e.attrs.get("TAG") or "").strip().upper() for e in sheet_ents
-                    if tags_mod.is_footprint(e) and not panelwiring.terminal_block(e.defn)]
+                    if tags_mod.is_footprint(e) and not panelwiring.terminal_block(e.defn)
+                    and not panelwiring.end_piece(e.defn)]
         had = set(s.entities)
         fps_before = {(sh.id, e.id) for sh in p.sheets for e in sh.inserts()
                       if tags_mod.is_footprint(e)}
@@ -8742,6 +8746,22 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     return True
         return False
 
+    def off_device_named(g, n, gs):
+        """Is n, group g's number, a name by device: g a cable named by device
+        (wirenums.cable_named: its layer's Number by device tag, or its own), n the tags of
+        devices it lands on (VFD201, or VFD201 / VFD202), each a tag placed in the project,
+        with -1, -2 after it when two cables have the same name? Worked out from the drawing
+        (PR #304's long battery, seed 10622, step 1495: a wire out of PLC K107's point on
+        the ETHERNET layer is K107 once numbering by address is off, as the manual says)."""
+        if not wirenums.cable_named(p, [w for _sh, w in gs[g]]):
+            return False
+        placed = {(e.attrs.get("TAG") or "").strip() for sh in p.sheets for e in sh.inserts()}
+        name = re.sub(r"-\d+$", "", n)
+        if all(t in placed for t in name.split(wirenums.TAG_SEP)):
+            BC.CHECKED["a wire on a PLC point named by device, numbering by address off"] += 1
+            return True
+        return False
+
     def off_typed_number(g, n, gs):
         """Is n, group g's number, a tap's number off a wire with a number typed by hand,
         worked out from the drawing: a wire of another group touching an end of one of g's
@@ -8937,7 +8957,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     full = any(BC.wire_page_full(p, p.sheet_number(sh)) for sh, _w in gs[g])
                     assert not nums & addrs and all(
                         (n and (wirenums.split(TAP_TAIL.sub("", n), wirenums.digits(p)) or
-                                off_typed_number(g, n, gs) or off_terminal_number(g, n, gs)))
+                                off_typed_number(g, n, gs) or off_terminal_number(g, n, gs) or
+                                off_device_named(g, n, gs)))
                         or (n is None and full)
                         for n in nums), \
                         "with I/O numbering off, a wire on PLC point %s is %s" % (
@@ -14512,7 +14533,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 for e in sh.inserts():
                     t = (e.attrs.get("TAG") or "").strip().upper()
                     if t and "?" not in t and tags_mod.is_footprint(e) and \
-                            not panelwiring.terminal_block(e.defn):
+                            not panelwiring.terminal_block(e.defn) and \
+                            not panelwiring.end_piece(e.defn):
+                        # (an end plate or end stop is no device's since 0.39.3: two with a
+                        # tag typed on them are no device's two footprints; the sweep, 0.40,
+                        # seed 13710, step 1175)
                         # (0.39: a device's footprint and each of its extra parts' are one
                         # each, Add part: two of the device, or two of one part, are two)
                         by.setdefault((t, (e.attrs.get("ADDON") or "").strip().upper()),

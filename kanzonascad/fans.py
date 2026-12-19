@@ -938,9 +938,26 @@ def sync_cable_names(ed, project):
     if not renamed:
         return
     from .wirenums import ARROWS
+    # (each marker's attributes as they were before this edit: a marker whose Cable was typed
+    # renames its jacket in the same edit, and counted as it is now it was no longer the old
+    # cable's, so a name two cables share read as one cable's and the other cable's markers
+    # on other sheets were renamed too; the sweep, 0.40, seeds 13705 and 13709)
+    was = {}
+    for op in ed.ops:
+        if op[0] == "ent" and isinstance(op[3], dict) and op[3].get("block") == MARKER:
+            was.setdefault((op[1], op[2]), op[3].get("attrs") or {})
     for sid, old, new in renamed:
-        conds = markers(project).get(old, {})
-        shared = any(len(got) > 2 for got in conds.values())
+        conds = {}
+        for s in project.sheets:
+            for e in s.inserts():
+                if e.block != MARKER:
+                    continue
+                a = was.get((s.id, e.id), e.attrs)
+                n = (a.get("COND") or "").strip()
+                if (a.get("CABLE") or "").strip().upper() == old and n and \
+                        (a.get("TAG") or "").strip():
+                    conds[n] = conds.get(n, 0) + 1
+        shared = any(got > 2 for got in conds.values())
         sheets = [project.sheet_by_id(sid)] if shared else list(project.sheets)
         for s in sheets:
             if s is None:

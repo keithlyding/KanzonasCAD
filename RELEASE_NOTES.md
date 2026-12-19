@@ -17,6 +17,10 @@ build fails without them.
 - Torque specifications... (Reports menu) lists every part's specs with its devices' tags,
   saves it as CSV or Excel, and Report sheet... draws it on sheets of the project.
 
+**Fixed**
+- Typing a new Cable on markers of a cable name two cables share renames only the markers on
+  that sheet, as renaming its jacket does, not the other cable's markers on other sheets.
+
 ## 0.39.8
 
 **New**
