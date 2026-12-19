@@ -2310,6 +2310,16 @@ class RunPropertiesDialog(QDialog):
             float(project.settings.get("rail_stock" if self.rail else "duct_stock", 0))))
         self.stock.setValue(e.stock)
         form.addRow("Bought in lengths of", self.stock)
+        self.behind = None
+        if self.rail:
+            from . import railhide
+            self.behind = QCheckBox("Hidden behind parts")
+            self.behind.setObjectName("hide")
+            self.behind.setToolTip("Draw the rail only where no footprint covers it (a footprint's "
+                                 "pieces on layers that print: an Airgaps layer whose Print "
+                                 "is off doesn't hide it)")
+            self.behind.setChecked(railhide.hides(e))
+            form.addRow(self.behind)
         self.all = None
         if self.others:
             what = "DIN rails" if self.rail else "wire ducts"
@@ -2352,6 +2362,10 @@ class RunPropertiesDialog(QDialog):
             # dimensions, and I have selected a mask for the project, the mask goes away")
             a = {k: v for k, v in e.attrs.items() if k not in typed}
             a.update({k: v for k, v in typed.items() if v})
+            if self.behind is not None:
+                a.pop("HIDE", None)
+                if self.behind.isChecked():
+                    a["HIDE"] = "1"
             return a
         out = []
         new = self.e.copy(size=key, width=w, depth=d, attrs=kept(self.e),
