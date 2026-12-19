@@ -898,9 +898,10 @@ the part again).</li>
 <li><b>The report</b>: <b>Torque specifications...</b> (Reports menu; Output and Panel tabs:
 Reports) lists each part's specs, a line per spec, in N&middot;m and in lb-in, with its
 devices' tags together (M1, M2; TB1-1 to TB1-12). Devices whose specs were changed get lines
-of their own. <b>Save as CSV or Excel...</b> writes it; <b>Report sheet...</b> (Torque
-Specifications) draws it on sheets of the project, and <b>Update report sheets</b> draws it
-again.</li>
+of their own.</li>
+<li><b>Saving it</b>: <b>Save as CSV or Excel...</b> in its window.</li>
+<li><b>On sheets</b>: <b>Report sheet...</b> (Torque Specifications) draws it on sheets of the
+project, and <b>Update report sheets</b> draws it again.</li>
 </ul>
 <h3 id="the-library-popup">The Library popup</h3>
 <p>The <b>Library</b> opens as a popup window, as AutoCAD Electrical's icon menu does, so the
