@@ -830,6 +830,12 @@ nobody understands).
     so its speed checks measure the app, not 150 windows left by earlier sections; the 8 s
     budget is unchanged. Its check that a closed window is let go found the light/dark signal
     holding every window closed (fixed).
+  - **Edit part...** (0.39.7; Benji, Dec 18 2026: "after I make a part, I don't see any way to
+    edit it"): a button on the library's Parts tab and a right-click menu on a part (Insert,
+    Edit part..., New part..., Delete). Next from the same email: the DIN rail hidden behind
+    printed footprints (a switch; never behind a non-printing layer such as Airgaps), then
+    torque specs (0.40: kept with the part, overridable on a device, N·m and lb-in both shown,
+    and a torque report).
   - **A dragged line stays where it is dropped** (0.39.2, found by the ultra battery): a
     place keeps how much its text had grown when it was dropped, and spreads only with growth
     after that. An unnamed marker stays unnamed when it follows its jacket.

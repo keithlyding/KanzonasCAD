@@ -221,6 +221,10 @@ class LibraryPanel(QWidget):
         self.parts = QTreeWidget()
         self.parts.setHeaderLabels(["Part", "Symbol", "Footprint"])
         self.parts.itemDoubleClicked.connect(lambda it, _c: self.edit_part())
+        # (Benji, Dec 18 2026: "after I make a part, I don't see any way to edit it": the
+        # double-click was the only way; a right-click menu and a button of its own now)
+        self.parts.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.parts.customContextMenuRequested.connect(self._part_menu)
         self.tabs.addTab(self.parts, "Parts")
         v.addWidget(self.tabs, 1)
         row = QHBoxLayout()
@@ -241,12 +245,18 @@ class LibraryPanel(QWidget):
         self.b_dup.clicked.connect(lambda: self._ask(self.duplicateRequested))
         self.b_part = QPushButton("New part...")
         self.b_part.clicked.connect(lambda: self.edit_part(new=True))
+        self.b_edit_part = QPushButton("Edit part...")
+        self.b_edit_part.setToolTip("Change the selected part: its manufacturer, catalog "
+                                    "number, description, symbol, footprint and extra parts")
+        self.b_edit_part.clicked.connect(self._edit_selected_part)
         self.b_delete = QPushButton("Delete")
         self.b_delete.clicked.connect(self.delete_current)
-        for b in (self.b_insert, self.b_props, self.b_edit, self.b_dup, self.b_part,
-                  self.b_delete):
+        for b in (self.b_insert, self.b_props, self.b_edit, self.b_dup, self.b_edit_part,
+                  self.b_part, self.b_delete):
             row.addWidget(b)
         v.addLayout(row)
+        self.tabs.currentChanged.connect(self._tab_buttons)
+        self._tab_buttons()
         self.info = _hint("")
         v.addWidget(self.info)
         self.refresh()
@@ -397,6 +407,34 @@ class LibraryPanel(QWidget):
         m.addAction("Delete", self.delete_current)
         m.exec(tree.viewport().mapToGlobal(pos))
 
+    def _tab_buttons(self, _i=None):
+        """The buttons of the tab shown: a block's on Symbols and Footprints, a part's on
+        Parts."""
+        parts = self.tabs.currentIndex() == 2
+        for b in (self.b_props, self.b_edit, self.b_dup):
+            b.setVisible(not parts)
+        self.b_edit_part.setVisible(parts)
+
+    def _part_menu(self, pos):
+        it = self.parts.itemAt(pos)
+        m = QMenu(self)
+        if it is not None and it.data(0, Qt.UserRole):
+            self.parts.setCurrentItem(it)
+            m.addAction("Insert", self.insert_current)
+            m.addAction("Edit part...", self._edit_selected_part)
+            m.addSeparator()
+        m.addAction("New part...", lambda: self.edit_part(new=True))
+        if it is not None and it.data(0, Qt.UserRole):
+            m.addAction("Delete", self.delete_current)
+        m.exec(self.parts.viewport().mapToGlobal(pos))
+
+    def _edit_selected_part(self):
+        kind, key = self._current()
+        if kind != "part" or key is None:
+            QMessageBox.information(self, "Library", "Select a part first.")
+            return
+        self.edit_part()
+
     def _insert_item(self, kind, item):
         name = item.data(0, Qt.UserRole)
         if name:
@@ -496,7 +534,7 @@ def part_dialog(parent, library, part=None, symbol=None, footprint=None, manufac
     footprint it links. Returns the Part, or None when cancelled. (symbol, footprint,
     manufacturer, catalog: a new part's start, from the block it is made for.)"""
     dlg = QDialog(parent)
-    dlg.setWindowTitle("Part" if part else "New part")
+    dlg.setWindowTitle("Edit part" if part else "New part")
     form = QFormLayout(dlg)
     p = part or Part(symbol=symbol or "", footprint=footprint or "",
                      manufacturer=manufacturer or "", catalog=catalog or "")

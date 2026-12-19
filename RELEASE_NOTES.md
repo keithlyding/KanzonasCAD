@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.39.7
+
+**New**
+- Edit part...: in the library's Parts tab, select a part and click Edit part..., or
+  right-click it, to change its catalog number, description, symbol, footprint or extra parts.
+
 ## 0.39.6
 
 **New**
