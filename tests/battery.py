@@ -9319,6 +9319,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
             for _i in range(rnd.randint(0, 3)):
                 unit = rnd.choice(["Nm", "lbin"])
                 lo = round(rnd.uniform(0.2, 40.0), rnd.randint(0, 2))
+                if lo <= 0:                     # (0.2 to no places is 0: not a torque)
+                    lo = 1.0
                 hi = round(lo * rnd.uniform(1.05, 1.5), 2) if rnd.random() < 0.5 else None
                 typed = ("%g" % lo) if hi is None else rnd.choice(["%g-%g", "%g to %g"]) % (
                     lo, hi)
