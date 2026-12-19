@@ -4964,3 +4964,92 @@ def rails_behind_right(view):
         CHECKED["DIN rail behind parts drawn right"] += 1
         if outlines and len(shown) != len(_segs(r.parts())):
             CHECKED["DIN rail behind parts: a part over it"] += 1
+
+
+def _torque_text(v, own):
+    """A torque as the report must show it, worked out here: N·m to 2 places, lb-in to 1, in
+    the unit it was typed in to 3, trailing zeros off."""
+    s = "%.*f" % (3 if own else 2, v)
+    return s.rstrip("0").rstrip(".") or "0"
+
+
+def _torque_cells(r):
+    """(N·m, lb-in) of a spec row (min, max, unit), as the report must show them."""
+    k = 0.112984829                     # (N·m in 1 lbf·in, NIST SP 811 App. B)
+    out = []
+    for unit in ("Nm", "lbin"):
+        def one(v):
+            if r["unit"] == unit:
+                return _torque_text(v, True)
+            got = v * k if unit == "Nm" else v / k
+            s = "%.*f" % (2 if unit == "Nm" else 1, got)
+            return s.rstrip("0").rstrip(".") or "0"
+        out.append(one(r["min"]) if r["max"] is None else
+                   "%s-%s" % (one(r["min"]), one(r["max"])))
+    return tuple(out)
+
+
+def _expand_tags(cell):
+    """The tags a report cell names: "TB1-1 to TB1-3, M1" as TB1-1, TB1-2, TB1-3, M1."""
+    import re
+    out = []
+    for bit in [b for b in cell.split(", ") if b]:
+        if " to " in bit:
+            a, b = bit.split(" to ")
+            ma, mb = re.match(r"^(.*?)(\d+)$", a), re.match(r"^(.*?)(\d+)$", b)
+            assert ma and mb and ma.group(1) == mb.group(1), "torque report: run %r" % bit
+            out += ["%s%d" % (ma.group(1), n) for n in range(int(ma.group(2)),
+                                                            int(mb.group(2)) + 1)]
+        else:
+            out.append(bit)
+    return out
+
+
+def torque_report_right(project):
+    """The torque report (0.40) worked out from every placed block: each tagged device,
+    strip terminal (TB1-4) or panel part with specs listed once, with its own specs in both
+    units (a footprint's only for a tag no schematic device with specs has; an extra part's
+    footprint never), and nothing else."""
+    from kanzonascad import strips, tags, torque
+    sym, fp = {}, {}
+    for s in project.sheets:
+        for e in sorted(s.inserts(), key=lambda x: x.id):
+            if e.defn is None or not (e.attrs.get("TORQUE") or "").strip():
+                continue
+            rows = torque.read(e.attrs)
+            if not rows:
+                continue
+            if e.defn.kind == "symbol":
+                if not (tags.is_device(e) or strips.is_terminal(e)):
+                    continue
+                into = sym
+            else:
+                if e.attrs.get("ADDON"):
+                    continue
+                into = fp
+            tag = (e.attrs.get("TAG") or "").strip()
+            if not tag or tag.endswith("?"):
+                continue
+            term = (e.attrs.get("TERM") or "").strip()
+            if term:
+                tag = "%s-%s" % (tag, term)
+            into.setdefault(tag, [(r["pins"] or "All",) + _torque_cells(r) + (r["note"],)
+                                  for r in rows])
+    want = dict(fp)
+    want.update(sym)
+    head, body = torque.table(project)
+    assert len(head) == 7, head
+    got, cur = {}, None
+    for row in body:
+        if row[0]:
+            cur = _expand_tags(row[0])
+            for t in cur:
+                assert t not in got, "the torque report lists %s twice" % t
+                got[t] = []
+        assert cur is not None, "the torque report starts with a line of no part"
+        for t in cur:
+            got[t].append((row[3], row[4], row[5], row[6]))
+    off = sorted(k for k in set(got) | set(want) if got.get(k) != want.get(k))
+    assert got == want, "the torque report %s, the drawing's specs %s" % (
+        {k: got.get(k) for k in off}, {k: want.get(k) for k in off})
+    CHECKED["torque report: every part's specs once, in both units"] += 1

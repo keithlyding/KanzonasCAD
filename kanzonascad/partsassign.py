@@ -72,9 +72,10 @@ def part_from(project, dev):
     cat = (dev.attrs.get("CAT") or "").strip()
     if not cat:
         return None, "give it a catalog number first (double-click it: Catalog number)"
-    from . import addparts
+    from . import addparts, torque
     return Part(manufacturer=(dev.attrs.get("MFR") or "").strip(), catalog=cat,
                 description=(dev.attrs.get("DESC") or "").strip(), symbol=dev.block_name,
                 footprint=linked_footprint(project, dev),
                 extras=addparts.written({}, addparts.read(dev.attrs)).get(addparts.KEY,
-                                                                          "")), None
+                                                                          ""),
+                torque=torque.text(torque.read(dev.attrs))), None

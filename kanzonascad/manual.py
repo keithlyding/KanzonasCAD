@@ -62,7 +62,7 @@ turning and deleting sheets, Sheet properties, title blocks, revisions), <b>Proj
 locking numbers, {trace} and cross-references, Import I/O list), <b>Terminals</b> (Terminal
 strips, numbering terminal footprints, Terminals on junctions, the terminal plan, count, list
 and wire labels), <b>Reports</b> (Bill of materials, materials, devices without a footprint,
-cables, the wire and device wiring lists, report sheets), then Library, Window and Help. Up to
+torque specifications, cables, the wire and device wiring lists, report sheets), then Library, Window and Help. Up to
 0.31 the Sheets menu held all four.</li>
 </ul>
 <h3 id="the-block-tab">The Block tab</h3>
@@ -864,6 +864,43 @@ contact's part.</li>
 <li><b>In a library part</b>: a part's window (Library panel, Parts) has the same table, so a
 disconnect part brings its extra parts with it whenever you use it.</li>
 <li><b>Save to library as part</b> on a device keeps its extra parts in the part.</li>
+</ul>
+<h3 id="torque-specs">Torque specs</h3>
+<p>A part can carry the torque its terminals are tightened to. The part in your library is the
+master: every device placed or assigned with it gets a copy, and you can change a device's
+copy without changing the part.</p>
+<ul>
+<li><b>Torque specs</b> (a part's window: Library panel, Parts, Edit part... or New
+part...): a table, one spec a row, with the terminals it is for, the torque in N&middot;m and
+in lb-in, and a note.</li>
+<li><b>Both units</b>: type the torque in either column and the other fills itself in
+(0.5 N&middot;m shows 4.4 lb-in; 7 lb-in shows 0.79 N&middot;m). What you typed is kept as
+you typed it, so 7 lb-in stays 7 lb-in.</li>
+<li><b>A value or a range</b>: 0.5, or 0.5-0.6 (also 0.5 to 0.6).</li>
+<li><b>Terminals</b>: the terminals the spec is for (L1-L3, T1-T3; A1, A2). Left blank, it
+is for all of them; the report shows All.</li>
+<li><b>Note</b>: what the spec depends on. A terminal whose torque changes with the wire
+size or a ferrule gets a row for each, its size in Note (14-12 AWG; 10 AWG).</li>
+<li><b>Add row</b> adds a row to type into; <b>Remove</b> takes off the selected rows.</li>
+<li><b>On a device</b> (its attributes window: double-click it): the same table, filled in
+from its part. Change it there to change that device only. Beside the buttons it says
+<b>Same as its part</b> or <b>Changed on this device</b>.</li>
+<li><b>Use the part's</b>: puts the part's specs back on the device.</li>
+<li><b>Picking another part</b> in the attributes window (double-click it in the list)
+brings that part's specs with it.</li>
+<li><b>Footprints</b>: a footprint linked to a schematic device has its device's specs, so
+its window has no table. A panel part with no schematic device (a power supply drawn only
+on the panel) has its own.</li>
+<li><b>Changing the part later</b> changes the devices placed from then on; devices already
+placed keep the specs they have (as with the rest of a part: see Assign part to give them
+the part again).</li>
+<li><b>Save to library as part</b> on a device keeps its torque specs in the part.</li>
+<li><b>The report</b>: <b>Torque specifications...</b> (Reports menu; Output and Panel tabs:
+Reports) lists each part's specs, a line per spec, in N&middot;m and in lb-in, with its
+devices' tags together (M1, M2; TB1-1 to TB1-12). Devices whose specs were changed get lines
+of their own. <b>Save as CSV or Excel...</b> writes it; <b>Report sheet...</b> (Torque
+Specifications) draws it on sheets of the project, and <b>Update report sheets</b> draws it
+again.</li>
 </ul>
 <h3 id="the-library-popup">The Library popup</h3>
 <p>The <b>Library</b> opens as a popup window, as AutoCAD Electrical's icon menu does, so the
@@ -3006,8 +3043,8 @@ columns, or as many as the screen's width allows; drag its edge to change it.</p
 <h3 id="report-sheets">Report sheets</h3>
 <p><b>Report sheet...</b> (Reports menu; Output tab: Reports, Update report sheets on its menu) draws a report on sheets of the project, so it prints
 and goes into the PDF with the drawings: pick the bill of materials, wire list, terminal strip
-list, terminal plan, device wiring list, pull list, panel materials, devices without a footprint or the table
-of contents (below), and it comes in as a table (lines and texts on layer
+list, terminal plan, device wiring list, pull list, panel materials, devices without a footprint, torque
+specifications or the table of contents (below), and it comes in as a table (lines and texts on layer
 REPORT) on report sheets just after the sheet shown, as many as it takes ("Bill of Materials (1
 of 3)"), in the room the border and title block leave; a cell too long for its column ends in
 "…". Where that room is too narrow for its columns (a wide title block strip, say), the table

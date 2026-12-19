@@ -1,6 +1,7 @@
 """Reports drawn on sheets of the project (the roadmap's item 8: "report sheets drawn in the
 project"; the owner wants it): a bill of materials, wire list, terminal strip list, terminal plan,
-device wiring list, pull list, panel materials or the devices without a footprint as a table of lines and texts on sheets of
+device wiring list, pull list, panel materials, the devices without a footprint or the torque
+specs as a table of lines and texts on sheets of
 kind Report, as many as it takes, in the room the border and title block leave, so it prints
 and goes to PDF with the drawings.
 
@@ -36,7 +37,8 @@ def kinds():
     return {"bom": "Bill of Materials", "wires": "Wire List", "terminals": "Terminal Strip List",
             "terminal_plan": "Terminal Plan", "wiring": "Device Wiring List",
             "pull": "Pull List", "materials": "Panel Materials",
-            "missing_fp": "Devices without a Footprint", "contents": "Table of Contents"}
+            "missing_fp": "Devices without a Footprint", "torque": "Torque Specifications",
+            "contents": "Table of Contents"}
 
 
 CONTENTS_HEAD = ["Page", "Title", "Revision"]
@@ -55,7 +57,7 @@ def contents_rows(project):
 
 def table(project, key):
     """(header, rows) of a report, from the drawing as it is."""
-    from . import bom, materials, missing_fp, panelwiring, pull, reports, strips
+    from . import bom, materials, missing_fp, panelwiring, pull, reports, strips, torque
     if key == "bom":
         return bom.table(project)
     if key == "wires":
@@ -72,6 +74,8 @@ def table(project, key):
         return materials.table(project)
     if key == "missing_fp":
         return missing_fp.table(project)
+    if key == "torque":
+        return torque.table(project)
     if key == "contents":
         return CONTENTS_HEAD, contents_rows(project)
     raise KeyError(key)

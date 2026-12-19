@@ -51,6 +51,8 @@ BUDGET = {
     "bom": 0.5,                 # the bill of materials of 2,000 parts
     "bom_sheet": 0.5,           # (0.32.3) a part added to a project of 2,000 parts on as many
                                 # lines, its bill of materials sheets drawn again by themselves
+    "torque": 0.5,              # (0.40) the torque report of 2,000 parts with specs, 500
+                                # of them changed on their own
     # (0.24) Library > Import blocks from folder...: 200 small block files (DXF) read, listed
     # in its window (with their pictures) and put in the library
     "block_folder": 10.0,
@@ -1162,11 +1164,26 @@ def run(log_path):
         dbs = time.perf_counter() - t
         assert dbs < BUDGET["bom_sheet"], "a part added took %.2f s with its BOM sheets" % dbs
         assert not report_sheets.stale(r, "bom"), "the BOM sheets weren't drawn again"
+        # (0.40) the torque report of those 2,000 parts, each with two specs, a quarter of them
+        # changed on their own
+        from . import torque
+        spec = [{"pins": "1-4", "min": 0.5, "max": 0.6, "unit": "Nm"},
+                {"min": 7, "unit": "lbin", "note": "14 AWG"}]
+        with r.edit("torque") as ed:
+            for e in list(r.sheets[0].inserts()):
+                n = int(e.attrs["TAG"][2:])
+                mine = [dict(spec[0], min=1.0 + n)] if n % 4 == 0 else spec
+                ed.change(r.sheets[0], e.copy(attrs=torque.written(e.attrs, mine)))
+        t = time.perf_counter()
+        _head, tbody = torque.table(r)
+        dt = time.perf_counter() - t
+        assert dt < BUDGET["torque"], "the torque report took %.2f s" % dt
+        assert len(tbody) > 2000, "the torque report has %d lines" % len(tbody)
         return ("drawn %.2f s, 10 zooms %.2f s, lasso move %.1f ms (picked %d in %.2f s), "
                 "1,000 moved %.2f s, undone %.2f s, "
                 "DXF of 1,000 blocks imported %.2f s (%d objects), BOM %.3f s, a part added "
-                "with BOM sheets %.3f s"
-                % (do, dz, dl * 1000, caught, dp, dm, du, di, got["count"], db, dbs))
+                "with BOM sheets %.3f s, torque report %.3f s"
+                % (do, dz, dl * 1000, caught, dp, dm, du, di, got["count"], db, dbs, dt))
     log.check("speed budget (notes, hatches, leaders, imports)", notes_sheet)
 
     def hatch_hover():

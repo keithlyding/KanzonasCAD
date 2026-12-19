@@ -838,8 +838,16 @@ nobody understands).
   - **Edit part...** (0.39.7; Benji, Dec 18 2026: "after I make a part, I don't see any way to
     edit it"): a button on the library's Parts tab and a right-click menu on a part (Insert,
     Edit part..., New part..., Delete). Next from the same email, after the DIN rail hidden
-    behind parts (0.39.8, above): torque specs (0.40: kept with the part, overridable on a
-    device, N·m and lb-in both shown, and a torque report), waiting on Benji's answers.
+    behind parts (0.39.8, above): torque specs (0.40, below).
+  - **Torque specs** (0.40; Benji, Dec 18 2026; the owner: kept with the part as the master,
+    overridable on a device, every unit shown and worked out from whichever was typed; Dec 19:
+    "just do the whole thing as best we can", the report like the table of contents and bill
+    of materials). Rows per part (terminals, value or range, note for a wire size or ferrule),
+    N·m and lb-in, copied to devices, Use the part's to undo an override, a Torque
+    specifications report and report sheet. Not asked yet, open to change once Benji answers:
+    whether a spec should follow wire size by itself (now a row per size, by hand), other
+    units (lb-ft, kgf·cm), and whether the report sheet should keep itself up to date as the
+    bill of materials does (now: Update report sheets).
   - **A dragged line stays where it is dropped** (0.39.2, found by the ultra battery): a
     place keeps how much its text had grown when it was dropped, and spreads only with growth
     after that. An unnamed marker stays unnamed when it follows its jacket.

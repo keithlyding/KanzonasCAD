@@ -256,8 +256,8 @@ On a sheet of notes ("speed budget (notes, hatches, leaders, imports)": 2,000 ha
 their outlines, 2,000 texts, 1,000 leaders, 1,000 multi-line notes, 1,000 pictures): added and drawn < 2 s, ten
 zoomed repaints < 2 s, 1,000 of them moved < 1 s, undone < 1 s; a DXF of 1,000 block
 references with attributes, 200 dimensions and 500 hatches imported < 4 s (its blocks kept as
-blocks); the bill of materials of its parts < 0.5 s. Typical today: 0.7, 0.6, 0.2, 0.2, 0.7 s,
-a few ms. "Speed budget (dashed polygons, Join)": 2,000 dashed polygons added and drawn < 2 s,
+blocks); the bill of materials of its parts < 0.5 s; the torque report of 2,000 parts with
+specs < 0.5 s. Typical today: 0.7, 0.6, 0.2, 0.2, 0.7 s, a few ms, 0.05 s. "Speed budget (dashed polygons, Join)": 2,000 dashed polygons added and drawn < 2 s,
 ten zoomed repaints < 2 s, moved < 1 s, undone < 1 s; 5,000 lines and polylines joined into
 1,000 polylines < 1 s, undone < 1 s. Typical today: 0.2, 0.1, 0.6, 0.2, 0.7, 0.1 s.
 "Speed budget (dashed lines)": 4,000 dashed lines, arcs, circles and polylines and 2,000 wires

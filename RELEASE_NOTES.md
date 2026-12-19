@@ -6,6 +6,17 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.40
+
+**New**
+- Torque specs: a part in your library can carry the torque its terminals are tightened to,
+  a value or a range for each set of terminals, with a note for a wire size or ferrule. Type
+  it in N·m or lb-in and the other fills itself in; both are always shown.
+- Devices placed or assigned with the part get its specs. Change them on one device in its
+  attributes window without changing the part, and Use the part's puts them back.
+- Torque specifications... (Reports menu) lists every part's specs with its devices' tags,
+  saves it as CSV or Excel, and Report sheet... draws it on sheets of the project.
+
 ## 0.39.8
 
 **New**

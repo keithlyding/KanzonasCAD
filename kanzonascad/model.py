@@ -4067,7 +4067,7 @@ def footprint_attrs(defn):
 
 _NOT_SHOWN = {"TAG", "DEV", "PARENT", "TAG_LOCK", "XREF", "XDEV", "FROM", "TAGLINK", "PART",
               "SLOT", "NO_FP", "STRIPGRP", "PINS_TYPED", "PINS", "CONTACTS", "ADDPARTS",
-              "ADDON"}
+              "ADDON", "TORQUE"}
 
 
 def symbol_extras(ins):
