@@ -4878,3 +4878,89 @@ def pdf_blocks_once(project, out, sheets=None):
             "black" if mono else "color")] += 1
         if forms:
             CHECKED["PDF: blocks written once, some taken"] += 1
+
+
+def _strictly_in(q, poly, tol=1e-6):
+    n = len(poly)
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        ln = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        if ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / ln <= tol:
+            return False
+    return True
+
+
+def _on_some(q, segs, tol=1e-6):
+    for a, b in segs:
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        L2 = dx * dx + dy * dy
+        t = 0.0 if L2 < 1e-18 else max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy)
+                                                / L2))
+        if math.hypot(a[0] + dx * t - q[0], a[1] + dy * t - q[1]) <= tol:
+            return True
+    return False
+
+
+def _segs(parts):
+    out = []
+    for e in parts:
+        if isinstance(e, M.Line):
+            out.append((e.p1, e.p2))
+        elif isinstance(e, M.Polyline):
+            pts = e.points + ([e.points[0]] if e.closed else [])
+            out += list(zip(pts, pts[1:]))
+    return out
+
+
+def rails_behind_right(view):
+    """DIN rails drawn behind parts (0.39.8, railhide) on the sheet shown: each drawn by the
+    view's renderer as a fresh one draws it (its chunk made again when a part moves onto, off
+    or along it, though the part is in another chunk); and, worked out from the rail and each
+    footprint's outline: no piece drawn strictly inside a printed outline, and every point of
+    the rail clear of all of them still drawn."""
+    from kanzonascad import railhide, render as R
+    s = view.sheet()
+    rails = [e for e in s.entities.values() if railhide.hides(e)]
+    if not rails:
+        return
+    ren = view.renderer()
+    ren._refresh()
+    fresh = R.SheetRenderer(view.project, s, ren.pal.dark)
+
+    def count(ch):
+        return 0 if ch is None else sum(path.elementCount() for pl in ch.strokes.values()
+                                        for path in pl.paths)
+    layers = view.project.layers
+
+    def prints(name):
+        lay = layers.get(name)
+        return lay is None or lay.printed()
+    for r in rails:
+        k = r.id // R.CHUNK
+        ch = R._Chunk()
+        fresh._fill_chunk(ch, [e for i, e in s.entities.items()
+                               if i // R.CHUNK == k and not isinstance(e, M.WireCross)])
+        assert count(ren.chunks.get(k)) == count(ch), \
+            "the rail %d behind parts is drawn as it was before a part moved (%d path " \
+            "elements, a fresh drawing %d)" % (r.id, count(ren.chunks.get(k)), count(ch))
+        lay = layers.get(r.layer)
+        if lay is not None and not lay.visible:
+            continue
+        outlines = [railhide.outline(f, prints) for f in railhide.covering(s, r)
+                    if (layers.get(f.layer) is None or layers[f.layer].visible)]
+        outlines = [o for o in outlines if o]
+        shown = _segs(fresh._rail_shown(r))
+        for a, b in shown:
+            m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            assert not any(_strictly_in(m, o, 1e-5) for o in outlines), \
+                "rail %d drawn inside a part's outline at %s" % (r.id, m)
+        for a, b in _segs(r.parts()):
+            for j in range(1, 8):
+                q = (a[0] + (b[0] - a[0]) * j / 8, a[1] + (b[1] - a[1]) * j / 8)
+                clear = all(not _strictly_in(q, o, -1e-5) for o in outlines)
+                if clear:
+                    assert _on_some(q, shown), \
+                        "rail %d left out at %s, clear of every part" % (r.id, q)
+        CHECKED["DIN rail behind parts drawn right"] += 1
+        if outlines and len(shown) != len(_segs(r.parts())):
+            CHECKED["DIN rail behind parts: a part over it"] += 1

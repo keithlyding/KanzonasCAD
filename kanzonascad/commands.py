@@ -6597,7 +6597,8 @@ class RailCmd(_RunCmd):
     def make(self, a, b):
         key = self._profile()
         _n, w, d = M.RAIL_PROFILES[key]
-        return M.Rail(a, b, key, w, d)
+        # (drawn behind the parts on it: railhide; Properties... turns it off)
+        return M.Rail(a, b, key, w, d, attrs={"HIDE": "1"})
 
 
 JUMPER_PITCHES = ("5.2", "6.2", "8.2", "10.2")    # (mm: common terminal block widths)

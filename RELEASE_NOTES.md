@@ -6,6 +6,14 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.39.8
+
+**New**
+- DIN rail is hidden behind the parts on it, on the screen, on prints and in PDFs, with no
+  wipeouts to draw or forget. Air gaps on a layer that doesn't print don't hide it. Double-click
+  a rail and clear Hidden behind parts to draw it whole; rails drawn before this version stay
+  whole until you tick it.
+
 ## 0.39.6
 
 **New**

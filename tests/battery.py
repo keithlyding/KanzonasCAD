@@ -5362,6 +5362,27 @@ def _random_editing(log, out, ops, seed, drawing=None):
             v.input_text(fmt((a[0] + 3, a[1])))
         finish()
 
+    def op_rail_behind():
+        # (0.39.8, Benji: DIN rail hidden behind the parts on it) a footprint moved with MOVE
+        # onto a rail drawn behind parts, somewhere along it, or off it again; then the rail
+        # is checked as drawn (BC.rails_behind_right, after every step)
+        from kanzonascad import railhide
+        rails = [e for e in s.entities.values() if railhide.hides(e)]
+        fps_here = [e for e in s.entities.values() if isinstance(e, M.Insert) and
+                    e.defn is not None and e.defn.kind == "footprint"]
+        if not rails or not fps_here:
+            return
+        r, f = rnd.choice(rails), rnd.choice(fps_here)
+        if rnd.random() < 0.75:
+            t = rnd.random()
+            to = (r.p1[0] + (r.p2[0] - r.p1[0]) * t, r.p1[1] + (r.p2[1] - r.p1[1]) * t)
+        else:
+            to = pt()
+        v.set_selection({f.id})
+        v.run(C.MoveCmd)
+        type_in(v, fmt(f.pos), fmt(to))
+        finish()
+
     def op_jumper():
         # (0.37: a jumper across terminal blocks, through JUMPER as a user would: a pitch typed
         # now and then, the first pole's center, then the last's or how many poles). What it
@@ -9918,6 +9939,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
         def answer(dlg):
             if dlg.rail:
                 dlg.profile.setCurrentIndex(rnd.randrange(dlg.profile.count()))
+                if rnd.random() < 0.3:
+                    # (0.39.8: Hidden behind parts switched)
+                    dlg.behind.setChecked(not dlg.behind.isChecked())
             else:
                 dlg.width.setValue(rnd.choice([1.0, 1.5, 2.0, 3.0, 4.0, 0.75]))
                 dlg.depth.setValue(rnd.choice([2.0, 3.0, 4.0, 5.0]))
@@ -14662,7 +14686,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
     table = [(op_wire, 18), (op_bus, 3), (op_symbol, 14), (op_line, 4), (op_text, 3),
              (op_move, 6), (op_copy, 4), (op_rotate, 3), (op_erase, 4), (op_trim, 6),
              (op_trim_plain, 2), (op_delwire, 3), (op_delcomp, 4), (op_clean, 2),
-             (op_scoot, 4), (op_gauge_scoot, 2), (op_number_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_dim, 2),
+             (op_scoot, 4), (op_gauge_scoot, 2), (op_number_scoot, 2), (op_align, 2), (op_crossing, 2), (op_rail, 2), (op_rail_behind, 2), (op_dim, 2),
              (op_leader, 3), (op_leader_arms, 2), (op_mtext, 2), (op_mtext_box, 2), (op_field_text, 1), (op_hatch, 3), (op_import, 1), (op_explode, 1),
              (op_usetb, 1), (op_title_block, 1), (op_footprint, 2), (op_fp_before_device, 2), (op_plc_slot, 2), (op_tags_auto, 2), (op_prefix_asked, 2), (op_location, 4), (op_cable, 2), (op_attr_vis, 2), (op_ratings, 2), (op_same_name_pins, 1), (op_wire_xref, 2), (op_sig_arrows, 2), (op_outside, 2), (op_update_numbers, 2), (op_stretch, 2), (op_grips, 2), (op_lock_numbers, 2), (op_number_bus, 2), (op_number_order, 2),
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
@@ -14718,6 +14742,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             BC.tags_in_order(p)
             BC.numbers_clear_of_xrefs(p, v.sheet())
             BC.details_whole(p)
+            BC.rails_behind_right(v)
             check_sheet(s)
             blocks_known(p, s)
             BC.check_index(s, crnd)
@@ -15037,7 +15062,9 @@ def mixed_project(win):
     with p.edit("panel") as ed:
         ed.sheet_meta(panel, kind="panel")
         ed.sheet_scale(panel, 0.25)
-        ed.add(panel, M.Rail((4, 4), (34, 4), "TS35x7.5", *M.RAIL_PROFILES["TS35x7.5"][1:]))
+        # (0.39.8: drawn behind the parts on it, as DINRAIL draws rails now)
+        ed.add(panel, M.Rail((4, 4), (34, 4), "TS35x7.5", *M.RAIL_PROFILES["TS35x7.5"][1:],
+                             attrs={"HIDE": "1"}))
         # (0.37) a jumper across five terminals, with its part
         ed.add(panel, M.Jumper((10, 4), (11, 4), 0.2, 0.2,
                                {"MFR": "PHOENIX", "CAT": "3030174", "DESC": "Bridge"}))

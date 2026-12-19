@@ -19,6 +19,7 @@ from PySide6.QtGui import (QPainter, QPainterPath, QPen, QColor, QBrush, QFont, 
 
 from . import model as M
 from . import geometry as G
+from . import railhide
 from .sheetframe import (border_entities, title_block_entities, shows, frame_sig,
                          field_values, filled, has_fields)
 
@@ -418,6 +419,10 @@ class SheetRenderer:
         self._field_sig = None
         self._values = None
         self._shown = {}                # id: (entity, values signature, filled copy)
+        # DIN rails hidden behind parts (railhide): {rail id: (rail, the footprints over it
+        # when drawn)}, drawn again when those change; {footprint id: (it, outline)}
+        self._rails = {}
+        self._outlines = {}
         # (an exported PDF: pdf_forms.Forms, each block's lines written once; else None)
         self.forms = None
 
@@ -481,9 +486,19 @@ class SheetRenderer:
             self._field_chunks = set()
             s.touched = set()
             keys = {eid // CHUNK for eid in s.entities}
+            self._rails = {}
+            self._outlines = {}
         else:
             keys = {eid // CHUNK for eid in s.touched}
             s.touched = set()
+            if keys and self._rails:
+                # (a part moved onto, off or along a rail drawn behind parts: the rail is in
+                # a chunk of its own, drawn again here)
+                for rid, (rail, sig) in list(self._rails.items()):
+                    if rid // CHUNK in keys:
+                        continue
+                    if s.entities.get(rid) is not rail or self._cover_sig(rail) != sig:
+                        keys.add(rid // CHUNK)
         if self._field_chunks:
             vs = tuple(sorted(self.values().items()))
             if vs != self._field_sig:
@@ -497,6 +512,9 @@ class SheetRenderer:
             if k in by_chunk and not isinstance(e, M.WireCross):
                 by_chunk[k].append(e)
         tb = s is self.project.title_block       # (its fields are filled on each sheet)
+        for k in by_chunk:
+            for rid in [i for i in self._rails if i // CHUNK == k]:
+                del self._rails[rid]
         for k, ents in by_chunk.items():
             self.field_ids.difference_update([i for i in self.field_ids if i // CHUNK == k])
             got = [] if tb else [e for e in ents if has_fields(e)]
@@ -543,6 +561,30 @@ class SheetRenderer:
             self._frame = (lines, texts, tb)
         return self._frame
 
+    def _cover_sig(self, rail):
+        return tuple(sorted((f.id, id(f), id(f.defn))
+                            for f in railhide.covering(self.sheet, rail)))
+
+    def _rail_shown(self, rail):
+        """A rail drawn behind parts: its pieces outside their outlines (railhide)."""
+        layers = self.project.layers
+        cover = railhide.covering(self.sheet, rail)
+        self._rails[rail.id] = (rail, tuple(sorted((f.id, id(f), id(f.defn))
+                                                   for f in cover)))
+
+        def counts(name):
+            lay = layers.get(name)
+            return lay is None or lay.printed()
+        outlines = []
+        for f in cover:
+            if not self.drawn(layers.get(f.layer)):
+                continue
+            got = self._outlines.get(f.id)
+            if got is None or got[0] is not f:
+                got = self._outlines[f.id] = (f, railhide.outline(f, counts))
+            outlines.append(got[1])
+        return railhide.visible_parts(rail, outlines)
+
     def _fill_chunk(self, ch, ents):
         from . import wirelayers
         layers = self.project.layers
@@ -566,6 +608,13 @@ class SheetRenderer:
                 self._fill_chunk(ch, e.world_entities())
                 continue
             key = self.pal.color(self.project, e).rgba()
+            if railhide.hides(e) and self.sheet.entities.get(e.id) is e:
+                p = ch.strokes.get(key)
+                if p is None:
+                    p = ch.strokes[key] = PathList()
+                for w in self._rail_shown(e):
+                    add_entity(p, w)
+                continue
             if isinstance(e, (M.Insert, M.Composite)):
                 # (a hatch has no texts: its pattern's lines aren't made for nothing)
                 texts = [] if isinstance(e, M.Hatch) else [

@@ -3784,6 +3784,19 @@ that fills both); its length, manufacturer, catalog number and the length it is 
 (the project's to start: Project properties, Panel; 1 m rail and 6 ft duct). With other rails
 (or ducts) selected too, <b>Also the other selected...</b> gives them all the same size and part
 in one step, each keeping its own length.</li>
+<li><b>Hidden behind parts:</b> a DIN rail is drawn only where no footprint covers it, as a
+wipeout under each part would show it, on the screen, on prints and in PDFs. A footprint
+covers the area inside the outline of its lines on layers that print; air gaps drawn on a
+layer whose Print is off (an AIRGAPS layer in the block) don't hide the rail, and neither do
+the part's labels. A part moved onto the rail, along it or off it hides it there or shows it
+again on its own.</li>
+<li><b>Only the drawing changes:</b> the rail is still one piece. Click it where a part covers
+it or snap to its slots there as before; its whole length goes on the materials list, the bill
+of materials and into DXF.</li>
+<li><b>Turning it off:</b> rails drawn with DIN rail hide behind parts. Double-click a rail and
+clear <b>Hidden behind parts</b> to draw it whole; with other rails selected, <b>Also the other
+selected...</b> sets them the same way. Rails drawn before version 0.39.8 are drawn whole
+until you tick it.</li>
 <li><b>Jumper:</b> (Draw menu, Panel tab: Rail and duct) draws a jumper across terminal blocks at
 real size: a bar with a hatch, as one object, whole poles long. Click the first pole's center
 and then the last's (the count is the nearest whole number of poles to where you click), or

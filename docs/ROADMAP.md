@@ -830,6 +830,11 @@ nobody understands).
     so its speed checks measure the app, not 150 windows left by earlier sections; the 8 s
     budget is unchanged. Its check that a closed window is let go found the light/dark signal
     holding every window closed (fixed).
+  - **DIN rail hidden behind parts** (0.39.8; Benji, Dec 18 2026, his wipeouts under devices;
+    the owner: "I love the idea of hiding the din rail"): a rail is drawn only outside each
+    footprint's outline (its lines on layers that print, so a non-printing Airgaps layer
+    doesn't hide it). Decided here, not asked: a switch per rail (Hidden behind parts), on for
+    new rails, off for rails drawn before; the outline is the hull of the part's lines.
   - **A dragged line stays where it is dropped** (0.39.2, found by the ultra battery): a
     place keeps how much its text had grown when it was dropped, and spreads only with growth
     after that. An unnamed marker stays unnamed when it follows its jacket.
