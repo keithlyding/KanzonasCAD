@@ -9137,7 +9137,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # footprint: the footprint is the part's under the device's tag, no duplicate, no
         # part waiting; the bill of materials lists each extra part by its quantities
         from kanzonascad import addparts, dupes
-        from kanzonascad.panelwiring import terminal_block
+        from kanzonascad.panelwiring import end_piece, terminal_block
         devs = [(sh, e) for sh in p.sheets if sh.kind != "panel" and not sh.report
                 for e in sh.inserts() if tags_mod.is_device(e) and e.attrs.get("DEV")
                 and (e.attrs.get("TAG") or "").strip() and "?" not in e.attrs["TAG"]
@@ -9175,7 +9175,10 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 panels = [ps]
             ps = rnd.choice(panels)
             v.show_sheet(ps.id)
-            plain = [nm for nm in fps if not terminal_block(lib.get("footprint", nm))]
+            # (nor an end plate or end stop: no device's since 0.39.3, so Insert asks it for
+            # none and it came out with no tag, PR #302's build, seed 1054, step 165)
+            plain = [nm for nm in fps if not terminal_block(lib.get("footprint", nm))
+                     and not end_piece(lib.get("footprint", nm))]
 
             def place(attrs):
                 bb = ps.extents()
