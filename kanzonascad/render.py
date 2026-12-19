@@ -478,7 +478,10 @@ class SheetRenderer:
     def _refresh(self):
         s = self.sheet
         self._values = None
-        sig = (self._layer_sig(), self.pal.dark)
+        # (the sheet's scale too: objects dashed by their layer have dashes 1/16" on paper,
+        # worked out by it; a scale changed, by Fit or picked, left them as they were, the
+        # battery, PR #303's build, seed 1055, step 735)
+        sig = (self._layer_sig(), self.pal.dark, s.k())
         if sig != self._sig:
             self._sig = sig
             self.chunks.clear()

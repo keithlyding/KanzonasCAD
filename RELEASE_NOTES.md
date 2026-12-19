@@ -14,6 +14,10 @@ build fails without them.
   a rail and clear Hidden behind parts to draw it whole; rails drawn before this version stay
   whole until you tick it.
 
+**Fixed**
+- Dashed lines and wires on a dashed layer are drawn again with the right dashes when you
+  change the sheet's scale.
+
 ## 0.39.6
 
 **New**
