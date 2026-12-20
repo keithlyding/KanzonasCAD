@@ -7275,7 +7275,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     (x.attrs.get("TAG") or "").strip().upper() == value.strip().upper()
                     for sh in p.sheets for x in sh.inserts()
                     if x.block == wirenums.ARROWS[0] and x.id not in lone_pick)
-            assert mine or fresh, "Properties: %r refused as %r, no arrow's wire" % (
+            # (or, numbered by PLC address, the address of a point on the arrow's own wire:
+            # the name typed parts it from the wire it was joined to by its old name, whose
+            # point named the two, and its own point names it now; the sweep, 0.40, seed
+            # 14202, step 1136: destination I:3/6 on the wire of point I:3/1, 1617 typed,
+            # refused as I:3/1)
+            plc = False
+            if not (mine or fresh) and wirenums.by_io_address(p):
+                want, gs = io_wanted()
+                for e in pick:
+                    w = wirenums.numbered_wire(s, e) if isinstance(e, M.Insert) else None
+                    k = next((k for k, ws in gs.items() for x, y in ws
+                              if w is not None and (x.id, y.id) == (s.id, w.id)), None)
+                    addrs = (want.get(k) or (None, None))[0] or ()
+                    if any(a.upper() == back.upper() for a in addrs):
+                        plc = True
+                        BC.CHECKED["properties: an arrow's name refused, its wire's PLC "
+                                   "point names it"] += 1
+            assert mine or fresh or plc, "Properties: %r refused as %r, no arrow's wire" % (
                 value, back)
             if not mine:
                 BC.CHECKED["properties: an arrow's name refused, two wires numbered anew%s" % (
