@@ -553,6 +553,7 @@ def sync_conductors(ed, project, upto=None):
     changed = {}
     touched = {}
     freed = set()
+    came = {}
     for op in ed.ops[:upto]:
         if op[0] == "ent" and op[4] is None and isinstance(op[3], dict) and \
                 op[3].get("block") == MARKER:
@@ -585,6 +586,7 @@ def sync_conductors(ed, project, upto=None):
             changed[(op[1], op[2])] = (cable, old, new, (a.get("TAG") or "").strip().upper())
         if (old != new or was != cable) and new and cable:
             touched.setdefault((cable, new), set()).update({cable + "-", was + "-"})
+            came[(op[1], op[2])] = (was, old)
         if (old != new or was != cable) and old and was:
             # (and its old conductor, left on the other markers of its old cable, may pair now,
             # as when it is erased: a cable renamed on one sheet left its other sheet's two
@@ -606,7 +608,7 @@ def sync_conductors(ed, project, upto=None):
         if upto is not None:
             moved = {(op[1], op[2]) for op in ed.ops[upto:] if op[0] == "ent" and
                      isinstance(op[4], dict) and op[4].get("block") == MARKER}
-        join(project, touched, lambda s, e: ed.change(s, e), moved)
+        join(project, touched, lambda s, e: ed.change(s, e), moved, came)
 
 
 def pair_left(ed, project, since):
@@ -669,13 +671,16 @@ def join_waiting(project, put):
     return join(project, keys, put)
 
 
-def join(project, keys, put, skip=()):
+def join(project, keys, put, skip=(), came=None):
     """A cable's conductor shown on exactly two markers, each with no name (a copy pasted:
     a pasted connector's name is cleared) or an automatic name (one of the prefixes given,
     cable-number) that no other marker shares, but not one name, gets its name on both, so the
     two pair as one wire. keys {(cable, conductor): {name prefix}}; put(sheet, marker) puts a
     renamed marker; skip {(sheet id, marker id)}: a conductor with one of them is left as it
-    is. Returns how many markers were renamed."""
+    is; came {(sheet id, marker id): (cable, conductor) it had}: a conductor whose markers
+    all came from one conductor together is left as it was, paired or not (its Cable typed on
+    both, a named one and an unnamed one, they were apart and stay so; the nightly,
+    202612203, step 2491). Returns how many markers were renamed."""
     names, ends = {}, {}
     for s in project.sheets:
         for e in s.inserts():
@@ -691,6 +696,9 @@ def join(project, keys, put, skip=()):
     n = 0
     for (cable, cond), got in ends.items():
         if len(got) != 2 or any((s.id, e.id) in skip for s, e, _t in got):
+            continue
+        if came and len({came.get((s.id, e.id)) for s, e, _t in got} - {None}) == 1 and \
+                all((s.id, e.id) in came for s, e, _t in got):
             continue
         prefixes = [x for x in keys[(cable, cond)] if x != "-"]
         want = name_of(cable, cond)

@@ -256,6 +256,31 @@ class CableNamesTest(unittest.TestCase):
         self.assertFalse((got.get("TAG") or "").strip())
         self.assertEqual(self.s1.entities[loose.id].attrs["TAG"], "W8-" + ms[-1].attrs["COND"])
 
+    def test_two_apart_typed_together_stay_apart(self):
+        # (the nightly, 202612203, step 2491: conductor 3 on two loose markers, one named for
+        # it and one with none, apart; the Cable typed on both: they paired, the one with no
+        # name taking the other's)
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W7")
+        m = self.marks(self.s1)[-1]
+        with self.p.edit("loose") as ed:
+            ed.remove(self.s1, m.id)
+            named = ed.add(self.s1, m.copy(id=None, pos=(2.0, 1.0)))
+            bare = ed.add(self.s1, m.copy(id=None, pos=(2.0, 0.0), attrs=dict(m.attrs, TAG="")))
+        with self.p.edit("its name cleared") as ed:     # (the erase above paired the two)
+            b = self.s1.entities[bare.id]
+            ed.change(self.s1, b.copy(attrs=dict(b.attrs, TAG="")))
+        self.assertFalse((self.s1.entities[bare.id].attrs.get("TAG") or "").strip())
+        pick = [self.s1.entities[named.id], self.s1.entities[bare.id]]
+        self.v.set_selection({e.id for e in pick})
+        self.win.props_fill()
+        fields = props_panel.fields_for(self.win, self.p, self.s1, pick)
+        by_key = {f.key: f for _t, fs in fields for f, _v, _x in fs}
+        self.win.props_apply(by_key["attr_CABLE"], "w8")
+        got = {e.id: (self.s1.entities[e.id].attrs["CABLE"],
+                      (self.s1.entities[e.id].attrs.get("TAG") or "").strip()) for e in pick}
+        self.assertEqual(got, {named.id: ("W8", "W8-" + m.attrs["COND"]), bare.id: ("W8", "")})
+
     def test_a_markers_window_types_its_cable(self):
         from PySide6.QtWidgets import QDialog, QLineEdit
         from unittest import mock
