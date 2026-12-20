@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.40.1
+
+**Fixed**
+- Typing a new Cable on two markers of one conductor that weren't paired (one named, one not) no longer
+  gives the unnamed one a name: they stay as they were.
+
 ## 0.40
 
 **New**
