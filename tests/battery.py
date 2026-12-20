@@ -13760,7 +13760,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         bb = t.extents()
         if t is src_sheet:
             bb = (bb[0], bb[1], max(bb[2], end[0]), bb[3]) if bb else None
-        spot = ((bb[2] if bb else 0.0) + 10.0 * kt, (bb[1] + bb[3]) / 2.0 if bb else 0.0)
+        # (clear of the drawing by more than a click's reach at the view's zoom: zoomed out
+        # to 0.2, 10 inches past the cable's own end was within the pick's 6 pixels of it,
+        # and the command rightly said that is the end the source arrow goes on; seed 10663,
+        # step 1747)
+        reach = 6.0 / max(v.scale, 1e-9)
+        spot = ((bb[2] if bb else 0.0) + max(10.0 * kt, 3.0 * reach),
+                (bb[1] + bb[3]) / 2.0 if bb else 0.0)
         if abs(spot[0]) > FAR or abs(spot[1]) > FAR:
             return
         v.run(C.SignalArrowsCmd)

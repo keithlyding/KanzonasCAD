@@ -547,7 +547,9 @@ def sync_conductors(ed, project, upto=None):
     end lettered 1A, 2A, 1B, 2B, the other numbered 1, 2, 3, 4 by Fan in/out before 0.37.11;
     the numbers typed as letters kept their names, so the ends still didn't pair). upto: only
     ed's first ops so many (those before sync_cable_names: the markers it renamed are
-    pair_left's)."""
+    pair_left's), and no conductor paired that has a marker the later ops changed (an
+    unnamed copy of the jacket's marker, renamed with the jacket, paired with the marker
+    typed; the sweep, 0.40, seed 14101, step 2669)."""
     changed = {}
     touched = {}
     freed = set()
@@ -600,7 +602,11 @@ def sync_conductors(ed, project, upto=None):
     if changed:
         _renumber(ed, project, changed)
     if touched:
-        join(project, touched, lambda s, e: ed.change(s, e))
+        moved = set()
+        if upto is not None:
+            moved = {(op[1], op[2]) for op in ed.ops[upto:] if op[0] == "ent" and
+                     isinstance(op[4], dict) and op[4].get("block") == MARKER}
+        join(project, touched, lambda s, e: ed.change(s, e), moved)
 
 
 def pair_left(ed, project, since):
@@ -663,12 +669,13 @@ def join_waiting(project, put):
     return join(project, keys, put)
 
 
-def join(project, keys, put):
+def join(project, keys, put, skip=()):
     """A cable's conductor shown on exactly two markers, each with no name (a copy pasted:
     a pasted connector's name is cleared) or an automatic name (one of the prefixes given,
     cable-number) that no other marker shares, but not one name, gets its name on both, so the
     two pair as one wire. keys {(cable, conductor): {name prefix}}; put(sheet, marker) puts a
-    renamed marker. Returns how many markers were renamed."""
+    renamed marker; skip {(sheet id, marker id)}: a conductor with one of them is left as it
+    is. Returns how many markers were renamed."""
     names, ends = {}, {}
     for s in project.sheets:
         for e in s.inserts():
@@ -683,7 +690,7 @@ def join(project, keys, put):
                 ends.setdefault(key, []).append((s, e, t))
     n = 0
     for (cable, cond), got in ends.items():
-        if len(got) != 2:
+        if len(got) != 2 or any((s.id, e.id) in skip for s, e, _t in got):
             continue
         prefixes = [x for x in keys[(cable, cond)] if x != "-"]
         want = name_of(cable, cond)

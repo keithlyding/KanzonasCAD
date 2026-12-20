@@ -235,6 +235,27 @@ class CableNamesTest(unittest.TestCase):
         self.assertEqual(got["CABLE"], "W8")
         self.assertFalse((got.get("TAG") or "").strip())
 
+    def test_an_unnamed_marker_renamed_with_its_cable_stays_unnamed(self):
+        # (the sweep, 0.40, seed 14101, step 2669: the jacket's marker of conductor 3 with no
+        # name, a loose one named for it; the Cable typed on the loose one and a marker in
+        # the jacket: the jacket's, renamed with the jacket, paired with the one typed)
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W7")
+        ms = self.marks(self.s1)
+        with self.p.edit("loose") as ed:
+            loose = ed.add(self.s1, ms[-1].copy(id=None, pos=(2.0, 1.0)))
+            ed.change(self.s1, ms[-1].copy(attrs=dict(ms[-1].attrs, TAG="")))
+        pick = [self.s1.entities[ms[0].id], self.s1.entities[loose.id]]
+        self.v.set_selection({e.id for e in pick})
+        self.win.props_fill()
+        fields = props_panel.fields_for(self.win, self.p, self.s1, pick)
+        by_key = {f.key: f for _t, fs in fields for f, _v, _x in fs}
+        self.win.props_apply(by_key["attr_CABLE"], "w8")
+        got = self.s1.entities[ms[-1].id].attrs
+        self.assertEqual(got["CABLE"], "W8")
+        self.assertFalse((got.get("TAG") or "").strip())
+        self.assertEqual(self.s1.entities[loose.id].attrs["TAG"], "W8-" + ms[-1].attrs["COND"])
+
     def test_a_markers_window_types_its_cable(self):
         from PySide6.QtWidgets import QDialog, QLineEdit
         from unittest import mock
