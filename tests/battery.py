@@ -6867,6 +6867,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return e.angle
         if key in ("bold", "italic"):
             # (Dec 14 2026: a text's, multi-line text's or leader's note's)
+            # (the whole text: a note's words of their own style too, every one of them)
+            if getattr(e, "marks", None):
+                return all(key[0] in st for st in BC.note_styles(e))
             return key[0] in e.style
         return UNREAD
 
@@ -6882,7 +6885,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
         props_fill([e.id for e in pick])
         key = rnd.choice(["bold", "italic"])
         letter = key[0]
-        want = not all(letter in e.style for e in pick)
+        def whole(e):
+            # (the whole text: every character, a note's words of their own style too, as the
+            # tick shows it; the sweep, 0.40, seed 14003, step 106: a note's every word made
+            # italic one by one, its own style plain, showed Italic ticked)
+            if getattr(e, "marks", None):
+                return all(letter in st for st in BC.note_styles(e))
+            return letter in e.style
+        want = not all(whole(e) for e in pick)
         before = {e.id: s.entities[e.id].to_dict() for e in pick}
         n_undo = len(p.undo_stack)
         props_set(key, want)
@@ -6901,7 +6911,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert all((letter in st) == want for st in now) and \
                     [other in st for st in now] == [other in st for st in was], \
                     "%s set on a note: its words' styles %r" % (key, BC.note_words(got))
-        if any((letter in e.style) != want for e in pick):
+        if any(s.entities[e.id].to_dict() != before[e.id] for e in pick):
             assert len(p.undo_stack) == n_undo + 1, "Bold or Italic: not one step"
             p.undo()
             assert {e.id: s.entities[e.id].to_dict() for e in pick} == before, \

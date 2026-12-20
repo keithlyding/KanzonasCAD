@@ -7031,9 +7031,6 @@ class _EditContext:
             number_rungs(ed, ed.project)
         from . import fans
         if "insert" in kinds:
-            # a cable's conductor renumbered at one end (0.37.9): its marker at the other end
-            # takes the same number
-            fans.sync_conductors(ed, ed.project)
             # a jacket's Cable renamed: its markers, other jackets and arrows follow; the
             # markers it moved to the new name leave their conductors of the old one, which
             # may pair now (the long battery, 0.38, seed 9981, step 294: renamed on one sheet,
@@ -7042,6 +7039,15 @@ class _EditContext:
             fans.sync_cable_names(ed, ed.project)
             if len(ed.ops) > n:
                 fans.pair_left(ed, ed.project, n)
+            # a cable's conductor renumbered at one end (0.37.9): its marker at the other end
+            # takes the same number. After the jacket's markers follow its new name, counting
+            # only the edit's own changes: before, a loose marker typed to the new name left
+            # its conductor of the old one on the jacket's marker (about to be renamed) and an
+            # unnamed third, which paired, and the third then followed the jacket too (the
+            # sweep, 0.40, seeds 10651 and 14007); with the renamed markers counted, a jacket
+            # renamed paired its marker with an unnamed one of its cable elsewhere (seed
+            # 10651, step 1475)
+            fans.sync_conductors(ed, ed.project, n)
         if "insert" in kinds or "line" in kinds or "polyline" in kinds:
             # a marker whose conductor's line leads into a jacket of another cable takes the
             # jacket's (the owner's CABLE4 markers under the CABLE5 jacket); its old

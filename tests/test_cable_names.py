@@ -197,6 +197,44 @@ class CableNamesTest(unittest.TestCase):
         self.assertEqual({e.attrs["CABLE"] for e in self.marks(s3)}, {"W102"})
         self.assertEqual(self.jacket(s3).attrs["CABLE"], "W102")
 
+    def test_a_marker_left_unnamed_stays_unnamed_when_its_cable_is_typed(self):
+        # (the sweep, 0.40, seeds 10651 and 14007: conductor 1 on three markers, the jacket's,
+        # a loose one of the same name and a loose one with none; the Cable typed on the first
+        # two: the loose named one left conductor 1 of the old cable to the jacket's, not yet
+        # renamed, and the unnamed one, which paired and then followed the jacket, three
+        # markers of one name)
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W7")
+        m = self.marks(self.s1)[0]
+        with self.p.edit("loose") as ed:
+            named = ed.add(self.s1, m.copy(id=None, pos=(2.0, 2.0)))
+            bare = ed.add(self.s1, m.copy(id=None, pos=(2.0, 1.0),
+                                          attrs=dict(m.attrs, TAG="")))
+        self.assertEqual(named.attrs["TAG"], "W7-" + m.attrs["COND"])
+        pick = [self.s1.entities[m.id], self.s1.entities[named.id]]
+        self.v.set_selection({e.id for e in pick})
+        self.win.props_fill()
+        fields = props_panel.fields_for(self.win, self.p, self.s1, pick)
+        by_key = {f.key: f for _t, fs in fields for f, _v, _x in fs}
+        self.win.props_apply(by_key["attr_CABLE"], "w8")
+        self.assertEqual(self.jacket(self.s1).attrs["CABLE"], "W8")
+        self.assertFalse((self.s1.entities[bare.id].attrs.get("TAG") or "").strip())
+
+    def test_a_jacket_renamed_names_no_unnamed_marker_of_its_cable(self):
+        # (seed 10651, step 1475, with the fix above counting the markers the rename moved: a
+        # loose marker of the cable with no name, on conductor 1 with the jacket's, paired
+        # with it when the jacket was renamed)
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W7")
+        m = self.marks(self.s1)[0]
+        with self.p.edit("loose") as ed:
+            bare = ed.add(self.s1, m.copy(id=None, pos=(2.0, 1.0),
+                                          attrs=dict(m.attrs, TAG="")))
+        self.rename(self.s1, self.jacket(self.s1), "W8")
+        got = self.s1.entities[bare.id].attrs
+        self.assertEqual(got["CABLE"], "W8")
+        self.assertFalse((got.get("TAG") or "").strip())
+
     def test_a_markers_window_types_its_cable(self):
         from PySide6.QtWidgets import QDialog, QLineEdit
         from unittest import mock

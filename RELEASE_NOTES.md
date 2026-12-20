@@ -27,6 +27,8 @@ build fails without them.
   are: a tag such as TB908-4 is read as strip and number only when you type it.
 - Words in a note chosen across a line's end, all bold (or italic), are made plain by Ctrl+B
   (or Ctrl+I), not left as they were.
+- Typing a new Cable on a cable's markers no longer gives a name to a loose marker left with
+  none.
 
 ## 0.39.8
 

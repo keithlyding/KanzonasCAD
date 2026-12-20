@@ -3798,12 +3798,18 @@ def stretched_clear_of_pins(project, ed, drag=False):
     stretched wire)."""
     if not drag and not any(old != new for _s, old, new in getattr(ed, "pin_moves", ())):
         return 0
-    changed, wires_ = {}, []
+    changed, wires_, gone = {}, [], {}
     for op in ed.ops:
         if op[0] != "ent":
             continue
         changed.setdefault(op[1], set()).add(op[2])
         a, b = op[3], op[4]
+        if a and b is None and a.get("kind") == "wire":
+            # (a wire the step took away: one a symbol moved off left joined into its other
+            # wire (0.36.x, the old wire healed), the pins on its run already on the circuit;
+            # the long battery, 0.40, seed 10652, step 1754: K12 moved off its rung onto
+            # another wire, its two wires joined through T5's pin 98, on one of them before)
+            gone.setdefault(op[1], []).append([tuple(q) for q in a["points"]])
         if not a or not b or a.get("kind") != "wire" or b.get("kind") != "wire":
             continue
         p0, p1 = [tuple(q) for q in a["points"]], [tuple(q) for q in b["points"]]
@@ -3846,7 +3852,8 @@ def stretched_clear_of_pins(project, ed, drag=False):
                 # is no pin it met, the sweep, 0.34, seed 8305, step 1670: an end dragged off
                 # an overload's L2 on to its T2, through L2)
                 met = on(q, p0, True) or any(
-                    G.dist(q, p0[j]) <= 1e-6 and G.dist(p0[j], p1[j]) <= 1e-6 for j in (0, -1))
+                    G.dist(q, p0[j]) <= 1e-6 and G.dist(p0[j], p1[j]) <= 1e-6 for j in (0, -1)) \
+                    or any(on(q, g, False) for g in gone.get(sid, ()))
                 if on(q, p1, True) and not met and _through_own_terminal(e, q, p0, p1):
                     # (0.36.11: an end on a strip terminal's pin stretched straight on past it,
                     # the terminal's other pin untouched: the bus goes through it, as asked)

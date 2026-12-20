@@ -534,7 +534,7 @@ def unmatched(project, cable):
             sorted((n for n, ms in got.items() if len(ms) > 2), key=key))
 
 
-def sync_conductors(ed, project):
+def sync_conductors(ed, project, upto=None):
     """In edit ed: a marker whose conductor number was changed (the owner, Dec 13 2026: "I
     changed the conductor numbers (to letters) on the source of a cable but they didn't change
     on the destination on another sheet") gives that number to its cable's markers of the old
@@ -545,11 +545,13 @@ def sync_conductors(ed, project):
     waiting at the cable's other end joins it, as do the two left of a conductor when a marker
     is erased (join(): the owner's project, Dec 13 2026, one
     end lettered 1A, 2A, 1B, 2B, the other numbered 1, 2, 3, 4 by Fan in/out before 0.37.11;
-    the numbers typed as letters kept their names, so the ends still didn't pair)."""
+    the numbers typed as letters kept their names, so the ends still didn't pair). upto: only
+    ed's first ops so many (those before sync_cable_names: the markers it renamed are
+    pair_left's)."""
     changed = {}
     touched = {}
     freed = set()
-    for op in ed.ops:
+    for op in ed.ops[:upto]:
         if op[0] == "ent" and op[4] is None and isinstance(op[3], dict) and \
                 op[3].get("block") == MARKER:
             # (one erased can leave its conductor on two markers that don't pair: a third at
