@@ -13,6 +13,7 @@ import json
 import math
 import os
 import string
+import weakref
 
 from . import geometry as G
 
@@ -5481,7 +5482,10 @@ class Sheet:
         # bumped when a block reference or a wire is added, removed or replaced: what reads
         # only those (inserts(), wires(), duplicates) isn't worked out again for a line drawn
         self.net_version = 0
-        self.touched = set()            # ids changed since the screen renderer last looked
+        # (the screen renderers drawing it, each told the ids changed since it last looked:
+        # one set for all, emptied by whichever looked first, left a sheet not shown drawn as
+        # before its changes once a print or a PDF had drawn it; the sweep, 0.40, seed 13902)
+        self.watchers = weakref.WeakSet()
         self.views = set()              # ids of its detail callouts and detail views
 
     # ---- size, border, zones -------------------------------------------------------------
@@ -5655,7 +5659,8 @@ class Sheet:
             self.views.discard(ent.id)
         if isinstance(ent, (Insert, Wire)) or isinstance(old, (Insert, Wire)):
             self.net_version += 1
-        self.touched.add(ent.id)
+        for w in self.watchers:
+            w.changed.add(ent.id)
 
     def _drop(self, eid):
         if eid in self.entities:
@@ -5665,7 +5670,8 @@ class Sheet:
             self.views.discard(eid)
             if isinstance(old, (Insert, Wire)):
                 self.net_version += 1
-            self.touched.add(eid)
+            for w in self.watchers:
+                w.changed.add(eid)
 
     def wires(self):
         """The wires on this sheet (kept per sheet version, as inserts())."""
@@ -6237,7 +6243,6 @@ class Project:
         tb = self.title_block
         for e in default_title_block(tb):
             tb._put(e)
-        tb.touched = set()
 
     def new_sheet_id(self):
         n = self._next_sheet
@@ -6792,7 +6797,6 @@ class Project:
                 e = Entity.from_dict(ed, p.blocks)
                 p.title_block._put(e)
                 p.ensure_layer(e.layer)
-            p.title_block.touched = set()
         else:
             p._default_title_block()
         p.sync_reserve()

@@ -20,6 +20,13 @@ build fails without them.
 **Fixed**
 - Typing a new Cable on markers of a cable name two cables share renames only the markers on
   that sheet, as renaming its jacket does, not the other cable's markers on other sheets.
+- A sheet you weren't looking at, changed (by renumbering, for one) and then printed or saved
+  as PDF, is drawn with its changes when you go to it, not as it was before them.
+- A DIN rail drawn behind parts is drawn again whenever a part over it moves.
+- Changing anything else in a terminal's attributes window keeps its tag and number as they
+  are: a tag such as TB908-4 is read as strip and number only when you type it.
+- Words in a note chosen across a line's end, all bold (or italic), are made plain by Ctrl+B
+  (or Ctrl+I), not left as they were.
 
 ## 0.39.8
 

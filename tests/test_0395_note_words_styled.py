@@ -118,6 +118,20 @@ class InTheApp(unittest.TestCase):
         self.v.project.undo()
         self.assertEqual(words(self.now()), [("MTR1", "b")])
 
+    def test_words_all_bold_across_a_line_end_made_plain(self):
+        # (a line's end has no style of its own: words chosen across lines, all bold, are made
+        # plain by Ctrl+B, not left bold; the sweep, 0.40, seed 13901, step 1022)
+        b = self.box()
+        self.choose(b, 11, 18)
+        QTest.keyClick(b, Qt.Key_B, Qt.ControlModifier)
+        self.v.in_place.finish(True)
+        self.assertEqual(words(self.now()), [("MTR1", "b"), ("runs", "b"), ("at", "b")])
+        b = self.box()
+        self.choose(b, 11, 18)
+        QTest.keyClick(b, Qt.Key_B, Qt.ControlModifier)
+        self.v.in_place.finish(True)
+        self.assertEqual(words(self.now()), [("MTR1", "b")])
+
     def test_shown_as_drawn_and_kept_as_it_was_by_esc(self):
         b = self.box()
         c = b.textCursor()

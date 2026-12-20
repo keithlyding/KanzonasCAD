@@ -173,17 +173,24 @@ def number_taken(project, fp, tag, num, skip=None):
     return held(project, fp, tag, skip).get((num or "").strip().upper(), [])
 
 
-def typed_terminal(project, ins, attrs):
+def typed_terminal(project, ins, attrs, again=False):
     """attrs of a terminal (a schematic one, or a terminal block's footprint) whose Tag was
     typed as its strip's tag and number, TB901-1: its tag TB901 and its Terminal number 1 (the
     strip's tag alone, TB901, with no number: the strip's next, next_number),
     linked to the Terminal strip TB901 when there is one (the owner, Nov 30 2026: "TB901-1"
-    typed as a terminal's tag made a strip of its own); any other attrs as they are."""
+    typed as a terminal's tag made a strip of its own); any other attrs as they are. A tag
+    not typed anew (the terminal's own) is left as it is, unless again (fpnumber's dashed
+    tags read as strip and number)."""
     from .panelwiring import terminal_block
     typed = (attrs.get("TAG") or "").strip()
     d = getattr(ins, "defn", None)
     fp = d is not None and d.kind == "footprint" and terminal_block(d)
     if not fp and not (d is not None and d.kind == "symbol" and pull.is_terminal(ins)):
+        return attrs
+    if not again and typed.upper() == (getattr(ins, "attrs", {}).get("TAG") or "").strip().upper():
+        # (its attributes window or Properties panel answered with the tag it had: its number
+        # kept, not read again from the tag, 484.75,-242's 2 made 242 when only its torque
+        # specs were changed; the sweep, 0.40, seed 13906, step 809)
         return attrs
     got = split_typed(project, typed)
     if got is None:

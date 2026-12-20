@@ -265,7 +265,10 @@ def toggle_style(box, key, base_bold, base_italic):
     else:
         a, b = c.selectionStart(), c.selectionEnd()
         styles = char_styles_of(box, base_bold, base_italic)[a:b]
-        on = not all(key in st for st in styles)
+        # (a line's end has no style of its own, the note's: words chosen across lines, all
+        # bold, are made plain; the sweep, 0.40, seed 13901, step 1022)
+        chars = box.toPlainText()[a:b]
+        on = not all(key in st for st, ch in zip(styles, chars) if ch != "\n")
     if key == "b":
         f.setFontWeight(QFont.Bold if on else QFont.Normal)
     else:

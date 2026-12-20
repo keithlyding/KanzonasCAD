@@ -70,6 +70,28 @@ class StripNextNumberTest(unittest.TestCase):
                 ed.change(sh, e)
         self.assertEqual(self.s.entities[self.new.id].attrs.get("TERM"), "11")
 
+    def test_a_tag_not_typed_again_keeps_its_number(self):
+        """(the sweep, 0.40, seed 13906, step 809: a terminal tagged 484.75,-242, number 2,
+        given torque specs in its attributes window, became 484.75, number 242; one tagged
+        TB901-3 with no number of its own asked about TB901's 3) Its tag as it was: its
+        number and tag kept, nothing asked; typed anew, read as strip and number still."""
+        from kanzonascad import torque
+        with self.p.edit("tags") as ed:
+            a = ed.add(self.s, M.Insert(self.term.name, (8.0, 5.0), 0.0, 1.0, False,
+                                        {"TAG": "484.75,-242", "TERM": "2"},
+                                        self.p.blocks[self.term.name], 0.1))
+            b = ed.add(self.s, M.Insert(self.term.name, (8.0, 4.0), 0.0, 1.0, False,
+                                        {"TAG": "TB901-3"}, self.p.blocks[self.term.name], 0.1))
+        rows = [{"pins": "", "min": 0.5, "max": None, "unit": "Nm", "note": ""}]
+        for e in (a, b):
+            cur = self.s.entities[e.id]
+            got = self.win.attribute_changes(self.p, self.s, cur, torque.written(cur.attrs, rows),
+                                             {})
+            self.assertEqual(len(got), 1)
+            self.assertEqual({k: v for k, v in got[0][1].attrs.items() if k != torque.KEY},
+                             cur.attrs)
+        self.assertEqual(self.typed("TB901-15")["TERM"], "15")
+
 
 if __name__ == "__main__":
     unittest.main()

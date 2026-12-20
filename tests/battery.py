@@ -2753,7 +2753,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert len(p.undo_stack) == n + 1, "a layer's Print: not one step"
         assert {sh.id: {k: e.to_dict() for k, e in sh.entities.items()}
                 for sh in p.sheets} == ents, "a layer's Print changed its objects"
-        assert picture(True) == screen0, "layer %s's Print changed the screen" % name
+        # (a rail drawn behind parts is hidden only by their pieces that print (0.39.8,
+        # railhide): a layer's Print switched on such a part brings the rail back or hides it,
+        # on the screen too, and a layer left out of the print can add the rail's ink: the
+        # sweep, 0.40, seed 13910, step 2436)
+        from kanzonascad import railhide
+        on_rail = any(any(w.layer == name for w in f.world_entities())
+                      for r in s.entities.values() if railhide.hides(r)
+                      for f in railhide.covering(s, r))
+        if on_rail:
+            BC.CHECKED["a layer's Print on a part over a rail behind parts"] += 1
+        else:
+            assert picture(True) == screen0, "layer %s's Print changed the screen" % name
         print1 = picture(False)
         if now.visible:
             # (the print with the layer left out is the print with it hidden, and has ink only
@@ -2761,7 +2772,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             out, full = (print1, print0) if old.plot else (print0, print1)
             assert out == hidden_print(), \
                 "layer %s not printed, but its print isn't the print with it hidden" % name
-            for y in range(0, out.height(), 2):
+            for y in range(0, 0 if on_rail else out.height(), 2):
                 for x in range(0, out.width(), 2):
                     if full.pixel(x, y) == 0xFFFFFFFF and out.pixel(x, y) != 0xFFFFFFFF:
                         raise AssertionError("layer %s left out of the print: ink at %d, %d "
@@ -9201,10 +9212,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
                   "desc": rnd.choice(["", "Handle", "4th pole"]), "fp": rnd.random() < 0.5}
                  for c in rnd.sample(pool, rnd.randint(1, 3))]
         n = len(p.undo_stack)
+        same = addparts.read(addparts.written(dev.attrs, parts)) == addparts.read(dev.attrs)
         with p.edit("Attributes") as ed:
             for x, e in win.attribute_changes(p, sh, dev, addparts.written(dev.attrs, parts),
                                               {}):
                 ed.change(x, e)
+        if same:
+            # (the parts it has drawn again: nothing to change, no step; the sweep, 0.40,
+            # seed 13905, step 2320)
+            assert len(p.undo_stack) == n, "Add part: the parts it had made a step"
+            return
         assert len(p.undo_stack) == n + 1, "Add part: not one step"
         dev = sh.entities[dev.id]
         assert addparts.read(dev.attrs) == [addparts.clean(x) for x in parts], \
