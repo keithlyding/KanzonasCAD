@@ -325,6 +325,6 @@ def convert_dashed(ed, project, found):
         attrs = dict(e.attrs)
         if k > 1:
             attrs.pop("TERMS", None)        # (its poles counting on from num)
-        ed.change(s, e.copy(attrs=strips.typed_terminal(project, e, attrs)))
+        ed.change(s, e.copy(attrs=strips.typed_terminal(project, e, attrs, again=True)))
         done.append(e)
     return done, clashes

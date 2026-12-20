@@ -6,6 +6,30 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.40
+
+**New**
+- Torque specs: a part in your library can carry the torque its terminals are tightened to,
+  a value or a range for each set of terminals, with a note for a wire size or ferrule. Type
+  it in N·m or lb-in and the other fills itself in; both are always shown.
+- Devices placed or assigned with the part get its specs. Change them on one device in its
+  attributes window without changing the part, and Use the part's puts them back.
+- Torque specifications... (Reports menu) lists every part's specs with its devices' tags,
+  saves it as CSV or Excel, and Report sheet... draws it on sheets of the project.
+
+**Fixed**
+- Typing a new Cable on markers of a cable name two cables share renames only the markers on
+  that sheet, as renaming its jacket does, not the other cable's markers on other sheets.
+- A sheet you weren't looking at, changed (by renumbering, for one) and then printed or saved
+  as PDF, is drawn with its changes when you go to it, not as it was before them.
+- A DIN rail drawn behind parts is drawn again whenever a part over it moves.
+- Changing anything else in a terminal's attributes window keeps its tag and number as they
+  are: a tag such as TB908-4 is read as strip and number only when you type it.
+- Words in a note chosen across a line's end, all bold (or italic), are made plain by Ctrl+B
+  (or Ctrl+I), not left as they were.
+- Typing a new Cable on a cable's markers no longer gives a name to a loose marker left with
+  none.
+
 ## 0.39.8
 
 **New**

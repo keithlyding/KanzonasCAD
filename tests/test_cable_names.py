@@ -75,6 +75,25 @@ class CableNamesTest(unittest.TestCase):
             self.assertEqual(self.jacket(s).attrs["CABLE"], "CABLE4")
         self.assertEqual([x for x in checks.run(self.p) if x.check == "dup_cables"], [])
 
+    def test_a_shared_name_typed_on_markers_renames_their_sheet_only(self):
+        # (the sweep, 0.40, seeds 13705 and 13709: markers out of their jacket typed with the
+        # jacket in one step took the new name first, so the name counted as it was after the
+        # step looked like one cable's, and the other cables' markers on other sheets were
+        # renamed too)
+        s3 = self.p.make_sheet("Box")
+        with self.p.edit("sheet") as ed:
+            ed.add_sheet(s3, 2)
+        for s, tag in ((self.s1, "LTA"), (self.s2, "LTB"), (s3, "LTC")):
+            self.v.show_sheet(s.id)
+            self.fan(self.lights(s, tag), (8.0, 7.5), "CABLE4")
+        with self.p.edit("Properties") as ed:
+            for e in self.marks(s3) + [self.jacket(s3)]:
+                ed.change(s3, e.copy(attrs=dict(e.attrs, CABLE="CABLE5")))
+        self.assertEqual({e.attrs["CABLE"] for e in self.marks(s3)}, {"CABLE5"})
+        for s in (self.s1, self.s2):
+            self.assertEqual({e.attrs["CABLE"] for e in self.marks(s)}, {"CABLE4"})
+            self.assertEqual(self.jacket(s).attrs["CABLE"], "CABLE4")
+
     def box_sheet(self):
         """W101 from sheet 1 to sheet 2, and a third sheet with cable W102 fanned out."""
         self.carry()                                       # (W101: sheet 1 to sheet 2)
@@ -177,6 +196,65 @@ class CableNamesTest(unittest.TestCase):
         self.p.undo()
         self.assertEqual({e.attrs["CABLE"] for e in self.marks(s3)}, {"W102"})
         self.assertEqual(self.jacket(s3).attrs["CABLE"], "W102")
+
+    def test_a_marker_left_unnamed_stays_unnamed_when_its_cable_is_typed(self):
+        # (the sweep, 0.40, seeds 10651 and 14007: conductor 1 on three markers, the jacket's,
+        # a loose one of the same name and a loose one with none; the Cable typed on the first
+        # two: the loose named one left conductor 1 of the old cable to the jacket's, not yet
+        # renamed, and the unnamed one, which paired and then followed the jacket, three
+        # markers of one name)
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W7")
+        m = self.marks(self.s1)[0]
+        with self.p.edit("loose") as ed:
+            named = ed.add(self.s1, m.copy(id=None, pos=(2.0, 2.0)))
+            bare = ed.add(self.s1, m.copy(id=None, pos=(2.0, 1.0),
+                                          attrs=dict(m.attrs, TAG="")))
+        self.assertEqual(named.attrs["TAG"], "W7-" + m.attrs["COND"])
+        pick = [self.s1.entities[m.id], self.s1.entities[named.id]]
+        self.v.set_selection({e.id for e in pick})
+        self.win.props_fill()
+        fields = props_panel.fields_for(self.win, self.p, self.s1, pick)
+        by_key = {f.key: f for _t, fs in fields for f, _v, _x in fs}
+        self.win.props_apply(by_key["attr_CABLE"], "w8")
+        self.assertEqual(self.jacket(self.s1).attrs["CABLE"], "W8")
+        self.assertFalse((self.s1.entities[bare.id].attrs.get("TAG") or "").strip())
+
+    def test_a_jacket_renamed_names_no_unnamed_marker_of_its_cable(self):
+        # (seed 10651, step 1475, with the fix above counting the markers the rename moved: a
+        # loose marker of the cable with no name, on conductor 1 with the jacket's, paired
+        # with it when the jacket was renamed)
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W7")
+        m = self.marks(self.s1)[0]
+        with self.p.edit("loose") as ed:
+            bare = ed.add(self.s1, m.copy(id=None, pos=(2.0, 1.0),
+                                          attrs=dict(m.attrs, TAG="")))
+        self.rename(self.s1, self.jacket(self.s1), "W8")
+        got = self.s1.entities[bare.id].attrs
+        self.assertEqual(got["CABLE"], "W8")
+        self.assertFalse((got.get("TAG") or "").strip())
+
+    def test_an_unnamed_marker_renamed_with_its_cable_stays_unnamed(self):
+        # (the sweep, 0.40, seed 14101, step 2669: the jacket's marker of conductor 3 with no
+        # name, a loose one named for it; the Cable typed on the loose one and a marker in
+        # the jacket: the jacket's, renamed with the jacket, paired with the one typed)
+        self.v.show_sheet(self.s1.id)
+        self.fan(self.lights(self.s1, "LTA"), (8.0, 7.5), "W7")
+        ms = self.marks(self.s1)
+        with self.p.edit("loose") as ed:
+            loose = ed.add(self.s1, ms[-1].copy(id=None, pos=(2.0, 1.0)))
+            ed.change(self.s1, ms[-1].copy(attrs=dict(ms[-1].attrs, TAG="")))
+        pick = [self.s1.entities[ms[0].id], self.s1.entities[loose.id]]
+        self.v.set_selection({e.id for e in pick})
+        self.win.props_fill()
+        fields = props_panel.fields_for(self.win, self.p, self.s1, pick)
+        by_key = {f.key: f for _t, fs in fields for f, _v, _x in fs}
+        self.win.props_apply(by_key["attr_CABLE"], "w8")
+        got = self.s1.entities[ms[-1].id].attrs
+        self.assertEqual(got["CABLE"], "W8")
+        self.assertFalse((got.get("TAG") or "").strip())
+        self.assertEqual(self.s1.entities[loose.id].attrs["TAG"], "W8-" + ms[-1].attrs["COND"])
 
     def test_a_markers_window_types_its_cable(self):
         from PySide6.QtWidgets import QDialog, QLineEdit

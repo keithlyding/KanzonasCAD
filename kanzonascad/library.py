@@ -56,7 +56,7 @@ def safe_name(name):
 
 class Part:
     FIELDS = ("manufacturer", "catalog", "description", "symbol", "footprint", "notes",
-              "contacts", "extras")
+              "contacts", "extras", "torque")
 
     def __init__(self, id=None, builtin=False, **kw):
         self.id = id or uuid.uuid4().hex[:12]
@@ -104,6 +104,9 @@ class Part:
         got = addparts.written({}, addparts.read({addparts.KEY: self.extras}))
         if got:
             out.update(got)
+        # (its torque specs, the master each device copies and can change: torque.py)
+        from . import torque
+        out.update(torque.written({}, torque.read({torque.KEY: self.torque})))
         return out
 
 

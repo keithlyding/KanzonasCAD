@@ -654,7 +654,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
               "its taps (-1, -2...) one terminal, bridged by jumpers (save as CSV)")
         A("report_sheet", "Report s&heet...", lambda: self.report_sheet(), icon="bom",
           label="Report sheet",
-          tip="A report (bill of materials, wire list, terminals, pull list, panel materials) "
+          tip="A report (bill of materials, wire list, terminals, pull list, panel materials, "
+              "torque specs) "
               "drawn as a table on sheets of the project, so it prints with the drawings")
         A("report_update", "Update report sheets", lambda: self.update_report_sheets(),
           icon="bom", label="Update reports",
@@ -669,6 +670,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
           tip="The schematic devices no panel footprint stands for yet (contacts, drawing aids, "
               "devices in the field and those ticked No footprint needed left out): "
               "double-click one to go to it; save as CSV or Excel")
+        A("torque", "&Torque specifications...", self.show_torque, icon="torque",
+          label="Torque",
+          tip="Each part's terminal torque specs in N\u00b7m and lb-in, its devices' tags "
+              "together: copied from the part, changed on a device in its attributes window "
+              "(save as CSV or Excel)")
         A("materials", "Panel &materials...", self.show_materials, icon="materials",
           label="Materials",
           tip="The DIN rail and wire duct this project takes: lengths, stock pieces and cuts "
@@ -973,7 +979,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 ("&Terminals", ("terminal_strips", "term_fp_num", "term_junctions", None,
                                 "terminal_plan", "terminal_count", "terminal_list",
                                 "terminal_labels")),
-                ("&Reports", ("bom", "materials", "missing_fp", None, "cables", "wire_list",
+                ("&Reports", ("bom", "materials", "missing_fp", "torque", None, "cables",
+                              "wire_list",
                               "wiring_list", None, "report_sheet", "report_update"))):
             m = mb.addMenu(title)
             for k in keys:
@@ -1136,7 +1143,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             # (Terminal strips: on the Panel tab, as AutoCAD Electrical's terminal strip editor)
             ("Terminals", "large", [a["terminal_strips"], a["term_fp_num"],
                                     a["terminal_labels"]]),
-            ("Reports", "large", [a["materials"], a["missing_fp"], a["wiring_list"]]),
+            ("Reports", "large", [a["materials"], a["missing_fp"], a["torque"],
+                                  a["wiring_list"]]),
             ("Parts", "small", [a["new_part"], a["assign_part"], a["save_as_part"]]),
             ("Layers", "small", [self.panel_layer_box, self.panel_layer_states, a["layers"],
                                  a["object_color"], a["lay_off"], a["lay_on"]]),
@@ -1161,7 +1169,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                                   split_button([a["wire_list"], a["wiring_list"]]),
                                   split_button([a["terminal_list"], a["terminal_plan"],
                                                 a["terminal_count"]]),
-                                  a["materials"], a["missing_fp"], a["check_project"],
+                                  a["materials"], a["missing_fp"], a["torque"],
+                                  a["check_project"],
                                   # (the owner, Dec 3 2026: looked for the table of contents
                                   # on the ribbon and didn't find it; Update report sheets on
                                   # its menu)
@@ -4555,6 +4564,21 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         k = s.k()
         v.zoom_to(e.bbox(), (8.0 * k, 6.0 * k))
 
+    def show_torque(self):
+        v = self.view()
+        if v is None:
+            return
+        from . import torque
+        head, rows = torque.table(v.project)
+        dialogs.report_dialog(self, "Torque specifications", head, rows, self._last_dir(),
+                              "torque specifications.csv",
+                              "No torque specs yet: give a part its torque specs (Library "
+                              "panel, Parts, Edit part...) and place or assign it, or type "
+                              "them in a device's attributes window.",
+                              "Each part's torque specs, a line per spec, in N\u00b7m and "
+                              "lb-in: its devices with the same specs together (TB1-1 to "
+                              "TB1-12). Report sheet... draws it on sheets of the project.")
+
     def show_materials(self):
         v = self.view()
         if v is None:
@@ -5702,7 +5726,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                   "schematic_settings", "panel_settings", "object_color", "renumber",
                   "update_numbers", "lock_numbers", "num_source", "sig_arrows", "fan", "cable_mark", "stretch",
                   "xref_update", "xref_freeze", "xref_auto", "dim_linear", "dim_aligned", "dim_units", "leader", "leader_add", "leader_remove", "hatch", "mtext", "use_tb",
-                  "rail", "duct", "jumper", "materials", "missing_fp", "bom", "cables", "wire_list", "terminal_list", "terminal_strips", "terminal_plan", "terminal_count", "wiring_list", "attr_vis", "wire_cross", "lay_off", "lay_iso", "lay_on",
+                  "rail", "duct", "jumper", "materials", "missing_fp", "torque", "bom", "cables", "wire_list", "terminal_list", "terminal_strips", "terminal_plan", "terminal_count", "wiring_list", "attr_vis", "wire_cross", "lay_off", "lay_iso", "lay_on",
                   "lay_lock", "lay_unlock",
                   "line", "polyline", "rect", "circle", "circle_d", "circle_2p", "circle_3p",
                   "circle_ttr", "arc", "text", "move", "copy", "rotate",

@@ -13,6 +13,7 @@ import json
 import math
 import os
 import string
+import weakref
 
 from . import geometry as G
 
@@ -4067,7 +4068,7 @@ def footprint_attrs(defn):
 
 _NOT_SHOWN = {"TAG", "DEV", "PARENT", "TAG_LOCK", "XREF", "XDEV", "FROM", "TAGLINK", "PART",
               "SLOT", "NO_FP", "STRIPGRP", "PINS_TYPED", "PINS", "CONTACTS", "ADDPARTS",
-              "ADDON"}
+              "ADDON", "TORQUE"}
 
 
 def symbol_extras(ins):
@@ -5481,7 +5482,10 @@ class Sheet:
         # bumped when a block reference or a wire is added, removed or replaced: what reads
         # only those (inserts(), wires(), duplicates) isn't worked out again for a line drawn
         self.net_version = 0
-        self.touched = set()            # ids changed since the screen renderer last looked
+        # (the screen renderers drawing it, each told the ids changed since it last looked:
+        # one set for all, emptied by whichever looked first, left a sheet not shown drawn as
+        # before its changes once a print or a PDF had drawn it; the sweep, 0.40, seed 13902)
+        self.watchers = weakref.WeakSet()
         self.views = set()              # ids of its detail callouts and detail views
 
     # ---- size, border, zones -------------------------------------------------------------
@@ -5655,7 +5659,8 @@ class Sheet:
             self.views.discard(ent.id)
         if isinstance(ent, (Insert, Wire)) or isinstance(old, (Insert, Wire)):
             self.net_version += 1
-        self.touched.add(ent.id)
+        for w in self.watchers:
+            w.changed.add(ent.id)
 
     def _drop(self, eid):
         if eid in self.entities:
@@ -5665,7 +5670,8 @@ class Sheet:
             self.views.discard(eid)
             if isinstance(old, (Insert, Wire)):
                 self.net_version += 1
-            self.touched.add(eid)
+            for w in self.watchers:
+                w.changed.add(eid)
 
     def wires(self):
         """The wires on this sheet (kept per sheet version, as inserts())."""
@@ -6237,7 +6243,6 @@ class Project:
         tb = self.title_block
         for e in default_title_block(tb):
             tb._put(e)
-        tb.touched = set()
 
     def new_sheet_id(self):
         n = self._next_sheet
@@ -6792,7 +6797,6 @@ class Project:
                 e = Entity.from_dict(ed, p.blocks)
                 p.title_block._put(e)
                 p.ensure_layer(e.layer)
-            p.title_block.touched = set()
         else:
             p._default_title_block()
         p.sync_reserve()
@@ -7027,9 +7031,6 @@ class _EditContext:
             number_rungs(ed, ed.project)
         from . import fans
         if "insert" in kinds:
-            # a cable's conductor renumbered at one end (0.37.9): its marker at the other end
-            # takes the same number
-            fans.sync_conductors(ed, ed.project)
             # a jacket's Cable renamed: its markers, other jackets and arrows follow; the
             # markers it moved to the new name leave their conductors of the old one, which
             # may pair now (the long battery, 0.38, seed 9981, step 294: renamed on one sheet,
@@ -7038,6 +7039,15 @@ class _EditContext:
             fans.sync_cable_names(ed, ed.project)
             if len(ed.ops) > n:
                 fans.pair_left(ed, ed.project, n)
+            # a cable's conductor renumbered at one end (0.37.9): its marker at the other end
+            # takes the same number. After the jacket's markers follow its new name, counting
+            # only the edit's own changes: before, a loose marker typed to the new name left
+            # its conductor of the old one on the jacket's marker (about to be renamed) and an
+            # unnamed third, which paired, and the third then followed the jacket too (the
+            # sweep, 0.40, seeds 10651 and 14007); with the renamed markers counted, a jacket
+            # renamed paired its marker with an unnamed one of its cable elsewhere (seed
+            # 10651, step 1475)
+            fans.sync_conductors(ed, ed.project, n)
         if "insert" in kinds or "line" in kinds or "polyline" in kinds:
             # a marker whose conductor's line leads into a jacket of another cable takes the
             # jacket's (the owner's CABLE4 markers under the CABLE5 jacket); its old

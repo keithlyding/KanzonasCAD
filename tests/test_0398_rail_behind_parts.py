@@ -137,6 +137,26 @@ class RailBehindPartsTest(unittest.TestCase):
         ren._refresh()
         self.assertEqual(drawn(ren, r.id), whole)
 
+    def test_drawn_again_when_a_part_made_later_has_an_old_ones_id(self):
+        """(the sweep, 0.40, seeds 13902 and 13903: the parts over a rail were known by their
+        id(), which a part made later has once the one drawn with is gone: the rail left
+        drawn as before the part moved) Every id() alike here, as after such a reuse: the
+        rail is drawn as a fresh renderer draws it."""
+        from unittest import mock
+        r = rail()
+        d = body()
+        ins = M.Insert(d.name, (5, 0), defn=d, layer="PANEL")
+        p, s = project_with(r, ins, filler=300)
+        ren = R.SheetRenderer(p, s)
+        with mock.patch.object(R, "id", lambda _o: 0, create=True):
+            ren._refresh()
+            with p.edit("move") as ed:
+                ed.change(s, ins.copy(pos=[0, 0]))
+            ren._refresh()
+        fresh = R.SheetRenderer(p, s)
+        fresh._refresh()
+        self.assertEqual(drawn(ren, r.id), drawn(fresh, r.id))
+
     def test_older_rails_are_drawn_whole_new_ones_hide(self):
         self.assertFalse(RH.hides(rail(hide=False)))
         from kanzonascad import commands as C

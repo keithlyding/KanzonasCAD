@@ -534,7 +534,7 @@ def unmatched(project, cable):
             sorted((n for n, ms in got.items() if len(ms) > 2), key=key))
 
 
-def sync_conductors(ed, project):
+def sync_conductors(ed, project, upto=None):
     """In edit ed: a marker whose conductor number was changed (the owner, Dec 13 2026: "I
     changed the conductor numbers (to letters) on the source of a cable but they didn't change
     on the destination on another sheet") gives that number to its cable's markers of the old
@@ -545,11 +545,15 @@ def sync_conductors(ed, project):
     waiting at the cable's other end joins it, as do the two left of a conductor when a marker
     is erased (join(): the owner's project, Dec 13 2026, one
     end lettered 1A, 2A, 1B, 2B, the other numbered 1, 2, 3, 4 by Fan in/out before 0.37.11;
-    the numbers typed as letters kept their names, so the ends still didn't pair)."""
+    the numbers typed as letters kept their names, so the ends still didn't pair). upto: only
+    ed's first ops so many (those before sync_cable_names: the markers it renamed are
+    pair_left's), and no conductor paired that has a marker the later ops changed (an
+    unnamed copy of the jacket's marker, renamed with the jacket, paired with the marker
+    typed; the sweep, 0.40, seed 14101, step 2669)."""
     changed = {}
     touched = {}
     freed = set()
-    for op in ed.ops:
+    for op in ed.ops[:upto]:
         if op[0] == "ent" and op[4] is None and isinstance(op[3], dict) and \
                 op[3].get("block") == MARKER:
             # (one erased can leave its conductor on two markers that don't pair: a third at
@@ -598,7 +602,11 @@ def sync_conductors(ed, project):
     if changed:
         _renumber(ed, project, changed)
     if touched:
-        join(project, touched, lambda s, e: ed.change(s, e))
+        moved = set()
+        if upto is not None:
+            moved = {(op[1], op[2]) for op in ed.ops[upto:] if op[0] == "ent" and
+                     isinstance(op[4], dict) and op[4].get("block") == MARKER}
+        join(project, touched, lambda s, e: ed.change(s, e), moved)
 
 
 def pair_left(ed, project, since):
@@ -661,12 +669,13 @@ def join_waiting(project, put):
     return join(project, keys, put)
 
 
-def join(project, keys, put):
+def join(project, keys, put, skip=()):
     """A cable's conductor shown on exactly two markers, each with no name (a copy pasted:
     a pasted connector's name is cleared) or an automatic name (one of the prefixes given,
     cable-number) that no other marker shares, but not one name, gets its name on both, so the
     two pair as one wire. keys {(cable, conductor): {name prefix}}; put(sheet, marker) puts a
-    renamed marker. Returns how many markers were renamed."""
+    renamed marker; skip {(sheet id, marker id)}: a conductor with one of them is left as it
+    is. Returns how many markers were renamed."""
     names, ends = {}, {}
     for s in project.sheets:
         for e in s.inserts():
@@ -681,7 +690,7 @@ def join(project, keys, put):
                 ends.setdefault(key, []).append((s, e, t))
     n = 0
     for (cable, cond), got in ends.items():
-        if len(got) != 2:
+        if len(got) != 2 or any((s.id, e.id) in skip for s, e, _t in got):
             continue
         prefixes = [x for x in keys[(cable, cond)] if x != "-"]
         want = name_of(cable, cond)
@@ -938,9 +947,26 @@ def sync_cable_names(ed, project):
     if not renamed:
         return
     from .wirenums import ARROWS
+    # (each marker's attributes as they were before this edit: a marker whose Cable was typed
+    # renames its jacket in the same edit, and counted as it is now it was no longer the old
+    # cable's, so a name two cables share read as one cable's and the other cable's markers
+    # on other sheets were renamed too; the sweep, 0.40, seeds 13705 and 13709)
+    was = {}
+    for op in ed.ops:
+        if op[0] == "ent" and isinstance(op[3], dict) and op[3].get("block") == MARKER:
+            was.setdefault((op[1], op[2]), op[3].get("attrs") or {})
     for sid, old, new in renamed:
-        conds = markers(project).get(old, {})
-        shared = any(len(got) > 2 for got in conds.values())
+        conds = {}
+        for s in project.sheets:
+            for e in s.inserts():
+                if e.block != MARKER:
+                    continue
+                a = was.get((s.id, e.id), e.attrs)
+                n = (a.get("COND") or "").strip()
+                if (a.get("CABLE") or "").strip().upper() == old and n and \
+                        (a.get("TAG") or "").strip():
+                    conds[n] = conds.get(n, 0) + 1
+        shared = any(got > 2 for got in conds.values())
         sheets = [project.sheet_by_id(sid)] if shared else list(project.sheets)
         for s in sheets:
             if s is None:

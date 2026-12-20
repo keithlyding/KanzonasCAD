@@ -3,7 +3,7 @@
 The painter's transform maps drawing inches (y up) to device pixels; everything here is in
 drawing units. Entities are drawn as a few QPainterPaths per color, built once and kept in
 chunks of ids: a change rebuilds only the chunks it touched, so editing a big sheet doesn't
-rebuild every path (see Sheet.touched).
+rebuild every path (see Sheet.watchers).
 
 Text is kept as (placement, string) items and drawn on screen with QPainter.drawText, which
 draws from Qt's cache of each letter's picture at that size: filling the outlines of a sheet's
@@ -404,6 +404,8 @@ class SheetRenderer:
         # (a print or a PDF: the layers whose Print is off left out, Layer.printed)
         self.printing = printing
         self.chunks = {}
+        self.changed = set()            # (ids changed since it last looked: Sheet.watchers)
+        sheet.watchers.add(self)
         self._sig = None
         self._frame = None
         self._frame_sig = None
@@ -420,7 +422,7 @@ class SheetRenderer:
         self._values = None
         self._shown = {}                # id: (entity, values signature, filled copy)
         # DIN rails hidden behind parts (railhide): {rail id: (rail, the footprints over it
-        # when drawn)}, drawn again when those change; {footprint id: (it, outline)}
+        # when drawn, with their blocks)}, drawn again when those change; {footprint id: (it, outline)}
         self._rails = {}
         self._outlines = {}
         # (an exported PDF: pdf_forms.Forms, each block's lines written once; else None)
@@ -487,20 +489,20 @@ class SheetRenderer:
             self.chunks.clear()
             self.field_ids = set()
             self._field_chunks = set()
-            s.touched = set()
+            self.changed = set()
             keys = {eid // CHUNK for eid in s.entities}
             self._rails = {}
             self._outlines = {}
         else:
-            keys = {eid // CHUNK for eid in s.touched}
-            s.touched = set()
+            keys = {eid // CHUNK for eid in self.changed}
+            self.changed = set()
             if keys and self._rails:
                 # (a part moved onto, off or along a rail drawn behind parts: the rail is in
                 # a chunk of its own, drawn again here)
                 for rid, (rail, sig) in list(self._rails.items()):
                     if rid // CHUNK in keys:
                         continue
-                    if s.entities.get(rid) is not rail or self._cover_sig(rail) != sig:
+                    if s.entities.get(rid) is not rail or not self._same_cover(rail, sig):
                         keys.add(rid // CHUNK)
         if self._field_chunks:
             vs = tuple(sorted(self.values().items()))
@@ -564,16 +566,21 @@ class SheetRenderer:
             self._frame = (lines, texts, tb)
         return self._frame
 
-    def _cover_sig(self, rail):
-        return tuple(sorted((f.id, id(f), id(f.defn))
-                            for f in railhide.covering(self.sheet, rail)))
+    def _same_cover(self, rail, was):
+        """Are the footprints over the rail those it was drawn with (was: (footprint, its
+        block) pairs, kept so: by the objects themselves, not their id(), which a footprint
+        made later can have once the one drawn with is gone, its rail left drawn as before;
+        the sweep, 0.40, seeds 13902 and 13903)?"""
+        now = railhide.covering(self.sheet, rail)
+        return len(now) == len(was) and all(
+            f is g and f.defn is d for f, (g, d) in zip(sorted(now, key=lambda f: f.id), was))
 
     def _rail_shown(self, rail):
         """A rail drawn behind parts: its pieces outside their outlines (railhide)."""
         layers = self.project.layers
         cover = railhide.covering(self.sheet, rail)
-        self._rails[rail.id] = (rail, tuple(sorted((f.id, id(f), id(f.defn))
-                                                   for f in cover)))
+        self._rails[rail.id] = (rail, tuple((f, f.defn) for f in sorted(cover,
+                                                                        key=lambda f: f.id)))
 
         def counts(name):
             lay = layers.get(name)

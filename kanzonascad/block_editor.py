@@ -195,7 +195,6 @@ def open_block(defn):
                    layer=LAYER_RAIL), ("rail", 0))
     p.undo_stack, p.redo_stack = [], []
     p.saved_at = 0
-    s.touched = set()
     return p, sess
 
 

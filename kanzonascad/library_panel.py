@@ -570,9 +570,13 @@ def part_dialog(parent, library, part=None, symbol=None, footprint=None, manufac
     from .addparts_ui import ExtraPartsTable
     extra = ExtraPartsTable(addparts.read({addparts.KEY: p.extras}), library, dlg)
     form.addRow(extra)
+    from . import torque
+    from .torque_ui import TorqueTable
+    tq = TorqueTable(torque.read({torque.KEY: p.torque}), None, dlg)
+    form.addRow(tq)
     form.addRow(_hint("Placing the part's symbol or footprint fills in its manufacturer, "
-                      "catalog number and description (for the bill of materials), and its "
-                      "extra parts."))
+                      "catalog number and description (for the bill of materials), its "
+                      "extra parts and its torque specs."))
     form.addRow(_buttons(dlg))
     while True:
         if dlg.exec() != QDialog.Accepted:
@@ -586,6 +590,7 @@ def part_dialog(parent, library, part=None, symbol=None, footprint=None, manufac
     p.notes = notes.toPlainText().strip()
     p.contacts = str(per.value()) if per.value() > 1 else ""
     p.extras = addparts.written({}, extra.parts()).get(addparts.KEY, "")
+    p.torque = torque.text(tq.rows())
     return p
 
 
@@ -1010,6 +1015,24 @@ def kind_of(ins):
     return ins.defn.kind if ins.defn is not None else "symbol"
 
 
+def _part_torque(library, project, ins):
+    """The torque specs of the part a placed block is (its PART: the library's, else the
+    copy the project keeps), or None when it is no part's."""
+    from . import torque
+    pid = ins.attrs.get("PART") or ""
+    if not pid:
+        return None
+    part = None
+    try:
+        part = library.part(pid)
+    except (OSError, ValueError):
+        part = None                     # (the library unreadable: the project's copy)
+    if part is None and project is not None:
+        kept = (project.settings.get("parts") or {}).get(pid)
+        part = Part.from_dict(kept) if isinstance(kept, dict) else None
+    return torque.read({torque.KEY: part.torque}) if part is not None else None
+
+
 def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None, others=()):
     """The attributes of a placed block (TAG, DESC, MFR, CAT) and the part it is; for a
     contact, the device it belongs to; for a device, whether its contacts are listed under it.
@@ -1017,7 +1040,7 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
     the attributes not to show on this copy (its "Shown on the drawing" boxes); for a
     footprint also "label_sizes", its label lines' own sizes, and "sizes_all": whether the
     sizes changed go to others too (the other footprints selected with it)."""
-    from . import addparts, missing_fp, tags
+    from . import addparts, missing_fp, strips, tags, torque
     dlg = QDialog(parent)
     dlg.setWindowTitle("%s: attributes" % ins.block_name)
     v = QVBoxLayout(dlg)
@@ -1344,6 +1367,15 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
         # (Add part: what it is bought with, the owner, Dec 15 2026; addparts.py)
         from .addparts_ui import ExtraPartsTable
         extra = ExtraPartsTable(addparts.read(ins.attrs), library, dlg)
+    tq = None
+    linked = kind_of(ins) == "footprint" and project is not None and \
+        (ins.attrs.get("PARENT") or "") in tags.devices(project)
+    if not linked and not ins.attrs.get(addparts.ADDON) and (
+            tags.is_device(ins) or strips.is_terminal(ins) or kind_of(ins) == "footprint"):
+        # (its torque specs, copied from its part and changeable here: torque.py; a
+        # footprint linked to a device has its device's)
+        from .torque_ui import TorqueTable
+        tq = TorqueTable(torque.read(ins.attrs), _part_torque(library, project, ins), dlg)
     if parts:
         v.addWidget(QLabel("Parts in your library for %s (double-click one to use it):"
                            % ins.block_name))
@@ -1368,6 +1400,10 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
                 extra.table.setRowCount(0)
                 for x in addparts.read(got):
                     extra.add(x)
+            if tq is not None:
+                # (the part's torque specs with it, the new master)
+                tq.part_rows = torque.read(got)
+                tq.set_rows(tq.part_rows)
         lst.itemDoubleClicked.connect(use)
         v.addWidget(lst)
     else:
@@ -1375,6 +1411,8 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
                           "New part...)." % ins.block_name))
     if extra is not None:
         v.addWidget(extra)
+    if tq is not None:
+        v.addWidget(tq)
     v.addWidget(_buttons(dlg))
     free_to_move(dlg)
     if dlg.exec() != QDialog.Accepted:
@@ -1456,6 +1494,8 @@ def attributes_dialog(parent, library, ins, project=None, sheet=None, shown=None
             out.pop("CONTACTS", None)
     if extra is not None:
         out = addparts.written(out, extra.parts())
+    if tq is not None:
+        out = torque.written(out, tq.rows())
     if lock.isChecked():
         out["TAG_LOCK"] = "1"
     else:

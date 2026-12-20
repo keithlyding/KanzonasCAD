@@ -2753,7 +2753,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert len(p.undo_stack) == n + 1, "a layer's Print: not one step"
         assert {sh.id: {k: e.to_dict() for k, e in sh.entities.items()}
                 for sh in p.sheets} == ents, "a layer's Print changed its objects"
-        assert picture(True) == screen0, "layer %s's Print changed the screen" % name
+        # (a rail drawn behind parts is hidden only by their pieces that print (0.39.8,
+        # railhide): a layer's Print switched on such a part brings the rail back or hides it,
+        # on the screen too, and a layer left out of the print can add the rail's ink: the
+        # sweep, 0.40, seed 13910, step 2436)
+        from kanzonascad import railhide
+        on_rail = any(any(w.layer == name for w in f.world_entities())
+                      for r in s.entities.values() if railhide.hides(r)
+                      for f in railhide.covering(s, r))
+        if on_rail:
+            BC.CHECKED["a layer's Print on a part over a rail behind parts"] += 1
+        else:
+            assert picture(True) == screen0, "layer %s's Print changed the screen" % name
         print1 = picture(False)
         if now.visible:
             # (the print with the layer left out is the print with it hidden, and has ink only
@@ -2761,7 +2772,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             out, full = (print1, print0) if old.plot else (print0, print1)
             assert out == hidden_print(), \
                 "layer %s not printed, but its print isn't the print with it hidden" % name
-            for y in range(0, out.height(), 2):
+            for y in range(0, 0 if on_rail else out.height(), 2):
                 for x in range(0, out.width(), 2):
                     if full.pixel(x, y) == 0xFFFFFFFF and out.pixel(x, y) != 0xFFFFFFFF:
                         raise AssertionError("layer %s left out of the print: ink at %d, %d "
@@ -3811,8 +3822,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         from kanzonascad import panelwiring
 
         def fp_tags(sheet_ents):
+            # (nor an end plate or end stop, no device's since 0.39.3: a copy of one keeps
+            # the tag typed on it, as Check project allows; the sweep, 0.40, seed 13710, step
+            # 1172, an end plate tagged NT179-5 copied)
             return [(e.attrs.get("TAG") or "").strip().upper() for e in sheet_ents
-                    if tags_mod.is_footprint(e) and not panelwiring.terminal_block(e.defn)]
+                    if tags_mod.is_footprint(e) and not panelwiring.terminal_block(e.defn)
+                    and not panelwiring.end_piece(e.defn)]
         had = set(s.entities)
         fps_before = {(sh.id, e.id) for sh in p.sheets for e in sh.inserts()
                       if tags_mod.is_footprint(e)}
@@ -6852,6 +6867,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return e.angle
         if key in ("bold", "italic"):
             # (Dec 14 2026: a text's, multi-line text's or leader's note's)
+            # (the whole text: a note's words of their own style too, every one of them)
+            if getattr(e, "marks", None):
+                return all(key[0] in st for st in BC.note_styles(e))
             return key[0] in e.style
         return UNREAD
 
@@ -6867,7 +6885,14 @@ def _random_editing(log, out, ops, seed, drawing=None):
         props_fill([e.id for e in pick])
         key = rnd.choice(["bold", "italic"])
         letter = key[0]
-        want = not all(letter in e.style for e in pick)
+        def whole(e):
+            # (the whole text: every character, a note's words of their own style too, as the
+            # tick shows it; the sweep, 0.40, seed 14003, step 106: a note's every word made
+            # italic one by one, its own style plain, showed Italic ticked)
+            if getattr(e, "marks", None):
+                return all(letter in st for st in BC.note_styles(e))
+            return letter in e.style
+        want = not all(whole(e) for e in pick)
         before = {e.id: s.entities[e.id].to_dict() for e in pick}
         n_undo = len(p.undo_stack)
         props_set(key, want)
@@ -6886,7 +6911,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert all((letter in st) == want for st in now) and \
                     [other in st for st in now] == [other in st for st in was], \
                     "%s set on a note: its words' styles %r" % (key, BC.note_words(got))
-        if any((letter in e.style) != want for e in pick):
+        if any(s.entities[e.id].to_dict() != before[e.id] for e in pick):
             assert len(p.undo_stack) == n_undo + 1, "Bold or Italic: not one step"
             p.undo()
             assert {e.id: s.entities[e.id].to_dict() for e in pick} == before, \
@@ -7250,7 +7275,24 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     (x.attrs.get("TAG") or "").strip().upper() == value.strip().upper()
                     for sh in p.sheets for x in sh.inserts()
                     if x.block == wirenums.ARROWS[0] and x.id not in lone_pick)
-            assert mine or fresh, "Properties: %r refused as %r, no arrow's wire" % (
+            # (or, numbered by PLC address, the address of a point on the arrow's own wire:
+            # the name typed parts it from the wire it was joined to by its old name, whose
+            # point named the two, and its own point names it now; the sweep, 0.40, seed
+            # 14202, step 1136: destination I:3/6 on the wire of point I:3/1, 1617 typed,
+            # refused as I:3/1)
+            plc = False
+            if not (mine or fresh) and wirenums.by_io_address(p):
+                want, gs = io_wanted()
+                for e in pick:
+                    w = wirenums.numbered_wire(s, e) if isinstance(e, M.Insert) else None
+                    k = next((k for k, ws in gs.items() for x, y in ws
+                              if w is not None and (x.id, y.id) == (s.id, w.id)), None)
+                    addrs = (want.get(k) or (None, None))[0] or ()
+                    if any(a.upper() == back.upper() for a in addrs):
+                        plc = True
+                        BC.CHECKED["properties: an arrow's name refused, its wire's PLC "
+                                   "point names it"] += 1
+            assert mine or fresh or plc, "Properties: %r refused as %r, no arrow's wire" % (
                 value, back)
             if not mine:
                 BC.CHECKED["properties: an arrow's name refused, two wires numbered anew%s" % (
@@ -8154,9 +8196,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         # (a part names its symbol as the library does: a symbol kept as "name (symbol)"
         # beside a footprint of its name is "name", Insert.block_name; 0.25, seed 4902)
         block = rnd.choice(pick).block_name
+        # (with torque specs half the time, 0.40: each device takes the part's)
+        from kanzonascad import torque as TQ
+        specs = [{"pins": rnd.choice(["", "1-4"]), "min": round(rnd.uniform(0.3, 5), 2),
+                  "unit": rnd.choice(["Nm", "lbin"])}] if rnd.random() < 0.5 else []
         part = Part(manufacturer=rnd.choice(["Allen-Bradley", "Siemens", "ABB"]),
                     catalog="BAT-%d" % rnd.randint(1, 10 ** 6), description="battery part",
-                    symbol=block)
+                    symbol=block, torque=TQ.text(specs))
         win.library.save_part(part)
         before = {e.id: dict(e.attrs) for e in pick}
         page = p.sheet_number(s)
@@ -8185,6 +8231,9 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 assert (a.get("CAT"), a.get("PART"), a.get("TAG")) == \
                     (part.catalog, part.id, old.get("TAG")), \
                     "Assign part left %s with %r" % (old.get("TAG"), a)
+                assert TQ.read(a) == (TQ.read({"TORQUE": part.torque}) if specs else
+                                      TQ.read(old)), \
+                    "Assign part gave %s the torque specs %s" % (old.get("TAG"), TQ.read(a))
             else:
                 assert a == old, "Assign part changed a device of another symbol"
         assert p.settings["parts"][part.id]["catalog"] == part.catalog
@@ -8735,6 +8784,22 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     return True
         return False
 
+    def off_device_named(g, n, gs):
+        """Is n, group g's number, a name by device: g a cable named by device
+        (wirenums.cable_named: its layer's Number by device tag, or its own), n the tags of
+        devices it lands on (VFD201, or VFD201 / VFD202), each a tag placed in the project,
+        with -1, -2 after it when two cables have the same name? Worked out from the drawing
+        (PR #304's long battery, seed 10622, step 1495: a wire out of PLC K107's point on
+        the ETHERNET layer is K107 once numbering by address is off, as the manual says)."""
+        if not wirenums.cable_named(p, [w for _sh, w in gs[g]]):
+            return False
+        placed = {(e.attrs.get("TAG") or "").strip() for sh in p.sheets for e in sh.inserts()}
+        name = re.sub(r"-\d+$", "", n)
+        if all(t in placed for t in name.split(wirenums.TAG_SEP)):
+            BC.CHECKED["a wire on a PLC point named by device, numbering by address off"] += 1
+            return True
+        return False
+
     def off_typed_number(g, n, gs):
         """Is n, group g's number, a tap's number off a wire with a number typed by hand,
         worked out from the drawing: a wire of another group touching an end of one of g's
@@ -8930,7 +8995,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     full = any(BC.wire_page_full(p, p.sheet_number(sh)) for sh, _w in gs[g])
                     assert not nums & addrs and all(
                         (n and (wirenums.split(TAP_TAIL.sub("", n), wirenums.digits(p)) or
-                                off_typed_number(g, n, gs) or off_terminal_number(g, n, gs)))
+                                off_typed_number(g, n, gs) or off_terminal_number(g, n, gs) or
+                                off_device_named(g, n, gs)))
                         or (n is None and full)
                         for n in nums), \
                         "with I/O numbering off, a wire on PLC point %s is %s" % (
@@ -9173,10 +9239,16 @@ def _random_editing(log, out, ops, seed, drawing=None):
                   "desc": rnd.choice(["", "Handle", "4th pole"]), "fp": rnd.random() < 0.5}
                  for c in rnd.sample(pool, rnd.randint(1, 3))]
         n = len(p.undo_stack)
+        same = addparts.read(addparts.written(dev.attrs, parts)) == addparts.read(dev.attrs)
         with p.edit("Attributes") as ed:
             for x, e in win.attribute_changes(p, sh, dev, addparts.written(dev.attrs, parts),
                                               {}):
                 ed.change(x, e)
+        if same:
+            # (the parts it has drawn again: nothing to change, no step; the sweep, 0.40,
+            # seed 13905, step 2320)
+            assert len(p.undo_stack) == n, "Add part: the parts it had made a step"
+            return
         assert len(p.undo_stack) == n + 1, "Add part: not one step"
         dev = sh.entities[dev.id]
         assert addparts.read(dev.attrs) == [addparts.clean(x) for x in parts], \
@@ -9261,6 +9333,69 @@ def _random_editing(log, out, ops, seed, drawing=None):
         assert got_qty == want_qty, "bill of materials %s, the devices' parts %s" % (
             got_qty, want_qty)
         BC.CHECKED["Add part: each extra part on the bill of materials by its quantity"] += 1
+
+    def op_torque():
+        # (0.40, torque specs, the owner, Dec 18 2026: kept with the part, overridable on a
+        # device, in N·m and lb-in at once) a device's, a strip terminal's or a panel part's
+        # specs typed in its attributes window's table, in either unit, as a value or a range,
+        # some rows taken off; worked out here: the other unit filled in, the rows kept as
+        # typed, one Undo step, and the report listing every part's specs once
+        # (BC.torque_report_right)
+        from kanzonascad import torque as TQ
+        from kanzonascad.torque_ui import TorqueTable
+        devs = tags_mod.devices(p)
+        cands = [(sh, e) for sh in p.sheets if not sh.report for e in sh.inserts()
+                 if (e.attrs.get("TAG") or "").strip() and "?" not in e.attrs["TAG"]
+                 and not e.attrs.get("ADDON") and (
+                     tags_mod.is_device(e) or strips_mod.is_terminal(e) or
+                     tags_mod.is_footprint(e) and (e.attrs.get("PARENT") or "") not in devs)]
+        if not cands:
+            return
+        sh, e = rnd.choice(cands)
+        tq = TorqueTable(TQ.read(e.attrs), None)
+        try:
+            want = list(TQ.read(e.attrs))
+            if want and rnd.random() < 0.3:
+                i = rnd.randrange(len(want))
+                tq.table.selectRow(i)
+                tq.remove()
+                del want[i]
+            for _i in range(rnd.randint(0, 3)):
+                unit = rnd.choice(["Nm", "lbin"])
+                lo = round(rnd.uniform(0.2, 40.0), rnd.randint(0, 2))
+                if lo <= 0:                     # (0.2 to no places is 0: not a torque)
+                    lo = 1.0
+                hi = round(lo * rnd.uniform(1.05, 1.5), 2) if rnd.random() < 0.5 else None
+                typed = ("%g" % lo) if hi is None else rnd.choice(["%g-%g", "%g to %g"]) % (
+                    lo, hi)
+                pins = rnd.choice(["", "L1-L3", "A1, A2", "1-4"])
+                note = rnd.choice(["", "14-12 AWG", "with ferrule"])
+                tq.add_blank()
+                r = tq.table.rowCount() - 1
+                tq.table.item(r, 0).setText(pins)
+                tq.table.item(r, 1 if unit == "Nm" else 2).setText(typed)
+                tq.table.item(r, 3).setText(note)
+                row = {"pins": pins, "min": lo, "max": hi, "unit": unit, "note": note}
+                other = tq.table.item(r, 2 if unit == "Nm" else 1).text()
+                assert (other == BC._torque_cells(TQ.clean(row))[1 if unit == "Nm" else 0]), \
+                    "torque %s %s showed %r in the other unit" % (typed, unit, other)
+                want.append(TQ.clean(row))
+            got = tq.rows()
+        finally:
+            tq.deleteLater()
+        assert got == want, "the torque table gave %s, typed %s" % (got, want)
+        BC.CHECKED["torque specs typed in either unit: the other filled in, kept as typed"] += 1
+        n = len(p.undo_stack)
+        with p.edit("Attributes") as ed:
+            for x, c in win.attribute_changes(p, sh, e, TQ.written(e.attrs, got), {}):
+                ed.change(x, c)
+        if TQ.same(TQ.read(e.attrs), got):
+            assert len(p.undo_stack) == n, "torque specs unchanged made an Undo step"
+        else:
+            assert len(p.undo_stack) == n + 1, "torque specs: not one step"
+            assert TQ.read(sh.entities[e.id].attrs) == got, "the device kept %s, not %s" % (
+                TQ.read(sh.entities[e.id].attrs), got)
+        BC.torque_report_right(p)
 
     def op_copy_onto_wire():
         # (a symbol copied, moved or pasted onto a wire cuts it between its pins, as one
@@ -13642,7 +13777,13 @@ def _random_editing(log, out, ops, seed, drawing=None):
         bb = t.extents()
         if t is src_sheet:
             bb = (bb[0], bb[1], max(bb[2], end[0]), bb[3]) if bb else None
-        spot = ((bb[2] if bb else 0.0) + 10.0 * kt, (bb[1] + bb[3]) / 2.0 if bb else 0.0)
+        # (clear of the drawing by more than a click's reach at the view's zoom: zoomed out
+        # to 0.2, 10 inches past the cable's own end was within the pick's 6 pixels of it,
+        # and the command rightly said that is the end the source arrow goes on; seed 10663,
+        # step 1747)
+        reach = 6.0 / max(v.scale, 1e-9)
+        spot = ((bb[2] if bb else 0.0) + max(10.0 * kt, 3.0 * reach),
+                (bb[1] + bb[3]) / 2.0 if bb else 0.0)
         if abs(spot[0]) > FAR or abs(spot[1]) > FAR:
             return
         v.run(C.SignalArrowsCmd)
@@ -14444,7 +14585,11 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 for e in sh.inserts():
                     t = (e.attrs.get("TAG") or "").strip().upper()
                     if t and "?" not in t and tags_mod.is_footprint(e) and \
-                            not panelwiring.terminal_block(e.defn):
+                            not panelwiring.terminal_block(e.defn) and \
+                            not panelwiring.end_piece(e.defn):
+                        # (an end plate or end stop is no device's since 0.39.3: two with a
+                        # tag typed on them are no device's two footprints; the sweep, 0.40,
+                        # seed 13710, step 1175)
                         # (0.39: a device's footprint and each of its extra parts' are one
                         # each, Add part: two of the device, or two of one part, are two)
                         by.setdefault((t, (e.attrs.get("ADDON") or "").strip().upper()),
@@ -14696,7 +14841,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
              (op_redo, 4), (op_print, 2), (op_print_revision, 2), (op_rev_highlight, 2), (op_window, 2), (op_update_blocks, 1),
-             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_layer_where_used, 1), (op_import_layers, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_contact_parts, 2), (op_add_part, 2), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
+             (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_layer_where_used, 1), (op_import_layers, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_contact_parts, 2), (op_add_part, 2), (op_torque, 2), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_note_words, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_layers, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
              (op_paste_same_place, 2),
@@ -15262,6 +15407,17 @@ def mixed_project(win):
     assert {r["cat"]: r["qty"] for r in bom_mod.rows(p) if r["cat"] in ("1769-PA4",
                                                                        "1769-IQ16")} == \
         {"1769-PA4": 1, "1769-IQ16": 2}, bom_mod.rows(p)
+    # (0.40) torque specs: PLC1's, one in N·m and one in lb-in for a wire size, in the report
+    from kanzonascad import torque as tq_mod
+    with p.edit("Attributes") as ed:
+        plc = [e for e in s.inserts() if e.attrs.get("TAG") == "PLC1"][0]
+        ed.change(s, plc.copy(attrs=tq_mod.written(plc.attrs, [
+            {"pins": "L1, L2", "min": 0.5, "max": 0.6, "unit": "Nm"},
+            {"pins": "", "min": 4.4, "unit": "lbin", "note": "16 AWG"}])))
+    assert [r[:2] + r[3:] for r in tq_mod.rows(p) if r[0] == "PLC1" or r[0] == ""][:2] == [
+        ["PLC1", "Allen-Bradley", "L1, L2", "0.5-0.6", "4.4-5.3", ""],
+        ["", "", "All", "0.5", "4.4", "16 AWG"]], tq_mod.rows(p)
+    BC.torque_report_right(p)
     # (0.27) a terminal strip placed through Insert, its terminals wired to the coil's rung
     # and out to the field; reordered, with a spare and a jumper (Terminal strips' OK)
     v.show_sheet(p.sheets[0].id)
