@@ -6,6 +6,15 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.40.2
+
+**New**
+- A library shared with your team (OneDrive, SharePoint, a network folder): a symbol, footprint
+  or part someone else saves shows in the Library panel while KanzonasCAD is open, with no
+  restart. If a project you have open uses a block that changed, the command line says so;
+  Update blocks from library brings it in when you are ready.
+- Opening a project tells you which of its blocks differ from the library's.
+
 ## 0.40.1
 
 **Fixed**

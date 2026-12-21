@@ -510,6 +510,80 @@ class BlockEditing:
         self._say(msg)
         return count
 
+    def outdated_blocks(self, p):
+        """The blocks of project p the library has differently: [(the library's copy under
+        the project's name, how many copies p has, what differs, its name in the library)],
+        by name. The library is read once for each kind of block."""
+        lib = self.library
+        loaded = {}
+        counts = {}
+        for s in p.sheets + [p.title_block]:
+            for e in s.inserts():
+                counts[e.block] = counts.get(e.block, 0) + 1
+        out = []
+        for name, pdef in sorted(p.blocks.items()):
+            if not counts.get(name):
+                continue
+            if pdef.kind not in loaded:
+                loaded[pdef.kind] = lib.blocks(pdef.kind)[0]
+            # (by its name and kind: a footprint kept as "name (footprint)" beside a symbol)
+            lname = M.library_block_name(name, pdef.kind)
+            ldef = loaded[pdef.kind].get(lname)
+            if ldef is None:
+                continue
+            ldef = M.renamed_block(ldef, name)
+            if not ldef.same_as(pdef):
+                out.append((ldef, counts[name], M.block_changes(pdef, ldef), lname))
+        return out
+
+    @staticmethod
+    def _block_names(rows):
+        names = [ldef.shown_name for ldef, _n, _what, _lname in rows]
+        if len(names) > 6:
+            return ", ".join(names[:6]) + " and %d more" % (len(names) - 6)
+        return ", ".join(names)
+
+    def say_library_differs(self, d):
+        """On opening a project: which of its blocks the library has differently (changed
+        in the library since they were placed, by you or by someone sharing the library), on
+        the command line. Returns how many."""
+        if d is None or is_block_doc(d):
+            return 0
+        rows = self.outdated_blocks(d.project)
+        if rows:
+            self._say("%d block%s in %s differ%s from the library's: %s. Update blocks from "
+                      "library... (Library menu) brings in the library's; until then the "
+                      "project keeps its own." % (
+                          len(rows), "s" if len(rows) != 1 else "", d.name(),
+                          "" if len(rows) != 1 else "s", self._block_names(rows)), 12000)
+        return len(rows)
+
+    def library_changed(self, files):
+        """Library files changed elsewhere while KanzonasCAD is open (a shared library synced
+        in): the Library panel shows them, and each project open in this window whose blocks
+        those changes touch is named on the command line. Returns {project name: blocks}."""
+        from .library_watch import file_key
+        self.library_panel.refresh()
+        libs = [one for one in (self.library, self.library.second) if one is not None]
+        said = {}
+        seen = set()
+        for i in range(self.tabs.count()):
+            d = self.tabs.widget(i)
+            if getattr(d, "project", None) is None or is_block_doc(d) or id(d.project) in seen:
+                continue
+            seen.add(id(d.project))
+            rows = [r for r in self.outdated_blocks(d.project)
+                    if any(file_key(one._path(r[0].kind, r[3])) in files for one in libs)]
+            if rows:
+                said[d.name()] = [r[0].shown_name for r in rows]
+                self._say("The library changed: %s (used in %s) %s different there now. "
+                          "Update blocks from library... (Library menu) brings %s in; "
+                          "the copies placed keep the project's until then." % (
+                              self._block_names(rows), d.name(),
+                              "is" if len(rows) == 1 else "are",
+                              "it" if len(rows) == 1 else "them"), 12000)
+        return said
+
     def update_blocks_from_library(self):
         """Update blocks from library: the project's own copies of blocks that the library
         has differently (a symbol of the program's whose tag now sits at one height with the
@@ -523,16 +597,7 @@ class BlockEditing:
         if d is None or is_block_doc(d):
             return 0
         p = d.project
-        lib = self.library
-        changed = []
-        for name, pdef in sorted(p.blocks.items()):
-            # (by its name and kind: a footprint kept as "name (footprint)" beside a symbol)
-            ldef = lib.get(pdef.kind, M.library_block_name(name, pdef.kind))
-            if ldef is not None:
-                ldef = M.renamed_block(ldef, name)
-            n = len(BE.copies(p, name)) if ldef is not None and not ldef.same_as(pdef) else 0
-            if n:
-                changed.append((ldef, n, M.block_changes(pdef, ldef)))
+        changed = [(ldef, n, what) for ldef, n, what, _lname in self.outdated_blocks(p)]
         if not changed:
             QMessageBox.information(self, "Update blocks", "The blocks in %s are the same as "
                                     "the library's." % d.name())

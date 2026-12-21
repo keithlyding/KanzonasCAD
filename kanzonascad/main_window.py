@@ -333,6 +333,11 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         self.library_panel.propertiesRequested.connect(self.block_properties)
         self.library_panel.editRequested.connect(self.edit_block)
         self.library_panel.duplicateRequested.connect(self.duplicate_block)
+        # (a shared library synced in from elsewhere while this is open: library_watch)
+        from .library_watch import LibraryWatcher
+        self.library_watch = LibraryWatcher(self.library, self)
+        self.library_watch.changed.connect(self.library_changed)
+        QApplication.instance().applicationStateChanged.connect(self.library_watch.app_state)
         # a popup, as AutoCAD Electrical's icon menu: the drawing keeps the whole width
         dlg = self.library_dialog = QDialog(self, Qt.Tool)
         dlg.setWindowTitle("Library")
@@ -1450,6 +1455,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             self.acts["auto_updates"].setChecked(got["update_check"])     # (saves it)
         if got["library_folder"] and got["library_folder"] != cur["library_folder"]:
             self.library.folder = got["library_folder"]
+            self.library_watch.check()        # (another folder: watched from now on)
             self.settings.setValue("library_folder", got["library_folder"])
             self.library_panel.refresh()
         self.settings.setValue("reopen_files", bool(got.get("reopen", False)))
@@ -1877,6 +1883,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 self._put_back_kinds(d)
                 self._link_orphans(d)
                 self._size_tags(d)
+                self.say_library_differs(d)
         except Exception as ex:
             QMessageBox.warning(self, APP, "Couldn't open %s:\n%s" % (path, ex))
             return None
@@ -3870,6 +3877,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if not folder:
             return
         self.library.folder = folder
+        self.library_watch.check()        # (another folder: watched from now on)
         self.settings.setValue("library_folder", folder)
         self.library_panel.refresh()
         self.statusBar().showMessage("Library: %s" % folder, 5000)
@@ -3911,6 +3919,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             self._say("That is the first library's folder already")
             return
         self.library.set_second(folder or None)
+        self.library_watch.check()        # (another folder: watched from now on)
         self.settings.setValue("library_folder2", folder)
         if not folder:
             self.settings.setValue("library_save_second", False)

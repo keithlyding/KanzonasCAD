@@ -1413,9 +1413,11 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
    - **One file per part** (not one parts.json), so two people adding parts at once don't
      make a sync conflict copy.
    - A folder KanzonasCAD can't write to (read-only share) is used read-only, and says so.
-   - Changes made by others show up without reopening (the folders are watched); conflict
-     copies left by a sync app ("parts (Keith's PC).json"...) are pointed out, not listed as
-     parts.
+   - Changes made by others show up without reopening (the folders are watched; done in
+     0.40.2, for Benji's team on SharePoint: the Library panel fills again, a changed block a
+     project open uses is named on the command line, and opening a project names its blocks
+     that differ from the library's); conflict copies left by a sync app ("parts (Keith's
+     PC).json"...) are pointed out, not listed as parts.
    - Done in 0.36.3: "Update blocks from library" lists a project's blocks that differ from
      the library's (kind, copies, what differs) and updates only the ones ticked (0.12
      updates the open project's copies right after a block is changed; other projects keep
