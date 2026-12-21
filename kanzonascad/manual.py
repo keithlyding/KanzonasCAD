@@ -662,16 +662,21 @@ Library panel names it instead of listing the part twice. A library from before 
 its parts in parts.json until a part is next saved or deleted, when they move to files of
 their own.</p>
 <p><b>A library shared with your team.</b> KanzonasCAD watches both library folders while it
-is open, and looks again whenever you come back to its window. A symbol, footprint or part that
-someone else saves, synced in by OneDrive or SharePoint, shows in the Library panel a moment
-later: nobody restarts, and nothing interrupts what you are doing. Drawings don't change by
-themselves: a project keeps its own copy of each block it uses, and placing another copy of a
-block the project already has places the project's. When a block changed elsewhere is one a
-project open in the window uses, the command line says so ("The library changed: <i>block</i>
-(used in <i>project</i>) is different there now"), and <b>Update blocks from library...</b>
-brings it in when you are ready. Your own saves to the library aren't announced back to you.
-If two people save the same block or part at the same time, the last one saved is the one
-kept (or the sync app keeps a conflict copy), so agree on who keeps which blocks.</p>
+is open, and looks again whenever you come back to its window.</p>
+<ul>
+<li><b>New and changed blocks:</b> a symbol, footprint or part that someone else saves, synced
+in by OneDrive or SharePoint, shows in the Library panel a moment later. Nobody restarts, and
+nothing interrupts what you are doing.</li>
+<li><b>Your drawings:</b> they don't change by themselves. A project keeps its own copy of each
+block it uses, and placing another copy of a block the project already has places the
+project's.</li>
+<li><b>Blocks your open project uses:</b> the command line says so ("The library changed:
+<i>block</i> (used in <i>project</i>) is different there now"), and <b>Update blocks from
+library...</b> brings it in when you are ready. Your own saves aren't announced back to
+you.</li>
+<li><b>Two people saving the same block:</b> the last one saved is kept (or the sync app keeps
+a conflict copy), so agree on who keeps which blocks.</li>
+</ul>
 <h3 id="schematic-symbols">Schematic symbols</h3>
 <ul>
 <li><b>Schematic symbols</b>: blocks with <b>pins</b> (where wires attach) and a <b>tag</b>.
@@ -1344,9 +1349,10 @@ row starts ticked; untick the ones to keep as the project has them, or use <b>Se
 all</b> and <b>Select none</b>. OK updates the ticked ones in one step (Undo takes it back),
 each copy keeping its tag, attributes and place, its wires on its pins; the ones left
 unticked are listed again next time. A project keeps its own copy of every block it uses, so
-it opens the same anywhere: this is how it takes a newer one. Opening a project names the blocks
-in it that differ from the library's on the command line ("2 blocks in <i>project</i> differ
-from the library's: ..."), so you know when to run it.</p>
+it opens the same anywhere: this is how it takes a newer one.</p>
+<p><b>When to run it:</b> opening a project names the blocks in it that differ from the
+library's on the command line ("2 blocks in <i>project</i> differ from the library's:
+...").</p>
 
 
 <h3 id="import-blocks">Bringing in your own blocks</h3>
