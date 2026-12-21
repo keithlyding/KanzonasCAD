@@ -347,7 +347,7 @@ class Importer:
                 raise error
         for path, old in first.items():
             if old is None and os.path.exists(path):
-                os.remove(path)
+                L.remove_file(path)
         self.written = []
         self.imported = []
 

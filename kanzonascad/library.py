@@ -237,7 +237,7 @@ class Library:
             return _writable(self.second).delete_block(kind, name)
         path = self._path(kind, name)
         if os.path.exists(path):
-            os.remove(path)
+            remove_file(path)
             return True
         return False
 
@@ -266,7 +266,7 @@ class Library:
                 self.save_parts(parts)
             # (on Windows "Coil" and "coil" are one file: the one just written)
             if os.path.normcase(old_path) != os.path.normcase(path):
-                os.remove(old_path)
+                remove_file(old_path)
         return path, moved
 
     # ---- manufacturer, family, series ------------------------------------------------------
@@ -391,7 +391,7 @@ class Library:
         for p in legacy:
             if not os.path.exists(self._part_file(p.id)):
                 _write_json(self._part_file(p.id), p.to_dict())
-        os.remove(self._parts_path())
+        remove_file(self._parts_path())
 
     def save_parts(self, parts):
         """The library's parts made these (each written to its own file; the others deleted)."""
@@ -422,7 +422,7 @@ class Library:
         self._move_legacy()
         path = self._part_file(part_id)
         if os.path.exists(path):
-            os.remove(path)
+            remove_file(path)
 
     def part(self, part_id):
         for p in self.parts():
@@ -502,7 +502,7 @@ class Library:
         if where is None:
             return False
         lib = _writable(self if where == "first" else self.second)
-        os.remove(lib._circuit_path(name))
+        remove_file(lib._circuit_path(name))
         return True
 
     def rename_circuit(self, old, circuit):
@@ -517,7 +517,7 @@ class Library:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         _write_json(path, circuit.to_dict())
         if os.path.normcase(old_path) != os.path.normcase(path) and os.path.exists(old_path):
-            os.remove(old_path)
+            remove_file(old_path)
         return path
 
 
@@ -588,7 +588,7 @@ class Library:
             old_path = lib._udt_path(old_name)
             if os.path.normcase(old_path) != os.path.normcase(path) and \
                     os.path.exists(old_path):
-                os.remove(old_path)
+                remove_file(old_path)
         return path
 
     def delete_udt(self, name):
@@ -598,7 +598,7 @@ class Library:
         if where not in ("first", "second"):
             return False
         lib = _writable(self if where == "first" else self.second)
-        os.remove(lib._udt_path(name))
+        remove_file(lib._udt_path(name))
         return True
 
 
@@ -608,6 +608,31 @@ def _writable(lib):
     if os.path.isdir(lib.folder) and not os.access(lib.folder, os.W_OK):
         raise OSError("%s is read-only: it can be used, not changed" % lib.folder)
     return lib
+
+
+# ---- what this program wrote itself (library_watch: a change it made isn't news) ----------
+# {path: (mtime_ns, size)} as this process left each file, None for one it removed
+own_writes = {}
+
+
+def file_stamp(path):
+    """(mtime_ns, size) of a file, None when it isn't there."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_size)
+
+
+def mark_own(path):
+    """Remember a library file as this program just left it."""
+    own_writes[os.path.normcase(os.path.abspath(path))] = file_stamp(path)
+
+
+def remove_file(path):
+    """os.remove, remembered as this program's own change."""
+    os.remove(path)
+    mark_own(path)
 
 
 def _write_json(path, data):
@@ -629,6 +654,7 @@ def _write_text(path, text):
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
+    mark_own(path)
 
 
 # ---- many files written safely at once (Import blocks) ------------------------------------
@@ -695,6 +721,7 @@ def write_texts(items, pool=None):
 
     def rename(i):
         os.replace(tmp[i], items[i][0])
+        mark_own(items[i][0])
         renamed.add(i)
 
     def ok():
@@ -735,7 +762,7 @@ def write_texts(items, pool=None):
                 files[i].close()
             if i not in renamed and files[i] is not None:
                 try:
-                    os.remove(tmp[i])
+                    remove_file(tmp[i])
                 except OSError:     # (left behind it is never read: not a block file's name)
                     pass
     return [(None, err[i]) if i in err else (old[i], None) for i in range(n)]
