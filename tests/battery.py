@@ -11623,6 +11623,19 @@ def _random_editing(log, out, ops, seed, drawing=None):
             return n.startswith(m) and bool(rest) and (
                 bool(TAP_END.fullmatch(rest)) or
                 (bool(re.fullmatch(r"\d+|[a-z]+", rest)) and bool(TAP_END.search(m))))
+        def tap_on_net(n):
+            # (a tap whose wires meet the wires of the number it is a tap of: on that net, not
+            # out of a terminal, whatever terminal its end is on too. 202-2 off 202, its end on
+            # TB3-2 as well, jumpered to TB3-3 where 202 lands, the bus having joined the two:
+            # read as 202 out of TB3-2 fed by 202-1, or as an output of the jumper, it isn't;
+            # the nightly's seed 202612213, step 357)
+            for b in nums:
+                if b != n and deeper(n, b) and any(
+                        meet(list(sh.wires()), n, b, {n, b}) for sh in p.sheets):
+                    BC.CHECKED["terminal count: a tap on its own net, its end on a "
+                               "terminal"] += 1
+                    return True
+            return False
         if wirenums.terminal_mode(p) != "own" or any(
                 w.from_term for sh in p.sheets for w in sh.wires()) or any(
                 e.wire_nums in ("count", "suffix") for sh in p.sheets for e in sh.inserts()):
@@ -11643,7 +11656,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                             for n in here - made:
                                 for m in here:
                                     if n != m and (deeper(n, m) or through(n, m, t)) \
-                                            and not meet(sw, n, m, here):
+                                            and not meet(sw, n, m, here) and not tap_on_net(n):
                                         made.add(n)
                                         if t and re.fullmatch(
                                                 r".+-" + re.escape(t) + r"[a-z]*", n):
@@ -11674,7 +11687,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     for i, here in enumerate(hs):
                         there = set().union(*(h for k, h in enumerate(hs) if k != i)) - here
                         for n in here - made:
-                            if any(deeper(n, m) for m in there):
+                            if any(deeper(n, m) for m in there) and not tap_on_net(n):
                                 made.add(n)
                                 grown = True
                                 BC.CHECKED["terminal count: an output of terminals jumpered "
