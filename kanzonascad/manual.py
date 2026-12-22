@@ -4112,7 +4112,7 @@ lines starts a selection window there, as in AutoCAD. On screen a fill is under 
 so the lines and texts on them stay readable.</li>
 <li><b>Hatches from DXF and DWG</b> come in as hatches and go out as HATCH entities. ANSI31
 and ANSI37 come in by name, and a pattern of one set of solid lines as it is.</li>
-<li><b>Other patterns are simplified.</b> KanzonasCAD draws a pattern as one set of evenly
+<li><b>Other patterns from DXF and DWG are simplified.</b> KanzonasCAD draws a pattern as one set of evenly
 spaced solid lines, so a pattern of several sets of lines or of dashes (BRICK, AR-CONC) comes in
 as the first set of its lines, drawn solid, and its outline as it was. The import message names
 each pattern simplified this way and how many hatches had it.</li>
@@ -4517,7 +4517,8 @@ folder (never over your own file, nor over a read-only project's; in the portabl
 the program). If KanzonasCAD doesn't close normally (a crash, a power
 cut), it offers to recover them the next time it starts.</li>
 <li><b>A save that fails</b> (a full disk, a crash part way) leaves the project's file as it
-was, with no half-written copy beside it or among its backups, and says why.</li>
+was, with no half-written copy beside it or among its backups; if KanzonasCAD is still
+running, it says why.</li>
 <li><b>A damaged autosave copy</b> (cut off by a crash or a full disk) is named when it can't be
 recovered, and kept with <code>.damaged</code> added to its name, so it isn't offered again.
 The project's own file and its backups are untouched: open the file, or the newest backup.</li>
