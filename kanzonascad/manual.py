@@ -4478,8 +4478,10 @@ coordinates instead.)</li>
 since 2018 too) open and import directly, with nothing to install. KanzonasCAD reads them
 object by object (with ezdwg, free and open source, decoding the file): every block keeps its
 base point and each copy its own place, scale and rotation, block attributes show their
-values (invisible ones stay hidden), dimensions come with their values, and layers keep their
-names and colors. Tables, multileaders and arc dimensions in a DWG can't be read yet
+values (invisible ones stay hidden), dimensions come with their values, layers keep their
+names, colors and line types, texts their styles (a bold or italic font comes in bold or
+italic), dashed lines their dashes, and pictures come in from their files beside the drawing.
+Tables, multileaders and arc dimensions in a DWG can't be read yet
 (ezdwg doesn't decode them; the same drawing saved as DXF brings them in), nor 3D solids and
 regions; the message after opening names what was left out. If this reader fails on a
 file, KanzonasCAD tries the older way (ezdwg's own conversion to DXF, which loses blocks'
@@ -4497,7 +4499,7 @@ as <b>attributes</b>: those shown on the sheet where KanzonasCAD shows them, the
 so AutoCAD's attribute editor and data extraction find all of them. Layers keep their names
 (but see Layer names AutoCAD refuses, below) and colors; wires go out as polylines on their
 layers. AutoCAD opens the DXF and can save it as a
-DWG. A flipped symbol's own texts (the TR of a timer coil, a module's point names) stay
+DWG (or see Export to DWG, below). A flipped symbol's own texts (the TR of a timer coil, a module's point names) stay
 readable in AutoCAD: AutoCAD would draw the texts inside a flipped block backwards, so in a
 block placed flipped they go out as locked attributes (KZTEXT1...) placed on each copy as
 KanzonasCAD draws them. A DXF exported this way opens again in KanzonasCAD with the same
@@ -4505,9 +4507,31 @@ symbols, pins and attributes. To have everything broken into plain lines and tex
 0.20, untick <b>Export DXF with symbols and footprints as blocks</b> in Edit &gt; Options...,
 General.</li>
 <li><b>Layer names AutoCAD refuses:</b> a layer name can't hold <code>&lt; &gt; / \\ " : ; ? * = `</code>
-in a DXF, so a layer named with one goes out with <b>_</b> in its place (480V BLK-3/0 becomes
+in a DXF or DWG, so a layer named with one goes out with <b>_</b> in its place (480V BLK-3/0 becomes
 480V BLK-3_0), its objects with it, and with a number added if that name is taken (A_B_2). The
 project keeps the name you gave it.</li>
+</ul>
+<h3 id="export-to-dwg">Export to DWG</h3>
+<ul>
+<li><b>Export this sheet to DWG...</b> and <b>Export all sheets to DWG...</b> (File menu, and
+Output &gt; Export on the ribbon) write the same drawing Export to DXF does, as an AutoCAD
+DWG, one file per sheet.</li>
+<li><b>What goes in:</b> symbols and footprints as blocks with their attributes, layers with
+their names, wires, wire numbers, cross-references, hatches, notes with their bold and italic
+words, dashed lines, and the border and title block.</li>
+<li><b>Blocks or plain lines:</b> <b>Export DXF with symbols and footprints as blocks</b> in
+Edit &gt; Options..., General, applies here too: unticked, they are broken into lines and
+texts.</li>
+<li><b>Pictures</b> on the sheet are written as files of their own beside the DWG, as with
+DXF.</li>
+<li><b>AutoCAD 2000 format</b>, which every AutoCAD since opens. That format has AutoCAD's 255 numbered colors and
+no others, so a color that isn't one of them goes out as the nearest of them: KanzonasCAD's
+red for wires, #FF3030, becomes #FF3F00. The status bar says how many colors that was.</li>
+<li><b>Groups</b> don't go into a DWG: their objects go out one by one, and a box says how
+many groups that was (export to DXF to keep them).</li>
+<li><b>Opening it again:</b> a DWG exported this way opens in KanzonasCAD with the same objects
+a DXF of the same sheet gives: the same symbols, pins, tags and attributes, texts in their styles, dashes and
+hatches.</li>
 </ul>
 <h3 id="backups-and-autosave">Backups and autosave</h3>
 <ul>
@@ -4567,7 +4591,7 @@ small blocks used a few times are written out copy by copy, as are blocks with d
 or pieces in colors or on layers of their own. The pages look the same either way, and a PDF
 reader shows and prints them as before. (Run from source without the pypdf library, every
 copy is written out.)</li>
-<li><b>When a file can't be written</b> (any export: PDF, DXF, a report saved as CSV or Excel,
+<li><b>When a file can't be written</b> (any export: PDF, DXF, DWG, a report saved as CSV or Excel,
 the pull list, Print into a PDF file): a message says so and why. Most often the file is open
 in another program: Adobe Acrobat or Reader, or Excel, keeps a file it shows locked on Windows,
 so it can't be written over. Close it there and export again, or choose another name. The file

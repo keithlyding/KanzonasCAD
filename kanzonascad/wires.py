@@ -1294,18 +1294,34 @@ def segment_drag(sheet, w, k, to, _seen=None):
             ps = ps + [mv(e)]
         return [tuple(q) for q in _tidy_pts(ps)]
     seen = (_seen or set()) | {w.id}
-    for o in sheet.query((x0 - TOL, y0 - TOL, x1 + TOL, y1 + TOL)):
-        if not isinstance(o, Wire) or o.id in seen:
+    near = [o for o in sheet.query((x0 - TOL, y0 - TOL, x1 + TOL, y1 + TOL))
+            if isinstance(o, Wire) and o.id not in seen]
+
+    def straight_on(o, i):
+        e = o.points[i]
+        nb = o.points[1] if i == 0 else o.points[-2]
+        return (G.dist(e, a) <= TOL or G.dist(e, b) <= TOL) and \
+            G.dist_to_segment(nb, a, b) > TOL and (
+                (abs(nb[0] - e[0]) < TOL) if d[0] != 0.0 else (abs(nb[1] - e[1]) < TOL))
+    # (every wire carrying the run straight on is asked first whether a pin holds it, before
+    # any of them moves another: with wires lying on top of each other, the one asked first
+    # used to take the others along with a jog, so the same drawing was refused or moved by
+    # the order the index gave them; the battery, 0.41 sweep, seed 14801)
+    for o in near:
+        for i in (0, -1):
+            if straight_on(o, i):
+                if segment_drag(sheet, o, 0 if i == 0 else len(o.points) - 2, to,
+                                seen) is None:
+                    return None
+                break
+    for o in near:
+        if o.id in seen:
             continue
         for i in (0, -1):
             e = o.points[i]
             if G.dist_to_segment(e, a, b) > TOL:
                 continue
-            nb = o.points[1] if i == 0 else o.points[-2]
-            straight_on = (G.dist(e, a) <= TOL or G.dist(e, b) <= TOL) and \
-                G.dist_to_segment(nb, a, b) > TOL and (
-                    (abs(nb[0] - e[0]) < TOL) if d[0] != 0.0 else (abs(nb[1] - e[1]) < TOL))
-            if straight_on and len(o.points) >= 2:
+            if straight_on(o, i) and len(o.points) >= 2:
                 # (it carries the run straight on: its own end run moves sideways with it)
                 more = segment_drag(sheet, o, 0 if i == 0 else len(o.points) - 2, to,
                                     seen | set(out))

@@ -7063,6 +7063,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             pick = list({e.id: e for e in pick}.values())
         props_fill([e.id for e in pick])
         pick = [s.entities[e.id] for e in pick]
+        picked_as_was = {e.id: e for e in pick}
         kinds = {PP.kind_of(e) for e in pick}
         groups = [g.title() for g in win.props_panel.body.findChildren(QGroupBox)]
         if len(kinds) > 1 and not kinds <= {"text", "mtext", "leader"}:
@@ -7319,10 +7320,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     key == "rotation" else abs(got - want) < 1e-6
             elif key == "TAG" and strips_mod.is_terminal(e) and isinstance(want, str) and \
                     re.fullmatch(r"(.*[^\s-].*?)\s*-\s*(\d+)", want.strip()) and \
-                    not any((x.attrs.get("TAG") or "").strip().upper() == want.strip().upper()
+                    not any((picked_as_was.get(x.id, x).attrs.get("TAG") or "").strip().upper() ==
+                            want.strip().upper()
                             for sh in p.sheets for x in sh.inserts()
                             if x.defn is not None and x.defn.kind == "symbol" and
                             x.defn.role in ("device", "parent") and x.defn.prefix):
+                # (the devices' tags as they were before it was typed (picked_as_was): a device picked
+                # with the terminal takes the tag too, and is no device that had it; the long
+                # battery, 0.41, seed 10841, step 588: a fuse, a relay and a terminal, 824-1
+                # typed)
                 # (a schematic terminal's Tag typed as a strip's tag and number, TB901-1, is
                 # that strip's terminal 1 (the owner, Nov 30 2026), its number the strip's
                 # lowest free one when another terminal has it; unless a device (a symbol tagged
@@ -9995,7 +10001,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # cut by it, as any symbol placed on a wire cuts it)
                 if len(p.undo_stack) == n_undo + 1 and \
                         BC.udt_others_alone(sh, p.undo_stack[-1], was[g], now,
-                                             auto=bool(p.settings.get("tags_auto"))):
+                                             auto=bool(p.settings.get("tags_auto")),
+                                             project=p):
                     BC.CHECKED["UDT: another's wire under a symbol put down, cut"] += 1
                 assert len(p.undo_stack) == n_undo + 1 or now == was[g], \
                     "UDT properties changed another placed UDT"
@@ -10622,6 +10629,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         s = v.sheet()
         mine = set()
         try:
+            # (the digits again: a sheet added moves the pages after it, and one of them past
+            # its digits asks then; the sweep, 0.41, seed 14711, step 1630: page 8 asked and
+            # Yes said as page 2 was added, 99 wires then no full page of three digits)
+            w = wirenums.digits(p)
+            if w == 4:
+                return
             page = p.sheet_number(s)
             if any(p.sheet_number(sh) == page for sh in p.sheets if sh is not s):
                 return                      # (a page number two sheets have: theirs shared)
@@ -11220,6 +11233,37 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert d == before, "a highlighted print changed the drawing"
             assert p.rev_highlights(chosen) == {}, "lit again on the next print"
             BC.CHECKED["a printed revision isn't lit again"] += 1
+
+    def op_export_dwg():
+        # (0.41, the owner: "legitimate dwg ... full round trip") Export this sheet to DWG
+        # through its command, as a user would: the DWG comes back through the DWG reader as
+        # the DXF of the same sheet does through the DXF reader, each object as it was, but
+        # for its group (a DWG written here keeps none); a group on the sheet is said in a
+        # box, worked out from the sheet; the project isn't changed
+        from unittest import mock
+        sh = v.sheet()
+        before, rev = norm(p.to_dict()), p.revision
+        dwg, dxf = os.path.join(out, "export.dwg"), os.path.join(out, "export.dxf")
+        shown = []
+        with mock.patch("kanzonascad.sheetframe.stamp_now", lambda: "12/22/2026 9:41 AM"), \
+                mock.patch("kanzonascad.main_window.QFileDialog.getSaveFileName",
+                           return_value=(dwg, "DWG (*.dwg)")), \
+                mock.patch("kanzonascad.main_window.QMessageBox.information",
+                           side_effect=lambda *a: shown.append(a[2])), \
+                mock.patch("kanzonascad.main_window.QMessageBox.warning",
+                           side_effect=lambda *a: shown.append("failed: " + a[2])):
+            win.acts["export_dwg"].trigger()
+            fileio.export_dxf(p, sh, dxf, blocks=win.dxf_blocks())
+        assert not any(t.startswith("failed: ") for t in shown), shown
+        assert norm(p.to_dict()) == before and p.revision == rev, "Export to DWG changed it"
+        a, _ra = fileio.read_dxf(dxf)
+        b, rb = fileio.read_dwg(dwg)
+        assert rb["reader"] == "KanzonasCAD" and not rb["skipped"], rb
+        BC.same_as_dxf(a, b)
+        grouped = any(e.group for e in sh.entities.values() if not isinstance(e, M.WireCross))
+        assert grouped == any("ungrouped" in t for t in shown), \
+            "groups on the sheet: %s; said: %r" % (grouped, shown)
+        BC.CHECKED["Export to DWG: back as from DXF"] += 1
 
     def op_print():
         from PySide6.QtGui import QPageSize
@@ -13394,8 +13438,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     for x in runs if x and x != now[i]), \
                     "a terminal on a + renumbered %r -> %r" % (was[i], now[i])
             return
-        assert all(now[i] == was[i] for i in run), "the run's number changed at a %s: %r" % (
-            shape, [(was[i], now[i]) for i in run])
+        # (a run with no number, its page's counts all taken, takes the one its branch gave
+        # up becoming the run's and the terminal's: the sweep, 0.41, seed 14603, step 590: the
+        # branch 299, the run none, then 299-34 and 299)
+        freed = {was[i] for i in branch if was[i]}
+        for i in run:
+            if was[i] is None and now[i] is not None:
+                assert now[i] in freed, "a run with no number took %r, not its branch's %r" % (
+                    now[i], sorted(freed))
+                BC.CHECKED["a terminal on a tee: a run with no number takes its branch's"] += 1
+        assert all(now[i] == was[i] or was[i] is None and now[i] in freed for i in run), \
+            "the run's number changed at a %s: %r" % (shape, [(was[i], now[i]) for i in run])
         r = next(iter(runs)) if len(runs) == 1 else None
         taps = st.get("tap_numbers", "same")
         for i in loose:
@@ -14103,29 +14156,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
             tag = (e.attrs.get("TAG") or "").strip()
             want[(sh.id, e.id)] = (new.upper(), ("%s-%s" % (new.upper(), c))
                                    if tag.upper() == ("%s-%s" % (old, c)).upper() else tag)
-        # (and, as 0.37.12 pairs a cable's ends, the new cable's conductor on exactly two of
-        # them, each with no name or one of its own named after the old cable or the new one,
-        # takes one name on both, NEW-c: the cable is new, so they are its only markers)
-        names = {}
-        for x in p.sheets:
-            for e in x.inserts():
-                if e.block == "Fan in/out marker":
-                    t = want.get((x.id, e.id), (None, (e.attrs.get("TAG") or "").strip()))[1]
-                    if t:
-                        names[t.upper()] = names.get(t.upper(), 0) + 1
+        # (two ends of one conductor typed together stay as they were, paired or apart: they
+        # came from one conductor together, and a marker left unnamed stays unnamed; 0.40,
+        # seeds 10651 and 14007, and 0.40.1, the nightly 202612203, step 2491. Until 0.41 this
+        # step still paired two apart, named and unnamed, on a new cable: the sweep, seed
+        # 14402, step 1116)
         by_cond = {}
         for e in pick:
-            by_cond.setdefault((e.attrs.get("COND") or "").strip(), []).append((sh.id, e.id))
-        for c, keys in by_cond.items():
-            tags_ = [want[k][1].upper() for k in keys]
-            if not c or len(keys) != 2 or (tags_[0] == tags_[1] and tags_[0]) or not all(
-                    not t or (names.get(t, 0) == 1 and (t.startswith(new.upper() + "-") or
-                                                        t.startswith(old + "-")))
-                    for t in tags_):
-                continue
-            for k in keys:
-                want[k] = (new.upper(), "%s-%s" % (new.upper(), c))
-            BC.CHECKED["a marker's Cable typed: its two ends paired"] += 1
+            by_cond.setdefault((e.attrs.get("COND") or "").strip(), []).append(e)
+        for c, es in by_cond.items():
+            tags_ = {(e.attrs.get("TAG") or "").strip().upper() for e in es}
+            if c and len(es) == 2 and len(tags_) == 2:
+                BC.CHECKED["a marker's Cable typed: two ends apart stay apart"] += 1
         v.show_sheet(sh.id)
         s = v.sheet()
         v.set_selection({e.id for e in pick})
@@ -14853,7 +14895,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
-             (op_redo, 4), (op_print, 2), (op_print_revision, 2), (op_rev_highlight, 2), (op_window, 2), (op_update_blocks, 1),
+             (op_redo, 4), (op_print, 2), (op_export_dwg, 1), (op_print_revision, 2), (op_rev_highlight, 2), (op_window, 2), (op_update_blocks, 1),
              (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_layer_where_used, 1), (op_import_layers, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_contact_parts, 2), (op_add_part, 2), (op_torque, 2), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_note_words, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_layers, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
@@ -15808,6 +15850,19 @@ def files(log, out):
                 "DXF: the line on %s isn't on %s" % (BAD_LAYER, out_name)
             notes.append("a layer AutoCAD can't name, out to DXF")
         dxf_groups_back(s, ents)
+        # (0.41: the same sheet out to DWG comes back as from the DXF, but for groups)
+        from unittest import mock
+        from kanzonascad import dwgwrite
+        dwg = os.path.join(out, "mixed-%d.dwg" % (i + 1))
+        with mock.patch("kanzonascad.sheetframe.stamp_now", lambda: "12/22/2026 9:41 AM"):
+            fileio.export_dxf(p, s, dxf)
+            lost, _colors = dwgwrite.export_dwg(p, s, dwg)
+        ents, rep = fileio.read_dxf(dxf)
+        back, rb = fileio.read_dwg(dwg)
+        assert rb["reader"] == "KanzonasCAD" and not rb["skipped"], rb
+        BC.same_as_dxf(ents, back)
+        assert bool(lost) == any(e.group for e in s.entities.values()), lost
+        BC.CHECKED["Export to DWG: every sheet back as from DXF"] += 1
         # (#77: a note's words in their own styles come back from DXF in them, worked out
         # from the note's own characters: its fields filled as it is written out)
         from kanzonascad.sheetframe import field_values, filled

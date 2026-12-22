@@ -7,7 +7,7 @@ and earlier were released under the MIT License. It is built on:
 - ezdxf, MIT - https://github.com/mozman/ezdxf
 - QtAwesome, MIT, for its copy of the Material Design Icons font (Apache-2.0) -
   https://github.com/spyder-ide/qtawesome
-- ezdwg, MIT - DWG reading - https://pypi.org/project/ezdwg/
+- ezdwg, MIT - DWG reading and writing - https://pypi.org/project/ezdwg/
 - openpyxl, MIT - reports saved as Excel workbooks - https://foss.heptapod.net/openpyxl/openpyxl;
   with et_xmlfile (MIT), which it asks for
 - pdfminer.six, MIT - Import PDF - https://github.com/pdfminer/pdfminer.six; with

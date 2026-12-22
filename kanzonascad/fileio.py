@@ -31,6 +31,12 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
     block go on layer BORDER. blocks: each symbol and footprint as a BLOCK definition placed by
     an INSERT, its attributes as ATTDEF/ATTRIB (the owner's "blocks stay as blocks", 0.20);
     False, every block reference broken into its lines and texts, as up to 0.19."""
+    dxf_drawing(project, sheet, path, include_frame, blocks).saveas(path)
+
+
+def dxf_drawing(project, sheet, path, include_frame=True, blocks=True):
+    """The ezdxf document export_dxf writes (Export to DWG copies it into a DWG, 0.41); path:
+    the file it is for, its pictures written beside it."""
     import ezdxf
     doc = ezdxf.new("R2013", setup=True)
     # (Line type: Dashed, 1/16" dashes and gaps at scale 1; each line scaled to its own)
@@ -187,7 +193,7 @@ def export_dxf(project, sheet, path, include_frame=True, blocks=True):
         if ins.group:
             members.setdefault(ins.group, []).append(ref)
     _write_groups(doc, members)
-    doc.saveas(path)
+    return doc
 
 
 GROUP_PREFIX = "KZ"                 # (a group's DXF name: KZ and its own, as KZG12)
