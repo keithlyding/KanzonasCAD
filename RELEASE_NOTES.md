@@ -18,6 +18,8 @@ build fails without them.
 **Fixed**
 - Opening a DWG now keeps text styles (bold and italic), dashed line types, pictures, block
   descriptions and the color of hatches (solid and patterned).
+- Dragging a run of wire sideways where wires lie on top of each other gives the same result
+  every time: refused when a terminal or pin further along holds it.
 
 ## 0.40.3
 
