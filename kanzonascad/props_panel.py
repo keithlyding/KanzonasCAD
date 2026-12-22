@@ -26,13 +26,14 @@ import math
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox, QFormLayout,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QFormLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QScrollArea,
                                QVBoxLayout, QWidget)
 
 from . import cablemarks, fans, panelwiring
 from .fit_label import FitLabel
 from . import model as M
+from .inchbox import InchBox
 
 NAME = "Properties"
 VARIES = "*varies*"
@@ -1175,7 +1176,7 @@ class _Text(QLineEdit):
         self.committed.emit(self.text())
 
 
-class _Number(QDoubleSpinBox):
+class _Number(InchBox):
     """A number: typed, committed on Enter or when it loses focus (never at every key); stepped
     by its arrows, the arrow keys or the wheel, committed at each step (the owner, Dec 2 2026:
     "If I use the arrows, I'd like the change to take effect immediately")."""
