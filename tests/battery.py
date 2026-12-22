@@ -10001,7 +10001,8 @@ def _random_editing(log, out, ops, seed, drawing=None):
                 # cut by it, as any symbol placed on a wire cuts it)
                 if len(p.undo_stack) == n_undo + 1 and \
                         BC.udt_others_alone(sh, p.undo_stack[-1], was[g], now,
-                                             auto=bool(p.settings.get("tags_auto"))):
+                                             auto=bool(p.settings.get("tags_auto")),
+                                             project=p):
                     BC.CHECKED["UDT: another's wire under a symbol put down, cut"] += 1
                 assert len(p.undo_stack) == n_undo + 1 or now == was[g], \
                     "UDT properties changed another placed UDT"
@@ -10628,6 +10629,12 @@ def _random_editing(log, out, ops, seed, drawing=None):
         s = v.sheet()
         mine = set()
         try:
+            # (the digits again: a sheet added moves the pages after it, and one of them past
+            # its digits asks then; the sweep, 0.41, seed 14711, step 1630: page 8 asked and
+            # Yes said as page 2 was added, 99 wires then no full page of three digits)
+            w = wirenums.digits(p)
+            if w == 4:
+                return
             page = p.sheet_number(s)
             if any(p.sheet_number(sh) == page for sh in p.sheets if sh is not s):
                 return                      # (a page number two sheets have: theirs shared)

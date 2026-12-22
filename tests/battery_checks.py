@@ -2373,7 +2373,7 @@ def udt_copied(project, sheet, was, to, gid, intact=False):
                                                      else "")] += 1
 
 
-def udt_others_alone(sheet, ed, was, now, auto=False):
+def udt_others_alone(sheet, ed, was, now, auto=False, project=None):
     """After UDT properties (edit ed) rebuilt a placed UDT of sheet, another one's members,
     was and now ({id: to_dict()} of those on the sheet before and after), are as they were,
     save for one thing the drawing asks for: a wire of it under a symbol the rebuild put down,
@@ -2386,7 +2386,9 @@ def udt_others_alone(sheet, ed, was, now, auto=False):
     overload contact F2502 left without its overload relay; the rebuild of another put down
     fuses, given F2502, and the contact linked itself to them). With automatic tags (auto: the
     project's setting) a device of it may take another tag, the page's order of tags moved by
-    the devices the rebuild put down; tags_in_order checks those. Returns how many were cut."""
+    the devices the rebuild put down; tags_in_order checks those. A wire's circuit is the
+    project's (project: its wires joined across arrows too) when given, else its sheet's.
+    Returns how many were cut."""
     put = [sheet.entities[op[2]] for op in ed.ops
            if op[0] == "ent" and op[1] == sheet.id and op[4] is not None and
            op[4].get("kind") == "insert" and op[2] in sheet.entities]
@@ -2440,7 +2442,15 @@ def udt_others_alone(sheet, ed, was, now, auto=False):
         """The numbers the edit gave the wires it changed on wire i's circuit."""
         if not groups:
             from kanzonascad import wirenums
-            groups.update(wirenums._sheet_groups(sheet))
+            if project is not None:
+                # (across arrows: a circuit the rebuild cut in two, another UDT's wire joined
+                # to the half that took a new number by an arrow pair; the long battery, 0.41,
+                # seed 10862, step 2754: 57043 erased between 95 and 101, 95 and the other
+                # UDT's 21 became 57065, 101 kept 57043)
+                for k, members in wirenums.groups(project)[0].items():
+                    groups.update({x.id: k for sh, x in members if sh is sheet})
+            else:
+                groups.update(wirenums._sheet_groups(sheet))
         root = groups.get(i)
         return {sheet.entities[j].num for j in touched
                 if j in sheet.entities and isinstance(sheet.entities[j], M.Wire) and
