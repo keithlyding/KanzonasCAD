@@ -5060,3 +5060,27 @@ def torque_report_right(project):
     assert got == want, "the torque report %s, the drawing's specs %s" % (
         {k: got.get(k) for k in off}, {k: want.get(k) for k in off})
     CHECKED["torque report: every part's specs once, in both units"] += 1
+
+
+def same_as_dxf(from_dxf, from_dwg):
+    """Export to DWG (0.41): the objects the DWG reader gives back are those the DXF reader
+    gives back from the same sheet's DXF, each as it is, but for its group (a DWG written by
+    KanzonasCAD keeps none)."""
+    def plain(ents):
+        out = []
+        for e in ents:
+            d = e.to_dict()
+            d.pop("id", None)
+            d.pop("group", None)
+            # (a layer's name doesn't depend on case in either file: a project's own "Border"
+            # layer and the frame's BORDER are one layer, and a DWG names it as its layer
+            # table does, a DXF's object as written on it; seed 4101, step 828)
+            d["layer"] = (d.get("layer") or "").upper()
+            out.append(repr(sorted(d.items())))
+        return collections.Counter(out)
+    a, b = plain(from_dxf), plain(from_dwg)
+    if a != b:
+        raise AssertionError("Export to DWG: %d object(s) back only from the DXF, %d only from "
+                             "the DWG; first: %s / %s" % (
+                                 sum((a - b).values()), sum((b - a).values()),
+                                 next(iter(a - b), "-")[:300], next(iter(b - a), "-")[:300]))

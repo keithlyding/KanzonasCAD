@@ -117,6 +117,8 @@ MENU = {
     "import_dxf": "Brings a DXF or DWG drawing into the sheet shown.",
     "export_dxf": "Writes the sheet shown to a DXF file.",
     "export_dxf_all": "Writes every sheet to DXF files, one a sheet.",
+    "export_dwg": "Writes the sheet shown to a DWG file (AutoCAD 2000 format).",
+    "export_dwg_all": "Writes every sheet to DWG files, one a sheet.",
     "export_pdf": "Writes the sheets to a PDF, with links between cross-references.",
     "print": "Prints the sheets.",
     "backups": "Opens the folder where the backups of this project are kept.",

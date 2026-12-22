@@ -4474,8 +4474,10 @@ coordinates instead.)</li>
 since 2018 too) open and import directly, with nothing to install. KanzonasCAD reads them
 object by object (with ezdwg, free and open source, decoding the file): every block keeps its
 base point and each copy its own place, scale and rotation, block attributes show their
-values (invisible ones stay hidden), dimensions come with their values, and layers keep their
-names and colors. Tables, multileaders and arc dimensions in a DWG can't be read yet
+values (invisible ones stay hidden), dimensions come with their values, layers keep their
+names, colors and line types, texts their styles (a bold or italic font comes in bold or
+italic), dashed lines their dashes, and pictures come in from their files beside the drawing.
+Tables, multileaders and arc dimensions in a DWG can't be read yet
 (ezdwg doesn't decode them; the same drawing saved as DXF brings them in), nor 3D solids and
 regions; the message after opening names what was left out. If this reader fails on a
 file, KanzonasCAD tries the older way (ezdwg's own conversion to DXF, which loses blocks'
@@ -4504,6 +4506,24 @@ General.</li>
 in a DXF, so a layer named with one goes out with <b>_</b> in its place (480V BLK-3/0 becomes
 480V BLK-3_0), its objects with it, and with a number added if that name is taken (A_B_2). The
 project keeps the name you gave it.</li>
+</ul>
+<h3 id="export-to-dwg">Export to DWG</h3>
+<ul>
+<li><b>Export this sheet to DWG...</b> and <b>Export all sheets to DWG...</b> (File menu, and
+Output &gt; Export on the ribbon): the same drawing Export to DXF writes, as an AutoCAD
+<b>DWG</b>, one file per sheet: symbols and footprints as blocks with their attributes (or
+broken into lines and texts, as Export DXF with symbols and footprints as blocks in Edit &gt;
+Options... says), layers with their names, wires, wire numbers, cross-references, hatches,
+notes with their bold and italic words, dashed lines, and the border and title block. A picture
+on the sheet is written as a file of its own beside the DWG, as with DXF.</li>
+<li><b>AutoCAD 2000 format</b>, which every AutoCAD since opens. That format has AutoCAD's 255 numbered colors and
+no others, so a color that isn't one of them goes out as the nearest of them: KanzonasCAD's
+red for wires, #FF3030, becomes #FF3F00. The status bar says how many colors that was.</li>
+<li><b>Groups</b> don't go into a DWG: their objects go out one by one, and a box says how
+many groups that was (export to DXF to keep them).</li>
+<li>A DWG exported this way opens again in KanzonasCAD with the same objects a DXF of the same
+sheet gives: the same symbols, pins, tags and attributes, texts in their styles, dashes and
+hatches.</li>
 </ul>
 <h3 id="backups-and-autosave">Backups and autosave</h3>
 <ul>

@@ -11221,6 +11221,37 @@ def _random_editing(log, out, ops, seed, drawing=None):
             assert p.rev_highlights(chosen) == {}, "lit again on the next print"
             BC.CHECKED["a printed revision isn't lit again"] += 1
 
+    def op_export_dwg():
+        # (0.41, the owner: "legitimate dwg ... full round trip") Export this sheet to DWG
+        # through its command, as a user would: the DWG comes back through the DWG reader as
+        # the DXF of the same sheet does through the DXF reader, each object as it was, but
+        # for its group (a DWG written here keeps none); a group on the sheet is said in a
+        # box, worked out from the sheet; the project isn't changed
+        from unittest import mock
+        sh = v.sheet()
+        before, rev = norm(p.to_dict()), p.revision
+        dwg, dxf = os.path.join(out, "export.dwg"), os.path.join(out, "export.dxf")
+        shown = []
+        with mock.patch("kanzonascad.sheetframe.stamp_now", lambda: "12/22/2026 9:41 AM"), \
+                mock.patch("kanzonascad.main_window.QFileDialog.getSaveFileName",
+                           return_value=(dwg, "DWG (*.dwg)")), \
+                mock.patch("kanzonascad.main_window.QMessageBox.information",
+                           side_effect=lambda *a: shown.append(a[2])), \
+                mock.patch("kanzonascad.main_window.QMessageBox.warning",
+                           side_effect=lambda *a: shown.append("failed: " + a[2])):
+            win.acts["export_dwg"].trigger()
+            fileio.export_dxf(p, sh, dxf, blocks=win.dxf_blocks())
+        assert not any(t.startswith("failed: ") for t in shown), shown
+        assert norm(p.to_dict()) == before and p.revision == rev, "Export to DWG changed it"
+        a, _ra = fileio.read_dxf(dxf)
+        b, rb = fileio.read_dwg(dwg)
+        assert rb["reader"] == "KanzonasCAD" and not rb["skipped"], rb
+        BC.same_as_dxf(a, b)
+        grouped = any(e.group for e in sh.entities.values() if not isinstance(e, M.WireCross))
+        assert grouped == any("ungrouped" in t for t in shown), \
+            "groups on the sheet: %s; said: %r" % (grouped, shown)
+        BC.CHECKED["Export to DWG: back as from DXF"] += 1
+
     def op_print():
         from PySide6.QtGui import QPageSize
         from kanzonascad import print_out
@@ -14853,7 +14884,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
              (op_fit, 2), (op_run_props, 2), (op_round_trip, 2), (op_world, 1), (op_sheet, 1), (op_new_sheet, 1), (op_panel_roman, 1), (op_contents, 1), (op_bom_sheet, 1), (op_tag_side, 2),
              (op_switch_sheet, 2), (op_big, 1), (op_snap, 3), (op_zoom, 1),
              (op_mouse_window, 3), (op_blank_press, 2), (op_lasso, 2), (op_drag, 2), (op_pan, 1), (op_undo, 6),
-             (op_redo, 4), (op_print, 2), (op_print_revision, 2), (op_rev_highlight, 2), (op_window, 2), (op_update_blocks, 1),
+             (op_redo, 4), (op_print, 2), (op_export_dwg, 1), (op_print_revision, 2), (op_rev_highlight, 2), (op_window, 2), (op_update_blocks, 1),
              (op_distribute, 2), (op_del_dot, 1), (op_symbol_on_bus, 2), (op_tag_grip, 2), (op_bus_land, 2), (op_dash_box, 2), (op_dash_props, 3), (op_line_type, 3), (op_layer_print, 1), (op_layer_where_used, 1), (op_import_layers, 1), (op_array, 2), (op_offset, 2), (op_mid_grip, 2), (op_number, 2), (op_number_tags, 2), (op_wire_around, 2), (op_wire_through, 2), (op_bus_around, 2), (op_wire_run, 2), (op_block_pins, 1), (op_block_attrs, 1), (op_fp_device_attr, 1), (op_fp_joined_line, 1), (op_sym_joined, 1), (op_marker_cable, 1), (op_fp_label_spot, 1), (op_fp_shown_to_start, 1), (op_pdf_import, 2), (op_tap, 2), (op_bare_tap, 1), (op_wire_label, 2), (op_fp_labels, 2), (op_wire_size, 2), (op_move_area, 2), (op_dim_units, 2), (op_frame, 1), (op_wire_color, 1), (op_gauge_label, 2), (op_num_spot, 2), (op_terminal_through, 2), (op_gauge_edge, 2), (op_bus_heading, 2), (op_command_list, 1), (op_terminal_choice, 2), (op_jumpered, 2), (op_arrow_pair, 1), (op_fp_label_color, 1), (op_fp_label_sizes, 2), (op_xref_device, 1), (op_bus_pick, 1), (op_copy_onto_wire, 1), (op_move_off_wire, 1), (op_contact_blocks, 1), (op_contact_parts, 2), (op_add_part, 2), (op_torque, 2), (op_column_feed, 1), (op_source_master, 1), (op_pdb, 1), (op_picture, 1), (op_array_edit, 2), (op_assign_part, 1), (op_report_sheet, 1), (op_io_list, 1), (op_io_numbers, 1), (op_by_device, 1), (op_ladder, 2), (op_trace, 2), (op_check_project, 1),
              (op_import_blocks, 1), (op_props_panel, 3), (op_text_style, 2), (op_note_words, 3), (op_props_terminal_strip, 1), (op_props_terminal_taken, 2), (op_missing_fp, 2),
              (op_same_name, 3), (op_lock_file, 1), (op_block_layers, 1), (op_block_piece_color, 1), (op_fp_rail_point, 1),
@@ -15808,6 +15839,19 @@ def files(log, out):
                 "DXF: the line on %s isn't on %s" % (BAD_LAYER, out_name)
             notes.append("a layer AutoCAD can't name, out to DXF")
         dxf_groups_back(s, ents)
+        # (0.41: the same sheet out to DWG comes back as from the DXF, but for groups)
+        from unittest import mock
+        from kanzonascad import dwgwrite
+        dwg = os.path.join(out, "mixed-%d.dwg" % (i + 1))
+        with mock.patch("kanzonascad.sheetframe.stamp_now", lambda: "12/22/2026 9:41 AM"):
+            fileio.export_dxf(p, s, dxf)
+            lost, _colors = dwgwrite.export_dwg(p, s, dwg)
+        ents, rep = fileio.read_dxf(dxf)
+        back, rb = fileio.read_dwg(dwg)
+        assert rb["reader"] == "KanzonasCAD" and not rb["skipped"], rb
+        BC.same_as_dxf(ents, back)
+        assert bool(lost) == any(e.group for e in s.entities.values()), lost
+        BC.CHECKED["Export to DWG: every sheet back as from DXF"] += 1
         # (#77: a note's words in their own styles come back from DXF in them, worked out
         # from the note's own characters: its fields filled as it is written out)
         from kanzonascad.sheetframe import field_values, filled

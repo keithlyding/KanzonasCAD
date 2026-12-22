@@ -1351,9 +1351,29 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
    like contacts to a coil), terminal strips (terminals sharing a strip tag), relay base.
 4. **DWG import** built in, with **ezdwg** (MIT, reads R13-2018, i.e. every current AutoCAD
    file): opening or importing a `.dwg` works like DXF, nothing to install. The ODA File
-   Converter, when installed, is only a fallback for a file ezdwg can't read. DXF stays the
-   export format. Fixes go in our import code first, upstream to ezdwg second; fork only if
-   urgent (its core is Rust).
+   Converter, when installed, is only a fallback for a file ezdwg can't read. Fixes go in our
+   import code first, upstream to ezdwg second; fork only if urgent (its core is Rust).
+   **DWG round trip, AutoCAD Electrical style** (the owner, Dec 22 2026: "We need legitimate
+   dwg Autocad electrical style full round trip functionality"), in three releases:
+   - 0.41 (done): **Export to DWG**, a sheet or all of them, the drawing Export to DXF writes
+     copied into a DWG by ezdwg's writer. AutoCAD 2000 format (AC1015): ezdwg 0.24 writes
+     hatches, solids, pictures and dimensions only in it; colors not among AutoCAD's 255 go
+     out as the nearest (the status bar counts them), and groups go out ungrouped (a box says
+     so). The DWG reader learned what the writer keeps (block descriptions, pictures, text
+     styles, line types and their scales, solid hatches' colors, angles without rounding
+     noise), so a sheet out to DWG comes back as its DXF does (the battery's
+     `op_export_dwg` and `files`). Not checked in AutoCAD itself yet: the owner's copy is
+     needed for that.
+   - 0.42: an **AutoCAD Electrical project** export: a folder with one DWG a sheet and a
+     `.wdp` project file, each drawing carrying ACE's WD_M block (sheet values, wire number
+     settings), symbols with ACE's attribute names (TAG1, DESC1-3, MFG, CAT, LOC, INST,
+     XREF, TERM01...), wires on wire layers and wire numbers as ACE's wire number blocks, so
+     ACE's project manager, reports and Surfer work on it.
+   - 0.43: open an **AutoCAD Electrical project** (`.wdp`): every drawing as a sheet in
+     order, ACE's symbols with their attributes as KanzonasCAD devices, contacts linked to
+     their coils by tag, wire numbers kept.
+   Needs from the owner: a small real ACE project (kept out of the repository) and someone
+   to open the results in AutoCAD Electrical.
 5. **Panel sheets and dimensions** (done by 0.12.6):
    - Panel geometry is always real-world inches, 1:1: a 3" contactor footprint is 3" in the
      data on every sheet, forever.
