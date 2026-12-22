@@ -6816,17 +6816,16 @@ class Project:
         from . import backup
         data = json.dumps(self.to_dict(), separators=(",", ":"))
         backup.make_backup(path, backup.KEEP if backups is None else backups)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
+        backup.write_whole(path, data)
 
     @classmethod
     def load(cls, path):
         with open(path, encoding="utf-8") as f:
-            p = cls.from_dict(json.load(f))
+            d = json.load(f)
+        if not isinstance(d, dict):
+            # (valid JSON that isn't a project: a damaged file, said as one, not a crash)
+            raise ValueError("%s isn't a KanzonasCAD project" % os.path.basename(path))
+        p = cls.from_dict(d)
         p.path = path
         return p
 

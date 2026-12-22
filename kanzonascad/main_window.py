@@ -182,6 +182,19 @@ def _kind_name(dxftype):
     return name + (" (unreadable)" if t != dxftype else "")
 
 
+def _simplified_hatches(rep):
+    """The import report's sentence on hatches drawn with a simpler pattern than their own
+    (KanzonasCAD draws a pattern as one family of solid lines), or "" when there were none."""
+    got = rep.get("simplified") or {}
+    if not got:
+        return ""
+    n = sum(got.values())
+    names = ", ".join("%s (%d)" % kv for kv in sorted(got.items()))
+    return ("%d hatch%s came in with plain lines in place of %s pattern: %s. KanzonasCAD draws "
+            "a pattern as one set of evenly spaced solid lines; their outlines are as they were."
+            % (n, "" if n == 1 else "es", "its" if n == 1 else "their", names))
+
+
 def _scale_name(name, val):
     tmp = M.Sheet()
     tmp.scale, tmp.scale_name = val, name
@@ -2126,7 +2139,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         """At start-up: projects that didn't close normally (a crash, a power cut) left their
         autosave copies; offer to open them. Returns how many were opened."""
         from . import backup
-        left = backup.leftovers()
+        left = backup.leftovers(self._recent())
         if not left:
             return 0
         import time
@@ -2148,7 +2161,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 try:
                     proj = M.Project.load(p)
                 except (OSError, ValueError, KeyError) as ex:
-                    QMessageBox.warning(self, APP, "Couldn't recover %s:\n%s" % (p, ex))
+                    self._damaged_recovery(p, orig, ex)
                     continue
                 proj.path = orig or None
                 proj.saved_at = -1              # recovered: not saved yet
@@ -2172,6 +2185,23 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             self.statusBar().showMessage("Recovered %d project(s): save them to keep them."
                                          % opened, 8000)
         return opened
+
+    def _damaged_recovery(self, p, orig, ex):
+        """An autosave copy that can't be read (cut off by a crash or a full disk): said, and
+        set aside, kept but not offered again; the project's own file and its backups are
+        untouched."""
+        from . import backup
+        try:
+            kept = backup.set_aside(p)
+        except OSError as why:
+            kept, ex = p, "%s\n(and it couldn't be set aside: %s)" % (ex, why)
+        QMessageBox.warning(
+            self, APP, "The autosave copy of %s is damaged and couldn't be recovered:\n%s"
+            "\n\nIt is kept as %s.%s" % (
+                orig or "an unsaved project or one not in the recent files", ex, kept,
+                "\nThe project's own file and the backups beside it weren't touched: open "
+                "the file, or the newest backup (File > Open backups folder)."
+                if orig else ""))
 
     def open_backups_folder(self):
         from . import backup
@@ -2480,6 +2510,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                     "(paper space)." % rep["from_layouts"])
         if rep["skipped"]:
             msg += " Skipped: " + ", ".join("%s x%d" % kv for kv in sorted(rep["skipped"].items()))
+        simplified = _simplified_hatches(rep)
+        if simplified:
+            msg += " " + simplified
         self.cmdline.add_history(msg)
         self.statusBar().showMessage(msg, 8000)
         # what was left out, said where it can't be missed (a drawing that came in with only a
@@ -2490,8 +2523,12 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
                 self, "Import", "Imported %d object(s). Left out, as KanzonasCAD can't draw "
                 "them: %s.\n\nIf something you need is missing, saving the drawing as DXF in "
                 "the program that made it (exploding what's left out first) usually brings it "
-                "in." % (rep["count"], ", ".join("%s (%d)" % (_kind_name(t), n)
-                                                  for t, n in sorted(left.items()))))
+                "in.%s" % (rep["count"], ", ".join("%s (%d)" % (_kind_name(t), n)
+                                                    for t, n in sorted(left.items())),
+                           "\n\n" + simplified if simplified else ""))
+        elif simplified:
+            QMessageBox.information(self, "Import", "Imported %d object(s). %s"
+                                    % (rep["count"], simplified))
 
     # ---- parts on devices (partsassign.py) -------------------------------------------------
     def ask_part(self, parts, brand):

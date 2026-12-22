@@ -4109,9 +4109,13 @@ remembered. A hatch is its own object, not tied to the shapes it was made in: it
 copies, rotates and scales with them when selected with them. Click a solid fill anywhere on it
 to select it, and a patterned hatch on its lines or its outline: a press in the gaps between its
 lines starts a selection window there, as in AutoCAD. On screen a fill is under the lines; printed black and white (PDF), fills print light gray
-so the lines and texts on them stay readable. DXF and DWG hatches come in as hatches (their
-pattern: ANSI31 and ANSI37 by name, any other as its lines), and go out as HATCH
-entities.</li>
+so the lines and texts on them stay readable.</li>
+<li><b>Hatches from DXF and DWG</b> come in as hatches and go out as HATCH entities. ANSI31
+and ANSI37 come in by name, and a pattern of one set of solid lines as it is.</li>
+<li><b>Other patterns are simplified.</b> KanzonasCAD draws a pattern as one set of evenly
+spaced solid lines, so a pattern of several sets of lines or of dashes (BRICK, AR-CONC) comes in
+as the first set of its lines, drawn solid, and its outline as it was. The import message names
+each pattern simplified this way and how many hatches had it.</li>
 <li><b>Leader</b> (LE; Draw menu and the Home and Schematic tabs' Dimensions, the Panel tab's Annotate) points at a part with an arrow
 and says something about it: AutoCAD's leader and multileader in one. Pick the arrow's point
 (on the part), then one or more points where the line goes, and press Enter. Then type the
@@ -4512,6 +4516,11 @@ folder (never over your own file, nor over a read-only project's; in the portabl
 <code>data\\recovery</code> beside
 the program). If KanzonasCAD doesn't close normally (a crash, a power
 cut), it offers to recover them the next time it starts.</li>
+<li><b>A save that fails</b> (a full disk, a crash part way) leaves the project's file as it
+was, with no half-written copy beside it or among its backups, and says why.</li>
+<li><b>A damaged autosave copy</b> (cut off by a crash or a full disk) is named when it can't be
+recovered, and kept with <code>.damaged</code> added to its name, so it isn't offered again.
+The project's own file and its backups are untouched: open the file, or the newest backup.</li>
 <li><b>Crash log</b>: if KanzonasCAD closes unexpectedly, the next time it starts it says so
 and names the file that records what it was doing (<code>crash-last.log</code> in its data
 folder: on Windows %APPDATA%\\KanzonasCAD\\KanzonasCAD, ~/.local/share/KanzonasCAD/KanzonasCAD
