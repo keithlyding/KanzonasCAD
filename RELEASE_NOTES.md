@@ -6,6 +6,19 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.40.3
+
+**New**
+- Importing a DXF or DWG tells you which hatch patterns were simplified, by name. KanzonasCAD
+  draws a pattern as one set of solid lines, so a pattern such as BRICK comes in plainer than
+  it was.
+
+**Fixed**
+- A save that fails (a full disk, a crash part way) no longer leaves a half-written file beside
+  your project or a cut-off copy among its backups. Your project's file stays as it was.
+- A damaged autosave copy is named and set aside instead of being offered at every start-up,
+  and can no longer stop the recovery of the others.
+
 ## 0.40.2
 
 **New**

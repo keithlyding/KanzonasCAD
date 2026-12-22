@@ -20,6 +20,9 @@ people on AutoCAD.
 - A library of your own: JIC/NFPA schematic symbols, panel footprints and parts, with 44
   symbols and 34 generic footprints (breakers, contactors, relays, power supplies, terminals,
   fused disconnects, starters with overloads, drive control terminals...) built in.
+- A library shared with your team: keep it in a folder OneDrive, SharePoint or a network drive
+  syncs, beside one of your own. What others save shows up while KanzonasCAD is open, and
+  opening a project names its blocks that differ from the library's.
 - A block editor: change any symbol or footprint in a tab of its own, add pins by clicking,
   and rename, move, reorder or delete them in a list; pin names can show on the drawing.
 - Wires and buses that stay attached to symbols, land on their pins, and go around the symbols
@@ -66,8 +69,8 @@ people on AutoCAD.
 
 ![The bill of materials: an E-stop's contact blocks and a disconnect's fuses on lines of their own](docs/screenshot-bom.png)
 
-Coming next: macOS (Apple Silicon and Intel), check-out and check-in of sheets, shared
-libraries. The plan is in [docs/ROADMAP.md](docs/ROADMAP.md).
+Coming next: macOS (Apple Silicon and Intel), and check-out and check-in of sheets. The plan
+is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Press **F1** in the app for the user manual (chapters on the left, and a search box).
 

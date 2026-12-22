@@ -724,10 +724,12 @@ def read_doc(doc, include_paperspace=False, units=None, keep_blocks=True):
             from_layouts = len(paper)
             for t, n in pskip.items():
                 skipped[t] = skipped.get(t, 0) + n
+    simplified = {t[len(SIMPLIFIED):]: skipped.pop(t) for t in list(skipped)
+                  if t.startswith(SIMPLIFIED)}
     unit_name = {0: "unitless (taken as inches)", 1: "inches", 2: "feet", 4: "millimeters",
                  5: "centimeters", 6: "meters"}.get(units, "units %d (taken as inches)" % units)
     return _drawing_sized(out), {"layers": layers, "skipped": skipped, "units": unit_name,
-                                 "from_layouts": from_layouts}
+                                 "from_layouts": from_layouts, "simplified": simplified}
 
 
 def _dxf_groups(doc):
@@ -780,6 +782,11 @@ def _entity_color(de):
     except (AttributeError, IndexError, TypeError, ValueError):
         pass                            # unreadable color: the layer's
     return None
+
+
+# a hatch drawn with a simpler pattern than its own, counted with what was left out under this
+# prefix and its pattern's name, then reported apart ("simplified")
+SIMPLIFIED = "~simplified hatch "
 
 
 def _block_parts(de, k, skipped, depth, blocks):
@@ -970,15 +977,26 @@ def _block_defn(de, k, skipped, depth, blocks):
     (inches, around its base point) and the attribute fields it shows (ATTDEFs). None for a
     block with nothing to draw (AutoCAD Electrical's hidden WD_M...)."""
     key = ("defn", de.dxf.name)
-    if key in blocks:
-        return blocks[key]
-    parts = [e for e, _on0 in _block_parts(de, k, {}, depth, blocks)]
+    if key not in blocks:
+        blocks[key] = _new_block_defn(de, k, depth, blocks)
+    defn, inside = blocks[key]
+    if defn is not None:
+        # (what it left out or simplified, for each copy; a block that isn't kept is read
+        # again as its pieces, and counted there)
+        for t, n in inside.items():
+            skipped[t] = skipped.get(t, 0) + n
+    return defn
+
+
+def _new_block_defn(de, k, depth, blocks):
+    """(_block_defn's BlockDef, what its drawing left out: {dxftype: count})."""
+    inside = {}
+    parts = [e for e, _on0 in _block_parts(de, k, inside, depth, blocks)]
     blk = de.block()
     base = (blk.block.dxf.base_point[0] * k, blk.block.dxf.base_point[1] * k)
     defn = layout_defn(str(de.dxf.name), blk, base, k, parts, blocks.get("__layers__", {}),
                        _kz_block(blk))
-    blocks[key] = defn
-    return defn
+    return defn, inside
 
 
 # AutoCAD Electrical's wire connection attributes (X?TERMnn: ? the direction the wire leaves,
@@ -1256,6 +1274,11 @@ def _read_one(de, k, out, skipped, depth, blocks=None, keep=False):
                     out.append(M.Hatch(loops, name, ang, 0.125 * scale * k, **kw))
                 else:
                     lines = de.pattern.lines if de.pattern is not None else []
+                    # drawn as one family of solid lines: said in the import report when that
+                    # isn't the pattern (more families, dashes, or no definition at all)
+                    if len(lines) != 1 or any(ln.dash_length_items for ln in lines):
+                        key = SIMPLIFIED + (name or "unnamed")
+                        skipped[key] = skipped.get(key, 0) + 1
                     if lines:
                         ln = lines[0]
                         # (the space between the lines: the offset across them)
@@ -1351,7 +1374,7 @@ def _read_one(de, k, out, skipped, depth, blocks=None, keep=False):
             # kept a block: one object per copy, its attributes as KanzonasCAD's (TAG, DESC,
             # MFR, CAT; AutoCAD Electrical's P_TAG1, DESC1... mapped)
             s, r, mirror = _keepable(de)
-            defn = _block_defn(de, k, skipped, depth, blocks)
+            defn = blocks[("defn", de.dxf.name)][0]
             # (a flipped block KanzonasCAD wrote: its texts' attributes are its drawing's texts)
             own = _kz_block(de.block()) is not None
             atts = [a for a in de.attribs

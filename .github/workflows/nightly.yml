@@ -4,9 +4,11 @@ name: Nightly tests
 # eastern to overcome what we're giving up": main's build skips the tests a pull request's build
 # already passed on the same files, tools/already_tested.py, so main gets no seed of its own
 # there). The unit tests on Windows and Linux, and the long battery on four seeds new each
-# night (the date and the part: 202611241 ... 202611244; run one again with
-# python tests/battery.py OUT --ops 3000 --seed N). A failure goes into one open issue labeled
-# "nightly"; nothing is changed automatically.
+# night on Linux (the date and the part: 202611241 ... 202611244) and a fifth on Windows
+# (202611245: a code review, Dec 2026, saw the battery ran on Linux only; it gives the same run
+# on every computer, so a failure there only on Windows is Windows' own: its files, paths,
+# saving); run one again with python tests/battery.py OUT --ops 3000 --seed N. A failure goes
+# into one open issue labeled "nightly"; nothing is changed automatically.
 on:
   schedule:
     # (GitHub's schedules are in UTC: 05:00 UTC is midnight EST, 1 a.m. while daylight saving
@@ -117,9 +119,41 @@ jobs:
           path: battery-out/battery.log
           if-no-files-found: ignore
 
+  windows-battery:
+    needs: seed
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt -c constraints.txt
+
+      - name: Long battery on Windows (3,000 steps)
+        timeout-minutes: 150
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          seed=${{ needs.seed.outputs.day }}5
+          echo "seed $seed"
+          python tests/battery.py battery-out --ops 3000 --seed "$seed"
+
+      - name: Battery log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-battery-log-windows
+          path: battery-out/battery.log
+          if-no-files-found: ignore
+
   report:
-    needs: [seed, windows-tests, linux-tests, battery]
-    if: always() && (needs.windows-tests.result == 'failure' || needs.linux-tests.result == 'failure' || needs.battery.result == 'failure')
+    needs: [seed, windows-tests, linux-tests, battery, windows-battery]
+    if: always() && (needs.windows-tests.result == 'failure' || needs.linux-tests.result == 'failure' || needs.battery.result == 'failure' || needs.windows-battery.result == 'failure')
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -135,6 +169,7 @@ jobs:
             echo "- Windows unit tests: ${{ needs.windows-tests.result }}"
             echo "- Linux unit tests: ${{ needs.linux-tests.result }}"
             echo "- Long battery, seeds ${{ needs.seed.outputs.day }}1 to ${{ needs.seed.outputs.day }}4: ${{ needs.battery.result }}"
+            echo "- Long battery on Windows, seed ${{ needs.seed.outputs.day }}5: ${{ needs.windows-battery.result }}"
             echo
             echo "The run, with the logs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } > body.md
