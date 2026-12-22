@@ -20,6 +20,8 @@ build fails without them.
   descriptions and the color of hatches (solid and patterned).
 - Dragging a run of wire sideways where wires lie on top of each other gives the same result
   every time: refused when a terminal or pin further along holds it.
+- A wire number typed as a cross-reference puts its arrow on that wire's open end, not on
+  another sheet's wire of the circuit.
 
 ## 0.40.3
 

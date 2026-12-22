@@ -206,8 +206,8 @@ class ArrowsOnTheLineTest(unittest.TestCase):
             from kanzonascad.geometry import dist, segment_hits_rect
             for i, source in ((0, True), (2, False)):
                 # (open_end: the end each wire was drawn to, then the other)
-                here = wirenums.open_end([(s, ws[i])], first=ws[i])
-                there = wirenums.open_end([(s, ws[i + 1])], first=ws[i + 1])
+                here = wirenums.open_end([(s, ws[i])], first=(s, ws[i]))
+                there = wirenums.open_end([(s, ws[i + 1])], first=(s, ws[i + 1]))
                 with p.edit("x") as ed:
                     wirenums.cross_reference(ed, p, here, there,
                                              lib.get("symbol", "Source arrow"),

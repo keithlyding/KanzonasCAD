@@ -5541,7 +5541,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if said is not None:
             QMessageBox.information(self, "Cross-reference", said)
             return False
-        here = wirenums.open_end(mine[1] if mine else [(sheet, cur)], first=cur)
+        here = wirenums.open_end(mine[1] if mine else [(sheet, cur)], first=(sheet, cur))
         # (a destination of a source there already needs no end there)
         there = None if src_there else wirenums.open_end(others[0][1])
         if here is None or there is None and not src_there:
