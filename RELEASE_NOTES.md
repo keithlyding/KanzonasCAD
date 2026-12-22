@@ -6,6 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.41.1
+
+**New**
+- Length fields take millimeters: type `5mm` or `0.5cm` in Drafting settings' grid and
+  snap spacing, or in any length field in the windows and in Properties. A 5 mm grid stays
+  on millimeters across the sheet.
+
 ## 0.41
 
 **New**
