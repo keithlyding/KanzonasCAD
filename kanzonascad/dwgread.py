@@ -24,8 +24,11 @@ def _block_name(name):
 
 def _deg(a):
     """An angle in degrees as the DWG gives it, from the radians it keeps: 30 is
-    29.999999999999996 there, and comes back as 30."""
-    return round(float(a or 0.0), 9)
+    29.999999999999996 there, and comes back as 30. Only that noise is taken off: an angle
+    such as 348.6900675288111 keeps every digit."""
+    a = float(a or 0.0)
+    near = round(a, 9)
+    return near if abs(a - near) < 1e-11 else a
 
 
 def _attribs(dxf, layers, styles=None):
@@ -167,7 +170,7 @@ def _add(layout, t, dxf, kw, names, skipped):
         elif dxf.get("pattern_lines"):
             h.dxf.solid_fill = 0
             h.dxf.pattern_name = name or "_USER"
-            h.set_pattern_definition([[float(ln.get("angle", 0.0)), tuple(ln.get("base", (0, 0))),
+            h.set_pattern_definition([[_deg(ln.get("angle", 0.0)), tuple(ln.get("base", (0, 0))),
                                        tuple(ln.get("offset", (0, 0.125))),
                                        list(ln.get("dashes") or [])]
                                       for ln in dxf["pattern_lines"]])

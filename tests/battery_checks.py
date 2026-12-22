@@ -1855,6 +1855,18 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
               d.get("num_lock") and d.get("num")}
     if locked and project.settings.get("wire_numbers", True):
         have = {w.num for w in sheet.wires() if w.num_lock}
+        # (one run of wire carries one number: wires of the circuit joined end to end or at a
+        # tee, each locked to a number of its own (a terminal or a tap's third wire between
+        # them left out of the circuit when it was saved), keep one of them; the sweep, 0.41,
+        # seed 14408, step 1160: 218 and 218-1 meeting, both 218 placed. Worked out from the
+        # circuit's own wires)
+        for run in _wire_runs([d for d in circuit.entities if d.get("kind") == "wire"]):
+            nums = {d["num"] for d in run if d.get("num_lock") and d.get("num")}
+            if len(nums) > 1:
+                assert nums & have, "a run locked to %s placed with none of them (%s)" % (
+                    sorted(nums), sorted(have))
+                CHECKED["circuit: a run of several locked numbers keeps one"] += 1
+                locked -= nums
         assert locked <= have, "locked wire numbers %s not kept (%s)" % (locked, have)
         CHECKED["circuit: locked wire numbers kept"] += 1
     yes = before.get("yes", 0)
@@ -5076,7 +5088,7 @@ def same_as_dxf(from_dxf, from_dwg):
             # layer and the frame's BORDER are one layer, and a DWG names it as its layer
             # table does, a DXF's object as written on it; seed 4101, step 828)
             d["layer"] = (d.get("layer") or "").upper()
-            out.append(repr(sorted(d.items())))
+            out.append(repr(sorted((k, _rounded(v)) for k, v in d.items())))
         return collections.Counter(out)
     a, b = plain(from_dxf), plain(from_dwg)
     if a != b:
@@ -5084,3 +5096,42 @@ def same_as_dxf(from_dxf, from_dwg):
                              "the DWG; first: %s / %s" % (
                                  sum((a - b).values()), sum((b - a).values()),
                                  next(iter(a - b), "-")[:300], next(iter(b - a), "-")[:300]))
+
+
+def _rounded(v):
+    """Numbers to 7 places, in lists and dicts too: an angle in a DWG is kept in radians, so
+    one in degrees can come back a last bit apart from the DXF's, which keeps the digits
+    written (the sweep, seeds 10832 and 14405); a ten-millionth of a degree or an inch is far
+    below anything drawn."""
+    if isinstance(v, float):
+        return round(v, 7) + 0.0
+    if isinstance(v, (list, tuple)):
+        return [_rounded(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _rounded(x) for k, x in v.items()}
+    return v
+
+
+def _wire_runs(wires):
+    """The circuit's wires (as saved: dicts with "points") in runs: two are one run when an
+    end of one lies on the other (end to end, or a tee)."""
+    pts = [[tuple(q) for q in d.get("points") or ()] for d in wires]
+    up = list(range(len(wires)))
+
+    def root(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+    for i, a in enumerate(pts):
+        for j, b in enumerate(pts):
+            if i < j and a and b and any(
+                    G.dist_to_segment(q, u, w) <= 1e-9 for q in (a[0], a[-1])
+                    for u, w in zip(b, b[1:])) or i < j and a and b and any(
+                    G.dist_to_segment(q, u, w) <= 1e-9 for q in (b[0], b[-1])
+                    for u, w in zip(a, a[1:])):
+                up[root(i)] = root(j)
+    runs = {}
+    for i, d in enumerate(wires):
+        runs.setdefault(root(i), []).append(d)
+    return list(runs.values())

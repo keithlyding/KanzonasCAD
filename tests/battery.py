@@ -14134,29 +14134,18 @@ def _random_editing(log, out, ops, seed, drawing=None):
             tag = (e.attrs.get("TAG") or "").strip()
             want[(sh.id, e.id)] = (new.upper(), ("%s-%s" % (new.upper(), c))
                                    if tag.upper() == ("%s-%s" % (old, c)).upper() else tag)
-        # (and, as 0.37.12 pairs a cable's ends, the new cable's conductor on exactly two of
-        # them, each with no name or one of its own named after the old cable or the new one,
-        # takes one name on both, NEW-c: the cable is new, so they are its only markers)
-        names = {}
-        for x in p.sheets:
-            for e in x.inserts():
-                if e.block == "Fan in/out marker":
-                    t = want.get((x.id, e.id), (None, (e.attrs.get("TAG") or "").strip()))[1]
-                    if t:
-                        names[t.upper()] = names.get(t.upper(), 0) + 1
+        # (two ends of one conductor typed together stay as they were, paired or apart: they
+        # came from one conductor together, and a marker left unnamed stays unnamed; 0.40,
+        # seeds 10651 and 14007, and 0.40.1, the nightly 202612203, step 2491. Until 0.41 this
+        # step still paired two apart, named and unnamed, on a new cable: the sweep, seed
+        # 14402, step 1116)
         by_cond = {}
         for e in pick:
-            by_cond.setdefault((e.attrs.get("COND") or "").strip(), []).append((sh.id, e.id))
-        for c, keys in by_cond.items():
-            tags_ = [want[k][1].upper() for k in keys]
-            if not c or len(keys) != 2 or (tags_[0] == tags_[1] and tags_[0]) or not all(
-                    not t or (names.get(t, 0) == 1 and (t.startswith(new.upper() + "-") or
-                                                        t.startswith(old + "-")))
-                    for t in tags_):
-                continue
-            for k in keys:
-                want[k] = (new.upper(), "%s-%s" % (new.upper(), c))
-            BC.CHECKED["a marker's Cable typed: its two ends paired"] += 1
+            by_cond.setdefault((e.attrs.get("COND") or "").strip(), []).append(e)
+        for c, es in by_cond.items():
+            tags_ = {(e.attrs.get("TAG") or "").strip().upper() for e in es}
+            if c and len(es) == 2 and len(tags_) == 2:
+                BC.CHECKED["a marker's Cable typed: two ends apart stay apart"] += 1
         v.show_sheet(sh.id)
         s = v.sheet()
         v.set_selection({e.id for e in pick})

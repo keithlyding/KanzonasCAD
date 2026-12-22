@@ -153,6 +153,34 @@ class Writing(unittest.TestCase):
         self.assertEqual(sorted(d.text_styles), ["Standard"])
         self.assertEqual(notes, [])
 
+    def test_a_turned_hatch_keeps_its_spacing(self):
+        # (the sweep, seeds 14404 and 14412: ezdwg's writer turns a pattern line's offset by
+        # its angle, so the DXF's, already turned, came out turned twice: a 45-degree LINES
+        # hatch 0.125" apart was 0.088" apart in the DWG, in AutoCAD too)
+        import ezdwg
+        import ezdxf
+        p = M.Project.new()
+        with p.edit("hatch") as ed:
+            for k, a in enumerate((0.0, 30.0, 45.0, 135.0)):
+                ed.add(p.sheets[0], M.Hatch([[(k, 0), (k + 0.5, 0), (k + 0.5, 1), (k, 1)]],
+                                            pattern="LINES", angle=a, spacing=0.125))
+        folder = tempfile.mkdtemp()
+        dxf, dwg = os.path.join(folder, "h.dxf"), os.path.join(folder, "h.dwg")
+        fileio.export_dxf(p, p.sheets[0], dxf)
+        dwgwrite.export_dwg(p, p.sheets[0], dwg)
+        want = [[tuple(ln.offset) for ln in h.pattern.lines]
+                for h in ezdxf.readfile(dxf).modelspace().query("HATCH")]
+        got = [[ln["offset"] for ln in h.dxf["pattern_lines"]]
+               for h in ezdwg.read(dwg).modelspace().query("HATCH")]
+        self.assertEqual(len(got), 4)
+        for w, g in zip(want, got):
+            for a, b in zip(w, g):
+                self.assertAlmostEqual(a[0], b[0], places=12)
+                self.assertAlmostEqual(a[1], b[1], places=12)
+        back, _rep = fileio.read_dwg(dwg)
+        self.assertEqual(sorted(round(h.spacing, 9) for h in back if isinstance(h, M.Hatch)),
+                         [0.125] * 4)
+
 
 class ReaderForAnyDwg(unittest.TestCase):
     """What the DWG reader learned, on a DWG made by ezdwg alone (any program's would do)."""
@@ -199,6 +227,19 @@ class ReaderForAnyDwg(unittest.TestCase):
         arc = [e for e in ents if e.kind == "arc"][0]
         text = [e for e in ents if e.kind == "text"][0]
         self.assertEqual((arc.start, arc.end, text.angle), (30.0, 200.0, 30.0))
+
+    def test_an_angle_keeps_its_digits(self):
+        # (only the radians' noise is taken off: 348.6900675288111, an arrow turned along a
+        # slanted wire, came back 348.690067529: the sweep, seed 14405)
+        def build(d):
+            d.modelspace().add_text("T", (0, 0, 0), 0.2, rotation=348.6900675288111)
+            d.modelspace().add_arc((0, 0, 0), 1.0, 98.921687395748, 81.078312604252)
+        ents = self.read(build)
+        text = [e for e in ents if e.kind == "text"][0]
+        arc = [e for e in ents if e.kind == "arc"][0]
+        self.assertAlmostEqual(text.angle, 348.6900675288111, places=11)
+        self.assertAlmostEqual(arc.start, 98.921687395748, places=11)
+        self.assertAlmostEqual(arc.end, 81.078312604252, places=11)
 
     def test_a_picture_beside_it(self):
         from PySide6.QtGui import QColor, QImage

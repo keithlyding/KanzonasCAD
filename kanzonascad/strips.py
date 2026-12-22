@@ -1072,6 +1072,21 @@ class Layout:
         return out
 
 
+def _as_read(was, lay):
+    """A strip's kept settings as reading them gives them: a spare whose number a terminal now
+    has is no spare (find leaves it out). OK in the Terminal strips window changing nothing
+    else wrote the setting without it, an Undo step that changed nothing to see (the sweep,
+    0.41, seed 14409, step 918: TB1's spares 7 and 8, new terminals given 7 and 8)."""
+    real = {r["num"] for r in lay.rows if r["num"] and not r["spare"]}
+    out = dict(was)
+    spares = [n for n in was.get("spares") or () if str(n) not in real]
+    if spares:
+        out["spares"] = spares
+    else:
+        out.pop("spares", None)
+    return out
+
+
 def _keep_erased_on_jumpers(lay, kept, mine):
     """mine (lay.kept()) with the numbers a jumper kept in the settings for terminals since
     erased put back on it: the strip's rows don't show them, and written back they were
@@ -1128,6 +1143,9 @@ def apply(ed, project, layouts):
                 ed.change(s, e.copy(attrs=dict(e.attrs, TERM=r["num"])))
                 n += 1
         mine = _keep_erased_on_jumpers(lay, kept, lay.kept())
+        was = kept.get(lay.key)
+        if was and mine == _as_read(was, lay):
+            mine = was          # (nothing to see changed: no step, see _as_read)
         if lay.key.startswith(TAG_KEY) or TAG_KEY + lay.tag.upper() in kept:
             kept.pop(TAG_KEY + lay.tag.upper(), None)
         if mine:

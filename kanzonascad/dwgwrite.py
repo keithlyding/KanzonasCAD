@@ -231,8 +231,9 @@ class _Writer:
             return
         name = e.dxf.pattern_name
         if name == "_USER" or e.dxf.get("pattern_type", 1) == 0:
-            rows = [(ln.angle, ln.base_point[0], ln.base_point[1], ln.offset[0], ln.offset[1],
-                     list(ln.dash_length_items)) for ln in e.pattern.lines]
+            rows = [(ln.angle, ln.base_point[0], ln.base_point[1])
+                    + _along_across(ln.angle, ln.offset) + (list(ln.dash_length_items),)
+                    for ln in e.pattern.lines]
             out.add_hatch(paths, pattern=rows, pattern_name="_USER", **kw)
             return
         out.add_hatch(paths, pattern=name, pattern_angle=e.dxf.get("pattern_angle", 0.0),
@@ -249,3 +250,15 @@ class _Writer:
                                        "size": tuple(idef.dxf.image_size)[:2]}
         out.add_image(name, tuple(e.dxf.insert), u_vector=tuple(e.dxf.u_pixel),
                       v_vector=tuple(e.dxf.v_pixel), **kw)
+
+
+def _along_across(angle, offset):
+    """A hatch line's offset from the next, as DXF and DWG keep it (turned with the line), as
+    ezdwg's writer takes it: along the line and across it, as a .pat file gives it (ezdwg
+    turns it by the line's angle; given as kept, a 45-degree LINES hatch 0.125" apart came out
+    0.088" apart: the battery sweep, seed 14412)."""
+    import math
+    a = math.radians(angle)
+    c, s = math.cos(a), math.sin(a)
+    x, y = offset[0], offset[1]
+    return (x * c + y * s, -x * s + y * c)
