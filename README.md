@@ -10,7 +10,7 @@ KanzonasCAD runs natively on Linux: the same program, the same features and the 
 files as on Windows (a `.kzcad` saved on one opens on the other), built and tested on Linux on
 every change, as a single AppImage that needs no installing and updates itself. Draw the
 schematic on a Linux workstation and open it on a Windows laptop in the shop, or the other way
-round. DXF in and out and DWG in work the same on both, so drawings still go to and from
+round. DXF and DWG in and out work the same on both, so drawings still go to and from
 people on AutoCAD.
 
 - AutoCAD-style drawing: command line, object snaps, ortho, polar tracking, grips (corners
@@ -51,7 +51,7 @@ people on AutoCAD.
   more wires than holes is marked red).
 - Project templates, title block position (corner, right-hand or bottom strip), Options, and
   reopening the files you had open last.
-- DXF in and out, DWG in (AutoCAD R13-2018), PDF out, and the lines and text of a PDF in. Imported blocks stay blocks, AutoCAD
+- DXF in and out, DWG in (AutoCAD R13-2018) and out (AutoCAD 2000 format), PDF out, and the lines and text of a PDF in. Imported blocks stay blocks, AutoCAD
   Electrical's attributes (P_TAG1, DESC1, MFG, CAT) become tags and parts, dimensions stay
   dimensions, and an imported title block can become the project's.
 

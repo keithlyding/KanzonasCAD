@@ -476,6 +476,10 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
           label="Sheet to DXF")
         A("export_dxf_all", "Export all sheets to DX&F...", self.export_dxf_all, icon="dxf_out",
           label="All to DXF")
+        A("export_dwg", "Export this sheet to D&WG...", self.export_dwg, icon="dxf_out",
+          label="Sheet to DWG")
+        A("export_dwg_all", "Export all sheets to DW&G...", self.export_dwg_all, icon="dxf_out",
+          label="All to DWG")
         A("export_pdf", "Export to &PDF...", self.export_pdf, icon="pdf", label="PDF")
         A("print", "&Print...", self.print_sheets, "Ctrl+P", label="Print")
         A("new_window", "Open this sheet in a new &window", lambda: self.new_window(),
@@ -930,7 +934,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         for k in ("save", "save_as", "save_copy", "save_template"):
             m.addAction(a[k])
         m.addSeparator()
-        for k in ("import_dxf", "import_pdf", "export_dxf", "export_dxf_all", "export_pdf"):
+        for k in ("import_dxf", "import_pdf", "export_dxf", "export_dxf_all", "export_dwg",
+                  "export_dwg_all", "export_pdf"):
             m.addAction(a[k])
         m.addSeparator()
         m.addAction(a["print"])
@@ -1178,7 +1183,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         ])
         r.add_tab("Output", [
             ("Print", "large", [a["print"]]),
-            ("Export", "large", [a["export_pdf"], a["export_dxf"], a["export_dxf_all"]]),
+            ("Export", "large", [a["export_pdf"], a["export_dxf"], a["export_dxf_all"],
+                                 a["export_dwg"], a["export_dwg_all"]]),
             ("Import", "large", [a["import_dxf"], a["import_pdf"], a["import_picture"],
                                  a["import_blocks"]]),
             # (Terminal count on the Terminals button's menu: the tab as wide as before)
@@ -2657,6 +2663,66 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             n += 1
         self.statusBar().showMessage("Exported %d of %d sheet(s) to %s" % (
             n, len(d.project.sheets), folder), 5000)
+
+    def export_dwg(self):
+        """Export this sheet to DWG... (0.41): the drawing Export to DXF writes, as an AutoCAD
+        2000 DWG (dwgwrite); what a DWG couldn't keep is said after."""
+        d = self.doc()
+        if d is None:
+            return
+        s = d.view.sheet()
+        name = "%s-%s.dwg" % (d.name(), d.project.sheet_number(s))
+        path, _f = QFileDialog.getSaveFileName(self, "Export sheet to DWG",
+                                               os.path.join(self._last_dir(), name), "DWG (*.dwg)")
+        if not path:
+            return
+        from . import dwgwrite
+        try:
+            lost, colors = dwgwrite.export_dwg(d.project, s, path, blocks=self.dxf_blocks())
+        except Exception as ex:         # (any failure said: open in another program, 0.26)
+            dialogs.write_failed(self, APP, path, ex)
+            return
+        self._dwg_said("Exported %s" % path, lost, colors)
+
+    def export_dwg_all(self):
+        d = self.doc()
+        if d is None:
+            return
+        folder = QFileDialog.getExistingDirectory(self, "Export all sheets to DWG: folder",
+                                                  self._last_dir())
+        if not folder:
+            return
+        from . import dwgwrite
+        n = 0
+        lost, colors = [], set()
+        for s in d.project.sheets:
+            path = os.path.join(folder, "%s-%s.dwg" % (d.name(), d.project.sheet_number(s)))
+            try:
+                got, c = dwgwrite.export_dwg(d.project, s, path, blocks=self.dxf_blocks())
+            except Exception as ex:     # (any failure said, and the export stops there)
+                dialogs.write_failed(self, APP, path, ex)
+                break
+            lost.extend("Sheet %s: %s" % (d.project.sheet_number(s), x) for x in got)
+            colors.update(c)
+            n += 1
+        self._dwg_said("Exported %d of %d sheet(s) to %s" % (n, len(d.project.sheets), folder),
+                       lost, sorted(colors))
+
+    def _dwg_said(self, done, lost, colors):
+        """After Export to DWG: done in the status bar, with how many colors were made the
+        nearest of AutoCAD 2000's 255 (every project's are: the default WIRES red is one, so
+        no box for them alone); what the DWG lost (groups, objects left out) in a box, with
+        the colors."""
+        if colors:
+            done += " (%d color(s) written as the nearest of AutoCAD 2000's 255)" % len(colors)
+        self.statusBar().showMessage(done, 10000)
+        if lost:
+            text = "\n\n".join(lost)
+            if colors:
+                text += ("\n\nColors written as the nearest of AutoCAD 2000's 255: %s."
+                         % ", ".join(colors))
+            QMessageBox.information(self, APP, "Exported, in AutoCAD 2000 format, which "
+                                    "every AutoCAD since opens.\n\n" + text)
 
     PDF_BW = "PDF in black and white (*.pdf)"
     PDF_COLOR = "PDF in color (*.pdf)"
@@ -5475,7 +5541,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         if said is not None:
             QMessageBox.information(self, "Cross-reference", said)
             return False
-        here = wirenums.open_end(mine[1] if mine else [(sheet, cur)], first=cur)
+        here = wirenums.open_end(mine[1] if mine else [(sheet, cur)], first=(sheet, cur))
         # (a destination of a source there already needs no end there)
         there = None if src_there else wirenums.open_end(others[0][1])
         if here is None or there is None and not src_there:
@@ -5766,7 +5832,8 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         has = v is not None
         p = v.project if has else None
         a = self.acts
-        for k in ("save", "save_as", "import_dxf", "import_pdf", "export_dxf", "export_dxf_all", "export_pdf",
+        for k in ("save", "save_as", "import_dxf", "import_pdf", "export_dxf", "export_dxf_all",
+                  "export_dwg", "export_dwg_all", "export_pdf",
                   "close", "select_all", "zoom_ext", "zoom_sheet", "zoom_in", "zoom_out",
                   "sheet_add", "sheet_dup", "sheet_props", "project_props", "layers", "drafting",
                   "schematic_settings", "panel_settings", "object_color", "renumber",

@@ -31,6 +31,7 @@ BUDGET = {
                                 # moved and scaled, no object drawn again until it stops
     "peak_mb": 800,
     "big_print": 5.0,           # that sheet printed, fit to letter paper (into a PDF file)
+    "big_dwg": 10.0,            # (0.41) that sheet exported to DWG (4.4 s here, 3.2 s to DXF)
     "big_window": 2.0,          # that sheet opened in a new window and drawn, then closed
     "wire_edit": 0.15,          # one wire added to a 12,030-wire sheet: numbers, dots, crossings,
                                 # near misses (nearmiss.py: only round what the edit changed)
@@ -404,8 +405,28 @@ def run(log_path):
         assert kinds == ["circle", "line", "text"], kinds
         line = [e for e in ents if e.kind == "line"][0]
         assert abs(line.length() - 4.0) < 1e-6, line.length()      # units kept (not meters)
-        return "read with %s: %s" % (rep["reader"], ", ".join(kinds))
-    log.check("DWG import", dwg)
+        # (0.41) Export to DWG: a sheet with a symbol out and back, its tag kept, as from DXF
+        from . import dwgwrite
+        p = M.Project.new()
+        sheet = p.sheets[0]
+        coil = state["win"].library.get("symbol", "Relay coil")
+        with p.edit("Insert") as ed:
+            ed.add(sheet, M.Insert(coil.name, (4, 4), defn=coil, attrs={"TAG": "CR1"}))
+            ed.add(sheet, M.Wire([(2, 6), (8, 6)], num="1001"))
+        out = os.path.join(folder, "out.dwg")
+        lost, _colors = dwgwrite.export_dwg(p, sheet, out)
+        back, rb = fileio.read_dwg(out)
+        assert rb["reader"] == "KanzonasCAD" and not rb["skipped"], rb
+        dxf = os.path.join(folder, "out.dxf")
+        fileio.export_dxf(p, sheet, dxf)
+        want, _r = fileio.read_dxf(dxf)
+        assert sorted(e.kind for e in back) == sorted(e.kind for e in want), \
+            "the DWG came back with other objects than the DXF"
+        tags = sorted(e.attrs.get("TAG", "") for e in back if e.kind == "insert")
+        assert tags == ["CR1"], tags
+        return "read with %s: %s; a sheet out and back: %d objects, %d blocks" % (
+            rep["reader"], ", ".join(kinds), len(back), len(tags))
+    log.check("DWG import and export", dwg)
 
     def pdf_in():
         # (a page of a CAD program's PDF: lines, a circle and real text, read back where they
@@ -842,6 +863,11 @@ def run(log_path):
         dp = time.perf_counter() - t
         assert os.path.getsize(pdf) > 10000, "the printed sheet is nearly empty"
         assert dp < BUDGET["big_print"], "printing the sheet took %.2f s" % dp
+        from . import dwgwrite
+        t = time.perf_counter()
+        dwgwrite.export_dwg(p, s, os.path.join(tmp, "big.dwg"))
+        dd = time.perf_counter() - t
+        assert dd < BUDGET["big_dwg"], "Export to DWG of the sheet took %.2f s" % dd
         t = time.perf_counter()
         w2 = w.new_window(s.id)
         w2.view().repaint()
@@ -856,8 +882,8 @@ def run(log_path):
         assert mb < BUDGET["peak_mb"], "peak memory %.0f MB" % mb
         return ("open+draw %.2f s, 10 zooms %.2f s, 1,000 adds %.2f s, 1,000 moved %.2f s, "
                 "hover %.1f ms, snap move drawn %.1f ms, pan/zoom step %.1f ms, printed %.2f s, "
-                "new window %.2f s, peak %.0f MB"
-                % (dt, dz, da, dm, dh * 1000, ds * 1000, dv * 1000, dp, dw, mb))
+                "to DWG %.2f s, new window %.2f s, peak %.0f MB"
+                % (dt, dz, da, dm, dh * 1000, ds * 1000, dv * 1000, dp, dd, dw, mb))
 
     def text_font():
         """The font text is drawn and measured with: the letters as tall as asked, a line as

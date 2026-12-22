@@ -127,12 +127,17 @@ class DwgDirectTest(unittest.TestCase):
         rows = [{"handle": 31, "name": "*Model_Space", "base_point": (0, 0, 0)},
                 {"handle": 1015, "name": "*D", "base_point": (0, 0, 0)},
                 {"handle": 1028, "name": "*D", "base_point": (0, 0, 0)},
-                {"handle": 69, "name": "TB 2202", "base_point": (1, 1, 0)}]
+                {"handle": 69, "name": "TB 2202", "base_point": (1, 1, 0)},
+                {"handle": 70, "name": "Relay coil", "base_point": (0, 0, 0),
+                 "description": "KanzonasCAD symbol; prefix=CR; role=parent"}]
         names = [(1014, "*D1"), (1015, "*D1"), (1016, "*D1"), (1028, "*D2"), (12, "Other")]
         rec = dwgread.block_records(rows, names)
         self.assertEqual(rec[1015][0], "*D1")
         self.assertEqual(rec[1028][0], "*D2")
-        self.assertEqual(rec[69], ("TB 2202", (1, 1, 0)))
+        self.assertEqual(rec[69], ("TB 2202", (1, 1, 0), ""))
+        # (0.41: a block's description too, where KanzonasCAD keeps a symbol's prefix and role)
+        self.assertEqual(rec[70], ("Relay coil", (0, 0, 0),
+                                   "KanzonasCAD symbol; prefix=CR; role=parent"))
         self.assertEqual(rec[12][0], "Other")                # (only in the header names)
 
     def test_a_dimension_is_drawn_by_its_own_block(self):

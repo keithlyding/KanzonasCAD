@@ -6,6 +6,23 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.41
+
+**New**
+- Export to DWG: File > Export this sheet to DWG... and Export all sheets to DWG... write
+  AutoCAD drawings directly, with symbols as blocks and their attributes, layers, wires,
+  hatches, notes and pictures. They are in AutoCAD 2000 format, which every AutoCAD since
+  opens. Colors outside AutoCAD's 255 are written as the nearest of them, and groups come out
+  ungrouped.
+
+**Fixed**
+- Opening a DWG now keeps text styles (bold and italic), dashed line types, pictures, block
+  descriptions and the color of hatches (solid and patterned).
+- Dragging a run of wire sideways where wires lie on top of each other gives the same result
+  every time: refused when a terminal or pin further along holds it.
+- A wire number typed as a cross-reference puts its arrow on that wire's open end, not on
+  another sheet's wire of the circuit.
+
 ## 0.40.3
 
 **New**

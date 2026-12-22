@@ -1855,6 +1855,18 @@ def circuit_placed(project, sheet, circuit, at, angle, scale, before):
               d.get("num_lock") and d.get("num")}
     if locked and project.settings.get("wire_numbers", True):
         have = {w.num for w in sheet.wires() if w.num_lock}
+        # (one run of wire carries one number: wires of the circuit joined end to end or at a
+        # tee, each locked to a number of its own (a terminal or a tap's third wire between
+        # them left out of the circuit when it was saved), keep one of them; the sweep, 0.41,
+        # seed 14408, step 1160: 218 and 218-1 meeting, both 218 placed. Worked out from the
+        # circuit's own wires)
+        for run in _wire_runs([d for d in circuit.entities if d.get("kind") == "wire"]):
+            nums = {d["num"] for d in run if d.get("num_lock") and d.get("num")}
+            if len(nums) > 1:
+                assert nums & have, "a run locked to %s placed with none of them (%s)" % (
+                    sorted(nums), sorted(have))
+                CHECKED["circuit: a run of several locked numbers keeps one"] += 1
+                locked -= nums
         assert locked <= have, "locked wire numbers %s not kept (%s)" % (locked, have)
         CHECKED["circuit: locked wire numbers kept"] += 1
     yes = before.get("yes", 0)
@@ -2361,7 +2373,7 @@ def udt_copied(project, sheet, was, to, gid, intact=False):
                                                      else "")] += 1
 
 
-def udt_others_alone(sheet, ed, was, now, auto=False):
+def udt_others_alone(sheet, ed, was, now, auto=False, project=None):
     """After UDT properties (edit ed) rebuilt a placed UDT of sheet, another one's members,
     was and now ({id: to_dict()} of those on the sheet before and after), are as they were,
     save for one thing the drawing asks for: a wire of it under a symbol the rebuild put down,
@@ -2374,7 +2386,9 @@ def udt_others_alone(sheet, ed, was, now, auto=False):
     overload contact F2502 left without its overload relay; the rebuild of another put down
     fuses, given F2502, and the contact linked itself to them). With automatic tags (auto: the
     project's setting) a device of it may take another tag, the page's order of tags moved by
-    the devices the rebuild put down; tags_in_order checks those. Returns how many were cut."""
+    the devices the rebuild put down; tags_in_order checks those. A wire's circuit is the
+    project's (project: its wires joined across arrows too) when given, else its sheet's.
+    Returns how many were cut."""
     put = [sheet.entities[op[2]] for op in ed.ops
            if op[0] == "ent" and op[1] == sheet.id and op[4] is not None and
            op[4].get("kind") == "insert" and op[2] in sheet.entities]
@@ -2428,7 +2442,15 @@ def udt_others_alone(sheet, ed, was, now, auto=False):
         """The numbers the edit gave the wires it changed on wire i's circuit."""
         if not groups:
             from kanzonascad import wirenums
-            groups.update(wirenums._sheet_groups(sheet))
+            if project is not None:
+                # (across arrows: a circuit the rebuild cut in two, another UDT's wire joined
+                # to the half that took a new number by an arrow pair; the long battery, 0.41,
+                # seed 10862, step 2754: 57043 erased between 95 and 101, 95 and the other
+                # UDT's 21 became 57065, 101 kept 57043)
+                for k, members in wirenums.groups(project)[0].items():
+                    groups.update({x.id: k for sh, x in members if sh is sheet})
+            else:
+                groups.update(wirenums._sheet_groups(sheet))
         root = groups.get(i)
         return {sheet.entities[j].num for j in touched
                 if j in sheet.entities and isinstance(sheet.entities[j], M.Wire) and
@@ -5060,3 +5082,66 @@ def torque_report_right(project):
     assert got == want, "the torque report %s, the drawing's specs %s" % (
         {k: got.get(k) for k in off}, {k: want.get(k) for k in off})
     CHECKED["torque report: every part's specs once, in both units"] += 1
+
+
+def same_as_dxf(from_dxf, from_dwg):
+    """Export to DWG (0.41): the objects the DWG reader gives back are those the DXF reader
+    gives back from the same sheet's DXF, each as it is, but for its group (a DWG written by
+    KanzonasCAD keeps none)."""
+    def plain(ents):
+        out = []
+        for e in ents:
+            d = e.to_dict()
+            d.pop("id", None)
+            d.pop("group", None)
+            # (a layer's name doesn't depend on case in either file: a project's own "Border"
+            # layer and the frame's BORDER are one layer, and a DWG names it as its layer
+            # table does, a DXF's object as written on it; seed 4101, step 828)
+            d["layer"] = (d.get("layer") or "").upper()
+            out.append(repr(sorted((k, _rounded(v)) for k, v in d.items())))
+        return collections.Counter(out)
+    a, b = plain(from_dxf), plain(from_dwg)
+    if a != b:
+        raise AssertionError("Export to DWG: %d object(s) back only from the DXF, %d only from "
+                             "the DWG; first: %s / %s" % (
+                                 sum((a - b).values()), sum((b - a).values()),
+                                 next(iter(a - b), "-")[:300], next(iter(b - a), "-")[:300]))
+
+
+def _rounded(v):
+    """Numbers to 7 places, in lists and dicts too: an angle in a DWG is kept in radians, so
+    one in degrees can come back a last bit apart from the DXF's, which keeps the digits
+    written (the sweep, seeds 10832 and 14405); a ten-millionth of a degree or an inch is far
+    below anything drawn."""
+    if isinstance(v, float):
+        return round(v, 7) + 0.0
+    if isinstance(v, (list, tuple)):
+        return [_rounded(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _rounded(x) for k, x in v.items()}
+    return v
+
+
+def _wire_runs(wires):
+    """The circuit's wires (as saved: dicts with "points") in runs: two are one run when an
+    end of one lies on the other (end to end, or a tee)."""
+    pts = [[tuple(q) for q in d.get("points") or ()] for d in wires]
+    up = list(range(len(wires)))
+
+    def root(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+    for i, a in enumerate(pts):
+        for j, b in enumerate(pts):
+            if i < j and a and b and any(
+                    G.dist_to_segment(q, u, w) <= 1e-9 for q in (a[0], a[-1])
+                    for u, w in zip(b, b[1:])) or i < j and a and b and any(
+                    G.dist_to_segment(q, u, w) <= 1e-9 for q in (b[0], b[-1])
+                    for u, w in zip(a, a[1:])):
+                up[root(i)] = root(j)
+    runs = {}
+    for i, d in enumerate(wires):
+        runs.setdefault(root(i), []).append(d)
+    return list(runs.values())

@@ -1979,10 +1979,13 @@ def others_numbered(project, sheet, wire, num):
 
 def open_end(nodes, first=None):
     """(sheet, point, direction out) of a wire end in nodes ([(sheet, wire)]) that connects
-    to nothing (no pin, no other wire): where a connector goes. first: a wire to look at
-    before the others (the one double-clicked). None when every end is connected."""
+    to nothing (no pin, no other wire): where a connector goes. first: (sheet, wire), the
+    wire to look at before the others (the one double-clicked; by its sheet too, ids being a
+    sheet's own: a wire of the same id on another sheet came first and took the arrow, the
+    sweep, 0.41, seed 14911). None when every end is connected."""
     from .wires import connects_at
-    order = sorted(nodes, key=lambda t: 0 if first is not None and t[1].id == first.id else 1)
+    order = sorted(nodes, key=lambda t: 0 if first is not None and t[0] is first[0] and
+                   t[1].id == first[1].id else 1)
     for s, w in order:
         for i, j in ((-1, -2), (0, 1)):
             q, r = w.points[i], w.points[j]
