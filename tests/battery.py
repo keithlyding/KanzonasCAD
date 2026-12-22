@@ -7063,6 +7063,7 @@ def _random_editing(log, out, ops, seed, drawing=None):
             pick = list({e.id: e for e in pick}.values())
         props_fill([e.id for e in pick])
         pick = [s.entities[e.id] for e in pick]
+        picked_as_was = {e.id: e for e in pick}
         kinds = {PP.kind_of(e) for e in pick}
         groups = [g.title() for g in win.props_panel.body.findChildren(QGroupBox)]
         if len(kinds) > 1 and not kinds <= {"text", "mtext", "leader"}:
@@ -7319,10 +7320,15 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     key == "rotation" else abs(got - want) < 1e-6
             elif key == "TAG" and strips_mod.is_terminal(e) and isinstance(want, str) and \
                     re.fullmatch(r"(.*[^\s-].*?)\s*-\s*(\d+)", want.strip()) and \
-                    not any((x.attrs.get("TAG") or "").strip().upper() == want.strip().upper()
+                    not any((picked_as_was.get(x.id, x).attrs.get("TAG") or "").strip().upper() ==
+                            want.strip().upper()
                             for sh in p.sheets for x in sh.inserts()
                             if x.defn is not None and x.defn.kind == "symbol" and
                             x.defn.role in ("device", "parent") and x.defn.prefix):
+                # (the devices' tags as they were before it was typed (picked_as_was): a device picked
+                # with the terminal takes the tag too, and is no device that had it; the long
+                # battery, 0.41, seed 10841, step 588: a fuse, a relay and a terminal, 824-1
+                # typed)
                 # (a schematic terminal's Tag typed as a strip's tag and number, TB901-1, is
                 # that strip's terminal 1 (the owner, Nov 30 2026), its number the strip's
                 # lowest free one when another terminal has it; unless a device (a symbol tagged
