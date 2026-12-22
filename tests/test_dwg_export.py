@@ -181,6 +181,21 @@ class Writing(unittest.TestCase):
         self.assertEqual(sorted(round(h.spacing, 9) for h in back if isinstance(h, M.Hatch)),
                          [0.125] * 4)
 
+    def test_a_pattern_hatch_keeps_its_color(self):
+        # (the sweep, seed 14605: a yellow ANSI31 hatch came back with no color, ezdxf's
+        # add_hatch making it 7 and only a solid one's color put back)
+        p = M.Project.new()
+        with p.edit("hatch") as ed:
+            for k, pat in enumerate(("ANSI31", "LINES", "SOLID")):
+                ed.add(p.sheets[0], M.Hatch([[(k, 0), (k + 0.5, 0), (k + 0.5, 1), (k, 1)]],
+                                            pattern=pat, angle=30.0, spacing=0.125,
+                                            color="#ffff00"))
+        dwg = os.path.join(tempfile.mkdtemp(), "h.dwg")
+        dwgwrite.export_dwg(p, p.sheets[0], dwg)
+        back, _rep = fileio.read_dwg(dwg)
+        self.assertEqual(sorted((h.pattern, h.color) for h in back if isinstance(h, M.Hatch)),
+                         [("ANSI31", "#ffff00"), ("LINES", "#ffff00"), ("SOLID", "#ffff00")])
+
 
 class ReaderForAnyDwg(unittest.TestCase):
     """What the DWG reader learned, on a DWG made by ezdwg alone (any program's would do)."""

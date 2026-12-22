@@ -17,7 +17,7 @@ build fails without them.
 
 **Fixed**
 - Opening a DWG now keeps text styles (bold and italic), dashed line types, pictures, block
-  descriptions and the color of solid hatches.
+  descriptions and the color of hatches (solid and patterned).
 
 ## 0.40.3
 

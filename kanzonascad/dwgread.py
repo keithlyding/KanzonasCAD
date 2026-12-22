@@ -162,8 +162,6 @@ def _add(layout, t, dxf, kw, names, skipped):
         name = str(dxf.get("pattern_name") or "").upper()
         if dxf.get("solid_fill"):
             h.set_solid_fill()
-            # (which makes it color 7, white: its own color, or ByLayer, back)
-            h.dxf.color = kw.get("color", 256)
         elif name in ("ANSI31", "ANSI37"):
             h.set_pattern_fill(name, scale=float(dxf.get("pattern_scale") or 1.0),
                                angle=float(dxf.get("pattern_angle") or 0.0))
@@ -174,6 +172,10 @@ def _add(layout, t, dxf, kw, names, skipped):
                                        tuple(ln.get("offset", (0, 0.125))),
                                        list(ln.get("dashes") or [])]
                                       for ln in dxf["pattern_lines"]])
+        # (ezdxf's add_hatch and its fills make it color 7, white: its own color, or ByLayer,
+        # back, a pattern's as a solid's; the sweep, 0.41, seed 14605: a yellow ANSI31 hatch
+        # came back with no color)
+        h.dxf.color = kw.get("color", 256)
     elif t in ("INSERT", "DIMENSION"):
         if t == "INSERT":
             name, ins = dxf.get("name"), dxf.get("insert", (0, 0, 0))

@@ -13431,8 +13431,17 @@ def _random_editing(log, out, ops, seed, drawing=None):
                     for x in runs if x and x != now[i]), \
                     "a terminal on a + renumbered %r -> %r" % (was[i], now[i])
             return
-        assert all(now[i] == was[i] for i in run), "the run's number changed at a %s: %r" % (
-            shape, [(was[i], now[i]) for i in run])
+        # (a run with no number, its page's counts all taken, takes the one its branch gave
+        # up becoming the run's and the terminal's: the sweep, 0.41, seed 14603, step 590: the
+        # branch 299, the run none, then 299-34 and 299)
+        freed = {was[i] for i in branch if was[i]}
+        for i in run:
+            if was[i] is None and now[i] is not None:
+                assert now[i] in freed, "a run with no number took %r, not its branch's %r" % (
+                    now[i], sorted(freed))
+                BC.CHECKED["a terminal on a tee: a run with no number takes its branch's"] += 1
+        assert all(now[i] == was[i] or was[i] is None and now[i] in freed for i in run), \
+            "the run's number changed at a %s: %r" % (shape, [(was[i], now[i]) for i in run])
         r = next(iter(runs)) if len(runs) == 1 else None
         taps = st.get("tap_numbers", "same")
         for i in loose:
