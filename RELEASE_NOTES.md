@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.41.2
+
+**Fixed**
+- A shared library's changes made elsewhere are seen however many windows are open, and
+  on Linux even when other programs are watching many folders.
+
 ## 0.41.1
 
 **New**
