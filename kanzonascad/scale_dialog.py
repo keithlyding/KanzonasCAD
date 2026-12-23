@@ -6,10 +6,11 @@ working out is scalefit's (no Qt)."""
 from PySide6.QtCore import Qt, QRectF, QSize
 from PySide6.QtGui import QPainter, QPen, QColor, QBrush, QFont
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QComboBox,
-                               QPushButton, QLabel, QDoubleSpinBox, QCheckBox, QGroupBox,
+                               QPushButton, QLabel, QCheckBox, QGroupBox,
                                QDialogButtonBox, QWidget, QSizePolicy, QMessageBox)
 
 from . import model as M
+from .inchbox import InchBox
 from . import scalefit as F
 
 GOOD, WARN, BAD = "#2e7d32", "#b26a00", "#c62828"
@@ -124,7 +125,7 @@ class SheetScaleDialog(QDialog):
         cab = sheet.cabinet or _last_cabinet(settings)
         self.cab = []
         for i, what in enumerate(("Width", "Height", "Depth")):
-            b = QDoubleSpinBox()
+            b = InchBox()
             b.setObjectName("cabinet_" + what.lower())
             b.setRange(0, 1200)
             b.setDecimals(2)

@@ -1615,6 +1615,31 @@ cross-references, wire numbers, off-sheet connectors, more symbols), then the pa
   down the left and 1-10 along the top to start (both editable). IEC 60617 symbols as a
   project's choice since 0.29 (Symbol standard; the owner, 0.22.1: "also put in IEC
   symbols"), JIC to start.
+- **Metric** (the owner, Dec 22 2026: "Do both", after a PLCtalk reader found no metric grid
+  spacing: "this would make it more usable in a modern world"):
+  - 0.41.1: every length field in inches (Drafting settings' snap and grid spacing, the
+    windows' heights and sizes, Properties) takes a length typed in mm or cm, as the command
+    line has (`5mm`), kept to 8 decimals of an inch (`inchbox.py`): a 5 mm grid stays on
+    millimeters across a sheet.
+  - 0.42, **metric projects** (a middle-number release, the owner's OK; before the AutoCAD
+    Electrical project work, which waits on the owner's ACE version and a sample project):
+    - A project's **Units**, Inches or Millimeters (New project and Project properties);
+      every project from before is Inches.
+    - The model keeps inches (my call: one unit inside, converted where people see and type
+      lengths, so nothing in the model, its files, its checks or the battery changes, and
+      a double holds 1/25.4 to 15 digits). What shows and takes the project's unit: the
+      status bar's X and Y, Properties, every length field (InchBox becoming a length box
+      in the project's unit), the command line (a bare number in the project's unit, `in`
+      or `mm` typed still read), dimensions' values, reports' lengths.
+    - **ISO A sheets** (A4 to A0, ISO 5457 sizes and borders) beside ANSI A-D, and metric
+      defaults for a millimeter project: snap 2.5 mm, grid 5 mm, text 2.5 and 3.5 mm, scales
+      1:1, 1:2, 1:5, 1:10, 1:20.
+    - DXF and DWG out of a millimeter project in millimeters ($INSUNITS 4, coordinates
+      times 25.4), so AutoCAD opens them at their real size; drawings in mm come in as today.
+    - Battery: random editing in both units (by the seed), a check that what a field shows
+      and takes in mm is the model's inches exactly enough (a value typed comes back as
+      typed), DXF/DWG round trips of a mm project; a speed budget line for a mm project.
+    - AGENTS.md ("Drawings are in inches on ANSI sheets") updated with it.
 - Drawing area black by default; PDF black on white to start. Export to PDF asks color or
   black and white in its window (Save as type) and keeps the last pick (the owner, 0.26: "the
   Export PDF window gets a Color / Black and white choice that remembers the last pick"; the

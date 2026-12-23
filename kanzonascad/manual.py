@@ -3685,6 +3685,10 @@ tracking can't be on together: turning one on turns the other off.</li>
 polar direction, the distance snaps to it.</li>
 <li><b>Drafting settings...</b>: snap spacing, grid spacing, the polar tracking
 angles and the crosshair (all kept for next time).</li>
+<li><b>Metric spacings and lengths:</b> the spacings are in inches; type a metric one with its
+unit, <code>5mm</code> or <code>0.5cm</code>. A 5 mm grid stays on millimeters across the sheet.
+Every length field in inches, in the windows and in Properties, takes millimeters and
+centimeters the same way.</li>
 <li><b>Crosshair</b>: short, as in AutoCAD (each line 5% of the view to start). In Drafting
 settings, <b>Crosshair size</b> makes it longer or shorter (1 to 100%), and <b>Full-screen
 crosshair</b> runs its lines across the whole view.</li>

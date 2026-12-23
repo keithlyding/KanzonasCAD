@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QT
                                QAbstractItemView, QSpinBox)
 
 from . import model as M
+from .inchbox import InchBox
 from .dialog_move import free_to_move
 from .library import Library, Part
 from .render import block_pixmap
@@ -855,7 +856,7 @@ def label_size_lines(keys=()):
 
 def _size_box(name, value, blank):
     """A text size in paper inches; at 0 it says blank (where the size comes from instead)."""
-    b = QDoubleSpinBox()
+    b = InchBox()
     b.setObjectName(name)
     b.setDecimals(3)
     b.setRange(0.0, 5.0)
