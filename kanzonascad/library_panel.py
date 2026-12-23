@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QT
 from . import model as M
 from .inchbox import InchBox
 from .dialog_move import free_to_move
-from .library import Library, Part
+from .library import Part
 from .render import block_pixmap
 
 ICON = 48

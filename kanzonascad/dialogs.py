@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QDoubleValidator, QIcon, QPixmap
 from PySide6.QtWidgets import (QDialog, QFormLayout, QLineEdit, QComboBox, QSpinBox,
                                QDialogButtonBox, QVBoxLayout, QTableWidget, QTableWidgetItem,
-                               QHBoxLayout, QPushButton, QInputDialog,
+                               QHBoxLayout, QPushButton, QInputDialog, QFileDialog,
                                QMessageBox, QDoubleSpinBox, QLabel, QHeaderView,
                                QCheckBox, QTabWidget, QWidget, QTreeWidget,
                                QTreeWidgetItem, QAbstractItemView, QListWidget,

@@ -57,6 +57,23 @@ class SlopTest(unittest.TestCase):
                                     "say(sys.platform)  # slop-ok: (logged)\n"),
                          ["battery depends on the computer"] * 4)
 
+    def test_undefined_names_are_found(self):
+        src = ("import os\nfrom a import B\nX = 1\nGONE = None\n\n\n"
+               "def f(y):\n    global LATER\n    LATER = y\n    z = [i for i in y]\n"
+               "    return os, B, X, y, z, len, __file__, LATER, QFileDialog\n\n\n"
+               "class K:\n    k = X\n\n    def m(self):\n        return K, Missing\n")
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "x.py")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(src)
+        rep = slop.Report()
+        slop.undefined_names(rep, [p])
+        self.assertEqual(sorted((k, w) for k, _p, _l, w in rep.found),
+                         [("undefined name", "Missing"), ("undefined name", "QFileDialog")])
+        self.assertEqual(self._scan(slop.undefined_names, "from x import *\nf(Missing)\n"), [])
+        self.assertEqual(self._scan(slop.undefined_names,
+                                    "f(Missing)  # slop-ok: (made by exec)\n"), [])
+
     def test_always_true_assertions_are_found(self):
         # (the owner, Nov 2026, "Sure" to looking for these: a check written as
         # assertEqual(got, [...][:0] or got) passed whatever got was)

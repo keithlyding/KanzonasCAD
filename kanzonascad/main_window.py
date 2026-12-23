@@ -1821,6 +1821,9 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
         typing_focus.remove(self._typing_filter)
         self.library_watch.stop()
         e.accept()
+        # (deleted once closed: the application kept every window closed alive, with its menus,
+        # project and caches, for as long as it ran; Perplexity's test report, Dec 23 2026)
+        self.deleteLater()
 
     # ---- opening and saving ----------------------------------------------------------------
     def open_dialog(self):
@@ -5818,8 +5821,6 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             self.circle_menu.menuAction().setIcon(theme.icon("circle"))
         if getattr(self, "sheet_lock", None) is not None:
             self._set_sheets_locked(self.sheet_lock.isChecked())   # (its icon in the theme)
-        for i in range(self.tabs.count()):
-            d = self.tabs.widget(i)
         if save:
             self.settings.setValue("theme", mode)
 

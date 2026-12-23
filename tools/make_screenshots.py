@@ -21,7 +21,7 @@ sys.path.insert(0, HERE)
 import tests  # noqa: E402,F401  (scratch settings, library and recovery folders)
 from tests.util import APP, window, type_in  # noqa: E402
 
-from PySide6.QtWidgets import QApplication, QDialog  # noqa: E402
+from PySide6.QtWidgets import QDialog  # noqa: E402
 
 from kanzonascad import commands as C  # noqa: E402
 from kanzonascad import model as M  # noqa: E402
@@ -117,7 +117,7 @@ class Demo:
         self.text((8.85, x1[1] - 0.65), "120 VAC TO SHEET 2")
         self.text((8.85, x2[1] - 1.05), "NEUTRAL TO SHEET 2")
         # a 24 VDC supply
-        ps = self.place("Power supply AC/DC", (3.0, 4.2))
+        self.place("Power supply AC/DC", (3.0, 4.2))
         return s, mtr
 
     def control_sheet(self):

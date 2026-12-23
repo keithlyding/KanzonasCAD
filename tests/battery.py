@@ -11322,7 +11322,6 @@ def _random_editing(log, out, ops, seed, drawing=None):
             APP.processEvents()
         assert not asked, "closing a second window asked to save the project"
         BC.second_window(win, w2, p, listeners)
-        w2.deleteLater()
 
     def op_distribute():
         ents = [e for e in s.entities.values() if not isinstance(e, (M.Wire, M.WireCross))]
@@ -15080,7 +15079,7 @@ def every_command(log, out):
     sys.excepthook = lambda *a: errors.append("".join(traceback.format_exception(*a)))
     closer = CLOSER
     seen = len(closer.closed)
-    skip = {"quit", "close"}            # (they end the run; Close is checked last)
+    skip = {"quit", "close", "close_window"}    # (they end the run; Close is checked last)
     done = 0
     try:
         win, v = window()
