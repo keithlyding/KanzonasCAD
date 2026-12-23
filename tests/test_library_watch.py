@@ -124,13 +124,26 @@ class WindowTest(unittest.TestCase):
 
     def test_folder_watched_without_being_asked(self):
         # (the watcher itself sees the folder change: nobody calls check)
-        seen = []
-        self.win.library_watch.changed.connect(seen.append)
+        seen, told = [], []
+        watch = self.win.library_watch
+        watch.changed.connect(seen.append)
+        watch.watcher.directoryChanged.connect(told.append)
         path = self.change_elsewhere("changed elsewhere")
         deadline = time.monotonic() + 5
         while not seen and time.monotonic() < deadline:
             APP.processEvents()
             time.sleep(0.02)
+        if not seen:
+            # (nightly #311, seen twice on GitHub's Linux machines and never here: what the
+            # watcher had, so the next failure says why)
+            folder = os.path.dirname(path)
+            fds = os.listdir("/proc/self/fd") if os.path.isdir("/proc/self/fd") else []
+            handles = sum("inotify" in (os.path.realpath("/proc/self/fd/" + f) or "")
+                          for f in fds)
+            self.fail("no change seen: folder %r watched %r, mine %r, told %r, timer %s, "
+                      "inotify handles %d, a look now %r" % (
+                          folder, folder in watch.watcher.directories(), watch._mine, told,
+                          watch.timer.isActive(), handles, watch.check()))
         self.assertEqual(seen, [{LW.file_key(path)}])
 
     def test_own_edit_not_announced(self):

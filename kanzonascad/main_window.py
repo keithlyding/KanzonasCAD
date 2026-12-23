@@ -1819,6 +1819,7 @@ class MainWindow(BlockEditing, TitleBlockEditing, Tracing, Checking, Properties,
             self._manual_window.close()
         from . import typing_focus
         typing_focus.remove(self._typing_filter)
+        self.library_watch.stop()
         e.accept()
 
     # ---- opening and saving ----------------------------------------------------------------

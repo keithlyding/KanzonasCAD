@@ -9,8 +9,8 @@ build fails without them.
 ## 0.41.2
 
 **Fixed**
-- A shared library's changes made elsewhere are seen however many windows are open, and
-  on Linux even when other programs are watching many folders.
+- A shared library's changes made elsewhere are seen promptly however many windows have been
+  opened and closed, and on Linux even when other programs are watching many folders.
 
 ## 0.41.1
 

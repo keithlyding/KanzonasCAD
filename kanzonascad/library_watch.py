@@ -122,6 +122,7 @@ class LibraryWatcher(QObject):
         self.watcher = shared()
         self.watcher.directoryChanged.connect(self._folder_changed)
         self._mine = []
+        self.stopped = False
         # (a watcher deleted with its window lets its folders go; a function, not a method:
         # the watcher is gone by then)
         mine = self._mine
@@ -134,7 +135,19 @@ class LibraryWatcher(QObject):
         self.files = snapshot(self.dirs)
         self._watch()
 
+    def stop(self):
+        """Its window closed: look no more and let its folders go (a closed window stays in
+        memory until Python collects it, and every one still looking took its turn at each
+        change: nightly #311's test process had 121, and the open window's look came after
+        5 s)."""
+        self.stopped = True
+        self.timer.stop()
+        _want(list(self._mine), False)
+        self._mine[:] = []
+
     def _watch(self):
+        if self.stopped:
+            return
         want = [d for d in self.dirs if os.path.isdir(d)]
         gone = [d for d in self._mine if d not in want]
         new = [d for d in want if d not in self._mine]
@@ -156,7 +169,8 @@ class LibraryWatcher(QObject):
             self._soon()
 
     def _soon(self, _path=None):
-        self.timer.start()
+        if not self.stopped:
+            self.timer.start()
 
     def check(self):
         """Look again now: changed(files) when files changed elsewhere since the last look.
