@@ -28,6 +28,8 @@ import os
 import random
 import re
 
+import shiboken6
+
 from kanzonascad import model as M
 from kanzonascad import geometry as G
 
@@ -1177,7 +1179,8 @@ def second_window(win, w2, project, listeners_before):
     assert win.family == [win], "%d windows left" % len(win.family)
     assert len(project.listeners) == listeners_before, \
         "listeners left behind: %d -> %d" % (listeners_before, len(project.listeners))
-    assert not w2.isVisible(), "the closed window is still shown"
+    # (a window closed is deleted once Qt gets to it, 0.41.3: gone, or at least not shown)
+    assert not shiboken6.isValid(w2) or not w2.isVisible(), "the closed window is still shown"
     CHECKED["second window"] += 1
 
 

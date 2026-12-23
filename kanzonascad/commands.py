@@ -4625,7 +4625,7 @@ class InsertCmd(Command):
         (its strip's tag, a dash, its number), or None. A terminal block's footprint takes a
         number of any kind on a strip symbol (TB1-4A, as since 0.28); otherwise the number is
         digits (strips.split_typed)."""
-        from . import strips, tags
+        from . import strips
         tag, dash, num = (typed or "").strip().rpartition("-")
         if not dash or not tag or not num.strip():
             return None
@@ -5158,7 +5158,6 @@ class LadderCmd(Command):
         return max(1, int((self.a[1] - bottom) / self.spacing + 1e-9) + 1)
 
     def _ladder(self, rungs):
-        k = self.ctx.sheet().k()
         return M.Ladder(self.a, self.b, rungs, self.spacing, self.first,
                         height=float(self.ctx.project.settings.get("tag_height", 0.1)) *
                         self.ctx.sheet().text_k())

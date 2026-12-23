@@ -6,6 +6,16 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.41.3
+
+**Fixed**
+- Import... in Layer properties (and in Wire layers) works again: it failed each time it was
+  pressed.
+- A window closed is let go of: each window opened with Open this sheet in a new window and
+  closed stayed in memory until KanzonasCAD was closed.
+- A project file damaged so that an object has no layer name opens with that object on its
+  usual layer, and draws and exports.
+
 ## 0.41.2
 
 **Fixed**

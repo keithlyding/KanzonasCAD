@@ -1565,7 +1565,6 @@ class Properties:
                 f.alone(ents[0], value) is not False
             if not taken:
                 with v.project.edit("Properties: %s" % f.label) as ed:
-                    s = s
                     for e in (f.order(ents, value) if f.order is not None else ents):
                         cur = s.entities.get(e.id)
                         if cur is not None:

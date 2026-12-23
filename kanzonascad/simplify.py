@@ -203,13 +203,12 @@ def _dedupe(ents, plan):
 
 
 def _merge(run, layer, color, plan):
-    ang, off, u = run[0][0], run[0][1], run[0][2]
+    off, u = run[0][1], run[0][2]
     t0, t1 = min(s[3] for s in run), max(s[4] for s in run)
     # (the points on the carrier at t0 and t1: off along the normal, t along the direction)
     nx, ny = -u[1], u[0]
     p1 = (nx * off + u[0] * t0, ny * off + u[1] * t0)
     p2 = (nx * off + u[0] * t1, ny * off + u[1] * t1)
-    first = run[0][5]
     # (an end of one of the lines where it lands, so the new line's ends are the drawing's own
     # points, not ones worked out again)
     ends = [q for s in run for q in (s[5].p1, s[5].p2)]

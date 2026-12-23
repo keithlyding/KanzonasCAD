@@ -15,6 +15,8 @@ import sys
 import tempfile
 import time
 import unittest
+
+import shiboken6
 import unittest.mock
 
 from PySide6.QtWidgets import QMessageBox
@@ -174,6 +176,8 @@ class ReopenAndUpdateTest(unittest.TestCase):
         MainWindow.reopen_extra = ()
         self.mine.stop()
         self.other.stop()
+        if not shiboken6.isValid(self.win):
+            return                      # (the test closed it, and a window closed is deleted)
         for w in list(self.win.family):
             for i in range(w.tabs.count()):
                 d = w.tabs.widget(i)
@@ -210,7 +214,8 @@ class ReopenAndUpdateTest(unittest.TestCase):
                              (1, 0, [os.path.abspath(a)]))
         finally:
             QApplication.quit = real
-        self.assertFalse(self.win.isVisible())
+        # (closed: deleted, or at least not shown)
+        self.assertFalse(shiboken6.isValid(self.win) and self.win.isVisible())
         self.assertEqual(quits, [1])
 
     def test_with_unsaved_changes_cancelled_it_stays_and_says_so(self):

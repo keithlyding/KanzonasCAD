@@ -7,6 +7,8 @@ import os
 import tempfile
 import unittest
 
+import shiboken6
+
 from PySide6.QtCore import QPoint
 
 from tests.util import APP, window, type_in
@@ -24,6 +26,8 @@ class WindowsTest(unittest.TestCase):
             ed.add_sheet(self.s2, 1)
 
     def tearDown(self):
+        if not shiboken6.isValid(self.win):
+            return                      # (the test closed it, and a window closed is deleted)
         for _w, d in self.win.documents():
             d.project.saved_at = len(d.project.undo_stack)
         self.win.close()
@@ -75,7 +79,8 @@ class WindowsTest(unittest.TestCase):
         self.p.saved_at = len(self.p.undo_stack)
         self.assertTrue(self.win.close())
         APP.processEvents()
-        self.assertFalse(w2.isVisible() or w3.isVisible())
+        # (closed: deleted, or at least not shown)
+        self.assertFalse(any(shiboken6.isValid(w) and w.isVisible() for w in (w2, w3)))
         self.assertEqual(self.win.family, [])
 
     def test_the_main_window_asks_to_save_once(self):

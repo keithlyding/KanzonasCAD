@@ -76,15 +76,15 @@ class SharedWatcherTest(unittest.TestCase):
         b.library_watch.check()
         folder = os.path.dirname(path)
         wanted = LW._wanted[folder]
+        watch, late = a.library_watch, []
+        watch.changed.connect(late.append)
         a.close()
         self.wins.remove(a)
         self.assertEqual(LW._wanted[folder], wanted - 1)
-        late = []
-        a.library_watch.changed.connect(late.append)
+        self.assertTrue(watch.stopped)
+        watch.app_state(Qt.ApplicationActive)
+        self.assertFalse(watch.timer.isActive())
         self.assertEqual(seen_within(b.library_watch, path), "")
-        self.assertFalse(a.library_watch.timer.isActive())
-        a.library_watch.app_state(Qt.ApplicationActive)
-        self.assertFalse(a.library_watch.timer.isActive())
         self.assertEqual(late, [])
         b.library.delete_block("symbol", "Closed one")
 

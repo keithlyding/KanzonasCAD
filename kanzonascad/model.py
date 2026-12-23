@@ -353,6 +353,10 @@ class Entity:
         cls = _KINDS.get(d.get("kind"))
         if cls is None:
             raise ValueError("unknown entity kind %r" % d.get("kind"))
+        if "layer" in d and not (isinstance(d["layer"], str) and d["layer"]):
+            # (a damaged or hand-edited file: no layer name, or a number: the kind's own layer,
+            # as when it has none; a layer name is text everywhere it is drawn and written)
+            d = {k: v for k, v in d.items() if k != "layer"}
         e = cls._from(d, blocks or {}) if cls is Insert else cls._from(d)
         e.fixed = bool(d.get("fixed", False))
         e.keep = d.get("keep") if isinstance(d.get("keep"), bool) else None

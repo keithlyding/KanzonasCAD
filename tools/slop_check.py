@@ -10,6 +10,9 @@ Fails on:
   people read;
 - print() in the program (it talks through the command line, message boxes and the log);
 - an import nothing uses (the program and tools);
+- a name used that nothing defines: not imported, assigned or defined in the module, nor a
+  builtin (the program, tools and tests: Layers... Import... named QFileDialog without
+  importing it and failed every time, 0.41.2);
 - a function, class or method of the program nothing calls or names anywhere (Qt's own
   overrides aside);
 - a comment, docstring or rules file naming something that doesn't exist (module.name or
@@ -31,9 +34,11 @@ A line may opt out with a comment `slop-ok: <why>` on it (or on its def for a fu
 """
 
 import ast
+import builtins
 import io
 import os
 import re
+import symtable
 import sys
 import tokenize
 
@@ -147,6 +152,48 @@ def unused_imports(rep, files):
             if k in used or "noqa" in line or _ok(line) or re.search(r"\b%s\b" % k, strings):
                 continue
             rep.add("unused import", p, ln, k)
+
+
+_MODULE_NAMES = set(dir(builtins)) | {"__file__", "__name__", "__doc__", "__spec__", "__path__",
+                                      "__loader__", "__package__", "__builtins__",
+                                      "__annotations__"}
+
+
+def undefined_names(rep, files):
+    """Names read as globals (in the module, a function or a class) that the module never
+    defines: an import forgotten or a name left after a rename. Python's own symbol tables
+    decide what is local, so only a real global lookup is checked."""
+    for p in files:
+        src = _read(p)
+        if re.search(r"^\s*from\s+\S+\s+import\s+\*", src, re.M):
+            continue                    # (a star import: its names can't be listed here)
+        top = symtable.symtable(src, p, "exec")
+        defined = set(_MODULE_NAMES)
+        wanted = set()
+        tables = [top]
+        while tables:
+            t = tables.pop()
+            tables.extend(t.get_children())
+            for sym in t.get_symbols():
+                name = sym.get_name()
+                if t is top:
+                    if sym.is_assigned() or sym.is_imported() or sym.is_namespace():
+                        defined.add(name)
+                    elif sym.is_referenced():
+                        wanted.add(name)
+                elif sym.is_declared_global() and sym.is_assigned():
+                    defined.add(name)
+                elif sym.is_global() and sym.is_referenced() and t.get_type() != "module":
+                    wanted.add(name)
+        missing = wanted - defined
+        if not missing:
+            continue
+        lines = src.splitlines()
+        for n in ast.walk(ast.parse(src)):
+            if isinstance(n, ast.Name) and n.id in missing and isinstance(n.ctx, ast.Load):
+                if not _ok(lines[n.lineno - 1]):
+                    rep.add("undefined name", p, n.lineno, n.id)
+                missing.discard(n.id)
 
 
 def dead_code(rep, pkg_files, everything):
@@ -378,6 +425,7 @@ def run():
     placeholders(rep, pkg + [p for p in people if os.path.exists(p)])
     prints(rep, pkg)
     unused_imports(rep, pkg + tools)
+    undefined_names(rep, pkg + tools + tests)
     dead_code(rep, pkg, pkg + tools + tests + [os.path.join(ROOT, "run.py")])
     stale_references(rep, pkg, pkg + tests + [p for p in rules if os.path.exists(p)])
     filler(rep, [p for p in people if os.path.exists(p)])

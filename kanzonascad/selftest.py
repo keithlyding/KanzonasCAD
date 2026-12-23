@@ -1091,7 +1091,7 @@ def run(log_path):
         # a lasso drawn around half the sheet (it took seconds a mouse move over an imported
         # panel: each lit object's outline tested against every lasso edge)
         import math
-        from PySide6.QtCore import QPointF, QEvent, Qt
+        from PySide6.QtCore import QEvent, Qt
         from PySide6.QtGui import QMouseEvent
 
         def mouse(kind, pos, button, buttons):
