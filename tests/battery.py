@@ -15067,10 +15067,6 @@ class DialogCloser:
                 (b.click() if b is not None else w.reject())
             elif isinstance(w, QDialog):
                 w.reject()
-        for w in QApplication.topLevelWidgets():
-            if isinstance(w, QDialog) and w.isVisible() and not w.isModal() and \
-                    w.objectName() != "library_dialog":
-                pass
 
     def stop(self):
         self.timer.stop()
