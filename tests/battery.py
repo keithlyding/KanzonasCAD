@@ -7293,8 +7293,36 @@ def _random_editing(log, out, ops, seed, drawing=None):
                         plc = True
                         BC.CHECKED["properties: an arrow's name refused, its wire's PLC "
                                    "point names it"] += 1
-            assert mine or fresh or plc, "Properties: %r refused as %r, no arrow's wire" % (
-                value, back)
+            # (or a tap's number: the arrow on a wire tapped off a numbered wire of its sheet
+            # (a tee on it), the name typed pairing it with a source elsewhere; that source's
+            # wire joins the tap and numbering names them the tap's number, the wire tapped
+            # and a tap's suffix in any of the tap styles; the nightly, Dec 24 2026, seed
+            # 202612241, step 2440: destination 203A on a tap of 203a, typed on its wires,
+            # 916 typed, refused as 203AA)
+            tap = False
+            if not (mine or fresh or plc) and any(
+                    x.block == wirenums.ARROWS[0] and x.id not in lone_pick and
+                    (x.attrs.get("TAG") or "").strip().upper() == value.strip().upper()
+                    for sh in p.sheets for x in sh.inserts()):
+                for e in pick:
+                    w = wirenums.numbered_wire(s, e) if isinstance(e, M.Insert) else None
+                    if w is None:
+                        continue
+                    for x in s.wires():
+                        if x.id == w.id or not x.num or not any(
+                                G.dist_to_segment(q, a, b) < 1e-9 and
+                                G.dist(q, x.points[0]) > 1e-9 and G.dist(q, x.points[-1]) > 1e-9
+                                for q in (w.points[0], w.points[-1])
+                                for a, b in zip(x.points, x.points[1:])):
+                            continue
+                        if re.fullmatch(re.escape(x.num.upper()) + r"-?(\d+|[A-Z]+)",
+                                        back.upper()):
+                            tap = True
+                if tap:
+                    BC.CHECKED["properties: an arrow's name refused, the tap's number names "
+                               "it"] += 1
+            assert mine or fresh or plc or tap, "Properties: %r refused as %r, no arrow's " \
+                "wire" % (value, back)
             if not mine:
                 BC.CHECKED["properties: an arrow's name refused, two wires numbered anew%s" % (
                     " (a tap or terminal's)" if root != back else "")] += 1
