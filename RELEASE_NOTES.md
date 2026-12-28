@@ -6,6 +6,13 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.41.5
+
+**Fixed**
+- Two of KanzonasCAD's automatic tests corrected (the program works as before): one
+  failed on a slow test computer, the other expected the wrong name for an arrow on a
+  tapped wire.
+
 ## 0.41.4
 
 **Fixed**
