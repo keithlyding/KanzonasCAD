@@ -500,21 +500,36 @@ class WindowTest(unittest.TestCase):
         # after the other)
         import threading
         from kanzonascad import library as L
-        folder = tempfile.mkdtemp()
-        for i in range(40):
-            coil_dxf(os.path.join(folder, "HCR%03d.dxf" % i))
-        rows, _step = IB.scan(self.win, BI.drawing_files(folder))
-        imp = BI.Importer(self.lib, rows)
+
+        def files(stem):
+            folder = tempfile.mkdtemp()
+            for i in range(40):
+                coil_dxf(os.path.join(folder, "%s%03d.dxf" % (stem, i)))
+            rows, _step = IB.scan(self.win, BI.drawing_files(folder))
+            return BI.Importer(self.lib, rows)
+        # (the same import first with the disk as it is: the build machines' own disk
+        # flushes the files too, and on Windows that alone took 1.2 s some days, the nightly
+        # of Dec 27 2026 and 0.41.2's build: what is measured below is the waits added)
+        imp = files("HCB")
+        APP.processEvents()
+        t0 = time.perf_counter()
+        done, _longest = IB.put_in(self.win, imp)
+        as_is = time.perf_counter() - t0
+        self.assertTrue(done)
+        imp = files("HCR")
         real = L._write_beside
         lock = threading.Lock()
         at_once = {"now": 0, "most": 0}
+        waits = []
 
         def slow(path, text):
             with lock:
                 at_once["now"] += 1
                 at_once["most"] = max(at_once["most"], at_once["now"])
+            t = time.perf_counter()
             time.sleep(0.05)
             with lock:
+                waits.append((t, time.perf_counter()))
                 at_once["now"] -= 1
             return real(path, text)
         APP.processEvents()
@@ -528,10 +543,23 @@ class WindowTest(unittest.TestCase):
         self.assertTrue(done)
         self.assertEqual([n for _r, n in imp.imported], ["HCR%03d" % i for i in range(40)])
         own, bad = Library(self.lib.folder)._own_blocks("symbol")
-        self.assertEqual((len(own), bad), (41, []))     # (and HCR1, there before)
+        self.assertEqual((len(own), bad), (81, []))     # (and HCR1, there before)
         self.assertGreater(at_once["most"], 1)
         self.assertLessEqual(at_once["most"], IB.WRITERS)
-        self.assertLess(dt, 1.0, "40 slow writes took %.2f s" % dt)
+        # (the 40 waits, 2 s one after the other, overlapped: the time any of them was
+        # going is under half of that, and the import took under 1 s more than without them)
+        self.assertEqual(len(waits), 40)
+        going, end = 0.0, None
+        for a, b in sorted(waits):
+            if end is None or a > end:
+                going += b - a
+                end = b
+            elif b > end:
+                going += b - end
+                end = b
+        self.assertLess(going, 1.0, "40 slow writes were going for %.2f s" % going)
+        self.assertLess(dt - as_is, 1.0, "40 slow writes took %.2f s, %.2f s without the "
+                        "waits" % (dt, as_is))
         self.assertLess(longest, 0.1)
 
     def test_one_name_twice_written_in_order(self):
