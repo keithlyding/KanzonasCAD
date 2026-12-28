@@ -6,6 +6,12 @@ Short, plain-language notes for each version. The full details are in
 Every version gets a section `## <version>` (a few lines under **New** and **Fixed**). The
 build fails without them.
 
+## 0.41.4
+
+**Fixed**
+- Security: pypdf, the library Export to PDF uses for its cross-reference links, is
+  updated to 7.4.2, with fixes for crafted PDF files that could use a lot of memory.
+
 ## 0.41.3
 
 **Fixed**
